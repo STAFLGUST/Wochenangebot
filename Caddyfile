@@ -136,7 +136,10 @@ login.dashboard-stafl.de {
 	import cdn
 	encode zstd gzip
 	header {
-		Strict-Transport-Security "max-age=31536000"
+		# HTTPS-Pflicht auch für alle Subdomains – auf allen Hosts gleich (Inhaber 30.11.2026, ADR-003 Regel zu den Kopfzeilen):
+		# wirksam ist das vor allem auf dashboard-stafl.de selbst (gilt dann für jede *.dashboard-stafl.de). Voraussetzung:
+		# keine Subdomain braucht unverschlüsseltes HTTP im Browser. Bewusst ohne „preload“.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		X-Robots-Tag "noindex, nofollow"
@@ -197,7 +200,7 @@ dashboard-stafl.de, angebot.dashboard-stafl.de, verwaltung.dashboard-stafl.de, b
 	}
 	encode zstd gzip
 	header {
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "same-origin"
@@ -227,7 +230,7 @@ einkauf.dashboard-stafl.de {
 	import cdn
 	encode zstd gzip
 	header {
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Robots-Tag "noindex, nofollow"
 		Cache-Control "no-store"
 		X-Content-Type-Options "nosniff"
@@ -240,6 +243,6 @@ einkauf.dashboard-stafl.de {
 # Die WWW-Adresse des Dashboards dient nur als Weiterleitung auf den zentralen Einstieg.
 www.dashboard-stafl.de {
 	import cdn
-	header Strict-Transport-Security "max-age=31536000"
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	redir https://dashboard-stafl.de{uri} 308
 }

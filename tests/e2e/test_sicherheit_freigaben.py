@@ -373,8 +373,9 @@ check('.htaccess: CSP, HSTS (nur HTTPS), Permissions-Policy', "Content-Security-
       and 'Permissions-Policy' in ht)
 check('.htaccess: X-Powered-By (PHP-Version) wird entfernt', 'Header unset X-Powered-By' in ht)
 cf = open(os.path.join(REPO, 'Caddyfile'), encoding='utf-8').read()
-check('Caddy: HTTPS-Pflicht (HSTS) 1 Jahr, auch für alle Subdomains, ohne preload', 'Strict-Transport-Security "max-age=31536000; includeSubDomains"' in cf
-      and not any('preload' in z for z in cf.splitlines() if 'Strict-Transport-Security' in z))
+hsts = [z.strip() for z in cf.splitlines() if 'Strict-Transport-Security' in z and not z.strip().startswith('#')]
+check('Caddy: HTTPS-Pflicht (HSTS) 1 Jahr, auf jedem Host auch für alle Subdomains, ohne preload (Inhaber 30.11.2026)',
+      len(hsts) == 5 and all(z.endswith('Strict-Transport-Security "max-age=31536000; includeSubDomains"') for z in hsts), hsts)
 abschnitt = cf.split('(zwischenspeichern) {', 1)[-1].split('\n}\n', 1)[0]
 # Verhalten mit echtem Caddy (Weiterleitungen und Fehler nie gespeichert): tests/deploy/test_zwischenspeichern.py
 check('Caddy: versionierte Skripte/Stylesheets (?v=…) ein Jahr zwischenspeichern, nur erfolgreiche Antworten, alles andere weiter „no-cache“ und nie in fremden Zwischenspeichern („private“)',

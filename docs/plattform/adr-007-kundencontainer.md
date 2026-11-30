@@ -45,8 +45,8 @@ der Angreifer neben allem anderen.
 | Apache | nur Standard-Host, `mod_auth_openidc` nicht geladen | zusätzlich `apache-oidc.conf` (Keycloak-Hosts) |
 | Geheimnisse | Postfach (für Bestellwünsche und Passwort-Links) | alle Anmelde-Geheimnisse, Dienstkonto `konten`, Postfach |
 | Netz | `default` – nur mit Caddy | `intern` – mit Caddy und Keycloak |
-| Dateisystem | nur lesbar; `/tmp` und `/run` im Speicher | wie bisher |
-| Grenzen | `no-new-privileges`; CPU, Speicher, Prozesse (über `.env` anpassbar) | keine |
+| Dateisystem | nur lesbar; `/tmp` und `/run` im Speicher | zunächst wie bisher; seit 30.11.2026 ebenfalls nur lesbar (Abschnitt „Härtung der Mitarbeiterseite“) |
+| Grenzen | `no-new-privileges`; CPU, Speicher, Prozesse (über `.env` anpassbar) | zunächst keine; seit 30.11.2026 `no-new-privileges`, ohne Linux-Sonderrechte (keine Grenzen für CPU und Speicher) |
 | Datenordner | gemeinsam (Stufe 1) | gemeinsam |
 
 - Konfiguration: `deploy/anmeldung/docker-compose.anmeldung.yml` (aktiv über `COMPOSE_FILE` in `.env`). Ohne
@@ -375,6 +375,55 @@ Verbindung nach außen aufbauen können – und so möglichst nichts in der Hand
   Sonderrechte, nur lesbar, `noexec`, kein Ausgang, Relais nur für `/range/`, PHP- und Apache-Einstellungen, Kundenseite arbeitet:
   Startseite, Status, Angebot, Kundenanmeldung mit Sitzung und Schreiben im Datenordner, keine Fehler im Protokoll),
   `deploy/anmeldung/pruefen.sh` (Start wie im Betrieb), `tests/deploy/test_cdn.py` (Relais im Caddyfile, Port nicht veröffentlicht).
+
+### Härtung der Mitarbeiterseite, von Caddy und Keycloak (umgesetzt 30.11.2026, wirksam mit dem Release)
+
+Auftrag des Inhabers 30.11.2026: die übrigen Container so einschränken wie die Kundenseite. Die Kundenseite war gehärtet, weil
+sie jeder ohne Anmeldung erreicht; die Mitarbeiterseite liegt hinter Keycloak, trägt aber alle Geheimnisse und alle Daten. Eine
+Lücke in PHP oder Apache hätte dort bisher mehr Spielraum gehabt als auf der Kundenseite.
+
+| Dienst | vorher | jetzt |
+| --- | --- | --- |
+| `app-mitarbeiter` | Apache-Hauptprozess root, Docker-Standardrechte, Dateisystem beschreibbar | wie `app`: alle Prozesse `www-data` (`user: "33:33"`), `cap_drop: ALL`, `no-new-privileges`, Dateisystem nur lesbar, `/tmp` (256 MB) und `/run` im Speicher mit `noexec,nosuid,nodev` |
+| `postausgang` | `www-data`, nur lesbar, `no-new-privileges` | dazu `cap_drop: ALL` |
+| `caddy` | root mit Docker-Standardrechten, Dateisystem beschreibbar | root nur mit `NET_BIND_SERVICE` (Ports 80/443), `no-new-privileges`, Dateisystem nur lesbar; geschrieben wird nur in `/data`, `/config` und `/tmp` |
+| `keycloak` | Benutzer 1000, Docker-Standardrechte | `cap_drop: ALL`, `no-new-privileges` |
+| `keycloak-db` | Docker-Standardrechte | nur `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID` (Einstieg des Images: Datenordner übergeben, zu `postgres` wechseln), `no-new-privileges` |
+
+- **Bewusst anders als die Kundenseite:** `app-mitarbeiter` behält den Ausgang ins Internet (Postfach, Keycloak, Abrufe der Module
+  wie VISEC, Whisp, Hafenliste), PHP ohne `open_basedir` und ohne gesperrte Funktionen, keine Grenzen für Rechenzeit und Speicher
+  (Importe, PDF). `caddy` bleibt root im Container, weil die vorhandenen Zertifikate im Volume root gehören – ohne Sonderrechte
+  kommt root dort an keine fremde Datei. `keycloak` bleibt beschreibbar: `start` baut Keycloak bei jedem Start im eigenen Ordner
+  neu zusammen.
+- **Unverändert:** Code, Daten und Rechte im Datenordner (PHP schrieb schon bisher als `www-data`), Netze, Ports, alle
+  Betriebsskripte (`-u www-data` bzw. nur lesende Aufrufe; `pg_dump` der Datensicherung im Container geprüft).
+- **Betrieb:** kein Konsolenschritt. Der Release ändert `docker-compose.yml`, die Ergänzungsdatei und das Caddyfile; der
+  Release-Modus erstellt deshalb **alle Container neu** (`up -d --force-recreate`): die Seiten sind dabei kurz nicht erreichbar,
+  Keycloak braucht bis etwa eine Minute, und Mitarbeiter müssen sich danach neu anmelden (der Sitzungsspeicher von
+  `mod_auth_openidc` liegt im Arbeitsspeicher des Containers). Schlägt die Prüfung nach dem Einspielen fehl, geht der
+  Release-Modus automatisch zurück. Rückfall von Hand: `sh deploy/release-zurueck.sh` bzw. Revert und neuer Release – es gibt
+  keine Datenänderung.
+- **Geprüft:** `deploy/anmeldung/pruefen.sh` (CI, Auftrag „Anwendungs-Image prüfen“) startet die Dienste mit genau diesen
+  Einstellungen: Abschnitt 3a `app-mitarbeiter` und `postausgang` (Benutzer, Sonderrechte, nur lesbar, `noexec`, Datenordner
+  beschreibbar, Sitzungen, Apache mit `mod_auth_openidc` antwortet, keine Rechtefehler im Protokoll), 3b `keycloak` und
+  `keycloak-db` (Start, Sonderrechte, `pg_dump` wie `deploy/sichern.sh`, Neustart mit vorhandenen Daten), 4 `caddy` (Ports 80
+  und 443, Zertifikate in `/data`, nur `NET_BIND_SERVICE`, nur lesbar).
+- **Nicht in der CI prüfbar:** eine echte Anmeldung über Keycloak durch den gehärteten Container (die Keycloak-Prüfung der CI
+  läuft ohne Docker, `tests/oidc/`). Die Prüfung nach dem Einspielen (`freigabe-einspielen.sh`) sieht nur, dass die Hosts
+  antworten – scheitert erst die Anmeldung, Keycloak oder dessen Datenbank, geht der Release **nicht** von selbst zurück.
+- **Vor dem Release auf dem Server** (nur lesen; `caddy` und der Apache-Hauptprozess kommen als root ohne Sonderrechte bzw. als
+  `www-data` an keine fremden Dateien mehr):
+  - `stat -c '%a %U %n' Caddyfile deploy/anmeldung/apache-oidc.conf` – erwartet für alle lesbar (644)
+  - `docker compose exec -T caddy find /data /config ! -user root` – erwartet keine Ausgabe
+- **Abnahme direkt nach dem Release:**
+  1. `docker compose ps` – kein Dienst „Restarting“
+  2. `curl -fsS https://login.dashboard-stafl.de/realms/mitarbeiter/.well-known/openid-configuration >/dev/null && echo ok`
+  3. einmal anmelden und etwas speichern
+  4. `sh deploy/sichern.sh --jetzt` – der erste Abzug der Keycloak-Datenbank unter den neuen Rechten
+  5. `docker compose logs --since 10m app-mitarbeiter | grep -iE "permission denied|read-only file system"` – erwartet keine Ausgabe
+  Scheitert die Anmeldung: `sh deploy/release-zurueck.sh` (braucht keine Sicherung) oder vorübergehend `sh deploy/notzugang.sh an`.
+- **HSTS für alle Subdomains von dashboard-stafl.de:** vor dem Release die DNS-Zone einmal gegen die Hosts im Caddyfile
+  abgleichen (kein Eintrag, der im Browser nur über HTTP erreichbar wäre) – Browser merken sich die Pflicht ein Jahr.
 
 ## Wirkung
 

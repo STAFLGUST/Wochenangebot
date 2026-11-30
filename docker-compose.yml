@@ -47,6 +47,18 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data            # HTTPS-Zertifikate
       - caddy_config:/config
+    # Härtung (Inhaber 30.11.2026): von den Linux-Sonderrechten bleibt nur das Öffnen der Ports 80/443; keine
+    # Rechteausweitung; Dateisystem nur lesbar – geschrieben wird nur in die Volumes /data und /config. Bleibt root im
+    # Container, weil die vorhandenen Zertifikate im Volume root gehören (ohne Sonderrechte kein Zugriff auf fremde Dateien).
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=64m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
     networks:
       default:
       edge:                         # nur Caddy ↔ Testumgebung (test.<Domain>); die App des Echtbetriebs ist dort nicht erreichbar
