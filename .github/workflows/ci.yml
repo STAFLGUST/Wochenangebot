@@ -289,6 +289,8 @@ jobs:
           sh tests/deploy/test_daten_trennen.sh
           sh tests/deploy/test_notfallwerkzeuge.sh
           sh tests/deploy/test_ci_auslagern.sh
+      - name: Protokoll-Prüfung (deploy/protokoll-pruefen.sh – Abdruck je Eintrag gegen den Stand auf dem Server, mit echtem PHP)
+        run: sh tests/deploy/test_protokoll_pruefen.sh
       - name: Diagnose von Anmeldeproblemen (konten.sh pruefen, mit Platzhalter für Keycloak)
         run: sh tests/deploy/test_konten_pruefen.sh
       - name: Speicherbelegung und Aufräumen (deploy/speicher.sh, mit Platzhalter für docker), Protokollbegrenzung

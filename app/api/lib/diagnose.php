@@ -5,7 +5,7 @@ declare(strict_types=1);
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 /* Sicherheitsrelevante Vorgänge im Protokoll (Export, Verlauf) */
-const SEC_LOG_TYPES = ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'security', 'user', 'setup', 'wartung', 'kunde_login', 'kunde_login_fail', 'kunde_password', 'mail', 'notfall', 'oidc_stufe'];
+const SEC_LOG_TYPES = ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'security', 'user', 'setup', 'wartung', 'kunde_login', 'kunde_login_fail', 'kunde_password', 'mail', 'notfall', 'oidc_stufe', 'protokoll_pruefung'];
 
 /* Protokolleinträge der letzten $days Tage (Monatsdateien) */
 function sec_log_entries(int $days): array
@@ -83,6 +83,27 @@ function sicherung_extern_stand(): array
             'text' => $text . ' · ' . $n . ($n === 1 ? ' Stand' : ' Stände') . ', ' . number_format((int)($x['groesse'] ?? 0) / 1048576, 0, ',', '.') . ' MB' . ($m !== '' ? ' · ' . $m : '')];
 }
 
+/* Protokoll-Prüfung (deploy/protokoll-pruefen.sh, Dokument protokoll-pruefung): Stufe, Kurzwert und Text für die
+   Konfigurationsprüfung. Der Server vergleicht täglich mit der Datensicherung jeden Protokolleintrag mit seinem Stand
+   außerhalb der Anwendung (deploy/protokoll_pruefen.py). Warnung, solange noch kein Lauf da ist, der letzte älter als
+   36 Stunden ist oder nicht prüfen konnte; „bad“ bei einer Abweichung, Warnung „gekürzt“, wenn Einträge wegen der Größe
+   entfernt wurden. Das Dokument liegt in den Daten der Anwendung – maßgeblich bleibt sicherungen/protokoll-pruefung.txt
+   auf dem Server. */
+function protokoll_pruefung_stand(): array
+{
+    $x = store_read('protokoll-pruefung');
+    if (!is_array($x) || empty($x['t'])) return ['stufe' => 'warn', 'wert' => 'noch kein Lauf', 'text' => 'läuft täglich mit der Datensicherung'];
+    $am = date('d.m.Y, H:i', (int)strtotime((string)$x['t'])) . ' Uhr';
+    $text = $am . ' · ' . (string)($x['text'] ?? '');
+    $stufe = (string)($x['stufe'] ?? '');
+    if ($stufe === 'abweichung') return ['stufe' => 'bad', 'wert' => 'Abweichung', 'text' => $text];
+    if (time() - (int)strtotime((string)$x['t']) > 36 * 3600) return ['stufe' => 'warn', 'wert' => 'veraltet', 'text' => 'zuletzt geprüft am ' . $am . ' – älter als 36 Stunden, Datensicherung prüfen'];
+    // Einträge wegen der Größe entfernt: vorgesehen, aber nie „unverändert“ – von außen sieht Kürzen aus wie Löschen
+    if ($stufe === 'gekuerzt') return ['stufe' => 'warn', 'wert' => 'gekürzt', 'text' => $text];
+    if ($stufe !== 'ok') return ['stufe' => 'warn', 'wert' => 'nicht prüfbar', 'text' => $text];
+    return ['stufe' => 'ok', 'wert' => 'unverändert', 'text' => 'zuletzt geprüft am ' . $text];
+}
+
 /* Betriebszustand (Modul Sicherheit: Reiter System und Lagebild): Wartung, Sicherung, Bereitstellung, Datenablage,
    Speicher, E-Mail-Versand, Bestellwünsche, Kunden – nur lesend, für Administratoren */
 function betrieb_daten(array $me): array
@@ -144,6 +165,12 @@ function sec_config_checks(array $users): array
     $add('Dienste', $ns['on'] && $ns['to'] ? 'ok' : 'warn', 'Alarm bei Sicherheitsereignissen', $ns['on'] && $ns['to'] ? 'per E-Mail an ' . implode(', ', $ns['to']) : 'ausgeschaltet', $ns['on'] && $ns['to'] ? '' : 'Verwaltung → E-Mail → Benachrichtigungen → Sicherheitsereignisse.');
     $x = sicherung_extern_stand();
     $add('Dienste', $x['stufe'], 'Externe Datensicherung', $x['wert'] . ' – ' . $x['text'], $x['stufe'] === 'ok' ? '' : 'Verschlüsselte Kopie außerhalb des Servers einrichten bzw. prüfen: deploy/sicherung-extern.sh (docs/plattform/inbetriebnahme-sicherung-extern.md).');
+    $x = protokoll_pruefung_stand();
+    if (testumgebung() && $x['wert'] === 'noch kein Lauf') $add('Dienste', 'info', 'Protokoll-Prüfung', 'Testumgebung – keine tägliche Prüfung');
+    else $add('Dienste', $x['stufe'], 'Protokoll-Prüfung', $x['wert'] . ' – ' . $x['text'], $x['stufe'] === 'ok' ? '' : ($x['stufe'] === 'bad'
+        ? 'Das Protokoll wurde nachträglich verändert oder Einträge fehlen: Verwaltung → Protokoll ansehen, mit der externen Kopie der Datensicherung vergleichen. Erklärte Abweichung hinnehmen: sh deploy/protokoll-pruefen.sh bestaetigen.'
+        : ($x['wert'] === 'gekürzt' ? 'Ein Monat hat die Größengrenze erreicht, die ältesten Einträge wurden verworfen.'
+        : 'Die Prüfung läuft täglich mit der Datensicherung auf dem Server (deploy/protokoll-pruefen.sh); Ergebnis dort: sicherungen/protokoll-pruefung.txt.')));
     $g = geo_info();
     $gAge = $g ? (int)floor((time() - strtotime($g['date'] . 'T00:00:00Z')) / 86400) : null;
     if (!empty(sec()['pwLeak'])) {

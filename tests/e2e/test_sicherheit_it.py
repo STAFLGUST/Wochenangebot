@@ -7,7 +7,8 @@ import sys
 from playwright.sync_api import sync_playwright
 from kunden_hilfe import Client, B
 from smtp_test import TestSmtp
-from umgebung import SH, SMTP_PORT, shot, until, storage_sqlite, GUARD
+from datetime import datetime, timedelta, timezone
+from umgebung import SH, SMTP_PORT, shot, until, storage_sqlite, GUARD, storage_write
 
 PW = 'Sicheres-Passwort-1'
 res = []
@@ -53,6 +54,27 @@ check('alarm off → hint', titles['Alarm bei Sicherheitsereignissen']['level'] 
 check('no external backup → hint with the way to set it up', titles['Externe Datensicherung']['level'] == 'warn' and 'nicht eingerichtet' in titles['Externe Datensicherung']['text']
       and 'deploy/sicherung-extern.sh' in titles['Externe Datensicherung']['hint'], titles['Externe Datensicherung'])
 check('new accounts are not reported as unused', titles['Unbenutzte Zugänge']['level'] == 'ok', titles['Unbenutzte Zugänge'])
+# Protokoll-Prüfung (deploy/protokoll-pruefen.sh schreibt das Dokument protokoll-pruefung; Inhaber 30.11.2026)
+def pp():
+    return {c['title']: c for c in A.call('security_status')[1]['config']}['Protokoll-Prüfung']
+def zeit(stunden):
+    return (datetime.now(timezone.utc) - timedelta(hours=stunden)).strftime('%Y-%m-%dT%H:%M:%SZ')
+check('Protokoll-Prüfung: ohne Lauf Hinweis mit dem Weg', pp()['level'] == 'warn' and 'noch kein Lauf' in pp()['text'] and 'deploy/protokoll-pruefen.sh' in pp()['hint'], pp())
+storage_write('protokoll-pruefung', {'t': zeit(2), 'stufe': 'ok', 'text': '40 Einträge in 1 Monatsdokumenten geprüft, keine Abweichung'})
+check('Protokoll-Prüfung: frischer Lauf ohne Abweichung → in Ordnung', pp()['level'] == 'ok' and 'unverändert' in pp()['text'] and '40 Einträge' in pp()['text'] and pp()['hint'] == '', pp())
+storage_write('protokoll-pruefung', {'t': zeit(40), 'stufe': 'ok', 'text': 'x'})
+check('Protokoll-Prüfung: letzter Lauf älter als 36 Stunden → Warnung', pp()['level'] == 'warn' and 'veraltet' in pp()['text'], pp())
+storage_write('protokoll-pruefung', {'t': zeit(1), 'stufe': 'abweichung', 'text': 'Abweichung – protokoll/2026-11: 1 frühere Einträge fehlen oder sind geändert'})
+check('Protokoll-Prüfung: Abweichung → rot, mit dem Befund und dem Weg zum Bestätigen', pp()['level'] == 'bad' and 'fehlen oder sind geändert' in pp()['text'] and 'bestaetigen' in pp()['hint'], pp())
+storage_write('protokoll-pruefung', {'t': zeit(40), 'stufe': 'abweichung', 'text': 'Abweichung – x'})
+check('Protokoll-Prüfung: eine Abweichung bleibt rot, auch wenn der Lauf alt ist', pp()['level'] == 'bad', pp())
+storage_write('protokoll-pruefung', {'t': zeit(1), 'stufe': 'gekuerzt', 'text': 'protokoll/2026-11: 2 älteste Einträge wegen der Größe entfernt – sonst keine Abweichung'})
+check('Protokoll-Prüfung: Einträge wegen der Größe entfernt → Warnung „gekürzt“, nie „unverändert“', pp()['level'] == 'warn' and 'gekürzt' in pp()['text'] and 'unverändert' not in pp()['text'] and 'Größengrenze' in pp()['hint'], pp())
+storage_write('protokoll-pruefung', {'t': zeit(1), 'stufe': 'fehler', 'text': 'nicht prüfbar: Ausgabe aus dem Container fehlt – Stand unverändert'})
+check('Protokoll-Prüfung: Lauf konnte nicht prüfen → Warnung „nicht prüfbar“, nie „unverändert“', pp()['level'] == 'warn' and 'nicht prüfbar' in pp()['text'] and 'unverändert –' not in pp()['text'] and 'protokoll-pruefung.txt' in pp()['hint'], pp())
+storage_write('protokoll-pruefung', {'t': zeit(1), 'text': 'ohne Stufe'})
+check('Protokoll-Prüfung: Ergebnis ohne bekannte Stufe gilt nie als in Ordnung', pp()['level'] == 'warn', pp())
+storage_write('protokoll-pruefung', {'t': zeit(1), 'stufe': 'ok', 'text': '40 Einträge in 1 Monatsdokumenten geprüft, keine Abweichung'})
 A.call('benachrichtigung_save', {'events': {'sicherheit': {'on': True, 'to': 'it@example.org'}}})
 titles = {c['title']: c for c in A.call('security_status')[1]['config']}
 check('alarm on → ok', titles['Alarm bei Sicherheitsereignissen']['level'] == 'ok' and 'it@example.org' in titles['Alarm bei Sicherheitsereignissen']['text'])
@@ -124,6 +146,8 @@ with sync_playwright() as pw:
     check('browser checks: headers and clock', 'Content-Security-Policy' in bt or 'CSP' in bt)
     check('browser check: server software hidden', 'Server-Software verborgen' in bt and 'keine Versionsangabe' in bt, bt)
     check('config table lists server checks', a.locator('#sic-cftab tbody tr').count() >= 12)
+    check('config table shows the log check (Protokoll-Prüfung, unverändert)', 'Protokoll-Prüfung' in a.inner_text('#sic-cftab') and 'unverändert' in a.inner_text('#sic-cftab'))
+    shot(a.locator('#sic-cftab'), SH + '/sicherheit_protokollpruefung_1440.png')
     shot(a.locator('#tab-lage'), SH + '/sicherheit-lage.png')
     a.click('#sic-tabs [data-tab="ereignisse"]'); a.wait_for_selector('#ev-export')
     a.click('#ev-export'); a.wait_for_selector('#sic-dlg[open] #ex-tage')
@@ -143,6 +167,10 @@ with sync_playwright() as pw:
     a.set_viewport_size({'width': 390, 'height': 844})
     check('mobile: no horizontal page scroll', a.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'))
     a.screenshot(path=SH + '/sicherheit-mobil.png')
+    a.wait_for_selector('#sic-bchecks tr.cf-ok, #sic-bchecks tr.cf-warn, #sic-bchecks tr.cf-bad', state='attached')
+    a.click('#sic-cf-alle'); a.wait_for_selector('#sic-cftab.alle')
+    shot(a.locator('#sic-cftab'), SH + '/sicherheit_protokollpruefung_390.png')
+    check('mobile: config table with the log check, still no horizontal page scroll', 'Protokoll-Prüfung' in a.inner_text('#sic-cftab') and a.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'))
     check('no page errors', not errs, errs[:3])
     br.close()
 
