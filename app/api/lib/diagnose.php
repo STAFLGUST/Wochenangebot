@@ -84,20 +84,24 @@ function sicherung_extern_stand(): array
 }
 
 /* Protokoll-Prüfung (deploy/protokoll-pruefen.sh, Dokument protokoll-pruefung): Stufe, Kurzwert und Text für die
-   Konfigurationsprüfung. Der Server prüft täglich mit der Datensicherung, ob die Kette des Protokolls (lib/protokoll.php,
-   „Verkettung“) unverändert ist. Warnung, solange noch kein Lauf da ist oder der letzte älter als 36 Stunden; „bad“ bei
-   einer Abweichung, Warnung „gekürzt“, wenn Einträge wegen der Größe entfernt wurden. Das Dokument liegt in den Daten der
-   Anwendung – maßgeblich bleibt sicherungen/protokoll-pruefung.txt auf dem Server. */
+   Konfigurationsprüfung. Der Server vergleicht täglich mit der Datensicherung jeden Protokolleintrag mit seinem Stand
+   außerhalb der Anwendung (deploy/protokoll_pruefen.py). Warnung, solange noch kein Lauf da ist, der letzte älter als
+   36 Stunden ist oder nicht prüfen konnte; „bad“ bei einer Abweichung, Warnung „gekürzt“, wenn Einträge wegen der Größe
+   entfernt wurden. Das Dokument liegt in den Daten der Anwendung – maßgeblich bleibt sicherungen/protokoll-pruefung.txt
+   auf dem Server. */
 function protokoll_pruefung_stand(): array
 {
     $x = store_read('protokoll-pruefung');
     if (!is_array($x) || empty($x['t'])) return ['stufe' => 'warn', 'wert' => 'noch kein Lauf', 'text' => 'läuft täglich mit der Datensicherung'];
     $am = date('d.m.Y, H:i', (int)strtotime((string)$x['t'])) . ' Uhr';
-    if (empty($x['ok'])) return ['stufe' => 'bad', 'wert' => 'Abweichung', 'text' => $am . ' · ' . (string)($x['text'] ?? '')];
+    $text = $am . ' · ' . (string)($x['text'] ?? '');
+    $stufe = (string)($x['stufe'] ?? '');
+    if ($stufe === 'abweichung') return ['stufe' => 'bad', 'wert' => 'Abweichung', 'text' => $text];
     if (time() - (int)strtotime((string)$x['t']) > 36 * 3600) return ['stufe' => 'warn', 'wert' => 'veraltet', 'text' => 'zuletzt geprüft am ' . $am . ' – älter als 36 Stunden, Datensicherung prüfen'];
     // Einträge wegen der Größe entfernt: vorgesehen, aber nie „unverändert“ – von außen sieht Kürzen aus wie Löschen
-    if (!empty($x['hinweise'])) return ['stufe' => 'warn', 'wert' => 'gekürzt', 'text' => $am . ' · ' . (string)($x['text'] ?? '')];
-    return ['stufe' => 'ok', 'wert' => 'unverändert', 'text' => 'zuletzt geprüft am ' . $am . ' · ' . (string)($x['text'] ?? '')];
+    if ($stufe === 'gekuerzt') return ['stufe' => 'warn', 'wert' => 'gekürzt', 'text' => $text];
+    if ($stufe !== 'ok') return ['stufe' => 'warn', 'wert' => 'nicht prüfbar', 'text' => $text];
+    return ['stufe' => 'ok', 'wert' => 'unverändert', 'text' => 'zuletzt geprüft am ' . $text];
 }
 
 /* Betriebszustand (Modul Sicherheit: Reiter System und Lagebild): Wartung, Sicherung, Bereitstellung, Datenablage,
@@ -165,8 +169,8 @@ function sec_config_checks(array $users): array
     if (testumgebung() && $x['wert'] === 'noch kein Lauf') $add('Dienste', 'info', 'Protokoll-Prüfung', 'Testumgebung – keine tägliche Prüfung');
     else $add('Dienste', $x['stufe'], 'Protokoll-Prüfung', $x['wert'] . ' – ' . $x['text'], $x['stufe'] === 'ok' ? '' : ($x['stufe'] === 'bad'
         ? 'Das Protokoll wurde nachträglich verändert oder Einträge fehlen: Verwaltung → Protokoll ansehen, mit der externen Kopie der Datensicherung vergleichen. Erklärte Abweichung hinnehmen: sh deploy/protokoll-pruefen.sh bestaetigen.'
-        : ($x['wert'] === 'gekürzt' ? 'Ein Monat hat die Größengrenze erreicht, die ältesten Einträge wurden verworfen. Trifft das nicht zu (Monat weit unter der Grenze), wie eine Abweichung behandeln.'
-        : 'Die Prüfung läuft täglich mit der Datensicherung auf dem Server (deploy/protokoll-pruefen.sh).')));
+        : ($x['wert'] === 'gekürzt' ? 'Ein Monat hat die Größengrenze erreicht, die ältesten Einträge wurden verworfen.'
+        : 'Die Prüfung läuft täglich mit der Datensicherung auf dem Server (deploy/protokoll-pruefen.sh); Ergebnis dort: sicherungen/protokoll-pruefung.txt.')));
     $g = geo_info();
     $gAge = $g ? (int)floor((time() - strtotime($g['date'] . 'T00:00:00Z')) / 86400) : null;
     if (!empty(sec()['pwLeak'])) {

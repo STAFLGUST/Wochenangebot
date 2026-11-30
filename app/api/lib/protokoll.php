@@ -60,41 +60,6 @@ function protokoll_kuerzen(array $log): array
     return $log;
 }
 
-/* ---------------- Verkettung: fälschungssicheres Protokoll (Inhaber 30.11.2026) ----------------
-   Jeder Eintrag trägt zwei zusätzliche Felder (nur erweitert, GR-006): p = Prüfsumme des Vorgängers beim Schreiben, h = eigene
-   Prüfsumme über alle Felder samt p. Wer einen alten Eintrag ändert oder entfernt, bricht die Kette an dieser Stelle; wer sie
-   danach neu berechnet, ändert die Prüfsumme aller späteren Einträge – das fällt gegen den Anker auf, den die tägliche Prüfung
-   außerhalb der Anwendung ablegt (deploy/protokoll-pruefen.sh: sicherungen/protokoll-anker.json, geht mit in die externe Kopie).
-   Die Prüfsumme braucht kein Geheimnis: wer die Daten schreiben kann, kann auch eine gültige Kette bauen. Belastbar wird sie
-   erst durch den Stand außerhalb der Anwendung – geprüft wird deshalb nur dort (deploy/protokoll-pruefen.php, mit allen Regeln).
-   Was die Kette nicht leistet: Einträge seit dem letzten Lauf schützt sie nicht, und wer root auf dem Server ist, kann auch
-   den Stand dort ändern – dann bleibt der Vergleich mit der externen Kopie.
-   Regeln beim Schreiben (audit): neue Einträge hängen an den letzten Eintrag der Kette; das Zusammenfassen fortlaufender
-   Bearbeitung ändert nur den letzten Eintrag (höchstens 30 Minuten alt) und siegelt ihn neu; der Größenvermerk
-   (protokoll_groesse) wird an seiner Stelle fortgeschrieben und gehört deshalb nicht zur Kette. Einträge von vor der
-   Verkettung haben weder p noch h. */
-function protokoll_pruefsumme(array $e): string
-{
-    unset($e['h']);
-    $f = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
-    // Form wie nach dem Lesen aus dem Speicher (z. B. leere Objekte als []): nur so rechnen Schreiben und Prüfen dasselbe
-    // SHA-256, auf 128 Bit gekürzt (32 Zeichen): hält das Monatsdokument klein (zwei Prüfsummen je Eintrag, Grenze
-    // PROTOKOLL_BYTES_MAX) und reicht gegen gezieltes Nachbauen eines Eintrags mit derselben Prüfsumme
-    return substr(hash('sha256', (string)json_encode(json_decode((string)json_encode($e, $f), true), $f)), 0, 32);
-}
-/* Letzter Eintrag der Kette vor Position $bis (der Größenvermerk zählt nicht) */
-function protokoll_vorgaenger(array $log, int $bis): ?array
-{
-    for ($i = $bis - 1; $i >= 0; $i--) if (($log[$i]['a'] ?? '') !== 'protokoll_groesse') return $log[$i];
-    return null;
-}
-/* Eintrag an seinen Vorgänger hängen (p) und siegeln (h); ein Vorgänger von vor der Verkettung ergibt p = '' */
-function protokoll_siegeln(array $e, ?array $vor): array
-{
-    $e['p'] = (string)($vor['h'] ?? '');
-    $e['h'] = protokoll_pruefsumme($e);
-    return $e;
-}
 /* Getrenntes Protokoll (ADR-007 Stufe 2d, ab Trennstufe 4): Die Kundenseite (ohne internen Ordner) schreibt ihre Einträge in
    „kundenprotokoll/JJJJ-MM“ im gemeinsamen Ordner; das Protokoll der Mitarbeiterseite und des Postausgangs liegt innen und ist für
    die Kundenseite nicht lesbar (Änderungen an Kunden, Nutzern, Personal …). Die Mitarbeiterseite liest beide zusammen
@@ -153,11 +118,6 @@ const LOG_KUNDENDATEN_TEXT = ['customers' => 'Kundendaten geändert', 'kunde_log
    serverseitig durch (GR-103). */
 function protokoll_maskieren(array $entries, array $me): array
 {
-    // Prüfsummen der Verkettung nie an Leser: h geht über genau die Felder, die unten verborgen werden – wer es bekäme, könnte
-    // einen maskierten Eintrag durch Ausprobieren nachrechnen (Name und Zeitraum einer Abwesenheit, Kunde einer Anmeldung);
-    // das p des Folgeeintrags verrät denselben Wert. Deshalb bei allen Einträgen entfernen, nicht nur bei maskierten.
-    foreach ($entries as &$x) unset($x['p'], $x['h']);
-    unset($x);
     $kunden = may($me, 'kunden.sehen');
     $hr = may($me, 'hr.verwalten');
     if ($kunden && $hr) return $entries;
@@ -190,9 +150,9 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
             $log = store_read($doc) ?? [];
             // Aufbewahrung: ältere Monate entfernen und das im laufenden Monat vermerken (nur Monate, keine Inhalte)
             if ($weg = protokoll_aufraeumen()) {
-                $log[] = protokoll_siegeln(['t' => now(), 'u' => 'system', 'n' => 'System', 'r' => '', 'ip' => '', 'a' => 'protokoll_aufbewahrung',
+                $log[] = ['t' => now(), 'u' => 'system', 'n' => 'System', 'r' => '', 'ip' => '', 'a' => 'protokoll_aufbewahrung',
                           's' => 'Protokoll: ' . count($weg) . (count($weg) === 1 ? ' Monat' : ' Monate') . ' älter als ' . PROTOKOLL_MONATE . ' Monate entfernt ('
-                               . ($weg[0] === end($weg) ? $weg[0] : $weg[0] . ' bis ' . end($weg)) . ')'], protokoll_vorgaenger($log, count($log)));
+                               . ($weg[0] === end($weg) ? $weg[0] : $weg[0] . ' bis ' . end($weg)) . ')'];
             }
             $last = $log ? $log[count($log) - 1] : null;
             $u = $who['username'] ?? '';
@@ -200,8 +160,7 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
                 $last['d'] = array_slice(changes_merge($last['d'] ?? [], $d), 0, PROTOKOLL_DETAILS_MAX);
                 $last['t'] = now();
                 $last['s'] = mb_substr($s, 0, PROTOKOLL_TEXT_MAX);
-                // der zusammengefasste Eintrag ändert sich: neu siegeln (bleibt am selben Vorgänger hängen)
-                if (!$last['d']) array_pop($log); else $log[count($log) - 1] = protokoll_siegeln($last, protokoll_vorgaenger($log, count($log) - 1));
+                if (!$last['d']) array_pop($log); else $log[count($log) - 1] = $last;
             } else {
                 if ($merge && !$d) { if ($weg) store_write($doc, $log); return; }
                 // Kunden: IP nur bei fehlgeschlagener Anmeldung (Sicherheit), sonst nicht speichern (wie bei der Auswertung zugesagt)
@@ -211,7 +170,7 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
                 // Mitarbeiters erneut vergeben werden – Leser mit Eigentümerbezug (startseite_zuletzt) brauchen die stabile Identität.
                 if (($who['role'] ?? '') !== 'kunde' && ($who['id'] ?? '') !== '') $e['uid'] = (string)$who['id'];
                 if ($d) $e['d'] = array_slice($d, 0, PROTOKOLL_DETAILS_MAX);
-                $log[] = protokoll_siegeln($e, protokoll_vorgaenger($log, count($log)));
+                $log[] = $e;
             }
             store_write($doc, protokoll_kuerzen($log));
         });

@@ -521,5 +521,8 @@ sh "$P/deploy/sichern.sh" --jetzt >/dev/null && PP=0 || PP=$?
 export PP
 ok "Protokoll-Prüfung läuft mit der Sicherung (einmal, vor dem Archiv); eine Abweichung (Ende 1) hält die Sicherung nicht auf, steht aber in deren Status" \
   '[ "$PP" = 0 ] && [ "$(cat "$P/pp-aufrufe")" = 0 ] && [ "$(ls "$P"/sicherungen/daten-*.tar.gz | wc -l)" -eq 1 ] && [ "$(feld "$P/daten" ok)" = True ] && feld "$P/daten" meldung | grep -q "Protokoll-Prüfung meldet eine Abweichung"'
+printf '#!/bin/sh\nexit 2\n' > "$P/deploy/protokoll-pruefen.sh"
+sh "$P/deploy/sichern.sh" --jetzt >/dev/null && PP=0 || PP=$?
+ok "… konnte sie nicht prüfen (Ende 2), steht auch das im Status der Sicherung" '[ "$PP" = 0 ] && [ "$(feld "$P/daten" ok)" = True ] && feld "$P/daten" meldung | grep -q "Protokoll-Prüfung war nicht möglich"'
 echo "$PASS/$((PASS + FAIL)) passed"
 [ "$FAIL" -eq 0 ]

@@ -1,50 +1,43 @@
 #!/bin/sh
 # Protokoll-Prüfung (Inhaber 30.11.2026): Ist das Protokoll der Plattform nachträglich geändert worden?
-# Jeder Protokolleintrag trägt eine Prüfsumme über sich und seinen Vorgänger (app/api/lib/protokoll.php, „Verkettung“). Dieses
-# Skript lässt alle aufbewahrten Monate prüfen (deploy/protokoll-pruefen.php im Container, der alle Daten sieht – dort stehen
-# die Regeln) und vergleicht sie mit dem Stand vom letzten Lauf: sicherungen/protokoll-anker.json – nur für root, für die
-# Anwendung nicht erreichbar, und Teil der externen Kopie der Datensicherung (deploy/sicherung-extern.sh). Wer das Protokoll
-# in der Anwendung ändert, fällt beim nächsten Lauf auf – auch wenn er die Prüfsummen neu berechnet; wer auch den Stand auf
-# dem Server ändert, fällt gegen die externe Kopie auf (dort liegen die Stände der letzten Tage, Wochen und Monate).
+# Der Server hält außerhalb der Anwendung den Abdruck jedes einzelnen Protokolleintrags fest – sicherungen/protokoll-anker.json,
+# nur für root, von keinem Container erreichbar und Teil der externen Kopie der Datensicherung (deploy/sicherung-extern.sh) – und
+# vergleicht bei jedem Lauf Eintrag für Eintrag: Der Container gibt nur die Abdrücke aus (deploy/protokoll-pruefen.php), verglichen
+# wird hier auf dem Server (deploy/protokoll_pruefen.py – dort stehen die Regeln und die Grenzen der Aussage). Wer das Protokoll
+# in den Daten ändert, fällt beim nächsten Lauf auf; wer auch den Stand auf dem Server ändert, fällt gegen die externe Kopie auf
+# (dort liegen die Stände der letzten Tage, Wochen und Monate). Am Protokoll selbst und an seinem Format ändert sich nichts.
 #
 #   sh /opt/wochenangebot/deploy/protokoll-pruefen.sh               # prüfen (läuft täglich mit der Datensicherung)
-#   sh /opt/wochenangebot/deploy/protokoll-pruefen.sh bestaetigen   # gesehene, erklärte Abweichung hinnehmen
+#   sh /opt/wochenangebot/deploy/protokoll-pruefen.sh bestaetigen   # gesehene, erklärte Abweichung hinnehmen: jetzigen Stand festhalten
 #
-# Ergebnis: Ausgabe hier und in sicherungen/protokoll-pruefung.txt (nur root – die Anzeige in der Anwendung könnte ein
-# Angreifer dort überschreiben); dazu Modul Sicherheit → Konfigurationsprüfung („Protokoll-Prüfung“), ein Eintrag im
-# Protokoll und die Benachrichtigung „Sicherheitsereignisse“. Ende 0 = keine Abweichung (auch mit Hinweis auf entfernte
-# Einträge wegen der Größe), 1 = Abweichung, 2 = nicht prüfbar. Ändert nichts am Protokoll selbst.
+# Ergebnis: Ausgabe hier und sicherungen/protokoll-pruefung.txt (nur root – maßgeblich); dazu Modul Sicherheit →
+# Konfigurationsprüfung („Protokoll-Prüfung“), bei Abweichung ein Eintrag im Protokoll mit der Benachrichtigung
+# „Sicherheitsereignisse“ und eine Warnung im Status der Datensicherung. Ende 0 = keine Abweichung (auch mit Hinweis auf
+# Einträge, die wegen der Größe entfernt wurden), 1 = Abweichung, 2 = nicht prüfbar (Stand bleibt).
 # Test: tests/deploy/test_protokoll_pruefen.sh.
 set -eu
 cd "$(dirname "$0")/.."
 MODUS=${1:-pruefen}
 case "$MODUS" in pruefen|bestaetigen) ;; *) echo "Aufruf: sh deploy/protokoll-pruefen.sh [pruefen|bestaetigen]" >&2; exit 2 ;; esac
 ZIEL=sicherungen
-DATEI="$ZIEL/protokoll-anker.json"
 # Dienst mit Zugriff auf alle Daten: mit der Ergänzungsdatei der Anmeldung app-mitarbeiter, sonst app (wie notfall-aus.sh)
 DIENST=app
 if sed -n 's/^COMPOSE_FILE=//p' .env 2>/dev/null | grep -qF deploy/anmeldung/docker-compose.anmeldung.yml; then DIENST=app-mitarbeiter; fi
+im_dienst() { ${DOCKER:-docker} compose exec -T -u www-data "$DIENST" php -- "$@" < deploy/protokoll-pruefen.php; }
 mkdir -p "$ZIEL"; chmod 700 "$ZIEL"
-ALT=""
-if [ -f "$DATEI" ] && [ ! -L "$DATEI" ]; then ALT=$(head -c 262144 "$DATEI"); fi
+TMP=$(mktemp "$ZIEL/.protokoll-abdruck.XXXXXX"); trap 'rm -f "$TMP"' EXIT
+# Abdrücke holen – ohne vollständige Ausgabe (letzte Zeile ENDE) gilt nichts als geprüft
+im_dienst abdruck > "$TMP" 2>/dev/null || : > "$TMP"
 RC=0
-AUS=$(${DOCKER:-docker} compose exec -T -u www-data "$DIENST" php -- "$MODUS" "$ALT" < deploy/protokoll-pruefen.php) || RC=$?
-ZUSTAND=$(printf '%s\n' "$AUS" | sed -n '1s/^ZUSTAND //p')
-TEXT=$(printf '%s\n' "$AUS" | sed 1d | tr -d '\000-\010\013-\037' | cut -c1-2000)   # Text aus dem Container: ohne Steuerzeichen
-# Ergebnis für root festhalten (geht mit in die externe Kopie) – auch wenn nicht geprüft werden konnte
-ergebnis() { printf '%s Ende %s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" > "$ZIEL/.protokoll-pruefung.tmp" && chmod 600 "$ZIEL/.protokoll-pruefung.tmp" && mv -fT "$ZIEL/.protokoll-pruefung.tmp" "$ZIEL/protokoll-pruefung.txt"; }
-# Der neue Stand kommt aus dem Container: nur ein einzeiliges JSON-Objekt in der bekannten Form und Größe übernehmen
-GUT=0
-case "$ZUSTAND" in '{"t":"'*'","dokumente":{'*'}}') [ "${#ZUSTAND}" -le 100000 ] && GUT=1 ;; esac
-if [ "$GUT" = 0 ] || { [ "$RC" != 0 ] && [ "$RC" != 1 ]; }; then
-  ergebnis 2 "nicht prüfbar (Dienst $DIENST nicht erreichbar oder unerwartete Antwort, Ende $RC) – Stand unverändert"
-  echo "Protokoll-Prüfung nicht möglich (Dienst $DIENST nicht erreichbar oder unerwartete Antwort, Ende $RC) – Stand unverändert" >&2
-  exit 2
-fi
-TMP=$(mktemp "$ZIEL/.protokoll-anker.XXXXXX")
-printf '%s\n' "$ZUSTAND" > "$TMP"
-chmod 600 "$TMP"
-mv -fT "$TMP" "$DATEI"
-ergebnis "$RC" "$TEXT"
+AUS=$(python3 deploy/protokoll_pruefen.py "$MODUS" "$ZIEL" < "$TMP") || RC=$?
+KOPF=$(printf '%s\n' "$AUS" | sed -n 1p); TEXT=$(printf '%s\n' "$AUS" | sed -n 2p)
+case "$RC:$KOPF" in
+  0:'ok '[01]|0:'gekuerzt '[01]|1:'abweichung 1'|2:'fehler 0') ;;
+  *) RC=2; KOPF='fehler 0'; TEXT='nicht prüfbar: Vergleich abgebrochen (deploy/protokoll_pruefen.py) – Stand unverändert'
+     printf '%s %s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$KOPF" "$TEXT" > "$ZIEL/protokoll-pruefung.txt" || true ;;
+esac
+# Ergebnis in die Anwendung (Anzeige, bei Abweichung Protokoll und Benachrichtigung) – ein Fehler dabei ändert das Ergebnis nicht
+# shellcheck disable=SC2086
+im_dienst melden $KOPF "$TEXT" >/dev/null 2>&1 || true
 printf '%s\n' "$TEXT"
 exit "$RC"

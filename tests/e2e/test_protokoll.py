@@ -9,7 +9,6 @@ Vermerk „protokoll_groesse“; eine Flut gelungener Kundenanmeldungen verdrän
 Fehlanmeldungseinträge bleiben); Oberfläche „Protokoll“ mit Hinweis zur Aufbewahrung, Desktop und 390 px, ohne
 JavaScript-Fehler.
 """
-import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -67,40 +66,6 @@ Client('198.51.100.41').call('login', {'username': 'admin', 'password': 'falsch-
 log = A.call('log')[1]['entries']
 check('kein weiterer Vermerk, wenn nichts zu löschen ist', len([e for e in log if e['a'] == 'protokoll_aufbewahrung']) == 1)
 
-# ---------- Verkettung (Inhaber 30.11.2026): jeder neue Eintrag trägt p (Prüfsumme des Vorgängers) und h (eigene) ----------
-def kette(eintraege):
-    """Wie protokoll_pruefen (lib/protokoll.php), hier unabhängig nachgerechnet: (verkettet, veraendert, luecken, ohne)"""
-    vor, n, falsch, luecken, ohne = None, 0, 0, 0, 0
-    for e in eintraege:
-        if e.get('a') == 'protokoll_groesse' and 'h' not in e:
-            continue   # der Größenvermerk wird fortgeschrieben und gehört nicht zur Kette
-        if 'h' not in e:
-            ohne += 1 if n else 0   # Einträge von vor der Verkettung zählen nur, wenn sie mitten in der Kette stehen
-            continue
-        n += 1
-        rest = {k: v for k, v in e.items() if k != 'h'}
-        falsch += hashlib.sha256(json.dumps(rest, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()[:32] != e['h']
-        luecken += (e['p'] != '') if vor is None else (e['p'] != vor['h'])
-        vor = e
-    return n, falsch, luecken, ohne
-
-
-def roh():
-    return json.loads((storage_raw('protokoll/' + JETZT) or '[]').split('?>\n', 1)[-1])
-
-
-stand = roh()
-check('Verkettung: Anmeldung, Vermerk und beide Fehlversuche tragen p und h, Prüfsummen stimmen (hier nachgerechnet), keine Lücke',
-      kette(stand) == (4, 0, 0, 0) and [e['a'] for e in stand] == ['login', 'protokoll_aufbewahrung', 'login_fail', 'login_fail']
-      and stand[0]['p'] == '' and all(len(e['h']) == 32 for e in stand) and stand[2]['p'] == stand[1]['h'], (kette(stand), [e.get('a') for e in stand]))
-leser = A.call('log')[1]['entries']
-check('… Leser des Protokolls bekommen keine Prüfsummen (aus h ließe sich ein maskierter Eintrag nachrechnen)',
-      len(leser) >= 4 and not any('h' in e or 'p' in e for e in leser), [sorted(e) for e in leser[:1]])
-stand[2]['ip'] = '203.0.113.99'
-check('… ein nachträglich geänderter Eintrag fällt auf', kette(stand)[1] == 1, kette(stand))
-del stand[2]
-check('… ein entfernter Eintrag hinterlässt eine Lücke', kette(stand)[2] == 1, kette(stand))
-
 # Ein einzelner alter Monat: Vermerk in der Einzahl
 storage_write('protokoll/' + monat(12), [{'t': 'x', 'u': 'admin', 'n': '', 'r': '', 'ip': '', 'a': 'draft', 's': 'ganz alt'}])
 Client('198.51.100.42').call('login', {'username': 'admin', 'password': 'falsch-falsch-3'})
@@ -134,8 +99,6 @@ log = protokoll()
 gross = [e for e in log if e['a'] == 'protokoll_groesse']
 check('weiterer Eintrag: nur ein Vermerk, fortgeschrieben (der Vermerk füllt das Dokument nicht)', len(log) <= MAXE + 1 and len(gross) == 1
       and gross[0]['weg'] == 53 and any(e['a'] == 'login_fail' for e in log), (len(log), gross))
-check('Verkettung beim Kürzen: der Größenvermerk trägt keine Prüfsumme, die neuen Einträge hängen lückenlos aneinander',
-      'h' not in gross[0] and kette(log) == (2, 0, 0, 0), kette(log))
 # Byte-Grenze: wenige, aber sehr große Einträge (die Zahl der Einträge begrenzt die Größe nicht)
 fuellen(50, 'Grosser Eintrag %d ' + 'X' * 100000)
 Client('198.51.100.45').call('login', {'username': 'admin', 'password': 'falsch-falsch-6'})

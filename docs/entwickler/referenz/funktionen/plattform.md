@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-128 Dateien, 1306 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+129 Dateien, 1303 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -564,12 +564,6 @@ _Protokoll, Änderungstexte, Anmeldeversuche_
 
 - `protokoll_verwerfen(log, n)` – $n Einträge verwerfen: zuerst die ältesten gelungenen Kundenanmeldungen, dann die ältesten selbst gesetzten Kunden-Passwörter, dann die ältesten übrigen; der …
 - `protokoll_kuerzen(log)` – Monatsdokument auf die Grenzen bringen: Einträge verwerfen (protokoll_verwerfen) und das im Dokument vermerken (ein Eintrag je Monat, er wird fortgeschrieben …
-
-**Verkettung: fälschungssicheres Protokoll (Inhaber 30.11.2026)**
-
-- `protokoll_pruefsumme(e)`
-- `protokoll_vorgaenger(log, bis)` – Letzter Eintrag der Kette vor Position $bis (der Größenvermerk zählt nicht)
-- `protokoll_siegeln(e, vor)` – Eintrag an seinen Vorgänger hängen (p) und siegeln (h); ein Vorgänger von vor der Verkettung ergibt p = ''
 - `protokoll_kundenseite()` – Getrenntes Protokoll (ADR-007 Stufe 2d, ab Trennstufe 4): Die Kundenseite (ohne internen Ordner) schreibt ihre Einträge in „kundenprotokoll/JJJJ-MM“ im …
 - `protokoll_beide()`
 - `protokoll_monat(m)` – Einträge eines Monats (zeitlich sortiert) – auf der Mitarbeiterseite ab Trennstufe 4 beide Protokolle zusammen
@@ -1118,14 +1112,21 @@ _Adressverzeichnis für die CRM-Karte aus OpenStreetMap (ODbL)_
 
 ## `deploy/protokoll-pruefen.php`
 
-_Protokoll-Prüfung (Server-Werkzeug zu deploy/protokoll-pruefen.sh, Inhaber 30.11.2026)_
+_Protokoll-Prüfung, Teil im Container (Server-Werkzeug zu deploy/protokoll-pruefen.sh, Inhaber 30.11.2026)._
 
-- `pp_abdruck(eintraege)`
-- `pp_zeit(e)`
-- `pp_anfang(E)`
-- `pp_mz(n, ein, viele)`
-- `pp_kette(E, fn, jetzt, seit)` – Kette hinter dem festgeschriebenen Anfang: Zahlen für das Urteil.
-- `pp_dokument(log, s, jetzt, zu, bestaetigen)` – Ein Monatsdokument gegen seinen Stand prüfen → [Fehler, Hinweise, neuer Stand oder null]
+- `pp_vermerk(e)`
+
+## `deploy/protokoll_pruefen.py`
+
+_Protokoll-Prüfung, Teil auf dem Server (Inhaber 30.11.2026) – aufgerufen von deploy/protokoll-pruefen.sh._
+
+- `monat(t, versatz)`
+- `lesen(zeilen)` – Ausgabe von „abdruck“ → (Grenzen, {Dokument: {n, bytes, e: [(Abdruck, Zeit, Art)]}}, [nicht lesbar], künftige)
+- `festhalten(dok, zu, jetzt)` – Stand eines Dokuments: alle Einträge außer Größenvermerk und (laufender Monat) noch fortschreibbarem letzten Eintrag
+- `vergleichen(alt, dok, grenzen)` – Früherer Stand gegen das Dokument von jetzt → (Abweichungen, Hinweis)
+- `pruefen(stand, abdruck, jetzt)` – → (Stufe, Protokoll 0\|1, Text, neuer Stand). stand = None: erster Lauf bzw. „bestaetigen“ (nichts zu vergleichen).
+- `schreiben(pfad, text)` – Nur für root lesbar und in einem Zug ersetzt
+- `main(argv)`
 
 ## `tests/deploy/github_stub.py`
 
@@ -1617,11 +1618,6 @@ _Aufbewahrung und Grenzen des Aktivitätsprotokolls (lib/protokoll.php, PROTOKOL
 
 - `check(n, c, i)`
 - `monat(zurueck)`
-
-**Verkettung (Inhaber 30.11.2026): jeder neue Eintrag trägt p (Prüfsumme des Vorgängers) und h (eigene)**
-
-- `kette(eintraege)` – Wie protokoll_pruefen (lib/protokoll.php), hier unabhängig nachgerechnet: (verkettet, veraendert, luecken, ohne)
-- `roh()`
 
 **Grenzen des Monatsdokuments: Ringpuffer und Byte-Grenze (Befund 22.11.2026)**
 
