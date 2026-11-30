@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-127 Dateien, 1301 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+128 Dateien, 1306 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -570,7 +570,6 @@ _Protokoll, Änderungstexte, Anmeldeversuche_
 - `protokoll_pruefsumme(e)`
 - `protokoll_vorgaenger(log, bis)` – Letzter Eintrag der Kette vor Position $bis (der Größenvermerk zählt nicht)
 - `protokoll_siegeln(e, vor)` – Eintrag an seinen Vorgänger hängen (p) und siegeln (h); ein Vorgänger von vor der Verkettung ergibt p = ''
-- `protokoll_pruefen(log, jetzt)` – Kette eines Monatsdokuments prüfen.
 - `protokoll_kundenseite()` – Getrenntes Protokoll (ADR-007 Stufe 2d, ab Trennstufe 4): Die Kundenseite (ohne internen Ordner) schreibt ihre Einträge in „kundenprotokoll/JJJJ-MM“ im …
 - `protokoll_beide()`
 - `protokoll_monat(m)` – Einträge eines Monats (zeitlich sortiert) – auf der Mitarbeiterseite ab Trennstufe 4 beide Protokolle zusammen
@@ -1116,6 +1115,17 @@ _Adressverzeichnis für die CRM-Karte aus OpenStreetMap (ODbL)_
 - `aus_osm(quelle, z)` – Zwei Durchläufe über die OSM-Datei (pyosmium); Filter laufen in C++, Python sieht nur Adressen und deren Eckpunkte.
 - `aus_json(quelle, z)` – Testdaten: Liste von {strasse, nr, plz, ort, lat, lon} (wie addr:* in OpenStreetMap).
 - `main(argv)`
+
+## `deploy/protokoll-pruefen.php`
+
+_Protokoll-Prüfung (Server-Werkzeug zu deploy/protokoll-pruefen.sh, Inhaber 30.11.2026)_
+
+- `pp_abdruck(eintraege)`
+- `pp_zeit(e)`
+- `pp_anfang(E)`
+- `pp_mz(n, ein, viele)`
+- `pp_kette(E, fn, jetzt, seit)` – Kette hinter dem festgeschriebenen Anfang: Zahlen für das Urteil.
+- `pp_dokument(log, s, jetzt, zu, bestaetigen)` – Ein Monatsdokument gegen seinen Stand prüfen → [Fehler, Hinweise, neuer Stand oder null]
 
 ## `tests/deploy/github_stub.py`
 

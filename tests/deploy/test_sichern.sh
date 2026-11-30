@@ -519,7 +519,7 @@ cp -r "$REPO/tests/fixtures/data-seed" "$P/daten"
 printf '#!/bin/sh\necho "$(ls sicherungen/daten-*.tar.gz 2>/dev/null | wc -l)" >> pp-aufrufe\nexit 1\n' > "$P/deploy/protokoll-pruefen.sh"
 sh "$P/deploy/sichern.sh" --jetzt >/dev/null && PP=0 || PP=$?
 export PP
-ok "Protokoll-Prüfung läuft mit der Sicherung (einmal, vor dem Archiv); ihr Fehlschlag hält die Sicherung nicht auf" \
-  '[ "$PP" = 0 ] && [ "$(cat "$P/pp-aufrufe")" = 0 ] && [ "$(ls "$P"/sicherungen/daten-*.tar.gz | wc -l)" -eq 1 ] && [ "$(feld "$P/daten" ok)" = True ]'
+ok "Protokoll-Prüfung läuft mit der Sicherung (einmal, vor dem Archiv); eine Abweichung (Ende 1) hält die Sicherung nicht auf, steht aber in deren Status" \
+  '[ "$PP" = 0 ] && [ "$(cat "$P/pp-aufrufe")" = 0 ] && [ "$(ls "$P"/sicherungen/daten-*.tar.gz | wc -l)" -eq 1 ] && [ "$(feld "$P/daten" ok)" = True ] && feld "$P/daten" meldung | grep -q "Protokoll-Prüfung meldet eine Abweichung"'
 echo "$PASS/$((PASS + FAIL)) passed"
 [ "$FAIL" -eq 0 ]

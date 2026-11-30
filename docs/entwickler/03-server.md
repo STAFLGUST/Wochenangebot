@@ -437,30 +437,43 @@ Eintrag an das Monatsdokument `protokoll/<JJJJ-MM>` (UTC) an:
   der verworfenen Einträge und wird fortgeschrieben (ein Vermerk je Monat, sonst füllte er selbst das Dokument). Das
   Format bleibt eine Liste von Einträgen (GR-006): eine Vorversion liest gekürzte Dokumente unverändert weiter.
 - **Verkettung – fälschungssicheres Protokoll (Inhaber 30.11.2026):** jeder Eintrag trägt zwei zusätzliche Felder: `p`
-  (Prüfsumme des Vorgängers beim Schreiben) und `h` (SHA-256 über alle Felder samt `p`, auf 128 Bit gekürzt – rund 75 Bytes mehr je Eintrag, `protokoll_pruefsumme()`).
-  `audit()` hängt jeden Eintrag mit `protokoll_siegeln()` an den letzten Eintrag der Kette (`protokoll_vorgaenger()`).
-  Wer einen alten Eintrag ändert oder entfernt, bricht die Kette an dieser Stelle; wer sie danach neu berechnet, ändert
-  die Prüfsummen aller späteren Einträge – das fällt gegen den **Anker** auf, den der Server außerhalb der Anwendung
-  aufbewahrt (siehe unten). Regeln:
+  (Prüfsumme des Vorgängers beim Schreiben) und `h` (SHA-256 über alle Felder samt `p`, auf 128 Bit gekürzt – rund 75 Bytes
+  mehr je Eintrag, `protokoll_pruefsumme()`). `audit()` hängt jeden Eintrag mit `protokoll_siegeln()` an den letzten Eintrag
+  der Kette (`protokoll_vorgaenger()`).
   - Das Zusammenfassen fortlaufender Bearbeitung (`$merge`) ändert nur den letzten Eintrag (höchstens 30 Minuten alt) und
-    siegelt ihn neu. Ein Eintrag, der älter ist, ändert sich nie mehr – nur solche werden verankert.
-  - Der Größenvermerk `protokoll_groesse` wird an seiner Stelle fortgeschrieben und gehört nicht zur Kette (kein `p`/`h`).
-  - Kürzen (`protokoll_kuerzen()`) entfernt Einträge mitten aus der Kette – das hinterlässt Lücken. Von außen lässt sich
-    das nicht von Löschen unterscheiden; die Prüfung nimmt Lücken deshalb nur hin, wenn das Dokument einen Größenvermerk
-    trägt **und** an einer der Grenzen steht (mindestens halb so groß), und meldet sie dann als Hinweis.
-  - Einträge von vor der Verkettung haben weder `p` noch `h`; sie stehen nur am Anfang eines Dokuments. Wer selbst ins
-    Protokoll schreibt (heute nur `deploy/notfall-aus.php`), nutzt `protokoll_siegeln()`.
-  - `protokoll_pruefen()` zählt je Monatsdokument: verkettet, alt, ohne Prüfsumme mitten in der Kette, verändert, Lücken,
-    gekürzt – und nennt den Anker (jüngster Eintrag, der sich nicht mehr ändert und den das Kürzen zuletzt verwirft).
-  - **Tägliche Prüfung:** `deploy/protokoll-pruefen.sh` (läuft mit `deploy/sichern.sh`) lässt `deploy/protokoll-pruefen.php`
-    im Container alle aufbewahrten Monate prüfen und vergleicht mit `sicherungen/protokoll-anker.json` (nur root, für die
-    Anwendung nicht erreichbar, Teil der externen Kopie). Ergebnis: Dokument `protokoll-pruefung` → Konfigurationsprüfung
-    im Modul Sicherheit (`protokoll_pruefung_stand()`); bei Abweichung ein Vorgang `protokoll_pruefung` im Protokoll und
-    die Benachrichtigung „Sicherheitsereignisse“. Betrieb und Grenzen: `docs/entwickler/08-betrieb.md`.
+    siegelt ihn neu. Der Größenvermerk `protokoll_groesse` wird an seiner Stelle fortgeschrieben und gehört nicht zur Kette.
+    Einträge von vor der Verkettung haben weder `p` noch `h`. Wer selbst ins Protokoll schreibt (heute nur
+    `deploy/notfall-aus.php`), nutzt `protokoll_siegeln()`.
+  - **Leser bekommen `p` und `h` nie** (`protokoll_maskieren()` entfernt sie bei allen Einträgen): `h` geht über genau die
+    Felder, die die Maskierung verbirgt – wer es bekäme, könnte einen maskierten Eintrag durch Ausprobieren nachrechnen.
+  - **Die Prüfsumme braucht kein Geheimnis.** Wer die Daten schreiben kann, kann auch eine gültige Kette bauen und einen
+    Größenvermerk fälschen. Nichts, was im Dokument steht, gilt deshalb als Beleg; geprüft wird nur gegen den **Stand
+    außerhalb der Anwendung**: `deploy/protokoll-pruefen.sh` (täglich mit `deploy/sichern.sh`) lässt
+    `deploy/protokoll-pruefen.php` im Container alle aufbewahrten Monate mit `sicherungen/protokoll-anker.json` vergleichen
+    (nur root, für die Anwendung nicht erreichbar, Teil der externen Kopie). Die Regeln stehen im Kopf des Skripts; kurz:
+    - *Abgeschlossene Monate* ändern sich nie mehr – der Stand hält den Abdruck des ganzen Dokuments, jede Änderung ist eine
+      Abweichung (auch an Einträgen von vor der Verkettung).
+    - *Laufender Monat:* festgeschriebener Anfang (Altbestand bzw. Bestätigtes) unverändert; jede Prüfsumme passt; kein
+      Eintrag ohne Prüfsumme dahinter; der verankerte Eintrag ist noch da (sonst wurde die Kette neu berechnet); nicht mehr
+      feste Einträge als damals (sonst eingeschoben); neue Lücken nur dort, wo Einträge fehlen (sonst geändert und neu
+      gesiegelt).
+    - *Entfernte Einträge:* Kürzen an der Größengrenze (`protokoll_kuerzen()`) ist vorgesehen, sieht von außen aber aus wie
+      Löschen. Es ist nie „unverändert“: **Hinweis** (Warnung, Benachrichtigung), wenn der Größenvermerk um mindestens so
+      viel gewachsen ist und das Dokument jetzt oder beim letzten Lauf an einer Grenze stand – sonst Abweichung. Diese
+      Lücke bleibt: wer ein Dokument an der Grenze hat oder es dorthin auffüllt, kann Einträge als „Kürzung“ entfernen; das
+      fällt nur als Hinweis auf.
+  - Ergebnis: Ausgabe des Laufs und `sicherungen/protokoll-pruefung.txt` (root, maßgeblich), Status der Datensicherung bei
+    Abweichung, Dokument `protokoll-pruefung` → Konfigurationsprüfung im Modul Sicherheit (`protokoll_pruefung_stand()`:
+    unverändert / gekürzt / Abweichung / veraltet), dazu ein Vorgang `protokoll_pruefung` im Protokoll (in `SEC_LOG_TYPES`)
+    und die Benachrichtigung „Sicherheitsereignisse“. Eine Abweichung bleibt gemeldet, bis
+    `sh deploy/protokoll-pruefen.sh bestaetigen` den gesehenen Stand festschreibt.
+  - **Grenzen:** Einträge seit dem letzten Lauf sind noch nicht festgehalten; wer root auf dem Server ist, kann auch den
+    Stand dort ändern (dann zeigt es nur die externe Kopie); der seltene Fall, dass ein großer Import das Dokument in einem
+    Tag von unter der halben Grenze über die Grenze und wieder weit darunter bringt, wird als Abweichung gemeldet.
   - **Rückfall auf eine Vorversion:** sie liest die Einträge unverändert (zwei Felder mehr), schreibt aber Einträge ohne
-    Prüfsumme und fasst zusammen, ohne neu zu siegeln. Nach der Rückkehr meldet die Prüfung für diese Zeit „ohne
-    Prüfsumme“ bzw. „geändert“ – ansehen und mit `sh deploy/protokoll-pruefen.sh bestaetigen` hinnehmen. Dasselbe gilt nach
-    `deploy/daten-trennen.sh zusammenfuehren` von Trennstufe 4 (das Protokoll der Kundenseite wird nach Zeit einsortiert).
+    Prüfsumme und fasst zusammen, ohne neu zu siegeln. Nach der Rückkehr meldet die Prüfung für diese Zeit eine Abweichung –
+    ansehen und mit `bestaetigen` hinnehmen. Dasselbe gilt nach `deploy/daten-trennen.sh zusammenfuehren` von Trennstufe 4
+    (das Protokoll der Kundenseite wird nach Zeit einsortiert).
 
 Fehlversuche bei der Anmeldung zählt `attempts_record()` im Dokument `logins` (Schlüssel: SHA-256 der IPv4-Adresse
 bzw. des IPv6-/64-Netzes, `client_key`); Grenzen aus `config.php` (`max_attempts`, `lock_minutes`).

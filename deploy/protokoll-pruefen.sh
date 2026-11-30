@@ -1,18 +1,20 @@
 #!/bin/sh
 # Protokoll-Prüfung (Inhaber 30.11.2026): Ist das Protokoll der Plattform nachträglich geändert worden?
 # Jeder Protokolleintrag trägt eine Prüfsumme über sich und seinen Vorgänger (app/api/lib/protokoll.php, „Verkettung“). Dieses
-# Skript lässt die Kette aller aufbewahrten Monate prüfen (deploy/protokoll-pruefen.php im Container, der alle Daten sieht)
-# und vergleicht sie mit dem Anker vom letzten Lauf: sicherungen/protokoll-anker.json – nur für root, für die Anwendung nicht
-# erreichbar, und Teil der externen Kopie der Datensicherung (deploy/sicherung-extern.sh). Wer das Protokoll in der Anwendung
-# ändert und die Kette neu berechnet, fällt beim nächsten Lauf auf; wer auch den Anker auf dem Server ändert, fällt gegen
-# die externe Kopie auf (dort liegen die Anker der letzten Tage, Wochen und Monate).
+# Skript lässt alle aufbewahrten Monate prüfen (deploy/protokoll-pruefen.php im Container, der alle Daten sieht – dort stehen
+# die Regeln) und vergleicht sie mit dem Stand vom letzten Lauf: sicherungen/protokoll-anker.json – nur für root, für die
+# Anwendung nicht erreichbar, und Teil der externen Kopie der Datensicherung (deploy/sicherung-extern.sh). Wer das Protokoll
+# in der Anwendung ändert, fällt beim nächsten Lauf auf – auch wenn er die Prüfsummen neu berechnet; wer auch den Stand auf
+# dem Server ändert, fällt gegen die externe Kopie auf (dort liegen die Stände der letzten Tage, Wochen und Monate).
 #
 #   sh /opt/wochenangebot/deploy/protokoll-pruefen.sh               # prüfen (läuft täglich mit der Datensicherung)
 #   sh /opt/wochenangebot/deploy/protokoll-pruefen.sh bestaetigen   # gesehene, erklärte Abweichung hinnehmen
 #
-# Ergebnis: Ausgabe hier, Modul Sicherheit → Konfigurationsprüfung („Protokoll-Prüfung“), bei Abweichung ein Eintrag im
-# Protokoll und die Benachrichtigung „Sicherheitsereignisse“. Ende 0 = in Ordnung, 1 = Abweichung, 2 = nicht prüfbar.
-# Ändert nichts am Protokoll selbst. Test: tests/deploy/test_protokoll_pruefen.sh.
+# Ergebnis: Ausgabe hier und in sicherungen/protokoll-pruefung.txt (nur root – die Anzeige in der Anwendung könnte ein
+# Angreifer dort überschreiben); dazu Modul Sicherheit → Konfigurationsprüfung („Protokoll-Prüfung“), ein Eintrag im
+# Protokoll und die Benachrichtigung „Sicherheitsereignisse“. Ende 0 = keine Abweichung (auch mit Hinweis auf entfernte
+# Einträge wegen der Größe), 1 = Abweichung, 2 = nicht prüfbar. Ändert nichts am Protokoll selbst.
+# Test: tests/deploy/test_protokoll_pruefen.sh.
 set -eu
 cd "$(dirname "$0")/.."
 MODUS=${1:-pruefen}
@@ -28,15 +30,21 @@ if [ -f "$DATEI" ] && [ ! -L "$DATEI" ]; then ALT=$(head -c 262144 "$DATEI"); fi
 RC=0
 AUS=$(${DOCKER:-docker} compose exec -T -u www-data "$DIENST" php -- "$MODUS" "$ALT" < deploy/protokoll-pruefen.php) || RC=$?
 ZUSTAND=$(printf '%s\n' "$AUS" | sed -n '1s/^ZUSTAND //p')
-# Der neue Stand kommt aus dem Container: nur ein einzeiliges JSON-Objekt mit den beiden bekannten Feldern übernehmen
-case "$ZUSTAND" in
-  '{"t":"'*'","anker":{'*'},"bestaetigt":{'*'}}') ;;
-  *) echo "Protokoll-Prüfung nicht möglich (Dienst $DIENST nicht erreichbar oder unerwartete Antwort) – Anker unverändert" >&2; exit 2 ;;
-esac
-[ "$RC" = 0 ] || [ "$RC" = 1 ] || { echo "Protokoll-Prüfung nicht möglich (Ende $RC) – Anker unverändert" >&2; exit 2; }
+TEXT=$(printf '%s\n' "$AUS" | sed 1d | tr -d '\000-\010\013-\037' | cut -c1-2000)   # Text aus dem Container: ohne Steuerzeichen
+# Ergebnis für root festhalten (geht mit in die externe Kopie) – auch wenn nicht geprüft werden konnte
+ergebnis() { printf '%s Ende %s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" > "$ZIEL/.protokoll-pruefung.tmp" && chmod 600 "$ZIEL/.protokoll-pruefung.tmp" && mv -fT "$ZIEL/.protokoll-pruefung.tmp" "$ZIEL/protokoll-pruefung.txt"; }
+# Der neue Stand kommt aus dem Container: nur ein einzeiliges JSON-Objekt in der bekannten Form und Größe übernehmen
+GUT=0
+case "$ZUSTAND" in '{"t":"'*'","dokumente":{'*'}}') [ "${#ZUSTAND}" -le 100000 ] && GUT=1 ;; esac
+if [ "$GUT" = 0 ] || { [ "$RC" != 0 ] && [ "$RC" != 1 ]; }; then
+  ergebnis 2 "nicht prüfbar (Dienst $DIENST nicht erreichbar oder unerwartete Antwort, Ende $RC) – Stand unverändert"
+  echo "Protokoll-Prüfung nicht möglich (Dienst $DIENST nicht erreichbar oder unerwartete Antwort, Ende $RC) – Stand unverändert" >&2
+  exit 2
+fi
 TMP=$(mktemp "$ZIEL/.protokoll-anker.XXXXXX")
 printf '%s\n' "$ZUSTAND" > "$TMP"
 chmod 600 "$TMP"
 mv -fT "$TMP" "$DATEI"
-printf '%s\n' "$AUS" | sed 1d | tr -d '\000-\010\013-\037'   # Text aus dem Container: ohne Steuerzeichen ausgeben
+ergebnis "$RC" "$TEXT"
+printf '%s\n' "$TEXT"
 exit "$RC"

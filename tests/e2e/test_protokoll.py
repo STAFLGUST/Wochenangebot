@@ -93,6 +93,9 @@ stand = roh()
 check('Verkettung: Anmeldung, Vermerk und beide Fehlversuche tragen p und h, Prüfsummen stimmen (hier nachgerechnet), keine Lücke',
       kette(stand) == (4, 0, 0, 0) and [e['a'] for e in stand] == ['login', 'protokoll_aufbewahrung', 'login_fail', 'login_fail']
       and stand[0]['p'] == '' and all(len(e['h']) == 32 for e in stand) and stand[2]['p'] == stand[1]['h'], (kette(stand), [e.get('a') for e in stand]))
+leser = A.call('log')[1]['entries']
+check('… Leser des Protokolls bekommen keine Prüfsummen (aus h ließe sich ein maskierter Eintrag nachrechnen)',
+      len(leser) >= 4 and not any('h' in e or 'p' in e for e in leser), [sorted(e) for e in leser[:1]])
 stand[2]['ip'] = '203.0.113.99'
 check('… ein nachträglich geänderter Eintrag fällt auf', kette(stand)[1] == 1, kette(stand))
 del stand[2]

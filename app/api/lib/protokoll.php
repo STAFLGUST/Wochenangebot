@@ -65,8 +65,10 @@ function protokoll_kuerzen(array $log): array
    Prüfsumme über alle Felder samt p. Wer einen alten Eintrag ändert oder entfernt, bricht die Kette an dieser Stelle; wer sie
    danach neu berechnet, ändert die Prüfsumme aller späteren Einträge – das fällt gegen den Anker auf, den die tägliche Prüfung
    außerhalb der Anwendung ablegt (deploy/protokoll-pruefen.sh: sicherungen/protokoll-anker.json, geht mit in die externe Kopie).
-   Was die Kette nicht leistet: Einträge seit dem letzten Anker schützt sie nicht, und wer root auf dem Server ist, kann auch
-   den Anker dort ändern – dann bleibt der Vergleich mit der externen Kopie.
+   Die Prüfsumme braucht kein Geheimnis: wer die Daten schreiben kann, kann auch eine gültige Kette bauen. Belastbar wird sie
+   erst durch den Stand außerhalb der Anwendung – geprüft wird deshalb nur dort (deploy/protokoll-pruefen.php, mit allen Regeln).
+   Was die Kette nicht leistet: Einträge seit dem letzten Lauf schützt sie nicht, und wer root auf dem Server ist, kann auch
+   den Stand dort ändern – dann bleibt der Vergleich mit der externen Kopie.
    Regeln beim Schreiben (audit): neue Einträge hängen an den letzten Eintrag der Kette; das Zusammenfassen fortlaufender
    Bearbeitung ändert nur den letzten Eintrag (höchstens 30 Minuten alt) und siegelt ihn neu; der Größenvermerk
    (protokoll_groesse) wird an seiner Stelle fortgeschrieben und gehört deshalb nicht zur Kette. Einträge von vor der
@@ -93,37 +95,6 @@ function protokoll_siegeln(array $e, ?array $vor): array
     $e['h'] = protokoll_pruefsumme($e);
     return $e;
 }
-/* Kette eines Monatsdokuments prüfen. Liefert Zahlen, kein Urteil (das fällt deploy/protokoll-pruefen.php mit Anker und
-   bestätigtem Stand): eintraege (ohne Größenvermerk), verkettet, alt (von vor der Verkettung, nur am Anfang), ohne (ohne
-   Prüfsumme, obwohl die Kette schon begonnen hat), veraendert (Prüfsumme passt nicht zum Inhalt), luecken (Vorgänger fehlt),
-   gekuerzt (laut Größenvermerk wegen der Größe entfernt), kuerzung (Vermerk vorhanden und Dokument an einer der Grenzen –
-   nur dann erklärt er Lücken), anker (Prüfsumme des jüngsten Eintrags, der sich nicht mehr ändert: älter als die 30 Minuten
-   des Zusammenfassens und keiner von denen, die das Kürzen zuerst verwirft), marken (alle h und p: steht ein früherer Anker
-   darin, ist die Kette bis dorthin unverändert). */
-function protokoll_pruefen(array $log, ?int $jetzt = null): array
-{
-    $jetzt = $jetzt ?? time();
-    $r = ['eintraege' => 0, 'verkettet' => 0, 'alt' => 0, 'ohne' => 0, 'veraendert' => 0, 'luecken' => 0, 'gekuerzt' => 0, 'kuerzung' => false, 'anker' => '', 'marken' => []];
-    $vor = null; $vermerk = false;
-    foreach ($log as $e) {
-        if (!is_array($e)) { $r['eintraege']++; $r['veraendert']++; continue; }
-        if (($e['a'] ?? '') === 'protokoll_groesse' && !isset($e['h'])) { $vermerk = true; $r['gekuerzt'] += max(0, (int)($e['weg'] ?? 0)); continue; }
-        $r['eintraege']++;
-        if (!isset($e['h'])) { if ($r['verkettet']) $r['ohne']++; else $r['alt']++; continue; }
-        $r['verkettet']++;
-        $p = (string)($e['p'] ?? '');
-        if (!hash_equals(protokoll_pruefsumme($e), (string)$e['h'])) $r['veraendert']++;
-        if ($vor === null ? $p !== '' : $p !== (string)$vor['h']) $r['luecken']++;
-        $vor = $e;
-        $r['marken'][(string)$e['h']] = true;
-        if ($p !== '') $r['marken'][$p] = true;
-        if (!in_array($e['a'] ?? '', ['kunde_login', 'kunde_password'], true) && strtotime((string)($e['t'] ?? '')) <= $jetzt - 1800) $r['anker'] = (string)$e['h'];
-    }
-    // Gekürzt wird nur an den Grenzen (protokoll_kuerzen); ein Vermerk in einem kleinen Dokument erklärt keine Lücke
-    $r['kuerzung'] = $vermerk && (count($log) >= PROTOKOLL_EINTRAEGE_MAX / 2 || strlen((string)json_encode($log)) >= PROTOKOLL_BYTES_MAX / 2);
-    return $r;
-}
-
 /* Getrenntes Protokoll (ADR-007 Stufe 2d, ab Trennstufe 4): Die Kundenseite (ohne internen Ordner) schreibt ihre Einträge in
    „kundenprotokoll/JJJJ-MM“ im gemeinsamen Ordner; das Protokoll der Mitarbeiterseite und des Postausgangs liegt innen und ist für
    die Kundenseite nicht lesbar (Änderungen an Kunden, Nutzern, Personal …). Die Mitarbeiterseite liest beide zusammen
@@ -182,6 +153,11 @@ const LOG_KUNDENDATEN_TEXT = ['customers' => 'Kundendaten geändert', 'kunde_log
    serverseitig durch (GR-103). */
 function protokoll_maskieren(array $entries, array $me): array
 {
+    // Prüfsummen der Verkettung nie an Leser: h geht über genau die Felder, die unten verborgen werden – wer es bekäme, könnte
+    // einen maskierten Eintrag durch Ausprobieren nachrechnen (Name und Zeitraum einer Abwesenheit, Kunde einer Anmeldung);
+    // das p des Folgeeintrags verrät denselben Wert. Deshalb bei allen Einträgen entfernen, nicht nur bei maskierten.
+    foreach ($entries as &$x) unset($x['p'], $x['h']);
+    unset($x);
     $kunden = may($me, 'kunden.sehen');
     $hr = may($me, 'hr.verwalten');
     if ($kunden && $hr) return $entries;

@@ -814,7 +814,7 @@ name = "protokoll-pruefung"
 eigentuemer = "plattform"
 bereich = "intern"
 schutz = "intern"
-beschreibung = "Ergebnis der täglichen Protokoll-Prüfung (deploy/protokoll-pruefen.php: Verkettung und Anker; Anzeige in der Konfigurationsprüfung) – der Anker selbst liegt außerhalb der Anwendung in sicherungen/protokoll-anker.json"
+beschreibung = "Ergebnis der täglichen Protokoll-Prüfung (deploy/protokoll-pruefen.php; Anzeige in der Konfigurationsprüfung) – der Stand zum Vergleich und das maßgebliche Ergebnis liegen außerhalb der Anwendung in sicherungen/ (protokoll-anker.json, protokoll-pruefung.txt)"
 
 [[dokument]]
 name = "benachrichtigungen"

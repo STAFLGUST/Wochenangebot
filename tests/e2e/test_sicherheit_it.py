@@ -60,13 +60,15 @@ def pp():
 def zeit(stunden):
     return (datetime.now(timezone.utc) - timedelta(hours=stunden)).strftime('%Y-%m-%dT%H:%M:%SZ')
 check('Protokoll-Prüfung: ohne Lauf Hinweis mit dem Weg', pp()['level'] == 'warn' and 'noch kein Lauf' in pp()['text'] and 'deploy/protokoll-pruefen.sh' in pp()['hint'], pp())
-storage_write('protokoll-pruefung', {'t': zeit(2), 'ok': True, 'text': '40 von 40 Einträgen in 1 Monat verkettet, keine Abweichung', 'fehler': [], 'hinweise': []})
-check('Protokoll-Prüfung: frischer Lauf ohne Abweichung → in Ordnung', pp()['level'] == 'ok' and 'unverändert' in pp()['text'] and '40 von 40' in pp()['text'] and pp()['hint'] == '', pp())
+storage_write('protokoll-pruefung', {'t': zeit(2), 'ok': True, 'text': '40 Einträge in 1 Monat geprüft, keine Abweichung', 'fehler': [], 'hinweise': []})
+check('Protokoll-Prüfung: frischer Lauf ohne Abweichung → in Ordnung', pp()['level'] == 'ok' and 'unverändert' in pp()['text'] and '40 Einträge' in pp()['text'] and pp()['hint'] == '', pp())
 storage_write('protokoll-pruefung', {'t': zeit(40), 'ok': True, 'text': 'x', 'fehler': [], 'hinweise': []})
 check('Protokoll-Prüfung: letzter Lauf älter als 36 Stunden → Warnung', pp()['level'] == 'warn' and 'veraltet' in pp()['text'], pp())
 storage_write('protokoll-pruefung', {'t': zeit(1), 'ok': False, 'text': '1 Monatsdokument mit Abweichung: protokoll/2026-11: 1 Eintrag nachträglich geändert', 'fehler': ['x'], 'hinweise': []})
 check('Protokoll-Prüfung: Abweichung → rot, mit dem Befund und dem Weg zum Bestätigen', pp()['level'] == 'bad' and 'nachträglich geändert' in pp()['text'] and 'bestaetigen' in pp()['hint'], pp())
-storage_write('protokoll-pruefung', {'t': zeit(1), 'ok': True, 'text': '40 von 40 Einträgen in 1 Monat verkettet, keine Abweichung', 'fehler': [], 'hinweise': []})
+storage_write('protokoll-pruefung', {'t': zeit(1), 'ok': True, 'text': 'Einträge wegen der Größe entfernt: protokoll/2026-11: 2 Einträge entfernt', 'fehler': [], 'hinweise': ['protokoll/2026-11: 2 Einträge entfernt']})
+check('Protokoll-Prüfung: Einträge wegen der Größe entfernt → Warnung „gekürzt“, nie „unverändert“', pp()['level'] == 'warn' and 'gekürzt' in pp()['text'] and 'unverändert' not in pp()['text'] and 'Größengrenze' in pp()['hint'], pp())
+storage_write('protokoll-pruefung', {'t': zeit(1), 'ok': True, 'text': '40 Einträge in 1 Monat geprüft, keine Abweichung', 'fehler': [], 'hinweise': []})
 A.call('benachrichtigung_save', {'events': {'sicherheit': {'on': True, 'to': 'it@example.org'}}})
 titles = {c['title']: c for c in A.call('security_status')[1]['config']}
 check('alarm on → ok', titles['Alarm bei Sicherheitsereignissen']['level'] == 'ok' and 'it@example.org' in titles['Alarm bei Sicherheitsereignissen']['text'])
