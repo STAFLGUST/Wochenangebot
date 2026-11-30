@@ -409,7 +409,21 @@ Lücke in PHP oder Apache hätte dort bisher mehr Spielraum gehabt als auf der K
   `keycloak-db` (Start, Sonderrechte, `pg_dump` wie `deploy/sichern.sh`, Neustart mit vorhandenen Daten), 4 `caddy` (Ports 80
   und 443, Zertifikate in `/data`, nur `NET_BIND_SERVICE`, nur lesbar).
 - **Nicht in der CI prüfbar:** eine echte Anmeldung über Keycloak durch den gehärteten Container (die Keycloak-Prüfung der CI
-  läuft ohne Docker, `tests/oidc/`). Nach dem Release einmal anmelden und eine Seite öffnen.
+  läuft ohne Docker, `tests/oidc/`). Die Prüfung nach dem Einspielen (`freigabe-einspielen.sh`) sieht nur, dass die Hosts
+  antworten – scheitert erst die Anmeldung, Keycloak oder dessen Datenbank, geht der Release **nicht** von selbst zurück.
+- **Vor dem Release auf dem Server** (nur lesen; `caddy` und der Apache-Hauptprozess kommen als root ohne Sonderrechte bzw. als
+  `www-data` an keine fremden Dateien mehr):
+  - `stat -c '%a %U %n' Caddyfile deploy/anmeldung/apache-oidc.conf` – erwartet für alle lesbar (644)
+  - `docker compose exec -T caddy find /data /config ! -user root` – erwartet keine Ausgabe
+- **Abnahme direkt nach dem Release:**
+  1. `docker compose ps` – kein Dienst „Restarting“
+  2. `curl -fsS https://login.dashboard-stafl.de/realms/mitarbeiter/.well-known/openid-configuration >/dev/null && echo ok`
+  3. einmal anmelden und etwas speichern
+  4. `sh deploy/sichern.sh --jetzt` – der erste Abzug der Keycloak-Datenbank unter den neuen Rechten
+  5. `docker compose logs --since 10m app-mitarbeiter | grep -iE "permission denied|read-only file system"` – erwartet keine Ausgabe
+  Scheitert die Anmeldung: `sh deploy/release-zurueck.sh` (braucht keine Sicherung) oder vorübergehend `sh deploy/notzugang.sh an`.
+- **HSTS für alle Subdomains von dashboard-stafl.de:** vor dem Release die DNS-Zone einmal gegen die Hosts im Caddyfile
+  abgleichen (kein Eintrag, der im Browser nur über HTTP erreichbar wäre) – Browser merken sich die Pflicht ein Jahr.
 
 ## Wirkung
 

@@ -531,7 +531,7 @@ if cdx up -d --no-deps caddy >/tmp/caddy-start.txt 2>&1; then
   for _ in $(seq 1 30); do [ "$(cdx exec -T caddy wget -qO- --no-check-certificate https://localhost/ 2>/dev/null)" = haertung-tls ] && break; sleep 1; done
   [ "$(cdx exec -T caddy wget -qO- --no-check-certificate https://localhost/ 2>/dev/null)" = haertung-tls ] && cdx exec -T caddy test -d /data/caddy/pki \
     && ok "caddy: Port 443 mit Zertifikat, Zertifikate im Volume /data" || nein "caddy: Port 443 oder /data" "$(cdx logs --tail 10 caddy 2>&1)"
-  AUS="$(cdx exec -T caddy sh -c 'grep -E "^(CapEff|CapBnd|NoNewPrivs):" /proc/1/status | tr -s "\t " " " | tr "\n" " "' 2>/dev/null)"
+  AUS="$(cdx exec -T caddy sh -c 'grep -E "^(CapEff|CapBnd|NoNewPrivs):" /proc/1/status | tr -s "\t " " " | tr "\n" " "' 2>/dev/null || true)"   # nie abbrechen: sonst bliebe das Probe-Projekt stehen
   [ "$AUS" = "CapEff: 0000000000000400 CapBnd: 0000000000000400 NoNewPrivs: 1 " ] && ok "caddy: nur das Sonderrecht zum Öffnen der Ports (NET_BIND_SERVICE), keine Rechteausweitung" || nein "caddy: Sonderrechte" "$AUS"
   ! cdx exec -T caddy sh -c 'touch /etc/caddy/probe || touch /usr/bin/probe' 2>/dev/null && cdx exec -T caddy sh -c 'touch /config/.probe && touch /tmp/.probe' 2>/dev/null \
     && ok "caddy: Dateisystem nur lesbar, /config und /tmp beschreibbar" || nein "caddy: Dateisystem"
