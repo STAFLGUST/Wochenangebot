@@ -10,27 +10,30 @@ Eintrags fest; dieses Skript vergleicht Eintrag für Eintrag mit der Ausgabe von
     python3 deploy/protokoll_pruefen.py <pruefen|bestaetigen> <Ordner sicherungen> < Ausgabe von „abdruck“
 
 Ausgabe: Zeile 1 „<Stufe> <Protokoll 0|1>“ (Stufe ok, gekuerzt, abweichung oder fehler; 1 = ins Protokoll der Anwendung
-eintragen), Zeile 2 der Text. Ende 0 = keine Abweichung, 1 = Abweichung, 2 = nicht prüfbar (Stand bleibt). Dieselben
+eintragen), Zeile 2 der Text, bei „bestaetigen“ Zeile 3 die ungekürzte Liste des Hingenommenen. Ende 0 = keine Abweichung, 1 = Abweichung, 2 = nicht prüfbar (Stand bleibt). Dieselben
 zwei Zeilen stehen mit Zeit in <Ordner>/protokoll-pruefung.txt (nur root – maßgeblich, die Anzeige in der Anwendung
 könnte dort jemand überschreiben).
 
 Regeln je Monatsdokument (was beim letzten Lauf da war, muss noch da sein – in derselben Reihenfolge, davor nichts Neues):
 - Ein früherer Eintrag fehlt oder ist geändert → Abweichung. Ausnahme ist nur das Kürzen an der Größengrenze
   (protokoll_kuerzen): es verwirft die ältesten Kundenanmeldungen, dann die ältesten Kunden-Passwörter, dann die ältesten
-  übrigen. Genau so fehlende Einträge in einem Dokument, das mindestens halb an einer Grenze ist und einen Größenvermerk
-  trägt, sind ein Hinweis („gekuerzt“, nie „ok“) – jedes andere Fehlen ist eine Abweichung.
-- Neue Einträge stehen hinter den früheren und tragen eine Zeit nach dem letzten Lauf (eine Stunde Spielraum), sonst
-  Abweichung (eingeschoben bzw. rückdatiert).
+  übrigen. Genau so fehlende Einträge in einem Dokument, das jetzt an der Grenze der Einträge oder mindestens halb an der
+  Grenze der Bytes steht und einen Größenvermerk trägt, sind ein Hinweis („gekuerzt“, nie „ok“) – jedes andere Fehlen ist
+  eine Abweichung.
+- Neue Einträge stehen hinter den früheren und tragen eine Zeit zwischen dem letzten Lauf und jetzt (je eine Stunde
+  Spielraum) in genau der Form, die die Anwendung schreibt – sonst Abweichung (eingeschoben, rück- oder vordatiert).
 - Abgeschlossene Monate ändern sich gar nicht mehr; ein Dokument eines aufbewahrten Monats darf nicht verschwinden und
   keines eines früheren Monats neu auftauchen; nicht lesbare Dokumente und solche künftiger Monate sind Abweichungen.
-- Nicht festgehalten wird der letzte Eintrag eines laufenden Monats, solange audit() ihn fortschreiben darf (Zusammenfassen
-  fortlaufender Bearbeitung, 30 Minuten; hier eine Stunde), und der Größenvermerk (wird fortgeschrieben).
+- Nicht festgehalten werden die Einträge der letzten Stunde am Ende eines laufenden Monats (audit() darf den letzten
+  30 Minuten lang fortschreiben oder beim Zusammenfassen wegnehmen – dann ist der davor wieder der letzte) und der
+  Größenvermerk (wird fortgeschrieben).
 Bei einer Abweichung bleibt der Stand dieses Dokuments stehen – sie wird bei jedem Lauf gemeldet, bis „bestaetigen“ den
-jetzigen Stand festhält.
+jetzigen Stand festhält. „bestaetigen“ vergleicht vorher noch einmal und nennt ungekürzt, was es hinnimmt (Ausgabe und
+Ergebnisdatei) – auch das, was seit der letzten Meldung dazugekommen ist.
 
 Grenzen der Aussage: Was zwischen zwei Läufen geschrieben und wieder entfernt wird, sieht die Prüfung nicht; ebenso wenig
-erfundene neue Einträge mit jetziger Zeit. An der Größengrenze können die ältesten Einträge unbemerkt verdrängt werden
-(Hinweis „gekuerzt“). Test: tests/deploy/test_protokoll_pruefen.sh."""
+erfundene neue Einträge mit jetziger Zeit. Wer ein Dokument an die Größengrenze bringt, kann die ältesten Einträge verdrängen –
+das zeigt nur der Hinweis „gekuerzt“. Test: tests/deploy/test_protokoll_pruefen.sh."""
 import collections
 import json
 import os
@@ -74,50 +77,44 @@ def lesen(zeilen):
 
 
 def festhalten(dok, zu, jetzt):
-    """Stand eines Dokuments: alle Einträge außer Größenvermerk und (laufender Monat) noch fortschreibbarem letzten Eintrag"""
-    e = dok['e']
-    if not zu and e and e[-1][2] != 'V' and jetzt - SPIEL < e[-1][1] <= jetzt + 300:
-        e = e[:-1]
-    return {'zu': zu, 't': jetzt, 'n': dok['n'], 'bytes': dok['bytes'], 'e': [fp + kl for fp, _, kl in e if kl != 'V']}
+    """Stand eines Dokuments: alle Einträge außer dem Größenvermerk und (laufender Monat) den jüngsten am Ende – audit() darf
+    den letzten fortschreiben oder beim Zusammenfassen wegnehmen, dann ist der davor wieder der letzte"""
+    e = [x for x in dok['e'] if x[2] != 'V']
+    while not zu and e and jetzt - SPIEL < e[-1][1] <= jetzt + 300:
+        e.pop()
+    return {'zu': zu, 't': jetzt, 'n': dok['n'], 'bytes': dok['bytes'], 'e': [fp + kl for fp, _, kl in e]}
 
 
-def vergleichen(alt, dok, grenzen):
+def vergleichen(alt, dok, grenzen, jetzt):
     """Früherer Stand gegen das Dokument von jetzt → (Abweichungen, Hinweis)"""
     akt = [x for x in dok['e'] if x[2] != 'V']
-    fehlt = collections.Counter(alt['e']) - collections.Counter(fp + kl for fp, _, kl in akt)
-    weg = sum(fehlt.values())
+    jetzige = [fp + kl for fp, _, kl in akt]
+    fehlt = sum((collections.Counter(alt['e']) - collections.Counter(jetzige)).values())
     if alt['zu']:
-        if weg or len(akt) != len(alt['e']) or [fp + kl for fp, _, kl in akt] != alt['e']:
+        if jetzige != alt['e']:
             return ['abgeschlossener Monat verändert (%d frühere Einträge fehlen oder sind geändert, %d dazugekommen)'
-                    % (weg, len(akt) - len(alt['e']) + weg)], ''
+                    % (fehlt, len(akt) - len(alt['e']) + fehlt)], ''
         return [], ''
-    # Fehlendes muss genau das sein, was das Kürzen verwirft: je Art die ältesten, und eine Art erst, wenn die vorige leer ist
-    erwartet, davor_leer = list(alt['e']), True
-    for kl in 'KPS':
-        frueher = [x for x in alt['e'] if x[-1] == kl]
-        zahl = sum(n for x, n in fehlt.items() if x[-1] == kl)
-        if zahl and (not davor_leer or collections.Counter(frueher[:zahl]) != collections.Counter({x: n for x, n in fehlt.items() if x[-1] == kl})):
-            return ['%d frühere Einträge fehlen oder sind geändert' % weg], ''
-        davor_leer = davor_leer and zahl == len(frueher)
-        for x in frueher[:zahl]:
-            erwartet.remove(x)   # entfernt das jeweils erste Vorkommen – gleiche Einträge sind nicht unterscheidbar
-    ab = []
-    if [fp + kl for fp, _, kl in akt[:len(erwartet)]] != erwartet:
-        return ['Einträge vor früheren eingeschoben oder Reihenfolge geändert'], ''
-    hinweis = ''
-    if weg:
-        halb = any(d['n'] * 2 >= grenzen[0] or d['bytes'] * 2 >= grenzen[1] for d in (alt, dok))
-        if halb and any(x[2] == 'V' for x in dok['e']):
+    # Fehlen darf nur, was das Kürzen verwirft: die ersten weg Einträge in der Reihenfolge von protokoll_verwerfen (Kundenanmeldungen,
+    # Kunden-Passwörter, Rest – je die ältesten). Der Rest muss am Anfang des Dokuments stehen, in derselben Reihenfolge.
+    # Gleiche Einträge (selber Vorgang in derselben Sekunde) sind nicht unterscheidbar – deshalb zählt die Menge, nicht die Stelle.
+    weg = fehlt
+    raus = set([i for kl in 'KPS' for i, x in enumerate(alt['e']) if x[-1] == kl][:weg])
+    if [x for i, x in enumerate(alt['e']) if i not in raus] != jetzige[:len(alt['e']) - weg]:
+        return ['%d frühere Einträge fehlen oder sind geändert' % fehlt if fehlt else 'Einträge vor früheren eingeschoben oder Reihenfolge geändert'], ''
+    ab, hinweis = [], ''
+    if weg:   # nur in einem Dokument, das jetzt an einer Grenze steht (nach dem Kürzen ist es das) und den Vermerk trägt
+        if (dok['n'] >= grenzen[0] or dok['bytes'] * 2 >= grenzen[1]) and any(x[2] == 'V' for x in dok['e']):
             hinweis = '%d älteste Einträge wegen der Größe entfernt' % weg
         else:
             ab.append('%d älteste Einträge fehlen, ohne dass das Dokument an der Größengrenze ist' % weg)
-    if alte := sum(1 for _, t, _ in akt[len(erwartet):] if t < alt['t'] - SPIEL):
-        ab.append('%d Einträge mit einer Zeit vor der letzten Prüfung dazugekommen' % alte)
+    if falsch := sum(1 for _, t, _ in akt[len(alt['e']) - weg:] if not alt['t'] - SPIEL < t <= jetzt + SPIEL):
+        ab.append('%d dazugekommene Einträge ohne gültige Zeit seit der letzten Prüfung' % falsch)
     return ab, hinweis
 
 
 def pruefen(stand, abdruck, jetzt):
-    """→ (Stufe, Protokoll 0|1, Text, neuer Stand). stand = None: erster Lauf bzw. „bestaetigen“ (nichts zu vergleichen)."""
+    """→ (Stufe, Protokoll 0|1, Text, neuer Stand, Abweichungen). stand = None: erster Lauf (nichts zu vergleichen)."""
     grenzen, doks, kaputt, kuenftig = abdruck
     alt = stand['dokumente'] if stand else {}
     neu, ab, hinweise = {}, [], []
@@ -126,7 +123,7 @@ def pruefen(stand, abdruck, jetzt):
         d, a, mein = doks.get(name), alt.get(name), []
         if d is None:
             if name in kaputt:
-                mein.append('nicht lesbar')
+                mein.append('nicht lesbar oder zu groß')
             elif m >= monat(jetzt + 3 * SPIEL, -grenzen[2]):
                 mein.append('Dokument fehlt')
             else:
@@ -135,15 +132,15 @@ def pruefen(stand, abdruck, jetzt):
             if sum(1 for x in d['e'] if x[2] == 'V') > 1:
                 mein.append('mehr als ein Größenvermerk')
             if a is not None:
-                x, h = vergleichen(a, d, grenzen)
+                x, h = vergleichen(a, d, grenzen, jetzt)
                 mein += x
                 if h:
                     hinweise.append(name + ': ' + h)
             elif stand:
                 if m < monat(stand['t']):
                     mein.append('Dokument eines früheren Monats neu aufgetaucht')
-                elif alte := sum(1 for _, t, kl in d['e'] if kl != 'V' and t < stand['t'] - SPIEL):
-                    mein.append('neues Dokument mit %d Einträgen aus der Zeit vor der letzten Prüfung' % alte)
+                elif falsch := sum(1 for _, t, kl in d['e'] if kl != 'V' and not stand['t'] - SPIEL < t <= jetzt + SPIEL):
+                    mein.append('neues Dokument mit %d Einträgen ohne gültige Zeit seit der letzten Prüfung' % falsch)
         if mein:
             ab.append(name + ': ' + ', '.join(mein))
             if a is not None:
@@ -160,7 +157,7 @@ def pruefen(stand, abdruck, jetzt):
         stufe, prot, text = 'gekuerzt', int((stand or {}).get('stufe') != 'gekuerzt'), kurz(hinweise) + ' – sonst keine Abweichung (' + zahl + ')'
     else:
         stufe, prot, text = 'ok', int(not stand), zahl + (' geprüft, keine Abweichung' if stand else ' festgehalten')
-    return stufe, prot, text, {'v': 1, 't': jetzt, 'stufe': stufe, 'dokumente': neu}
+    return stufe, prot, text, {'v': 1, 't': jetzt, 'stufe': stufe, 'dokumente': neu}, ab
 
 
 def schreiben(pfad, text):
@@ -172,34 +169,48 @@ def schreiben(pfad, text):
     os.replace(tmp, pfad)
 
 
+def stand_lesen(datei):
+    try:
+        with open(datei, encoding='utf-8') as f:
+            stand = json.load(f)
+        if stand.get('v') != 1 or not isinstance(stand['t'], int) or not all(
+                isinstance(d['e'], list) and isinstance(d['t'] + d['n'] + d['bytes'], int) and isinstance(d['zu'], bool) for d in stand['dokumente'].values()):
+            raise ValueError
+        return stand
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def main(argv):
     if len(argv) != 3 or argv[1] not in ('pruefen', 'bestaetigen'):
         print('Aufruf: protokoll_pruefen.py <pruefen|bestaetigen> <Ordner sicherungen> < Ausgabe von „abdruck“', file=sys.stderr)
         return 2
     datei, ergebnis = os.path.join(argv[2], 'protokoll-anker.json'), os.path.join(argv[2], 'protokoll-pruefung.txt')
-    jetzt = int(time.time())
+    jetzt, voll = int(time.time()), ''
     try:
         abdruck = lesen(sys.stdin.read().splitlines())
-        stand = None
-        if argv[1] == 'pruefen' and os.path.lexists(datei):
-            try:
-                with open(datei, encoding='utf-8') as f:
-                    stand = json.load(f)
-                if stand.get('v') != 1 or not all(isinstance(d['e'], list) and isinstance(d['t'] + d['n'] + d['bytes'], int) and isinstance(d['zu'], bool)
-                                                  for d in stand['dokumente'].values()) or not isinstance(stand['t'], int):
-                    raise ValueError
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        stand = stand_lesen(datei) if os.path.lexists(datei) else None
+        if argv[1] == 'pruefen':
+            if stand is None and os.path.lexists(datei):
                 raise NichtPruefbar('Stand sicherungen/protokoll-anker.json nicht lesbar – mit der externen Kopie vergleichen, dann „bestaetigen“')
-        stufe, prot, text, neu = pruefen(stand, abdruck, jetzt)
-        if argv[1] == 'bestaetigen':
-            prot, text = 1, 'Stand bestätigt: ' + text
+            stufe, prot, text, neu, _ = pruefen(stand, abdruck, jetzt)
+        else:   # bestaetigen: erst vergleichen und ungekürzt nennen, was hingenommen wird – auch was seit der letzten Meldung dazukam
+            offen = pruefen(stand, abdruck, jetzt)[4] if stand else ['früherer Stand fehlt oder ist nicht lesbar']
+            stufe, _, text, neu, bleibt = pruefen(None, abdruck, jetzt)
+            prot, voll = 1, 'hingenommen: ' + ('; '.join(x for x in offen if x not in bleibt) or 'nichts (keine Abweichung offen)')
+            text = 'Stand bestätigt' + (' – ' + voll[:900] + ('…' if len(voll) > 900 else '') if offen else '') + ' – ' + text
         schreiben(datei, json.dumps(neu, separators=(',', ':')) + '\n')
     except NichtPruefbar as x:
         stufe, prot, text = 'fehler', 0, 'nicht prüfbar: %s – Stand unverändert' % x
     kopf = '%s %d' % (stufe, prot)
-    schreiben(ergebnis, '%s %s\n%s\n' % (time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(jetzt)), kopf, text))
+    try:
+        schreiben(ergebnis, '%s %s\n%s\n%s' % (time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(jetzt)), kopf, text, voll + '\n' if voll else ''))
+    except OSError:
+        text += ' (Ergebnisdatei sicherungen/protokoll-pruefung.txt nicht schreibbar)'
     print(kopf)
     print(text)
+    if voll:
+        print(voll)
     return {'abweichung': 1, 'fehler': 2}.get(stufe, 0)
 
 

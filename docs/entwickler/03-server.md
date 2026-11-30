@@ -446,30 +446,34 @@ Eintrag an das Monatsdokument `protokoll/<JJJJ-MM>` (UTC) an:
     verglichen wird auf dem Server (`deploy/protokoll_pruefen.py`, dort stehen die Regeln); das Ergebnis trägt
     `protokoll-pruefen.php melden` in die Anwendung ein.
   - Regeln kurz: Was beim letzten Lauf da war, muss noch da sein, in derselben Reihenfolge, und davor darf nichts Neues
-    stehen. Neue Einträge tragen eine Zeit nach dem letzten Lauf. Abgeschlossene Monate ändern sich gar nicht mehr; ein
-    Dokument darf nicht verschwinden und keines eines früheren oder künftigen Monats neu auftauchen. Nicht festgehalten
-    werden der letzte Eintrag eines laufenden Monats, solange `audit()` ihn fortschreiben darf (`$merge`, 30 Minuten; die
-    Prüfung lässt eine Stunde), und der Größenvermerk `protokoll_groesse` (wird fortgeschrieben).
+    stehen. Neue Einträge tragen eine Zeit zwischen dem letzten Lauf und jetzt, in genau der Form von `now()` (PHP läse
+    sonst auch „next month …“ als Zeit). Abgeschlossene Monate ändern sich gar nicht mehr; ein Dokument darf nicht
+    verschwinden und keines eines früheren oder künftigen Monats neu auftauchen; ein Dokument über dem Vierfachen der
+    Größengrenze gilt ungelesen als Abweichung (sonst bräche PHP im Speicher ab und die ganze Prüfung wäre blind). Nicht
+    festgehalten werden die Einträge der letzten Stunde am Ende eines laufenden Monats – `audit()` darf den letzten
+    30 Minuten lang fortschreiben (`$merge`) oder wegnehmen (`array_pop`), dann ist der davor wieder der letzte – und der
+    Größenvermerk `protokoll_groesse` (wird fortgeschrieben).
   - *Entfernte Einträge:* Kürzen an der Größengrenze (`protokoll_kuerzen()`) ist vorgesehen, sieht von außen aber aus wie
     Löschen. Als **Hinweis** („gekürzt“, nie „unverändert“) gilt nur, was das Kürzen wirklich verwirft – die ältesten
     Kundenanmeldungen, dann die ältesten Kunden-Passwörter, dann die ältesten übrigen (`protokoll_verwerfen()`) – in einem
-    Dokument, das mindestens halb an einer Grenze ist und einen Größenvermerk trägt. Jedes andere Fehlen ist eine
+    Dokument, das jetzt an der Grenze der Einträge oder mindestens halb an der Grenze der Bytes steht und einen
+    Größenvermerk trägt. Jedes andere Fehlen ist eine
     Abweichung. Der Test hält Prüfung und `protokoll_kuerzen()` zusammen (echte Kürzung, `tests/deploy/test_protokoll_pruefen.sh`).
   - Ergebnis: Ausgabe des Laufs und `sicherungen/protokoll-pruefung.txt` (root, maßgeblich), Warnung im Status der
     Datensicherung (Abweichung oder nicht prüfbar), Dokument `protokoll-pruefung` → Konfigurationsprüfung im Modul
     Sicherheit (`protokoll_pruefung_stand()`: unverändert / gekürzt / Abweichung / nicht prüfbar / veraltet), bei
     Abweichung ein Vorgang `protokoll_pruefung` im Protokoll (in `SEC_LOG_TYPES`) mit der Benachrichtigung
     „Sicherheitsereignisse“. Eine Abweichung bleibt bei jedem Lauf gemeldet (der Stand des Dokuments bleibt stehen), bis
-    `sh deploy/protokoll-pruefen.sh bestaetigen` den jetzigen Stand festhält.
+    `sh deploy/protokoll-pruefen.sh bestaetigen` den jetzigen Stand festhält. `bestaetigen` vergleicht vorher selbst noch
+    einmal und nennt ungekürzt, was es hinnimmt (Ausgabe und `protokoll-pruefung.txt`) – auch das, was seit der letzten
+    Meldung dazugekommen ist: vor dem Bestätigen lesen.
   - **Grenzen:** Was zwischen zwei Läufen geschrieben und wieder entfernt wird, sieht die Prüfung nicht, ebenso wenig
-    erfundene neue Einträge mit jetziger Zeit. An der Größengrenze können die ältesten Einträge verdrängt werden (nur
-    Hinweis). Wer root auf dem Server ist, kann auch den Stand dort ändern – das zeigt dann nur die externe Kopie.
+    erfundene neue Einträge mit jetziger Zeit, auch nicht Änderungen an Einträgen der letzten Stunde. Wer ein Dokument an
+    die Größengrenze bringt, kann die ältesten Einträge verdrängen (nur Hinweis „gekürzt“). Wer root auf dem Server ist, kann auch den Stand dort ändern – das zeigt dann nur die externe Kopie.
     Werkzeuge, die das Protokoll bewusst umschreiben (Daten trennen bzw. zusammenführen, `deploy/daten_trennen.py`),
     lösen eine Abweichung aus: ansehen, dann `bestaetigen`.
-  - **Rückfall auf eine Vorversion:** sie liest die Einträge unverändert (zwei Felder mehr), schreibt aber Einträge ohne
-    Prüfsumme und fasst zusammen, ohne neu zu siegeln. Nach der Rückkehr meldet die Prüfung für diese Zeit eine Abweichung –
-    ansehen und mit `bestaetigen` hinnehmen. Dasselbe gilt nach `deploy/daten-trennen.sh zusammenfuehren` von Trennstufe 4
-    (das Protokoll der Kundenseite wird nach Zeit einsortiert).
+  - **Rückfall auf eine Vorversion:** ohne Folgen – das Protokoll und sein Format sind unverändert, die Vorversion kennt
+    die Prüfung nur nicht (die Dateien in `sicherungen/` bleiben liegen).
 
 Fehlversuche bei der Anmeldung zählt `attempts_record()` im Dokument `logins` (Schlüssel: SHA-256 der IPv4-Adresse
 bzw. des IPv6-/64-Netzes, `client_key`); Grenzen aus `config.php` (`max_attempts`, `lock_minutes`).

@@ -7,10 +7,13 @@
          gibt für jedes Monatsdokument des Protokolls (protokoll/JJJJ-MM, kundenprotokoll/JJJJ-MM) je Eintrag eine Zeile aus:
            K <höchstens Einträge> <höchstens Bytes> <Monate Aufbewahrung>     Grenzen aus lib/protokoll.php
            D <Dokument> <Einträge> <Bytes wie in protokoll_kuerzen>            dann je Eintrag in der Reihenfolge des Dokuments:
-           E <Abdruck> <Zeit> <Art>     Abdruck = SHA-256 (128 Bit) über den ganzen Eintrag; Zeit = Sekunden seit 1970 oder 0;
+           E <Abdruck> <Zeit> <Art>     Abdruck = SHA-256 (128 Bit) über den ganzen Eintrag; Zeit = Sekunden seit 1970, 0 wenn
+                                        sie nicht genau die Form von now() hat (strtotime läse auch „next month …“);
                                         Art = K Kundenanmeldung, P Kunden-Passwort, S sonst (Reihenfolge, in der das Kürzen
                                         verwirft, protokoll_verwerfen) oder V Größenvermerk (wird fortgeschrieben, ohne Abdruck)
-           X <Dokument>                 nicht lesbar, kein Array oder zu groß        Z <Zahl>   Dokumente künftiger Monate
+           X <Dokument>                 nicht lesbar, kein Array oder zu groß (vor dem Lesen geprüft – ein übergroßes
+                                        Dokument endete sonst im Speicherabbruch und die ganze Prüfung wäre blind)
+           Z <Zahl>                     Dokumente künftiger Monate
            ENDE                         nur damit gilt die Ausgabe als vollständig
      php -- melden <ok|gekuerzt|abweichung|fehler> <Protokoll 0|1> <Text> < dieses Skript
          schreibt das Ergebnis ins Dokument „protokoll-pruefung“ (Modul Sicherheit → Konfigurationsprüfung,
@@ -32,6 +35,15 @@ require $APP . '/api/lib/laden.php';
 
 const PP_MAX_EINTRAEGE = 60000;   // je Dokument (das Dreifache der Grenze des Protokolls): mehr wird nicht ausgegeben
 
+/* Gespeicherte Größe über dem Vierfachen der Grenze des Protokolls? Ohne das Dokument zu lesen (beide Speicherarten). */
+function pp_zu_gross(string $n): bool
+{
+    if (!store_sql($n)) return (int)@filesize(store_path($n)) > 4 * PROTOKOLL_BYTES_MAX;
+    $q = store_db(store_bereich($n))->prepare('SELECT length(CAST(payload AS BLOB)) FROM documents WHERE name = ?');
+    $q->execute([$n]);
+    return (int)$q->fetchColumn() > 4 * PROTOKOLL_BYTES_MAX;
+}
+
 function pp_vermerk($e): bool
 {
     if (!is_array($e) || array_keys($e) !== ['t', 'u', 'n', 'r', 'ip', 'a', 'weg', 's'] || $e['a'] !== 'protokoll_groesse') return false;
@@ -52,12 +64,12 @@ if ($modus === 'abdruck') {
         foreach ($namen as $n) {
             if (!preg_match('~^' . $art . '/(\d{4}-\d{2})$~D', (string)$n, $m) || $m[1] < $grenze) continue;   // Abgelaufenes räumt audit() ab
             if ($m[1] > $bis) { $kuenftig++; continue; }
-            try { $log = store_read($n); } catch (Throwable $x) { $log = null; }
+            try { $log = pp_zu_gross($n) ? null : store_read($n); } catch (Throwable $x) { $log = null; }
             if (!is_array($log) || !array_is_list($log) || count($log) > PP_MAX_EINTRAEGE) { echo "X $n\n"; continue; }
             $zeilen = '';
             foreach ($log as $e) {
                 if (pp_vermerk($e)) { $zeilen .= "E - 0 V\n"; continue; }
-                $t = is_array($e) && is_string($e['t'] ?? null) ? (int)strtotime($e['t']) : 0;
+                $t = is_array($e) && is_string($e['t'] ?? null) && preg_match('~^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$~D', $e['t']) ? (int)strtotime($e['t']) : 0;
                 $a = is_array($e) ? ($e['a'] ?? '') : '';
                 $zeilen .= 'E ' . substr(hash('sha256', serialize($e)), 0, 32) . ' ' . max(0, $t) . ' ' . ($a === 'kunde_login' ? 'K' : ($a === 'kunde_password' ? 'P' : 'S')) . "\n";
             }

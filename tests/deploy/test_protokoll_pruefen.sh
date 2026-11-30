@@ -6,10 +6,12 @@
 # zusammengefassten Einträgen. Gemeldet werden (Ende 1, Eintrag im Protokoll, Status, Ergebnisdatei für root, Stand bleibt
 # stehen, bis bestätigt): geänderter, entfernter, vertauschter, eingeschobener, vorangestellter und rückdatiert angehängter
 # Eintrag, ein Wert, den JSON nicht darstellen kann (1e999), abgeschlossener Monat verändert, Dokument gelöscht, kein Array,
-# Dokument eines früheren oder künftigen Monats neu aufgetaucht. Der Größenvermerk liegt in den Daten und erklärt nichts: nur
+# Dokument eines früheren oder künftigen Monats neu aufgetaucht, Zeitangaben, die nur PHP als Zeit läse („next month …“) oder
+# die in der Zukunft liegen, übergroßes Dokument (vor dem Lesen erkannt, PHP läuft wie im Betrieb mit 128 MB). Der Größenvermerk liegt in den Daten und erklärt nichts: nur
 # was protokoll_kuerzen() an der Grenze wirklich verwirft (hier mit der echten Funktion der Anwendung), gilt als Hinweis –
-# nie als „in Ordnung“. „bestaetigen“ hält den gesehenen Stand fest; spätere Änderungen fallen wieder auf. Ohne Container, mit
-# unerwarteter Ausgabe oder unlesbarem Stand bleibt der Stand unverändert (Ende 2). Zeitabhängiges (Monatswechsel, Ablauf der
+# nie als „in Ordnung“. „bestaetigen“ nennt ungekürzt, was es hinnimmt, und hält den Stand fest; spätere Änderungen fallen wieder
+# auf. Ohne Container, mit unerwarteter Ausgabe, unlesbarem Stand, bei Abbruch oder eigener Störung bleibt der Stand unverändert
+# (Ende 2, nie 1). Zusammenfassen mit Wegnehmen (array_pop) gibt keinen falschen Alarm. Am Ende dasselbe kurz mit SQLite. Zeitabhängiges (Monatswechsel, Ablauf der
 # Aufbewahrung) prüft der Abschnitt am Ende direkt an deploy/protokoll_pruefen.py.
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -29,8 +31,9 @@ echo "docker \$1 \$2 \$3 \$4 \$5 \$6 \$9" >> "$T/aufrufe"
 [ ! -f "$T/ohne-docker" ] || exit 1
 [ ! -f "$T/unsinn" ] || { cat > /dev/null; printf 'K 20000 4194304 6\nD protokoll/2026-11 1 10\nE zzz 0 S\nENDE\n'; exit 0; }
 [ ! -f "$T/abgebrochen" ] || { cat > /dev/null; printf 'K 20000 4194304 6\nD protokoll/2026-11 0 2\n'; exit 0; }
-shift 6
-exec env WA_APP_DIR="$T/app" "\$@"
+[ ! -f "$T/haengt" ] || exec sleep 30
+shift 7
+exec env WA_APP_DIR="$T/app" php -d memory_limit=128M "\$@"
 STUB
 chmod +x "$T/docker"
 export DOCKER="$T/docker" WA_APP_DIR="$T/app" AUS CODE ANKER ERG MONAT VORMONAT VOR
@@ -49,6 +52,9 @@ switch ($argv[1]) {
     case 'gemischt':  // wie fuellen, aber jeder zehnte eine Kundenanmeldung und einer ein Kunden-Passwort (Reihenfolge des Kürzens)
         $log = []; for ($i = 0; $i < $n; $i++) $log[] = $eintrag($i, 90000, $i === 5 ? 'kunde_password' : ($i % 10 === 0 ? 'kunde_login' : 'draft')); break;
     case 'dazu':      $log[] = $eintrag(900 + count($log), (int)($argv[3] ?? 0)); break;                 // angehängt, $argv[3] Sekunden alt
+    case 'zeit':      $log[] = ['t' => (string)$argv[2]] + $eintrag(950, 0); break;                      // angehängt mit dieser Zeitangabe
+    case 'riesig':    // Rohdaten (Dateispeicher): ein Eintrag wird 17 MiB groß – mehr als das Vierfache der Grenze
+        $p = store_path($doc); file_put_contents($p, str_replace('"s":"Eintrag 2"', '"s":"' . str_repeat('A', 17 << 20) . '"', file_get_contents($p))); exit(0);
     case 'vorn':      array_unshift($log, $eintrag(-1, 99000)); break;
     case 'aendern':   $log[$n]['s'] = 'gefälscht'; break;
     case 'loeschen':  array_splice($log, $n, 1); break;
@@ -63,8 +69,9 @@ switch ($argv[1]) {
         if ($neu === $r) { fwrite(STDERR, "roh: nichts ersetzt\n"); exit(1); }
         file_put_contents($p, $neu); exit(0);
     case 'audit':     audit('security', (string)$argv[2], [], $wer); exit(0);
-    case 'zusammen':  // fortlaufendes Bearbeiten derselben Person: audit() schreibt den letzten Eintrag fort
-        audit('draft', 'Entwurf ' . $argv[2], [['k' => $argv[2], 'code' => '', 'name' => 'Artikel', 'f' => 'Preis', 'from' => '1', 'to' => '2']], $wer, true); exit(0);
+    case 'zusammen':  // fortlaufendes Bearbeiten derselben Person ($argv[3], sonst admin): audit() schreibt den letzten Eintrag fort
+        audit('draft', 'Entwurf ' . $argv[2], [['k' => $argv[2] . '|price', 'code' => '', 'name' => 'Artikel', 'f' => 'Preis', 'from' => $argv[4] ?? '1', 'to' => $argv[5] ?? '2']],
+              ['username' => $argv[3] ?? 'admin', 'name' => 'Person', 'role' => 'admin'], true); exit(0);
     case 'weg':       store_delete($doc); exit(0);
     case 'zahl':      echo count($log), ' ', count(array_filter($log, fn($e) => ($e['a'] ?? '') === 'protokoll_pruefung')), ' ', json_encode(array_count_values(array_column($log, 'a'))), "\n"; exit(0);
     case 'status':    echo json_encode(store_read('protokoll-pruefung'), JSON_UNESCAPED_UNICODE), "\n"; $s = ''; foreach ($log as $e) if (($e['a'] ?? '') === 'protokoll_pruefung') $s = $e['s'] . ' | ' . $e['u'] . ' | ' . $e['n']; echo $s, "\n"; exit(0);
@@ -76,7 +83,8 @@ h() { php "$T/hilf.php" "$@"; }
 lauf() { AUS=$(cd "$T/i" && sh deploy/protokoll-pruefen.sh "$@" 2>&1) && CODE=0 || CODE=$?; }
 neu() { h weg; h "${2:-fuellen}" "${1:-12}"; rm -f "$ANKER"; lauf; }   # frisches Protokoll, Stand festgehalten
 ANKER="$T/i/sicherungen/protokoll-anker.json"; ERG="$T/i/sicherungen/protokoll-pruefung.txt"
-MONAT=$(date -u +%Y-%m); VORMONAT=$(date -u -d "$(date -u +%Y-%m-15) -1 month" +%Y-%m)
+# „Vormonat“ ist hier der vorletzte Monat: in der ersten Stunde eines Monats gilt der letzte noch nicht als abgeschlossen
+MONAT=$(date -u +%Y-%m); VORMONAT=$(date -u -d "$(date -u +%Y-%m-15) -2 month" +%Y-%m)
 ohnezeit() { sed 's/"t":[0-9]*,//g' "$ANKER"; }
 abdruecke() { grep -o '"e":\[[^]]*\]' "$ANKER"; }
 
@@ -99,10 +107,15 @@ ok "zweiter Lauf: keine Abweichung (der Eintrag der Prüfung selbst zählt als n
 h audit "frischer Eintrag"; h zusammen a
 lauf
 VOR=$(abdruecke)
-ok "neue Einträge: in Ordnung; der letzte ist noch fortschreibbar und wird nicht festgehalten (14 von 15)" '[ $CODE = 0 ] && echo "$AUS" | grep -q "^15 Einträge" && [ "$(grep -o "[0-9a-f]\{32\}S" "$ANKER" | wc -l)" = 14 ]'
+ok "neue Einträge: in Ordnung; die Einträge der letzten Stunde am Ende werden noch nicht festgehalten (12 von 15)" '[ $CODE = 0 ] && echo "$AUS" | grep -q "^15 Einträge" && [ "$(grep -o "[0-9a-f]\{32\}S" "$ANKER" | wc -l)" = 12 ]'
 h zusammen b; h zusammen c
 lauf
 ok "… von der Anwendung zweimal fortgeschrieben (zusammengefasst): in Ordnung, festgehaltene Abdrücke unverändert" '[ $CODE = 0 ] && echo "$AUS" | grep -q "^15 Einträge" && [ "$(abdruecke)" = "$VOR" ]'
+# zwei Personen bearbeiten, dazwischen ein Lauf; dann nimmt die zweite ihre Änderung zurück (audit() nimmt ihren Eintrag weg)
+# und die erste arbeitet weiter – ihr Eintrag ist wieder der letzte und wird fortgeschrieben
+neu; h zusammen a1 anna; h zusammen b1 bernd 5 6; lauf
+h zusammen b1 bernd 6 5; h zusammen a2 anna; lauf
+ok "Zusammenfassen mit Wegnehmen (array_pop) über einen Lauf hinweg: kein falscher Alarm" '[ $CODE = 0 ] && echo "$AUS" | grep -q "^14 Einträge in 1 Monatsdokumenten geprüft, keine Abweichung"'
 sed -i '/^COMPOSE_FILE=/d' "$T/i/.env"; : > "$T/aufrufe"; lauf
 ok "ohne Ergänzungsdatei der Anmeldung: Dienst app" '[ $CODE = 0 ] && grep -q "^docker compose exec -T -u www-data app abdruck$" "$T/aufrufe"'
 
@@ -119,11 +132,17 @@ ok "… Anzeige im Modul Sicherheit: Abweichung (bad)" 'echo "$AUS" | grep -q "^
 lauf
 ok "… bleibt bei jedem Lauf gemeldet, bis bestätigt" '[ $CODE = 1 ] && echo "$AUS" | grep -q "1 frühere Einträge fehlen oder sind geändert"'
 lauf bestaetigen
-ok "bestaetigen: jetziger Stand festgehalten, Ende 0, Eintrag im Protokoll" '[ $CODE = 0 ] && echo "$AUS" | grep -q "^Stand bestätigt: 1[0-9] Einträge in 1 Monatsdokumenten festgehalten$" && h status | sed -n 2p | grep -q "Stand bestätigt"'
+ok "bestaetigen: nennt, was hingenommen wird, hält den jetzigen Stand fest, Ende 0, Eintrag im Protokoll" '[ $CODE = 0 ] && echo "$AUS" | sed -n 1p | grep -q "^Stand bestätigt – hingenommen: protokoll/$MONAT: 1 frühere Einträge fehlen oder sind geändert – 1[0-9] Einträge in 1 Monatsdokumenten festgehalten$" && h status | sed -n 2p | grep -q "Stand bestätigt – hingenommen" && sed -n 3p "$ERG" | grep -q "^hingenommen: protokoll/$MONAT"'
 lauf
 ok "… danach in Ordnung" '[ $CODE = 0 ] && echo "$AUS" | grep -q "keine Abweichung"'
 h aendern 7; lauf
 ok "… eine spätere Änderung fällt wieder auf" '[ $CODE = 1 ] && echo "$AUS" | grep -q "1 frühere Einträge fehlen oder sind geändert"'
+# seit der Meldung kam Weiteres dazu: bestaetigen vergleicht selbst noch einmal und nennt alles, nicht nur das Gemeldete
+h loeschen 9; PP_DOC="protokoll/$VORMONAT" h fuellen 4 0; lauf bestaetigen
+ok "bestaetigen nennt auch, was seit der letzten Meldung dazukam (zweite Änderung, neu aufgetauchtes Dokument)" '[ $CODE = 0 ] && echo "$AUS" | sed -n 2p | grep -q "^hingenommen: protokoll/$VORMONAT: Dokument eines früheren Monats neu aufgetaucht; protokoll/$MONAT: 2 frühere Einträge fehlen oder sind geändert$"'
+PP_DOC="protokoll/$VORMONAT" h weg; lauf bestaetigen
+lauf bestaetigen
+ok "bestaetigen ohne offene Abweichung sagt das" '[ $CODE = 0 ] && echo "$AUS" | sed -n 2p | grep -q "^hingenommen: nichts (keine Abweichung offen)$"'
 neu; h loeschen 4; lauf
 ok "entfernter Eintrag mittendrin: gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "1 frühere Einträge fehlen oder sind geändert"'
 neu; h loeschen 0; lauf
@@ -141,7 +160,11 @@ ok "Eintrag mittendrin eingeschoben: gemeldet" '[ $CODE = 1 ] && echo "$AUS" | g
 neu; h vorn; lauf
 ok "Eintrag an den Anfang gelegt: gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "eingeschoben oder Reihenfolge geändert"'
 neu; h dazu 0 200000; lauf
-ok "rückdatierter Eintrag angehängt (Zeit vor der letzten Prüfung): gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "1 Einträge mit einer Zeit vor der letzten Prüfung dazugekommen"'
+ok "rückdatierter Eintrag angehängt (Zeit vor der letzten Prüfung): gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "1 dazugekommene Einträge ohne gültige Zeit seit der letzten Prüfung"'
+neu; h zeit "next month $(date -u -d "2 days ago" +%Y-%m-%d) 10:00:00"; lauf
+ok "rückdatiert mit einer Zeitangabe, die nur PHP als künftig läse (der Browser zeigte das alte Datum): gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "1 dazugekommene Einträge ohne gültige Zeit seit der letzten Prüfung"'
+neu; h zeit "$(date -u -d "2 days" +%Y-%m-%dT%H:%M:%SZ)"; lauf
+ok "Eintrag mit einer Zeit in der Zukunft angehängt: gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "1 dazugekommene Einträge ohne gültige Zeit seit der letzten Prüfung"'
 neu; h dazu 0 0; lauf
 ok "Gegenprobe: angehängter Eintrag mit jetziger Zeit ist ein neuer Eintrag" '[ $CODE = 0 ]'
 # Wert, den JSON nicht darstellen kann (1e999 liest PHP als INF): der Abdruck muss trotzdem gelingen und jede Änderung zeigen
@@ -153,18 +176,22 @@ neu; h weg; lauf
 ok "laufendes Monatsdokument gelöscht: gemeldet, der Stand bleibt stehen" '[ $CODE = 1 ] && echo "$AUS" | grep -q "protokoll/$MONAT: Dokument fehlt" && grep -q "\"protokoll/$MONAT\":{\"zu\":false" "$ANKER"'
 neu; h roh '[{' '{"x":{'; h roh '}]' '}}'; lauf
 ok "Dokument ist kein Array mehr: nicht lesbar, gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "protokoll/$MONAT: nicht lesbar"'
+# übergroßes Dokument: ohne Prüfung vor dem Lesen bräche PHP (128 MB) ab – „nicht prüfbar“ statt „Abweichung“, alle Dokumente blind
+PP_DOC="protokoll/$VORMONAT" h fuellen 6 6000000; neu; PP_DOC="protokoll/$VORMONAT" h riesig; h aendern 3; lauf
+ok "übergroßes Dokument (17 MiB): als Abweichung gemeldet, die übrigen Dokumente bleiben geprüft" '[ $CODE = 1 ] && echo "$AUS" | grep -q "protokoll/$VORMONAT: nicht lesbar oder zu groß; protokoll/$MONAT: 1 frühere Einträge fehlen oder sind geändert"'
+PP_DOC="protokoll/$VORMONAT" h weg
 neu; PP_DOC="kundenprotokoll/$MONAT" h fuellen 3 200000; lauf
-ok "neues Dokument (Protokoll der Kundenseite) mit Einträgen aus der Zeit vor der letzten Prüfung: gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "kundenprotokoll/$MONAT: neues Dokument mit 3 Einträgen aus der Zeit vor der letzten Prüfung"'
+ok "neues Dokument (Protokoll der Kundenseite) mit Einträgen aus der Zeit vor der letzten Prüfung: gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "kundenprotokoll/$MONAT: neues Dokument mit 3 Einträgen ohne gültige Zeit seit der letzten Prüfung"'
 PP_DOC="kundenprotokoll/$MONAT" h fuellen 3 0; lauf
 ok "Gegenprobe: neues Dokument der Kundenseite mit jetzigen Einträgen wird mitgeprüft" '[ $CODE = 0 ] && echo "$AUS" | grep -q "in 2 Monatsdokumenten geprüft, keine Abweichung" && grep -q "\"kundenprotokoll/$MONAT\"" "$ANKER"'
 PP_DOC="kundenprotokoll/$MONAT" h weg
 
 # ── abgeschlossene, frühere und künftige Monate ──
-PP_DOC="protokoll/$VORMONAT" h fuellen 6 3000000; neu
+PP_DOC="protokoll/$VORMONAT" h fuellen 6 6000000; neu
 ok "abgeschlossener Monat: als Ganzes festgehalten (zu)" '[ $CODE = 0 ] && grep -q "\"protokoll/$VORMONAT\":{\"zu\":true,\"t\":[0-9]*,\"n\":6," "$ANKER"'
 PP_DOC="protokoll/$VORMONAT" h dazu 0 0; lauf
 ok "… Eintrag angehängt (auch mit jetziger Zeit): gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "protokoll/$VORMONAT: abgeschlossener Monat verändert (0 frühere Einträge fehlen oder sind geändert, 1 dazugekommen)"'
-PP_DOC="protokoll/$VORMONAT" h fuellen 6 3000000; lauf bestaetigen; PP_DOC="protokoll/$VORMONAT" h aendern 1; lauf
+PP_DOC="protokoll/$VORMONAT" h fuellen 6 6000000; lauf bestaetigen; PP_DOC="protokoll/$VORMONAT" h aendern 1; lauf
 ok "… Eintrag geändert: gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "protokoll/$VORMONAT: abgeschlossener Monat verändert (1 frühere"'
 PP_DOC="protokoll/$VORMONAT" h weg; lauf
 ok "… ganz gelöscht: gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "protokoll/$VORMONAT: Dokument fehlt"'
@@ -207,6 +234,35 @@ lauf bestaetigen
 ok "… bestaetigen hält den Stand neu fest" '[ $CODE = 0 ] && grep -q "\"v\":1" "$ANKER"'
 lauf unsinn
 ok "falscher Aufruf: Ende 2" '[ $CODE = 2 ]'
+neu; VOR=$(cat "$ANKER"); : > "$T/haengt"
+AUS=$(cd "$T/i" && timeout -k 5 2 sh deploy/protokoll-pruefen.sh 2>&1) && CODE=0 || CODE=$?
+rm "$T/haengt"
+ok "hängender Container, Lauf nach Frist abgebrochen (wie durch sichern.sh): Ergebnisdatei zeigt nicht das alte Ergebnis, nichts bleibt liegen, Stand unverändert" \
+  '[ $CODE = 124 ] && sed -n 1p "$ERG" | grep -q " fehler 0$" && grep -q "Lauf abgebrochen" "$ERG" && [ -z "$(ls -A "$T/i/sicherungen" | grep -v "^protokoll-anker.json$\|^protokoll-pruefung.txt$")" ] && [ "$(cat "$ANKER")" = "$VOR" ]'
+mv "$T/i/sicherungen" "$T/i/sicherungen-weg"; : > "$T/i/sicherungen"; lauf; rm "$T/i/sicherungen"; mv "$T/i/sicherungen-weg" "$T/i/sicherungen"
+ok "eigene Störung (Ordner sicherungen nicht nutzbar): Ende 2, nie 1 – sichern.sh nennte das sonst eine Abweichung" '[ $CODE = 2 ]'
+
+# ── dasselbe kurz mit SQLite (Größe vor dem Lesen aus der Datenbank) ──
+rm -rf "$T/app/data"; mkdir -p "$T/app/data/.sqlite"; rm -f "$ANKER"
+python3 - "$REPO/deploy" "$T/app/data" <<'PY'
+import sqlite3, sys
+sys.path.insert(0, sys.argv[1])
+import datenbank
+with sqlite3.connect(sys.argv[2] + '/.sqlite/store.sqlite') as db:
+    db.executescript(datenbank.SCHEMA)
+open(sys.argv[2] + '/.sqlite-active', 'w').write('1\n')
+PY
+h fuellen 12; lauf
+ok "SQLite: erster Lauf hält den Stand fest" '[ $CODE = 0 ] && echo "$AUS" | grep -q "^12 Einträge in 1 Monatsdokumenten festgehalten$" && [ ! -e "$T/app/data/protokoll" ]'
+h aendern 3; lauf
+ok "SQLite: geänderter Eintrag gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "1 frühere Einträge fehlen oder sind geändert"'
+python3 - "$T/app/data/.sqlite/store.sqlite" "protokoll/$MONAT" <<'PY'
+import json, sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute('UPDATE documents SET payload = ? WHERE name = ?', (json.dumps([{'t': 'x', 's': 'A' * (17 << 20)}]), sys.argv[2]))
+PY
+lauf
+ok "SQLite: übergroßes Dokument vor dem Lesen erkannt und als Abweichung gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "protokoll/$MONAT: nicht lesbar oder zu groß"'
 
 # ── Zeitabhängiges direkt am Vergleich (deploy/protokoll_pruefen.py) ──
 AUS=$(python3 - "$REPO/deploy" <<'PY' 2>&1
@@ -219,38 +275,46 @@ e = lambda i, t, kl='S': ('%032x' % i, t, kl)
 dok = lambda es: {'n': len(es), 'bytes': 100 * len(es), 'e': list(es)}
 ab = lambda doks, kaputt=(), z=0: (G, doks, list(kaputt), z)
 nov = [e(i, T0 - 5000 + i) for i in range(5)]
-s, prot, text, stand = p.pruefen(None, ab({'protokoll/2026-11': dok(nov), 'protokoll/2026-05': dok([e(90, T0 - 15000000)])}), T0)
+s, prot, text, stand, _ = p.pruefen(None, ab({'protokoll/2026-11': dok(nov), 'protokoll/2026-05': dok([e(90, T0 - 15000000)])}), T0)
 assert (s, prot) == ('ok', 1) and stand['dokumente']['protokoll/2026-11']['zu'] is False and stand['dokumente']['protokoll/2026-05']['zu'] is True, (s, text)
 # einen Tag später, Monat gewechselt: Einträge bis Monatsende dürfen noch dazukommen, danach ist der Monat zu
 T1 = T0 + 86400
 nov2 = nov + [e(7, T0 + 3600)]
-s, prot, text, stand = p.pruefen(stand, ab({'protokoll/2026-11': dok(nov2), 'protokoll/2026-12': dok([e(20, T1 - 60)]), 'protokoll/2026-05': dok([e(90, T0 - 15000000)])}), T1)
+s, prot, text, stand, _ = p.pruefen(stand, ab({'protokoll/2026-11': dok(nov2), 'protokoll/2026-12': dok([e(20, T1 - 60)]), 'protokoll/2026-05': dok([e(90, T0 - 15000000)])}), T1)
 assert (s, prot) == ('ok', 0), text
 assert stand['dokumente']['protokoll/2026-11']['zu'] is True and len(stand['dokumente']['protokoll/2026-11']['e']) == 6
 assert stand['dokumente']['protokoll/2026-12']['e'] == [], 'letzter Eintrag des laufenden Monats noch fortschreibbar'
 T2 = T1 + 86400
-s, prot, text, _ = p.pruefen(stand, ab({'protokoll/2026-11': dok(nov2 + [e(8, T1 + 60)]), 'protokoll/2026-12': dok([e(20, T1 - 60)]), 'protokoll/2026-05': dok([e(90, T0 - 15000000)])}), T2)
+s, prot, text, _, _ = p.pruefen(stand, ab({'protokoll/2026-11': dok(nov2 + [e(8, T1 + 60)]), 'protokoll/2026-12': dok([e(20, T1 - 60)]), 'protokoll/2026-05': dok([e(90, T0 - 15000000)])}), T2)
 assert s == 'abweichung' and 'protokoll/2026-11: abgeschlossener Monat verändert' in text, text
 # Aufbewahrung abgelaufen: Mai fällt im Dezember aus der Aufbewahrung (laufender Monat minus 6 = Juni) – kein Befund; November darf nicht fehlen
-s, prot, text, neu = p.pruefen(stand, ab({'protokoll/2026-11': dok(nov2), 'protokoll/2026-12': dok([e(20, T1 - 60)])}), T2)
+s, prot, text, neu, _ = p.pruefen(stand, ab({'protokoll/2026-11': dok(nov2), 'protokoll/2026-12': dok([e(20, T1 - 60)])}), T2)
 assert s == 'ok' and 'protokoll/2026-05' not in neu['dokumente'], text
-s, prot, text, neu = p.pruefen(stand, ab({'protokoll/2026-12': dok([e(20, T1 - 60)])}), T2)
+s, prot, text, neu, _ = p.pruefen(stand, ab({'protokoll/2026-12': dok([e(20, T1 - 60)])}), T2)
 assert s == 'abweichung' and 'protokoll/2026-11: Dokument fehlt' in text and 'protokoll/2026-11' in neu['dokumente'], text
 # Kürzen: erst Kundenanmeldungen (K), dann Kunden-Passwörter (P), dann der Rest – nur an der Grenze und mit Vermerk
 p_k = lambda es: p.pruefen({'v': 1, 't': T0, 'stufe': 'ok', 'dokumente': {'protokoll/2026-11': {'zu': False, 't': T0, 'n': 10, 'bytes': 1000,
-        'e': [fp + kl for fp, _, kl in voll]}}}, ((10, 4194304, 6), {'protokoll/2026-11': dok(es)}, [], 0), T0 + 86400)
+        'e': [fp + kl for fp, _, kl in voll]}}}, ((GZ, 4194304, 6), {'protokoll/2026-11': dok(es)}, [], 0), T0 + 86400)
+GZ = 2   # Grenze der Einträge so klein, dass jedes der Dokumente unten „an der Grenze“ steht
 voll = [e(0, T0 - 900, 'S'), e(1, T0 - 800, 'K'), e(2, T0 - 700, 'P'), e(3, T0 - 600, 'K'), e(4, T0 - 500, 'S')]
 V = ('', 0, 'V')
 ohne = lambda *weg: [x for i, x in enumerate(voll) if i not in weg]
 for weg, stufe in (((1,), 'gekuerzt'), ((1, 3), 'gekuerzt'), ((1, 3, 2), 'gekuerzt'), ((1, 3, 2, 0), 'gekuerzt'),
                    ((3,), 'abweichung'), ((2,), 'abweichung'), ((1, 2), 'abweichung'), ((0,), 'abweichung'), ((1, 3, 0), 'abweichung')):
-    s, _, text, _ = p_k(ohne(*weg) + [V])
+    s, _, text, _, _ = p_k(ohne(*weg) + [V])
     assert s == stufe, (weg, s, text)
 assert p_k(ohne(1))[0] == 'abweichung', 'ohne Vermerk ist Fehlendes nie ein Kürzen'
 assert p_k(ohne(1) + [V, V])[0] == 'abweichung'
+GZ = 10  # das Dokument stand nur früher an der Grenze (10 Einträge), jetzt weit darunter: echtes Kürzen hinterlässt das nie
+assert p_k(ohne(1) + [V])[0] == 'abweichung' and 'ohne dass das Dokument an der Größengrenze ist' in p_k(ohne(1) + [V])[2]
+GZ = 2
 # gleiche Einträge (derselbe Vorgang in derselben Sekunde) sind nicht unterscheidbar: kein falscher Alarm
 voll = [e(1, T0 - 800, 'K'), e(1, T0 - 800, 'K'), e(4, T0 - 500, 'S')]
 assert p_k([voll[1], voll[2], V])[0] == 'gekuerzt' and p_k(voll)[0] == 'ok'
+# viele Einträge: der Vergleich bleibt schnell (früher quadratisch)
+voll = [e(i, T0 - 90000 + i, 'K' if i % 2 else 'S') for i in range(60000)]
+GZ = 30000; start = time.time()
+assert p_k([x for i, x in enumerate(voll) if not (i % 2 and i < 40000)] + [V])[0] == 'gekuerzt' and time.time() - start < 20, time.time() - start
 print('gut')
 PY
 ) || true

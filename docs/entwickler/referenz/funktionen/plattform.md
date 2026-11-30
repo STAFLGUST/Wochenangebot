@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-129 Dateien, 1303 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+129 Dateien, 1305 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -1114,6 +1114,7 @@ _Adressverzeichnis für die CRM-Karte aus OpenStreetMap (ODbL)_
 
 _Protokoll-Prüfung, Teil im Container (Server-Werkzeug zu deploy/protokoll-pruefen.sh, Inhaber 30.11.2026)._
 
+- `pp_zu_gross(n)` – Gespeicherte Größe über dem Vierfachen der Grenze des Protokolls?
 - `pp_vermerk(e)`
 
 ## `deploy/protokoll_pruefen.py`
@@ -1122,10 +1123,11 @@ _Protokoll-Prüfung, Teil auf dem Server (Inhaber 30.11.2026) – aufgerufen von
 
 - `monat(t, versatz)`
 - `lesen(zeilen)` – Ausgabe von „abdruck“ → (Grenzen, {Dokument: {n, bytes, e: [(Abdruck, Zeit, Art)]}}, [nicht lesbar], künftige)
-- `festhalten(dok, zu, jetzt)` – Stand eines Dokuments: alle Einträge außer Größenvermerk und (laufender Monat) noch fortschreibbarem letzten Eintrag
-- `vergleichen(alt, dok, grenzen)` – Früherer Stand gegen das Dokument von jetzt → (Abweichungen, Hinweis)
-- `pruefen(stand, abdruck, jetzt)` – → (Stufe, Protokoll 0\|1, Text, neuer Stand). stand = None: erster Lauf bzw. „bestaetigen“ (nichts zu vergleichen).
+- `festhalten(dok, zu, jetzt)` – Stand eines Dokuments: alle Einträge außer dem Größenvermerk und (laufender Monat) den jüngsten am Ende – audit() darf den letzten fortschreiben oder beim …
+- `vergleichen(alt, dok, grenzen, jetzt)` – Früherer Stand gegen das Dokument von jetzt → (Abweichungen, Hinweis)
+- `pruefen(stand, abdruck, jetzt)` – → (Stufe, Protokoll 0\|1, Text, neuer Stand, Abweichungen). stand = None: erster Lauf (nichts zu vergleichen).
 - `schreiben(pfad, text)` – Nur für root lesbar und in einem Zug ersetzt
+- `stand_lesen(datei)`
 - `main(argv)`
 
 ## `tests/deploy/github_stub.py`

@@ -24,8 +24,14 @@ ZIEL=sicherungen
 DIENST=app
 if sed -n 's/^COMPOSE_FILE=//p' .env 2>/dev/null | grep -qF deploy/anmeldung/docker-compose.anmeldung.yml; then DIENST=app-mitarbeiter; fi
 im_dienst() { ${DOCKER:-docker} compose exec -T -u www-data "$DIENST" php -- "$@" < deploy/protokoll-pruefen.php; }
-mkdir -p "$ZIEL"; chmod 700 "$ZIEL"
-TMP=$(mktemp "$ZIEL/.protokoll-abdruck.XXXXXX"); trap 'rm -f "$TMP"' EXIT
+ERG="$ZIEL/protokoll-pruefung.txt"
+# eigene Störungen sind „nicht prüfbar“ (Ende 2), nie „Abweichung“ (Ende 1)
+mkdir -p "$ZIEL" && chmod 700 "$ZIEL" || { echo "Protokoll-Prüfung: Ordner $ZIEL nicht nutzbar" >&2; exit 2; }
+TMP=$(mktemp "$ZIEL/.protokoll-abdruck.XXXXXX") || exit 2
+nicht() { printf '%s fehler 0\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" > "$ERG" 2>/dev/null && chmod 600 "$ERG" || true; }
+trap 'rm -f "$TMP"' EXIT
+# abgebrochen (z. B. nach zwei Minuten durch sichern.sh): die Ergebnisdatei darf nicht das alte „ok“ zeigen
+trap 'nicht "nicht prüfbar: Lauf abgebrochen – Stand unverändert"; exit 2' HUP INT TERM
 # Abdrücke holen – ohne vollständige Ausgabe (letzte Zeile ENDE) gilt nichts als geprüft
 im_dienst abdruck > "$TMP" 2>/dev/null || : > "$TMP"
 RC=0
@@ -33,11 +39,11 @@ AUS=$(python3 deploy/protokoll_pruefen.py "$MODUS" "$ZIEL" < "$TMP") || RC=$?
 KOPF=$(printf '%s\n' "$AUS" | sed -n 1p); TEXT=$(printf '%s\n' "$AUS" | sed -n 2p)
 case "$RC:$KOPF" in
   0:'ok '[01]|0:'gekuerzt '[01]|1:'abweichung 1'|2:'fehler 0') ;;
-  *) RC=2; KOPF='fehler 0'; TEXT='nicht prüfbar: Vergleich abgebrochen (deploy/protokoll_pruefen.py) – Stand unverändert'
-     printf '%s %s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$KOPF" "$TEXT" > "$ZIEL/protokoll-pruefung.txt" || true ;;
+  *) RC=2; KOPF='fehler 0'; TEXT='nicht prüfbar: Vergleich abgebrochen (deploy/protokoll_pruefen.py)'; AUS=""; nicht "$TEXT" ;;
 esac
 # Ergebnis in die Anwendung (Anzeige, bei Abweichung Protokoll und Benachrichtigung) – ein Fehler dabei ändert das Ergebnis nicht
 # shellcheck disable=SC2086
 im_dienst melden $KOPF "$TEXT" >/dev/null 2>&1 || true
 printf '%s\n' "$TEXT"
+printf '%s\n' "$AUS" | sed -n '3,$p'   # bei „bestaetigen“: ungekürzt, was hingenommen wurde
 exit "$RC"
