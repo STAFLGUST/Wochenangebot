@@ -289,10 +289,14 @@ jobs:
           sh tests/deploy/test_daten_trennen.sh
           sh tests/deploy/test_notfallwerkzeuge.sh
           sh tests/deploy/test_ci_auslagern.sh
+      - name: Protokoll-Prüfung (deploy/protokoll-pruefen.sh – Abdruck je Eintrag gegen den Stand auf dem Server, mit echtem PHP)
+        run: sh tests/deploy/test_protokoll_pruefen.sh
       - name: Diagnose von Anmeldeproblemen (konten.sh pruefen, mit Platzhalter für Keycloak)
         run: sh tests/deploy/test_konten_pruefen.sh
       - name: Speicherbelegung und Aufräumen (deploy/speicher.sh, mit Platzhalter für docker), Protokollbegrenzung
         run: sh tests/deploy/test_speicher.sh
+      - name: Grundhärtung des Servers prüfen (deploy/server-pruefen.sh, nur lesend, mit Platzhaltern)
+        run: sh tests/deploy/test_server_pruefen.sh
       - name: Externe Kopie der Datensicherung (deploy/sicherung-extern.sh) – mit echtem restic, lokal und über SFTP (sftp-server)
         env:
           WA_RESTIC_PFLICHT: "1"

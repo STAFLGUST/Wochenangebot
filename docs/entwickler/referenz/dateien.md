@@ -544,8 +544,12 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `passwort-zuruecksetzen.php` | plattform | Wird von passwort-zuruecksetzen.sh im App-Container ausgeführt (nicht über das Web erreichbar). |
 | `passwort-zuruecksetzen.sh` | plattform | Notfall: Passwort eines Nutzers zurücksetzen (z. |
 | `postfach-schluessel.sh` | plattform | Schlüssel des im Eingabebereich hinterlegten Postfach-Passworts aus dem gemeinsamen Datenordner in den Ordner daten-geheim umziehen (ADR-007, Postausgang von innen). daten-geheim ist nur in app-mitarbeiter und im … |
+| `protokoll-pruefen.php` | plattform | Protokoll-Prüfung, Teil im Container (Server-Werkzeug zu deploy/protokoll-pruefen.sh, Inhaber 30.11.2026). |
+| `protokoll-pruefen.sh` | plattform | Protokoll-Prüfung (Inhaber 30.11.2026) |
+| `protokoll_pruefen.py` | plattform | Protokoll-Prüfung, Teil auf dem Server (Inhaber 30.11.2026) – aufgerufen von deploy/protokoll-pruefen.sh. |
 | `release-modus-einrichten.sh` | plattform | Einmalig auf dem Server (als root) |
 | `release-zurueck.sh` | plattform | Notfall: auf die Version vor dem letzten Release zurückgehen (Daten bleiben unverändert). sh /opt/wochenangebot/deploy/release-zurueck.sh Der zurückgenommene Stand wird nicht erneut automatisch eingespielt; ein neuer … |
+| `server-pruefen.sh` | plattform | Grundhärtung des Servers prüfen – NUR LESEND: dieses Skript ändert nichts (keine Einstellung, kein Paket, kein Dienst). |
 | `sichern.sh` | plattform | Tägliche Datensicherung des Ordners daten/ (nach der Datentrennung, ADR-007 Stufe 2, zusätzlich daten-intern/ als intern-*.tar.gz). |
 | `sicherung-einrichten.sh` | plattform | Einmalig auf dem Server (als root): eigene Zeitsteuerung für die Datensicherung einrichten. sh /opt/wochenangebot/deploy/sicherung-einrichten.sh Danach läuft die Sicherung täglich um 02:30 Uhr unabhängig von der … |
 | `sicherung-extern.sh` | plattform | Externe Kopie der Datensicherung: der Ordner sicherungen/ (geprüfte Archive von deploy/sichern.sh, Keycloak-Abzüge, Stände der Dateiablage) verschlüsselt und inkrementell auf eine Hetzner Storage Box – mit restic … |
@@ -790,7 +794,9 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_notzugang.sh` | plattform | Test von deploy/notzugang.sh (Notzugang über einen SSH-Tunnel, ADR-007 Regel 6) – mit Platzhalter für docker compose, in einem Wegwerf-Ordner. |
 | `test_passwort_zuruecksetzen.sh` | plattform | Test von deploy/passwort-zuruecksetzen.php (läuft im App-Container, nicht über das Web erreichbar): neuen Administrator anlegen, Passwort eines vorhandenen Mitarbeiters zurücksetzen, Mitarbeiter „ohne Anmeldung“ … |
 | `test_postfach_schluessel.sh` | plattform | Test von deploy/postfach-schluessel.sh (Schlüssel des Postfach-Passworts aus dem gemeinsamen Datenordner, ADR-007) – in einem Wegwerf-Ordner, ohne root (Besitzer wird nur versucht zu setzen) – und dass die Anwendung … |
+| `test_protokoll_pruefen.sh` | plattform | Test der Protokoll-Prüfung (deploy/protokoll-pruefen.sh, deploy/protokoll-pruefen.php, deploy/protokoll_pruefen.py; Inhaber 30.11.2026) – mit echtem PHP und einer Kopie der Anwendung in einem Wegwerf-Ordner; der … |
 | `test_release_pruefen.sh` | plattform | Test der Release-Prüfungen (.github/scripts/release-pruefen.sh) mit einem Platzhalter für gh |
+| `test_server_pruefen.sh` | plattform | Test von deploy/server-pruefen.sh (Grundhärtung des Servers, nur lesend) – mit Platzhaltern für sshd, ss, apt, systemctl, passwd, nft, ufw, getent und docker in einem Wegwerf-Ordner. |
 | `test_sichern.sh` | plattform | Test der Datensicherung (deploy/sichern.sh) in einem Wegwerf-Ordner mit Testdaten. |
 | `test_sicherung_extern.sh` | plattform | Test von deploy/sicherung-extern.sh (externe Kopie der Datensicherung) in einem Wegwerf-Ordner – mit echtem restic gegen ein lokales Repository (WA_SICHERUNG_EXTERN_REPO) und über den SFTP-Weg des Betriebs (Attrappe … |
 | `test_speicher.sh` | plattform | Test von deploy/speicher.sh – mit Platzhalter für docker, in einem Wegwerf-Ordner. |

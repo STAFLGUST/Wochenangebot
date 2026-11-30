@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-127 Dateien, 1292 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+129 Dateien, 1305 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -228,6 +228,7 @@ _Sicherheit für IT-Administratoren_
 - `sec_timeline(entries)` – Verlauf der letzten 14 Tage je Tag: fehlgeschlagene Anmeldungen (Mitarbeiter/Kunden), Passwortbestätigung, Ländersperre
 - `sec_top_ips(entries)` – Auffällige Adressen (7 Tage): fehlgeschlagene Anmeldungen je IP mit Land und versuchten Benutzernamen
 - `sicherung_extern_stand()` – Externe Kopie der Datensicherung (deploy/sicherung-extern.sh, Dokument sicherung-extern): Stufe, Kurzwert und Text – eine Quelle für die Karte im Reiter …
+- `protokoll_pruefung_stand()` – Protokoll-Prüfung (deploy/protokoll-pruefen.sh, Dokument protokoll-pruefung): Stufe, Kurzwert und Text für die Konfigurationsprüfung.
 - `betrieb_daten(me)` – Betriebszustand (Modul Sicherheit: Reiter System und Lagebild): Wartung, Sicherung, Bereitstellung, Datenablage, Speicher, E-Mail-Versand, Bestellwünsche, …
 - `sec_config_checks(users)` – Konfigurationsprüfung (serverseitig sichtbar): [bereich, stufe ok\|warn\|bad\|info, titel, befund, empfehlung]
 - `sec_diag(check)` – Nur lesende Diagnosen; Ergebnis: ['ok' => bool, 'items' => [[label, wert, stufe]], 'ms' => int]
@@ -1109,6 +1110,26 @@ _Adressverzeichnis für die CRM-Karte aus OpenStreetMap (ODbL)_
 - `aus_json(quelle, z)` – Testdaten: Liste von {strasse, nr, plz, ort, lat, lon} (wie addr:* in OpenStreetMap).
 - `main(argv)`
 
+## `deploy/protokoll-pruefen.php`
+
+_Protokoll-Prüfung, Teil im Container (Server-Werkzeug zu deploy/protokoll-pruefen.sh, Inhaber 30.11.2026)._
+
+- `pp_zu_gross(n)` – Gespeicherte Größe über dem Vierfachen der Grenze des Protokolls?
+- `pp_vermerk(e)`
+
+## `deploy/protokoll_pruefen.py`
+
+_Protokoll-Prüfung, Teil auf dem Server (Inhaber 30.11.2026) – aufgerufen von deploy/protokoll-pruefen.sh._
+
+- `monat(t, versatz)`
+- `lesen(zeilen)` – Ausgabe von „abdruck“ → (Grenzen, {Dokument: {n, bytes, e: [(Abdruck, Zeit, Art)]}}, [nicht lesbar], künftige)
+- `festhalten(dok, zu, jetzt)` – Stand eines Dokuments: alle Einträge außer dem Größenvermerk und (laufender Monat) den jüngsten am Ende – audit() darf den letzten fortschreiben oder beim …
+- `vergleichen(alt, dok, grenzen, jetzt)` – Früherer Stand gegen das Dokument von jetzt → (Abweichungen, Hinweis)
+- `pruefen(stand, abdruck, jetzt)` – → (Stufe, Protokoll 0\|1, Text, neuer Stand, Abweichungen). stand = None: erster Lauf (nichts zu vergleichen).
+- `schreiben(pfad, text)` – Nur für root lesbar und in einem Zug ersetzt
+- `stand_lesen(datei)`
+- `main(argv)`
+
 ## `tests/deploy/github_stub.py`
 
 _Minimaler Ersatz für die GitHub-API im Deploy-Test: liefert Release- und CI-Läufe aus einer Zustandsdatei._
@@ -1738,6 +1759,11 @@ _Sicherheit für IT-Administratoren_
 
 - `check(n, c, i)`
 - `put_raw(name, payload)` – Absichtlich beschädigten Datensatz ablegen (bzw. mit None entfernen) – nur für die Diagnose-Prüfung.
+
+**Lagebild und Konfiguration**
+
+- `pp()` – Protokoll-Prüfung (deploy/protokoll-pruefen.sh schreibt das Dokument protokoll-pruefung; Inhaber 30.11.2026)
+- `zeit(stunden)`
 
 ## `tests/e2e/test_sitzung_cookie.py`
 
