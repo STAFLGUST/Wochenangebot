@@ -360,7 +360,7 @@ with sync_playwright() as pw:
           (pg.input_value('#qm-b-von'), r12['von'], text(pg, '.qm-b-kopf h2')))
     q = r12['kennzahlen']['pruefplan']['quote']
     check('Kennzahl „Prüfplan erfüllt“ wie vom Server, Matrix mit allen Prüfungen und Monaten',
-          text(pg, '.qm-b-kpis .qm-kpi:first-child b') == (f"{math.floor(q * 1000 + 0.5) / 10:g} %".replace('.', ',') if q is not None else '—')
+          text(pg, '.qm-b-kpis .qm-kpi:first-child b') == (f"{math.floor(q * 1000 + 0.5) / 10:.1f} %".replace('.', ',') if q is not None else '—')
           and pg.locator('.qm-b-matrix tbody tr').count() == len(r12['pruefungen']) and pg.locator('.qm-b-matrix thead th.qm-b-mon').count() == len(r12['monate']),
           (text(pg, '.qm-b-kpis .qm-kpi:first-child b'), q))
     check('Versäumnisse, Abweichungen, Maßnahmen, Dokumente und Handbuch dargestellt', 'Wareneingang Bericht' in text(pg, '#qm-b-bericht')
