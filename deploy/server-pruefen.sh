@@ -29,10 +29,12 @@ echo "         Kernel $(uname -r)"
 [ "$(id -u)" = 0 ] || hinweis "nicht als root gestartet – SSH, Konten und Docker lassen sich dann nur teilweise lesen"
 
 echo; echo "== SSH"
-SSHD=$(sshd -T 2>/dev/null) || SSHD=
+# sshd -T bricht ab, solange kein SSH-Dienst läuft (Ubuntu startet ihn erst mit der ersten Verbindung: /run/sshd fehlt) –
+# auf einem Server, den man nur über die Konsole des Anbieters bedient, also immer. -G liest dieselben Einstellungen ohne das.
+SSHD=$(sshd -T 2>/dev/null) || SSHD=$(sshd -G 2>/dev/null) || SSHD=
 wert() { printf '%s\n' "$SSHD" | awk -v k="$1" 'tolower($1) == k { print tolower($2); exit }'; }
 if [ -z "$SSHD" ]; then
-  hinweis "Einstellungen von SSH nicht lesbar (sshd -T; als root ausführen)"
+  hinweis "Einstellungen von SSH nicht lesbar (sshd -T und sshd -G; als root ausführen)"
 else
   PW=$(wert passwordauthentication); KBD=$(wert kbdinteractiveauthentication); ROOT=$(wert permitrootlogin)
   if [ "$PW" = no ] && [ "$KBD" != yes ]; then ok "Anmeldung mit Passwort ist aus – nur mit Schlüssel"
