@@ -60,6 +60,70 @@ function protokoll_kuerzen(array $log): array
     return $log;
 }
 
+/* ---------------- Verkettung: fälschungssicheres Protokoll (Inhaber 30.11.2026) ----------------
+   Jeder Eintrag trägt zwei zusätzliche Felder (nur erweitert, GR-006): p = Prüfsumme des Vorgängers beim Schreiben, h = eigene
+   Prüfsumme über alle Felder samt p. Wer einen alten Eintrag ändert oder entfernt, bricht die Kette an dieser Stelle; wer sie
+   danach neu berechnet, ändert die Prüfsumme aller späteren Einträge – das fällt gegen den Anker auf, den die tägliche Prüfung
+   außerhalb der Anwendung ablegt (deploy/protokoll-pruefen.sh: sicherungen/protokoll-anker.json, geht mit in die externe Kopie).
+   Was die Kette nicht leistet: Einträge seit dem letzten Anker schützt sie nicht, und wer root auf dem Server ist, kann auch
+   den Anker dort ändern – dann bleibt der Vergleich mit der externen Kopie.
+   Regeln beim Schreiben (audit): neue Einträge hängen an den letzten Eintrag der Kette; das Zusammenfassen fortlaufender
+   Bearbeitung ändert nur den letzten Eintrag (höchstens 30 Minuten alt) und siegelt ihn neu; der Größenvermerk
+   (protokoll_groesse) wird an seiner Stelle fortgeschrieben und gehört deshalb nicht zur Kette. Einträge von vor der
+   Verkettung haben weder p noch h. */
+function protokoll_pruefsumme(array $e): string
+{
+    unset($e['h']);
+    $f = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    // Form wie nach dem Lesen aus dem Speicher (z. B. leere Objekte als []): nur so rechnen Schreiben und Prüfen dasselbe
+    // SHA-256, auf 128 Bit gekürzt (32 Zeichen): hält das Monatsdokument klein (zwei Prüfsummen je Eintrag, Grenze
+    // PROTOKOLL_BYTES_MAX) und reicht gegen gezieltes Nachbauen eines Eintrags mit derselben Prüfsumme
+    return substr(hash('sha256', (string)json_encode(json_decode((string)json_encode($e, $f), true), $f)), 0, 32);
+}
+/* Letzter Eintrag der Kette vor Position $bis (der Größenvermerk zählt nicht) */
+function protokoll_vorgaenger(array $log, int $bis): ?array
+{
+    for ($i = $bis - 1; $i >= 0; $i--) if (($log[$i]['a'] ?? '') !== 'protokoll_groesse') return $log[$i];
+    return null;
+}
+/* Eintrag an seinen Vorgänger hängen (p) und siegeln (h); ein Vorgänger von vor der Verkettung ergibt p = '' */
+function protokoll_siegeln(array $e, ?array $vor): array
+{
+    $e['p'] = (string)($vor['h'] ?? '');
+    $e['h'] = protokoll_pruefsumme($e);
+    return $e;
+}
+/* Kette eines Monatsdokuments prüfen. Liefert Zahlen, kein Urteil (das fällt deploy/protokoll-pruefen.php mit Anker und
+   bestätigtem Stand): eintraege (ohne Größenvermerk), verkettet, alt (von vor der Verkettung, nur am Anfang), ohne (ohne
+   Prüfsumme, obwohl die Kette schon begonnen hat), veraendert (Prüfsumme passt nicht zum Inhalt), luecken (Vorgänger fehlt),
+   gekuerzt (laut Größenvermerk wegen der Größe entfernt), kuerzung (Vermerk vorhanden und Dokument an einer der Grenzen –
+   nur dann erklärt er Lücken), anker (Prüfsumme des jüngsten Eintrags, der sich nicht mehr ändert: älter als die 30 Minuten
+   des Zusammenfassens und keiner von denen, die das Kürzen zuerst verwirft), marken (alle h und p: steht ein früherer Anker
+   darin, ist die Kette bis dorthin unverändert). */
+function protokoll_pruefen(array $log, ?int $jetzt = null): array
+{
+    $jetzt = $jetzt ?? time();
+    $r = ['eintraege' => 0, 'verkettet' => 0, 'alt' => 0, 'ohne' => 0, 'veraendert' => 0, 'luecken' => 0, 'gekuerzt' => 0, 'kuerzung' => false, 'anker' => '', 'marken' => []];
+    $vor = null; $vermerk = false;
+    foreach ($log as $e) {
+        if (!is_array($e)) { $r['eintraege']++; $r['veraendert']++; continue; }
+        if (($e['a'] ?? '') === 'protokoll_groesse' && !isset($e['h'])) { $vermerk = true; $r['gekuerzt'] += max(0, (int)($e['weg'] ?? 0)); continue; }
+        $r['eintraege']++;
+        if (!isset($e['h'])) { if ($r['verkettet']) $r['ohne']++; else $r['alt']++; continue; }
+        $r['verkettet']++;
+        $p = (string)($e['p'] ?? '');
+        if (!hash_equals(protokoll_pruefsumme($e), (string)$e['h'])) $r['veraendert']++;
+        if ($vor === null ? $p !== '' : $p !== (string)$vor['h']) $r['luecken']++;
+        $vor = $e;
+        $r['marken'][(string)$e['h']] = true;
+        if ($p !== '') $r['marken'][$p] = true;
+        if (!in_array($e['a'] ?? '', ['kunde_login', 'kunde_password'], true) && strtotime((string)($e['t'] ?? '')) <= $jetzt - 1800) $r['anker'] = (string)$e['h'];
+    }
+    // Gekürzt wird nur an den Grenzen (protokoll_kuerzen); ein Vermerk in einem kleinen Dokument erklärt keine Lücke
+    $r['kuerzung'] = $vermerk && (count($log) >= PROTOKOLL_EINTRAEGE_MAX / 2 || strlen((string)json_encode($log)) >= PROTOKOLL_BYTES_MAX / 2);
+    return $r;
+}
+
 /* Getrenntes Protokoll (ADR-007 Stufe 2d, ab Trennstufe 4): Die Kundenseite (ohne internen Ordner) schreibt ihre Einträge in
    „kundenprotokoll/JJJJ-MM“ im gemeinsamen Ordner; das Protokoll der Mitarbeiterseite und des Postausgangs liegt innen und ist für
    die Kundenseite nicht lesbar (Änderungen an Kunden, Nutzern, Personal …). Die Mitarbeiterseite liest beide zusammen
@@ -150,9 +214,9 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
             $log = store_read($doc) ?? [];
             // Aufbewahrung: ältere Monate entfernen und das im laufenden Monat vermerken (nur Monate, keine Inhalte)
             if ($weg = protokoll_aufraeumen()) {
-                $log[] = ['t' => now(), 'u' => 'system', 'n' => 'System', 'r' => '', 'ip' => '', 'a' => 'protokoll_aufbewahrung',
+                $log[] = protokoll_siegeln(['t' => now(), 'u' => 'system', 'n' => 'System', 'r' => '', 'ip' => '', 'a' => 'protokoll_aufbewahrung',
                           's' => 'Protokoll: ' . count($weg) . (count($weg) === 1 ? ' Monat' : ' Monate') . ' älter als ' . PROTOKOLL_MONATE . ' Monate entfernt ('
-                               . ($weg[0] === end($weg) ? $weg[0] : $weg[0] . ' bis ' . end($weg)) . ')'];
+                               . ($weg[0] === end($weg) ? $weg[0] : $weg[0] . ' bis ' . end($weg)) . ')'], protokoll_vorgaenger($log, count($log)));
             }
             $last = $log ? $log[count($log) - 1] : null;
             $u = $who['username'] ?? '';
@@ -160,7 +224,8 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
                 $last['d'] = array_slice(changes_merge($last['d'] ?? [], $d), 0, PROTOKOLL_DETAILS_MAX);
                 $last['t'] = now();
                 $last['s'] = mb_substr($s, 0, PROTOKOLL_TEXT_MAX);
-                if (!$last['d']) array_pop($log); else $log[count($log) - 1] = $last;
+                // der zusammengefasste Eintrag ändert sich: neu siegeln (bleibt am selben Vorgänger hängen)
+                if (!$last['d']) array_pop($log); else $log[count($log) - 1] = protokoll_siegeln($last, protokoll_vorgaenger($log, count($log) - 1));
             } else {
                 if ($merge && !$d) { if ($weg) store_write($doc, $log); return; }
                 // Kunden: IP nur bei fehlgeschlagener Anmeldung (Sicherheit), sonst nicht speichern (wie bei der Auswertung zugesagt)
@@ -170,7 +235,7 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
                 // Mitarbeiters erneut vergeben werden – Leser mit Eigentümerbezug (startseite_zuletzt) brauchen die stabile Identität.
                 if (($who['role'] ?? '') !== 'kunde' && ($who['id'] ?? '') !== '') $e['uid'] = (string)$who['id'];
                 if ($d) $e['d'] = array_slice($d, 0, PROTOKOLL_DETAILS_MAX);
-                $log[] = $e;
+                $log[] = protokoll_siegeln($e, protokoll_vorgaenger($log, count($log)));
             }
             store_write($doc, protokoll_kuerzen($log));
         });

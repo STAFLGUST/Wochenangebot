@@ -15,6 +15,7 @@ if (!function_exists('now')) { function now(): string { return gmdate('Y-m-d\TH:
 $LIB = is_file(__DIR__ . '/../app/api/lib/notfall.php') ? __DIR__ . '/../app/api/lib/' : '/var/www/html/api/lib/';
 require $LIB . 'firewall.php';   // FW_VORLAGEN und FW_NICHT_UEBERTRAGEN: welche Felder der Rückweg anfassen darf
 require $LIB . 'notfall.php';
+require $LIB . 'protokoll.php';  // protokoll_siegeln: der Vermerk unten hängt an der Kette des Protokolls
 $jetzt = gmdate('Y-m-d\TH:i:s\Z');
 $streng = getenv('NOTFALL_AUS') === 'streng';
 $e = notfall_ende('Notfallwerkzeug (Server)', !$streng);
@@ -33,8 +34,9 @@ $monat = gmdate('Y-m');
 $felder = (array)($e['felder'] ?? []);   // zurückgenommene Felder einzeln ins Protokoll (wie in der Oberfläche)
 with_lock('protokoll', function () use ($jetzt, $monat, $r, $felder) {
     $log = store_read('protokoll/' . $monat) ?? [];
-    $log[] = ['t' => $jetzt, 'u' => 'system', 'n' => 'Notfallwerkzeug (Server)', 'r' => '', 'ip' => '', 'a' => 'notfall', 's' => 'Notfallmodus auf dem Server beendet',
-              'd' => array_merge([['k' => 'notfall|fw', 'code' => '', 'name' => 'Notfallmodus', 'f' => 'Einstellungen', 'from' => '', 'to' => $r]], $felder)];
+    // wie audit(): an die Kette des Protokolls hängen (lib/protokoll.php, Verkettung)
+    $log[] = protokoll_siegeln(['t' => $jetzt, 'u' => 'system', 'n' => 'Notfallwerkzeug (Server)', 'r' => '', 'ip' => '', 'a' => 'notfall', 's' => 'Notfallmodus auf dem Server beendet',
+              'd' => array_merge([['k' => 'notfall|fw', 'code' => '', 'name' => 'Notfallmodus', 'f' => 'Einstellungen', 'from' => '', 'to' => $r]], $felder)], protokoll_vorgaenger($log, count($log)));
     store_write('protokoll/' . $monat, $log);
 });
 echo 'Notfallmodus beendet. Sicherheits- und Firewall-Einstellungen: ' . $r . '.';

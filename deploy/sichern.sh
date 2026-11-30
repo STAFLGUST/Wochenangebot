@@ -106,6 +106,10 @@ frei() { for V in "daten-$STAMP.tar.gz" "intern-$STAMP.tar.gz" "anmeldung-$STAMP
 frei || { sleep 1; STAMP=$(date -u +%Y-%m-%d_%H%M%S); frei; } || fehler "Zeitmarke $STAMP schon vergeben – Uhr prüfen; nichts überschrieben"
 ARBEIT=$(mktemp -d)
 DSF="$ARBEIT/werkzeug-fehler"
+# Protokoll-Prüfung (Verkettung und Anker, deploy/protokoll-pruefen.sh): vor dem Archiv, damit der neue Anker
+# (sicherungen/protokoll-anker.json) mit dieser Sicherung in die externe Kopie geht. Hält die Sicherung nie auf – der Befund
+# steht im Modul Sicherheit; höchstens zwei Minuten (hängender Container).
+if [ -f "$BASIS/deploy/protokoll-pruefen.sh" ]; then timeout -k 10 120 sh "$BASIS/deploy/protokoll-pruefen.sh" >/dev/null 2>&1 || true; fi
 AUSSER="$ARBEIT/ausser"   # nicht im Archiv und nicht im Platzbedarf (tar und du lesen dieselbe Liste)
 printf '%s\n' ./geo ./sicherung.php ./mail-schluessel.php '*.tmp' './.*.lock' > "$AUSSER"
 # shortcut: ohne Werkzeug bleibt die Dateiablage im Archiv (nur die Release-Sicherung, die #378 einspielt: altes deploy/); nach dem ersten Release mit Werkzeug entfernen

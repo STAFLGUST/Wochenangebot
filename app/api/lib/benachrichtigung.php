@@ -19,7 +19,8 @@ const NOTIFY_EVENTS = [
 ];
 const NOTIFY_MAX_TO = 5;
 /* Protokoll-Vorgänge, die als Ereignis gemeldet werden */
-const NOTIFY_AUDIT = ['security' => 'sicherheit', 'twofa' => 'sicherheit', 'user' => 'sicherheit', 'wartung' => 'sicherheit', 'setup' => 'sicherheit'];
+const NOTIFY_AUDIT = ['security' => 'sicherheit', 'twofa' => 'sicherheit', 'user' => 'sicherheit', 'wartung' => 'sicherheit', 'setup' => 'sicherheit',
+    'protokoll_pruefung' => 'sicherheit'];   // Abweichung in der Kette des Protokolls (deploy/protokoll-pruefen.php)
 /* (Abmeldungen haben eine eigene, ausführlichere E-Mail: abmelde_melden() in kundenmail.php) */
 
 /* Gespeicherte Einstellungen: ['events' => [ereignis => ['on' => bool, 'to' => [...]]], 'updatedAt', 'updatedBy'].

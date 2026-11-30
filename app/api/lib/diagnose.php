@@ -83,6 +83,21 @@ function sicherung_extern_stand(): array
             'text' => $text . ' · ' . $n . ($n === 1 ? ' Stand' : ' Stände') . ', ' . number_format((int)($x['groesse'] ?? 0) / 1048576, 0, ',', '.') . ' MB' . ($m !== '' ? ' · ' . $m : '')];
 }
 
+/* Protokoll-Prüfung (deploy/protokoll-pruefen.sh, Dokument protokoll-pruefung): Stufe, Kurzwert und Text für die
+   Konfigurationsprüfung. Der Server prüft täglich mit der Datensicherung, ob die Kette des Protokolls (lib/protokoll.php,
+   „Verkettung“) unverändert ist. Warnung, solange noch kein Lauf da ist oder der letzte älter als 36 Stunden; „bad“ bei
+   einer Abweichung. Das Dokument schreibt die Anwendung selbst – maßgeblich bleibt der Anker auf dem Server. */
+function protokoll_pruefung_stand(): array
+{
+    $x = store_read('protokoll-pruefung');
+    if (!is_array($x) || empty($x['t'])) return ['stufe' => 'warn', 'wert' => 'noch kein Lauf', 'text' => 'läuft täglich mit der Datensicherung'];
+    $am = date('d.m.Y, H:i', (int)strtotime((string)$x['t'])) . ' Uhr';
+    if (empty($x['ok'])) return ['stufe' => 'bad', 'wert' => 'Abweichung', 'text' => $am . ' · ' . (string)($x['text'] ?? '')];
+    if (time() - (int)strtotime((string)$x['t']) > 36 * 3600) return ['stufe' => 'warn', 'wert' => 'veraltet', 'text' => 'zuletzt geprüft am ' . $am . ' – älter als 36 Stunden, Datensicherung prüfen'];
+    $h = is_array($x['hinweise'] ?? null) ? count($x['hinweise']) : 0;
+    return ['stufe' => 'ok', 'wert' => 'unverändert', 'text' => 'zuletzt geprüft am ' . $am . ' · ' . (string)($x['text'] ?? '') . ($h ? ' · ' . $h . ($h === 1 ? ' Hinweis' : ' Hinweise') . ' (Kürzung wegen der Größe)' : '')];
+}
+
 /* Betriebszustand (Modul Sicherheit: Reiter System und Lagebild): Wartung, Sicherung, Bereitstellung, Datenablage,
    Speicher, E-Mail-Versand, Bestellwünsche, Kunden – nur lesend, für Administratoren */
 function betrieb_daten(array $me): array
@@ -144,6 +159,11 @@ function sec_config_checks(array $users): array
     $add('Dienste', $ns['on'] && $ns['to'] ? 'ok' : 'warn', 'Alarm bei Sicherheitsereignissen', $ns['on'] && $ns['to'] ? 'per E-Mail an ' . implode(', ', $ns['to']) : 'ausgeschaltet', $ns['on'] && $ns['to'] ? '' : 'Verwaltung → E-Mail → Benachrichtigungen → Sicherheitsereignisse.');
     $x = sicherung_extern_stand();
     $add('Dienste', $x['stufe'], 'Externe Datensicherung', $x['wert'] . ' – ' . $x['text'], $x['stufe'] === 'ok' ? '' : 'Verschlüsselte Kopie außerhalb des Servers einrichten bzw. prüfen: deploy/sicherung-extern.sh (docs/plattform/inbetriebnahme-sicherung-extern.md).');
+    $x = protokoll_pruefung_stand();
+    if (testumgebung() && $x['wert'] === 'noch kein Lauf') $add('Dienste', 'info', 'Protokoll-Prüfung', 'Testumgebung – keine tägliche Prüfung');
+    else $add('Dienste', $x['stufe'], 'Protokoll-Prüfung', $x['wert'] . ' – ' . $x['text'], $x['stufe'] === 'ok' ? '' : ($x['stufe'] === 'bad'
+        ? 'Das Protokoll wurde nachträglich verändert oder Einträge fehlen: Verwaltung → Protokoll ansehen, mit der externen Kopie der Datensicherung vergleichen. Erklärte Abweichung hinnehmen: sh deploy/protokoll-pruefen.sh bestaetigen.'
+        : 'Die Prüfung läuft täglich mit der Datensicherung auf dem Server (deploy/protokoll-pruefen.sh).'));
     $g = geo_info();
     $gAge = $g ? (int)floor((time() - strtotime($g['date'] . 'T00:00:00Z')) / 86400) : null;
     if (!empty(sec()['pwLeak'])) {

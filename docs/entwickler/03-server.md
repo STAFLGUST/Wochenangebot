@@ -436,6 +436,31 @@ Eintrag an das Monatsdokument `protokoll/<JJJJ-MM>` (UTC) an:
   Gekürzt wird in `protokoll_kuerzen()` von den ältesten Einträgen her; ein Vorgang `protokoll_groesse` nennt die Zahl
   der verworfenen Einträge und wird fortgeschrieben (ein Vermerk je Monat, sonst füllte er selbst das Dokument). Das
   Format bleibt eine Liste von Einträgen (GR-006): eine Vorversion liest gekürzte Dokumente unverändert weiter.
+- **Verkettung – fälschungssicheres Protokoll (Inhaber 30.11.2026):** jeder Eintrag trägt zwei zusätzliche Felder: `p`
+  (Prüfsumme des Vorgängers beim Schreiben) und `h` (SHA-256 über alle Felder samt `p`, auf 128 Bit gekürzt – rund 75 Bytes mehr je Eintrag, `protokoll_pruefsumme()`).
+  `audit()` hängt jeden Eintrag mit `protokoll_siegeln()` an den letzten Eintrag der Kette (`protokoll_vorgaenger()`).
+  Wer einen alten Eintrag ändert oder entfernt, bricht die Kette an dieser Stelle; wer sie danach neu berechnet, ändert
+  die Prüfsummen aller späteren Einträge – das fällt gegen den **Anker** auf, den der Server außerhalb der Anwendung
+  aufbewahrt (siehe unten). Regeln:
+  - Das Zusammenfassen fortlaufender Bearbeitung (`$merge`) ändert nur den letzten Eintrag (höchstens 30 Minuten alt) und
+    siegelt ihn neu. Ein Eintrag, der älter ist, ändert sich nie mehr – nur solche werden verankert.
+  - Der Größenvermerk `protokoll_groesse` wird an seiner Stelle fortgeschrieben und gehört nicht zur Kette (kein `p`/`h`).
+  - Kürzen (`protokoll_kuerzen()`) entfernt Einträge mitten aus der Kette – das hinterlässt Lücken. Von außen lässt sich
+    das nicht von Löschen unterscheiden; die Prüfung nimmt Lücken deshalb nur hin, wenn das Dokument einen Größenvermerk
+    trägt **und** an einer der Grenzen steht (mindestens halb so groß), und meldet sie dann als Hinweis.
+  - Einträge von vor der Verkettung haben weder `p` noch `h`; sie stehen nur am Anfang eines Dokuments. Wer selbst ins
+    Protokoll schreibt (heute nur `deploy/notfall-aus.php`), nutzt `protokoll_siegeln()`.
+  - `protokoll_pruefen()` zählt je Monatsdokument: verkettet, alt, ohne Prüfsumme mitten in der Kette, verändert, Lücken,
+    gekürzt – und nennt den Anker (jüngster Eintrag, der sich nicht mehr ändert und den das Kürzen zuletzt verwirft).
+  - **Tägliche Prüfung:** `deploy/protokoll-pruefen.sh` (läuft mit `deploy/sichern.sh`) lässt `deploy/protokoll-pruefen.php`
+    im Container alle aufbewahrten Monate prüfen und vergleicht mit `sicherungen/protokoll-anker.json` (nur root, für die
+    Anwendung nicht erreichbar, Teil der externen Kopie). Ergebnis: Dokument `protokoll-pruefung` → Konfigurationsprüfung
+    im Modul Sicherheit (`protokoll_pruefung_stand()`); bei Abweichung ein Vorgang `protokoll_pruefung` im Protokoll und
+    die Benachrichtigung „Sicherheitsereignisse“. Betrieb und Grenzen: `docs/entwickler/08-betrieb.md`.
+  - **Rückfall auf eine Vorversion:** sie liest die Einträge unverändert (zwei Felder mehr), schreibt aber Einträge ohne
+    Prüfsumme und fasst zusammen, ohne neu zu siegeln. Nach der Rückkehr meldet die Prüfung für diese Zeit „ohne
+    Prüfsumme“ bzw. „geändert“ – ansehen und mit `sh deploy/protokoll-pruefen.sh bestaetigen` hinnehmen. Dasselbe gilt nach
+    `deploy/daten-trennen.sh zusammenfuehren` von Trennstufe 4 (das Protokoll der Kundenseite wird nach Zeit einsortiert).
 
 Fehlversuche bei der Anmeldung zählt `attempts_record()` im Dokument `logins` (Schlüssel: SHA-256 der IPv4-Adresse
 bzw. des IPv6-/64-Netzes, `client_key`); Grenzen aus `config.php` (`max_attempts`, `lock_minutes`).
