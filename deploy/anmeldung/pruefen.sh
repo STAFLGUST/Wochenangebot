@@ -404,6 +404,24 @@ if dc2 up -d --no-build app app-mitarbeiter postausgang >/tmp/app2-start.txt 2>&
   for _ in $(seq 1 30); do case "$(abruf app-mitarbeiter dashboard-stafl.de '/api/?action=status')" in 401*) break;; esac; sleep 1; done
   case "$(abruf app-mitarbeiter dashboard-stafl.de '/api/?action=status')" in 401*) ok "app-mitarbeiter: Mitarbeiter-Hosts nur mit Anmeldung (401)";; *) nein "app-mitarbeiter: dashboard-stafl.de" "$(abruf app-mitarbeiter dashboard-stafl.de '/api/?action=status') $(dc2 logs --tail 20 app-mitarbeiter 2>&1)";; esac
   [ "$(dc2 exec -T app-mitarbeiter env | grep -c '^OIDC_SECRET_KONTEN=')" = 1 ] && ok "app-mitarbeiter: Anmelde-Geheimnisse und Konten-Dienstkonto vorhanden" || nein "app-mitarbeiter ohne Anmelde-Geheimnisse"
+  # Härtung der Mitarbeiterseite (Inhaber 30.11.2026, ADR-007): alle Prozesse www-data ohne Linux-Sonderrechte, keine
+  # Rechteausweitung, Dateisystem nur lesbar, /tmp ohne Ausführung – und die Anwendung arbeitet trotzdem (Apache mit
+  # mod_auth_openidc antwortet oben mit 401; Datenordner, Schlüsselordner, interne Daten und /tmp beschreibbar)
+  rechte() { dc2 exec -T "$1" sh -c 'for p in /proc/[0-9]*; do stat -c %u "$p"; done | sort -u | tr "\n" " "; grep -E "^(CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs):" /proc/1/status | tr -s "\t " " " | tr "\n" " "' 2>/dev/null; }
+  OHNE="CapPrm: 0000000000000000 CapEff: 0000000000000000 CapBnd: 0000000000000000 CapAmb: 0000000000000000 NoNewPrivs: 1 "
+  [ "$(rechte app-mitarbeiter)" = "33 $OHNE" ] && ok "app-mitarbeiter: alle Prozesse als www-data, ohne Linux-Sonderrechte, keine Rechteausweitung" \
+    || nein "app-mitarbeiter: Benutzer oder Sonderrechte" "$(rechte app-mitarbeiter)"
+  ! dc2 exec -T -u 0 app-mitarbeiter sh -c 'touch /usr/local/probe' 2>/dev/null && ! dc2 exec -T app-mitarbeiter sh -c 'touch /var/www/html/probe || touch /var/www/dashboard/probe' 2>/dev/null \
+    && ok "app-mitarbeiter: Dateisystem, Anwendung und Dashboard nicht beschreibbar (auch nicht für root)" || nein "app-mitarbeiter: Dateisystem beschreibbar"
+  dc2 exec -T app-mitarbeiter sh -c 'for d in /var/www/html/data /var/www/geheim /var/www/daten-intern /tmp /run; do touch "$d/.probe" && rm "$d/.probe" || exit 1; done' 2>/dev/null \
+    && ok "app-mitarbeiter: Datenordner, Schlüsselordner, interne Daten, /tmp und /run beschreibbar" || nein "app-mitarbeiter: ein Datenordner oder /tmp nicht beschreibbar"
+  dc2 exec -T app-mitarbeiter sh -c 'cp /bin/true /tmp/.probe && ! /tmp/.probe 2>/dev/null; e=$?; rm -f /tmp/.probe; exit $e' 2>/dev/null \
+    && ok "app-mitarbeiter: in /tmp abgelegte Programme lassen sich nicht starten (noexec)" || nein "app-mitarbeiter: /tmp erlaubt Ausführung"
+  dc2 exec -T app-mitarbeiter php -r 'session_save_path("/tmp"); session_start(); $_SESSION["a"] = 1; session_write_close(); exit(glob("/tmp/sess_*") ? 0 : 1);' 2>/dev/null \
+    && ok "app-mitarbeiter: PHP-Sitzungen in /tmp" || nein "app-mitarbeiter: PHP-Sitzung lässt sich nicht speichern"
+  ! dc2 logs app-mitarbeiter 2>&1 | grep -iE "permission denied|read-only file system|AH00(015|035|091)" | grep -q . \
+    && ok "app-mitarbeiter: Start ohne Rechte- oder Schreibfehler im Protokoll" || nein "app-mitarbeiter: Fehler im Protokoll" "$(dc2 logs app-mitarbeiter 2>&1 | grep -iE 'permission denied|read-only file system|AH00(015|035|091)' | head -3)"
+  [ "$(rechte postausgang)" = "33 $OHNE" ] && ok "postausgang: ohne Linux-Sonderrechte, keine Rechteausweitung" || nein "postausgang: Sonderrechte" "$(rechte postausgang)"
   # Postausgang von innen (ADR-007): Dienst läuft (Lebenszeichen), ist abgeschottet; die Kundenseite kennt kein Postfach
   for _ in $(seq 1 30); do dc2 exec -T postausgang php /var/www/html/api/postausgang.php --pruefen >/dev/null 2>&1 && break; sleep 1; done
   dc2 exec -T postausgang php /var/www/html/api/postausgang.php --pruefen >/dev/null 2>&1 && ok "postausgang: Dienst läuft (frisches Lebenszeichen im Datenordner)" \
@@ -467,6 +485,24 @@ if (cd "$KCP" && docker compose -p "$KCPROJ" up -d --force-recreate keycloak >/d
   ok "Keycloak startet nach der Einrichtung ohne Start-Konto neu (keine leeren KC_BOOTSTRAP-Variablen)"
   (cd "$KCP" && docker compose -p "$KCPROJ" exec -T keycloak test -r /opt/keycloak/themes/stafl/login/theme.properties) \
     && ok "Design der Anmeldeseite im Container (Theme stafl, nur lesend eingebunden)" || nein "Design der Anmeldeseite fehlt im Container"
+  # Härtung (Inhaber 30.11.2026): Keycloak ohne Linux-Sonderrechte; die Datenbank nur mit denen, die ihr Einstieg braucht
+  # (CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID = 0xcb) – und beides arbeitet: Keycloak antwortet (oben), der Abzug der
+  # Datensicherung (deploy/sichern.sh: pg_dump im Container) gelingt, die Datenbank startet mit vorhandenen Daten neu
+  kcx() { (cd "$KCP" && docker compose -p "$KCPROJ" exec -T "$@"); }
+  kcrechte() { kcx "$1" sh -c 'grep -E "^(CapEff|CapBnd|NoNewPrivs):" /proc/1/status | tr -s "\t " " " | tr "\n" " "' 2>/dev/null; }
+  [ "$(kcrechte keycloak)" = "CapEff: 0000000000000000 CapBnd: 0000000000000000 NoNewPrivs: 1 " ] && [ "$(kcx keycloak id -u 2>/dev/null)" = 1000 ] \
+    && ok "keycloak: Benutzer 1000 ohne Linux-Sonderrechte, keine Rechteausweitung" || nein "keycloak: Sonderrechte" "$(kcrechte keycloak) uid=$(kcx keycloak id -u 2>&1)"
+  [ "$(kcrechte keycloak-db)" = "CapEff: 0000000000000000 CapBnd: 00000000000000cb NoNewPrivs: 1 " ] \
+    && [ "$(kcx keycloak-db sh -c 'ps -o user= -p 1 2>/dev/null || stat -c %U /proc/1')" = postgres ] \
+    && ok "keycloak-db: läuft als postgres; nur die Sonderrechte des Einstiegs bleiben möglich, keine Rechteausweitung" || nein "keycloak-db: Sonderrechte" "$(kcrechte keycloak-db)"
+  # Liste erst ganz lesen: „| grep -q“ schlösse die Leitung beim ersten Treffer (pipefail)
+  LISTE="$(kcx keycloak-db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_dump -U keycloak -d keycloak --format=custom' 2>/dev/null | kcx keycloak-db pg_restore --list 2>/dev/null || true)"
+  case "$LISTE" in *"TABLE DATA public user_entity"*) true;; *) false;; esac \
+    && ok "keycloak-db: Abzug für die Datensicherung gelingt (pg_dump wie deploy/sichern.sh)" || nein "keycloak-db: pg_dump"
+  (cd "$KCP" && docker compose -p "$KCPROJ" stop keycloak >/dev/null 2>&1 && docker compose -p "$KCPROJ" up -d --force-recreate keycloak-db >/dev/null 2>&1)
+  for _ in $(seq 1 30); do kcx keycloak-db pg_isready -q -U keycloak -d keycloak 2>/dev/null && break; sleep 1; done
+  [ "$(kcx keycloak-db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U keycloak -d keycloak -Atc "select count(*) from realm where name = '"'"'mitarbeiter'"'"'"' 2>/dev/null)" = 1 ] \
+    && ok "keycloak-db: startet mit vorhandenen Daten neu (Realm noch da)" || nein "keycloak-db: Neustart mit vorhandenen Daten" "$(cd "$KCP" && docker compose -p "$KCPROJ" logs --tail 10 keycloak-db 2>&1)"
 else
   nein "Keycloak startet nach der Einrichtung nicht neu" "$(cd "$KCP" && docker compose -p "$KCPROJ" logs --tail 15 keycloak 2>&1)"
 fi
@@ -479,4 +515,28 @@ if docker run --rm -e DOMAIN=angebot-stafl.de -v "$REPO/Caddyfile:/etc/caddy/Cad
 else
   nein "Caddyfile" "$(tail -3 /tmp/caddy-pruefung.txt)"
 fi
+# Härtung (Inhaber 30.11.2026): Caddy mit den Einstellungen aus docker-compose.yml wirklich starten – ohne veröffentlichte
+# Ports, mit einer Probe-Konfiguration: von den Linux-Sonderrechten bleibt nur NET_BIND_SERVICE (0x400), Dateisystem nur
+# lesbar, und Caddy öffnet trotzdem Port 80 und 443 und schreibt Zertifikate ins Volume /data (hier: eigene Probe-Stelle)
+CDP="$(mktemp -d)"; CDPROJ=stafl-caddypruefung
+cd_ende() { (cd "$CDP" && docker compose -p "$CDPROJ" -f docker-compose.yml -f probe.yml down -v >/dev/null 2>&1) || true; rm -rf "$CDP"; }
+cp "$REPO/docker-compose.yml" "$CDP/"
+printf '{\n\tskip_install_trust\n}\nhttp://:80 {\n\trespond "haertung-ok"\n}\nhttps://localhost {\n\ttls internal\n\trespond "haertung-tls"\n}\n' > "$CDP/Caddyfile"; chmod a+r "$CDP/Caddyfile"
+printf 'services:\n  caddy:\n    ports: !reset []\nnetworks:\n  edge:\n    name: %s-edge\n' "$CDPROJ" > "$CDP/probe.yml"
+printf 'DOMAIN=angebot-stafl.de\n' > "$CDP/.env"
+cdx() { (cd "$CDP" && docker compose -p "$CDPROJ" -f docker-compose.yml -f probe.yml "$@"); }
+if cdx up -d --no-deps caddy >/tmp/caddy-start.txt 2>&1; then
+  for _ in $(seq 1 30); do [ "$(cdx exec -T caddy wget -qO- http://127.0.0.1/ 2>/dev/null)" = haertung-ok ] && break; sleep 1; done
+  [ "$(cdx exec -T caddy wget -qO- http://127.0.0.1/ 2>/dev/null)" = haertung-ok ] && ok "caddy: gehärtet gestartet, antwortet auf Port 80" || nein "caddy: Port 80" "$(cdx logs --tail 10 caddy 2>&1)"
+  for _ in $(seq 1 30); do [ "$(cdx exec -T caddy wget -qO- --no-check-certificate https://localhost/ 2>/dev/null)" = haertung-tls ] && break; sleep 1; done
+  [ "$(cdx exec -T caddy wget -qO- --no-check-certificate https://localhost/ 2>/dev/null)" = haertung-tls ] && cdx exec -T caddy test -d /data/caddy/pki \
+    && ok "caddy: Port 443 mit Zertifikat, Zertifikate im Volume /data" || nein "caddy: Port 443 oder /data" "$(cdx logs --tail 10 caddy 2>&1)"
+  AUS="$(cdx exec -T caddy sh -c 'grep -E "^(CapEff|CapBnd|NoNewPrivs):" /proc/1/status | tr -s "\t " " " | tr "\n" " "' 2>/dev/null)"
+  [ "$AUS" = "CapEff: 0000000000000400 CapBnd: 0000000000000400 NoNewPrivs: 1 " ] && ok "caddy: nur das Sonderrecht zum Öffnen der Ports (NET_BIND_SERVICE), keine Rechteausweitung" || nein "caddy: Sonderrechte" "$AUS"
+  ! cdx exec -T caddy sh -c 'touch /etc/caddy/probe || touch /usr/bin/probe' 2>/dev/null && cdx exec -T caddy sh -c 'touch /config/.probe && touch /tmp/.probe' 2>/dev/null \
+    && ok "caddy: Dateisystem nur lesbar, /config und /tmp beschreibbar" || nein "caddy: Dateisystem"
+else
+  nein "caddy startet gehärtet nicht" "$(tail -5 /tmp/caddy-start.txt)"
+fi
+cd_ende
 exit $FEHLER
