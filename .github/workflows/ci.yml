@@ -295,6 +295,8 @@ jobs:
         run: sh tests/deploy/test_konten_pruefen.sh
       - name: Speicherbelegung und Aufräumen (deploy/speicher.sh, mit Platzhalter für docker), Protokollbegrenzung
         run: sh tests/deploy/test_speicher.sh
+      - name: Grundhärtung des Servers prüfen (deploy/server-pruefen.sh, nur lesend, mit Platzhaltern)
+        run: sh tests/deploy/test_server_pruefen.sh
       - name: Externe Kopie der Datensicherung (deploy/sicherung-extern.sh) – mit echtem restic, lokal und über SFTP (sftp-server)
         env:
           WA_RESTIC_PFLICHT: "1"
