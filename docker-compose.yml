@@ -2,7 +2,7 @@
 services:
   app:
     # Fest über Digest (gleiches Grundimage wie deploy/image/Dockerfile); aktualisieren: docs/entwickler/08-betrieb.md, „Images aktualisieren“
-    image: php:8.3-apache@sha256:e520186957084dc0a5baaea83b2ef0c20b16e78c1de31b6fdb21dc1240cce42e
+    image: php:8.3-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd
     restart: unless-stopped
     logging:                        # Container-Protokoll begrenzt: höchstens 3 × 10 MB je Dienst (sonst wächst es unbegrenzt)
       driver: json-file
