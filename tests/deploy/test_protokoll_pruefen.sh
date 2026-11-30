@@ -161,8 +161,8 @@ lauf bestaetigen
 ok "bestaetigen: hingenommen (Ende 0), alles Feste festgeschrieben, Eintrag im Protokoll" '[ $CODE = 0 ] && echo "$AUS" | grep -q "bestätigt und festgeschrieben" && grep -q "\"fn\":12," "$ANKER" && h status | tail -1 | grep -q "bestätigt und festgeschrieben"'
 lauf
 ok "danach keine Abweichung mehr" '[ $CODE = 0 ] && echo "$AUS" | grep -q "keine Abweichung"'
-h loeschen 6; h ohne 6; lauf
-ok "… bis sich am Bestätigten etwas ändert (bestätigter Eintrag ausgetauscht): wieder gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "festgeschriebene Einträge am Anfang"'
+h aendern 6; lauf   # (nicht „löschen und neu einschieben“: in derselben Sekunde entstünde derselbe Eintrag)
+ok "… bis sich am Bestätigten etwas ändert (bestätigter Eintrag verändert): wieder gemeldet" '[ $CODE = 1 ] && echo "$AUS" | grep -q "festgeschriebene Einträge am Anfang"'
 neu; h aendern 3; h neuketten; lauf; lauf bestaetigen
 ok "bestaetigen nach neu berechneter Kette: hinterlässt ebenfalls einen Eintrag im Protokoll" '[ $CODE = 0 ] && h status | tail -1 | grep -q "bestätigt und festgeschrieben"'
 
