@@ -15,7 +15,8 @@ printf '# Kommentar\nssh-ed25519 AAAAPLATZHALTER eins\n\nssh-ed25519 AAAAPLATZHA
 stub() { printf '#!/bin/sh\necho "%s $*" >> "%s/aufrufe"\nLAGE=$(cat "%s/lage")\n%s\n' "$1" "$T" "$T" "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
 stub id 'echo 0'
 stub uname 'echo 6.8.0-probe'
-stub sshd '[ "$1" = -T ] || exit 9
+stub sshd '[ ! -f "'"$T"'/ohne-ssh-dienst" ] || [ "$1" = -G ] || { echo "Missing privilege separation directory: /run/sshd" >&2; exit 255; }
+[ "$1" = -T ] || [ "$1" = -G ] || exit 9
 if [ "$LAGE" = gut ]; then printf "port 22\npermitrootlogin prohibit-password\npubkeyauthentication yes\npasswordauthentication no\nkbdinteractiveauthentication no\npermitemptypasswords no\n"
 else printf "port 2222\npermitrootlogin yes\npubkeyauthentication no\npasswordauthentication yes\nkbdinteractiveauthentication yes\npermitemptypasswords yes\n"; fi'
 stub systemctl 'case "$*" in
@@ -83,7 +84,14 @@ ok "Geheimnisse für alle lesbar" 'echo "$AUS" | grep -q "^WARNUNG  .env ist fü
 ok "Container ohne Härtung gewarnt, gehärteter nicht" 'echo "$AUS" | grep -q "^WARNUNG  wochenangebot-app-mitarbeiter-1: Linux-Sonderrechte nicht entzogen; Rechteausweitung nicht gesperrt;" && echo "$AUS" | grep -q "^OK       wochenangebot-keycloak-1"'
 ok "Zusammenfassung zählt jede Warnzeile (auch die der Ports)" '[ "$(echo "$AUS" | grep -c "^WARNUNG")" = "$(echo "$AUS" | sed -n "s/^\([0-9]*\) Warnungen, .*/\1/p")" ] && [ "$(echo "$AUS" | grep -c "^HINWEIS")" = "$(echo "$AUS" | sed -n "s/^[0-9]* Warnungen, \([0-9]*\) Hinweise.*/\1/p")" ]'
 ok "nur lesende Aufrufe: nichts außer den erwarteten Abfragen, keine Datei verändert" \
-  '! grep -vE "^(id -u|uname -r|sshd -T|systemctl is-(active|enabled) --quiet [a-z0-9.-]+|apt-config dump|dpkg-query -W .*|apt-get -s -o Debug::NoLocking=true upgrade|ss -H -[tu]ln -p|nft list tables|ufw status|passwd -S -a|getent group docker|docker (info|ps -q|inspect -f .*))$" "$T/aufrufe" | grep -q . && [ "$STAND" = "$(vorher)" ]'
+  '! grep -vE "^(id -u|uname -r|sshd -[TG]|systemctl is-(active|enabled) --quiet [a-z0-9.-]+|apt-config dump|dpkg-query -W .*|apt-get -s -o Debug::NoLocking=true upgrade|ss -H -[tu]ln -p|nft list tables|ufw status|passwd -S -a|getent group docker|docker (info|ps -q|inspect -f .*))$" "$T/aufrufe" | grep -q . && [ "$STAND" = "$(vorher)" ]'
+
+# kein SSH-Dienst gestartet (Server nur über die Konsole des Anbieters bedient): sshd -T bricht ab, die Einstellungen werden trotzdem gelesen
+touch "$T/ohne-ssh-dienst"; echo gut > "$T/lage"
+AUS=$(PATH="$T/bin:/usr/bin:/bin" sh "$REPO/deploy/server-pruefen.sh" 2>&1) && CODE=0 || CODE=$?
+ok "ohne laufenden SSH-Dienst (sshd -T bricht ab): Einstellungen über sshd -G gelesen" \
+  'echo "$AUS" | grep -q "^OK       Anmeldung mit Passwort ist aus" && ! echo "$AUS" | grep -q "Einstellungen von SSH nicht lesbar" && grep -q "^sshd -G$" "$T/aufrufe"'
+rm "$T/ohne-ssh-dienst"; echo schlecht > "$T/lage"
 
 touch "$T/ohne-docker"; rm "$T/bin/sshd" "$T/bin/ss" "$T/bin/passwd"
 printf '#!/bin/sh\nexit 1\n' > "$T/bin/sshd"; printf '#!/bin/sh\nexit 1\n' > "$T/bin/passwd"; chmod +x "$T/bin/sshd" "$T/bin/passwd"
