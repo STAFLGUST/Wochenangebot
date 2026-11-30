@@ -23,7 +23,7 @@ block = site(", ".join(hosts))
 assert 'respond "STAFL-Plattform: Dieser Bereich befindet sich in Vorbereitung." 503' in block
 assert 'X-Robots-Tag "noindex, nofollow"' in block
 assert 'Cache-Control "no-store"' in block
-assert 'Strict-Transport-Security "max-age=31536000"' in block   # HTTPS-Pflicht auch für Platzhalter (Sicherheitsdurchsicht 26.10.2026)
+assert 'Strict-Transport-Security "max-age=31536000; includeSubDomains"' in block   # HTTPS-Pflicht auch für Platzhalter (Sicherheitsdurchsicht 26.10.2026)
 for verboten in ("reverse_proxy", "file_server", "redir"):
     assert verboten not in block, verboten
 
@@ -74,8 +74,8 @@ assert caddy.count("app-mitarbeiter:80") == 2 and caddy.count("keycloak:8080") =
 
 # HTTPS-Pflicht (HSTS, 1 Jahr) für jeden Dashboard-Host, auch für die Weiterleitung von www
 for kopf in ("login.dashboard-stafl.de", "www.dashboard-stafl.de"):
-    assert 'Strict-Transport-Security "max-age=31536000"' in site(kopf), kopf
-assert 'Strict-Transport-Security "max-age=31536000"' in mitarbeiter
+    assert 'Strict-Transport-Security "max-age=31536000; includeSubDomains"' in site(kopf), kopf
+assert 'Strict-Transport-Security "max-age=31536000; includeSubDomains"' in mitarbeiter
 
 # Kundenportal behält seine separate Route; eine Testadresse gibt es nicht mehr (GR-111, 15.11.2026).
 assert "{$DOMAIN}, www.{$DOMAIN} {" in caddy
