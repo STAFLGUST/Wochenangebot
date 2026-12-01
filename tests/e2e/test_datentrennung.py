@@ -184,7 +184,8 @@ try:
     a = doc('artikelauszug')
     check('Auszug für die Kundenseite (vom Postausgang erzeugt) ohne Mengen, Partien, MHD und Einkaufspreise', a is not None and a.get('lager') == ['815']
           and a.get('merkmale') == {'815': {'category': 'Rind', 'origin': 'DE', 'condition': 'frisch'}}
-          and not any(x in json.dumps(a) for x in ('12.5', '4.2', 'P-77', '2026-12-01', '4000000000001')), str(a)[:300])
+          # ohne den Zeitstempel „erzeugt“: er enthält am Tag des MHD dieselbe Zeichenkette (am 01.12.2026 schlug die Prüfung deshalb fehl)
+          and not any(x in json.dumps({k: v for k, v in a.items() if k != 'erzeugt'}) for x in ('12.5', '4.2', 'P-77', '2026-12-01', '4000000000001')), str(a)[:300])
     o = A.call('bestellung&nr=' + str(q.get('nr')))[1].get('order', {})
     check('Postausgang: Aufträge je Empfänger aus den internen Daten, Schnappschuss ergänzt', sorted((j['kind'], j['to'], j['state']) for j in o.get('outbox', []))
           == [('bestellkopie', 'kantine.dt@example.org', 'sent'), ('bestellung', 'orders@example.org', 'sent')] and (o.get('kunde') or {}).get('email') == 'kantine.dt@example.org', o.get('outbox'))
