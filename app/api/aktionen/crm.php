@@ -5,7 +5,8 @@ declare(strict_types=1);
                     crm.bearbeiten – Kundenblätter, Interessenten und Aktivitäten erfassen; Vertreter 2 eines Kunden der Verwaltung
                     zusätzlich mit kunden.bearbeiten (crm_vertreter2, über kunde_vertreter2_setzen der Verwaltung);
                     crm.exportieren – Liste als CSV herunterladen;
-                    crm.mhd_ware – Reiter „MHD-Ware“: Artikel kurz vor Ablauf und ihre Käufer (Wiedervorlage dazu zusätzlich crm.bearbeiten);
+                    crm.mhd_ware – Kachel „MHD-Ware“ im Cockpit: Kunden mit den Artikeln kurz vor Ablauf, die sie kaufen
+                    (crm_cockpit; Wiedervorlage dazu zusätzlich crm.bearbeiten);
                     crm.master – Master-Cockpit und Ansicht anderer Vertreter; crm.umsatz_euro / crm.umsatz_kg – Umsätze in € bzw.
                     Mengen in kg im Cockpit und im Kunden-Pop-up (module/crm/cockpit.php);
                     einzelangebote.sehen / .bearbeiten (wie im Eingabebereich) – Einzelangebote beim Kunden (module/crm/einzelangebot.php).
@@ -38,7 +39,7 @@ switch ($action) {
             $jeArt = array_fill_keys(CRM_ARTEN, 0); $tage30 = 0; $seit = gmdate('Y-m-d\TH:i:s\Z', time() - 30 * 86400);
             foreach ($akt as $a) { if (isset($jeArt[$a['art']])) $jeArt[$a['art']]++; if ($a['at'] >= $seit) $tage30++; }
             respond(['ok' => true, 'heute' => date('Y-m-d'), 'name' => $me['name'], 'ich' => (string)($me['vertreter'] ?? ''),
-                     'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren'), 'stammdaten' => may($me, 'kunden.bearbeiten'), 'mhd' => may($me, 'crm.mhd_ware')]
+                     'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren'), 'stammdaten' => may($me, 'kunden.bearbeiten')]
                                  + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten')],
                      'kunden' => crm_liste(), 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
                      'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
@@ -249,39 +250,6 @@ switch ($action) {
             });
             if ($alt !== $nr) audit('crm', 'CRM: Interessent geändert', [['k' => "crm:$key|vertreter2", 'code' => 'Interessent', 'name' => '', 'f' => 'Vertreter 2', 'from' => $alt, 'to' => $nr]]);
             respond(['ok' => true, 'kunde' => crm_eintrag($key)]);
-        }
-
-        /* MHD-Ware: Artikel der MHD-Liste des Bestands (ohne Preise) mit der Zahl ihrer Käufer im Zeitraum (?monate=3|6|12) und die
-           Artikel der Umsatzdaten für die Suche nach einem anderen Artikel */
-        case 'crm_mhd': {
-            $me = require_perm('crm.mhd_ware');
-            header('Cache-Control: no-store');
-            $monate = crm_mhd_monate($_GET['monate'] ?? null);
-            $l = crm_mhd_liste();
-            [$von, $bis] = crm_mhd_zeitraum($monate, $l['heute']);
-            $k = umsatzdaten_kaeufer(array_column($l['zeilen'], 'code'), $von, $bis);
-            $artikel = array_map(function ($a) use ($k) { return $a + ['kaeufer' => count($k['artikel'][$a['code']] ?? [])]; }, $l['zeilen']);
-            $alle = [];
-            foreach (umsatzdaten_artikelliste() as $nr => $name) $alle[] = ['nr' => (string)$nr, 'name' => $name];
-            respond(['ok' => true, 'heute' => $l['heute'], 'bestand' => $l['stand'], 'umsatzBis' => $k['stand'], 'monate' => $monate, 'von' => $von, 'bis' => $bis,
-                     'artikel' => $artikel, 'alle' => $alle, 'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren')]]);
-        }
-
-        /* MHD-Ware: Käufer eines Artikels im Zeitraum (?artikel=…&monate=3|6|12) – Menge, Käufe (Liefertage), letzter Kauf, Schlüssel
-           des Kundenblatts; keine Beträge */
-        case 'crm_mhd_kaeufer': {
-            require_perm('crm.mhd_ware');
-            header('Cache-Control: no-store');
-            $code = crm_artikel_code($_GET['artikel'] ?? '');
-            $monate = crm_mhd_monate($_GET['monate'] ?? null);
-            $l = crm_mhd_liste();
-            [$von, $bis] = crm_mhd_zeitraum($monate, $l['heute']);
-            $artikel = crm_mhd_artikel($code, $l);
-            $k = umsatzdaten_kaeufer([$code], $von, $bis);
-            $keys = crm_key_je_nr();
-            $kaeufer = array_map(function ($x) use ($keys) { return $x + ['key' => $keys[code_key($x['kunde'])] ?? null]; }, $k['artikel'][$code] ?? []);
-            usort($kaeufer, function ($a, $b) { return strcmp((string)$b['zuletzt'], (string)$a['zuletzt']) ?: $b['kaeufe'] <=> $a['kaeufe'] ?: strcmp($a['kunde'], $b['kunde']); });
-            respond(['ok' => true, 'artikel' => $artikel, 'monate' => $monate, 'von' => $von, 'bis' => $bis, 'umsatzBis' => $k['stand'], 'kaeufer' => $kaeufer]);
         }
 
         /* MHD-Ware: Wiedervorlage für ausgewählte Käufer. Je Kunde eine Notiz „MHD-Ware anbieten: …“ im Verlauf (einmal je Artikel

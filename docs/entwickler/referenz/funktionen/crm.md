@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 181 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 172 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -23,6 +23,7 @@ _CRM · Mein Cockpit, Master-Cockpit und die Übersicht im Kunden-Pop-up (Auftra
 - `crm_im_bereich(c, a)` – Gehört der Kunde der Verwaltung zur Ansicht?
 - `crm_signal_gewicht(s, r)` – Reihenfolge der Signale je Art: wirtschaftlich größte zuerst – nach dem, was der Mitarbeiter sehen darf (€, sonst kg)
 - `crm_cockpit(me, wunsch)` – Cockpit der Ansicht: Kennzahlen (Monat und Jahr bis zum Stand mit Vorjahr, 365 Tage), Signale, Top-Kunden und – im Master-Cockpit – die Vertreter im …
+- `crm_cockpit_mhd(a, stamm)` – Kachel „MHD-Ware“ (Recht crm.mhd_ware, Inhaber 01.12.2026; ersetzt den Reiter): Kunden der Ansicht, die Artikel der MHD-Liste des Bestands in den letzten 3 …
 - `crm_cockpit_vergleich(stamm, kb, r, blaetter)` – Master-Cockpit: je Vertreter (und „ohne Vertreter“) aktive Kunden (Status im CRM), Umsatz/Menge im Monat mit Vorjahr und in 365 Tagen, Signale
 - `crm_kunde_umsatz(me, key)` – Übersicht im Kunden-Pop-up: Umsatz und Menge (365 Tage mit Vorjahr), Monate mit Vorjahr, letzter Kauf, Rhythmus, Preisniveau (nur mit € und kg), Top-Artikel, …
 
@@ -79,14 +80,9 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_aktivitaet_aus(a)` – Aktivität für die Oberfläche (ohne interne Kennungen der Person)
 - `crm_protokoll_aenderungen(key, nr, alt, neu)` – Protokolleintrag (GR-106 unberührt): ohne Kontaktdaten und Notizen – nur Kundennummer, Feld und bei Auswahlfeldern der Wert
 - `crm_csv(liste, vertreter)` – CSV (Semikolon, UTF-8 mit BOM – öffnet in Excel direkt richtig)
-
-**MHD-Ware: Artikel kurz vor Ablauf und ihre Käufer (Recht crm.mhd_ware, Auftrag des Inhabers 01.11.2026)**
-
-- `crm_mhd_monate(v)`
 - `crm_mhd_zeitraum(monate, heute)` – Zeitraum „letzte n Monate“ bis heute (einschließlich): Beginn am Tag nach dem gleichen Tag n Monate früher – am Monatsende ohne Überlauf (31.05. → ab 01.03., …
 - `crm_mhd_liste()`
 - `crm_artikel_code(v)`
-- `crm_key_je_nr()` – Kundennummer (ohne führende Nullen) → Schlüssel des Kundenblatts
 - `crm_mhd_artikel(code, liste)` – Artikel mit MHD-Angaben (aus der MHD-Liste) bzw. Name aus den Umsatzdaten
 - `crm_schluessel_menge()` – Alle gültigen Schlüssel (Kunden der Verwaltung und Interessenten) mit [Firma, Kundennummer, aktiv] – einmal gelesen statt je Schlüssel …
 - `crm_mhd_schritt(a)` – Text des nächsten Schritts für die Wiedervorlage („MHD-Ware anbieten: Rinderhüfte (40100), MHD 06.11.“)
@@ -134,6 +130,8 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 **Cockpit zeichnen**
 
 - `rendern()`
+- `mhdKarte(d)` – Kachel „MHD-Ware“: Kunden der Ansicht (dringendstes MHD zuerst, Reihenfolge vom Server) mit ihren Artikeln kurz vor Ablauf
+- `mhdWiedervorlage(knopf)` – Wiedervorlage für heute: je Artikel des Kunden „MHD-Ware anbieten: …“ (Text und MHD bildet der Server)
 - `wertEuro(s)` – Wirtschaftliches Gewicht eines Signals in Cent (Master: Sortierung „Auffällige Kunden“)
 - `topKunden(d)`
 - `vergleich(d)`
@@ -176,7 +174,6 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 - `zeigeTab(tab)`
 - `zeichne()`
-- `mhd()` – Reiter „MHD-Ware“ (mhd-ware.js, Recht crm.mhd_ware): Hilfsfunktionen des CRM für das Skript des Reiters
 
 **Daten**
 
@@ -303,29 +300,6 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 - `status(s)`
 - `loeschen()`
 - `senden(f)`
-
-## `app/module/crm/mhd-ware.js`
-
-_STAFL-Plattform · CRM · Reiter „MHD-Ware“ (Auftrag des Inhabers 01.11.2026): links die Artikel kurz vor Ablauf aus der MHD-Liste des Bestands – in denselben Farben wie dort (abgelaufen, 0–4, 5–7, 8–14 Tage) –, rechts …_
-
-- `mhdText(a, heute)`
-- `listeLaden()`
-- `kaeuferLaden()`
-
-**Links: MHD-Liste und Suche**
-
-- `zeichneListe()`
-
-**Rechts: Käufer des gewählten Artikels**
-
-- `kaeuferZeilen()`
-- `zeichneKaeufer()`
-- `zeichneAlles()`
-
-**Bedienung**
-
-- `verbinden()`
-- `zeichne(host, c)` – Aufruf aus crm.js: host = Reiterfläche, c = Hilfsfunktionen des CRM
 
 ## `tests/e2e/test_crm.py`
 

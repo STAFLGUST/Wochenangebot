@@ -4,6 +4,10 @@
    Zahlen kommen nur über die Aktionen crm_cockpit und crm_kunde_umsatz; was der Mitarbeiter nicht sehen darf (Umsätze in €,
    Mengen in kg), liefert der Server gar nicht erst aus – fehlende Werte blendet die Seite aus. Wiedervorlagen, Anrufe
    und Aktivitäten stammen aus den Daten von crm_start (die Kachel „Verkaufschancen“ nach Phase entfällt, Inhaber 01.12.2026).
+   Zwei unabhängige Spalten (Inhaber 01.12.2026): links Heute dran, MHD-Ware, Top-Kunden; rechts Signale und Aktivitäten – keine
+   Lücke mehr unter einer kurzen Kachel. Kachel „MHD-Ware“ (statt des eigenen Reiters, Recht crm.mhd_ware – ohne das Recht liefert
+   der Server keine Daten): je Kunde die Artikel kurz vor Ablauf, die er in 3 Monaten gekauft hat, in den Farben der MHD-Liste;
+   „Wiedervorlage“ legt für heute je Artikel „MHD-Ware anbieten: …“ an (crm_mhd_wiedervorlage, zusätzlich CRM bearbeiten).
    Wird von crm.js aufgerufen (window.STAFL_CRM_COCKPIT). */
 'use strict';
 (() => {
@@ -11,7 +15,6 @@
   const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
   const WOCHENTAGE = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-  const OFFEN = ['Interessent', 'Erstkontakt', 'Muster/Probe', 'Angebot', 'Verhandlung'];
 
   /* ---------- Zahlen (Umsatz in Cent, Menge in Tausendstel kg) ---------- */
   const da = (v) => v !== undefined && v !== null;
@@ -26,7 +29,9 @@
   const monatName = (m) => (m ? MONATE[+m.slice(5, 7) - 1] : '');
   const tagMonat = (d) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : '');
 
-  const K = { d: null, wahl: null, laedt: 0, laeuft: false, fehler: '', host: null, c: null, ku: new Map() };
+  const K = { d: null, wahl: null, laedt: 0, laeuft: false, fehler: '', host: null, c: null, ku: new Map(), mhdAlle: false, mhdWv: new Set() };
+  const MHD_ANFANG = 8;   // so viele Kunden zeigt die Kachel „MHD-Ware“, der Rest auf Klick
+  const MHD_FARBE = { abgelaufen: 'vorbei', '0-4': 'rot', '5-7': 'orange', '8-14': 'gelb' };   // wie die MHD-Liste des Bestands
 
   /* ---------- Bereich der Ansicht (für Wiedervorlagen und Aktivitäten aus crm_start) ---------- */
   function imBereich(k, d) {
@@ -199,23 +204,57 @@
       const inhalt = gruppe('weniger', 'Kauft weniger') + gruppe('weg', 'Artikel nicht mehr gekauft') + gruppe('neu', 'Neu dabei');
       rechts = `<section class="crm-karte crm-glas"><div class="crm-karte-kopf"><h3>Signale <span class="crm-pille">${sig.length}</span></h3></div><p class="crm-klein">aus den Umsatzdaten: letzte 3 Monate, Rhythmus je Artikel</p>${inhalt || '<p class="crm-leer">Keine Auffälligkeiten – alles im üblichen Rahmen.</p>'}</section>`;
     }
-    // ohne Umsatzdaten (oder Kunden ohne Vertreter): die letzten Aktivitäten rechts neben „Heute“
+    // Zwei unabhängige Spalten, damit jede Kachel direkt unter der vorigen steht (ohne Umsatzdaten: Aktivitäten rechts)
     const akt = aktivitaeten(bereich, master || d.ansicht === 'ohne' ? 'Letzte Aktivitäten' : 'Meine letzten Aktivitäten');
-    html += `<div class="crm-ck-raster">${heuteHtml}${rechts || akt}</div>`;
-    // Top-Kunden, Aktivitäten
-    const unten = [];
-    if (master) {   // Master: Aktivitäten, Hinweise daneben
+    const links = [heuteHtml, mhdKarte(d)], rechtsSp = [rechts || akt];
+    if (master) {   // Master: Aktivitäten links, Hinweise rechts
       const ohne = D.kunden.filter((x) => x.art === 'kunde' && x.crm.status === 'Aktiv' && !x.vertreter && !x.vertreter2).length;
-      const hinweis = (ohne ? `<p class="crm-ck-hinweis crm-glas">${plural(ohne, 'aktiver Kunde', 'aktive Kunden')} ohne Vertreter – bitte in der Verwaltung zuordnen.</p>` : '')
-        + (z.ohneStammsatz ? `<p class="crm-klein">${plural(z.ohneStammsatz, 'Kunde', 'Kunden')} mit Umsatz, aber ohne Kundenstammsatz – in den Summen enthalten.</p>` : '');
-      unten.push(akt);
-      if (hinweis) unten.push(`<div class="crm-ck-spalte">${hinweis}</div>`);
+      links.push(akt);
+      if (ohne) rechtsSp.push(`<p class="crm-ck-hinweis crm-glas">${plural(ohne, 'aktiver Kunde', 'aktive Kunden')} ohne Vertreter – bitte in der Verwaltung zuordnen.</p>`);
+      if (z.ohneStammsatz) rechtsSp.push(`<p class="crm-klein">${plural(z.ohneStammsatz, 'Kunde', 'Kunden')} mit Umsatz, aber ohne Kundenstammsatz – in den Summen enthalten.</p>`);
     } else {
-      if (d.top.length) unten.push(topKunden(d));
-      if (rechts) unten.push(akt);
+      if (d.top.length) links.push(topKunden(d));
+      if (rechts) rechtsSp.push(akt);
     }
-    if (unten.length) html += `<div class="crm-ck-raster${unten.length === 1 ? ' eins' : ''}">${unten.join('')}</div>`;
+    html += `<div class="crm-ck-raster"><div class="crm-ck-spalte">${links.join('')}</div><div class="crm-ck-spalte">${rechtsSp.join('')}</div></div>`;
     K.host.innerHTML = html;
+  }
+  /* Kachel „MHD-Ware“: Kunden der Ansicht (dringendstes MHD zuerst, Reihenfolge vom Server) mit ihren Artikeln kurz vor Ablauf */
+  function mhdKarte(d) {
+    const m = d.mhd; if (!m) return '';
+    const c = K.c, art = new Map(m.artikel.map((a) => [a.code, a])), b = c.darf();
+    const kunden = m.kunden.map((x) => [x, c.kunde(x.key)]).filter(([, k]) => k);
+    const zeile = ([x, k]) => {
+      const tel = c.telefone(k)[0];
+      const marken = x.artikel.map((p) => { const a = art.get(p.code) || { name: 'Artikel ' + p.code };
+        return `<span class="crm-mhd-marke ${MHD_FARBE[a.stufe] || ''}" title="${c.esc(`${a.name} (${p.code}) · ${plural(p.kaeufe, 'Kauf', 'Käufe')} in 3 Monaten, zuletzt ${c.de(p.zuletzt)}`)}">${c.esc(a.name)}${a.mhd ? ` · ${tagMonat(a.mhd)}` : ''}</span>`; }).join('');
+      const wv = !b ? '' : K.mhdWv.has(x.key) ? '<span class="crm-ck-vt">Wiedervorlage ✓</span>'
+        : `<button type="button" class="btn crm-ck-wv" data-ck-mhd-wv="${c.esc(x.key)}">Wiedervorlage</button>`;
+      return `<li class="m"><div class="was">${c.firmaKnopf(k)}<span class="crm-ck-mhd">${marken}</span></div>${wv}
+        ${tel ? `<a class="crm-rund klein crm-ck-tel" href="tel:${c.esc(tel.replace(/[^\d+]/g, ''))}" aria-label="${c.esc(k.firma)} anrufen">${c.icon('phone')}</a>` : '<span class="crm-ck-tel"></span>'}</li>`;
+    };
+    const mehr = kunden.length - MHD_ANFANG;
+    return `<section class="crm-karte crm-glas crm-ck-mhdkarte"><div class="crm-karte-kopf"><h3>MHD-Ware <span class="crm-pille">${kunden.length}</span></h3></div>
+      <p class="crm-klein">Kunden, die Artikel kurz vor Ablauf in den letzten 3 Monaten gekauft haben${m.bestand ? ` · Bestand vom ${c.de(m.bestand)}` : ''}</p>
+      ${kunden.length ? `<ul class="crm-zeilen crm-ck-liste">${(K.mhdAlle ? kunden : kunden.slice(0, MHD_ANFANG)).map(zeile).join('')}</ul>
+        ${mehr > 0 ? `<button type="button" class="btn crm-ck-mehr" data-ck-mhd-alle>${K.mhdAlle ? 'Weniger anzeigen' : `Alle ${kunden.length} anzeigen`}</button>` : ''}`
+        : `<p class="crm-leer">${m.artikel.length ? 'Keiner Ihrer Kunden hat diese Artikel zuletzt gekauft.' : 'Keine Artikel kurz vor Ablauf im Bestand.'}</p>`}</section>`;
+  }
+  /* Wiedervorlage für heute: je Artikel des Kunden „MHD-Ware anbieten: …“ (Text und MHD bildet der Server) */
+  async function mhdWiedervorlage(knopf) {
+    const key = knopf.dataset.ckMhdWv, x = K.d.mhd.kunden.find((y) => y.key === key);
+    if (!x) return;
+    knopf.disabled = true;
+    let k = null;
+    for (const p of x.artikel) {
+      const r = await K.c.api('crm_mhd_wiedervorlage', { artikel: p.code, kunden: [key] });
+      if (r.status !== 200 || !r.data.ok) { K.c.toast(K.c.fehlerText(r, 'Wiedervorlage nicht angelegt'), true); knopf.disabled = false; return; }
+      k = r.data.kunden[0];
+    }
+    K.mhdWv.add(key);
+    K.c.ersetze(k);
+    K.c.toast('Wiedervorlage für heute angelegt.');
+    K.c.neuZeichnen();
   }
   /* Wirtschaftliches Gewicht eines Signals in Cent (Master: Sortierung „Auffällige Kunden“) */
   function wertEuro(s) {
@@ -274,7 +313,10 @@
       laden(K.d.ich || (D.vertreter[0] && D.vertreter[0].nr) || '_');
       return;
     }
-    if (e.target.closest('[data-ck-alle]') && K.c) { K.c.kundenAlle(); }
+    if (e.target.closest('[data-ck-alle]') && K.c) { K.c.kundenAlle(); return; }
+    const wv = e.target.closest('[data-ck-mhd-wv]');
+    if (wv && K.d && K.d.mhd) { mhdWiedervorlage(wv); return; }
+    if (e.target.closest('[data-ck-mhd-alle]') && K.d) { K.mhdAlle = !K.mhdAlle; rendern(); }
   });
   document.addEventListener('change', (e) => { if (e.target.id === 'ck-vertreter' && K.c) laden(e.target.value); });
 

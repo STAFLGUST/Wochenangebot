@@ -403,14 +403,14 @@ function crm_csv(array $liste, array $vertreter): string
     return "\xEF\xBB\xBF" . implode("\r\n", $zeilen) . "\r\n";
 }
 
-/* ---------- MHD-Ware: Artikel kurz vor Ablauf und ihre Käufer (Recht crm.mhd_ware, Auftrag des Inhabers 01.11.2026) ----------
+/* ---------- MHD-Ware: Artikel kurz vor Ablauf und ihre Käufer (Recht crm.mhd_ware; seit 01.12.2026 als Kachel im Cockpit,
+   module/crm/cockpit.php crm_cockpit_mhd – der eigene Reiter entfällt, Inhaber 01.12.2026) ----------
    MHD-Liste über die Schnittstelle des Bestands (mhd_liste_ohne_preise: Artikel, MHD, Stufe, kg – keine Preise), Käufer über
    die Schnittstelle des Controllings (umsatzdaten_kaeufer: Menge, Liefertage, letzter Kauf – keine Beträge); beide nur lesend
    (regeln/datenverantwortung.toml). Zuordnung zum Kundenblatt über die Kundennummer der Verwaltung. */
-const CRM_MHD_MONATE = [3, 6, 12];   // Zeitraum der Käuferliste, Standard 3 Monate (Inhaber 01.11.2026)
-const CRM_MHD_MAX_KUNDEN = 300;      // Wiedervorlage für höchstens so viele Kunden auf einmal
+const CRM_MHD_MONATE = 3;         // Käufe der letzten 3 Monate zählen (Inhaber 01.11.2026)
+const CRM_MHD_MAX_KUNDEN = 300;   // Wiedervorlage für höchstens so viele Kunden auf einmal
 
-function crm_mhd_monate($v): int { $n = (int)($v ?? 3); return in_array($n, CRM_MHD_MONATE, true) ? $n : 3; }
 /* Zeitraum „letzte n Monate“ bis heute (einschließlich): Beginn am Tag nach dem gleichen Tag n Monate früher – am Monatsende
    ohne Überlauf (31.05. → ab 01.03., nicht ab 04.03.) */
 function crm_mhd_zeitraum(int $monate, string $heute): array
@@ -430,13 +430,6 @@ function crm_artikel_code($v): string
     $c = is_string($v) ? trim($v) : '';
     if (!preg_match('#^[0-9A-Za-z._/-]{1,20}$#', $c)) fail('Bitte einen gültigen Artikel wählen.', 422);
     return $c;
-}
-/* Kundennummer (ohne führende Nullen) → Schlüssel des Kundenblatts */
-function crm_key_je_nr(): array
-{
-    $o = [];
-    foreach (crm_stammkunden() as $id => $c) { $nr = trim((string)($c['nr'] ?? '')); if ($nr !== '') $o[code_key($nr)] = $id; }
-    return $o;
 }
 /* Artikel mit MHD-Angaben (aus der MHD-Liste) bzw. Name aus den Umsatzdaten */
 function crm_mhd_artikel(string $code, array $liste): array
