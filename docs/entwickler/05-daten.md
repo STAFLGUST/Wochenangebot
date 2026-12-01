@@ -415,7 +415,8 @@ Aus dem Kundenimport (Kundendaten-Export der Warenwirtschaft, `kunden_import_lau
          "partnerName": "…", "partner1": "…", "partner2": "…", "partnerAbteilung": "…", "partnerEmail": "…", "partnerTelefon": "…", "partnerTelefax": "…",
          "stand": "2026-10-28T12:00:00Z"},
 "autoInaktiv": {"seit": "…", "grund": "keine Rechnung seit 18 Monaten (letzte 12.03.2024)"},
-"aktivVonHand": "…"
+"aktivVonHand": "…",
+"vertreter2VonHand": "…"
 ```
 
 - `wawi`: alle weiteren Spalten des Exports (Felder und Typen: `KUNDEN_WAWI_FELDER`; seit 06.11.2026 auch die Spalten des Exports
@@ -431,6 +432,9 @@ Aus dem Kundenimport (Kundendaten-Export der Warenwirtschaft, `kunden_import_lau
 - `aktivVonHand`: von Hand wieder aktiviert (`kunde_save`, Wechsel inaktiv → aktiv); der Import deaktiviert den Kunden
   dann nicht erneut, bis er von Hand deaktiviert wird. Kunden mit aktivem Zugang und Anmeldung in den 18 Monaten
   bleiben ebenfalls aktiv.
+- `vertreter2VonHand` (Inhaber 01.12.2026): Vertreter 2 von Hand geändert – in `kunde_save` oder in der Kundenliste des CRM
+  (`kunde_vertreter2_setzen`, Recht `kunden.bearbeiten`). Der Import überschreibt Vertreter 2 dann nicht mehr; Vertreter 1
+  und die übrigen Felder kommen weiter aus der Warenwirtschaft. Ein Zurücksetzen gibt es nicht (Kennzeichen bleibt).
 
 **`kundengruppen`**, **`vkgruppen`**, **`vertreter`**, **`versandarten`**, **`lieferanten`**, **`abteilungen`**: je Liste `{"rev": 2, "groups": [{"nr": "10", "name": "…", …}], "updatedAt": "…", "updatedBy": "…"}`;
 Felder je Liste in `GRUPPEN_LISTEN` (`lib/kunden.php`): Kunden- und VK-Gruppen `name`, `klasse`, `kategorie`;
@@ -586,9 +590,17 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
 
 Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokumente (alle unter der Sperre `crm-kunden`):
 
-- **`crm-kunden`**: `{"rev": 5, "updatedAt": "…", "eintraege": {"k0123456789ab": {"segment": "Gastronomie", "phase": "Angebot", "kontakte": [{"name": "…", "funktion": "…", "telefon": "…", "email": "…"}], "anrufStatus": "Offen", "wiedervorlage": "2026-01-12", "geaendert": "…", "geaendertVon": "…"}}}`.
+- **`crm-kunden`**: `{"rev": 5, "updatedAt": "…", "eintraege": {"k0123456789ab": {"segment": "Gastronomie", "status": "Interessent", "kontakte": [{"name": "…", "funktion": "…", "telefon": "…", "telefon2": "…", "email": "…"}], "anrufStatus": "Offen", "wiedervorlage": "2026-01-12", "geaendert": "…", "geaendertVon": "…"}}}`.
   Schlüssel = Kunden-ID der Verwaltung oder Interessenten-ID (`i…`). `crm_kunde_save` ändert nur die mitgeschickten
   Felder (`array_merge` mit dem gespeicherten Blatt); fehlende liefert beim Lesen `crm_standard()`. Alle Felder mit Prüfung: `crm_felder()`.
+  `status` (Inhaber 01.12.2026, ersetzt `phase`): `Aktiv`, `Interessent` oder `Inaktiv`; ohne Eintrag gilt der Aktiv-Stand der
+  Verwaltung (`active`, Aktiv-Regel des WinAB-Imports) bzw. des Interessenten (`aktiv`) – `crm_blatt()`. „Aktiv in der
+  Wiedervorlage“ (`anrufAktiv`) folgt ohne Eintrag dem Status. Ältere Einträge mit `phase` bleiben unverändert gespeichert
+  (Rückfall auf die Vorversion), werden aber nicht mehr gezeigt. Die Liste (`crm_liste`) liefert dazu `aktiv` (= Status nicht
+  Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren).
+  Segment, Wann und Wann 2 pflegt auch der Kunden-Dialog der Verwaltung: Aktion `kunden` liefert mit „CRM ansehen“ `crm`
+  (`crm_vertrieb_auswahl`: Auswahllisten und gesetzte Werte), `kunde_save` nimmt `crm` an (`crm_vertrieb_pruefen` vor dem
+  Speichern der Stammdaten, Recht „CRM bearbeiten“; danach `crm_vertrieb_setzen`).
   Ansprechpartner und Notiz ersetzt der Browser im Ganzen; er schickt dazu ihren Stand beim Öffnen als `vorher` mit (optional,
   nur erweitert) – weicht der gespeicherte Wert ab, antwortet der Server 409 `konflikt` mit dem aktuellen Kunden. Der Browser
   zeigt dann die neuen Ansprechpartner; bei der Notiz bleibt der eigene Text im Feld, die fremde Fassung steht im Hinweis

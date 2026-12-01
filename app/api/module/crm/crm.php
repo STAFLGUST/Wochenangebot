@@ -4,9 +4,12 @@ declare(strict_types=1);
 
    Kundenstammdaten (Nummer, Firma, Anschrift, Telefon, E-Mail, Vertreter, Gruppe, aktiv) gehören der Verwaltung
    (Entscheidung E-1) und werden hier nur über deren Funktionen gelesen (customers_load, vertreter_load,
-   kundengruppen_load) – das CRM ändert sie nie. Das CRM ergänzt je Kunde eigene Angaben:
-     crm-kunden        Ansprechpartner, Segment, Phase, Anruf-Rhythmus und -Status, Potenzial, nächster Schritt,
-                       Wiedervorlage, Notiz – je Kunde (Schlüssel = Kunden-ID der Verwaltung) bzw. Interessent
+   kundengruppen_load). Einzige Änderung: Vertreter 2 aus der Kundenliste – über kunde_vertreter2_setzen der Verwaltung
+   (Recht kunden.bearbeiten, Inhaber 01.12.2026). Das CRM ergänzt je Kunde eigene Angaben:
+     crm-kunden        Ansprechpartner, Segment, Status (Aktiv/Interessent/Inaktiv), Anruf-Rhythmus und -Status,
+                       Potenzial, nächster Schritt, Wiedervorlage, Notiz – je Kunde (Schlüssel = Kunden-ID der Verwaltung)
+                       bzw. Interessent. Ältere Einträge können noch „phase“ enthalten (entfallen 01.12.2026, bleibt
+                       gespeichert und wird nicht mehr gezeigt, GR-006)
      crm-interessenten Interessenten, die (noch) keine Kunden der Verwaltung sind – mit eigenen Adressangaben
      crm-aktivitaeten  Verlauf: Telefonat, E-Mail, Besuch, Muster, Angebot, Bestellung, Notiz – mit Schnappschuss von
                        Firma und Kundennummer (GR-106: spätere Stammdatenänderungen ändern den Verlauf nicht)
@@ -19,7 +22,9 @@ require_once __DIR__ . '/cockpit.php';               // Mein Cockpit, Master-Coc
 require_once __DIR__ . '/einzelangebot.php';         // Einzelangebot beim Kunden (über die Funktionen des Angebots)
 
 const CRM_SEGMENTE = ['Fleischerei', 'Einzelhandel', 'Cash & Carry', 'Catering', 'Gastronomie', 'Großhandel', 'Industrie', 'Sonstige', 'Nicht zugeordnet'];
-const CRM_PHASEN = ['Interessent', 'Erstkontakt', 'Muster/Probe', 'Angebot', 'Verhandlung', 'Bestandskunde', 'Verloren'];
+/* Status im CRM (Inhaber 01.12.2026, ersetzt die Phase): ohne Eintrag folgt er dem Aktiv-Stand der Verwaltung (WinAB-Import,
+   Aktiv-Regel) bzw. des Interessenten – einmal im CRM gesetzt, gilt nur noch der gesetzte Wert */
+const CRM_STATUS = ['Aktiv', 'Interessent', 'Inaktiv'];
 const CRM_ANRUF = ['Offen', 'Erledigt', 'Nochmal'];
 const CRM_ARTEN = ['Telefonat', 'E-Mail', 'Besuch', 'Muster/Probe', 'Angebot', 'Bestellung', 'Notiz'];
 const CRM_TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -92,7 +97,7 @@ function crm_firma_nr(string $key): array
     return $c ? [(string)($c['firma'] ?? ''), (string)($c['nr'] ?? '')] : ['', ''];
 }
 
-/* Aktiv-Stand eines Kunden bzw. Interessenten – derselbe Standard für „Aktiv in der Wiedervorlage“ wie in crm_liste */
+/* Aktiv-Stand eines Kunden laut Verwaltung bzw. eines Interessenten – Grundlage des Status, solange im CRM keiner gesetzt ist */
 function crm_ist_aktiv(string $key): bool
 {
     if ($key !== '' && $key[0] === 'i') { foreach (crm_interessenten_doc()['liste'] as $i) if ($i['id'] === $key) return !empty($i['aktiv']); return false; }
@@ -147,7 +152,8 @@ function crm_kontakte($v): array
         if (!is_array($k)) throw new InvalidArgumentException('Ansprechpartner: ungültige Angaben.');
         $n = $i + 1;
         $row = ['name' => crm_text($k['name'] ?? '', 80, "Ansprechpartner $n"), 'funktion' => crm_text($k['funktion'] ?? '', 60, "Funktion $n"),
-                'telefon' => crm_text($k['telefon'] ?? '', 40, "Telefon $n"), 'email' => crm_email($k['email'] ?? '', "E-Mail $n")];
+                'telefon' => crm_text($k['telefon'] ?? '', 40, "Telefon $n"), 'telefon2' => crm_text($k['telefon2'] ?? '', 40, "Telefon 2 ($n)"),   // zweite Nummer (Inhaber 01.12.2026)
+                'email' => crm_email($k['email'] ?? '', "E-Mail $n")];
         if (implode('', $row) === '') continue;   // leere Zeile weglassen
         $out[] = $row;
     }
@@ -159,7 +165,7 @@ function crm_felder(): array
 {
     return [
         'segment' => ['Segment', function ($v) { return crm_wahl($v, CRM_SEGMENTE, 'Segment'); }, true],
-        'phase' => ['Phase', function ($v) { return crm_wahl($v, CRM_PHASEN, 'Phase'); }, true],
+        'status' => ['Status', function ($v) { return crm_wahl($v, CRM_STATUS, 'Status', false); }, true],
         'kontakte' => ['Ansprechpartner', 'crm_kontakte', false],
         'rhythmus1' => ['Wann', function ($v) { return crm_wahl($v, crm_rhythmen(), 'Wann'); }, true],
         'rhythmus2' => ['Wann 2', function ($v) { return crm_wahl($v, crm_rhythmen(), 'Wann 2'); }, true],
@@ -177,18 +183,20 @@ function crm_felder(): array
         'notiz' => ['Gesprächsnotiz / Bedarf', function ($v) { return crm_text($v, 2000, 'Notiz'); }, false],
     ];
 }
-/* Standardwerte eines Kundenblatts (nichts gespeichert = Standard) */
-function crm_standard(bool $interessent, bool $aktiv): array
+/* Standardwerte eines Kundenblatts (nichts gespeichert = Standard); „Aktiv in der Wiedervorlage“ folgt dem Status */
+function crm_standard(string $status): array
 {
-    return ['segment' => 'Nicht zugeordnet', 'phase' => $interessent ? 'Interessent' : 'Bestandskunde', 'kontakte' => [], 'rhythmus1' => '', 'rhythmus2' => '',
-            'anrufStatus' => 'Offen', 'anrufAktiv' => $aktiv, 'potenzialKg' => null, 'preisKg' => null, 'dbKg' => null, 'bestellKg' => null,
+    return ['segment' => 'Nicht zugeordnet', 'status' => $status, 'kontakte' => [], 'rhythmus1' => '', 'rhythmus2' => '',
+            'anrufStatus' => 'Offen', 'anrufAktiv' => $status !== 'Inaktiv', 'potenzialKg' => null, 'preisKg' => null, 'dbKg' => null, 'bestellKg' => null,
             'letzterAuftrag' => '', 'letzterKontakt' => '', 'naechsterSchritt' => '', 'wiedervorlage' => '', 'praeferenz' => '', 'notiz' => ''];
 }
-/* Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006) */
+/* Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006).
+   $aktiv: Aktiv-Stand laut Verwaltung bzw. Interessent – bestimmt den Status, solange im CRM keiner gesetzt ist */
 function crm_blatt(?array $e, bool $interessent, bool $aktiv): array
 {
-    $out = crm_standard($interessent, $aktiv);
-    foreach ($out as $k => $_) if (is_array($e) && array_key_exists($k, $e)) $out[$k] = $e[$k];
+    $gesetzt = is_array($e) && in_array($e['status'] ?? null, CRM_STATUS, true);
+    $out = crm_standard($gesetzt ? $e['status'] : (!$aktiv ? 'Inaktiv' : ($interessent ? 'Interessent' : 'Aktiv')));
+    foreach ($out as $k => $_) if (is_array($e) && array_key_exists($k, $e) && $k !== 'status') $out[$k] = $e[$k];
     if (!is_array($out['kontakte'])) $out['kontakte'] = [];
     $out['geaendert'] = is_array($e) ? ($e['geaendert'] ?? null) : null;
     $out['geaendertVon'] = is_array($e) ? (string)($e['geaendertVon'] ?? '') : '';
@@ -212,12 +220,14 @@ function crm_interessent_pruefen(array $b, ?array $alt): array
         if ($de ? !preg_match('/^\d{5}$/', $row['plz']) : !preg_match('/^(?=.*\d)[A-Za-z0-9 \-]{3,10}$/', $row['plz']))
             throw new InvalidArgumentException($de ? 'PLZ: bitte fünf Ziffern angeben.' : 'PLZ: bitte eine gültige Postleitzahl angeben.');
     }
-    $row['aktiv'] = !array_key_exists('aktiv', $b) || !empty($b['aktiv']);
+    // Aktiv-Stand: Grundlage des Status, solange keiner gesetzt ist; die Oberfläche schickt ihn nicht mehr (Status im Kundenblatt)
+    $row['aktiv'] = array_key_exists('aktiv', $b) ? !empty($b['aktiv']) : ($alt === null || !empty($alt['aktiv']));
     return $row;
 }
 
 /* ---------- Liste für die Oberfläche ---------- */
-/* Kunden der Verwaltung und Interessenten mit Kundenblatt; Angebote nur als Namen (Schnittstelle des Angebots) */
+/* Kunden der Verwaltung und Interessenten mit Kundenblatt; Angebote nur als Namen (Schnittstelle des Angebots).
+   aktiv = Status nicht „Inaktiv“ (Karte, Wiedervorlage, Auswertung); stammAktiv = Aktiv-Stand laut Verwaltung bzw. Interessent */
 function crm_liste(): array
 {
     $blaetter = crm_kunden_doc()['eintraege'];
@@ -228,7 +238,8 @@ function crm_liste(): array
     $angebotName = [];
     $out = [];
     foreach (crm_stammkunden() as $id => $c) {
-        $aktiv = !empty($c['active']);
+        $stamm = !empty($c['active']);
+        $blatt = crm_blatt($blaetter[$id] ?? null, false, $stamm);
         $namen = [];
         foreach (customer_offers($c) as $oid) {
             if (!array_key_exists($oid, $angebotName)) { $d = offer_def($oid); $angebotName[$oid] = $d ? (string)$d['name'] : ''; }
@@ -237,19 +248,71 @@ function crm_liste(): array
         $out[] = ['key' => $id, 'art' => 'kunde', 'nr' => (string)($c['nr'] ?? ''), 'firma' => (string)($c['firma'] ?? ''), 'ansprechpartner' => (string)($c['ansprechpartner'] ?? ''),
                   'strasse' => (string)($c['strasse'] ?? ''), 'plz' => (string)($c['plz'] ?? ''), 'ort' => (string)($c['ort'] ?? ''), 'land' => (string)($c['land'] ?? ''),
                   'telefon' => (string)($c['telefon'] ?? ''), 'email' => (string)($c['email'] ?? ''), 'vertreter' => (string)($c['vertreter'] ?? ''),
-                  'vertreter2' => (string)($c['vertreter2'] ?? ''), 'gruppe' => $gruppen[(string)($c['gruppe'] ?? '')] ?? '', 'gruppeNr' => (string)($c['gruppe'] ?? ''), 'aktiv' => $aktiv, 'angebote' => $namen,
-                  'crm' => crm_blatt($blaetter[$id] ?? null, false, $aktiv), 'aktivitaeten' => $zahl[$id] ?? 0];
+                  'vertreter2' => (string)($c['vertreter2'] ?? ''), 'gruppe' => $gruppen[(string)($c['gruppe'] ?? '')] ?? '', 'gruppeNr' => (string)($c['gruppe'] ?? ''), 'aktiv' => $blatt['status'] !== 'Inaktiv',
+                  'stammAktiv' => $stamm, 'angebote' => $namen, 'crm' => $blatt, 'aktivitaeten' => $zahl[$id] ?? 0];
     }
     foreach (crm_interessenten_doc()['liste'] as $i) {
-        $aktiv = !empty($i['aktiv']);
-        $row = ['key' => $i['id'], 'art' => 'interessent', 'nr' => '', 'gruppe' => '', 'gruppeNr' => '', 'aktiv' => $aktiv, 'angebote' => []];
+        $stamm = !empty($i['aktiv']);
+        $blatt = crm_blatt($blaetter[$i['id']] ?? null, true, $stamm);
+        $row = ['key' => $i['id'], 'art' => 'interessent', 'nr' => '', 'gruppe' => '', 'gruppeNr' => '', 'aktiv' => $blatt['status'] !== 'Inaktiv', 'stammAktiv' => $stamm, 'angebote' => []];
         foreach (CRM_INTERESSENT_FELDER as $f => $_) $row[$f] = (string)($i[$f] ?? '');
-        $row['crm'] = crm_blatt($blaetter[$i['id']] ?? null, true, $aktiv);
+        $row['crm'] = $blatt;
         $row['aktivitaeten'] = $zahl[$i['id']] ?? 0;
         $out[] = $row;
     }
     usort($out, function ($a, $b) { return strnatcasecmp($a['firma'], $b['firma']) ?: strcmp($a['key'], $b['key']); });
     return $out;
+}
+
+/* ---------- Schnittstelle für den Kunden-Dialog der Verwaltung (Inhaber 01.12.2026) ----------
+   Segment, Wann und Wann 2 lassen sich auch unter Verwaltung → Kunden pflegen. Gespeichert bleibt alles im Kundenblatt des CRM
+   (crm-kunden, eine Stelle); die Verwaltung liest und schreibt nur über diese Funktionen. Ansehen mit crm.sehen, ändern mit
+   crm.bearbeiten (zusätzlich zum Recht der Verwaltung). */
+const CRM_STAMM_FELDER = ['segment', 'rhythmus1', 'rhythmus2'];
+function crm_vertrieb_auswahl(array $me): ?array
+{
+    if (!may($me, 'crm.sehen')) return null;
+    $werte = [];
+    foreach (crm_kunden_doc()['eintraege'] as $id => $e) {
+        if (!is_array($e) || str_starts_with((string)$id, 'i')) continue;   // Interessenten kennt die Verwaltung nicht
+        $w = array_intersect_key($e, array_flip(CRM_STAMM_FELDER));
+        if ($w) $werte[(string)$id] = $w;
+    }
+    return ['bearbeiten' => may($me, 'crm.bearbeiten'), 'segmente' => CRM_SEGMENTE, 'standard' => crm_standard('Aktiv')['segment'], 'rhythmen' => crm_rhythmen(), 'werte' => (object)$werte];
+}
+/* Eingaben prüfen (vor dem Speichern der Stammdaten, damit nichts halb gespeichert wird) – null = nichts zu ändern */
+function crm_vertrieb_pruefen($felder, array $me): ?array
+{
+    if ($felder === null || $felder === []) return null;
+    if (!is_array($felder)) fail('Segment und Wann: ungültige Angaben.', 422);
+    if (!may($me, 'crm.bearbeiten')) fail('Für Segment und Wann fehlt Ihnen die Berechtigung „CRM bearbeiten“.', 403);
+    $F = crm_felder(); $neu = [];
+    foreach ($felder as $f => $v) {
+        if (!in_array($f, CRM_STAMM_FELDER, true)) fail('Unbekanntes Feld: ' . substr((string)$f, 0, 40), 422);
+        $neu[$f] = ($F[$f][1])($v);
+    }
+    return $neu;
+}
+/* Geprüfte Felder ins Kundenblatt schreiben – wie crm_kunde_save (nur geänderte Felder, Protokoll ohne Inhalte außer Auswahl) */
+function crm_vertrieb_setzen(string $id, array $neu, array $me): void
+{
+    [, $nr] = crm_firma_nr($id);
+    $aktiv = crm_ist_aktiv($id);
+    with_lock('crm-kunden', function () use ($id, $neu, $nr, $aktiv, $me) {
+        $doc = crm_kunden_doc();
+        $alt = $doc['eintraege'][$id] ?? [];
+        $d = crm_protokoll_aenderungen($id, $nr, crm_blatt($alt, false, $aktiv), $neu);
+        if (!$d) return;
+        $doc['eintraege'][$id] = array_merge($alt, $neu, ['geaendert' => now(), 'geaendertVon' => $me['name']]);
+        crm_schreiben('crm-kunden', $doc);
+        audit('crm', 'CRM: Kundenblätter bearbeitet (Verwaltung)', $d, null, true);
+    });
+}
+
+/* Status eines Kunden der Verwaltung (Cockpit: „aktive Kunden“ = Status Aktiv) */
+function crm_kunde_status(string $id, array $c, array $blaetter): string
+{
+    return crm_blatt($blaetter[$id] ?? null, false, !empty($c['active']))['status'];
 }
 
 /* Startseite des Dashboards („Heute für Sie“, lib/startseite.php): Wiedervorlagen der eigenen Kunden und Interessenten (wie
@@ -319,7 +382,7 @@ function crm_protokoll_aenderungen(string $key, string $nr, array $alt, array $n
 function crm_csv(array $liste, array $vertreter): string
 {
     $vn = []; foreach ($vertreter as $v) $vn[$v['nr']] = $v['name'];
-    $kopf = ['Art', 'Kundennummer', 'Firma', 'Aktiv', 'Vertreter', 'Vertreter 2', 'Kundengruppe', 'Segment', 'Phase', 'Straße', 'PLZ', 'Ort', 'Land', 'Telefon', 'E-Mail',
+    $kopf = ['Art', 'Kundennummer', 'Firma', 'Status', 'Vertreter', 'Vertreter 2', 'Kundengruppe', 'Segment', 'Straße', 'PLZ', 'Ort', 'Land', 'Telefon', 'E-Mail',
              'Ansprechpartner', 'Weitere Ansprechpartner', 'Wann', 'Wann 2', 'Erledigt', 'Nächster Schritt', 'Wiedervorlage', 'Letzter Kontakt', 'Letzter Auftrag',
              'Potenzial kg', 'Netto €/kg', 'DB €/kg', 'Ø Bestellmenge kg', 'Kontaktpräferenz', 'Notiz'];
     $zelle = function ($v) {
@@ -330,9 +393,9 @@ function crm_csv(array $liste, array $vertreter): string
     $zeilen = [implode(';', array_map($zelle, $kopf))];
     foreach ($liste as $k) {
         $c = $k['crm'];
-        $weitere = implode(' | ', array_map(function ($p) { return trim(implode(', ', array_filter([$p['name'], $p['funktion'], $p['telefon'], $p['email']]))); }, $c['kontakte']));
-        $zeilen[] = implode(';', array_map($zelle, [$k['art'] === 'kunde' ? 'Kunde' : 'Interessent', $k['nr'], $k['firma'], $k['aktiv'] ? 'Ja' : 'Nein',
-            $vn[$k['vertreter']] ?? $k['vertreter'], $vn[$k['vertreter2']] ?? $k['vertreter2'], $k['gruppe'], $c['segment'], $c['phase'], $k['strasse'], $k['plz'], $k['ort'],
+        $weitere = implode(' | ', array_map(function ($p) { return trim(implode(', ', array_filter([$p['name'] ?? '', $p['funktion'] ?? '', $p['telefon'] ?? '', $p['telefon2'] ?? '', $p['email'] ?? '']))); }, $c['kontakte']));
+        $zeilen[] = implode(';', array_map($zelle, [$k['art'] === 'kunde' ? 'Kunde' : 'Interessent', $k['nr'], $k['firma'], $c['status'],
+            $vn[$k['vertreter']] ?? $k['vertreter'], $vn[$k['vertreter2']] ?? $k['vertreter2'], $k['gruppe'], $c['segment'], $k['strasse'], $k['plz'], $k['ort'],
             $k['land'], $k['telefon'], $k['email'], $k['ansprechpartner'], $weitere, $c['rhythmus1'], $c['rhythmus2'], $c['anrufStatus'], $c['naechsterSchritt'],
             $c['wiedervorlage'], $c['letzterKontakt'], $c['letzterAuftrag'], $c['potenzialKg'] ?? '', $c['preisKg'] ?? '', $c['dbKg'] ?? '', $c['bestellKg'] ?? '',
             $c['praeferenz'], $c['notiz']]));

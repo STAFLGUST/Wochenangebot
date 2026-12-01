@@ -2,8 +2,9 @@
    und Vertreter-Auswahl (Recht crm.master) und der Reiter „Übersicht“ im Kunden-Pop-up (Signale, Umsatz und Menge mit Vorjahr,
    Monatsbalken, Top-Artikel, „Auffällig bei Artikeln“, nächster Schritt, letzte Aktivitäten, Ansprechpartner).
    Zahlen kommen nur über die Aktionen crm_cockpit und crm_kunde_umsatz; was der Mitarbeiter nicht sehen darf (Umsätze in €,
-   Mengen in kg), liefert der Server gar nicht erst aus – fehlende Werte blendet die Seite aus. Wiedervorlagen, Anrufe, Chancen
-   und Aktivitäten stammen aus den Daten von crm_start. Wird von crm.js aufgerufen (window.STAFL_CRM_COCKPIT). */
+   Mengen in kg), liefert der Server gar nicht erst aus – fehlende Werte blendet die Seite aus. Wiedervorlagen, Anrufe
+   und Aktivitäten stammen aus den Daten von crm_start (die Kachel „Verkaufschancen“ nach Phase entfällt, Inhaber 01.12.2026).
+   Wird von crm.js aufgerufen (window.STAFL_CRM_COCKPIT). */
 'use strict';
 (() => {
   const NF0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
@@ -27,7 +28,7 @@
 
   const K = { d: null, wahl: null, laedt: 0, laeuft: false, fehler: '', host: null, c: null, ku: new Map() };
 
-  /* ---------- Bereich der Ansicht (für Wiedervorlagen, Chancen, Aktivitäten aus crm_start) ---------- */
+  /* ---------- Bereich der Ansicht (für Wiedervorlagen und Aktivitäten aus crm_start) ---------- */
   function imBereich(k, d) {
     if (!d || d.ansicht === 'master' || d.ansicht === 'ohne') return true;
     if (d.ansicht === 'ohne_vertreter') return !k.vertreter && !k.vertreter2;
@@ -112,12 +113,6 @@
     const max = Math.max(1, ...w);
     return `<span class="crm-ck-balken" aria-hidden="true">${w.map((v, i) => `<i style="height:${Math.max(2, Math.round(Math.max(0, v) / max * 24))}px"${i === w.length - 1 ? ' class="lauf"' : ''}></i>`).join('')}</span>`;
   }
-  function chancen(liste, titel) {
-    const c = K.c, D = c.daten();
-    const b = D.phasen.slice(0, 6).map((p) => [p, liste.filter((k) => k.crm.phase === p && k.aktiv).length]);
-    const max = Math.max(1, ...b.map((x) => x[1]));
-    return `<section class="crm-karte crm-glas"><h3>${c.esc(titel)}</h3>${b.map(([p, n]) => `<div class="crm-balken"><span>${c.esc(p)}</span><div class="spur"><i style="width:${n ? Math.max(3, n / max * 100) : 0}%"></i></div><b>${n}</b></div>`).join('')}</section>`;
-  }
   function aktivitaeten(liste, titel) {
     const c = K.c, D = c.daten(), keys = new Set(liste.map((k) => k.key));
     const l = D.letzte.filter((a) => keys.has(a.key)).slice(0, 6);
@@ -166,7 +161,7 @@
     // Kennzahlen
     const k = [];
     const wv = heute.filter((h) => h.art === 'wv'), ueber = wv.filter((h) => h.t < 0).length;
-    if (d.ansicht === 'ohne') k.push(kachel('Aktive Kunden', NF0.format(bereich.filter((x) => x.aktiv && x.art === 'kunde').length), `${bereich.filter((x) => x.art === 'interessent').length} Interessenten`));
+    if (d.ansicht === 'ohne') k.push(kachel('Aktive Kunden', NF0.format(bereich.filter((x) => x.crm.status === 'Aktiv' && x.art === 'kunde').length), `${bereich.filter((x) => x.art === 'interessent').length} Interessenten`));
     else k.push(kachel(master ? 'Aktive Kunden' : d.ansicht === 'vertreter' && d.vertreter === d.ich ? 'Meine Kunden' : 'Kunden', NF0.format(z.kunden),
       d.stand ? `${NF0.format(z.mitKauf)} mit Kauf in 12 Monaten${z.neu ? ` · ${z.neu} neu` : ''}` : 'aktiv'));
     if (z && d.stand) {   // Monat und Jahr bis zum Stand der Umsatzdaten, Vorjahr bis zum selben Tag
@@ -203,22 +198,23 @@
       const gruppe = (art, titel) => { const l = sig.filter((s) => s.art === art); return l.length ? `<div class="crm-ck-gruppe"><h4>${titel}</h4><ul class="crm-zeilen crm-ck-liste">${l.slice(0, 6).map(signalZeile).join('')}</ul>${l.length > 6 ? `<p class="crm-klein">und ${l.length - 6} weitere</p>` : ''}</div>` : ''; };
       const inhalt = gruppe('weniger', 'Kauft weniger') + gruppe('weg', 'Artikel nicht mehr gekauft') + gruppe('neu', 'Neu dabei');
       rechts = `<section class="crm-karte crm-glas"><div class="crm-karte-kopf"><h3>Signale <span class="crm-pille">${sig.length}</span></h3></div><p class="crm-klein">aus den Umsatzdaten: letzte 3 Monate, Rhythmus je Artikel</p>${inhalt || '<p class="crm-leer">Keine Auffälligkeiten – alles im üblichen Rahmen.</p>'}</section>`;
-    } else rechts = chancen(bereich, 'Verkaufschancen');
-    html += `<div class="crm-ck-raster">${heuteHtml}${rechts}</div>`;
-    // Top-Kunden, Chancen, Aktivitäten
-    const unten = [];
-    const chance = d.ansicht === 'ohne' || (!master && !d.stand) ? '' : chancen(bereich, master ? 'Verkaufschancen gesamt' : 'Meine Verkaufschancen');
+    }
+    // ohne Umsatzdaten (oder Kunden ohne Vertreter): die letzten Aktivitäten rechts neben „Heute“
     const akt = aktivitaeten(bereich, master || d.ansicht === 'ohne' ? 'Letzte Aktivitäten' : 'Meine letzten Aktivitäten');
-    if (master) {   // Master: Chancen und Aktivitäten nebeneinander, Hinweise darunter
-      const ohne = D.kunden.filter((x) => x.art === 'kunde' && x.aktiv && !x.vertreter && !x.vertreter2).length;
+    html += `<div class="crm-ck-raster">${heuteHtml}${rechts || akt}</div>`;
+    // Top-Kunden, Aktivitäten
+    const unten = [];
+    if (master) {   // Master: Aktivitäten, Hinweise daneben
+      const ohne = D.kunden.filter((x) => x.art === 'kunde' && x.crm.status === 'Aktiv' && !x.vertreter && !x.vertreter2).length;
       const hinweis = (ohne ? `<p class="crm-ck-hinweis crm-glas">${plural(ohne, 'aktiver Kunde', 'aktive Kunden')} ohne Vertreter – bitte in der Verwaltung zuordnen.</p>` : '')
         + (z.ohneStammsatz ? `<p class="crm-klein">${plural(z.ohneStammsatz, 'Kunde', 'Kunden')} mit Umsatz, aber ohne Kundenstammsatz – in den Summen enthalten.</p>` : '');
-      unten.push(`<div class="crm-ck-spalte">${chance}${hinweis}</div>`, akt);
+      unten.push(akt);
+      if (hinweis) unten.push(`<div class="crm-ck-spalte">${hinweis}</div>`);
     } else {
       if (d.top.length) unten.push(topKunden(d));
-      unten.push(`<div class="crm-ck-spalte">${chance}${akt}</div>`);
+      if (rechts) unten.push(akt);
     }
-    html += `<div class="crm-ck-raster${unten.length === 1 ? ' eins' : ''}">${unten.join('')}</div>`;
+    if (unten.length) html += `<div class="crm-ck-raster${unten.length === 1 ? ' eins' : ''}">${unten.join('')}</div>`;
     K.host.innerHTML = html;
   }
   /* Wirtschaftliches Gewicht eines Signals in Cent (Master: Sortierung „Auffällige Kunden“) */
@@ -384,7 +380,7 @@
     const c = K.c;
     const leute = [...(k.ansprechpartner ? String(k.ansprechpartner).split(/[,;\n]+/).map((n) => ({ name: n.trim() })).filter((p) => p.name) : []), ...k.crm.kontakte];
     const tel = k.telefon ? `<div><b>Zentrale</b>${c.telLink(k.telefon)}</div>` : '';
-    return `<section class="crm-ku-teil"><h3>Ansprechpartner</h3>${tel}${leute.slice(0, 5).map((p) => `<div><b>${c.esc(p.name || '—')}${p.funktion ? ' · ' + c.esc(p.funktion) : ''}</b>${p.telefon ? c.telLink(p.telefon) : p.email ? `<a href="mailto:${c.esc(p.email)}">${c.esc(p.email)}</a>` : ''}</div>`).join('')}
+    return `<section class="crm-ku-teil"><h3>Ansprechpartner</h3>${tel}${leute.slice(0, 5).map((p) => `<div><b>${c.esc(p.name || '—')}${p.funktion ? ' · ' + c.esc(p.funktion) : ''}</b>${p.telefon || p.telefon2 ? [p.telefon, p.telefon2].filter(Boolean).map(c.telLink).join(' · ') : p.email ? `<a href="mailto:${c.esc(p.email)}">${c.esc(p.email)}</a>` : ''}</div>`).join('')}
       ${!tel && !leute.length ? '<p class="crm-leer">Keine Ansprechpartner hinterlegt.</p>' : ''}${k.crm.praeferenz ? `<small class="crm-klein">${c.esc(k.crm.praeferenz)}</small>` : ''}</section>`;
   }
 

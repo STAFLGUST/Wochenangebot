@@ -3,11 +3,16 @@
 Geprüft: Freigabe (produktiv seit 23.10.2026: jeder Mitarbeiter mit CRM-Recht, keine Testfreigabe), Rechte crm.sehen / crm.bearbeiten /
 crm.exportieren serverseitig (GR-103) inkl. ohne Anmeldung, ohne CSRF, falsche Methode; Kunden kommen aus den
 Kundenstammdaten der Verwaltung (nur lesend, E-1: das CRM schreibt das Dokument „kunden“ nie, keine Zugangsdaten in der
-Antwort); Kundenblatt (nur mitgeschickte Felder, gleichzeitiges Bearbeiten verschiedener Felder, Prüfungen und Grenzen;
+Antwort); Kundenblatt (Ansprechpartner mit zweiter Telefonnummer, nur mitgeschickte Felder, gleichzeitiges Bearbeiten verschiedener Felder, Prüfungen und Grenzen;
 Gesprächsnotiz nach 409: eigener Text bleibt im Feld, fremde Fassung im Hinweis);
 Aktivitäten (Letzter Kontakt, nächster Schritt, Bestellung → letzter Auftrag, Schnappschuss von Firma/Kundennummer nach
 GR-106); Interessenten; CSV-Export (Recht, BOM, keine Formeln); Protokoll ohne Kontaktdaten und Notizen; Oberfläche
-(Cockpit, Kunden, Kundenblatt, Wiedervorlagen, Pipeline, Karte, Auswertung, hell/dunkel; Desktop und 390 px).
+(Cockpit, Kunden, Kundenblatt, Wiedervorlagen, Karte, Auswertung, hell/dunkel; Desktop und 390 px).
+Status statt Phase (Inhaber 01.12.2026): Aktiv/Interessent/Inaktiv, ohne Eintrag nach dem Aktiv-Stand der Verwaltung (folgt ihm,
+bis er im CRM gesetzt ist), „Aktiv in der Wiedervorlage“ folgt dem Status, Phase und Reiter „Pipeline“ entfallen; Filter Status,
+Vertreter und Vertreter 2 getrennt; Vertreter 2 direkt in der Liste (Kunden: Recht kunden.bearbeiten, über die Schnittstelle der
+Verwaltung; Interessenten: crm.bearbeiten); „Wann“ (Rhythmus der Wiedervorlage) statt „Nächster Schritt“ in der Liste; Segment,
+Wann und Wann 2 auch im Kunden-Dialog der Verwaltung (gespeichert im CRM, Rechte crm.sehen/crm.bearbeiten, Prüfung vor dem Speichern).
 Reiter „MHD-Ware“ (Recht crm.mhd_ware): MHD-Liste des Bestands ohne Preise (Reihenfolge, Stufen), Käufer aus den Umsatzdaten
 (Zeitraum 3/6/12 Monate, Liefertage, Gutschrift, ohne Berechnung zählt nicht, Kunde ohne Stammsatz, keine Beträge), Suche nach
 anderem Artikel, Wiedervorlage (Recht bearbeiten und MHD-Ware, Text vom Server, Notiz im Verlauf, nicht doppelt, eigener Schritt
@@ -94,7 +99,8 @@ for u, n, r, p, extra in (('verena', 'Verena Sehen', 'viewer', 'Leserin-Zugang-1
                           ('bert', 'Bert Bearbeiter', 'editor', 'Bearbeiter-Zugang-1', {'grant': ['crm.bearbeiten']}),
                           ('xena', 'Xena Export', 'editor', 'Editor-Zugang-77', {'grant': ['crm.bearbeiten', 'crm.exportieren']}),
                           ('otto', 'Otto Ohne', 'editor', 'Konto-Passwort-9', {}),
-                          ('nora', 'Nora Neu', 'editor', 'Merk-Kennwort-31', {'grant': ['crm.sehen']})):
+                          ('nora', 'Nora Neu', 'editor', 'Merk-Kennwort-31', {'grant': ['crm.sehen']}),
+                          ('kim', 'Kim Kunden', 'editor', 'Kunden-Zugang-42', {'grant': ['kunden.sehen', 'kunden.bearbeiten']})):
     st, r_ = A.call('user_save', {'id': '', 'name': n, 'username': u, 'role': r, 'active': True, 'password': p, 'mustChange': False, **extra})
     assert st == 200, r_
 ids = {u['username']: u['id'] for u in A.call('users')[1]['users']}
@@ -103,6 +109,7 @@ Bb = Client('198.51.100.4'); Bb.call('login', {'username': 'bert', 'password': '
 X = Client('198.51.100.5'); X.call('login', {'username': 'xena', 'password': 'Editor-Zugang-77'})
 O = Client('198.51.100.6'); O.call('login', {'username': 'otto', 'password': 'Konto-Passwort-9'})
 Nn = Client('198.51.100.7'); Nn.call('login', {'username': 'nora', 'password': 'Merk-Kennwort-31'})
+Ki = Client('198.51.100.9'); Ki.call('login', {'username': 'kim', 'password': 'Kunden-Zugang-42'})
 N = Client('198.51.100.8')
 
 # ── Freigabe ──
@@ -155,25 +162,27 @@ check('Stammfelder übernommen (Nummer, Firma, Anschrift, Telefon, E-Mail, Anspr
 check('Angebote nur als Namen', k1['angebote'] == ['Wochenangebot'], k1['angebote'])
 roh = json.dumps(d)
 check('keine Zugangsdaten der Kunden in der Antwort', 'muster-nord' not in roh and 'platzhalter-kein-echter-hash' not in roh and '"login"' not in roh)
-check('Standard-Kundenblatt: Bestandskunde, nicht zugeordnet, aktiv in der Wiedervorlage wie der Kunde', k1['crm']['phase'] == 'Bestandskunde'
-      and k1['crm']['segment'] == 'Nicht zugeordnet' and k1['crm']['anrufAktiv'] is True and kd['keee555555555']['crm']['anrufAktiv'] is False, k1['crm'])
+check('Standard-Kundenblatt: Status nach der Verwaltung (aktiv → Aktiv, inaktiv → Inaktiv), nicht zugeordnet, Wiedervorlage wie der Status',
+      k1['crm']['status'] == 'Aktiv' and kd['keee555555555']['crm']['status'] == 'Inaktiv' and k1['aktiv'] is True and kd['keee555555555']['aktiv'] is False
+      and k1['crm']['segment'] == 'Nicht zugeordnet' and k1['crm']['anrufAktiv'] is True and kd['keee555555555']['crm']['anrufAktiv'] is False and 'phase' not in k1['crm'], k1['crm'])
 check('Vertreter und Auswahllisten', [v['name'] for v in d['vertreter']] == ['Vera Vertrieb', 'Tom Tour'] and 'Dienstag - wöchentlich' in d['rhythmen']
-      and 'Freitag - 14-tägig (ungerade KW)' in d['rhythmen'] and d['phasen'][0] == 'Interessent' and 'Telefonat' in d['arten'])
+      and 'Freitag - 14-tägig (ungerade KW)' in d['rhythmen'] and d['status'] == ['Aktiv', 'Interessent', 'Inaktiv'] and 'phasen' not in d and 'Telefonat' in d['arten'])
 
 # ── Kundenblatt ──
-st, r = Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': 'Fleischerei', 'phase': 'Angebot', 'rhythmus1': 'Dienstag - wöchentlich',
+st, r = Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': 'Fleischerei', 'status': 'Aktiv', 'rhythmus1': 'Dienstag - wöchentlich',
                                                                       'potenzialKg': '120,5', 'preisKg': 7.9, 'dbKg': '1,25', 'wiedervorlage': HEUTE, 'naechsterSchritt': 'Angebot nachfassen'}})
 c = r.get('kunde', {}).get('crm', {})
-check('Kundenblatt gespeichert (Komma-Zahlen, Datum, Auswahl)', st == 200 and c['segment'] == 'Fleischerei' and c['phase'] == 'Angebot' and c['potenzialKg'] == 120.5
+check('Kundenblatt gespeichert (Komma-Zahlen, Datum, Auswahl)', st == 200 and c['segment'] == 'Fleischerei' and c['status'] == 'Aktiv' and c['potenzialKg'] == 120.5
       and c['dbKg'] == 1.25 and c['rhythmus1'] == 'Dienstag - wöchentlich' and c['geaendertVon'] == 'Bert Bearbeiter', (st, r))
 # zwei Personen, verschiedene Felder: beide bleiben erhalten
 X.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'anrufStatus': 'Nochmal'}})
 Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'praeferenz': 'vormittags anrufen'}})
 c = dokument('crm-kunden')['eintraege']['kaaa111111111']
 check('gleichzeitiges Bearbeiten verschiedener Felder überschreibt nichts', c['anrufStatus'] == 'Nochmal' and c['praeferenz'] == 'vormittags anrufen' and c['segment'] == 'Fleischerei', c)
-st, r = Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': [{'name': 'Clara Koch', 'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'email': 'c.koch@beispiel.example'},
+st, r = Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': [{'name': 'Clara Koch', 'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'telefon2': '0170 2222', 'email': 'c.koch@beispiel.example'},
                                                                                    {'name': '', 'funktion': '', 'telefon': '', 'email': ''}]}})
-check('Ansprechpartner gespeichert, leere Zeile weggelassen', st == 200 and r['kunde']['crm']['kontakte'] == [{'name': 'Clara Koch', 'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'email': 'c.koch@beispiel.example'}], r)
+check('Ansprechpartner mit zweiter Telefonnummer gespeichert, leere Zeile weggelassen', st == 200 and r['kunde']['crm']['kontakte'] == [{'name': 'Clara Koch', 'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'telefon2': '0170 2222', 'email': 'c.koch@beispiel.example'}], r)
+check('Ansprechpartner: Telefon 2 zu lang → 422', Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': [{'name': 'A', 'telefon2': '1' * 41}]}})[0] == 422)
 # Ansprechpartner und Notiz mit dem Stand beim Öffnen („vorher“, nur erweitert): wer als Zweiter speichert, überschreibt nicht still
 alt_k = r['kunde']['crm']['kontakte']
 st1, _ = Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': alt_k + [{'name': 'Max Müller'}]}, 'vorher': {'kontakte': alt_k}})
@@ -207,7 +216,8 @@ Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'potenzialKg': Non
 for name, felder in (('unbekanntes Segment', {'segment': 'Raumfahrt'}), ('ungültiges Datum', {'wiedervorlage': '2026-02-30'}), ('negative Menge', {'potenzialKg': -3}),
                      ('Text statt Zahl', {'dbKg': 'viel'}), ('ungültige E-Mail eines Ansprechpartners', {'kontakte': [{'name': 'A', 'email': 'kein-mail'}]}),
                      ('zu viele Ansprechpartner', {'kontakte': [{'name': f'P{i}'} for i in range(13)]}), ('zu lange Notiz', {'notiz': 'x' * 2001}),
-                     ('unbekannter Rhythmus', {'rhythmus1': 'Sonntag - stündlich'}), ('Aktiv kein Wahrheitswert', {'anrufAktiv': 'ja'}), ('unbekanntes Feld', {'firma': 'Umbenannt'})):
+                     ('unbekannter Rhythmus', {'rhythmus1': 'Sonntag - stündlich'}), ('Aktiv kein Wahrheitswert', {'anrufAktiv': 'ja'}), ('unbekanntes Feld', {'firma': 'Umbenannt'}),
+                     ('unbekannter Status', {'status': 'Verloren'}), ('leerer Status', {'status': ''}), ('Phase (entfallen)', {'phase': 'Angebot'})):
     check(f'Kundenblatt: {name} → 422', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': felder})[0] == 422)
 check('Kundenblatt: unbekannter Kunde → 404', Bb.call('crm_kunde_save', {'key': 'kzzz999999999', 'felder': {'segment': 'Catering'}})[0] == 404)
 check('Kundenblatt: ohne Felder → 422', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {}})[0] == 422)
@@ -216,6 +226,25 @@ st, r = Bb.call('crm_kunde_save', {'key': 'keee555555555', 'felder': {'anrufAkti
 check('inaktiver Kunde: Wiedervorlage einschalten gespeichert', st == 200 and r['kunde']['crm']['anrufAktiv'] is True, r)
 check('… bleibt nach dem Neuladen eingeschaltet', {k_['key']: k_ for k_ in Bb.call('crm_start')[1]['kunden']}['keee555555555']['crm']['anrufAktiv'] is True)
 check('… wieder ausschalten', Bb.call('crm_kunde_save', {'key': 'keee555555555', 'felder': {'anrufAktiv': False}})[1]['kunde']['crm']['anrufAktiv'] is False)
+# Status: im CRM gesetzt gilt er, sonst folgt er dem Aktiv-Stand der Verwaltung; „Aktiv in der Wiedervorlage“ folgt ihm, solange nicht gesetzt
+st, r = Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'status': 'Inaktiv'}})
+check('Status Inaktiv gesetzt: Eintrag inaktiv, Wiedervorlage folgt (nicht gesetzt → nein)', st == 200 and r['kunde']['crm']['status'] == 'Inaktiv' and r['kunde']['aktiv'] is False
+      and r['kunde']['stammAktiv'] is True and r['kunde']['crm']['anrufAktiv'] is False, r.get('kunde', {}).get('crm'))
+st, r = Bb.call('crm_kunde_save', {'key': 'keee555555555', 'felder': {'status': 'Interessent'}})
+check('inaktiver Kunde der Verwaltung als Interessent: Status gilt, Wiedervorlage bleibt wie gesetzt (nein)', st == 200 and r['kunde']['crm']['status'] == 'Interessent'
+      and r['kunde']['aktiv'] is True and r['kunde']['stammAktiv'] is False and r['kunde']['crm']['anrufAktiv'] is False, r.get('kunde', {}).get('crm'))
+k3 = json.loads(json.dumps(KUNDEN)); k3['customers'][2]['active'] = False; k3['customers'][3]['active'] = False; storage_write('kunden', k3)
+kd3 = {k_['key']: k_ for k_ in Bb.call('crm_start')[1]['kunden']}
+check('Verwaltung setzt Kunden inaktiv: ohne Status im CRM folgt er (Inaktiv), gesetzter Status bleibt', kd3['kccc333333333']['crm']['status'] == 'Inaktiv'
+      and kd3['kddd444444444']['crm']['status'] == 'Inaktiv' and kd3['keee555555555']['crm']['status'] == 'Interessent', {k_: kd3[k_]['crm']['status'] for k_ in kd3})
+storage_write('kunden', KUNDEN)
+Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'status': 'Aktiv'}}); Bb.call('crm_kunde_save', {'key': 'keee555555555', 'felder': {'status': 'Inaktiv'}})
+check('gespeicherte Phase älterer Einträge bleibt erhalten, wird aber nicht mehr gezeigt (GR-006)', True)
+alt_doc = dokument('crm-kunden'); alt_doc['eintraege']['kccc333333333'] = {'phase': 'Verhandlung', 'segment': 'Einzelhandel'}; storage_write('crm-kunden', alt_doc)
+st, r = Bb.call('crm_kunde_save', {'key': 'kccc333333333', 'felder': {'status': 'Interessent'}})
+check('… Eintrag mit alter Phase: Status gespeichert, Phase unverändert im Dokument (Rückfall auf die Vorversion)', st == 200 and r['kunde']['crm']['status'] == 'Interessent'
+      and 'phase' not in r['kunde']['crm'] and dokument('crm-kunden')['eintraege']['kccc333333333']['phase'] == 'Verhandlung', r.get('kunde', {}).get('crm'))
+Bb.call('crm_kunde_save', {'key': 'kccc333333333', 'felder': {'status': 'Aktiv'}})
 check('Stammdaten unverändert (CRM schreibt das Dokument „kunden“ nie, E-1)', storage_raw('kunden') == kunden_vorher)
 
 # ── Aktivitäten ──
@@ -240,8 +269,8 @@ check('Verlauf ohne interne Kennung der Person', 'vonId' not in json.dumps(r))
 # ── Interessenten ──
 st, r = Bb.call('crm_interessent_save', {'firma': 'Neukunde Grillhaus', 'ansprechpartner': 'Herr Grill', 'plz': '22765', 'ort': 'Hamburg', 'telefon': '040 555', 'vertreter': '12'})
 INT = r.get('kunde', {})
-check('Interessent angelegt: Phase Interessent, ohne Kundennummer', st == 200 and INT['art'] == 'interessent' and INT['key'].startswith('i') and INT['nr'] == ''
-      and INT['crm']['phase'] == 'Interessent' and INT['vertreter'] == '12', r)
+check('Interessent angelegt: Status Interessent, ohne Kundennummer', st == 200 and INT['art'] == 'interessent' and INT['key'].startswith('i') and INT['nr'] == ''
+      and INT['crm']['status'] == 'Interessent' and INT['vertreter'] == '12', r)
 check('Interessent: unbekannter Vertreter → 422', Bb.call('crm_interessent_save', {'firma': 'X GmbH', 'vertreter': '99'})[0] == 422)
 check('Interessent: ohne Firma → 422', Bb.call('crm_interessent_save', {'firma': ' '})[0] == 422)
 check('Interessent: ungültige E-Mail → 422', Bb.call('crm_interessent_save', {'firma': 'X GmbH', 'email': 'nein'})[0] == 422)
@@ -252,17 +281,46 @@ check('Interessent: ausländische PLZ (Österreich, 4 Ziffern) angenommen', st =
 st, r = Bb.call('crm_interessent_save', {'id': INT['key'], 'firma': 'Neukunde Grillhaus GmbH', 'plz': '22765', 'ort': 'Hamburg', 'vertreter': '12'})
 check('Interessent geändert (gleicher Schlüssel)', st == 200 and r['kunde']['key'] == INT['key'] and r['kunde']['firma'] == 'Neukunde Grillhaus GmbH', r)
 check('Interessent: unbekannte ID → 404', Bb.call('crm_interessent_save', {'id': 'igibtesnicht', 'firma': 'X GmbH'})[0] == 404)
-check('Kundenblatt und Aktivität auch für Interessenten', Bb.call('crm_kunde_save', {'key': INT['key'], 'felder': {'segment': 'Gastronomie', 'phase': 'Erstkontakt'}})[0] == 200
+check('Kundenblatt und Aktivität auch für Interessenten', Bb.call('crm_kunde_save', {'key': INT['key'], 'felder': {'segment': 'Gastronomie'}})[0] == 200
       and Bb.call('crm_aktivitaet', {'key': INT['key'], 'art': 'Besuch', 'notiz': 'Erstgespräch vor Ort'})[0] == 200)
 Bb.call('crm_interessent_save', {'firma': '\x01\t=HYPERLINK("http://x.example")', 'ort': 'Kiel'})   # auch nach Steuerzeichen/Tabulator
+st, r = Bb.call('crm_interessent_save', {'firma': 'Ruhender Interessent', 'ort': 'Lübeck', 'aktiv': False})
+check('Interessent (ältere Oberfläche) inaktiv angelegt → Status Inaktiv', st == 200 and r['kunde']['crm']['status'] == 'Inaktiv', r.get('kunde', {}).get('crm'))
+st, r = Bb.call('crm_interessent_save', {'id': r['kunde']['key'], 'firma': 'Ruhender Interessent KG', 'ort': 'Lübeck'})
+check('… ohne „aktiv“ gespeichert (heutige Oberfläche): bleibt inaktiv', st == 200 and r['kunde']['crm']['status'] == 'Inaktiv' and r['kunde']['firma'] == 'Ruhender Interessent KG', r)
+RUHT = r['kunde']['key']
 check('Stammdaten weiterhin unverändert', storage_raw('kunden') == kunden_vorher)
+
+# ── Vertreter 2 aus der Kundenliste (Kunden: Schnittstelle der Verwaltung, Recht kunden.bearbeiten) ──
+check('Vertreter 2: nur ansehen → 403', V.call('crm_vertreter2', {'key': 'kaaa111111111', 'vertreter2': '12'})[0] == 403)
+st, r = Bb.call('crm_vertreter2', {'key': 'kaaa111111111', 'vertreter2': '12'})
+check('Vertreter 2 eines Kunden: CRM bearbeiten ohne „Kunden bearbeiten“ → 403, Stammdaten unverändert', st == 403 and storage_raw('kunden') == kunden_vorher, (st, r))
+st, r = A.call('crm_vertreter2', {'key': 'kaaa111111111', 'vertreter2': '12'})
+c_ = next(c for c in dokument('kunden')['customers'] if c['id'] == 'kaaa111111111')
+check('Vertreter 2 eines Kunden mit „Kunden bearbeiten“: in den Stammdaten gespeichert und als „von Hand“ vermerkt (Import überschreibt nicht)',
+      st == 200 and r['kunde']['vertreter2'] == '12' and c_['vertreter2'] == '12' and c_.get('vertreter2VonHand') and c_['vertreter'] == '11', (st, r.get('kunde', {}).get('vertreter2'), c_))
+check('Vertreter 2: unbekannter Vertreter → 422', A.call('crm_vertreter2', {'key': 'kaaa111111111', 'vertreter2': '99'})[0] == 422)
+check('Vertreter 2: unbekannter Kunde → 404', A.call('crm_vertreter2', {'key': 'kzzz999999999', 'vertreter2': '12'})[0] == 404)
+st, r = A.call('crm_vertreter2', {'key': 'kaaa111111111', 'vertreter2': ''})
+check('Vertreter 2 leeren', st == 200 and r['kunde']['vertreter2'] == '' and next(c for c in dokument('kunden')['customers'] if c['id'] == 'kaaa111111111')['vertreter2'] == '')
+log_ = json.dumps(dokument('protokoll/' + dt.datetime.now(dt.timezone.utc).strftime('%Y-%m')) or [], ensure_ascii=False)
+check('Protokoll der Verwaltung: Vertreter 2 mit altem und neuem Wert, aus dem CRM', 'Kunde „Musterfleischerei Nord GmbH“ bearbeitet (CRM)' in log_ and '"f": "Vertreter 2"' in log_)
+st, r = Bb.call('crm_vertreter2', {'key': INT['key'], 'vertreter2': '11'})
+check('Vertreter 2 eines Interessenten: mit „CRM bearbeiten“ im CRM gespeichert', st == 200 and r['kunde']['vertreter2'] == '11'
+      and next(i for i in dokument('crm-interessenten')['liste'] if i['id'] == INT['key'])['vertreter2'] == '11', (st, r))
+check('Vertreter 2 eines Interessenten: unbekannter Vertreter → 422', Bb.call('crm_vertreter2', {'key': INT['key'], 'vertreter2': '99'})[0] == 422)
+check('Vertreter 2 nur per POST (405)', A.call('crm_vertreter2')[0] == 405)
+storage_write('kunden', KUNDEN)
+kunden_vorher = storage_raw('kunden')
 
 # ── CSV-Export ──
 st, _, body = X.call('crm_export', {}, raw=True)
 zeilen = body.lstrip('﻿').splitlines()
-check('CSV: Kopf, alle Kunden und Interessenten', st == 200 and zeilen[0].startswith('"Art";"Kundennummer";"Firma"') and len(zeilen) == 1 + 6 + 2, (st, zeilen[:2], len(zeilen)))
+check('CSV: Kopf, alle Kunden und Interessenten', st == 200 and zeilen[0].startswith('"Art";"Kundennummer";"Firma"') and len(zeilen) == 1 + 6 + 3, (st, zeilen[:2], len(zeilen)))
 check('CSV: Kundenblatt-Werte (Segment, Wann, Komma-Zahlen, weitere Ansprechpartner)', any('"Musterfleischerei Nord GmbH"' in z and '"Fleischerei"' in z and '"Dienstag - wöchentlich"' in z
       and '"120,5"' in z for z in zeilen) and any('Clara Koch, Küchenchefin' in z for z in zeilen))
+check('CSV: Spalte Status statt Aktiv und Phase', '"Status"' in zeilen[0] and '"Phase"' not in zeilen[0] and '"Aktiv"' not in zeilen[0]
+      and any('"Ruhender Handel"' in z and '"Inaktiv"' in z for z in zeilen), zeilen[0])
 check('CSV: keine Formeln (Zelle beginnt nicht mit =, auch nicht nach Tabulator)', any('"\'=HYPERLINK' in z for z in zeilen) and not any(';"=' in z or ';"\t' in z for z in zeilen))
 X.call('crm_export', {})
 
@@ -274,6 +332,29 @@ check('Protokoll: Kundenblätter (zusammengefasst), Interessenten, Export', any(
       and any(e['s'] == 'CRM: Interessent angelegt' for e in crm_log) and any(e['s'].startswith('CRM: Liste als CSV') for e in crm_log), [e['s'] for e in crm_log])
 check('Protokoll: Auswahlwerte ja, Kontaktdaten/Notizen nein', 'Fleischerei' in txt and '900001' in txt and 'c.koch@' not in txt and 'vormittags' not in txt
       and 'Clara' not in txt and 'Musterfleischerei' not in txt, txt[:300])
+
+# ── Segment, Wann und Wann 2 im Kunden-Dialog der Verwaltung (gespeichert im Kundenblatt des CRM, Schnittstelle des CRM) ──
+st, r = A.call('kunden')
+cw = r.get('crm', {})
+check('Verwaltung → Kunden: Segment/Wann aus dem CRM (Auswahllisten, gesetzte Werte, Standard)', st == 200 and cw.get('bearbeiten') is True
+      and cw['werte'].get('kaaa111111111', {}).get('segment') == 'Fleischerei' and cw['werte']['kaaa111111111'].get('rhythmus1') == 'Dienstag - wöchentlich'
+      and cw['standard'] == 'Nicht zugeordnet' and 'Dienstag - wöchentlich' in cw['rhythmen'] and 'Catering' in cw['segmente']
+      and not any(k_.startswith('i') for k_ in cw['werte']), cw.get('werte'))
+check('… ohne „CRM ansehen“ keine CRM-Werte in der Kundenliste', Ki.call('kunden')[0] == 200 and 'crm' not in Ki.call('kunden')[1])
+rev = A.call('kunden')[1]['rev']
+st, r = Ki.call('kunde_save', {'id': 'kaaa111111111', 'rev': rev, 'firma': 'Musterfleischerei Nord GmbH', 'crm': {'segment': 'Catering'}})
+check('… Segment ändern ohne „CRM bearbeiten“ → 403, Stammdaten unverändert', st == 403 and storage_raw('kunden') == kunden_vorher, (st, r))
+st, r = A.call('kunde_save', {'id': 'kaaa111111111', 'rev': rev, 'firma': 'Musterfleischerei Nord GmbH', 'crm': {'segment': 'Raumfahrt'}})
+check('… ungültiges Segment → 422, Stammdaten unverändert (vor dem Speichern geprüft)', st == 422 and storage_raw('kunden') == kunden_vorher, (st, r))
+check('… unbekanntes Feld (Status bleibt im CRM) → 422', A.call('kunde_save', {'id': 'kaaa111111111', 'rev': rev, 'firma': 'Musterfleischerei Nord GmbH', 'crm': {'status': 'Inaktiv'}})[0] == 422)
+st, r = A.call('kunde_save', {'id': 'kaaa111111111', 'rev': rev, 'firma': 'Musterfleischerei Nord GmbH', 'crm': {'segment': 'Catering', 'rhythmus2': 'Freitag - wöchentlich'}})
+bl = dokument('crm-kunden')['eintraege']['kaaa111111111']
+check('… mit „CRM bearbeiten“: im Kundenblatt des CRM gespeichert, übrige Felder unverändert', st == 200 and bl['segment'] == 'Catering' and bl['rhythmus2'] == 'Freitag - wöchentlich'
+      and bl['rhythmus1'] == 'Dienstag - wöchentlich' and bl['geaendertVon'] and A.call('kunden')[1]['crm']['werte']['kaaa111111111']['segment'] == 'Catering', (st, bl))
+log_ = json.dumps(dokument('protokoll/' + dt.datetime.now(dt.timezone.utc).strftime('%Y-%m')) or [], ensure_ascii=False)
+check('… Protokoll: „Kundenblätter bearbeitet (Verwaltung)“ mit Segment', 'CRM: Kundenblätter bearbeitet (Verwaltung)' in log_)
+Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': 'Fleischerei', 'rhythmus2': ''}})
+storage_write('kunden', KUNDEN)
 
 # ── Oberfläche ──
 with sync_playwright() as p:
@@ -302,10 +383,20 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_cockpit_1280.png'), full_page=True)
 
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
-    check('Kunden: nur aktive (Standard) – Ruhender Handel ausgeblendet, Interessenten dabei', 'Ruhender Handel' not in pg.inner_text('#k-tabelle')
-          and 'Neukunde Grillhaus GmbH' in pg.inner_text('#k-tabelle'))
+    check('Kunden: Aktive und Interessenten (Standard) – inaktive ausgeblendet, Interessenten dabei', 'Ruhender Handel' not in pg.inner_text('#k-tabelle')
+          and 'Ruhender Interessent' not in pg.inner_text('#k-tabelle') and 'Neukunde Grillhaus GmbH' in pg.inner_text('#k-tabelle')
+          and pg.input_value('#k-status') == 'offen' and pg.locator('#k-phase').count() == 0)
+    kopf_ = pg.eval_on_selector_all('#k-tabelle thead th', 'e => e.map((x) => x.textContent)')
+    check('Kunden: Spalten Status und Wiedervorlage statt Phase und Nächster Schritt', kopf_ == ['Kunde', 'Telefon', 'Ansprechpartner', 'Vertreter', 'Segment', 'Status', 'Wiedervorlage'], kopf_)
+    pg.select_option('#k-status', 'Inaktiv'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
+    check('Filter Status „Nur inaktive“: Kunde und Interessent', 'Ruhender Handel' in pg.inner_text('#k-tabelle') and 'Ruhender Interessent' in pg.inner_text('#k-tabelle'))
+    pg.select_option('#k-status', 'Interessent'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
+    check('Filter Status „Nur Interessenten“ (ohne den inaktiven)', 'Neukunde Grillhaus' in pg.inner_text('#k-tabelle') and 'Ruhender Interessent' not in pg.inner_text('#k-tabelle'))
+    pg.select_option('#k-status', 'alle'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 9")
+    check('Filter Status „Alle“: Kunden und Interessenten', True)
+    pg.select_option('#k-status', 'offen')
     pg.fill('#k-suche', 'küchenchefin'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 1")
-    check('Suche findet Ansprechpartner aus dem Kundenblatt', 'Beispiel Catering KG' in pg.inner_text('#k-tabelle'))
+    check('Suche findet Ansprechpartner aus dem Kundenblatt, Telefon 2 in der Spalte Telefon', 'Beispiel Catering KG' in pg.inner_text('#k-tabelle') and '0170 2222' in pg.inner_text('#k-tabelle'))
     check('Suchfeld behält den Fokus', pg.evaluate("document.activeElement.id") == 'k-suche')
     pg.fill('#k-suche', 'fleischereien nord'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 5")
     check('Suche nach Kundengruppe (Name): alle aktiven Kunden der Gruppe, keine Interessenten', 'Neukunde Grillhaus' not in pg.inner_text('#k-tabelle')
@@ -315,11 +406,37 @@ with sync_playwright() as p:
     check('Suchfeld nennt die Kundengruppe', 'Kundengruppe' in pg.get_attribute('#k-suche', 'placeholder'))
     pg.fill('#k-suche', '')
     pg.select_option('#k-vertreter', '12'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
-    check('Filter Vertreter (auch Vertreter 2)', 'Beispiel Catering' in pg.inner_text('#k-tabelle') and 'Neukunde Grillhaus' in pg.inner_text('#k-tabelle'))
-    pg.select_option('#k-vertreter', '')
+    check('Filter Vertreter (nur Vertreter 1)', 'Beispiel Catering' in pg.inner_text('#k-tabelle') and 'Neukunde Grillhaus' in pg.inner_text('#k-tabelle'))
+    pg.select_option('#k-vertreter', '11'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 3")
+    check('Filter Vertreter 11: ohne den Kunden, bei dem er nur Vertreter 2 ist', 'Beispiel Catering' not in pg.inner_text('#k-tabelle'))
+    pg.select_option('#k-vertreter', ''); pg.select_option('#k-vertreter2', '11'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
+    check('Filter Vertreter 2 getrennt: Kunde (Stammdaten) und Interessent mit Vertreter 2 = 11', 'Beispiel Catering' in pg.inner_text('#k-tabelle') and 'Neukunde Grillhaus' in pg.inner_text('#k-tabelle'))
+    pg.select_option('#k-vertreter2', '-'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 5")
+    check('Filter „ohne Vertreter 2“', 'Beispiel Catering' not in pg.inner_text('#k-tabelle') and 'Neukunde Grillhaus' not in pg.inner_text('#k-tabelle'))
+    pg.select_option('#k-vertreter2', '')
+    check('Vertreter 2 ohne „Kunden bearbeiten“: bei Kunden nur Text, bei Interessenten Auswahl', pg.locator('#k-tabelle select[data-v2-key="kbbb222222222"]').count() == 0
+          and 'Vera Vertrieb' in pg.inner_text('#k-tabelle tr:has(button[data-oeffnen="kbbb222222222"]) td.vt') and pg.locator(f'#k-tabelle select[data-v2-key="{INT["key"]}"]').count() == 1)
+    pg.select_option(f'#k-tabelle select[data-v2-key="{INT["key"]}"]', '12'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Vertreter 2 gespeichert.'")
+    check('Vertreter 2 des Interessenten direkt in der Liste gespeichert', next(i for i in dokument('crm-interessenten')['liste'] if i['id'] == INT['key'])['vertreter2'] == '12')
+    gespeichert = lambda: pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url)   # noqa: E731 – auf die Antwort warten, nicht auf die Meldung (kann vom vorigen Speichern noch stehen)
+    with gespeichert():
+        pg.select_option('#k-tabelle select[data-feld="status"][data-key="kfff666666666"]', 'Inaktiv')
+    pg.wait_for_function("document.querySelector('#k-tabelle tr:has(button[data-oeffnen=\"kfff666666666\"])').classList.contains('aus')")
+    check('Status direkt in der Liste gespeichert, Zeile gedämpft', dokument('crm-kunden')['eintraege']['kfff666666666']['status'] == 'Inaktiv')
+    with gespeichert():
+        pg.select_option('#k-tabelle select[data-feld="status"][data-key="kfff666666666"]', 'Aktiv')
+    pg.wait_for_function("!document.querySelector('#k-tabelle tr:has(button[data-oeffnen=\"kfff666666666\"])').classList.contains('aus')")
+    with gespeichert():
+        pg.select_option('#k-tabelle select[data-feld="rhythmus1"][data-key="kfff666666666"]', 'Mittwoch - wöchentlich')
+    check('„Wann“ (Rhythmus der Wiedervorlage) direkt in der Liste gespeichert', dokument('crm-kunden')['eintraege']['kfff666666666']['rhythmus1'] == 'Mittwoch - wöchentlich')
+    check('Reiter „Pipeline“ entfallen', pg.locator('#crm-tabs [data-tab="pipeline"]').count() == 0)
     sel = pg.locator('#k-tabelle select[data-feld="segment"][data-key="kfff666666666"]')
-    sel.select_option('Gastronomie'); pg.wait_for_function("document.querySelector('#crm-toast').classList.contains('zeigen')")
+    with gespeichert():
+        sel.select_option('Gastronomie')
     check('Segment direkt in der Tabelle gespeichert', dokument('crm-kunden')['eintraege']['kfff666666666']['segment'] == 'Gastronomie')
+    check('1280 px: Kundenliste ohne seitliches Scrollen (Vertreter 2 und Wann passen)',
+          pg.evaluate("(() => { const t = document.querySelector('#k-tabelle'); return t.scrollWidth <= t.parentElement.clientWidth + 1; })()"),
+          pg.evaluate("[document.querySelector('#k-tabelle').scrollWidth, document.querySelector('#k-tabelle').parentElement.clientWidth]"))
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_1280.png'), full_page=False)
 
     # Kunden-Pop-up: Übersicht (ohne Umsatzdaten: Hinweis), Kundenblatt, Verlauf
@@ -409,10 +526,7 @@ with sync_playwright() as p:
     pg.select_option('#wv-termin', 'alle')
     pg.screenshot(path=os.path.join(SH, 'crm_wiedervorlagen_1280.png'), full_page=False)
 
-    # Pipeline, Karte, Auswertung
-    pg.click('#crm-tabs button[data-tab="pipeline"]'); pg.wait_for_selector('.crm-board')
-    check('Pipeline: Phase Angebot enthält den Kunden', 'Musterfleischerei Nord' in pg.inner_text('.crm-spalte[data-phase="Angebot"]'))
-    pg.screenshot(path=os.path.join(SH, 'crm_pipeline_1280.png'), full_page=False)
+    # Karte, Auswertung
     pg.click('#crm-tabs button[data-tab="karte"]'); pg.wait_for_selector('#km-pts .pt')
     n_pts = pg.locator('#km-pts .pt').count()
     kt = pg.inner_text('#tab-karte')
@@ -539,7 +653,7 @@ with sync_playwright() as p:
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
     pg.fill('#k-suche', 'fleischereien'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 5")
     check('390 px: Kunden mit Kundengruppe ohne seitliches Scrollen der Seite', pg.evaluate("document.documentElement.scrollWidth") <= 390)
-    check('390 px: Kundenliste als Karten (Firma, Segment, Phase, Vertreter, nächster Schritt) ohne inneres Seitwärtsscrollen', pg.is_hidden('#k-tabelle thead')
+    check('390 px: Kundenliste als Karten (Firma, Vertreter, Segment, Status, Wiedervorlage) ohne inneres Seitwärtsscrollen', pg.is_hidden('#k-tabelle thead')
           and pg.evaluate("[...document.querySelectorAll('#k-tabelle tbody tr')].every((t) => t.scrollWidth <= t.clientWidth + 1 && getComputedStyle(t).display === 'grid')")
           and pg.evaluate("document.querySelector('#k-tabelle').scrollWidth <= document.querySelector('#k-tabelle').parentElement.clientWidth + 1"))
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_390.png'), full_page=False)
@@ -551,6 +665,22 @@ with sync_playwright() as p:
     pg.click('#dlg-kunde [data-schliessen]')
     pg.click('#crm-tabs button[data-tab="karte"]'); pg.wait_for_selector('#km-pts .pt')
     pg.screenshot(path=os.path.join(SH, 'crm_karte_390.png'), full_page=False)
+    ctx.close()
+
+    # Verwaltung → Kunden: Abschnitt „Vertrieb (CRM)“ im Kunden-Dialog
+    ctx = br.new_context(viewport={'width': 1440, 'height': 950}, extra_http_headers={'X-Forwarded-For': '198.51.100.2'}, locale='de-DE', timezone_id='Europe/Berlin')
+    pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
+    pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
+    pg.fill('#au-user', 'admin'); pg.fill('#pw1', PW); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
+    pg.click('#vt-kunden'); pg.wait_for_selector('#k-list tr[data-kid]')
+    pg.click('#k-list tr[data-kid="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open] [name="crm-rhythmus1"]')
+    check('Verwaltung: Kunden-Dialog zeigt Segment, Wann und Wann 2 aus dem CRM', pg.input_value('#kunde-body [name="crm-segment"]') == 'Fleischerei'
+          and pg.input_value('#kunde-body [name="crm-rhythmus1"]') == 'Dienstag - wöchentlich' and pg.input_value('#kunde-body [name="crm-rhythmus2"]') == ''
+          and 'Vertrieb (CRM)' in pg.text_content('#kunde-body'), [pg.input_value(f'#kunde-body [name="crm-{f_}"]') for f_ in ('segment', 'rhythmus1', 'rhythmus2')])
+    pg.locator('#kunde-body fieldset:has-text("Vertrieb (CRM)")').screenshot(path=os.path.join(SH, 'crm_verwaltung_vertrieb_1440.png'))
+    pg.select_option('#kunde-body [name="crm-rhythmus2"]', 'Donnerstag - 14-tägig (gerade KW)'); pg.click('#kunde-body [type=submit]')
+    pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
+    check('Verwaltung: Wann 2 im Kunden-Dialog gespeichert (Kundenblatt des CRM)', dokument('crm-kunden')['eintraege']['kaaa111111111'].get('rhythmus2') == 'Donnerstag - 14-tägig (gerade KW)')
     ctx.close()
     br.close()
 

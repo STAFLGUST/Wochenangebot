@@ -270,8 +270,10 @@ historie = "Meldungen werden nie gelöscht: Erledigen ändert nur den Status (mi
 name = "crm-kunden"
 eigentuemer = "crm"
 bereich = "intern"
+leser = ["verwaltung"]      # Kunden-Dialog: Segment, Wann, Wann 2 – nur über crm_vertrieb_auswahl (Inhaber 01.12.2026)
+schreiber = ["verwaltung"]  # dieselben drei Felder – nur über crm_vertrieb_pruefen/crm_vertrieb_setzen (Rechte crm.sehen/crm.bearbeiten)
 schutz = "vertraulich"
-beschreibung = "Kundenblätter des CRM je Kunde (Kunden-ID der Verwaltung) bzw. Interessent: Ansprechpartner, Segment, Phase, Anruf-Rhythmus und -Status, Potenzial, nächster Schritt, Wiedervorlage, Notiz"
+beschreibung = "Kundenblätter des CRM je Kunde (Kunden-ID der Verwaltung) bzw. Interessent: Ansprechpartner, Segment, Status (Aktiv/Interessent/Inaktiv; ältere Einträge mit „phase“ bleiben lesbar), Anruf-Rhythmus und -Status, Potenzial, nächster Schritt, Wiedervorlage, Notiz. Segment, Wann und Wann 2 pflegt auch der Kunden-Dialog der Verwaltung – nur über die Funktionen des CRM (crm_vertrieb_*)"
 
 [[dokument]]
 name = "crm-interessenten"
@@ -523,7 +525,7 @@ name = "kunden"
 eigentuemer = "verwaltung"
 bereich = "kundenseite"
 leser = ["angebot", "crm", "rewe", "controlling", "leergut"]   # CRM, REWE, Controlling und Leergut: nur lesend über customers_load (E-1); REWE-Märkte sind WinAB-Kunden (Name, Anschrift über die Kd.-Nr.); Controlling: Firma, Ort, Vertreter, Kundengruppe der Umsatzauswertung; Leergut: Firma je Kd.-Nr. für neue Kundenkonten aus der WinAB-Datei, Versandart und Lademittelbestand laut WinAB (Anzeige)
-schreiber = ["angebot", "plattform"]   # Altbestand: Kundenportal (Passwort, Abmelden), Kunden-E-Mails
+schreiber = ["angebot", "plattform", "crm"]   # Altbestand: Kundenportal (Passwort, Abmelden), Kunden-E-Mails; CRM: nur Vertreter 2 über kunde_vertreter2_setzen der Verwaltung (Inhaber 01.12.2026)
 schutz = "vertraulich"
 beschreibung = "Kundenzugänge des Portals (Passwort nur als Hash, GR-003); bis Trennstufe 2 auch alle Stammdaten, danach nur die Felder unter felder_kundenseite"
 # Ab Trennstufe 2 im gemeinsamen Ordner nur diese Felder (lib/kunden.php kunden_teilen); emailMaske: gekürzte Adresse für die Abmeldeseite
@@ -534,6 +536,7 @@ name = "kundenstamm"
 eigentuemer = "verwaltung"
 bereich = "intern"
 leser = ["angebot", "crm", "rewe", "controlling", "plattform", "leergut"]   # nur über customers_load (zusammengeführt mit kunden); Postausgang: E-Mail-Adresse der Kopie; Leergut: nur Firma, Versandart und wawi.lademittelbestand
+schreiber = ["crm"]   # nur Vertreter 2 über kunde_vertreter2_setzen der Verwaltung (Inhaber 01.12.2026)
 schutz = "vertraulich"
 beschreibung = "Ab Trennstufe 2 (ADR-007 Stufe 2b): alle Kundenfelder außer den Portalfeldern – Anschrift, E-Mail, Telefon, Notiz, Vertreter, Daten der Warenwirtschaft"
 

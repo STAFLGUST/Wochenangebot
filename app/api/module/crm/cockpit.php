@@ -91,10 +91,11 @@ function crm_cockpit(array $me, ?string $wunsch): array
           'stand' => null, 'von' => null, 'monat' => null, 'vorjahr' => null, 'monate' => [], 'kennzahlen' => null, 'signale' => [], 'top' => [], 'vergleich' => null];
     if ($a['art'] === 'ohne') return $o;
     $stamm = crm_stammkunden();
+    $blaetter = crm_kunden_doc()['eintraege'];
     $keyJeNr = []; $aktiv = 0;
     foreach ($stamm as $id => $c) {
         if (!crm_im_bereich($c, $a)) continue;
-        if (!empty($c['active'])) $aktiv++;
+        if (crm_kunde_status((string)$id, $c, $blaetter) === 'Aktiv') $aktiv++;   // aktive Kunden = Status im CRM
         $nr = trim((string)($c['nr'] ?? ''));
         if ($nr !== '') $keyJeNr[code_key($nr)] = (string)$id;
     }
@@ -131,19 +132,21 @@ function crm_cockpit(array $me, ?string $wunsch): array
     }
     $o['kennzahlen'] = ['kunden' => $aktiv, 'mitKauf' => $mitKauf, 'neu' => $neu, 'ohneStammsatz' => $a['art'] === 'master' ? $ohneStamm : 0]
         + array_map(fn($w) => crm_um($w, $r), $sum);
-    if ($a['art'] === 'master') $o['vergleich'] = crm_cockpit_vergleich($stamm, $kb, $r);
+    if ($a['art'] === 'master') $o['vergleich'] = crm_cockpit_vergleich($stamm, $kb, $r, $blaetter);
     return $o;
 }
 
-/* Master-Cockpit: je Vertreter (und „ohne Vertreter“) aktive Kunden, Umsatz/Menge im Monat mit Vorjahr und in 365 Tagen, Signale */
-function crm_cockpit_vergleich(array $stamm, array $kb, array $r): array
+/* Master-Cockpit: je Vertreter (und „ohne Vertreter“) aktive Kunden (Status im CRM), Umsatz/Menge im Monat mit Vorjahr und in
+   365 Tagen, Signale */
+function crm_cockpit_vergleich(array $stamm, array $kb, array $r, array $blaetter): array
 {
     $zeilen = [];
     foreach (crm_vertreter() as $v) $zeilen[$v['nr']] = ['nr' => $v['nr'], 'name' => $v['name']];
     $zeilen['_'] = ['nr' => '_', 'name' => 'ohne Vertreter'];
     $sum = [];
     foreach ($zeilen as $nr => $_) $sum[$nr] = ['kunden' => 0, 'monat' => [0, 0], 'vjMonat' => [0, 0], 'j365' => [0, 0], 'v365' => [0, 0], 'signale' => array_fill_keys(CRM_COCKPIT_ARTEN, 0)];
-    foreach ($stamm as $c) {
+    foreach ($stamm as $id => $c) {
+        $aktiv = crm_kunde_status((string)$id, $c, $blaetter) === 'Aktiv';
         $v1 = (string)($c['vertreter'] ?? ''); $v2 = (string)($c['vertreter2'] ?? '');
         $bei = array_values(array_unique(array_filter([$v1, $v2], fn($x) => $x !== '')));
         if (!$bei) $bei = ['_'];
@@ -151,7 +154,7 @@ function crm_cockpit_vergleich(array $stamm, array $kb, array $r): array
         $z = $nr !== '' ? ($kb['kunden'][code_key($nr)] ?? null) : null;
         foreach ($bei as $v) {
             if (!isset($sum[$v])) { $zeilen[$v] = ['nr' => $v, 'name' => 'Vertreter ' . $v]; $sum[$v] = ['kunden' => 0, 'monat' => [0, 0], 'vjMonat' => [0, 0], 'j365' => [0, 0], 'v365' => [0, 0], 'signale' => array_fill_keys(CRM_COCKPIT_ARTEN, 0)]; }
-            if (!empty($c['active'])) $sum[$v]['kunden']++;
+            if ($aktiv) $sum[$v]['kunden']++;
             if (!$z) continue;
             foreach (['monat', 'vjMonat', 'j365', 'v365'] as $w) { $sum[$v][$w][0] += $z['w'][$w][0]; $sum[$v][$w][1] += $z['w'][$w][1]; }
             foreach ($z['signale'] as $s) $sum[$v]['signale'][$s['art']]++;

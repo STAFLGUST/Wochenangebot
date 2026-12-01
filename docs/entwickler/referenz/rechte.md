@@ -50,8 +50,8 @@ Für jedes Modul mit Kachel entsteht `<modul>.zugang` (lib/rechte.php, `perms_ka
 | `hr.genehmigen` | HR | HR | bearbeiten | Anträge genehmigen oder ablehnen | – | – |
 | `hr.uebersicht` | HR | HR | sehen | Urlaubsübersicht aller Mitarbeiter ansehen (nur Zahlen) | – | – |
 | `hr.kalender` | HR | HR | sehen | Urlaubskalender: Urlaub der Kollegen der eigenen Abteilung sehen (ohne Tage und Konten) | – | – |
-| `crm.sehen` | CRM | CRM | sehen | CRM ansehen: Kunden mit Ansprechpartnern, Wiedervorlagen, Pipeline, Aktivitäten, Auswertung | – | – |
-| `crm.bearbeiten` | CRM | CRM | bearbeiten | CRM bearbeiten: Kundenblätter, Ansprechpartner, Interessenten, Aktivitäten erfassen | – | `crm.sehen` |
+| `crm.sehen` | CRM | CRM | sehen | CRM ansehen: Kunden mit Ansprechpartnern, Status, Wiedervorlagen, Aktivitäten, Auswertung | – | – |
+| `crm.bearbeiten` | CRM | CRM | bearbeiten | CRM bearbeiten: Kundenblätter (auch Segment und Wann im Kunden-Dialog der Verwaltung), Ansprechpartner, Interessenten, Aktivitäten erfassen | – | `crm.sehen` |
 | `crm.exportieren` | CRM | CRM | bearbeiten | CRM-Liste mit Kontaktdaten als CSV herunterladen | – | `crm.sehen` |
 | `crm.mhd_ware` | CRM | CRM | sehen | MHD-Ware: Artikel kurz vor Ablauf und ihre Käufer ansehen (Mengen, Liefertage, letzter Kauf aus den Umsatzdaten – keine Preise) | – | `crm.sehen` |
 | `crm.master` | CRM | CRM | sehen | CRM: Master-Cockpit – alle Vertreter im Vergleich, Umschalter zur Verkäufer-Ansicht jedes Vertreters (Geschäftsführung) | – | `crm.sehen` |

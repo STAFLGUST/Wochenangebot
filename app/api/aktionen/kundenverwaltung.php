@@ -14,12 +14,15 @@ switch ($action) {
             foreach (ksess_prune(store_read('kundensitzungen') ?? []) as $v) $act[$v['kid']] = ($act[$v['kid']] ?? 0) + 1;
             $wawi = may($me, 'kunden.bearbeiten');   // Daten der Warenwirtschaft (Umsätze, Kreditlimit …) nur, wer Kunden bearbeiten und importieren darf
             $list = array_map(function ($c) use ($act, $wawi) { $p = customer_public($c, $wawi); $p['sessions'] = $act[$c['id']] ?? 0; return $p; }, $d['customers']);
-            respond(['ok' => true, 'rev' => $d['rev'], 'customers' => $list]);
+            // Segment, Wann und Wann 2 aus dem Kundenblatt des CRM (Schnittstelle des CRM, nur mit „CRM ansehen“)
+            $crm = crm_vertrieb_auswahl($me);
+            respond(['ok' => true, 'rev' => $d['rev'], 'customers' => $list] + ($crm ? ['crm' => $crm] : []));
         }
 
         case 'kunde_save': {
             $me = require_perm_confirmed('kunden.bearbeiten', 'kunde_save');
             $b = body();
+            $crmNeu = crm_vertrieb_pruefen($b['crm'] ?? null, $me);   // Segment/Wann: vorher prüfen (Recht „CRM bearbeiten“), gespeichert im CRM
             pw_datenleck_vorab(is_array($b['login'] ?? null) ? ($b['login']['password'] ?? null) : null);
             $res = with_lock('kunden', function () use ($b) {
                 $d = customers_load();
@@ -106,6 +109,8 @@ switch ($action) {
                 $ohne = ['abgemeldet', 'login'];
                 if ($old && ($row['active'] || !empty($old['active']) !== $row['active'])) $ohne[] = 'autoInaktiv';
                 if ($old && !empty($old['active']) !== $row['active']) { $ohne[] = 'aktivVonHand'; if ($row['active']) $row['aktivVonHand'] = now(); }
+                // Vertreter 2 von Hand geändert (hier oder in der Kundenliste des CRM, kunde_vertreter2_setzen): der Import überschreibt ihn nicht mehr
+                if ($old && $row['vertreter2'] !== (string)($old['vertreter2'] ?? '')) $row['vertreter2VonHand'] = now();
                 if ($old) $row += array_diff_key($old, array_flip($ohne));
                 if ($idx === null) $d['customers'][] = $row; else $d['customers'][$idx] = $row;
                 usort($d['customers'], function ($x, $y) { return strcasecmp($x['firma'], $y['firma']); });
@@ -128,6 +133,7 @@ switch ($action) {
             if ((bool)($old['login']['active'] ?? false) !== (bool)($row['login']['active'] ?? false)) $ch[] = ['k' => "c{$row['id']}|lact", 'code' => $row['nr'], 'name' => $row['firma'], 'f' => 'Zugang aktiv', 'from' => !empty($old['login']['active']) ? 'ja' : 'nein', 'to' => !empty($row['login']['active']) ? 'ja' : 'nein'];
             if ($pwNew) $ch[] = ['k' => "c{$row['id']}|pw", 'code' => $row['nr'], 'name' => $row['firma'], 'f' => 'Passwort', 'from' => '', 'to' => 'neu gesetzt' . (!empty($row['login']['mustChange']) ? ' (muss bei der ersten Anmeldung geändert werden)' : '')];
             if ($ch) audit('customers', $old ? "Kunde „{$row['firma']}“ bearbeitet" : "Kunde „{$row['firma']}“ angelegt", $ch);
+            if ($crmNeu) crm_vertrieb_setzen($row['id'], $crmNeu, $me);
             respond(['ok' => true, 'rev' => $d['rev'], 'customer' => customer_public($row, true)]);
         }
 
