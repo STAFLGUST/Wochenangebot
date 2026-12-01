@@ -405,7 +405,7 @@ for art in ('dateien', 'sqlite'):
               and [e['a'] for e in k] == ['kunde_login'] and 'erika' not in json.dumps(k), (r, k))
         r = php_lib("audit('user', 'Nutzer geändert', [], ['username' => 'admin', 'name' => 'Admin', 'role' => 'admin']); echo json_encode([array_column(protokoll_monat('" + MONAT + "'), 'a'), protokoll_monate()]);", d, i)
         v = json.loads(r or 'null') or [[], []]
-        check(f'{w}: Mitarbeiterseite schreibt innen und liest beide Protokolle zusammen (zeitlich sortiert)', sorted(v[0]) == ['customers', 'kunde_login', 'user'] and v[0][0] == 'customers' and v[1] == [MONAT]
+        check(f'{w}: Mitarbeiterseite schreibt innen und liest beide Protokolle zusammen (zeitlich sortiert)', sorted(v[0]) == ['customers', 'kunde_login', 'user'] and v[0][0] == 'customers' and v[1][:1] == [MONAT] and v[1].count(MONAT) == 1   # aktueller Monat einmal und zuerst; aufbau() legt zusätzlich protokoll/2026-11 an (ab Dezember 2026 ein zweiter Monat)
               and [e['a'] for e in dt.dok_lesen(i, 'protokoll/' + MONAT)] == ['customers', 'user'] and [e['a'] for e in dt.dok_lesen(d, 'kundenprotokoll/' + MONAT)] == ['kunde_login'], r)
         # alte Monate der Kundenseite räumt auch die Mitarbeiterseite (Aufbewahrung)
         dt.dok_schreiben(d, 'kundenprotokoll/2020-01', [{'t': '2020-01-01T00:00:00Z', 'a': 'kunde_login'}])
