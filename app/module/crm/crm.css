@@ -513,6 +513,10 @@ a.crm-ck-tel { color: var(--crm-text); }
   .crm-ck-liste li.h .wann { grid-area: wann; justify-self: end; }
   .crm-ck-liste li.h .was { grid-area: was; }
   .crm-ck-liste li.h .crm-ck-tel { grid-area: tel; }
+  /* MHD-Ware: Kunde und Artikel über die volle Breite, Wiedervorlage und Anrufen rechts darunter */
+  .crm-ck-liste li.m { flex-wrap: wrap; row-gap: 8px; }
+  .crm-ck-liste li.m .was { flex-basis: 100%; }
+  .crm-ck-liste li.m .was + * { margin-left: auto; }
   .crm-ck-liste li.s { flex-wrap: wrap; }
   .crm-ck-liste li.s .was { flex-basis: calc(100% - 110px); }
   /* Master „Auffällige Kunden“: Art und Wert oben, Kunde darunter, Vertreter klein */
