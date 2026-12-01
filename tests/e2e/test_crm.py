@@ -127,7 +127,7 @@ check('ohne Anmeldung: 401', N.call('crm_start')[0] == 401 and N.call('crm_kunde
 check('Tester ohne CRM-Recht: 403', O.call('crm_start')[0] == 403 and O.call('crm_verlauf&key=kaaa111111111')[0] == 403)
 st, d = V.call('crm_start')
 check('crm.sehen: Start ok, ohne Bearbeiten/Export; Umsätze in € und Mengen in kg Standard an, kein Master-Cockpit', st == 200
-      and d['rechte'] == {'bearbeiten': False, 'exportieren': False, 'stammdaten': False, 'mhd': False, 'euro': True, 'kg': True, 'master': False, 'einzel': False, 'einzelBearbeiten': False}
+      and d['rechte'] == {'bearbeiten': False, 'exportieren': False, 'stammdaten': False, 'euro': True, 'kg': True, 'master': False, 'einzel': False, 'einzelBearbeiten': False}
       and d['ich'] == '', d.get('rechte'))
 for a, b in (('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': 'Catering'}}), ('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': 'x'}),
              ('crm_interessent_save', {'firma': 'Neu GmbH'}), ('crm_export', {})):
@@ -149,7 +149,7 @@ check('ohne CSRF-Token: 403', Bb.call('crm_kunde_save', {'key': 'kaaa111111111',
 Bb.csrf = csrf
 st, d = A.call('crm_start')
 check('Administrator: alle Rechte inkl. Stammdaten-Verweis und Master-Cockpit', st == 200
-      and d['rechte'] == {'bearbeiten': True, 'exportieren': True, 'stammdaten': True, 'mhd': True, 'euro': True, 'kg': True, 'master': True, 'einzel': True, 'einzelBearbeiten': True}, d.get('rechte'))
+      and d['rechte'] == {'bearbeiten': True, 'exportieren': True, 'stammdaten': True, 'euro': True, 'kg': True, 'master': True, 'einzel': True, 'einzelBearbeiten': True}, d.get('rechte'))
 
 # ── Kunden aus den Stammdaten (nur lesend) ──
 st, d = Bb.call('crm_start')
