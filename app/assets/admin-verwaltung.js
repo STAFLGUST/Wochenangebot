@@ -610,6 +610,7 @@
      Kundenstammdaten, Freischaltung der Angebote und Zugang zur Angebotsseite (Benutzername + Passwort).
      Passwörter werden nur als Hash gespeichert und nie angezeigt. */
   let kunden = null, kundenRev = 0, kundenQ = '', kundenG = '', kundenV = '', kundenS = '', mailSt = null;
+  let kundenCrm = null;   // Segment, Wann, Wann 2 aus dem Kundenblatt des CRM (nur mit „CRM ansehen“; gespeichert im CRM)
   const MAIL_TYP = { woche: 'Wochenangebot', angebot: 'Angebotslink', invite: 'Einladung', reset: 'Passwort-Link', test: 'Testmail', hinweis: 'Hinweis Abmeldung', bestellung: 'Bestellwunsch', bestellkopie: 'Kopie Bestellwunsch', restposten: 'Sonderposten', benachrichtigung: 'Benachrichtigung', einkauf: 'Einkaufsbedarf', einzelangebot: 'Einzelangebot', mhd: 'MHD-Liste' };
   const dlgKunde = $('#dlg-kunde');
   let editKid = null;
@@ -643,7 +644,7 @@
     if (!kunden) host.innerHTML = '<div class="loading" style="justify-content:center;padding:48px 0"><div class="spinner"></div>Kunden werden geladen …</div>';
     try {
       const [r, m] = await Promise.all([api('kunden'), mailInfo(), W.offers.length ? null : loadOffers(), loadKGruppen().catch(() => null), VT.load().catch(() => null), VA.load().catch(() => null)]);
-      kunden = r.customers; kundenRev = r.rev; mailSt = m;
+      kunden = r.customers; kundenRev = r.rev; mailSt = m; kundenCrm = r.crm || null;
     } catch (e) { host.innerHTML = `<div class="err-box">${esc(e.message)}</div>`; return; }
     host.innerHTML = `
       <div class="ed-toolbar">
@@ -753,6 +754,7 @@
           <label class="check span2"><input type="checkbox" name="mailAngebot"${!c || c.mailAngebot !== false ? ' checked' : ''}> Wochenangebot per E-Mail erhalten <small class="muted">(nur mit Einverständnis des Kunden)</small></label>
           ${c && c.abgemeldet && c.mailAngebot === false ? `<p class="hint span2 st-warn k-abm-note">Der Kunde hat sich am ${esc(dateTime(c.abgemeldet.t))} selbst über den Link in der E-Mail abgemeldet. Die E-Mail-Adresse bleibt gespeichert.</p>` : ''}
         </div></fieldset>
+        ${kundenCrm ? kundeVertrieb(c) : ''}
         ${c && c.wawi ? kundeWawi(c.wawi) : ''}
         <fieldset class="k-set"><legend>Freigeschaltete Angebote</legend>
           <div class="k-offers-pick">${[OSTD, ...W.offers.map((o) => o.id)].map((o) => `<label class="check"><input type="checkbox" name="angebot" value="${esc(o)}"${has(o) ? ' checked' : ''}> ${esc(offerName(o))}${o === OSTD && W.stdPublic ? ' <small class="muted">(ohnehin öffentlich)</small>' : ''}${perGruppe(o) ? ` <small class="k-viagr">${icon('users', 'sm')}${o === OSTD ? 'automatisch' : 'über Kundengruppe'}</small>` : ''}</label>`).join('')}</div>
@@ -795,6 +797,15 @@
     }
     if (!dlgKunde.open) dlgKunde.showModal();
     $('#kunde-body [name="firma"]').focus();
+  }
+  /* Vertrieb (CRM): Segment, Wann, Wann 2 – gespeichert im Kundenblatt des CRM, ändern nur mit „CRM bearbeiten“ */
+  const kCrmWert = (c, f) => { const w = (c && kundenCrm.werte[c.id]) || {}; return w[f] ?? (f === 'segment' ? kundenCrm.standard : ''); };
+  function kundeVertrieb(c) {
+    const sel = (f, label, liste, leer) => `<label class="fld"><span>${label}</span><select name="crm-${f}"${kundenCrm.bearbeiten ? '' : ' disabled'}>${leer !== null ? `<option value="">${esc(leer)}</option>` : ''}${liste.map((x) => `<option value="${esc(x)}"${kCrmWert(c, f) === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
+    return `<fieldset class="k-set"><legend>Vertrieb (CRM)</legend><div class="form-grid two">
+      ${sel('segment', 'Segment', kundenCrm.segmente, null)}<span></span>
+      ${sel('rhythmus1', 'Wann (Wiedervorlage)', kundenCrm.rhythmen, '– nicht festgelegt –')}${sel('rhythmus2', 'Wann 2', kundenCrm.rhythmen, '– nicht festgelegt –')}
+      </div><p class="hint">Gespeichert im Kundenblatt des CRM – dort und hier derselbe Wert.${kundenCrm.bearbeiten ? '' : ' Ändern nur mit dem Recht „CRM bearbeiten“.'}</p></fieldset>`;
   }
   /* Daten der Warenwirtschaft (nur lesen, aus dem Kundenimport; nur mit „Kunden bearbeiten“ ausgeliefert) */
   const fmtEur = { format: (x) => F.euro(x) };
@@ -870,6 +881,10 @@
     if (c && c.abgemeldet && c.mailAngebot === false && body.mailAngebot
       && !(await confirmBox('Wochenangebot wieder einschalten?', `„${esc(c.firma)}“ hat sich am ${esc(dateTime(c.abgemeldet.t))} selbst abgemeldet. Bitte nur wieder einschalten, wenn der Kunde ausdrücklich zugestimmt hat.`, 'Kunde hat zugestimmt'))) return;
     for (const k of K_FELDER) body[k] = f[k].value.trim();
+    // Vertrieb (CRM): nur geänderte Felder schicken
+    const crmNeu = {};
+    if (kundenCrm && kundenCrm.bearbeiten) for (const k of ['segment', 'rhythmus1', 'rhythmus2']) if (f['crm-' + k] && f['crm-' + k].value !== kCrmWert(c, k)) crmNeu[k] = f['crm-' + k].value;
+    if (Object.keys(crmNeu).length) body.crm = crmNeu;
     const pw = invite ? '' : f.password.value.trim();
     if (f.hasLogin.checked) {
       if (pw && pw.length < 10) { err.textContent = 'Das Passwort muss mindestens 10 Zeichen lang sein.'; return; }
@@ -885,6 +900,7 @@
     try {
       const r = await api('kunde_save', { body });
       kundenRev = r.rev;
+      if (body.crm) kundenCrm.werte[r.customer.id] = { ...(kundenCrm.werte[r.customer.id] || {}), ...body.crm };
       dlgKunde.close();
       const sendInvite = invite && r.customer.login && !r.customer.login.hasPassword && (!c || !c.login || !c.login.link || body.email !== c.email || body.login.username !== c.login.username);
       if (sendInvite) {

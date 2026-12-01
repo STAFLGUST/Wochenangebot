@@ -176,6 +176,35 @@ const CUSTOMER_FIELDS = ['nr' => 30, 'gruppe' => 10, 'vertreter' => 10, 'vertret
 const CUSTOMER_LABELS = ['mailAngebot' => 'Wochenangebot per E-Mail', 'nr' => 'Kundennummer', 'gruppe' => 'Kundengruppe', 'vertreter' => 'Vertreter', 'vertreter2' => 'Vertreter 2', 'versandart' => 'Versandart', 'firma' => 'Firma', 'ansprechpartner' => 'Ansprechpartner', 'strasse' => 'Straße', 'plz' => 'PLZ', 'ort' => 'Ort',
                          'land' => 'Land', 'email' => 'E-Mail', 'telefon' => 'Telefon', 'notiz' => 'Notiz', 'angebote' => 'Angebote', 'active' => 'Kunde aktiv'];
 
+/* Vertreter 2 eines Kunden setzen – Schnittstelle der Verwaltung für die Kundenliste des CRM (Inhaber 01.12.2026). Das Recht
+   „kunden.bearbeiten“ prüft der Aufrufer. Markiert den Wert als „von Hand“ (vertreter2VonHand): der WinAB-Import
+   (module/verwaltung/import.php) überschreibt ihn dann nicht mehr – wie bei kunde_save. Leer = kein Vertreter 2.
+   Gibt den gespeicherten Kunden zurück; ohne Änderung wird nichts geschrieben. */
+function kunde_vertreter2_setzen(string $id, string $nr): array
+{
+    $nr = trim($nr);
+    if ($nr !== '' && !in_array($nr, array_column(vertreter_load()['groups'], 'nr'), true))
+        throw new InvalidArgumentException('Diesen Vertreter gibt es nicht. Vertreter werden in der Verwaltung unter Stammdaten → Vertreter gepflegt.');
+    [$c, $alt] = with_lock('kunden', function () use ($id, $nr) {
+        $d = customers_load();
+        foreach ($d['customers'] as $i => $c) {
+            if (($c['id'] ?? '') !== $id) continue;
+            $alt = (string)($c['vertreter2'] ?? '');
+            if ($alt === $nr) return [$c, $alt];
+            $c['vertreter2'] = $nr; $c['vertreter2VonHand'] = now(); $c['changed'] = now();
+            $d['customers'][$i] = $c;
+            $d['rev'] = (int)$d['rev'] + 1;
+            $d['updatedAt'] = now();
+            customers_save($d);
+            return [$c, $alt];
+        }
+        fail('Kunde nicht gefunden.', 404);
+    });
+    if ($alt !== $nr) audit('customers', "Kunde „{$c['firma']}“ bearbeitet (CRM)", [['k' => "c{$id}|vertreter2", 'code' => (string)($c['nr'] ?? ''),
+        'name' => (string)$c['firma'], 'f' => CUSTOMER_LABELS['vertreter2'], 'from' => $alt, 'to' => $nr]]);
+    return $c;
+}
+
 /* ---------------- Listen der Stammdaten (Kundengruppen, VK-Gruppen, Vertreter, Versandarten, Lieferanten, Abteilungen) ----------------
    Dokument je Liste (Name wie die Liste): { rev, groups: [{ nr, name, …Felder der Liste }], updatedAt, updatedBy }.
    Kunden verweisen über „gruppe“ auf eine Kundengruppe, über „vertreter“/„vertreter2“ auf Vertreter und über „versandart“

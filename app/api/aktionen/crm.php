@@ -1,14 +1,16 @@
 <?php
 declare(strict_types=1);
 /* Aktionen: CRM · Vertrieb (Oberfläche crm.intern, Daten und Regeln in app/api/module/crm/crm.php)
-   Rechte (GR-103): crm.sehen – Kunden, Kundenblätter, Wiedervorlagen, Pipeline, Auswertung, Karte ansehen (crm_karte);
-                    crm.bearbeiten – Kundenblätter, Interessenten und Aktivitäten erfassen;
+   Rechte (GR-103): crm.sehen – Kunden, Kundenblätter, Wiedervorlagen, Auswertung, Karte ansehen (crm_karte);
+                    crm.bearbeiten – Kundenblätter, Interessenten und Aktivitäten erfassen; Vertreter 2 eines Kunden der Verwaltung
+                    zusätzlich mit kunden.bearbeiten (crm_vertreter2, über kunde_vertreter2_setzen der Verwaltung);
                     crm.exportieren – Liste als CSV herunterladen;
                     crm.mhd_ware – Reiter „MHD-Ware“: Artikel kurz vor Ablauf und ihre Käufer (Wiedervorlage dazu zusätzlich crm.bearbeiten);
                     crm.master – Master-Cockpit und Ansicht anderer Vertreter; crm.umsatz_euro / crm.umsatz_kg – Umsätze in € bzw.
                     Mengen in kg im Cockpit und im Kunden-Pop-up (module/crm/cockpit.php);
                     einzelangebote.sehen / .bearbeiten (wie im Eingabebereich) – Einzelangebote beim Kunden (module/crm/einzelangebot.php).
-   Kundenstammdaten liest das CRM nur (Eigentümer Verwaltung, E-1); geändert werden sie in der Verwaltung.
+   Kundenstammdaten liest das CRM nur (Eigentümer Verwaltung, E-1); geändert werden sie in der Verwaltung – einzige Ausnahme
+   Vertreter 2 über die Schnittstelle der Verwaltung (Inhaber 01.12.2026).
    Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
@@ -38,7 +40,7 @@ switch ($action) {
             respond(['ok' => true, 'heute' => date('Y-m-d'), 'name' => $me['name'], 'ich' => (string)($me['vertreter'] ?? ''),
                      'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren'), 'stammdaten' => may($me, 'kunden.bearbeiten'), 'mhd' => may($me, 'crm.mhd_ware')]
                                  + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten')],
-                     'kunden' => crm_liste(), 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'phasen' => CRM_PHASEN, 'anruf' => CRM_ANRUF,
+                     'kunden' => crm_liste(), 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
                      'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
                      'statistik' => ['gesamt' => count($akt), 'jeArt' => $jeArt, 'tage30' => $tage30]]);
         }
@@ -218,6 +220,35 @@ switch ($action) {
             });
             audit('crm', $res['neu'] ? 'CRM: Interessent angelegt' : 'CRM: Interessent geändert');
             respond(['ok' => true, 'kunde' => crm_eintrag($res['id'])]);
+        }
+
+        /* Vertreter 2 aus der Kundenliste ändern: Interessenten im CRM, Kunden der Verwaltung über deren Schnittstelle
+           (kunde_vertreter2_setzen: Recht kunden.bearbeiten, Import überschreibt den Wert danach nicht mehr) */
+        case 'crm_vertreter2': {
+            $me = require_perm('crm.bearbeiten', true);
+            $b = body();
+            $key = crm_key_param($b['key'] ?? '');
+            $nr = crm_text($b['vertreter2'] ?? '', 10, 'Vertreter 2');
+            if ($key[0] !== 'i') {
+                if (!may($me, 'kunden.bearbeiten')) fail('Dafür fehlt Ihnen die Berechtigung „Kunden bearbeiten“ (Verwaltung).', 403);
+                kunde_vertreter2_setzen($key, $nr);
+                respond(['ok' => true, 'kunde' => crm_eintrag($key)]);
+            }
+            $alt = with_lock('crm-kunden', function () use ($key, $nr, $me) {
+                $doc = crm_interessenten_doc();
+                foreach ($doc['liste'] as $i => $x) {
+                    if ($x['id'] !== $key) continue;
+                    $vorher = (string)($x['vertreter2'] ?? '');
+                    if ($vorher === $nr) return $vorher;
+                    if ($nr !== '' && !in_array($nr, array_column(crm_vertreter(), 'nr'), true)) throw new InvalidArgumentException('Diesen Vertreter gibt es nicht. Vertreter werden in der Verwaltung unter Stammdaten → Vertreter gepflegt.');
+                    $doc['liste'][$i] = array_merge($x, ['vertreter2' => $nr, 'geaendert' => now(), 'geaendertVon' => $me['name']]);
+                    crm_schreiben('crm-interessenten', $doc);
+                    return $vorher;
+                }
+                fail('Interessent nicht gefunden.', 404);
+            });
+            if ($alt !== $nr) audit('crm', 'CRM: Interessent geändert', [['k' => "crm:$key|vertreter2", 'code' => 'Interessent', 'name' => '', 'f' => 'Vertreter 2', 'from' => $alt, 'to' => $nr]]);
+            respond(['ok' => true, 'kunde' => crm_eintrag($key)]);
         }
 
         /* MHD-Ware: Artikel der MHD-Liste des Bestands (ohne Preise) mit der Zahl ihrer Käufer im Zeitraum (?monate=3|6|12) und die

@@ -1,5 +1,5 @@
 # Aktionen des Moduls „crm“: Vertrieb – Kunden (aus den Stammdaten der Verwaltung), Kundenblätter, Ansprechpartner,
-# Wiedervorlagen, Pipeline, Aktivitäten, Interessenten, CSV-Export.
+# Wiedervorlagen, Status (Aktiv/Interessent/Inaktiv), Vertreter 2, Aktivitäten, Interessenten, CSV-Export.
 # Erklärung der Felder: regeln/aktionen/LIESMICH.md · nach Änderungen: python3 werkzeuge/regeln.py erzeugen
 # Oberfläche crm.intern (produktiv seit der Freigabe des Inhabers 23.10.2026, crm.dashboard-stafl.de). Auf Keycloak-Hosts
 # antworten die Aktionen nur auf diesem Host (Aktion ↔ Host, GR-109, lib/herkunft.php), auf anderen mit 404.
@@ -53,6 +53,11 @@ schreibend = true
 oberflaeche = "crm.intern"
 
 [aktion.crm_kunde_save]
+oberflaeche = "crm.intern"
+schreibend = true
+
+# Vertreter 2 aus der Kundenliste: Kunden der Verwaltung über deren Schnittstelle (dazu kunden.bearbeiten), Interessenten im CRM
+[aktion.crm_vertreter2]
 oberflaeche = "crm.intern"
 schreibend = true
 

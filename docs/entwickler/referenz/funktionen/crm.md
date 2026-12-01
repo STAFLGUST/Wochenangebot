@@ -2,11 +2,11 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 177 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 181 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
-_Aktionen: CRM · Vertrieb (Oberfläche crm.intern, Daten und Regeln in app/api/module/crm/crm.php) Rechte (GR-103): crm.sehen – Kunden, Kundenblätter, Wiedervorlagen, Pipeline, Auswertung, Karte ansehen (crm_karte); …_
+_Aktionen: CRM · Vertrieb (Oberfläche crm.intern, Daten und Regeln in app/api/module/crm/crm.php) Rechte (GR-103): crm.sehen – Kunden, Kundenblätter, Wiedervorlagen, Auswertung, Karte ansehen (crm_karte); …_
 
 - `crm_key_param(v)` – Schlüssel aus der Anfrage (Kunden-ID der Verwaltung oder Interessent „i…“)
 - `crm_eintrag(key)` – Ein Eintrag der Liste (nach dem Speichern an die Oberfläche zurück)
@@ -23,7 +23,7 @@ _CRM · Mein Cockpit, Master-Cockpit und die Übersicht im Kunden-Pop-up (Auftra
 - `crm_im_bereich(c, a)` – Gehört der Kunde der Verwaltung zur Ansicht?
 - `crm_signal_gewicht(s, r)` – Reihenfolge der Signale je Art: wirtschaftlich größte zuerst – nach dem, was der Mitarbeiter sehen darf (€, sonst kg)
 - `crm_cockpit(me, wunsch)` – Cockpit der Ansicht: Kennzahlen (Monat und Jahr bis zum Stand mit Vorjahr, 365 Tage), Signale, Top-Kunden und – im Master-Cockpit – die Vertreter im …
-- `crm_cockpit_vergleich(stamm, kb, r)` – Master-Cockpit: je Vertreter (und „ohne Vertreter“) aktive Kunden, Umsatz/Menge im Monat mit Vorjahr und in 365 Tagen, Signale
+- `crm_cockpit_vergleich(stamm, kb, r, blaetter)` – Master-Cockpit: je Vertreter (und „ohne Vertreter“) aktive Kunden (Status im CRM), Umsatz/Menge im Monat mit Vorjahr und in 365 Tagen, Signale
 - `crm_kunde_umsatz(me, key)` – Übersicht im Kunden-Pop-up: Umsatz und Menge (365 Tage mit Vorjahr), Monate mit Vorjahr, letzter Kauf, Rhythmus, Preisniveau (nur mit € und kg), Top-Artikel, …
 
 ## `app/api/module/crm/crm.php`
@@ -46,7 +46,7 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_stammkunden()` – Kunden der Verwaltung: Kunden-ID → Kunde
 - `crm_schluessel_gueltig(key)` – Ist der Schlüssel ein Kunde der Verwaltung oder ein Interessent des CRM?
 - `crm_firma_nr(key)`
-- `crm_ist_aktiv(key)` – Aktiv-Stand eines Kunden bzw. Interessenten – derselbe Standard für „Aktiv in der Wiedervorlage“ wie in crm_liste
+- `crm_ist_aktiv(key)` – Aktiv-Stand eines Kunden laut Verwaltung bzw. eines Interessenten – Grundlage des Status, solange im CRM keiner gesetzt ist
 
 **Prüfen der Eingaben**
 
@@ -57,8 +57,8 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_email(v, was)`
 - `crm_kontakte(v)`
 - `crm_felder()` – Felder eines Kundenblatts: Name => [Bezeichnung, Prüfung, im Protokoll mit Wert]
-- `crm_standard(interessent, aktiv)` – Standardwerte eines Kundenblatts (nichts gespeichert = Standard)
-- `crm_blatt(e, interessent, aktiv)` – Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006)
+- `crm_standard(status)` – Standardwerte eines Kundenblatts (nichts gespeichert = Standard); „Aktiv in der Wiedervorlage“ folgt dem Status
+- `crm_blatt(e, interessent, aktiv)` – Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006).
 
 **Interessenten**
 
@@ -66,7 +66,14 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 
 **Liste für die Oberfläche**
 
-- `crm_liste()` – Kunden der Verwaltung und Interessenten mit Kundenblatt; Angebote nur als Namen (Schnittstelle des Angebots)
+- `crm_liste()` – Kunden der Verwaltung und Interessenten mit Kundenblatt; Angebote nur als Namen (Schnittstelle des Angebots). aktiv = Status nicht „Inaktiv“ (Karte, …
+
+**Schnittstelle für den Kunden-Dialog der Verwaltung (Inhaber 01.12.2026)**
+
+- `crm_vertrieb_auswahl(me)`
+- `crm_vertrieb_pruefen(felder, me)` – Eingaben prüfen (vor dem Speichern der Stammdaten, damit nichts halb gespeichert wird) – null = nichts zu ändern
+- `crm_vertrieb_setzen(id, neu, me)` – Geprüfte Felder ins Kundenblatt schreiben – wie crm_kunde_save (nur geänderte Felder, Protokoll ohne Inhalte außer Auswahl)
+- `crm_kunde_status(id, c, blaetter)` – Status eines Kunden der Verwaltung (Cockpit: „aktive Kunden“ = Status Aktiv)
 - `crm_startseite(me)` – Startseite des Dashboards („Heute für Sie“, lib/startseite.php): Wiedervorlagen der eigenen Kunden und Interessenten (wie „Mein Cockpit“: Vertreter oder …
 - `crm_karte_punkte()` – Karte: Koordinaten der Anschriften aus dem Adressverzeichnis des Servers (lib/adressen.php) – je Kunde bzw. Interessent [Breite, Länge, 'h' \| 's'] …
 - `crm_aktivitaet_aus(a)` – Aktivität für die Oberfläche (ohne interne Kennungen der Person)
@@ -99,7 +106,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 **Zahlen (Umsatz in Cent, Menge in Tausendstel kg)**
 
-**Bereich der Ansicht (für Wiedervorlagen, Chancen, Aktivitäten aus crm_start)**
+**Bereich der Ansicht (für Wiedervorlagen und Aktivitäten aus crm_start)**
 
 - `imBereich(k, d)`
 - `heuteDran(liste, d)` – Heute dran: fällige Wiedervorlagen (überfällige zuerst), Bestellpausen (Signal des Servers), Anrufe laut Rhythmus
@@ -118,7 +125,6 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 - `heuteZeile(h)`
 - `signalZeile(s)`
 - `balken(reihe)` – Zwölf Monatsbalken (Umsatz, sonst Menge); der laufende Monat (bis zum Stand) heller
-- `chancen(liste, titel)`
 - `aktivitaeten(liste, titel)`
 
 **Kopf mit Umschalter (Master)**
@@ -148,7 +154,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 ## `app/module/crm/crm.js`
 
-_STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Pipeline, Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei._
+_STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei._
 
 - `api(action, body, query)`
 - `toast(text, fehler)`
@@ -186,6 +192,8 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 **Kunden**
 
 - `kundenListe()`
+- `v2Zelle(k)`
+- `wannZelle(k)` – Wann (Anruf-Rhythmus der Wiedervorlage) in der Liste; ein zweiter Rhythmus steht darunter (ändern im Kundenblatt)
 - `suchText(k)` – Durchsuchbarer Text eines Kunden (Kundenliste und Kartensuche), zwischengespeichert bis zum nächsten Laden
 - `kunden()`
 
@@ -194,10 +202,6 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `wvReihenfolge()`
 - `wvListe()`
 - `wiedervorlagen(nurTabelle)`
-
-**Pipeline**
-
-- `pipeline()`
 
 **Karte (eigene Zeichnung, Web-Mercator wie die Auswertung der Verwaltung)**
 

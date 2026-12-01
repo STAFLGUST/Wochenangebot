@@ -1,13 +1,14 @@
 """Stammdaten → Vertreter (Liste aus der Warenwirtschaft) und die Felder „Vertreter“ und „Vertreter 2“ in den Kunden:
 Rechte, Prüfungen, Revision, CSV-Import Windows-1252, Zuordnung im Kunden (nur bekannte Vertreter), Anzahl Kunden je
-Vertreter, Kundenimport mit Vertreter-Spalten, Anzeige, Filter, 390 px. Nur Testdaten (tests/fixtures/kunden)."""
+Vertreter, Kundenimport mit Vertreter-Spalten (von Hand geänderter Vertreter 2 bleibt, Inhaber 01.12.2026), Anzeige, Filter, 390 px.
+Nur Testdaten (tests/fixtures/kunden)."""
 import json
 import sys
 
 from playwright.sync_api import sync_playwright
 
 from kunden_hilfe import Client
-from umgebung import BASE, FIX, SH, storage_raw
+from umgebung import BASE, FIX, SH, storage_raw, storage_write
 
 PW = 'Sicheres-Passwort-1'
 VT_CSV = FIX + '/kunden/vertreter.csv'
@@ -77,6 +78,19 @@ check('Import-Vorschau: unbekannter Vertreter gemeldet', st == 200 and r['vertre
 st, r = A.call('kunden_import', {'rev': r['rev'], 'rows': rows})
 cs = {c['nr']: c for c in doc('kunden')['customers']}
 check('Import: Vertreter übernommen, unbekannter leer, leerer überschreibt nicht', st == 200 and cs['V-3']['vertreter'] == '3' and cs['V-3']['vertreter2'] == '' and cs['V-1']['vertreter2'] == '11', {k: (cs[k]['vertreter'], cs[k]['vertreter2']) for k in ('V-1', 'V-3')})
+# Vertreter 2 von Hand (Verwaltung oder Kundenliste des CRM): der Import überschreibt ihn nicht mehr (danach Stand zurück)
+kunden_stand = doc('kunden')
+v1 = [{'nr': 'V-1', 'firma': 'egal', 'vertreter': '3', 'vertreter2': '3'}]
+st, r = A.call('kunden_import', {'rev': A.call('kunden')[1]['rev'], 'rows': v1})
+c1 = next(c for c in doc('kunden')['customers'] if c['id'] == kid)
+check('Import: Vertreter 2 aus der Warenwirtschaft überschreibt, solange er nicht von Hand geändert wurde', st == 200 and c1['vertreter2'] == '3' and 'vertreter2VonHand' not in c1, c1.get('vertreter2'))
+st, r = A.call('kunde_save', {**base, 'id': kid, 'rev': A.call('kunden')[1]['rev'], 'vertreter': '3', 'vertreter2': '', 'firma': 'Vertretertest GmbH & Co'})
+c1 = next(c for c in doc('kunden')['customers'] if c['id'] == kid)
+check('Vertreter 2 von Hand geleert: als „von Hand“ vermerkt', st == 200 and c1['vertreter2'] == '' and c1.get('vertreter2VonHand'), c1)
+st, r = A.call('kunden_import', {'rev': A.call('kunden')[1]['rev'], 'rows': v1})
+c1 = next(c for c in doc('kunden')['customers'] if c['id'] == kid)
+check('Import: von Hand geänderter Vertreter 2 bleibt (Vertreter 1 kommt weiter aus der Datei)', st == 200 and c1['vertreter2'] == '' and c1['vertreter'] == '3', c1.get('vertreter2'))
+storage_write('kunden', kunden_stand)
 rv = A.call('vertreter')[1]['rev']
 assert A.call('vertreter_save', {'rev': rv, 'groups': []})[0] == 200   # für den Oberflächentest leeren
 
@@ -115,7 +129,8 @@ with sync_playwright() as p:
     a.click('#vt-kunden'); a.wait_for_selector('#k-list tr[data-kid]')
     a.click('#k-list tr[data-kid]:has-text("Vertretertest")'); a.wait_for_selector('#dlg-kunde[open]')
     check('Kunden-Dialog: Vertreter-Auswahl mit Namen', 'Tom Testmann (Testmann) · 3' in a.inner_text('#kunde-body [name="vertreter"]') and a.input_value('#kunde-body [name="vertreter"]') == '3'
-          and a.input_value('#kunde-body [name="vertreter2"]') == '11')
+          and a.input_value('#kunde-body [name="vertreter2"]') == '11',
+          (a.input_value('#kunde-body [name="vertreter"]'), a.input_value('#kunde-body [name="vertreter2"]'), a.input_value('#kunde-body [name="firma"]')))
     a.select_option('#kunde-body [name="vertreter2"]', '26'); a.click('#kunde-body [type=submit]')
     a.wait_for_function("!document.querySelector('#dlg-kunde').open", timeout=10000)
     check('Vertreter 2 im Kunden gespeichert', next(c for c in doc('kunden')['customers'] if c['id'] == kid)['vertreter2'] == '26')
