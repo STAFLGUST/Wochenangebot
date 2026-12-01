@@ -7,7 +7,8 @@ declare(strict_types=1);
    Zahlen und Signale rechnet das Controlling (module/controlling/kundenbild.php, nur über dessen Funktionen –
    regeln/datenverantwortung.toml); das CRM ordnet sie den Vertretern zu, summiert und gibt nur aus, was der Mitarbeiter sehen
    darf: Umsätze in € nur mit crm.umsatz_euro, Mengen nur mit crm.umsatz_kg (GR-103, serverseitig). Nie EK-Werte, DB oder Spanne.
-   Signale ohne Beträge (Bestellpause, „kauft weniger −28 %“, Artikel nicht mehr gekauft, neu) sieht jeder mit „CRM ansehen“. */
+   Signale ohne Beträge (Bestellpause, „kauft weniger −28 %“, Artikel nicht mehr gekauft, neu) sieht jeder mit „CRM ansehen“.
+   Kachel „MHD-Ware“ nur mit crm.mhd_ware (crm_cockpit_mhd): Kunden der Ansicht mit den Artikeln kurz vor Ablauf, die sie kaufen. */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 const CRM_COCKPIT_SIGNALE = 60;   // je Art höchstens so viele Signale
@@ -89,8 +90,9 @@ function crm_cockpit(array $me, ?string $wunsch): array
     $a = crm_cockpit_ansicht($me, $wunsch);
     $o = ['ok' => true, 'ansicht' => $a['art'], 'vertreter' => $a['vertreter'], 'ich' => (string)($me['vertreter'] ?? ''), 'rechte' => $r,
           'stand' => null, 'von' => null, 'monat' => null, 'vorjahr' => null, 'monate' => [], 'kennzahlen' => null, 'signale' => [], 'top' => [], 'vergleich' => null];
-    if ($a['art'] === 'ohne') return $o;
     $stamm = crm_stammkunden();
+    if (may($me, 'crm.mhd_ware')) $o['mhd'] = crm_cockpit_mhd($a, $stamm);
+    if ($a['art'] === 'ohne') return $o;
     $blaetter = crm_kunden_doc()['eintraege'];
     $keyJeNr = []; $aktiv = 0;
     foreach ($stamm as $id => $c) {
@@ -134,6 +136,40 @@ function crm_cockpit(array $me, ?string $wunsch): array
         + array_map(fn($w) => crm_um($w, $r), $sum);
     if ($a['art'] === 'master') $o['vergleich'] = crm_cockpit_vergleich($stamm, $kb, $r, $blaetter);
     return $o;
+}
+
+/* Kachel „MHD-Ware“ (Recht crm.mhd_ware, Inhaber 01.12.2026; ersetzt den Reiter): Kunden der Ansicht, die Artikel der MHD-Liste
+   des Bestands in den letzten 3 Monaten gekauft haben, je Kunde seine Artikel – Kunde mit dem dringendsten MHD zuerst, dann mit
+   mehr Artikeln und Käufen. Ohne Preise, Beträge und Mengen (nur Käufe = Liefertage und letzter Kauf). Ansicht „ohne“ (kein
+   Vertreter zugeordnet): alle Kunden wie zuvor im Reiter. Kunden ohne Stammsatz und Interessenten fehlen (kein Kundenblatt). */
+function crm_cockpit_mhd(array $a, array $stamm): array
+{
+    $l = crm_mhd_liste();
+    [$von, $bis] = crm_mhd_zeitraum(CRM_MHD_MONATE, $l['heute']);
+    $mhd = [];
+    foreach ($l['zeilen'] as $z) $mhd[code_key((string)$z['code'])] = $z['mhd'] ?? '9999-12-31';
+    $keyJeNr = [];
+    foreach ($stamm as $id => $c) {
+        $nr = trim((string)($c['nr'] ?? ''));
+        if ($nr !== '' && ($a['art'] === 'ohne' || crm_im_bereich($c, $a))) $keyJeNr[code_key($nr)] = (string)$id;
+    }
+    $k = umsatzdaten_kaeufer(array_map(fn($z) => (string)$z['code'], $l['zeilen']), $von, $bis);
+    $je = [];
+    foreach ($k['artikel'] as $code => $kaeufer) foreach ($kaeufer as $x) {
+        $key = $keyJeNr[code_key($x['kunde'])] ?? null;
+        if ($key !== null) $je[$key][] = ['code' => (string)$code, 'kaeufe' => $x['kaeufe'], 'zuletzt' => $x['zuletzt']];
+    }
+    $frueh = fn(array $x) => $mhd[code_key($x['code'])];
+    $kunden = [];
+    foreach ($je as $key => $art) {
+        usort($art, fn($x, $y) => strcmp($frueh($x), $frueh($y)) ?: $y['kaeufe'] <=> $x['kaeufe']);
+        $kunden[] = ['key' => (string)$key, 'artikel' => $art, '_k' => array_sum(array_column($art, 'kaeufe'))];
+    }
+    usort($kunden, fn($x, $y) => strcmp($frueh($x['artikel'][0]), $frueh($y['artikel'][0])) ?: count($y['artikel']) <=> count($x['artikel'])
+        ?: $y['_k'] <=> $x['_k'] ?: strcmp($x['key'], $y['key']));
+    return ['heute' => $l['heute'], 'bestand' => $l['stand'], 'umsatzBis' => $k['stand'], 'von' => $von, 'bis' => $bis,
+            'artikel' => array_map(fn($z) => ['code' => (string)$z['code'], 'name' => $z['name'], 'mhd' => $z['mhd'], 'stufe' => $z['stufe']], $l['zeilen']),
+            'kunden' => array_map(function ($x) { unset($x['_k']); return $x; }, $kunden)];
 }
 
 /* Master-Cockpit: je Vertreter (und „ohne Vertreter“) aktive Kunden (Status im CRM), Umsatz/Menge im Monat mit Vorjahr und in

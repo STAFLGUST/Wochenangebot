@@ -46,7 +46,7 @@ const PERMS = [
     'crm.sehen'                => ['g' => 'CRM', 'l' => 'CRM ansehen: Kunden mit Ansprechpartnern, Status, Wiedervorlagen, Aktivitäten, Auswertung', 'k' => 'sehen', 'd' => [], 'r' => []],
     'crm.bearbeiten'           => ['g' => 'CRM', 'l' => 'CRM bearbeiten: Kundenblätter (auch Segment und Wann im Kunden-Dialog der Verwaltung), Ansprechpartner, Interessenten, Aktivitäten erfassen', 'k' => 'machen', 'd' => [], 'r' => ['crm.sehen']],
     'crm.exportieren'          => ['g' => 'CRM', 'l' => 'CRM-Liste mit Kontaktdaten als CSV herunterladen', 'k' => 'machen', 'd' => [], 'r' => ['crm.sehen']],
-    'crm.mhd_ware'             => ['g' => 'CRM', 'l' => 'MHD-Ware: Artikel kurz vor Ablauf und ihre Käufer ansehen (Mengen, Liefertage, letzter Kauf aus den Umsatzdaten – keine Preise)', 'k' => 'sehen', 'd' => [], 'r' => ['crm.sehen']],
+    'crm.mhd_ware'             => ['g' => 'CRM', 'l' => 'MHD-Ware: Kachel im Cockpit – Kunden, die Artikel kurz vor Ablauf kaufen (Liefertage, letzter Kauf aus den Umsatzdaten – keine Preise)', 'k' => 'sehen', 'd' => [], 'r' => ['crm.sehen']],
     // Cockpit je Verkäufer (Auftrag des Inhabers 01.11.2026): Master-Cockpit nur mit eigenem Recht. Umsätze in € und Mengen in kg aus
     // den Umsatzdaten sind einzeln abschaltbar und für die Standardrollen an („Standard an“) – sie wirken nur zusammen mit
     // „CRM ansehen“ und setzen es bewusst nicht voraus (sonst bekäme jeder Mitarbeiter über die Standardrolle das CRM).

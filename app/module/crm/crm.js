@@ -4,8 +4,8 @@
    das CRM ergänzt je Kunde ein Kundenblatt (Ansprechpartner, Segment, Status Aktiv/Interessent/Inaktiv, Wann/Erledigt,
    Potenzial, nächster Schritt, Notiz), Interessenten und den Aktivitätenverlauf. Phase und Reiter „Pipeline“ entfallen
    (Inhaber 01.12.2026).
-   Reiter „MHD-Ware“ (Artikel kurz vor Ablauf und ihre Käufer, Recht crm.mhd_ware) in mhd-ware.js; Cockpit (Mein Cockpit,
-   Master-Cockpit) und der Reiter „Übersicht“ im Kunden-Pop-up mit Umsätzen und Signalen in cockpit.js; Reiter „Angebote“
+   Cockpit (Mein Cockpit, Master-Cockpit, Kachel „MHD-Ware“ mit Recht crm.mhd_ware – der eigene Reiter entfällt, Inhaber
+   01.12.2026) und der Reiter „Übersicht“ im Kunden-Pop-up mit Umsätzen und Signalen in cockpit.js; Reiter „Angebote“
    (Einzelangebot beim Kunden, Rechte einzelangebote.*) in einzelangebot.js.
    Alle Rechte prüft der Server bei jeder Aktion (GR-103) – ausgeblendete Knöpfe sind nur Anzeige. Adresse „#<reiter>“ wählt
    den Reiter, „#kunden/neu“ öffnet zusätzlich „Neuer Interessent“ (Schnellaktion der Startseite des Dashboards).
@@ -124,13 +124,7 @@
   function zeichne() {
     const n = faellig().length;
     $('#crm-faellig').hidden = !n; $('#crm-faellig').textContent = n || '';
-    ({ cockpit, kunden, wiedervorlagen, karte, auswertung, mhd })[S.tab]();
-  }
-  /* Reiter „MHD-Ware“ (mhd-ware.js, Recht crm.mhd_ware): Hilfsfunktionen des CRM für das Skript des Reiters */
-  function mhd() {
-    if (!window.STAFL_CRM_MHD) return;
-    window.STAFL_CRM_MHD.zeichne($('#tab-mhd'), { api, esc, icon, toast, fehlerText, de, vOpts, firmaKnopf, zeilen, telefone, telLink, vName,
-      daten: () => S.d, ersetze, neuZeichnen: zeichne });
+    ({ cockpit, kunden, wiedervorlagen, karte, auswertung })[S.tab]();
   }
 
   /* ---------- Daten ---------- */
@@ -138,7 +132,6 @@
     S.d = d;
     S.byKey = new Map(d.kunden.map((k) => [k.key, k]));
     $('#crm-export').hidden = !d.rechte.exportieren;
-    $('#crm-tabs [data-tab="mhd"]').hidden = !d.rechte.mhd;
   }
   /* Eintrag nach dem Speichern ersetzen (Server liefert den ganzen Eintrag zurück) */
   function ersetze(k) {
@@ -163,7 +156,7 @@
   /* ---------- Cockpit (cockpit.js): Mein Cockpit, Master-Cockpit ---------- */
   function kpi(titel, w, zusatz = '', cls = '') { return `<div class="crm-wert crm-glas ${cls}"><span>${esc(titel)}</span><b>${esc(w)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</div>`; }
   /* Hilfsfunktionen des CRM für cockpit.js (Cockpit und Übersicht im Kunden-Pop-up) */
-  const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, telefone, telLink, tageBis, heuteAnrufen, darf,
+  const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, telefone, telLink, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
     daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey, letzteAktivitaeten: (key) => kuAktivitaeten(key),
     kundenAlle: () => { Object.assign(S.kunden, { mein: false, vertreter: '', vertreter2: '', signal: false, n: SEITE }); zeigeTab('kunden'); } };
   function cockpit() {

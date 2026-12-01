@@ -684,7 +684,7 @@ with sync_playwright() as p:
     ctx.close()
     br.close()
 
-# ── Reiter „MHD-Ware“: MHD-Liste des Bestands und Käufer aus den Umsatzdaten ──
+# ── Kachel „MHD-Ware“ im Cockpit (statt des Reiters, Inhaber 01.12.2026): MHD-Liste des Bestands und Käufer aus den Umsatzdaten ──
 heute_d = dt.date.today()
 tag = lambda n: (heute_d + dt.timedelta(days=n)).isoformat()   # noqa: E731
 st, r = A.call('stock_import', {'date': heute_d.isoformat(), 'source': 'Test-MHD.xls', 'articles': [
@@ -716,30 +716,29 @@ MIA = Client('198.51.100.21'); MIA.call('login', {'username': 'mia', 'password':
 MAX = Client('198.51.100.22'); MAX.call('login', {'username': 'max', 'password': 'Weg-Kennwort-42'})
 katalog = {x['key']: x for x in A.call('rechte')[1].get('catalog', [])}
 check('Recht „CRM: MHD-Ware“ im Katalog (ohne Standardrolle, setzt CRM ansehen voraus)', katalog.get('crm.mhd_ware', {}).get('default') == [] and katalog['crm.mhd_ware'].get('requires') == ['crm.sehen'], katalog.get('crm.mhd_ware'))
-check('MHD-Ware: crm_start meldet das Recht', MIA.call('crm_start')[1]['rechte']['mhd'] is True and V.call('crm_start')[1]['rechte']['mhd'] is False)
-for wer, cl in (('nur CRM ansehen', V), ('ohne CRM-Recht', O), ('CRM bearbeiten ohne MHD-Ware', Bb)):
-    check(f'MHD-Ware {wer}: 403', cl.call('crm_mhd')[0] == 403 and cl.call('crm_mhd_kaeufer&artikel=700002')[0] == 403)
-check('MHD-Ware ohne Anmeldung: 401', N.call('crm_mhd')[0] == 401)
-st, d = MIA.call('crm_mhd')
-art = {a['code']: a for a in d.get('artikel', [])}
-check('MHD-Liste: Artikel bis heute + 14 Tage, früheste zuerst, Stufen wie im Bestand', st == 200 and [a['code'] for a in d['artikel']] == ['700001', '700002', '700003']
-      and [a['stufe'] for a in d['artikel']] == ['abgelaufen', '0-4', '8-14'] and art['700002']['mhdKg'] == 60.0, d.get('artikel'))
-check('MHD-Liste: Zahl der Käufer in den letzten 3 Monaten (ohne Berechnung zählt nicht)', {c: a['kaeufer'] for c, a in art.items()} == {'700001': 1, '700002': 3, '700003': 0}
-      and d['monate'] == 3 and d['bis'] == heute_d.isoformat(), {c: a['kaeufer'] for c, a in art.items()})
-check('MHD-Liste ohne Preise und Beträge', 'preis' not in json.dumps(d) and 'umsatz"' not in json.dumps(d).replace('umsatzBis"', '') and '123456' not in json.dumps(d))
-check('MHD-Liste: Artikel der Umsatzdaten für die Suche', {a['nr'] for a in d['alle']} == {'40100', '700001', '700002', '700003'})
-check('MHD-Liste 6 Monate: ein Käufer mehr, ungültiger Zeitraum → 3 Monate', {a['code']: a['kaeufer'] for a in MIA.call('crm_mhd&monate=6')[1]['artikel']}['700002'] == 4
-      and MIA.call('crm_mhd&monate=99')[1]['monate'] == 3)
-st, k = MIA.call('crm_mhd_kaeufer&artikel=700002')
-kk = {x['kunde']: x for x in k.get('kaeufer', [])}
-check('Käufer: neuester Kauf zuerst, Kunde ohne Stammsatz ohne Kundenblatt', st == 200 and [x['kunde'] for x in k['kaeufer']] == ['999999', '900001', '900002']
-      and kk['999999']['key'] is None and kk['900001']['key'] == 'kaaa111111111', k.get('kaeufer'))
-check('Käufer: Käufe = Liefertage, Menge mit Gutschrift, letzter Kauf', kk['900001']['kaeufe'] == 3 and kk['900001']['menge'] == 100000 and kk['900001']['zuletzt'] == tag(-10)
-      and kk['900002']['kaeufe'] == 1 and kk['900002']['menge'] == 8000 and kk['900002']['zuletzt'] == tag(-20), kk)
-check('Käufer: Artikel mit MHD aus der Liste, keine Beträge', k['artikel']['mhd'] == tag(3) and k['artikel']['stufe'] == '0-4' and '123456' not in json.dumps(k) and 'umsatz"' not in json.dumps(k).replace('umsatzBis"', ''))
-st, k = MIA.call('crm_mhd_kaeufer&artikel=40100&monate=12')
-check('Käufer eines anderen Artikels (nicht in der MHD-Liste)', st == 200 and [x['kunde'] for x in k['kaeufer']] == ['900002'] and k['artikel']['mhd'] is None, k)
-check('Käufer: ungültiger Artikel → 422', MIA.call('crm_mhd_kaeufer&artikel=' + 'x%3By')[0] == 422)
+st, r = A.call('user_save', {'id': '', 'name': 'Mona Zwölf', 'username': 'mona', 'role': 'viewer', 'active': True, 'password': 'Mhd-Zugang-12', 'mustChange': False,
+                             'grant': ['crm.sehen', 'crm.mhd_ware'], 'vertreter': '12'})
+assert st == 200, r
+MONA = Client('198.51.100.23'); MONA.call('login', {'username': 'mona', 'password': 'Mhd-Zugang-12'})
+for wer, cl in (('nur CRM ansehen', V), ('CRM bearbeiten ohne MHD-Ware', Bb)):
+    st, c = cl.call('crm_cockpit')
+    check(f'Cockpit {wer}: keine MHD-Daten', st == 200 and 'mhd' not in c, (st, list(c)))
+check('Reiter-Aktionen crm_mhd und crm_mhd_kaeufer entfernt', MIA.call('crm_mhd')[0] != 200 and MIA.call('crm_mhd_kaeufer&artikel=700002')[0] != 200)
+st, c = MIA.call('crm_cockpit')
+m = c.get('mhd') or {}
+kd = {x['key']: x['artikel'] for x in m.get('kunden', [])}
+check('MHD-Kachel ohne Vertreter (Ansicht „ohne“): alle Kunden, dringendstes MHD zuerst, dann mehr Käufe', st == 200 and c['ansicht'] == 'ohne'
+      and [x['key'] for x in m['kunden']] == ['kccc333333333', 'kaaa111111111', 'kbbb222222222'], m.get('kunden'))
+check('MHD-Kachel: je Kunde seine Artikel mit Käufen (Liefertage) und letztem Kauf, nur 3 Monate, ohne Kunden ohne Stammsatz',
+      kd['kaaa111111111'] == [{'code': '700002', 'kaeufe': 3, 'zuletzt': tag(-10)}] and kd['kbbb222222222'] == [{'code': '700002', 'kaeufe': 1, 'zuletzt': tag(-20)}]
+      and kd['kccc333333333'] == [{'code': '700001', 'kaeufe': 1, 'zuletzt': tag(-3)}] and m['von'] > tag(-100) and m['bis'] == heute_d.isoformat(), kd)
+check('MHD-Kachel: Artikel der MHD-Liste mit MHD und Stufe', [(a_['code'], a_['stufe'], a_['mhd']) for a_ in m['artikel']]
+      == [('700001', 'abgelaufen', tag(-2)), ('700002', '0-4', tag(3)), ('700003', '8-14', tag(10))], m.get('artikel'))
+check('MHD-Kachel ohne Preise, Beträge und Mengen', '123456' not in json.dumps(m) and 'preis' not in json.dumps(m) and 'menge' not in json.dumps(m) and 'mhdKg' not in json.dumps(m))
+st, c = MONA.call('crm_cockpit')
+check('MHD-Kachel je Vertreter: nur Kunden der Ansicht (Vertreter oder Vertreter 2)', st == 200 and c['ansicht'] == 'vertreter'
+      and [x['key'] for x in c['mhd']['kunden']] == ['kbbb222222222'], c.get('mhd', {}).get('kunden'))
+check('MHD-Kachel im Master-Cockpit: alle Kunden', [x['key'] for x in A.call('crm_cockpit')[1]['mhd']['kunden']] == ['kccc333333333', 'kaaa111111111', 'kbbb222222222'])
 WV = {'artikel': '700002', 'kunden': ['kccc333333333', 'kfff666666666'], 'datum': tag(2)}
 check('Wiedervorlage: nur mit CRM bearbeiten → 403', MIA.call('crm_mhd_wiedervorlage', WV)[0] == 403)
 check('Wiedervorlage: nur mit MHD-Ware → 403', Bb.call('crm_mhd_wiedervorlage', WV)[0] == 403)
@@ -782,55 +781,42 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e))); pg.on('console', lambda m: fehler.append(m.text) if m.type == 'error' else None)
         pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
         pg.fill('#au-user', 'max'); pg.fill('#pw1', 'Weg-Kennwort-42'); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
-        pg.goto(B + '/module/crm/#mhd'); pg.wait_for_selector('#mhd-liste [data-mhd-artikel]')
-        pg.wait_for_selector('#mhd-tabelle tbody tr')
-        check(f'{breite}px: Reiter MHD-Ware sichtbar, Artikel in den Farben der MHD-Liste', pg.is_visible('#crm-tabs [data-tab="mhd"]') and pg.locator('#mhd-liste .crm-mhd-artikel').count() == 3
-              and pg.get_attribute('#mhd-liste .crm-mhd-artikel >> nth=0', 'class').endswith('vorbei') and 'rot' in pg.get_attribute('#mhd-liste .crm-mhd-artikel >> nth=1', 'class')
-              and '<b>fett</b>' in pg.text_content('#mhd-liste'))
-        check(f'{breite}px: zuerst der dringendste Artikel mit seinen Käufern', pg.get_attribute('#mhd-liste .crm-mhd-artikel >> nth=0', 'aria-pressed') == 'true' and pg.locator('#mhd-tabelle tbody tr').count() == 1)
-        pg.click('#mhd-liste [data-mhd-artikel="700002"]')
-        pg.wait_for_function("document.querySelectorAll('#mhd-tabelle tbody tr').length === 3")
-        t = pg.text_content('#mhd-kaeufer')
-        check(f'{breite}px: Käufer mit Telefon und Kunde ohne Stammsatz', '040 1234567' in t and 'nicht in den Kundenstammdaten' in t and 'Musterfleischerei Nord GmbH' in t and '€' not in t, t[:300])
-        pg.click('[data-mhd-monate="6"]')
-        pg.wait_for_function("document.querySelectorAll('#mhd-tabelle tbody tr').length === 4")
-        check(f'{breite}px: 6 Monate – ein Käufer mehr', 'Probe Markt Ost' in pg.text_content('#mhd-tabelle'))
-        pg.select_option('#mhd-vertreter', '12')
-        pg.wait_for_function("document.querySelectorAll('#mhd-tabelle tbody tr').length === 1")
-        check(f'{breite}px: Filter Vertreter', 'Beispiel Catering KG' in pg.text_content('#mhd-tabelle'))
-        pg.select_option('#mhd-vertreter', '')
-        pg.check('#mhd-regel')
-        pg.wait_for_function("document.querySelectorAll('#mhd-tabelle tbody tr').length === 1")
-        check(f'{breite}px: „kauft regelmäßig“ (ab 3 Käufen)', 'Musterfleischerei Nord GmbH' in pg.text_content('#mhd-tabelle'))
-        pg.uncheck('#mhd-regel')
-        pg.wait_for_function("document.querySelectorAll('#mhd-tabelle tbody tr').length === 4")
+        pg.goto(B + '/module/crm/#mhd'); pg.wait_for_selector('#tab-cockpit .crm-ck-mhdkarte li.m')
+        zeilen_ = pg.locator('.crm-ck-mhdkarte li.m')
+        check(f'{breite}px: alte Adresse #mhd öffnet das Cockpit, Reiter MHD-Ware entfällt', pg.is_visible('#tab-cockpit') and pg.locator('#crm-tabs [data-tab="mhd"]').count() == 0)
+        check(f'{breite}px: Kachel MHD-Ware nach Kunden, Marken in den Farben der MHD-Liste', zeilen_.count() == 3 and 'Probe Markt Ost' in zeilen_.nth(0).inner_text()
+              and 'vorbei' in zeilen_.nth(0).locator('.crm-mhd-marke').get_attribute('class') and 'Musterfleischerei Nord GmbH' in zeilen_.nth(1).inner_text()
+              and 'rot' in zeilen_.nth(1).locator('.crm-mhd-marke').get_attribute('class') and '<b>fett</b>' in pg.text_content('.crm-ck-mhdkarte')
+              and '€' not in pg.text_content('.crm-ck-mhdkarte') and pg.locator('[data-ck-mhd-alle]').count() == 0, pg.text_content('.crm-ck-mhdkarte')[:300])
+        check(f'{breite}px: Kachel steht in der linken Spalte direkt unter „Heute dran“',
+              'crm-ck-mhdkarte' in pg.get_attribute('#tab-cockpit .crm-ck-spalte >> nth=0 >> section >> nth=1', 'class'))
         if breite == 1280:
-            pg.screenshot(path=os.path.join(SH, 'crm_mhd_1280.png'), full_page=True)
-            pg.check('[data-mhd-wahl="kbbb222222222"]')
-            check('Auswahl zählt, Knopf aktiv', pg.text_content('#mhd-gewaehlt') == '1 Kunde ausgewählt' and pg.is_enabled('#mhd-wv'))
-            pg.click('#mhd-wv')
-            pg.wait_for_function("document.querySelector('#crm-toast').textContent.includes('Wiedervorlage für 1 Kunden angelegt')")
-            pg.wait_for_selector('#mhd-tabelle .crm-mhd-schritt')
-            check('Wiedervorlage über die Oberfläche: Schritt in der Zeile', 'MHD-Ware anbieten' in pg.text_content('#mhd-tabelle'))
-            pg.fill('#mhd-suche', '40100')
-            pg.click('.crm-mhd-treffer [data-mhd-artikel="40100"]')
-            pg.wait_for_function("document.querySelector('#mhd-kaeufer h2') && document.querySelector('#mhd-kaeufer h2').textContent.includes('40100')")
-            pg.wait_for_selector('#mhd-tabelle tbody tr')
-            check('Suche nach anderem Artikel: seine Käufer', 'Nicht in der MHD-Liste' in pg.text_content('#mhd-kaeufer') and 'Beispiel Catering KG' in pg.text_content('#mhd-tabelle'))
-            pg.click('#mhd-tabelle button[data-oeffnen="kbbb222222222"]'); pg.wait_for_selector('#dlg-kunde[open]')
-            check('Kundenblatt aus der Käuferliste', 'Beispiel Catering KG' in pg.text_content('#kunde-titel'))
+            lage = pg.evaluate("""(() => { const sp = document.querySelectorAll('#tab-cockpit .crm-ck-spalte'), h = sp[0].children[0].getBoundingClientRect(),
+                m = sp[0].children[1].getBoundingClientRect(), r = sp[1].children[0].getBoundingClientRect();
+                return { luecke: Math.round(m.top - h.bottom), nebeneinander: r.left > h.right, hoeher: r.height > h.height }; })()""")
+            check('1280px: zwei Spalten, Kachel rückt direkt unter die vorige (Abstand 20 px, keine Lücke)', lage['luecke'] == 20 and lage['nebeneinander'], lage)
+            pg.screenshot(path=os.path.join(SH, 'crm_cockpit_mhd_1280.png'), full_page=True)
+            pg.click('[data-ck-mhd-wv="kccc333333333"]')
+            pg.wait_for_function("document.querySelector('#crm-toast').textContent.includes('Wiedervorlage für heute angelegt')")
+            pg.wait_for_function("document.querySelector('.crm-ck-mhdkarte li.m').textContent.includes('Wiedervorlage ✓')")
+            blatt = dokument('crm-kunden')['eintraege']['kccc333333333']
+            check('Wiedervorlage aus der Kachel: für heute, Artikel mit MHD vor dem bisherigen Schritt', blatt['wiedervorlage'] == tag(0)
+                  and blatt['naechsterSchritt'].startswith(f'MHD-Ware anbieten: Test Abgelaufen (700001), MHD {tag(-2)[8:10]}.{tag(-2)[5:7]}.') and soll in blatt['naechsterSchritt'], blatt)
+            check('Wiedervorlage aus der Kachel: Kunde steht unter „Heute dran“', 'Probe Markt Ost' in pg.inner_text('#tab-cockpit .crm-ck-spalte >> nth=0 >> section >> nth=0'))
+            pg.click('.crm-ck-mhdkarte button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open]')
+            check('Kundenblatt aus der Kachel', 'Musterfleischerei Nord GmbH' in pg.text_content('#kunde-titel'))
             pg.click('#dlg-kunde [data-schliessen]')
         else:
             bw = pg.evaluate('document.documentElement.scrollWidth')
-            check('390px dunkel: MHD-Ware ohne seitliches Scrollen der Seite', bw <= 390, bw)
-            pg.screenshot(path=os.path.join(SH, 'crm_mhd_390.png'), full_page=True)
+            check('390px dunkel: Cockpit mit MHD-Ware ohne seitliches Scrollen', bw <= 390, bw)
+            pg.screenshot(path=os.path.join(SH, 'crm_cockpit_mhd_390.png'), full_page=True)
         ctx.close()
     ctx = br.new_context(viewport={'width': 1280, 'height': 900}, extra_http_headers={'X-Forwarded-For': '198.51.100.3'})
     pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
     pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
     pg.fill('#au-user', 'verena'); pg.fill('#pw1', 'Leserin-Zugang-1'); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
-    pg.goto(B + '/module/crm/#mhd'); pg.wait_for_selector('#crm-app:not([hidden])')
-    check('ohne Recht MHD-Ware: Reiter ausgeblendet, Start im Cockpit', pg.is_hidden('#crm-tabs [data-tab="mhd"]') and pg.is_visible('#tab-cockpit'))
+    pg.goto(B + '/module/crm/'); pg.wait_for_selector('#tab-cockpit .crm-ck-raster')
+    check('ohne Recht MHD-Ware: keine Kachel im Cockpit', pg.locator('.crm-ck-mhdkarte').count() == 0)
     ctx.close()
     br.close()
 
@@ -1060,7 +1046,7 @@ with sync_playwright() as p:
 
     ctx, pg = seite('vn', 'Weg-Kennwort-42', '198.51.100.34')
     t = pg.inner_text('#tab-cockpit')
-    t = pg.inner_text('#tab-cockpit .crm-ck-kpis') + pg.inner_text('#tab-cockpit .crm-ck-raster >> nth=0')   # ohne Notizen der Aktivitäten (frei getippt)
+    t = pg.inner_text('#tab-cockpit .crm-ck-kpis') + ' '.join(pg.locator('#tab-cockpit .crm-ck-spalte > section:first-child').all_inner_texts())   # Heute dran und Signale, ohne Notizen der Aktivitäten (frei getippt)
     check('UI ohne € und kg: Kennzahlen, Heute dran und Signale ohne Beträge und Mengen', '€' not in t and not re.search(r'\d\s?(kg|t)\b', t) and 'kauft weniger' in t.lower(),
           [t[max(0, m_.start() - 40):m_.end() + 10] for m_ in re.finditer(r'€|\d\s?(kg|t)\b', t)][:5])
     pg.click('#tab-cockpit button[data-oeffnen="kccc333333333"]'); pg.wait_for_selector('#dlg-kunde[open] .crm-ku-kpis')
