@@ -509,32 +509,49 @@
   /* ---------- Kontoauszug aus Excel einlesen (Packmittel-Konto eines Partners, z. B. DACHSER) ----------
      Blatt „Pro Tag“: je Tag bekommen (= Zugang) und mitgegeben (= Abgang) je Packmittel. Blatt „Stand Monatsende“: „Stand laut …“
      je Monat und „Stand vorher“ des ersten Monats als Auszüge. Der Browser liest, der Server gleicht ab (Vorschau, dann Übernehmen). */
-  const MONATE = ['januar', 'februar', 'maerz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
-  const kopfNorm = (t) => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '');
-  function lmNachKopf(text) {   // „Fleischkästen (E2)“ über die Klammer, „Euro-Paletten“ über den Namen des Lademittels
-    const klammer = (String(text).match(/\(([^)]+)\)\s*$/) || [])[1], aktiv = S.d.lademittel.filter((x) => x.aktiv);   // Karton u. Ä. ist kein Leergut
-    const l = aktiv.find((x) => klammer && [x.id, x.kurz].some((k) => k && kopfNorm(k) === kopfNorm(klammer)))
-      || aktiv.find((x) => kopfNorm(text).includes(kopfNorm(x.name)));
-    if (!l) throw new Error(`Das Packmittel „${text}“ gibt es im Modul nicht. Bitte unter Einstellungen anlegen oder umbenennen.`);
-    return l.id;
+  const MONATE = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+  const monatsNr = (t) => MONATE.indexOf(normName(t).replace('maerz', 'märz')) + 1;
+  const spaltenName = (c) => String.fromCharCode(65 + c);   // die Listen haben weit weniger als 26 Spalten
+  /* Lademittel zu einer Beschriftung („Fleischkästen (E2)“, „Euro-Paletten“): nur gleicher Name, Kurzname oder Kennung (Klammerinhalt
+     oder ganze Beschriftung, auch ohne Mehrzahl-„n“/„en“) und genau ein aktives Lademittel – keine Teilübereinstimmung, die still das falsche trifft. */
+  function lmNachKopf(text) {
+    const t = String(text ?? '').trim(), klammer = (t.match(/\(([^)]+)\)\s*$/) || [])[1];
+    const kandidaten = new Set();
+    for (const n of [klammer, t].map(normName).filter(Boolean)) [n, n.replace(/en$/, ''), n.replace(/n$/, '')].filter(Boolean).forEach((x) => kandidaten.add(x));
+    const treffer = S.d.lademittel.filter((x) => x.aktiv && [x.id, x.kurz, x.name].some((k) => k && kandidaten.has(normName(k))));
+    if (!treffer.length) throw new Error(`Das Packmittel „${t}“ gibt es im Modul nicht (oder es ist abgeschaltet). Bitte unter Einstellungen anlegen oder umbenennen.`);
+    if (treffer.length > 1) throw new Error(`Das Packmittel „${t}“ ist nicht eindeutig: ${treffer.map((x) => x.name).join(', ')}. Bitte die Beschriftung in der Datei genauer fassen.`);
+    return treffer[0].id;
   }
   const monatsende = (jahr, monat, zurueck = 0) => new Date(Date.UTC(jahr, monat - zurueck, 0)).toISOString().slice(0, 10);   // Tag 0 des Folgemonats
+  /* Monatszelle → [Monat, Jahr oder 0]: Datum (Seriennummer oder Date), „August 2026“ oder nur „August“ */
+  function monatZelle(v) {
+    const iso = v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === 'number' ? window.StockCore.toDate(v, true) : '';
+    if (iso) return [+iso.slice(5, 7), +iso.slice(0, 4)];
+    const t = String(v ?? '').trim().match(/^([A-Za-zÄÖÜäöü]+)\.?(?:\s+(\d{4}))?$/), m = t ? monatsNr(t[1]) : 0;
+    return m ? [m, t[2] ? +t[2] : 0] : [0, 0];
+  }
   function leseKonto(sheets, datei, partner) {
     const blatt = (re) => sheets.find((x) => re.test(x.name));
     const tag = blatt(/pro\s*tag/i), stand = blatt(/monatsende/i);
     if (!tag) throw new Error('In der Datei fehlt das Blatt „Pro Tag“.');
-    const g = tag.grid, kopf = g.findIndex((z) => z && kopfNorm(z[0]) === 'datum');
+    const g = tag.grid, kopf = g.findIndex((z) => z && normName(z[0]) === 'datum');
     if (kopf < 0 || !g[kopf + 1]) throw new Error('Im Blatt „Pro Tag“ fehlt die Kopfzeile mit „Datum“ und den Packmitteln darunter.');
-    const spalten = [];   // [Spalte, Seite, Lademittel]
+    const spalten = [], belegt = new Map();   // [Spalte, Seite, Lademittel]; „Seite|Lademittel“ → Spalte
     let seite = '';
     for (let c = 2; c < Math.max(g[kopf].length, g[kopf + 1].length); c++) {
-      const k = kopfNorm(g[kopf][c]);
+      const k = normName(g[kopf][c]);
       if (k) {   // verbundene Überschrift: gilt für die Spalten bis zur nächsten
         seite = k.includes('bekommen') ? 'zugang' : k.includes('mitgegeben') ? 'abgang' : '';
         if (!seite) throw new Error(`Die Überschrift „${g[kopf][c]}“ ist weder „bekommen“ noch „mitgegeben“.`);
       }
       const name = g[kopf + 1][c];
-      if (name !== undefined && name !== '') spalten.push([c, seite, lmNachKopf(name)]);
+      if (name === undefined || name === '') continue;
+      if (!seite) throw new Error(`Das Packmittel „${name}“ (Spalte ${spaltenName(c)}) steht unter keiner Überschrift „bekommen“ oder „mitgegeben“.`);
+      const lid = lmNachKopf(name), schluessel = `${seite}|${lid}`;
+      if (belegt.has(schluessel)) throw new Error(`„${lm(lid).name}“ steht zweimal unter „${seite === 'zugang' ? 'bekommen' : 'mitgegeben'}“ (Spalten ${spaltenName(belegt.get(schluessel))} und ${spaltenName(c)}).`);
+      belegt.set(schluessel, c);
+      spalten.push([c, seite, lid]);
     }
     if (!spalten.some((x) => x[1] === 'zugang') || !spalten.some((x) => x[1] === 'abgang')) throw new Error('Im Blatt „Pro Tag“ fehlen die Spalten „bekommen“ und „mitgegeben“.');
     const bewegungen = [], zeilen = [], alleTage = [];
@@ -551,44 +568,72 @@
       if (Object.keys(b.zugang).length || Object.keys(b.abgang).length) { bewegungen.push(b); zeilen.push(r + 1); }
     }
     if (!alleTage.length) throw new Error('Im Blatt „Pro Tag“ stehen keine Tage mit Datum.');
-    const staende = new Map(), setze = (stichtag, lid, n) => { if (!staende.has(stichtag)) staende.set(stichtag, {}); staende.get(stichtag)[lid] = n; };
+    const staende = new Map(), setze = (stichtag, lid, n) => {
+      if (!staende.has(stichtag)) staende.set(stichtag, {});
+      if (lid in staende.get(stichtag)) throw new Error(`Im Blatt „Stand Monatsende“ steht der Stand von „${lm(lid).name}“ zum ${datum(stichtag)} zweimal.`);
+      staende.get(stichtag)[lid] = n;
+    };
     if (stand) {
-      const h = stand.grid.findIndex((z) => z && kopfNorm(z[0]) === 'packmittel' && kopfNorm(z[1]) === 'monat');
-      const iV = h < 0 ? -1 : stand.grid[h].findIndex((x) => kopfNorm(x) === 'standvorher'), iL = h < 0 ? -1 : stand.grid[h].findIndex((x) => kopfNorm(x).startsWith('standlaut'));
+      const h = stand.grid.findIndex((z) => z && normName(z[0]) === 'packmittel' && normName(z[1]) === 'monat');
+      const iV = h < 0 ? -1 : stand.grid[h].findIndex((x) => normName(x) === 'standvorher'), iL = h < 0 ? -1 : stand.grid[h].findIndex((x) => normName(x).startsWith('standlaut'));
       if (h < 0 || iV < 0 || iL < 0) throw new Error('Im Blatt „Stand Monatsende“ fehlen die Überschriften „Packmittel“, „Monat“, „Stand vorher“ und „Stand laut …“.');
       const zahlOderNull = (v) => (v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
-      // shortcut: Jahr = Jahr der Tage im selben Monat, sonst des ersten Tages – reicht innerhalb eines Jahreswechsels, nicht bei Lücken von über einem Jahr
-      const jahr = (m) => +(alleTage.find((x) => +x.slice(5, 7) === m) || alleTage[0]).slice(0, 4);
-      const ersterMonat = new Set();
+      // Monate der Tageszeilen (und der Monat davor für „Stand vorher“): ein Monat ohne Jahr muss in genau einem Jahr davon liegen
+      const sortiert = [...alleTage].sort(), ersterTag = sortiert[0], letzterTag = sortiert[sortiert.length - 1];
+      const monate = new Set(), ab = +ersterTag.slice(0, 4) * 12 + +ersterTag.slice(5, 7) - 2, bis = +letzterTag.slice(0, 4) * 12 + +letzterTag.slice(5, 7) - 1;
+      for (let i = ab; i <= bis; i++) monate.add(`${Math.floor(i / 12)}-${i % 12 + 1}`);
+      const jahr = (m, j, zelle) => {
+        if (j) return j;
+        const moegliche = [...monate].map((x) => x.split('-').map(Number)).filter(([, mm]) => mm === m).map(([jj]) => jj);
+        if (moegliche.length !== 1) throw new Error(`Im Blatt „Stand Monatsende“ ist nicht klar, zu welchem Jahr der Monat „${String(zelle).trim()}“ gehört. Bitte den Monat mit Jahr eintragen, z. B. „August ${ersterTag.slice(0, 4)}“.`);
+        return moegliche[0];
+      };
+      const ersterMonat = new Set(), lids = new Set();
       for (const z of stand.grid.slice(h + 1)) {
-        const m = z ? MONATE.indexOf(kopfNorm(z[1])) + 1 : 0;
+        const [m, j] = z ? monatZelle(z[1]) : [0, 0];
         if (!m) continue;   // Leer- und Hinweiszeilen
-        const lid = lmNachKopf(z[0]);
-        if (!ersterMonat.has(lid)) { ersterMonat.add(lid); const v = zahlOderNull(z[iV]); if (v !== null) setze(monatsende(jahr(m), m, 1), lid, v); }
+        const lid = lmNachKopf(z[0]), y = jahr(m, j, z[1]);
+        lids.add(lid);
+        if (!ersterMonat.has(lid)) { ersterMonat.add(lid); const v = zahlOderNull(z[iV]); if (v !== null) setze(monatsende(y, m, 1), lid, v); }
         const l = zahlOderNull(z[iL]);
-        if (l !== null) setze(monatsende(jahr(m), m), lid, l);
+        if (l !== null) setze(monatsende(y, m), lid, l);
+      }
+      for (const [stichtag, s] of staende) for (const lid of lids) {
+        if (!(lid in s)) throw new Error(`Zum ${datum(stichtag)} fehlt der Stand von „${lm(lid).name}“ im Blatt „Stand Monatsende“ (leer oder eine Formel ohne gespeicherten Wert – Datei in Excel öffnen, speichern und erneut wählen).`);
       }
     }
     const abstimmungen = [...staende].sort((a, b) => a[0].localeCompare(b[0])).map(([stichtag, saldo]) => ({ stichtag, saldo }));
     return { zeilen, body: { partner, datei, bewegungen, abstimmungen } };
   }
-  function zeigeKontoauszug(st, d) {
-    const z = d.zahlen, k = d.konto, ids = sortiertLm(new Set([...Object.keys(obj(k.vorher)), ...Object.keys(obj(k.nachher)), ...Object.keys(obj(k.dachser))]));
-    const kacheln = [['neu', z.neu, 'Neue Tage (werden gebucht)'], ['gleich', z.gleich, 'Schon gebucht'], ['abweichend', z.abweichend, 'Andere Menge (nicht gebucht)'],
-      ['abstimmungenNeu', z.abstimmungenNeu, 'Neue Monatsstände'], ['abstimmungenDa', z.abstimmungenDa, 'Monatsstände schon da']];
-    const stimmt = k.dachser && gleicheMengen(k.nachher, k.dachser);
+  const KA_QUELLEN = { hand: 'von Hand', winab: 'WinAB', import: 'Datenpaket', konto: 'Kontoauszug' };
+  const KA_AUSZUG = { neu: ['gruen', 'wird angelegt'], da: ['', 'schon da'], abweichend: ['rot', 'weicht ab – nicht geändert'], zukunft: ['', 'liegt in der Zukunft – nicht angelegt'] };
+  function zeigeKontoauszug(d) {   // nur die Vorschau zeichnen; den Zustand (Übernehmen) setzt der Aufrufer
+    const z = d.zahlen, k = d.konto, ids = sortiertLm(new Set([...Object.keys(obj(k.vorher)), ...Object.keys(obj(k.nachher)), ...Object.keys(obj(k.auszug))]));
+    const kacheln = [['neu', z.neu, 'Neue Tage (werden gebucht)'], ['abstimmungenNeu', z.abstimmungenNeu, 'Neue Monatsstände'], ['gleich', z.gleich, 'Schon gebucht'],
+      ['abweichend', z.abweichend, 'Andere Menge (nicht gebucht)'], ['storniert', z.storniert, 'Storniert (nicht erneut gebucht)'], ['vorBeginn', z.vorBeginn, 'Vor dem Beginn (nicht gebucht)'],
+      ['abstimmungenDa', z.abstimmungenDa, 'Monatsstände schon da'], ['abstimmungenAbweichend', z.abstimmungenAbweichend, 'Monatsstand weicht ab'], ['abstimmungenZukunft', z.abstimmungenZukunft, 'Monatsstand in der Zukunft']]
+      .filter(([n, w]) => w || n === 'neu' || n === 'abstimmungenNeu');
+    const stimmt = k.auszug && gleicheMengen(k.nachher, k.auszug);
     const beide = (m) => `${mengen(m.zugang, { vorzeichen: false, leer: '0' })} bekommen · ${mengen(m.abgang, { vorzeichen: false, leer: '0' })} mitgegeben`;
+    const tage = (l) => l.slice(0, 20).map(datum).join(', ') + (l.length > 20 ? ` und ${zahl(l.length - 20)} weitere` : '');
     $('#ka-vorschau').innerHTML = `<div class="lg-vorschau">${kacheln.map(([n, w, t]) => `<div data-z="${n}"><b>${zahl(w)}</b><span>${t}</span></div>`).join('')}</div>
+      ${z.vorBeginn ? `<p class="lg-hilfe" id="ka-beginn">${zahl(z.vorBeginn)} ${z.vorBeginn === 1 ? 'Tag' : 'Tage'} bis ${esc(datum(d.beginn))} nicht gebucht – das Konto ist bis dahin schon geführt (Anfangsbestand, Datenpaket oder bestätigter Auszug).</p>` : ''}
+      ${d.storniert.length ? `<p class="lg-hilfe" id="ka-storniert">Bewusst storniert und deshalb nicht erneut gebucht: ${esc(tage(d.storniert))}.</p>` : ''}
       ${d.abweichend.length ? `<p class="lg-meldung">An diesen Tagen steht schon etwas anderes im Konto – nicht geändert, bitte prüfen:</p>
         <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-abweichend"><thead><tr><th>Tag</th><th>im Konto</th><th>laut Datei</th></tr></thead><tbody>${d.abweichend.map((x) => `<tr>
           <td data-label="Tag">${esc(datum(x.datum))}</td><td data-label="im Konto">${beide(x.bisher)}</td><td data-label="laut Datei">${beide(x.datei)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${d.andere.length ? `<p class="lg-meldung">Diese Buchungen liegen zwischen den Tagen der Datei, aber an Tagen, die nicht in der Datei stehen – möglicherweise doppelt auf verschobenem Datum. Nichts geändert, bitte prüfen:</p>
+        <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-andere"><thead><tr><th>Tag</th><th>Art</th><th>bekommen</th><th>mitgegeben</th></tr></thead><tbody>${d.andere.map((x) => `<tr>
+          <td data-label="Tag">${esc(datum(x.datum))}</td><td data-label="Art">${esc(S.d.typen[x.typ] || x.typ)}<span class="lg-sub">${esc(KA_QUELLEN[x.quelle] || x.quelle)}</span></td>
+          <td data-label="bekommen">${mengen(x.zugang, { vorzeichen: false, leer: '0' })}</td><td data-label="mitgegeben">${mengen(x.abgang, { vorzeichen: false, leer: '0' })}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${d.auszuege.length ? `<h3 class="lg-w-titel">Monatsstände</h3><div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-auszuege"><thead><tr><th>Stichtag</th><th>laut Datei</th><th>im Modul</th><th>Ergebnis</th></tr></thead><tbody>${d.auszuege.map((x) => `<tr>
+          <td data-label="Stichtag">${esc(datum(x.stichtag))}</td><td data-label="laut Datei">${mengen(x.datei, { leer: '0' })}</td><td data-label="im Modul">${x.modul ? mengen(x.modul, { leer: '0' }) : '—'}</td>
+          <td data-label="Ergebnis"><span class="lg-chip ${KA_AUSZUG[x.art][0]}">${KA_AUSZUG[x.art][1]}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
       ${ids.length ? `<h3 class="lg-w-titel">Konto${k.stichtag ? ' zum ' + esc(datum(k.stichtag)) : ''}</h3>
-        ${k.dachser ? `<p><span class="lg-chip ${stimmt ? 'gruen' : 'rot'}">${stimmt ? 'danach gleich dem Stand laut Datei' : 'danach weicht vom Stand laut Datei ab'}</span></p>` : ''}
-        <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-konto"><thead><tr><th>Packmittel</th><th>Konto vorher</th><th>Konto danach</th>${k.dachser ? '<th>laut Datei</th>' : ''}</tr></thead><tbody>${ids.map((id) => `<tr>
+        ${k.auszug ? `<p><span class="lg-chip ${stimmt ? 'gruen' : 'rot'}">${stimmt ? 'danach gleich dem Stand laut Datei' : 'danach weicht vom Stand laut Datei ab'}</span></p>` : ''}
+        <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-konto"><thead><tr><th>Packmittel</th><th>Konto vorher</th><th>Konto danach</th>${k.auszug ? '<th>laut Datei</th>' : ''}</tr></thead><tbody>${ids.map((id) => `<tr>
           <td data-label="Packmittel">${esc(lm(id).name)}</td><td data-label="Konto vorher">${vzHtml(obj(k.vorher)[id] || 0)}</td><td data-label="Konto danach">${vzHtml(obj(k.nachher)[id] || 0)}</td>
-          ${k.dachser ? `<td data-label="laut Datei">${vzHtml(obj(k.dachser)[id] || 0)}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}`;
-    if (!z.neu && !z.abstimmungenNeu) { const m = $('#ka-meldung'); m.className = 'lg-meldung ok'; m.textContent = 'Alles schon erfasst – es gibt nichts Neues.'; return; }
-    S.kontoauszug = st; $('#ka-uebernehmen').disabled = false;
+          ${k.auszug ? `<td data-label="laut Datei">${vzHtml(obj(k.auszug)[id] || 0)}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}`;
   }
   $('#ka-datei').addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = '';
@@ -597,7 +642,7 @@
     S.kontoauszug = null; $('#ka-uebernehmen').disabled = true; $('#ka-vorschau').innerHTML = '';
     $('#ka-kopf').textContent = `${partnerName(partner)} · ${f.name}`;
     oeffne($('#dlg-kontoauszug'));
-    m.className = 'lg-meldung';
+    m.className = 'lg-meldung'; m.textContent = '';
     let st;
     try {
       if (f.size > 20 * 1024 * 1024) throw new Error('Die Datei ist zu groß (höchstens 20 MB).');
@@ -613,7 +658,9 @@
       $('#ka-vorschau').innerHTML = `<p class="lg-meldung">${zahl(r.data.fehler.length)} Fehler in der Datei – nichts übernommen:</p><ul class="lg-fehlerliste">${r.data.fehler.map((x) => `<li>${esc(wo(x))}: ${esc(x.text)}</li>`).join('')}</ul>`;
       return;
     }
-    zeigeKontoauszug(st, r.data);
+    zeigeKontoauszug(r.data);
+    if (!r.data.zahlen.neu && !r.data.zahlen.abstimmungenNeu) { m.className = 'lg-meldung ok'; m.textContent = 'Alles schon erfasst – es gibt nichts Neues.'; return; }
+    S.kontoauszug = st; $('#ka-uebernehmen').disabled = false;
   });
   $('#ka-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
