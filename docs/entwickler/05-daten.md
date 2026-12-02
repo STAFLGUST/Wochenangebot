@@ -600,7 +600,9 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren);
   die Oberfläche nennt die Felder „Telefon (Büro, Durchwahl)“ und „Mobil“ (= `telefon2`, seit 02.12.2026). Der erste Eintrag in
   `kontakte` ist der Hauptansprechpartner (Reihenfolge, kein eigenes Feld). Ob eine Nummer „Mobil“ heißt, entscheidet die Vorwahl
-  (015x–017x); angezeigt wird sie einheitlich (`telAnzeige` in `crm.js`), gespeichert bleibt die Eingabe.
+  (015x–017x); angezeigt wird sie einheitlich (`telAnzeige` in `crm.js`), gespeichert bleibt die Eingabe. Steht mehr als eine
+  Nummer in einem Feld (zweites „/“) oder beginnt sie nicht mit einer deutschen Vorwahl (+49, 0049, Text), zeigt die Oberfläche
+  die Eingabe unverändert.
   Segment, Wann und Wann 2 pflegt auch der Kunden-Dialog der Verwaltung: Aktion `kunden` liefert mit „CRM ansehen“ `crm`
   (`crm_vertrieb_auswahl`: Auswahllisten und gesetzte Werte), `kunde_save` nimmt `crm` an (`crm_vertrieb_pruefen` vor dem
   Speichern der Stammdaten, Recht „CRM bearbeiten“; danach `crm_vertrieb_setzen`).

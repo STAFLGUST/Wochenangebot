@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 183 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 184 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -159,10 +159,9 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Datum, Zahlen, Namen**
 
-- `namen(k)` – Alle Ansprechpartner (Stammdaten + Kundenblatt) und Telefonnummern eines Kunden (Suche, Cockpit)
-- `telefone(k)`
-- `telAnzeige(n)` – Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, Leerzeichen, Rufnummer ohne Gliederung („0172 - 630 15 60“ → „0172 6301560“).
-- `kontaktListe(k)` – Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner), danach Namen aus den Stammdaten bzw. der Adresse des …
+- `telAnzeige(n)` – Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, Leerzeichen, Rufnummer ohne Gliederung („0172 - 630 15 60“ → „0172 6301560“, …
+- `kontaktListe(k)` – Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner, haupt), danach Namen aus den Stammdaten bzw. der …
+- `anrufNummern(k)` – Alle Nummern eines Kunden mit Inhaber: Zentrale, dann je Ansprechpartner (Hauptansprechpartner zuerst); gleiche Ziffern einmal, die erste gewinnt (Menü …
 - `kontaktZelle(k)` – Spalte „Kontakt“ (Kundenliste, Wiedervorlagen): Zentrale, Hauptansprechpartner mit seinen eigenen Nummern, weitere als Hinweis – jede Nummer steht bei ihrem …
 - `kw(d)` – Anruf-Rhythmus: in wie vielen Tagen ist der nächste Termin?
 - `naechsterAnruf(r)`
@@ -250,12 +249,14 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `kuTabZeigen(tab)`
 - `oeffne(key, tab)`
 - `kopfAktionen(k)`
-- `kontakteNeu(k)` – Nach dem Speichern von Ansprechpartnern: Karten, Menü „Anrufen“ und die Liste dahinter neu zeigen
+- `kontakteNeuZeichnen(k)` – Nach dem Speichern von Ansprechpartnern: Karten, Menü „Anrufen“ und die Liste dahinter neu zeigen
 
 **Fenster „Ansprechpartner“ (anlegen, ändern, entfernen, Hauptansprechpartner)**
 
 - `kontaktDialog(i, vorlage)`
 - `ktMeldung(text)`
+- `kontakteSpeichern(liste, vorher)` – Liste mit „vorher“ speichern, höchstens ein Aufruf zur Zeit
+- `kontakteGespeichert(k, text)` – Nach dem Speichern: Karten neu, Fokus auf „+ Ansprechpartner“ – der Knopf, der das Fenster geöffnet hat, ist mit den Karten weg
 - `speichereKontakt(entfernen)`
 - `hauptKontakt(i)`
 - `ladeVerlauf(key)`

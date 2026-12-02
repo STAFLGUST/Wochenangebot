@@ -124,8 +124,7 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 @media (pointer: coarse) {
   .crm-karte-kopf .btn, .crm-mehrfach .optionen .btn { height: 36px; }
   .crm-link { min-height: 32px; }   /* „ergänzen“, „Kontakt ergänzen“ */
-  body.crm a[href^="tel:"]:not(.btn):not(.crm-rund), body.crm a[href^="mailto:"]:not(.btn):not(.crm-rund) { display: inline-flex; align-items: center; min-height: 32px; }   /* Telefonnummern am Handy sicher antippen */
-  body.crm .crm-kkarte a.weg[href] { display: grid; } body.crm .crm-anrufen .menue a[href] { display: flex; }   /* eigene Anordnung behalten (gleiche Spezifität, später) */
+  :where(body.crm a[href^="tel:"]:not(.btn):not(.crm-rund), body.crm a[href^="mailto:"]:not(.btn):not(.crm-rund)) { display: inline-flex; align-items: center; min-height: 32px; }   /* Telefonnummern am Handy sicher antippen; :where – eigene Anordnung (Karten, Menü „Anrufen“) geht vor */
 }   /* Fingerbedienung: Tippflächen ≥ 36 px */
 .crm-zeilen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .crm-zeilen li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--crm-linie); min-width: 0; }
@@ -211,7 +210,6 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-kontaktzelle .person b { font-weight: 600; }
 .crm-kontaktzelle > .gedaempft { margin-top: 3px; }
 .crm-tabelle .btn { height: 30px; font-size: 13px; }
-.crm-tabelle .zeilen div { white-space: nowrap; }
 .crm-tabelle a { color: inherit; text-decoration: none; white-space: nowrap; }
 .crm-tabelle a:hover { text-decoration: underline; }
 .crm-firma { border: 0; background: none; padding: 0; font: inherit; font-weight: 650; color: var(--crm-text); text-align: left; cursor: pointer; max-width: 320px; }
@@ -291,7 +289,7 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-stamm dt { font-size: 12px; color: var(--crm-muted); font-weight: 600; margin: 0 0 2px; }
 .crm-stamm dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .crm-stamm a { color: inherit; }
-.crm-abschnitt-kopf .btn { margin-left: auto; height: 36px; display: inline-flex; align-items: center; }
+.crm-abschnitt-kopf .btn { margin-left: auto; }
 /* Ansprechpartner als Karten (bearbeitet im Fenster #dlg-kontakt); der erste ist der Hauptansprechpartner */
 .crm-kkarten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
 .crm-kkarte { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--crm-linie); border-radius: 16px; background: var(--crm-deckend); }
@@ -527,8 +525,8 @@ a.crm-ck-tel { color: var(--crm-text); }
 .crm-ku-schritt { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }   /* lange Wörter brechen um statt über den Fensterrand */
 .crm-ku-teil > div:not(.crm-knoepfe):not(.crm-ku-verschieben):not(.crm-ku-auff):not(.crm-ku-teilkopf):not(.crm-tabelle-rahmen) { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--crm-linie); font-size: 14px; }
 .crm-ku-teil > div a { color: inherit; white-space: nowrap; }
-.crm-ku-teil > div > span { text-align: right; }
-.crm-ku-teil > div small { color: var(--crm-muted); font-size: 12px; }
+.crm-ku-ap > div > span { text-align: right; }
+.crm-ku-ap > div small { color: var(--crm-muted); font-size: 12px; }
 .crm-ku-verschieben { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .crm-ku-verschieben[hidden] { display: none; }
 .crm-ku-verschieben input { width: auto; }

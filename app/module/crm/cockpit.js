@@ -424,7 +424,7 @@
     const c = K.c, leute = c.kontakte(k);
     const tel = k.telefon ? `<div><b>Zentrale</b>${c.telLink(k.telefon)}</div>` : '';
     const wege = (p) => { const n = c.nummern(p); return n.length ? n.map((x) => (x.art === 'Mobil' ? '<small>Mobil</small> ' : '') + c.telLink(x.nr)).join(' · ') : p.email ? `<a href="mailto:${c.esc(p.email)}">${c.esc(p.email)}</a>` : ''; };
-    return `<section class="crm-ku-teil"><h3>Ansprechpartner</h3>${tel}${leute.slice(0, 5).map((p) => `<div><b>${c.esc(p.name || '—')}${p.funktion ? ' · ' + c.esc(p.funktion) : ''}</b><span>${wege(p)}</span></div>`).join('')}
+    return `<section class="crm-ku-teil crm-ku-ap"><h3>Ansprechpartner</h3>${tel}${leute.slice(0, 5).map((p) => `<div><b>${c.esc(p.name || '—')}${p.funktion ? ' · ' + c.esc(p.funktion) : ''}</b><span>${wege(p)}</span></div>`).join('')}
       ${!tel && !leute.length ? '<p class="crm-leer">Keine Ansprechpartner hinterlegt.</p>' : ''}${k.crm.praeferenz ? `<small class="crm-klein">${c.esc(k.crm.praeferenz)}</small>` : ''}</section>`;
   }
 

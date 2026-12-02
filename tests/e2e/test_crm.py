@@ -85,7 +85,7 @@ KUNDEN = {'rev': 3, 'updatedAt': '2026-10-01T08:00:00Z', 'customers': [
     kunde('kaaa111111111', '900001', 'Musterfleischerei Nord GmbH', '20095', 'Hamburg', ap='Frau Beispiel, Herr Test', strasse='Musterstr. 10', tel='040 1234567', email='einkauf@musterfleischerei.example',
           angebote=['std'], login={'username': 'muster-nord', 'hash': 'platzhalter-kein-echter-hash', 'active': True}),
     kunde('kbbb222222222', '900002', 'Beispiel Catering KG', '24103', 'Kiel', vt='12', vt2='11', tel='0431 99887766'),
-    kunde('kccc333333333', '900003', 'Probe Markt Ost', '1067', 'Dresden', ap='Herr Probe'),                    # PLZ ohne führende 0
+    kunde('kccc333333333', '900003', 'Probe Markt Ost', '1067', 'Dresden', ap='Herr Probe', tel='0351 8104-12 / 0171 9876543'),   # PLZ ohne führende 0; zwei Nummern in einem Feld
     kunde('kddd444444444', '900004', 'Alpen Feinkost', '6020', 'Innsbruck', land='Österreich'),                  # Ausland: kein Kartenpunkt
     kunde('keee555555555', '900005', 'Ruhender Handel', '28195', 'Bremen', aktiv=False),
     kunde('kfff666666666', '900006', 'Test-Gastro Süd', '80331', 'München', vt='', strasse='Testgasse 9'),   # Nummer unbekannt: Straße
@@ -424,19 +424,38 @@ with sync_playwright() as p:
           z_['zentrale'] == '' and z_['person'] == 'Marc Lischick' and z_['nr'] == ['Mobil0172 6301560'] and z_['weitere'] == '+2 weitere: Herr Quadt, Ida Inhaberin'
           and z_['tel'] == ['tel:01726301560'], z_)
     check('Beschriftung „Wiedervorlage 2“ unter „Wann“ in der Liste', pg.text_content('#k-tabelle tbody tr td.wann label.crm-zweit').startswith('Wiedervorlage 2'))
-    with pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url):
+    gespeichert = lambda: pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url)   # noqa: E731 – auf die Antwort warten, nicht auf die Meldung (kann vom vorigen Speichern noch stehen)
+    with gespeichert():
         pg.select_option('#k-tabelle select[data-feld="rhythmus2"][data-key="kddd444444444"]', 'Freitag - wöchentlich')
     check('„Wiedervorlage 2“ (zweiter Rhythmus) direkt in der Liste gespeichert', dokument('crm-kunden')['eintraege']['kddd444444444'].get('rhythmus2') == 'Freitag - wöchentlich')
+    with gespeichert():   # zurück: kein Ergebnis, das vom Wochentag abhängt
+        pg.select_option('#k-tabelle select[data-feld="rhythmus2"][data-key="kddd444444444"]', '')
     suche_eine('musterfleischerei', 'kaaa111111111')
     z_ = zelle()
     check('Kontakt mit Namen aus den Stammdaten (ohne Nummer): Zentrale, erster Name, „+1 weiterer“', z_['zentrale'] == 'Zentrale040 1234567'
           and z_['person'] == 'Frau Beispiel' and z_['nr'] == [] and z_['weitere'] == '+1 weiterer: Herr Test', z_)
+    suche_eine('probe markt', 'kccc333333333')
+    z_ = zelle()
+    check('Zwei Nummern in einem Feld bleiben lesbar wie eingegeben (nicht zu einer Nummer verschmolzen), Durchwahl „8104-12“ bleibt',
+          z_['zentrale'] == 'Zentrale0351 8104-12 / 0171 9876543', z_)
     suche_eine('test-gastro', 'kfff666666666')
     check('Kontakt leer: „Kein Ansprechpartner · ergänzen“', pg.text_content('#k-tabelle tbody tr td.kontakt').strip() == 'Kein Ansprechpartner · ergänzen', pg.text_content('#k-tabelle tbody tr td.kontakt'))
     pg.click('#k-tabelle [data-kontakt-ergaenzen="kfff666666666"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
     check('„ergänzen“ öffnet das Kundenblatt und das Fenster „Neuer Ansprechpartner“ (als Hauptansprechpartner vorgewählt)', pg.is_visible('#kunde-inhalt [data-ku-panel="kundenblatt"]')
           and pg.text_content('#kontakt-titel') == 'Neuer Ansprechpartner' and pg.text_content('#kontakt-kunde') == 'Test-Gastro Süd' and pg.is_checked('#kt-haupt'))
-    pg.click('#dlg-kontakt button.btn[data-schliessen]'); pg.click('#dlg-kunde [data-schliessen]')
+    # Vorschlag „Hauptansprechpartner“ (Liste war leer) gilt nach einem Konflikt neu: wer inzwischen eingetragen wurde, bleibt vorn
+    st_x, _ = X.call('crm_kunde_save', {'key': 'kfff666666666', 'felder': {'kontakte': [{'name': 'Gerd Gast'}]}, 'vorher': {'kontakte': []}})
+    pg.fill('#kt-name', 'Hanna Haupt')
+    with gespeichert():
+        pg.click('#kt-speichern')
+    pg.wait_for_function("document.querySelector('#kontakt-meldung').textContent.includes('inzwischen')")
+    check('Konflikt bei leerer Liste: Vorschlag „Hauptansprechpartner“ zurückgenommen, Eingabe bleibt', st_x == 200 and not pg.is_checked('#kt-haupt') and pg.input_value('#kt-name') == 'Hanna Haupt')
+    with gespeichert():
+        pg.click('#kt-speichern')
+    pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
+    gast_ = [k['name'] for k in dokument('crm-kunden')['eintraege']['kfff666666666']['kontakte']]
+    check('… erneut „Speichern“: neuer Ansprechpartner hinter dem inzwischen eingetragenen', gast_ == ['Gerd Gast', 'Hanna Haupt'], gast_)
+    pg.click('#dlg-kunde [data-schliessen]')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open && !document.querySelector('#dlg-kunde').open")
     pg.fill('#k-suche', 'fleischereien nord'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 5")
     check('Suche nach Kundengruppe (Name): alle aktiven Kunden der Gruppe, keine Interessenten', 'Neukunde Grillhaus' not in pg.inner_text('#k-tabelle')
@@ -459,7 +478,6 @@ with sync_playwright() as p:
           and pg.text_content(f'#k-tabelle label.crm-zweit:has(select[data-v2-key="{INT["key"]}"])').startswith('Vertreter 2'))
     pg.select_option(f'#k-tabelle select[data-v2-key="{INT["key"]}"]', '12'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Vertreter 2 gespeichert.'")
     check('Vertreter 2 des Interessenten direkt in der Liste gespeichert', next(i for i in dokument('crm-interessenten')['liste'] if i['id'] == INT['key'])['vertreter2'] == '12')
-    gespeichert = lambda: pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url)   # noqa: E731 – auf die Antwort warten, nicht auf die Meldung (kann vom vorigen Speichern noch stehen)
     with gespeichert():
         pg.select_option('#k-tabelle select[data-feld="status"][data-key="kfff666666666"]', 'Inaktiv')
     pg.wait_for_function("document.querySelector('#k-tabelle tr:has(button[data-oeffnen=\"kfff666666666\"])').classList.contains('aus')")
@@ -569,6 +587,10 @@ with sync_playwright() as p:
         pg.click('#kt-entfernen')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
     check('Ansprechpartner entfernt', namen() == ['Fritz Fahrer', 'Dora Disponentin'], namen())
+    check('nach dem Speichern: Fokus auf „+ Ansprechpartner“ (die Karten sind neu gezeichnet)', pg.evaluate("document.activeElement.matches('[data-kontakt-neu]')"))
+    pg.click('[data-kontakt-neu]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open"); pg.keyboard.press('Escape')
+    pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
+    check('Escape schließt nur das Fenster „Ansprechpartner“, das Kunden-Pop-up bleibt offen', pg.evaluate("document.querySelector('#dlg-kunde').open"))
     # Gesprächsnotiz von anderer Sitzung geändert: eigener Text bleibt im Feld, die fremde Fassung steht im Hinweis; Übernehmen ist eine bewusste Entscheidung
     _n = dokument('crm-kunden')['eintraege']['kaaa111111111'].get('notiz', '')
     st_x, _ = X.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'notiz': 'Bedarf: Kalbsrücken'}, 'vorher': {'notiz': _n}})

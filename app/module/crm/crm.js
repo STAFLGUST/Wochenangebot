@@ -64,27 +64,23 @@
   const db = (k) => (k.crm.potenzialKg || 0) * (k.crm.dbKg || 0);
   const initialen = (name) => { const t = String(name || '').trim().split(/[\s.\-_]+/).filter(Boolean); return (t.length > 1 ? t[0][0] + t[1][0] : (t[0] || '?').slice(0, 2)).toLocaleUpperCase('de-DE'); };
   const darf = () => !!(S.d && S.d.rechte.bearbeiten);
-  /* Alle Ansprechpartner (Stammdaten + Kundenblatt) und Telefonnummern eines Kunden (Suche, Cockpit) */
-  function namen(k) {
-    const n = [...String(k.ansprechpartner || '').split(/[,;\n]+/), ...k.crm.kontakte.map((p) => p.name + (p.funktion ? ` (${p.funktion})` : ''))].map((x) => x.trim()).filter(Boolean);
-    return [...new Set(n)];
-  }
-  function telefone(k) { return [...new Set([k.telefon, ...k.crm.kontakte.flatMap((p) => [p.telefon, p.telefon2])].map((x) => String(x || '').trim()).filter(Boolean))]; }
   /* Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, Leerzeichen, Rufnummer ohne Gliederung
-     („0172 - 630 15 60“ → „0172 6301560“). Ein Bindestrich ohne Leerzeichen in der Rufnummer bleibt (Durchwahl „8104-12“);
-     ohne erkennbare Vorwahl (international, Text) werden nur „ - “ und „ / “ zu Leerzeichen. */
+     („0172 - 630 15 60“ → „0172 6301560“, „040 / 765 43 - 21“ → „040 7654321“). Ein Bindestrich ohne Leerzeichen in der
+     Rufnummer bleibt (Durchwahl „8104-12“). Ohne Vorwahl mit einer 0 (international, 0049, Text) oder mit einem zweiten „/“
+     (zwei Nummern in einem Feld) bleibt die Eingabe stehen, nur „ - “ wird zum Leerzeichen. */
   function telAnzeige(n) {
     const s = String(n || '').trim().replace(/\s+/g, ' ');
-    const m = /^(0\d+)\s*[\s/-]\s*(\d[\d\s/-]*)$/.exec(s);
-    return m ? m[1] + ' ' + m[2].replace(/\s*\/\s*|\s+-\s+|\s+/g, '') : s.replace(/\s*\/\s+|\s+\/\s*|\s+-\s+/g, ' ');
+    const m = /^(0[1-9]\d*)\s*[\s/-]\s*(\d[\d\s-]*)$/.exec(s);
+    return m ? m[1] + ' ' + m[2].replace(/\s+-\s+|\s+/g, '') : s.replace(/\s+-\s+/g, ' ');
   }
+  const telZiffern = (n) => String(n || '').replace(/[^\d+]/g, '');   // für tel:-Links und zum Vergleichen
   /* Mobilnummer an der Vorwahl erkennen (015x, 016x, 017x, auch +49 / 0049) – entscheidet nur die Beschriftung */
-  const istMobil = (n) => /^(?:(?:\+|00)490?|0)1[5-7]/.test(String(n || '').replace(/[^\d+]/g, ''));
-  const telLink = (n) => `<a href="tel:${esc(String(n).replace(/[^\d+]/g, ''))}">${esc(telAnzeige(n))}</a>`;
-  /* Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner), danach Namen aus
-     den Stammdaten bzw. der Adresse des Interessenten (stamm), die im Kundenblatt nicht schon stehen – nur Name */
+  const istMobil = (n) => /^(?:(?:\+|00)490?|0)1[5-7]/.test(telZiffern(n));
+  const telLink = (n) => `<a href="tel:${esc(telZiffern(n))}">${esc(telAnzeige(n))}</a>`;
+  /* Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner, haupt), danach
+     Namen aus den Stammdaten bzw. der Adresse des Interessenten (stamm), die im Kundenblatt nicht schon stehen – nur Name */
   function kontaktListe(k) {
-    const crm = k.crm.kontakte.map((p, i) => ({ ...p, i }));
+    const crm = k.crm.kontakte.map((p, i) => ({ ...p, i, haupt: i === 0 }));
     const da = new Set(crm.map((p) => String(p.name || '').trim().toLocaleLowerCase('de')));
     const stamm = new Map();
     for (const n of String(k.ansprechpartner || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)) {
@@ -95,6 +91,16 @@
   }
   /* Nummern eines Ansprechpartners mit Art („Mobil“ an der Vorwahl, sonst „Telefon“), doppelte einmal */
   const nummern = (p) => [...new Set([p.telefon, p.telefon2].map((x) => String(x || '').trim()).filter(Boolean))].map((nr) => ({ nr, art: istMobil(nr) ? 'Mobil' : 'Telefon' }));
+  /* Alle Nummern eines Kunden mit Inhaber: Zentrale, dann je Ansprechpartner (Hauptansprechpartner zuerst); gleiche Ziffern
+     einmal, die erste gewinnt (Menü „Anrufen“, Suche, Cockpit) */
+  function anrufNummern(k) {
+    const l = [...(k.telefon ? [{ nr: k.telefon, wer: 'Zentrale', art: '' }] : []),
+      ...kontaktListe(k).flatMap((p) => nummern(p).map((x) => ({ nr: x.nr, wer: p.name || 'Ansprechpartner', art: x.art + (p.haupt ? ' · Hauptansprechpartner' : '') })))];
+    return l.filter((x, j) => l.findIndex((y) => telZiffern(y.nr) === telZiffern(x.nr)) === j);
+  }
+  const telefone = (k) => anrufNummern(k).map((x) => x.nr);
+  /* Namen aller Ansprechpartner mit Funktion (Suche der Wiedervorlagen) */
+  const namen = (k) => kontaktListe(k).map((p) => (p.name || '') + (p.funktion ? ` (${p.funktion})` : ''));
   const nrZeile = (art, nr) => `<div class="crm-nr"><span class="art">${esc(art)}</span>${telLink(nr)}</div>`;
   /* Spalte „Kontakt“ (Kundenliste, Wiedervorlagen): Zentrale, Hauptansprechpartner mit seinen eigenen Nummern, weitere als
      Hinweis – jede Nummer steht bei ihrem Besitzer (vorher zwei unabhängige Spalten, Inhaber 02.12.2026) */
@@ -181,7 +187,7 @@
     const r = await api('crm_kunde_save', vorher ? { key, felder, vorher } : { key, felder });
     const neu = (r.status === 200 || r.status === 409) ? r.data.kunde : null;
     if (neu) { ersetze(neu); if (basis.key === key) for (const f of Object.keys(vorher || {})) basis[f] = neu.crm[f]; }
-    if (r.status === 409 && neu && vorher && 'kontakte' in vorher) kontakteNeu(neu);
+    if (r.status === 409 && neu && vorher && 'kontakte' in vorher) kontakteNeuZeichnen(neu);
     if (r.status === 409 && vorher && 'notiz' in vorher) return null;   // Notiz: der Aufrufer zeigt die fremde Fassung im Hinweis am Feld
     if (r.status !== 200) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); return null; }
     return neu;
@@ -723,31 +729,28 @@
     const b = darf(), l = kontaktListe(k);
     if (!l.length) return '<p class="crm-leer">Noch kein Ansprechpartner hinterlegt.</p>';
     return l.map((p) => {
-      const haupt = !p.stamm && p.i === 0, name = p.name || 'Ohne Namen';
-      const wege = [...nummern(p).map((x) => `<a class="weg" href="tel:${esc(x.nr.replace(/[^\d+]/g, ''))}">${icon(x.art === 'Mobil' ? 'mobil' : 'phone')}<span class="art">${x.art}</span><span>${esc(telAnzeige(x.nr))}</span></a>`),
+      const haupt = !!p.haupt, name = p.name || 'Ohne Namen';
+      const wege = [...nummern(p).map((x) => `<a class="weg" href="tel:${esc(telZiffern(x.nr))}">${icon(x.art === 'Mobil' ? 'mobil' : 'phone')}<span class="art">${x.art}</span><span>${esc(telAnzeige(x.nr))}</span></a>`),
         ...(p.email ? [`<a class="weg" href="mailto:${esc(p.email)}">${icon('mail')}<span class="art">E-Mail</span><span>${esc(p.email)}</span></a>`] : [])];
       const zusatz = p.stamm ? `<small>Name ${k.art === 'kunde' ? 'aus den Stammdaten der Verwaltung' : 'aus der Adresse des Interessenten'}</small>` : `<small>${p.funktion ? esc(p.funktion) : 'Funktion nicht hinterlegt'}</small>`;
       const leer = p.stamm ? (b ? `<button type="button" class="crm-link" data-kontakt-uebernehmen="${esc(p.name)}">Nummer und E-Mail im CRM ergänzen</button>` : '')
         : `<p>Keine Nummer und keine E-Mail hinterlegt.</p>${b ? `<button type="button" class="crm-link" data-kontakt-bearbeiten="${p.i}">Kontakt ergänzen</button>` : ''}`;
-      return `<article class="crm-kkarte${haupt ? ' haupt' : ''}" data-kontakt>
+      return `<article class="crm-kkarte${haupt ? ' haupt' : ''}">
         <div class="kopf"><span class="ini" aria-hidden="true">${esc(initialen(name))}</span>
           <div class="wer"><b>${esc(name)}</b>${haupt ? `<span class="crm-pille haupt">${icon('stern')}Hauptansprechpartner</span>` : ''}${p.stamm ? '<span class="crm-pille">Stammdaten</span>' : ''}${zusatz}</div>
           ${b && !p.stamm ? `<button type="button" class="crm-rund klein" data-kontakt-bearbeiten="${p.i}" aria-label="${esc(name)} bearbeiten">${icon('stift')}</button>` : ''}</div>
         ${wege.length ? `<div class="wege">${wege.join('')}</div>` : leer}
-        ${b && !p.stamm && p.i > 0 ? `<button type="button" class="crm-link" data-kontakt-haupt="${p.i}">${icon('stern')}Zum Hauptansprechpartner machen</button>` : ''}
+        ${b && !p.stamm && !p.haupt ? `<button type="button" class="crm-link" data-kontakt-haupt="${p.i}">${icon('stern')}Zum Hauptansprechpartner machen</button>` : ''}
       </article>`;
     }).join('');
   }
   /* Kopf des Kunden-Pop-ups: eine Nummer als Knopf, mehrere als Menü „Anrufen“ (Zentrale, dann die Ansprechpartner) */
   function anrufenKnopf(k) {
-    const l = [...(k.telefon ? [{ nr: k.telefon, wer: 'Zentrale', art: '' }] : []),
-      ...kontaktListe(k).flatMap((p) => nummern(p).map((x) => ({ nr: x.nr, wer: p.name || 'Ansprechpartner', art: x.art + (!p.stamm && p.i === 0 ? ' · Hauptansprechpartner' : '') })))];
-    const ziffern = (n) => n.replace(/[^\d+]/g, ''), gesehen = new Set();
-    const nr = l.filter((x) => !gesehen.has(ziffern(x.nr)) && gesehen.add(ziffern(x.nr)));
+    const nr = anrufNummern(k);
     if (!nr.length) return '';
-    if (nr.length === 1) return `<a class="btn" href="tel:${esc(ziffern(nr[0].nr))}">${icon('phone')}<span>${esc(telAnzeige(nr[0].nr))}</span></a>`;
+    if (nr.length === 1) return `<a class="btn" href="tel:${esc(telZiffern(nr[0].nr))}">${icon('phone')}<span>${esc(telAnzeige(nr[0].nr))}</span></a>`;
     return `<details class="crm-anrufen" data-menue><summary class="btn">${icon('phone')}<span>Anrufen</span></summary><div class="menue">
-      ${nr.map((x) => `<a href="tel:${esc(ziffern(x.nr))}"><span><b>${esc(x.wer)}</b>${x.art ? `<small>${esc(x.art)}</small>` : ''}</span><span class="nr">${esc(telAnzeige(x.nr))}</span></a>`).join('')}</div></details>`;
+      ${nr.map((x) => `<a href="tel:${esc(telZiffern(x.nr))}"><span><b>${esc(x.wer)}</b>${x.art ? `<small>${esc(x.art)}</small>` : ''}</span><span class="nr">${esc(telAnzeige(x.nr))}</span></a>`).join('')}</div></details>`;
   }
   function stammdaten(k) {
     const dd = (t, v, weit = false) => `<div${weit ? ' class="weit"' : ''}><dt>${esc(t)}</dt><dd>${v || '<span class="crm-gedaempft">—</span>'}</dd></div>`;
@@ -850,7 +853,7 @@
       + (darf() ? `<button type="button" class="btn primary" data-ku-tab="verlauf" data-ku-fokus>${icon('plus')}<span>Aktivität</span></button>` : '');
   }
   /* Nach dem Speichern von Ansprechpartnern: Karten, Menü „Anrufen“ und die Liste dahinter neu zeigen */
-  function kontakteNeu(k) {
+  function kontakteNeuZeichnen(k) {
     if (offenKey === k.key && $('#kontakte')) { $('#kontakte').innerHTML = kontaktKarten(k); kopfAktionen(k); }
     if (S.tab === 'kunden') kunden(); else if (S.tab === 'wiedervorlagen') wiedervorlagen(true);
   }
@@ -862,55 +865,64 @@
      Felder bleiben telefon/telefon2 (GR-006); „Mobil“ ist telefon2. */
   const KT_FELDER = ['name', 'funktion', 'telefon', 'telefon2', 'email'];
   const gleicherKontakt = (a, b) => KT_FELDER.every((f) => (a[f] || '') === (b[f] || ''));
-  let ktOrig = null;
+  /* Mobilnummer unter „Telefon“ tauscht mit „Mobil“, wenn dort keine Mobilnummer steht – beim Öffnen und beim Speichern gleich */
+  const mobilNachHinten = (w) => { if (istMobil(w.telefon) && !istMobil(w.telefon2)) [w.telefon, w.telefon2] = [w.telefon2 || '', w.telefon]; return w; };
+  let ktOrig = null, ktLaeuft = false;   // ktLaeuft: höchstens ein Speichern zur Zeit (Doppelklick auf „Entfernen“ oder den Stern)
   function kontaktDialog(i = null, vorlage = {}) {
     const k = S.byKey.get(offenKey); if (!k) return;
-    const p = i === null ? null : k.crm.kontakte[i];
+    const p = i === null ? null : basis.kontakte[i];   // Stand der Karten (offenes Kundenblatt), nicht der zuletzt geladene
     if (i !== null && !p) return;
     ktOrig = p;
-    const w = { ...(p || vorlage) };
-    if (istMobil(w.telefon) && !istMobil(w.telefon2)) [w.telefon, w.telefon2] = [w.telefon2 || '', w.telefon];   // Mobilnummer unter „Mobil“ zeigen
+    const w = mobilNachHinten({ ...(p || vorlage) });
     for (const f of KT_FELDER) $('#kt-' + f).value = w[f] || '';
     $('#kontakt-titel').textContent = p ? 'Ansprechpartner bearbeiten' : 'Neuer Ansprechpartner';
     $('#kontakt-kunde').textContent = k.firma;
-    $('#kt-haupt').checked = p ? i === 0 : !k.crm.kontakte.length;
+    const hk = $('#kt-haupt');
+    hk.checked = p ? i === 0 : !basis.kontakte.length;
+    if (p) delete hk.dataset.vorschlag; else hk.dataset.vorschlag = '1';   // Vorschlag: nach einem Konflikt neu bestimmt, bis jemand ihn ändert
     $('#kt-entfernen').hidden = !p; $('#kt-entfernen').textContent = 'Entfernen'; delete $('#kt-entfernen').dataset.sicher;
     $('#kontakt-meldung').textContent = ''; $('#kontakt-meldung').className = 'crm-meldung';
     $('#dlg-kontakt').showModal();
     $('#kt-name').focus();
   }
   function ktMeldung(text) { const m = $('#kontakt-meldung'); m.className = 'crm-meldung fehler'; m.textContent = text; }
+  /* Liste mit „vorher“ speichern, höchstens ein Aufruf zur Zeit */
+  async function kontakteSpeichern(liste, vorher) {
+    ktLaeuft = true; $('#kt-speichern').disabled = $('#kt-entfernen').disabled = true;
+    try { return await speichereFelder(offenKey, { kontakte: liste }, { kontakte: vorher }); } finally { ktLaeuft = false; $('#kt-speichern').disabled = $('#kt-entfernen').disabled = false; }
+  }
+  /* Nach dem Speichern: Karten neu, Fokus auf „+ Ansprechpartner“ – der Knopf, der das Fenster geöffnet hat, ist mit den Karten weg */
+  function kontakteGespeichert(k, text) { kontakteNeuZeichnen(k); $('[data-kontakt-neu]')?.focus(); toast(text); }
   async function speichereKontakt(entfernen = false) {
+    if (ktLaeuft) return;
     const vorher = basis.kontakte, liste = vorher.map((x) => ({ ...x }));
     let i = ktOrig ? liste.findIndex((x) => gleicherKontakt(x, ktOrig)) : -1;
-    if (ktOrig && i < 0) { ktMeldung('Dieser Ansprechpartner wurde inzwischen geändert oder entfernt. Bitte das Fenster schließen und neu öffnen.'); return; }
+    if ((ktOrig || entfernen) && i < 0) { ktMeldung('Dieser Ansprechpartner wurde inzwischen geändert oder entfernt. Bitte das Fenster schließen und neu öffnen.'); return; }
     if (entfernen) liste.splice(i, 1);
     else {
-      const neu = Object.fromEntries(KT_FELDER.map((f) => [f, $('#kt-' + f).value.trim()]));
+      const neu = mobilNachHinten(Object.fromEntries(KT_FELDER.map((f) => [f, $('#kt-' + f).value.trim()])));
       if (!neu.name) { ktMeldung('Bitte einen Namen eintragen.'); $('#kt-name').focus(); return; }
-      if (istMobil(neu.telefon) && !neu.telefon2) [neu.telefon, neu.telefon2] = ['', neu.telefon];
       if (i < 0) { liste.push(neu); i = liste.length - 1; } else liste[i] = neu;
       if ($('#kt-haupt').checked && i > 0) liste.unshift(...liste.splice(i, 1));
       else if (!$('#kt-haupt').checked && i === 0 && liste.length > 1) liste.splice(1, 0, liste.shift());
     }
-    $('#kt-speichern').disabled = true;
-    const k = await speichereFelder(offenKey, { kontakte: liste }, { kontakte: vorher });
-    $('#kt-speichern').disabled = false;
+    const k = await kontakteSpeichern(liste, vorher);
     if (!k) {
-      if (basis.kontakte !== vorher) ktMeldung('Nicht gespeichert – die Ansprechpartner wurden inzwischen geändert. Die Karten zeigen jetzt die neue Fassung; erneut „Speichern“ übernimmt Ihre Eingaben.');
-      else ktMeldung('Nicht gespeichert – bitte Eingaben prüfen.');
+      if (basis.kontakte !== vorher) {
+        if ($('#kt-haupt').dataset.vorschlag) $('#kt-haupt').checked = !basis.kontakte.length;
+        ktMeldung('Nicht gespeichert – die Ansprechpartner wurden inzwischen geändert. Die Karten zeigen jetzt die neue Fassung; erneut „Speichern“ übernimmt Ihre Eingaben.');
+      } else ktMeldung('Nicht gespeichert – bitte Eingaben prüfen.');
       return;
     }
     $('#dlg-kontakt').close();
-    kontakteNeu(k);
-    toast(entfernen ? 'Ansprechpartner entfernt.' : 'Ansprechpartner gespeichert.');
+    kontakteGespeichert(k, entfernen ? 'Ansprechpartner entfernt.' : 'Ansprechpartner gespeichert.');
   }
   async function hauptKontakt(i) {
     const liste = basis.kontakte.slice();
-    if (!(i > 0 && i < liste.length)) return;
+    if (ktLaeuft || !(i > 0 && i < liste.length)) return;
     liste.unshift(...liste.splice(i, 1));
-    const k = await speichereFelder(offenKey, { kontakte: liste }, { kontakte: basis.kontakte });
-    if (k) { kontakteNeu(k); toast('Hauptansprechpartner geändert.'); }
+    const k = await kontakteSpeichern(liste, basis.kontakte);
+    if (k) kontakteGespeichert(k, 'Hauptansprechpartner geändert.');
   }
   async function ladeVerlauf(key) {
     const r = await api('crm_verlauf', null, '&key=' + encodeURIComponent(key));
@@ -935,6 +947,7 @@
   /* Änderung eines Feldes im Kundenblatt speichern */
   document.addEventListener('change', async (e) => {
     const el = e.target;
+    if (el.id === 'kt-haupt') { delete el.dataset.vorschlag; return; }   // bewusst gewählt: bleibt auch nach einem Konflikt
     if (el.matches('[data-blatt]') && offenKey) {
       const name = el.dataset.blatt;
       let v = el.value;
