@@ -32,6 +32,7 @@ declare(strict_types=1);
    WinAB-Kundennummer „kundenNr“, Bewegungen mit Herkunft „winab“; geänderte und ausgeglichene Belege werden storniert).
    Erste/letzte Lieferung und letzte Rückgabe laut Bericht (auch aus reinem Tausch) stehen am Partner (Feld „winab“) und
    fließen in „Leergut bei Kunden“ und die Abholliste (lg_kunden_leergut, lg_csv_kunden) ein.
+   Kontoauszug als Excel-Datei (Packmittel-Konto eines Partners): lg_konto_abgleich – ergänzt nur neue Tage (Quelle „konto“) und Monatsstände.
    Dachser-Liste „Unterkonto-Vorspediteur“ (Mail „Infos von Fa. DACHSER“): lg_mail_text, lg_dachser_lesen, lg_dachser_abgleich.
    Keine Daten anderer Module. Gespeicherte Felder, die diese Fassung nicht kennt, bleiben beim Speichern erhalten (GR-006).
    Rechte (GR-103): leergut.sehen, leergut.bearbeiten, leergut.verwalten. */
@@ -49,6 +50,7 @@ const LG_MAX_BEWEGUNGEN = 200000;
 const LG_MAX_ABSTIMMUNGEN = 20000;
 const LG_MAX_ABSCHREIBUNGEN = 50000;
 const LG_MAX_INVENTUR = 2000;
+const LG_MAX_KONTO_ZEILEN = 5000;   // Tage bzw. Auszüge je Datei beim Einlesen eines Kontoauszugs
 const LG_MAX_MENGE = 1000000;     // Stück je Lademittel und Buchung
 const LG_MAX_VERLAUF = 100;
 const LG_FRIST_STANDARD = 14;
@@ -674,6 +676,75 @@ function lg_paket_pruefen($p, array $me): array
     $zahlen = ['lademittel' => count($stamm['lademittel']), 'partner' => count($stamm['partner'])];
     foreach ($docs as $k => $l) $zahlen[$k] = count($l);
     return ['stamm' => $stamm, 'docs' => $docs, 'zahlen' => $zahlen, 'fehler' => $fehler];
+}
+
+/* ---------- Kontoauszug aus Excel (z. B. Packmittel-Konto bei DACHSER) ----------
+   Die Oberfläche liest die .xlsx im Browser und schickt { partner, datei, vorschau, bewegungen: [{datum, zugang, abgang}],
+   abstimmungen: [{stichtag, saldo}] } (Mengen je Lademittel, 0 entfällt). Rein ergänzend: nichts Vorhandenes wird geändert.
+   Je Tag entscheidet allein die Summe der nicht stornierten Buchungen des Kontos an diesem Tag:
+     keine Buchung        → neu       (gebucht, Quelle „konto“)
+     gleiche Summen       → gleich    (übersprungen)
+     andere Summen        → abweichend (nicht gebucht, nur gemeldet)
+   Ein Auszug mit gleichem Stichtag am Konto wird übersprungen, sonst als offene Abstimmung angelegt (Herkunft „konto“).
+   Ein zweiter Lauf mit derselben Datei ändert deshalb nichts. Antwort: Zahlen, Abweichungen und unser Saldo bis zum letzten
+   Stichtag der Datei vorher/nachher neben dem Saldo laut Auszug. Fehler je Zeile stehen in „fehler“, dann wird nichts gebucht. */
+function lg_konto_abgleich(array $b, array $stamm, array $bew, array $abst, array $me): array
+{
+    $p = lg_partner_finden($stamm, $b['partner'] ?? '');
+    if (empty($p['aktiv'])) fail('Das Konto ist nicht aktiv.', 422);
+    $datei = mb_substr(lg_text($b['datei'] ?? '', 255, 'Dateiname'), 0, 100);
+    $zeilen = ['bewegungen' => array_values((array)($b['bewegungen'] ?? [])), 'abstimmungen' => array_values((array)($b['abstimmungen'] ?? []))];
+    foreach ($zeilen as $teil => $l) if (count($l) > LG_MAX_KONTO_ZEILEN) throw new InvalidArgumentException("Zu viele Einträge in „{$teil}“ (höchstens " . LG_MAX_KONTO_ZEILEN . ').');
+    $fehler = []; $tage = []; $ausz = [];
+    $merke = function (string $teil, int $i, Throwable $e) use (&$fehler) { if (count($fehler) < 200) $fehler[] = ['teil' => $teil, 'zeile' => $i + 1, 'text' => $e->getMessage()]; };
+    foreach ($zeilen['bewegungen'] as $i => $x) {
+        try {
+            if (!is_array($x)) throw new InvalidArgumentException('ungültige Angaben');
+            $row = lg_bewegung_pruefen(['partner' => $p['id'], 'datum' => $x['datum'] ?? '', 'zugang' => $x['zugang'] ?? [], 'abgang' => $x['abgang'] ?? [],
+                                        'text' => 'Kontoauszug „' . $datei . '“'], $stamm);
+            if (isset($tage[$row['datum']])) throw new InvalidArgumentException('Das Datum kommt in der Datei doppelt vor.');
+            $tage[$row['datum']] = $row;
+        } catch (InvalidArgumentException $e) { $merke('bewegungen', $i, $e); }
+    }
+    foreach ($zeilen['abstimmungen'] as $i => $x) {
+        try {
+            if (!is_array($x)) throw new InvalidArgumentException('ungültige Angaben');
+            $row = lg_abstimmung_pruefen(['partner' => $p['id'], 'stichtag' => $x['stichtag'] ?? '', 'saldo' => $x['saldo'] ?? [],
+                                          'quelle' => 'Kontoauszug (Excel „' . $datei . '“)'], null, $stamm);
+            if (isset($ausz[$row['stichtag']])) throw new InvalidArgumentException('Der Stichtag kommt in der Datei doppelt vor.');
+            $ausz[$row['stichtag']] = $row;
+        } catch (InvalidArgumentException $e) { $merke('abstimmungen', $i, $e); }
+    }
+    if ($fehler) return ['fehler' => $fehler];
+
+    $nach = lg_nach_partner($bew)[$p['id']] ?? [];
+    $am = [];
+    foreach ($nach as $x) foreach (['zugang', 'abgang'] as $s) { $am[$x['datum']][$s] ??= []; lg_addiere($am[$x['datum']][$s], (array)$x[$s]); }
+    ksort($tage); ksort($ausz);
+    $zahlen = ['neu' => 0, 'gleich' => 0, 'abweichend' => 0, 'abstimmungenNeu' => 0, 'abstimmungenDa' => 0];
+    $neueBew = []; $abweichend = [];
+    foreach ($tage as $datum => $row) {
+        $da = $am[$datum] ?? null;
+        $art = $da === null ? 'neu' : ($da['zugang'] == $row['zugang'] && $da['abgang'] == $row['abgang'] ? 'gleich' : 'abweichend');
+        $zahlen[$art]++;
+        if ($art === 'neu') $neueBew[] = ['id' => lg_id('b')] + $row + ['quelle' => 'konto', 'erfasst' => lg_wer($me), 'storno' => null];
+        if ($art === 'abweichend') $abweichend[] = ['datum' => $datum, 'bisher' => $da + ['zugang' => [], 'abgang' => []], 'datei' => ['zugang' => $row['zugang'], 'abgang' => $row['abgang']]];
+    }
+    $vorhanden = [];
+    foreach ($abst as $a) if (($a['partner'] ?? '') === $p['id']) $vorhanden[(string)$a['stichtag']] = true;
+    $nachher = lg_nach_partner(array_merge($bew, $neueBew))[$p['id']] ?? [];
+    $neueAbst = [];
+    foreach ($ausz as $stichtag => $row) {
+        if (isset($vorhanden[$stichtag])) { $zahlen['abstimmungenDa']++; continue; }
+        $zahlen['abstimmungenNeu']++;
+        $neueAbst[] = ['id' => lg_id('a')] + $row + ['eigen' => lg_saldo_bis($nachher, $stichtag), 'erfasst' => lg_wer($me), 'herkunft' => 'konto', 'verlauf' => [], 'rev' => 1];
+    }
+    if (count($bew) + count($neueBew) > LG_MAX_BEWEGUNGEN) throw new InvalidArgumentException('Zu viele Bewegungen.');
+    if (count($abst) + count($neueAbst) > LG_MAX_ABSTIMMUNGEN) throw new InvalidArgumentException('Zu viele Abstimmungen.');
+    $letzter = $ausz ? array_key_last($ausz) : '';
+    return ['fehler' => [], 'zahlen' => $zahlen, 'abweichend' => $abweichend, 'neueBewegungen' => $neueBew, 'neueAbstimmungen' => $neueAbst, 'partner' => $p['name'],
+            'konto' => ['stichtag' => $letzter, 'vorher' => (object)lg_saldo_bis($nach, $letzter), 'nachher' => (object)lg_saldo_bis($nachher, $letzter),
+                        'dachser' => $ausz ? (object)$ausz[$letzter]['saldo'] : null]];
 }
 
 /* ---------- WinAB: Lademittelbewegungen (CSV „Lademittelbewegungen komplett“ oder Bericht „… Kunden“ als .XLS) ----------

@@ -691,12 +691,12 @@ Mengen sind Zuordnungen Lademittel → ganze Stückzahl (`{"e2": 40, "h1": 2}`),
   Ohne Dokument gelten die Grundwerte `lg_grund_lademittel()` (E2 5,50 €, H1 36,00 €, übrige ohne Wert). Lademittel werden nie
   entfernt, nur deaktiviert (sonst wären Buchungen nicht mehr lesbar); neue Kennungen entstehen aus dem Namen.
 - **`leergut-bewegungen`** (Historie): `{"rev": 9, "liste": [{"id": "b…", "partner": "p…", "datum": "2026-10-26", "typ": "bewegung",
-  "abgang": {"e2": 63}, "zugang": {}, "beleg": "", "text": "", "quelle": "hand|import|winab", "erfasst": {"t": "…", "von": "…", "vonId": "u…"},
+  "abgang": {"e2": 63}, "zugang": {}, "beleg": "", "text": "", "quelle": "hand|import|winab|konto", "erfasst": {"t": "…", "von": "…", "vonId": "u…"},
   "storno": null, "winab": {"kd": "9100001", "art": "Lieferschein", "beleg": "500001"} | {"lf": "2850008", "art": …, "beleg": …}?}]}`.
   `winab` (nur bei `quelle: "winab"`) ist der Schlüssel für den Abgleich mit der nächsten Datei (Kunde `kd` oder Lieferant `lf`). Nur anhängen; Stornieren setzt `storno: {t, von, vonId, grund}`, die Bewegung zählt dann nicht mehr.
 - **`leergut-abstimmungen`** (Historie): `{"liste": [{"id": "a…", "partner": "p…", "stichtag": "…", "eingang": "…", "fristBis": "…",
   "saldo": {"e2": -15}, "status": "offen|bestaetigt|widersprochen|info", "quelle": "", "notiz": "", "eigen": {…}, "verlauf": [{t, von, was}],
-  "rev": 2, "herkunft": "import"?}]}`. `saldo` = Saldo laut Partner in unserem Vorzeichen; `eigen` = unser Saldo zum Stichtag beim
+  "rev": 2, "herkunft": "import|konto"?}]}`. `saldo` = Saldo laut Partner in unserem Vorzeichen; `eigen` = unser Saldo zum Stichtag beim
   Speichern (Schnappschuss, GR-106). Die Oberfläche bekommt zusätzlich `eigenJetzt`, `differenz`, `ampel` und `restTage` (berechnet).
   „Bestätigt“ im Konto ist unser Saldo bis zum Stichtag des letzten bestätigten Auszugs.
 - **`leergut-abschreibungen`**: `{"liste": [{"id": "d…", "zugestellt": "…", "auftrag": "", "empfaenger": "…", "empfaengerNr": "", "ort": "",
@@ -713,6 +713,14 @@ nur mit `ersetzen`. Echte Pakete liegen nie im Repository (GR-007); Beispiel: `t
 Reihenfolge (`with_lock` ist im Dateispeicher keine Transaktion): zuerst eine Marke `uebernahme: {"t"}` am alten `leergut-stamm`, dann
 die vier Listen, zuletzt der neue Stamm ohne Marke. Bleibt die Marke nach einem Abbruch stehen, meldet die Vorschau `abgebrochen: true`
 (Hinweis in der Oberfläche); die Vorversion ignoriert das Feld.
+
+Kontoauszug aus Excel (`leergut_konto_import`, nur mit `leergut.verwalten`, `vorschau: true` schreibt nichts): `{"partner": "<Partner-ID>", "datei": "…",
+"bewegungen": [{"datum": "…", "zugang": {"e2": 11}, "abgang": {"e2": 5}}], "abstimmungen": [{"stichtag": "…", "saldo": {"e2": 200}}]}` – der Browser liest
+die .xlsx (Blätter „Pro Tag“ und „Stand Monatsende“, bekommen = `zugang`, mitgegeben = `abgang`), der Server ergänzt nur (`lg_konto_abgleich`): ein Tag ohne
+nicht stornierte Buchung des Kontos wird als Bewegung mit `quelle: "konto"` gebucht, mit gleichen Summen je Lademittel übersprungen (`gleich`), mit anderen
+Summen nicht gebucht und gemeldet (`abweichend`); ein Auszug mit gleichem Stichtag am Konto wird übersprungen, sonst offen mit `herkunft: "konto"` angelegt
+(`eigen` nach den neuen Buchungen). Ein zweiter Lauf mit derselben Datei ändert nichts. Antwort: `zahlen`, `abweichend`, `konto` (unser Saldo bis zum letzten
+Stichtag der Datei vorher/nachher neben dem Stand laut Datei); Fehler je Zeile in `fehler`, dann wird nichts gebucht.
 
 WinAB-Datei (`leergut_winab_import`, nur mit `leergut.verwalten`, `vorschau: true` schreibt nichts): `{"bericht": {"datei": "…", "von": "<Übernehmen ab>",
 "bis": "<Stand>", "dateiVon": "<Beginn der Datei>"?, "lfVon": "<Lieferantenbelege ab>"?, "quelle": "csv"?}, "kunden": [{"nr": "9100001", "name": "…"?}],
