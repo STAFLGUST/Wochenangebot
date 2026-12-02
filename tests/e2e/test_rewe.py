@@ -178,27 +178,42 @@ check('Kd.-Nr. mit führender Null im Kundenstamm: Markt trotzdem zugeordnet (Na
       and x3['ort'] == 'Stammstadt' and x3['telefone'] == ['040 333'], {k: x3.get(k) for k in ('winab', 'name', 'ort', 'telefone')})
 assert A.call('kunde_save', {'id': kd3['id'], 'rev': A.call('kunden')[1]['rev'], 'nr': '1799003'})[0] == 200
 
-# ── Vertreter folgt der REWE-Zuordnung (Inhaber 02.12.2026): Vertreter des Kunden = Vertreternummer des Zuständigen der laufenden KW ──
+# ── Vertreter folgt der REWE-Zuordnung (Inhaber 02.12.2026): Vertreter = Vertreternummer des Zuständigen der Abfragewoche, nur REWE-Gruppen ──
 roh_ = lambda name: json.loads(storage_raw(name).split('?>\n', 1)[-1])   # noqa: E731
-vorher_ = {n: roh_(n) for n in ('rewe-maerkte', 'rewe-verlauf')}
-vt3 = lambda: next(c for c in A.call('kunden')[1]['customers'] if c['nr'] == '1799003').get('vertreter', '')   # noqa: E731
-assert A.call('vertreter_save', {'rev': A.call('vertreter')[1]['rev'], 'groups': [{'nr': '21', 'name': 'Mark Markt'}, {'nr': '22', 'name': 'Evi Eins'}]})[0] == 200
-check('Zuständiger ohne Vertreternummer: Vertreter des Kunden bleibt (leer)', vt3() == '')
-for u_, n_, g_, v_ in (('mark', 'Mark Markt', ['rewe.bearbeiten'], '21'), ('evi', 'Evi Eins', ['rewe.bearbeiten'], '22')):
-    assert A.call('user_save', {'id': ids[u_], 'name': n_, 'role': 'editor', 'active': True, 'grant': g_, 'vertreter': v_})[0] == 200
-check('Start des Moduls gleicht ab: Kunde 1799003 bekommt den Vertreter des Zuständigen (Mark → 21)', LE.call('rewe_start')[0] == 200 and vt3() == '21', vt3())
-log_ = json.dumps(A.call('log')[1], ensure_ascii=False)
-check('Protokoll: „Vertreter aus der REWE-Zuordnung“ mit altem und neuem Wert', 'Vertreter aus der REWE-Zuordnung (1 Kunden)' in log_)
-assert LE.call('rewe_zuweisen', {'maerkte': [m3['id']], 'ab': ABFRAGE, 'nutzer': ids['evi']})[0] == 200
-check('Zuweisung an Evi: Vertreter folgt sofort (22)', vt3() == '22', vt3())
-assert LE.call('rewe_zuweisen', {'maerkte': [m3['id']], 'ab': kw_plus(ABFRAGE, 2), 'nutzer': ids['mark']})[0] == 200
-check('Zuweisung erst ab einer späteren KW: Vertreter bleibt bis dahin (22)', vt3() == '22', vt3())
+stand_ = {n: roh_(n) for n in ('rewe-maerkte', 'rewe-verlauf')}
+vt_alt_, kg_alt_ = A.call('vertreter')[1], A.call('kundengruppen')[1]
+assert A.call('vertreter_save', {'rev': vt_alt_['rev'], 'groups': [{'nr': '21', 'name': 'Mark Markt'}, {'nr': '22', 'name': 'Evi Eins'}]})[0] == 200
+assert A.call('kundengruppen_save', {'rev': kg_alt_['rev'], 'groups': kg_alt_['groups'] + [{'nr': '98', 'name': 'REWE Direktanlieferung'}]})[0] == 200
+kd3_ = lambda: next(c for c in A.call('kunden')[1]['customers'] if c['nr'] == '1799003')   # noqa: E731
+vt3 = lambda: (LE.call('rewe_start')[0] == 200, kd3_().get('vertreter', ''))[1]   # noqa: E731 – Abgleich beim Start des Moduls
+kd3_save = lambda **f: A.call('kunde_save', {'id': kd3_()['id'], 'rev': A.call('kunden')[1]['rev'], **f})   # noqa: E731
+zuweisen_ = lambda ab, wer: LE.call('rewe_zuweisen', {'maerkte': [m3['id']], 'ab': ab, 'nutzer': wer})[0] == 200   # noqa: E731
+for u_, n_, v_ in (('mark', 'Mark Markt', '21'), ('evi', 'Evi Eins', '22')):
+    assert A.call('user_save', {'id': ids[u_], 'name': n_, 'role': 'editor', 'active': True, 'grant': ['rewe.bearbeiten'], 'vertreter': v_})[0] == 200
+check('Kunde außerhalb der REWE-Gruppen: Vertreter bleibt, auch wenn ein Markt seine Kd.-Nr. trägt', vt3() == '')
+assert kd3_save(gruppe='98')[0] == 200 and zuweisen_(ABFRAGE, ids['nina'])
+check('REWE-Gruppe, Zuständige ohne Vertreternummer: Vertreter bleibt', vt3() == '')
+assert zuweisen_(kw_plus(ABFRAGE, -3), ids['mark']) and zuweisen_(ABFRAGE, ids['evi'])
+check('Vertreter = Zuständiger der Abfragewoche, wie im Tool angezeigt (Evi → 22, nicht der heutige Mark)', vt3() == '22'
+      and LE.call('rewe_markt&id=' + m3['id'])[1]['markt']['zustaendigName'] == 'Evi Eins', kd3_().get('vertreter'))
+e_ = next((e for e in A.call('log')[1]['entries'] if e.get('s') == 'Vertreter aus der REWE-Zuordnung (1 Kunde)'), {})
+check('Protokoll: „Vertreter aus der REWE-Zuordnung (1 Kunde)“ mit altem und neuem Wert', any(x.get('from') == '' and x.get('to') == '22' for x in e_.get('d', [])), e_)
+assert zuweisen_(kw_plus(ABFRAGE, 2), ids['mark'])
+check('Zuweisung erst ab einer späteren KW: Vertreter bleibt bis dahin', vt3() == '22')
 imp_ = lambda vt: A.call('kunden_import', {'rev': A.call('kunden')[1]['rev'], 'rows': [{'nr': '1799003', 'firma': 'REWE Markt GmbH', 'vertreter': vt, 'vertreter2': ''}]})   # noqa: E731
-check('WinAB-Import überschreibt den Vertreter eines REWE-Marktes nicht', imp_('21')[0] == 200 and vt3() == '22', vt3())
-assert LE.call('rewe_zuweisen', {'maerkte': [m3['id']], 'ab': ABFRAGE, 'nutzer': ''})[0] == 200
-check('Niemand zuständig: Vertreter bleibt, der Import setzt ihn danach wieder', vt3() == '22' and imp_('21')[0] == 200 and vt3() == '21', vt3())
-for n_, d_ in vorher_.items():
+check('WinAB-Import überschreibt den Vertreter eines REWE-Marktes nicht', imp_('21')[0] == 200 and kd3_()['vertreter'] == '22')
+st_, r_ = kd3_save(vertreter='21')
+check('Verwaltung: Vertreter eines REWE-Marktes von Hand ändern → 422 mit Hinweis aufs REWE-Tool', st_ == 422 and 'REWE-Tool' in r_.get('error', '') and kd3_()['vertreter'] == '22', (st_, r_))
+assert zuweisen_(ABFRAGE, '') and zuweisen_(kw_plus(ABFRAGE, 2), '')
+check('Niemand zuständig: Vertreter bleibt, der Import setzt ihn danach wieder', vt3() == '22' and imp_('21')[0] == 200 and kd3_()['vertreter'] == '21')
+# Stand vor dem Block wieder herstellen (Märkte, Verlauf, Nutzer, Kunde, Listen)
+for n_, d_ in stand_.items():
     storage_write(n_, d_)
+for u_, n_ in (('mark', 'Mark Markt'), ('evi', 'Evi Eins')):
+    assert A.call('user_save', {'id': ids[u_], 'name': n_, 'role': 'editor', 'active': True, 'grant': ['rewe.bearbeiten'], 'vertreter': ''})[0] == 200
+assert kd3_save(gruppe='', vertreter='')[0] == 200
+assert A.call('kundengruppen_save', {'rev': A.call('kundengruppen')[1]['rev'], 'groups': kg_alt_['groups']})[0] == 200
+assert A.call('vertreter_save', {'rev': A.call('vertreter')[1]['rev'], 'groups': vt_alt_['groups']})[0] == 200
 st, r = LE.call('rewe_markt_save', {'kdNr': '1799004', 'reweNr': '040004', 'name': 'REWE Dauerdorf', 'ort': 'Dauerdorf', 'lieferweg': 'direkt', 'zustaendig': ids['mark'],
                                     'dauer': {'rhythmus': 2, 'mengen': {'rb': 1, 'fk': 1}, 'ab': ABFRAGE}, 'abfragetag': 'do',
                                     'ansprechpartner': [{'name': 'Frau Dauer', 'rolle': 'Metzgerei', 'telefon': '040 4', 'email': 'dauer@example.org'}]})

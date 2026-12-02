@@ -107,7 +107,7 @@ _REWE · Vordisposition Dry Aged_
 - `rw_ab(hist, kw, feld)` – Wert zur KW: letzter Eintrag mit ab ≤ KW; vor dem ersten Eintrag gilt der erste
 - `rw_ab_setzen(hist, kw, feld, wert)` – Neuer Wert ab KW: spätere Einträge entfallen, gleicher Wert wie vorher → keine Änderung
 - `rw_zustaendig(m, kw)`
-- `rw_vertreter_abgleich()` – Vertreter der Märkte im Kundenstamm = Vertreternummer des Mitarbeiters, der in der laufenden KW zuständig ist (Inhaber 02.12.2026) – geschrieben über …
+- `rw_vertreter_abgleich()` – Vertreter der Märkte im Kundenstamm = Vertreternummer des Zuständigen der Abfragewoche – derselbe, den das Tool zeigt (Inhaber 02.12.2026, …
 - `rw_lw(m, kw)`
 
 **Team und Sichtbarkeit (GR-103, serverseitig je Markt)**

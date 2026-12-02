@@ -207,33 +207,37 @@ function kunde_vertreter2_setzen(string $id, string $nr): array
     return $c;
 }
 
-/* Vertreter der REWE-Märkte – Schnittstelle der Verwaltung für das Modul REWE (Inhaber 02.12.2026: „Vertreter folgt der Zuordnung
-   im REWE-Tool“). $soll: Kd.-Nr. (code_key) → Vertreternummer des zuständigen Mitarbeiters. Gesetzt wird nur ein bekannter
-   Vertreter; der Kunde trägt dann „vertreterRewe“, und der WinAB-Import überschreibt seinen Vertreter nicht mehr
-   (module/verwaltung/import.php). Fehlt das Soll (niemand zuständig, keine Vertreternummer am Mitarbeiter, Markt entfernt),
-   entfällt die Markierung – der Vertreter bleibt, bis der Import ihn wieder setzt. Schreibt nur bei Änderung; liefert die Zahl
-   der Kunden mit neuem Vertreter. */
-function kunden_vertreter_rewe(array $soll): int
+/* Vertreter der REWE-Märkte (Inhaber 02.12.2026: „Vertreter folgt der Zuordnung im REWE-Tool“) – Schnittstelle der Verwaltung für
+   das Modul REWE. $soll: Kd.-Nr. (code_key) → Vertreternummer des Zuständigen. Nur Kunden der REWE-Gruppen (KUNDENGRUPPEN_REWE) und
+   nur bekannte Vertreter; „vertreterRewe“ schützt den Wert vor dem WinAB-Import, ohne Soll entfällt es. Liefert die Zahl neuer Vertreter. */
+function kunden_vertreter_rewe_abgleichen(array $soll): int
 {
     $bekannt = array_flip(array_map('strval', array_column(vertreter_load()['groups'], 'nr')));
-    $aend = with_lock('kunden', function () use ($soll, $bekannt) {
+    $rewe = array_flip(array_map('code_key', KUNDENGRUPPEN_REWE));
+    $neu = function (array $c) use ($soll, $bekannt, $rewe): array {
+        $nr = trim((string)($c['nr'] ?? ''));
+        $vt = $nr !== '' && isset($rewe[code_key(trim((string)($c['gruppe'] ?? '')))]) ? (string)($soll[code_key($nr)] ?? '') : '';
+        if ($vt !== '' && isset($bekannt[$vt])) { $c['vertreter'] = $vt; $c['vertreterRewe'] ??= now(); }
+        else unset($c['vertreterRewe']);
+        return $c;
+    };
+    // erst ohne Sperre vergleichen: das REWE-Tool prüft bei jedem Start und soll nicht auf einen laufenden Import warten
+    $offen = false;
+    foreach (customers_load()['customers'] as $c) if ($neu($c) !== $c) { $offen = true; break; }
+    if (!$offen) return 0;
+    $aend = with_lock('kunden', function () use ($neu) {
         $d = customers_load(); $aend = []; $schreiben = false;
         foreach ($d['customers'] as $i => $c) {
-            $nr = trim((string)($c['nr'] ?? ''));
-            $vt = $nr !== '' ? (string)($soll[code_key($nr)] ?? '') : '';
+            $x = $neu($c);
+            if ($x === $c) continue;
             $alt = (string)($c['vertreter'] ?? '');
-            if ($vt !== '' && isset($bekannt[$vt])) {
-                if ($alt === $vt && !empty($c['vertreterRewe'])) continue;
-                $c['vertreter'] = $vt; $c['vertreterRewe'] = now();
-                if ($alt !== $vt) { $c['changed'] = now(); $aend[] = [$c, $alt]; }
-            } elseif (!empty($c['vertreterRewe'])) unset($c['vertreterRewe']);
-            else continue;
-            $d['customers'][$i] = $c; $schreiben = true;
+            if ($alt !== (string)($x['vertreter'] ?? '')) { $x['changed'] = now(); $aend[] = [$x, $alt]; }
+            $d['customers'][$i] = $x; $schreiben = true;
         }
         if ($schreiben) { $d['rev'] = (int)$d['rev'] + 1; $d['updatedAt'] = now(); customers_save($d); }
         return $aend;
     });
-    if ($aend) audit('customers', 'Vertreter aus der REWE-Zuordnung (' . count($aend) . ' Kunden)', array_map(function ($x) {
+    if ($aend) audit('customers', 'Vertreter aus der REWE-Zuordnung (' . count($aend) . (count($aend) === 1 ? ' Kunde)' : ' Kunden)'), array_map(function ($x) {
         [$c, $alt] = $x;
         return ['k' => "c{$c['id']}|vertreter", 'code' => (string)($c['nr'] ?? ''), 'name' => (string)$c['firma'], 'f' => CUSTOMER_LABELS['vertreter'], 'from' => $alt, 'to' => (string)$c['vertreter']];
     }, $aend));

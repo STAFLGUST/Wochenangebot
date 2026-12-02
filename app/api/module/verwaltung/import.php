@@ -204,7 +204,7 @@ function kunden_import_lauf(array $b, bool $pruefen, bool $details = false): arr
             $c = $d['customers'][$idx];
             $neu = $c; $diff = [];
             if (!empty($c['vertreter2VonHand'])) $x['vertreter2'] = '';   // von Hand gesetzt: bleibt (leerer Wert ändert nichts)
-            if (!empty($c['vertreterRewe'])) $x['vertreter'] = '';        // REWE-Markt: Vertreter folgt der Zuordnung im Modul REWE (kunden_vertreter_rewe)
+            if (!empty($c['vertreterRewe'])) $x['vertreter'] = '';        // REWE-Markt: Vertreter folgt der Zuordnung im Modul REWE (kunden_vertreter_rewe_abgleichen)
             foreach (['nr', 'gruppe', 'vertreter', 'vertreter2', 'versandart', 'strasse', 'plz', 'ort', 'land', 'telefon'] as $f) if ($x[$f] !== '' && (string)($c[$f] ?? '') !== $x[$f]) $neu[$f] = $x[$f];   // Warenwirtschaft führt Adresse, Gruppe, Vertreter, Versandart
             foreach (['firma', 'email'] as $f) if ($x[$f] !== '' && (string)($c[$f] ?? '') === '') $neu[$f] = $x[$f];                                     // nur ergänzen
             foreach (array_merge(['firma', 'email'], ['nr', 'gruppe', 'vertreter', 'vertreter2', 'versandart', 'strasse', 'plz', 'ort', 'land', 'telefon']) as $f) if ((string)($c[$f] ?? '') !== (string)($neu[$f] ?? '')) $diff[$f] = [(string)($c[$f] ?? ''), (string)$neu[$f]];

@@ -39,7 +39,7 @@ _Kundenstammdaten und Kunden-Sitzung_
 - `require_customer_csrf()`
 - `kunde_payload(c)`
 - `kunde_vertreter2_setzen(id, nr)` – Vertreter 2 eines Kunden setzen – Schnittstelle der Verwaltung für die Kundenliste des CRM (Inhaber 01.12.2026).
-- `kunden_vertreter_rewe(soll)` – Vertreter der REWE-Märkte – Schnittstelle der Verwaltung für das Modul REWE (Inhaber 02.12.2026: „Vertreter folgt der Zuordnung im REWE-Tool“).
+- `kunden_vertreter_rewe_abgleichen(soll)` – Vertreter der REWE-Märkte (Inhaber 02.12.2026: „Vertreter folgt der Zuordnung im REWE-Tool“) – Schnittstelle der Verwaltung für das Modul REWE.
 
 **Listen der Stammdaten (Kundengruppen, VK-Gruppen, Vertreter, Versandarten, Lieferanten, Abteilungen)**
 

@@ -436,10 +436,11 @@ Aus dem Kundenimport (Kundendaten-Export der Warenwirtschaft, `kunden_import_lau
 - `vertreter2VonHand` (Inhaber 01.12.2026): Vertreter 2 von Hand geändert – in `kunde_save` oder in der Kundenliste des CRM
   (`kunde_vertreter2_setzen`, Recht `kunden.bearbeiten`). Der Import überschreibt Vertreter 2 dann nicht mehr; Vertreter 1
   und die übrigen Felder kommen weiter aus der Warenwirtschaft. Ein Zurücksetzen gibt es nicht (Kennzeichen bleibt).
-- `vertreterRewe` (Inhaber 02.12.2026): REWE-Markt – der Vertreter folgt der Zuordnung im Modul REWE (Vertreternummer des
-  Mitarbeiters, der in der laufenden KW zuständig ist; `kunden_vertreter_rewe`, aufgerufen von `rw_vertreter_abgleich`). Der
-  Import überschreibt den Vertreter dann nicht. Ist niemand zuständig oder hat der Mitarbeiter keine Vertreternummer, entfällt
-  das Kennzeichen, und der nächste Import setzt den Vertreter wieder aus der Warenwirtschaft.
+- `vertreterRewe` (Inhaber 02.12.2026): REWE-Markt (Kundengruppe aus `KUNDENGRUPPEN_REWE`) – der Vertreter folgt der Zuordnung
+  im Modul REWE (Vertreternummer des Mitarbeiters, der in der Abfragewoche zuständig ist; `kunden_vertreter_rewe_abgleichen`,
+  aufgerufen beim Start des Moduls von `rw_vertreter_abgleich`). Der Import überschreibt den Vertreter dann nicht, `kunde_save`
+  lehnt eine Änderung von Hand ab (422). Ist niemand zuständig oder hat der Mitarbeiter keine Vertreternummer, entfällt das
+  Kennzeichen, und der nächste Import setzt den Vertreter wieder aus der Warenwirtschaft.
 
 **`kundengruppen`**, **`vkgruppen`**, **`vertreter`**, **`versandarten`**, **`lieferanten`**, **`abteilungen`**: je Liste `{"rev": 2, "groups": [{"nr": "10", "name": "…", …}], "updatedAt": "…", "updatedBy": "…"}`;
 Felder je Liste in `GRUPPEN_LISTEN` (`lib/kunden.php`): Kunden- und VK-Gruppen `name`, `klasse`, `kategorie`;

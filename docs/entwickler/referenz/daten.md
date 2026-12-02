@@ -115,7 +115,7 @@ Gelesen und geschrieben über `app/api/storage.php` (`store_read`, `store_write`
 | `kunden` | Verwaltung | vertraulich | angebot, crm, rewe, controlling, leergut | angebot, plattform, crm, rewe | Kundenzugänge des Portals (Passwort nur als Hash, GR-003); bis Trennstufe 2 auch alle Stammdaten, danach nur die Felder unter felder_kundenseite |
 | `kundengruppen*` | Verwaltung | intern | angebot, crm, controlling | – | Kundengruppen (GRUPPEN_LISTEN in lib/kunden.php) |
 | `kundensitzungen` | Verwaltung | geheim | – | angebot | Sitzungen der Kunden im Portal; Ziel: zentraler Identitätsdienst (Phase 6) |
-| `kundenstamm` | Verwaltung | vertraulich | angebot, crm, rewe, controlling, plattform, leergut | crm | Ab Trennstufe 2 (ADR-007 Stufe 2b): alle Kundenfelder außer den Portalfeldern – Anschrift, E-Mail, Telefon, Notiz, Vertreter, Daten der Warenwirtschaft |
+| `kundenstamm` | Verwaltung | vertraulich | angebot, crm, rewe, controlling, plattform, leergut | crm, rewe | Ab Trennstufe 2 (ADR-007 Stufe 2b): alle Kundenfelder außer den Portalfeldern – Anschrift, E-Mail, Telefon, Notiz, Vertreter, Daten der Warenwirtschaft |
 | `lieferanten*` | Verwaltung | vertraulich | leergut, containerimport | – | Lieferanten aus dem Lieferanten-Export der Warenwirtschaft (Adresse, Konto, Kondition, Umsätze, Versandart, GLN) |
 | `stammdaten` | Verwaltung | intern | angebot, bestand, controlling | – | Artikelstammdaten (Bezeichnung, Fleischart, Herkunft, Zustand, VK-Gruppe, GTIN) |
 | `versandarten*` | Verwaltung | intern | leergut | – | Versandarten der Warenwirtschaft (Kunden und Lieferanten verweisen darauf) |

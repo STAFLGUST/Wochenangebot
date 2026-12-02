@@ -57,7 +57,7 @@ switch ($action) {
         case 'rewe_start': {
             $me = rw_require_perm('rewe.sehen');
             header('Cache-Control: no-store');
-            rw_vertreter_abgleich();
+            rw_vertreter_abgleich();   // Vertreter folgt der Zuordnung; die Oberfläche lädt nach jeder Zuweisung neu
             $r = rw_rechte($me);
             $stamm = rw_stamm();
             respond(['ok' => true, 'name' => $me['name'], 'ich' => (string)$me['id'], 'heute' => rw_kw_heute(), 'abfrage' => rw_kw_abfrage(), 'abschlussKw' => rw_kw_abschluss(),
@@ -175,7 +175,6 @@ switch ($action) {
                 return [$neu, false];
             });
             [$m, $neu] = $markt;
-            rw_vertreter_abgleich();
             audit('rewe', 'REWE: Markt ' . ($neu ? 'angelegt' : 'geändert') . ' – ' . $m['name']);
             respond(['ok' => true, 'markt' => rw_markt_aus($m, rw_stamm(), rw_namen(), rw_kw_abfrage())]);
         }
@@ -232,7 +231,6 @@ switch ($action) {
             }
             if ($nutzer === null && $lw === null) throw new InvalidArgumentException('Bitte Zuständigkeit oder Lieferweg wählen.');
             $n = with_lock('rewe-maerkte', function () use ($ids, $kw, $nutzer, $lw, $me) { return rw_zuweisen(array_values(array_unique($ids)), $kw, $nutzer, $lw, $me); });
-            if ($n) rw_vertreter_abgleich();
             audit('rewe', 'REWE: ' . $n . ' Märkte ab ' . rw_kw_text($kw) . ' neu zugewiesen');
             respond(['ok' => true, 'geaendert' => $n]);
         }
@@ -333,7 +331,6 @@ switch ($action) {
             if (!empty($b['vorschau'])) respond(['ok' => true, 'zahlen' => $erg['zahlen'], 'listen' => (object)$erg['listen'], 'fehler' => $erg['fehler'], 'leer' => $leer]);
             if ($erg['fehler']) respond(['ok' => false, 'error' => 'Das Datenpaket enthält Fehler – nichts übernommen.', 'fehler' => $erg['fehler']], 422);
             with_lock('rewe-maerkte', function () use ($erg, $b) { rw_paket_uebernehmen($erg, !empty($b['ersetzen'])); });
-            rw_vertreter_abgleich();
             $z = $erg['zahlen'];
             audit('rewe', 'REWE: Datenpaket übernommen' . ($leer ? '' : ' (vorhandene Daten ersetzt)') . ' – ' . $z['maerkte'] . ' Märkte, ' . $z['antworten'] . ' Wochenantworten, '
                 . $z['bestellungen'] . ' Bestellungen, ' . $z['notizen'] . ' Notizen');
