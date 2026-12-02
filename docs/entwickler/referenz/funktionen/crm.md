@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 207 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 208 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -205,6 +205,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Wiedervorlagen (Anrufliste)**
 
+- `terminPasst(k, w)` – Termin-Filter (Reiter Wiedervorlagen und Kundenliste): „heute“ und „offen“ nach dem Anruf-Rhythmus, die übrigen nach dem Datum der Wiedervorlage; „woche“ = …
 - `wvReihenfolge()`
 - `wvListe()`
 - `wiedervorlagen(nurTabelle)`
