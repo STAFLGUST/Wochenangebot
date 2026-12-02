@@ -123,7 +123,8 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-karte-kopf .btn { height: 30px; font-size: 13px; }
 @media (pointer: coarse) {
   .crm-karte-kopf .btn, .crm-mehrfach .optionen .btn { height: 36px; }
-  body.crm a[href^="tel:"]:not(.btn):not(.crm-rund), body.crm a[href^="mailto:"]:not(.btn):not(.crm-rund) { display: inline-flex; align-items: center; min-height: 32px; }   /* Telefonnummern am Handy sicher antippen */
+  .crm-link { min-height: 32px; }   /* „ergänzen“, „Kontakt ergänzen“ */
+  :where(body.crm a[href^="tel:"]:not(.btn):not(.crm-rund), body.crm a[href^="mailto:"]:not(.btn):not(.crm-rund)) { display: inline-flex; align-items: center; min-height: 32px; }   /* Telefonnummern am Handy sicher antippen; :where – eigene Anordnung (Karten, Menü „Anrufen“) geht vor */
 }   /* Fingerbedienung: Tippflächen ≥ 36 px */
 .crm-zeilen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .crm-zeilen li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--crm-linie); min-width: 0; }
@@ -194,12 +195,21 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-tabelle select { height: 32px; padding: 0 8px; border-radius: 9px; font-size: 13px; width: auto; min-width: 70px; max-width: 200px; }
 .crm-tabelle td.wann select { display: block; width: 190px; }
 .crm-tabelle td.wann select + select { margin-top: 4px; }
-/* Kundenliste: Vertreter 2 als Auswahl unter dem Vertreter, zweiter Rhythmus als Text unter „Wann“ */
-.crm-tabelle td.vt select.crm-v2 { display: block; margin-top: 4px; width: 100%; min-width: 130px; max-width: 170px; height: 28px; font-size: 12.5px; color: var(--crm-muted); }
+/* Kundenliste: unter dem Vertreter „Vertreter 2“, unter „Wann“ „Wiedervorlage 2“ – je mit kleiner Beschriftung */
+.crm-tabelle td.vt select.crm-v2 { display: block; width: 100%; min-width: 130px; max-width: 170px; height: 28px; font-size: 12.5px; color: var(--crm-muted); }
+.crm-tabelle label.crm-zweit { margin-top: 6px; gap: 3px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--r-leise); }
+.crm-tabelle label.crm-zweit select { text-transform: none; letter-spacing: normal; font-weight: 400; }
 #k-tabelle td.wann select { width: 100%; min-width: 140px; }   /* dehnbar, damit die Liste ab 1280 px ohne seitliches Scrollen passt */
 .crm-tabelle td.wann .gedaempft { margin-top: 3px; }
+/* Spalte „Kontakt“: Zentrale, Hauptansprechpartner mit seinen Nummern, weitere als Hinweis */
+.crm-kontaktzelle { display: flex; flex-direction: column; gap: 2px; min-width: 190px; }
+.crm-nr { display: grid; grid-template-columns: 58px auto; gap: 8px; align-items: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.crm-nr .art { font-size: 11.5px; color: var(--crm-muted); }
+.crm-kontaktzelle .haupt { margin-top: 5px; padding-top: 6px; border-top: 1px dashed var(--crm-linie); }
+.crm-kontaktzelle .haupt:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.crm-kontaktzelle .person b { font-weight: 600; }
+.crm-kontaktzelle > .gedaempft { margin-top: 3px; }
 .crm-tabelle .btn { height: 30px; font-size: 13px; }
-.crm-tabelle .zeilen div { white-space: nowrap; }
 .crm-tabelle a { color: inherit; text-decoration: none; white-space: nowrap; }
 .crm-tabelle a:hover { text-decoration: underline; }
 .crm-firma { border: 0; background: none; padding: 0; font: inherit; font-weight: 650; color: var(--crm-text); text-align: left; cursor: pointer; max-width: 320px; }
@@ -279,11 +289,42 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-stamm dt { font-size: 12px; color: var(--crm-muted); font-weight: 600; margin: 0 0 2px; }
 .crm-stamm dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .crm-stamm a { color: inherit; }
-.crm-kontakte { display: flex; flex-direction: column; gap: 8px; }
-.crm-kontakt { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr 1.3fr 34px; gap: 8px; align-items: center; }
-.crm-kontakt input { height: 38px !important; font-size: 14px !important; }
-.crm-kontakt .crm-rund { width: 34px; height: 34px; }
-.crm-kontakte-kopf { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr 1.3fr 34px; gap: 8px; font-size: 12px; color: var(--crm-muted); font-weight: 600; }
+.crm-abschnitt-kopf .btn { margin-left: auto; }
+/* Ansprechpartner als Karten (bearbeitet im Fenster #dlg-kontakt); der erste ist der Hauptansprechpartner */
+.crm-kkarten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
+.crm-kkarte { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--crm-linie); border-radius: 16px; background: var(--crm-deckend); }
+.crm-kkarte .kopf { display: flex; gap: 10px; align-items: flex-start; }
+.crm-kkarte .ini { width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--crm-aus); color: var(--crm-muted); }
+.crm-kkarte.haupt .ini { background: var(--crm-fehler-bg); color: var(--crm-akzent-ink); }
+.crm-kkarte .wer { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; }
+.crm-kkarte .wer b { font-size: 15px; overflow-wrap: anywhere; }
+.crm-kkarte .wer small { flex-basis: 100%; color: var(--crm-muted); font-size: 12.5px; }
+.crm-pille.haupt { gap: 4px; background: var(--crm-fehler-bg); color: var(--crm-akzent-ink); }
+.crm-pille .i { width: 12px; height: 12px; }
+.crm-kkarte .wege { display: flex; flex-direction: column; gap: 4px; }
+.crm-kkarte .weg { display: grid; grid-template-columns: 18px 54px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 32px; color: inherit; text-decoration: none; font-size: 14px; }
+.crm-kkarte .weg .i { color: var(--crm-muted); }
+.crm-kkarte .weg .art { font-size: 12px; color: var(--crm-muted); }
+.crm-kkarte .weg span:last-child { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.crm-kkarte .weg:hover span:last-child { text-decoration: underline; }
+.crm-kkarte p { margin: 0; font-size: 13px; color: var(--crm-muted); }
+.crm-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--crm-akzent-ink); cursor: pointer; }
+.crm-link:hover { text-decoration: underline; }
+.crm-kkarte .crm-link { align-self: flex-start; min-height: 32px; font-size: 13px; }
+.crm-kkarte .crm-link .i { width: 14px; height: 14px; }
+.crm label.crm-haupt-wahl { align-items: flex-start; padding: 12px 14px; border: 1px solid var(--crm-linie); border-radius: 14px; }
+.crm-haupt-wahl span b, .crm-haupt-wahl span small { display: block; }
+.crm-haupt-wahl span small { margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--crm-muted); }
+/* Menü „Anrufen“ im Kopf des Kunden-Pop-ups (details[data-menue]: Escape und Klick daneben schließen, theme.js hält es im Bild) */
+.crm-anrufen { position: relative; }
+.crm-anrufen > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; height: 38px; }
+.crm-anrufen > summary::-webkit-details-marker { display: none; }
+.crm-anrufen .menue { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; min-width: 280px; padding: 6px; display: flex; flex-direction: column;
+  border: 1px solid var(--crm-linie); border-radius: 14px; background: var(--crm-deckend); box-shadow: var(--crm-schatten); }
+.crm-anrufen .menue a { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; padding: 6px 10px; border-radius: 10px; color: inherit; text-decoration: none; font-size: 14px; }
+.crm-anrufen .menue a:hover, .crm-anrufen .menue a:focus-visible { background: var(--crm-aus); }
+.crm-anrufen .menue small { display: block; font-size: 12px; color: var(--crm-muted); }
+.crm-anrufen .menue .nr { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .crm-status { font-size: 13px; color: var(--crm-muted); min-height: 18px; }
 .crm-status.ok { color: var(--crm-ok); }
 .crm-status.fehler { color: var(--crm-fehler); }
@@ -318,10 +359,6 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 }
 @media (max-width: 760px) {
   .crm-felder.vier { grid-template-columns: 1fr 1fr; }
-  .crm-kontakt, .crm-kontakte-kopf { grid-template-columns: 1fr 1fr; }
-  .crm-kontakte-kopf { display: none; }
-  .crm-kontakt { padding: 10px; border-radius: 14px; background: var(--crm-aus); }
-  .crm-kontakt .crm-rund { justify-self: end; }
 }
 @media (max-width: 560px) {
   .crm-seite { padding: 16px 16px 40px; gap: 20px; }
@@ -488,6 +525,8 @@ a.crm-ck-tel { color: var(--crm-text); }
 .crm-ku-schritt { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }   /* lange Wörter brechen um statt über den Fensterrand */
 .crm-ku-teil > div:not(.crm-knoepfe):not(.crm-ku-verschieben):not(.crm-ku-auff):not(.crm-ku-teilkopf):not(.crm-tabelle-rahmen) { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--crm-linie); font-size: 14px; }
 .crm-ku-teil > div a { color: inherit; white-space: nowrap; }
+.crm-ku-ap > div > span { text-align: right; }
+.crm-ku-ap > div small { color: var(--crm-muted); font-size: 12px; }
 .crm-ku-verschieben { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .crm-ku-verschieben[hidden] { display: none; }
 .crm-ku-verschieben input { width: auto; }
@@ -554,6 +593,8 @@ a.crm-ck-tel { color: var(--crm-text); }
   .crm-karten td.crm-leer { grid-column: 1 / -1; }
   .crm-karten td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; color: var(--r-leise); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   .crm-karten select, .crm-tabelle.crm-karten td.wann select, .crm-tabelle.crm-karten td.vt select.crm-v2 { width: 100%; max-width: none; height: 38px; }
+  .crm-karten td.kontakt { grid-column: 1 / -1; }
+  .crm-karten .crm-kontaktzelle { min-width: 0; }
   #k-tabelle td.vt { order: 1; } #k-tabelle td.wann { order: 2; grid-column: 1 / -1; }
   #wv-tabelle td.aktiv { order: 1; } #wv-tabelle td.wann { order: 2; grid-column: 1 / -1; } #wv-tabelle td.erledigt { order: 3; }
   /* Kunden-Pop-up */
@@ -561,6 +602,9 @@ a.crm-ck-tel { color: var(--crm-text); }
   .crm-ku .crm-dkopf-zu { grid-column: 2; grid-row: 1; }
   .crm-ku .crm-dkopf-aktionen { grid-column: 1 / -1; justify-content: stretch; }
   .crm-ku .crm-dkopf-aktionen .btn { flex: 1; justify-content: center; }
+  .crm-ku .crm-dkopf-aktionen .crm-anrufen { flex: 1; display: flex; }
+  .crm-ku .crm-dkopf-aktionen .crm-anrufen > summary { width: 100%; }
+  .crm-anrufen .menue { left: 0; right: auto; }
   .crm-ku-saeule .spur { height: 64px; }
   .crm-ku-saeulen { gap: 3px; }
   .crm-ku-saeule span { font-size: 9.5px; }
