@@ -73,7 +73,7 @@ HEUTE = dt.date.today().isoformat()
 storage_write('vertreter', {'rev': 1, 'groups': [{'nr': '11', 'name': 'Vera Vertrieb', 'kurz': 'VV', 'telefon': '', 'plz': '', 'ort': '', 'land': ''},
                                                  {'nr': '12', 'name': 'Tom Tour', 'kurz': 'TT', 'telefon': '', 'plz': '', 'ort': '', 'land': ''}]})
 storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleischereien Nord oh. Kondi.', 'klasse': '', 'kategorie': ''},
-                                                     {'nr': '201', 'name': 'Mitarbeiter', 'klasse': '', 'kategorie': ''}]})   # Konditionszusatz: in der Kundenliste ausgeblendet
+                                                     {'nr': '201', 'name': 'Mitarbeiter', 'klasse': '', 'kategorie': ''}]})   # Kundengruppe: nur in der Suche, nicht in der Zeile
 
 
 def kunde(i, nr, firma, plz, ort, land='', aktiv=True, vt='11', vt2='', angebote=None, **extra):
@@ -412,8 +412,9 @@ with sync_playwright() as p:
           and pg.input_value('#k-status') == 'offen' and pg.locator('#k-phase').count() == 0)
     kopf_ = pg.eval_on_selector_all('#k-tabelle thead th', 'e => e.map((x) => x.textContent)')
     check('Kunden: Spalten Kontakt, Angebot (links neben Kategorie), Kategorie statt Segment', kopf_ == ['Kunde', 'Kontakt', 'Vertreter', 'Angebot', 'Kategorie', 'Status', 'Wiedervorlage'], kopf_)
-    check('Kunden: Filter heißen Vertreter 1, Vertreter 2, Angebot, Kategorie, Wiedervorlage',
-          [pg.evaluate(f"document.querySelector('#{i} option').textContent") for i in ('k-vertreter', 'k-vertreter2', 'k-angebot', 'k-segment', 'k-wv')] == ['Vertreter 1', 'Vertreter 2', 'Angebot', 'Kategorie', 'Wiedervorlage'])
+    filter_ = [pg.evaluate(f"document.querySelector('#{i} option').textContent") for i in ('k-vertreter', 'k-vertreter2', 'k-angebot', 'k-segment', 'k-wv1', 'k-wv2', 'k-termin')]
+    check('Kunden: Filter heißen Vertreter 1, Vertreter 2, Angebot, Kategorie, Wiedervorlage 1, Wiedervorlage 2, Termin (Inhaber 02.12.2026)',
+          filter_ == ['Vertreter 1', 'Vertreter 2', 'Angebot', 'Kategorie', 'Wiedervorlage 1', 'Wiedervorlage 2', 'Termin'], filter_)
     pg.select_option('#k-status', 'Inaktiv'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
     check('Filter Status „Nur inaktive“: Kunde und Interessent', 'Ruhender Handel' in pg.inner_text('#k-tabelle') and 'Ruhender Interessent' in pg.inner_text('#k-tabelle'))
     pg.select_option('#k-status', 'Interessent'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
@@ -454,7 +455,8 @@ with sync_playwright() as p:
     angebot_ = lambda key: pg.text_content(f'#k-tabelle tr:has(button[data-oeffnen="{key}"]) td.angebot')   # noqa: E731
     check('Spalte „Angebot“: wirksame Angebote mit Namen (direkt und über die Kundengruppe, einmal)', angebot_('kaaa111111111') == 'Wochenangebot', angebot_('kaaa111111111'))
     zeile_ = pg.inner_text('#k-tabelle tr:has(button[data-oeffnen="kaaa111111111"]) td.kunde')
-    check('Kundenzeile: Kundengruppe ohne „oh. Kondi.“, kein Signal-Hinweis, keine Angebotszeile mehr', 'Fleischereien Nord' in zeile_ and 'Kondi' not in zeile_ and 'Angebot' not in zeile_, zeile_)
+    check('Kundenzeile: nur Name, Kundennummer und Anschrift (Straße, PLZ, Ort) – keine Kundengruppe, kein Signal-Hinweis (Inhaber 02.12.2026)',
+          zeile_.split('\n') == ['Musterfleischerei Nord GmbH', 'KN 900001 · Musterstr. 10, 20095 Hamburg'], zeile_)
     suche_eine('probe markt', 'kccc333333333')
     z_ = zelle()
     check('Zwei Nummern in einem Feld bleiben lesbar wie eingegeben (nicht zu einer Nummer verschmolzen), Durchwahl „8104-12“ bleibt',
@@ -479,8 +481,8 @@ with sync_playwright() as p:
     pg.click('#dlg-kunde [data-schliessen]')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open && !document.querySelector('#dlg-kunde').open")
     pg.fill('#k-suche', 'fleischereien nord'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 5")
-    check('Suche nach Kundengruppe (Name): alle aktiven Kunden der Gruppe, keine Interessenten', 'Neukunde Grillhaus' not in pg.inner_text('#k-tabelle')
-          and 'Fleischereien Nord' in pg.inner_text('#k-tabelle tbody tr:first-child'))
+    check('Suche nach Kundengruppe (Name): alle aktiven Kunden der Gruppe, keine Interessenten – die Gruppe selbst steht nicht in der Zeile',
+          'Neukunde Grillhaus' not in pg.inner_text('#k-tabelle') and 'Musterfleischerei Nord' in pg.inner_text('#k-tabelle') and 'Fleischereien Nord' not in pg.inner_text('#k-tabelle'))
     pg.fill('#k-suche', 'KG 5'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 5")
     check('Suche nach Kundengruppe (Nummer „KG 5“)', 'Musterfleischerei Nord' in pg.inner_text('#k-tabelle'))
     check('Suchfeld nennt die Kundengruppe', 'Kundengruppe' in pg.get_attribute('#k-suche', 'placeholder'))
@@ -500,15 +502,41 @@ with sync_playwright() as p:
     pg.select_option('#k-angebot', 'Wochenangebot'); pg.wait_for_function("document.querySelectorAll('#k-tabelle button[data-oeffnen]').length > 0")
     check('Filter Angebot „Wochenangebot“: Kunden mit dem Angebot, keine Interessenten', pg.locator('#k-tabelle td.kunde .crm-pille.info').count() == 0 and any('Musterfleischerei' in z for z in zeilen_()), zeilen_())
     pg.select_option('#k-angebot', '')
-    pg.select_option('#k-wv', 'Monatlich'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 1 && !!document.querySelector('#k-tabelle button[data-oeffnen=\"kddd444444444\"]')")
-    check('Filter Wiedervorlage „Monatlich“: auch über Wiedervorlage 2', 'Alpen Feinkost' in pg.inner_text('#k-tabelle'))
-    hat_wv = "[...document.querySelectorAll('#k-tabelle tbody tr')].map((t) => [...t.querySelectorAll('td.wann select')].some((x) => x.value))"
-    pg.select_option('#k-wv', '+'); pg.wait_for_function(f"(() => {{ const l = {hat_wv}; return l.length > 1 && l.every(Boolean); }})()")
-    n_mit = len(pg.evaluate(hat_wv))
-    pg.select_option('#k-wv', '-'); pg.wait_for_function(f"(() => {{ const l = {hat_wv}; return l.length > 0 && !l.some(Boolean); }})()")
-    n_ohne = len(pg.evaluate(hat_wv))
-    pg.select_option('#k-wv', ''); pg.wait_for_function(f"document.querySelectorAll('#k-tabelle tbody tr').length === {n_mit + n_ohne}")
-    check('Filter Wiedervorlage „mit“ und „ohne“ teilen die Liste vollständig', n_mit >= 2 and n_ohne >= 1, (n_mit, n_ohne))
+    pg.select_option('#k-wv2', 'Monatlich'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 1 && !!document.querySelector('#k-tabelle button[data-oeffnen=\"kddd444444444\"]')")
+    check('Filter Wiedervorlage 2 „Monatlich“', 'Alpen Feinkost' in pg.inner_text('#k-tabelle'))
+    pg.select_option('#k-wv2', ''); pg.select_option('#k-wv1', 'Monatlich'); pg.wait_for_selector('#k-tabelle td.crm-leer')
+    check('Filter Wiedervorlage 1 „Monatlich“ sucht nur in Wiedervorlage 1 (Alpen Feinkost hat „Monatlich“ nur als Wiedervorlage 2)', 'Keine Kunden gefunden.' in pg.inner_text('#k-tabelle'))
+    keys_ = lambda: set(pg.eval_on_selector_all('#k-tabelle button[data-oeffnen]', 'b => b.map((x) => x.dataset.oeffnen)'))   # noqa: E731 – die Liste zeichnet beim Wechsel sofort neu
+    def je_wert(sel, werte):   # je Auswahl die angezeigten Kunden, danach wieder „alle“
+        out = {}
+        for w in werte:
+            pg.select_option(sel, w); out[w] = keys_()
+        pg.select_option(sel, ''); return out
+    pg.select_option('#k-wv1', '')
+    alle_ = keys_()
+    for sel_, feld_, name_ in (('#k-wv1', 'rhythmus1', 'Wiedervorlage 1'), ('#k-wv2', 'rhythmus2', 'Wiedervorlage 2')):
+        mo_ = je_wert(sel_, ('+', '-'))
+        mit_ = set(pg.evaluate(f"[...document.querySelectorAll('#k-tabelle tbody tr')].filter((t) => t.querySelector('td.wann select[data-feld={feld_}]').value)"
+                               ".map((t) => t.querySelector('button[data-oeffnen]').dataset.oeffnen)"))
+        check(f'Filter {name_} „mit“ und „ohne“: genau die Kunden mit bzw. ohne {name_}, zusammen die ganze Liste',
+              mo_['+'] == mit_ and mo_['-'] == alle_ - mit_ and mit_ and alle_ - mit_, (mo_, mit_))
+    # Termin: Daten mit Grenzfällen setzen (gestern, Sonntag dieser Woche, Montag danach), Seite neu laden, danach zurücksetzen
+    heute_ = dt.date.fromisoformat(HEUTE)
+    sonntag_ = heute_ + dt.timedelta(days=6 - heute_.weekday())
+    termine_ = {'kccc333333333': sonntag_, 'kddd444444444': sonntag_ + dt.timedelta(days=1), 'kfff666666666': heute_ - dt.timedelta(days=1)}
+    vorher_ = {k: dokument('crm-kunden')['eintraege'].get(k) or {} for k in termine_}
+    for k, d_ in termine_.items():
+        assert Bb.call('crm_kunde_save', {'key': k, 'felder': {'naechsterSchritt': 'Termin-Test', 'wiedervorlage': d_.isoformat()}})[0] == 200
+    pg.reload(); pg.wait_for_selector('#k-tabelle')
+    datum_ = {**{k: dt.date.fromisoformat(HEUTE) for k in ('kaaa111111111', 'kbbb222222222')}, **termine_}
+    soll_ = {'ueber': {k for k, d in datum_.items() if d < heute_}, 'wv-heute': {k for k, d in datum_.items() if d == heute_},
+             'woche': {k for k, d in datum_.items() if heute_ <= d <= sonntag_}, 'kuenftig': {k for k, d in datum_.items() if d > heute_}, 'ohne': alle_ - set(datum_)}
+    ist_ = je_wert('#k-termin', tuple(soll_))
+    check('Filter Termin: überfällig (gestern), heute, diese Woche (bis einschließlich Sonntag, nicht der Montag danach), künftig, ohne Termin – je genau die erwarteten Kunden',
+          ist_ == soll_ and 'kccc333333333' in ist_['woche'] and 'kddd444444444' not in ist_['woche'] and ist_['ueber'] == {'kfff666666666'}, (ist_, soll_))
+    for k, b_ in vorher_.items():
+        assert Bb.call('crm_kunde_save', {'key': k, 'felder': {'naechsterSchritt': b_.get('naechsterSchritt', ''), 'wiedervorlage': b_.get('wiedervorlage', '')}})[0] == 200
+    pg.reload(); pg.wait_for_selector('#k-tabelle')
     check('Vertreter 2 ohne „Kunden bearbeiten“: bei Kunden nur Text, bei Interessenten Auswahl', pg.locator('#k-tabelle select[data-v2-key="kbbb222222222"]').count() == 0
           and 'Vertreter 2: Vera Vertrieb' in pg.text_content('#k-tabelle tr:has(button[data-oeffnen="kbbb222222222"]) td.vt') and pg.locator(f'#k-tabelle select[data-v2-key="{INT["key"]}"]').count() == 1
           and pg.text_content(f'#k-tabelle label.crm-zweit:has(select[data-v2-key="{INT["key"]}"])').startswith('Vertreter 2'))

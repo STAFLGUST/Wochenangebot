@@ -27,7 +27,7 @@
   let csrf = '';
   const S = {
     d: null, tab: 'kunden', byKey: new Map(), signale: new Set(),   // Start mit „Kunden“ (Inhaber 02.12.2026)
-    kunden: { q: '', segment: '', vertreter: '', vertreter2: '', angebot: '', wv: '', status: 'offen', mein: false, signal: false, n: SEITE },
+    kunden: { q: '', segment: '', vertreter: '', vertreter2: '', angebot: '', wv1: '', wv2: '', termin: '', status: 'offen', mein: false, signal: false, n: SEITE },
     wv: { q: '', vertreter: '', termin: 'alle', wann: [], n: SEITE, reihenfolge: null },
     karte: { ja: true, nein: false, gebiet: '', gebiete: false, suche: '' },
   };
@@ -59,6 +59,7 @@
   const geld = (n) => (n ? F.euro(n) : '—');   // 0 = kein Wert eingetragen
   const zahl = (n) => (n ?? '') === '' || n === null ? '' : String(n).replace('.', ',');
   const heute = () => S.d.heute;
+  const wochentag = () => (new Date(heute() + 'T12:00:00').getDay() + 6) % 7;   // Mo = 0 … So = 6
   const tageBis = (iso) => { if (!iso) return Infinity; const a = new Date(iso + 'T12:00:00'), b = new Date(heute() + 'T12:00:00'); return Math.round((a - b) / 86400000); };
   const vName = (nr) => { if (!nr) return ''; const v = S.d.vertreter.find((x) => x.nr === nr); return v ? v.name : nr; };
   const wert = (k) => (k.crm.potenzialKg || 0) * (k.crm.preisKg || 0);
@@ -122,8 +123,7 @@
   /* Spalte „Angebot“: wirksame Angebote aus der Verwaltung (nur Namen); Interessenten haben keine (Inhaber 02.12.2026) */
   const angebotZelle = (k) => (k.art === 'interessent' ? '<span class="gedaempft">—</span>'
     : k.angebote.map((a) => `<div>${esc(a)}</div>`).join('') || '<span class="gedaempft">ohne Angebot</span>');
-  /* Kundengruppe in der Liste ohne Konditionszusatz („Fleischerei oh. Kondi.“ → „Fleischerei“, Inhaber 02.12.2026) */
-  const gruppeKurz = (g) => String(g || '').replace(/\s*(?:oh\.|ohne|mit)\s*Kondi(?:\.|tion(?:en)?)?\s*$/i, '');
+  const anschrift = (k) => [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const firmaKnopf = (k) => `<button type="button" class="crm-firma" data-oeffnen="${esc(k.key)}">${esc(k.firma || 'Ohne Firmenname')}</button>`;
   const opts = (liste, wert_, leer = '') => (leer !== null ? `<option value="">${esc(leer)}</option>` : '') + liste.map((v) => `<option value="${esc(v)}"${v === wert_ ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const vOpts = (wert_, leer = 'Alle Vertreter') => `<option value="">${esc(leer)}</option>` + S.d.vertreter.map((v) => `<option value="${esc(v.nr)}"${v.nr === wert_ ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
@@ -133,12 +133,26 @@
   function naechsterAnruf(r) {
     const v = String(r || '').toLowerCase(), tag = TAGE.findIndex((t) => v.includes(t));
     if (tag < 0) return Infinity;
-    const h = new Date(heute() + 'T12:00:00'), delta = (tag - ((h.getDay() + 6) % 7) + 7) % 7;
+    const h = new Date(heute() + 'T12:00:00'), delta = (tag - wochentag() + 7) % 7;
     const gerade = v.includes('ungerade') ? 1 : (v.includes('gerade') ? 0 : -1);
     for (let o = delta; o <= delta + 14; o += 7) { const d = new Date(h); d.setDate(h.getDate() + o); if (gerade < 0 || kw(d) % 2 === gerade) return o; }
     return Infinity;
   }
   const heuteAnrufen = (k) => k.crm.anrufAktiv && (naechsterAnruf(k.crm.rhythmus1) === 0 || naechsterAnruf(k.crm.rhythmus2) === 0);
+  /* Termin-Filter: „heute“ und „offen“ nach dem Anruf-Rhythmus, die übrigen nach dem Datum der Wiedervorlage */
+  function terminPasst(k, w) {
+    const t = tageBis(k.crm.wiedervorlage), hat = !!k.crm.wiedervorlage;
+    switch (w) {
+      case 'heute': return heuteAnrufen(k);
+      case 'offen': return k.crm.anrufAktiv && k.crm.anrufStatus !== 'Erledigt' && !!(k.crm.rhythmus1 || k.crm.rhythmus2);
+      case 'ueber': return hat && t < 0;
+      case 'wv-heute': return hat && t === 0;
+      case 'woche': return hat && t >= 0 && t <= 6 - wochentag();   // heute bis Sonntag
+      case 'kuenftig': return hat && t > 0;
+      case 'ohne': return !hat;
+      default: return true;
+    }
+  }
   const faellig = () => S.d.kunden.filter((k) => k.crm.naechsterSchritt && k.crm.wiedervorlage && tageBis(k.crm.wiedervorlage) <= 0);
 
   /* ---------- Kopf, Anmeldung, Thema ---------- */
@@ -223,10 +237,12 @@
   /* ---------- Kunden ---------- */
   /* Status-Filter: „offen“ = Aktive und Interessenten (Standard), „alle“, sonst genau dieser Status */
   const STATUS_FILTER = [['offen', 'Aktive und Interessenten'], ['Aktiv', 'Nur aktive'], ['Interessent', 'Nur Interessenten'], ['Inaktiv', 'Nur inaktive'], ['alle', 'Alle']];
+  const TERMIN_FILTER = [['', 'Termin'], ['ueber', 'Wiedervorlage überfällig'], ['wv-heute', 'Wiedervorlage heute'], ['woche', 'Wiedervorlage diese Woche'],
+    ['kuenftig', 'Wiedervorlage künftig'], ['ohne', 'ohne Termin']];
   const statusPasst = (k) => S.kunden.status === 'alle' || (S.kunden.status === 'offen' ? k.crm.status !== 'Inaktiv' : k.crm.status === S.kunden.status);
   const istMein = (k) => k.vertreter === S.d.ich || k.vertreter2 === S.d.ich;
-  /* Filter „Wiedervorlage“: '+' mit Rhythmus, '-' ohne, sonst genau dieser Rhythmus (Wann oder Wiedervorlage 2) */
-  const wvPasst = (k, w) => { const r = [k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean); return w === '+' ? r.length > 0 : w === '-' ? !r.length : r.includes(w); };
+  /* Filter „Wiedervorlage 1/2“ je Rhythmus (Inhaber 02.12.2026): '+' mit, '-' ohne, sonst genau dieser Rhythmus */
+  const wvPasst = (r, w) => (w === '+' ? !!r : w === '-' ? !r : r === w);
   /* Filter „Angebot“: '-' = Kunden ohne Angebot (Interessenten haben keine und zählen nicht), sonst Angebotsname */
   const angebotPasst = (k, a) => (a === '-' ? k.art !== 'interessent' && !k.angebote.length : k.angebote.includes(a));
   /* Wer sucht, sucht über alle Vertreter: „Meine Kunden“ und die Vertreter-Auswahl ruhen, solange etwas im Suchfeld
@@ -242,7 +258,9 @@
       if (vt && f.vertreter && k.vertreter !== f.vertreter) return false;
       if (vt && f.vertreter2 && (f.vertreter2 === '-' ? k.vertreter2 : k.vertreter2 !== f.vertreter2)) return false;
       if (f.angebot && !angebotPasst(k, f.angebot)) return false;
-      if (f.wv && !wvPasst(k, f.wv)) return false;
+      if (f.wv1 && !wvPasst(k.crm.rhythmus1, f.wv1)) return false;
+      if (f.wv2 && !wvPasst(k.crm.rhythmus2, f.wv2)) return false;
+      if (f.termin && !terminPasst(k, f.termin)) return false;
       return SU.passt(q, suchText(k));
     });
   }
@@ -287,6 +305,7 @@
     const host = $('#tab-kunden'), suche = sucheAktiv();
     const angebote = [...new Set(S.d.kunden.flatMap((k) => k.angebote))].sort((a, c) => a.localeCompare(c, 'de'));
     const wahl = (w, t, wert_) => `<option value="${esc(w)}"${w === wert_ ? ' selected' : ''}>${esc(t)}</option>`;
+    const wvWahl = (id, titel, w) => `<select id="${id}" aria-label="${titel}">${wahl('', titel, w)}${wahl('+', 'mit ' + titel, w)}${wahl('-', 'ohne ' + titel, w)}${S.d.rhythmen.map((r) => wahl(r, r, w)).join('')}</select>`;
     const fokus = document.activeElement && document.activeElement.id === 'k-suche' ? document.activeElement.selectionStart : null;
     host.innerHTML = `
       <div class="crm-titel"><h1>Kunden</h1><p>${liste.length} von ${S.d.kunden.length}${suche && (f.mein || f.vertreter || f.vertreter2) ? ' · Suche über alle Vertreter' : ''} · Stammdaten aus der Verwaltung, Kundenblatt im CRM</p>
@@ -299,12 +318,13 @@
         <select id="k-vertreter2" aria-label="Vertreter 2">${vOpts(f.vertreter2, 'Vertreter 2').replace('</option>', `</option>${wahl('-', 'ohne Vertreter 2', f.vertreter2)}`)}</select>
         <select id="k-angebot" aria-label="Angebot">${wahl('', 'Angebot', f.angebot)}${wahl('-', 'ohne Angebot', f.angebot)}${angebote.map((a) => wahl(a, a, f.angebot)).join('')}</select>
         <select id="k-segment" aria-label="Kategorie">${opts(S.d.segmente, f.segment, 'Kategorie')}</select>
-        <select id="k-wv" aria-label="Wiedervorlage">${wahl('', 'Wiedervorlage', f.wv)}${wahl('+', 'mit Wiedervorlage', f.wv)}${wahl('-', 'ohne Wiedervorlage', f.wv)}${S.d.rhythmen.map((r) => wahl(r, r, f.wv)).join('')}</select>
+        ${wvWahl('k-wv1', 'Wiedervorlage 1', f.wv1)}${wvWahl('k-wv2', 'Wiedervorlage 2', f.wv2)}
+        <select id="k-termin" aria-label="Termin der Wiedervorlage">${TERMIN_FILTER.map(([w, t]) => wahl(w, t, f.termin)).join('')}</select>
       </div>
       <div class="crm-tabelle-rahmen crm-glas crm-karten-rahmen"><table class="crm-tabelle crm-karten" id="k-tabelle">
         <thead><tr><th>Kunde</th><th>Kontakt</th><th>Vertreter</th><th>Angebot</th><th>Kategorie</th><th>Status</th><th>Wiedervorlage</th></tr></thead>
         <tbody>${liste.slice(0, f.n).map((k) => `<tr class="${k.aktiv ? '' : 'aus'}">
-          <td class="kunde">${firmaKnopf(k)} ${k.art === 'interessent' ? '<span class="crm-pille info">Interessent</span>' : ''}<div class="gedaempft">${k.nr ? 'KN ' + esc(k.nr) + ' · ' : ''}${esc([k.plz, k.ort].filter(Boolean).join(' ') || 'Ort fehlt')}${k.gruppe ? ' · ' + esc(gruppeKurz(k.gruppe)) : ''}</div></td>
+          <td class="kunde">${firmaKnopf(k)} ${k.art === 'interessent' ? '<span class="crm-pille info">Interessent</span>' : ''}<div class="gedaempft">${k.nr ? 'KN ' + esc(k.nr) + ' · ' : ''}${esc(anschrift(k) || 'Anschrift fehlt')}</div></td>
           <td class="kontakt" data-label="Kontakt">${kontaktZelle(k)}</td>
           <td class="nw vt" data-label="Vertreter">${vName(k.vertreter) ? esc(vName(k.vertreter)) : '<span class="gedaempft">—</span>'}${v2Zelle(k)}</td>
           <td class="angebot" data-label="Angebot">${angebotZelle(k)}</td>
@@ -341,12 +361,7 @@
       if (!k) return false;
       if (f.vertreter && k.vertreter !== f.vertreter && k.vertreter2 !== f.vertreter) return false;
       if (f.wann.length && !f.wann.includes(k.crm.rhythmus1 || '__ohne__')) return false;
-      const t = tageBis(k.crm.wiedervorlage), hat = !!k.crm.wiedervorlage;
-      if (f.termin === 'heute' && !heuteAnrufen(k)) return false;
-      if (f.termin === 'offen' && !(k.crm.anrufAktiv && k.crm.anrufStatus !== 'Erledigt' && (k.crm.rhythmus1 || k.crm.rhythmus2))) return false;
-      if (f.termin === 'ueber' && !(hat && t < 0)) return false;
-      if (f.termin === 'wv-heute' && !(hat && t === 0)) return false;
-      if (f.termin === 'kuenftig' && !(hat && t > 0)) return false;
+      if (!terminPasst(k, f.termin)) return false;
       return SU.passt(q, SU.heu(k.firma, k.nr, k.ort, namen(k), telefone(k)));
     });
   }
@@ -492,7 +507,7 @@
       if (S.karte.gebiet && g !== S.karte.gebiet) continue;
       zahl[l.genau]++;
       if (!m.has(l.id)) {
-        const titel = l.genau === 'plz' ? `${l.id} ${k.ort}` : [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        const titel = l.genau === 'plz' ? `${l.id} ${k.ort}` : anschrift(k);
         m.set(l.id, { plz: l.id, lat: l.lat, lon: l.lon, x: px(l.lon), y: py(l.lat), genau: l.genau, gebiet: g, titel, liste: [] });
       }
       m.get(l.id).liste.push(k);
@@ -848,7 +863,7 @@
     const b = darf();
     $('#kunde-kicker').textContent = [k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), k.crm.segment !== 'Nicht zugeordnet' ? k.crm.segment : '', k.crm.status].filter(Boolean).join(' · ');
     $('#kunde-titel').textContent = k.firma || 'Kunde';
-    $('#kunde-sub').textContent = [[k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), vName(k.vertreter) ? 'Vertreter ' + vName(k.vertreter) : 'ohne Vertreter',
+    $('#kunde-sub').textContent = [anschrift(k), vName(k.vertreter) ? 'Vertreter ' + vName(k.vertreter) : 'ohne Vertreter',
       k.crm.geaendert ? `zuletzt geändert ${deZeit(k.crm.geaendert)} von ${k.crm.geaendertVon}` : ''].filter(Boolean).join(' · ');
     kopfAktionen(k);
     $('#kunde-reiter').innerHTML = kuReiter(k);
@@ -1121,7 +1136,7 @@
     }
     // Filter
     const f = { 'k-status': ['kunden', 'status'], 'k-segment': ['kunden', 'segment'], 'k-vertreter': ['kunden', 'vertreter'], 'k-vertreter2': ['kunden', 'vertreter2'],
-      'k-angebot': ['kunden', 'angebot'], 'k-wv': ['kunden', 'wv'],
+      'k-angebot': ['kunden', 'angebot'], 'k-wv1': ['kunden', 'wv1'], 'k-wv2': ['kunden', 'wv2'], 'k-termin': ['kunden', 'termin'],
       'wv-termin': ['wv', 'termin'], 'wv-vertreter': ['wv', 'vertreter'] }[el.id];
     if (f) { S[f[0]][f[1]] = el.value; S[f[0]].n = SEITE; f[0] === 'kunden' ? kunden() : wiedervorlagen(true); return; }
     if (el.matches('[data-wann]')) { S.wv.wann = $$('[data-wann]:checked').map((x) => x.value); S.wv.n = SEITE; $('#wv-wann summary').textContent = S.wv.wann.length ? `Wann: ${S.wv.wann.length} gewählt` : 'Wann: alle'; wiedervorlagen(true); return; }
