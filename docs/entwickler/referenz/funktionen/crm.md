@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 193 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 197 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -111,7 +111,9 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 **Laden**
 
+- `startWahl()` – Erste Ansicht: null = Standard des Servers (eigener Vertreter, sonst der erste); der gemerkte nur mit Master-Recht ohne eigenen Vertreter und nur, solange es …
 - `laden(wahl)`
+- `vorladen(c)`
 - `zeichne(host, c)`
 
 **Bausteine**
@@ -160,7 +162,8 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Datum, Zahlen, Namen**
 
-- `telAnzeige(n)` – Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, Leerzeichen, Rufnummer ohne Gliederung („0172 - 630 15 60“ → „0172 6301560“, …
+- `telTeile(n)` – Vorwahl und Rufnummer einer gespeicherten Nummer: die erste Zifferngruppe mit 0 vor einem Leerzeichen, „/“ oder „-“; die Rufnummer ohne Gliederung, eine …
+- `telAnzeige(n)`
 - `kontaktListe(k)` – Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner, haupt), danach Namen aus den Stammdaten bzw. der …
 - `anrufNummern(k)` – Alle Nummern eines Kunden mit Inhaber: Zentrale, dann je Ansprechpartner (Hauptansprechpartner zuerst); gleiche Ziffern einmal, die erste gewinnt (Menü …
 - `kontaktZelle(k)` – Spalte „Kontakt“ (Kundenliste, Wiedervorlagen): Zentrale, Hauptansprechpartner mit seinen eigenen Nummern, weitere als Hinweis – jede Nummer steht bei ihrem …
@@ -265,6 +268,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Fenster „Ansprechpartner“ (anlegen, ändern, entfernen, Hauptansprechpartner)**
 
+- `ktNummer(f, name)` – Nummer aus Vorwahl und Rufnummer; Fehlertext oder [Nummer]
 - `kontaktDialog(i, vorlage)`
 - `ktMeldung(text)`
 - `kontakteSpeichern(liste, vorher)` – Liste mit „vorher“ speichern, höchstens ein Aufruf zur Zeit
@@ -340,4 +344,4 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `zelle()` – Spalte „Kontakt“: jede Nummer steht bei ihrem Besitzer (vorher zwei unabhängige Spalten, Firmennummer neben dem ersten Namen)
 - `vj(d_)`
 - `summe(kunden, von, bis)`
-- `seite(user, pw, ip, breite, thema)`
+- `seite(user, pw, ip, breite, thema, kennzahlen)`

@@ -49,7 +49,9 @@ function crm_cockpit_ansicht(array $me, ?string $wunsch): array
 {
     $master = may($me, 'crm.master');
     $ich = (string)($me['vertreter'] ?? '');
-    if ($wunsch === null || $wunsch === '') $wunsch = $ich !== '' ? $ich : ($master ? 'alle' : 'ohne');
+    // ohne Wunsch immer eine Verkäufer-Ansicht (Inhaber 02.12.2026): der eigene Vertreter, mit Master-Recht sonst der erste
+    // Vertreter (ohne Vertreter in den Stammdaten „ohne Vertreter“) – das Master-Cockpit nur auf Wunsch („alle“)
+    if ($wunsch === null || $wunsch === '') $wunsch = $ich !== '' ? $ich : ($master ? (crm_vertreter()[0]['nr'] ?? '_') : 'ohne');
     if (!$master) {
         if ($wunsch === 'ohne' && $ich === '') return ['art' => 'ohne', 'vertreter' => null];
         if ($wunsch !== $ich) fail('Die Ansicht anderer Vertreter und das Master-Cockpit sehen nur Mitarbeiter mit dem Recht „CRM: Master-Cockpit“.', 403);

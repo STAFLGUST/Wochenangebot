@@ -308,6 +308,9 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-kkarte .wege { display: flex; flex-direction: column; gap: 4px; }
 .crm-kkarte .weg { display: grid; grid-template-columns: 18px 54px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 32px; color: inherit; text-decoration: none; font-size: 14px; }
 .crm-kkarte .weg .i { color: var(--crm-muted); }
+.crm-kk-notiz { margin: 0; color: var(--crm-muted); font-size: 13px; font-style: italic; overflow-wrap: anywhere; white-space: pre-line; }   /* Notiz zum Ansprechpartner */
+.crm-tel-feld { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--crm-muted); }
+.crm-tel { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }   /* Vorwahl und Rufnummer */
 .crm-kkarte .weg .art { font-size: 12px; color: var(--crm-muted); }
 .crm-kkarte .weg span:last-child { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .crm-kkarte .weg:hover span:last-child { text-decoration: underline; }
@@ -442,6 +445,9 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ck-vtwahl { flex-direction: row !important; }
 .crm-ck-vtwahl[hidden] { display: none !important; }
 .crm-ck-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.crm-ck-kpi-knopf { margin: 0 0 14px; min-height: 32px; }   /* Kennzahlen ein- und ausblenden (zugeklappt als Vorauswahl) */
+.crm-ck-kpi-knopf .i { transform: rotate(-90deg); transition: transform .15s; }
+.crm-ck-kpi-knopf[aria-expanded="true"] .i { transform: rotate(90deg); }
 .crm-ck-d { font-style: normal; font-weight: 650; }
 .crm-ck-d.plus { color: var(--crm-ok); }
 .crm-ck-d.minus { color: var(--crm-fehler); }

@@ -182,9 +182,12 @@ X.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'anrufStatus': 'Noc
 Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'praeferenz': 'vormittags anrufen'}})
 c = dokument('crm-kunden')['eintraege']['kaaa111111111']
 check('gleichzeitiges Bearbeiten verschiedener Felder überschreibt nichts', c['anrufStatus'] == 'Nochmal' and c['praeferenz'] == 'vormittags anrufen' and c['segment'] == 'Fleischerei', c)
-st, r = Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': [{'name': 'Clara Koch', 'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'telefon2': '0170 2222', 'email': 'c.koch@beispiel.example'},
+st, r = Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': [{'name': 'Clara Koch', 'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'telefon2': '0170 2222', 'email': 'c.koch@beispiel.example',
+                                                                                    'notiz': ' leicht reizbar\nvormittags besser '},
                                                                                    {'name': '', 'funktion': '', 'telefon': '', 'email': ''}]}})
-check('Ansprechpartner mit zweiter Telefonnummer gespeichert, leere Zeile weggelassen', st == 200 and r['kunde']['crm']['kontakte'] == [{'name': 'Clara Koch', 'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'telefon2': '0170 2222', 'email': 'c.koch@beispiel.example'}], r)
+check('Ansprechpartner mit zweiter Telefonnummer und Notiz (Inhaber 02.12.2026) gespeichert, leere Zeile weggelassen', st == 200 and r['kunde']['crm']['kontakte'] == [{'name': 'Clara Koch',
+      'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'telefon2': '0170 2222', 'email': 'c.koch@beispiel.example', 'notiz': 'leicht reizbar\nvormittags besser'}], r)
+check('Ansprechpartner: Notiz über 300 Zeichen → 422', Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': [{'name': 'A', 'notiz': 'x' * 301}]}})[0] == 422)
 check('Ansprechpartner: Telefon 2 zu lang → 422', Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': [{'name': 'A', 'telefon2': '1' * 41}]}})[0] == 422)
 # Ansprechpartner und Notiz mit dem Stand beim Öffnen („vorher“, nur erweitert): wer als Zweiter speichert, überschreibt nicht still
 alt_k = r['kunde']['crm']['kontakte']
@@ -383,7 +386,15 @@ with sync_playwright() as p:
         return ctx, pg
 
     ctx, pg = anmelden('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
-    pg.wait_for_selector('#tab-cockpit .crm-ck-kpis')
+    pg.wait_for_selector('#k-tabelle')
+    reiter_ = pg.eval_on_selector_all('#crm-tabs [data-tab]', 'b => b.map((x) => [x.dataset.tab, x.getAttribute("aria-selected")])')
+    check('CRM öffnet mit „Kunden“, danach „Cockpit“ (Inhaber 02.12.2026)', reiter_[:2] == [['kunden', 'true'], ['cockpit', 'false']] and pg.is_hidden('#tab-cockpit')
+          and pg.is_visible('#tab-kunden') and pg.evaluate('location.hash') == '#kunden', reiter_)
+    pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit [data-ck-kpis]')
+    check('Cockpit: Kennzahlen-Leiste zugeklappt, Knopf „Kennzahlen einblenden“', pg.is_hidden('#ck-kpis') and pg.get_attribute('[data-ck-kpis]', 'aria-expanded') == 'false'
+          and pg.text_content('[data-ck-kpis]').strip() == 'Kennzahlen einblenden')
+    pg.click('[data-ck-kpis]'); pg.wait_for_selector('#ck-kpis:not([hidden])')
+    check('… Knopf klappt die Leiste auf', pg.get_attribute('[data-ck-kpis]', 'aria-expanded') == 'true' and pg.text_content('[data-ck-kpis]').strip() == 'Kennzahlen ausblenden')
     kp = pg.inner_text('#tab-cockpit')
     check('Cockpit ohne zugeordneten Vertreter: Hinweis, Kennzahlen, Heute dran (Wiedervorlagen), letzte Aktivität, keine Umsätze', 'Aktive Kunden' in kp
           and 'Angebot nachfassen' in kp and 'Muster schicken' in kp and 'Erstgespräch vor Ort' in kp and 'kein Vertreter zugeordnet' in kp and '€' not in kp, kp[:500])
@@ -423,12 +434,12 @@ with sync_playwright() as p:
                tel: [...z.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href')) }; }""")
     z_ = zelle()
     check('Kontakt: Zentrale, dann der Ansprechpartner mit Funktion und seinen eigenen Nummern (Telefon, Mobil an der Vorwahl erkannt)',
-          z_['zentrale'] == 'Zentrale0431 99887766' and z_['person'] == 'Clara Koch · Küchenchefin' and z_['nr'] == ['Telefon0431 1111', 'Mobil0170 2222']
+          z_['zentrale'] == 'Zentrale0431 9988 7766' and z_['person'] == 'Clara Koch · Küchenchefin' and z_['nr'] == ['Telefon0431 1111', 'Mobil0170 2222']
           and z_['tel'] == ['tel:043199887766', 'tel:04311111', 'tel:01702222'], z_)
     suche_eine('alpen', 'kddd444444444')
     z_ = zelle()
-    check('Kontakt ohne Zentrale: Hauptansprechpartner (erster), Nummer einheitlich („0172 - 630 15 60“ → „0172 6301560“), weitere als Hinweis',
-          z_['zentrale'] == '' and z_['person'] == 'Marc Lischick' and z_['nr'] == ['Mobil0172 6301560'] and z_['weitere'] == '+2 weitere: Herr Quadt, Ida Inhaberin'
+    check('Kontakt ohne Zentrale: Hauptansprechpartner (erster), Nummer nach der Vorwahl in Viererblöcken („0172 - 630 15 60“ → „0172 6301 560“), weitere als Hinweis',
+          z_['zentrale'] == '' and z_['person'] == 'Marc Lischick' and z_['nr'] == ['Mobil0172 6301 560'] and z_['weitere'] == '+2 weitere: Herr Quadt, Ida Inhaberin'
           and z_['tel'] == ['tel:01726301560'], z_)
     check('Beschriftung „Wiedervorlage 2“ unter „Wann“ in der Liste', pg.text_content('#k-tabelle tbody tr td.wann label.crm-zweit').startswith('Wiedervorlage 2'))
     gespeichert = lambda: pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url)   # noqa: E731 – auf die Antwort warten, nicht auf die Meldung (kann vom vorigen Speichern noch stehen)
@@ -437,7 +448,7 @@ with sync_playwright() as p:
     check('„Wiedervorlage 2“ (zweiter Rhythmus) direkt in der Liste gespeichert', dokument('crm-kunden')['eintraege']['kddd444444444'].get('rhythmus2') == 'Monatlich')
     suche_eine('musterfleischerei', 'kaaa111111111')
     z_ = zelle()
-    check('Kontakt mit Namen aus den Stammdaten (ohne Nummer): Zentrale, erster Name, „+1 weiterer“', z_['zentrale'] == 'Zentrale040 1234567'
+    check('Kontakt mit Namen aus den Stammdaten (ohne Nummer): Zentrale, erster Name, „+1 weiterer“', z_['zentrale'] == 'Zentrale040 1234 567'
           and z_['person'] == 'Frau Beispiel' and z_['nr'] == [] and z_['weitere'] == '+1 weiterer: Herr Test', z_)
     angebot_ = lambda key: pg.text_content(f'#k-tabelle tr:has(button[data-oeffnen="{key}"]) td.angebot')   # noqa: E731
     check('Spalte „Angebot“: wirksame Angebote mit Namen (direkt und über die Kundengruppe, einmal)', angebot_('kaaa111111111') == 'Wochenangebot', angebot_('kaaa111111111'))
@@ -558,17 +569,34 @@ with sync_playwright() as p:
           pg.text_content('#kontakt-titel') == 'Neuer Ansprechpartner' and pg.is_checked('#kt-haupt') and pg.is_hidden('#kt-entfernen'))
     pg.click('#kt-speichern'); pg.wait_for_function("document.querySelector('#kontakt-meldung').textContent !== ''")
     check('ohne Namen: Hinweis im Fenster, nichts gespeichert', 'Namen' in pg.text_content('#kontakt-meldung') and offen() and namen() == [])
-    pg.fill('#kt-name', 'Dora Disponentin'); pg.fill('#kt-funktion', 'Disposition'); pg.fill('#kt-telefon', '0176 - 555 66 77')
+    felder_ = pg.eval_on_selector_all('#dlg-kontakt .crm-tel-feld', 'e => e.map((x) => [x.firstChild.textContent.trim(), [...x.querySelectorAll("input")].map((i) => i.id)])')
+    check('Fenster: „Telefon 1“ und „Telefon 2“ (statt Telefon/Mobil) je mit eigenem Feld für die Vorwahl, Notizfeld (Inhaber 02.12.2026)',
+          felder_ == [['Telefon 1', ['kt-telefon-vw', 'kt-telefon']], ['Telefon 2', ['kt-telefon2-vw', 'kt-telefon2']]] and pg.is_visible('#kt-notiz')
+          and 'Mobil' not in pg.inner_text('#dlg-kontakt'), felder_)
+    pg.fill('#kt-name', 'Dora Disponentin'); pg.fill('#kt-funktion', 'Disposition')
+    for vw_, nr_, meld_ in (('04a', '555', 'Vorwahl bitte nur aus Ziffern'), ('', '555 66 77', 'Bitte die Vorwahl eintragen'), ('0176', '', 'Rufnummer zur Vorwahl')):
+        pg.fill('#kt-telefon-vw', vw_); pg.fill('#kt-telefon', nr_); pg.click('#kt-speichern')
+        pg.wait_for_function(f"document.querySelector('#kontakt-meldung').textContent.includes({meld_!r})")
+        check(f'Telefon 1 „{vw_}“ / „{nr_}“: Hinweis „{meld_} …“, Fenster bleibt offen, nichts gespeichert', offen() and namen() == []
+              and pg.evaluate("document.activeElement.id") == 'kt-telefon-vw', pg.text_content('#kontakt-meldung'))
+    pg.fill('#kt-telefon-vw', '0176'); pg.fill('#kt-telefon', '555 66 77'); pg.fill('#kt-notiz', 'immer gut drauf')
     with gespeichert():
         pg.click('#kt-speichern')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
     d_ = dokument('crm-kunden')['eintraege']['kaaa111111111']['kontakte']
-    check('Ansprechpartner angelegt: Mobilnummer aus „Telefon“ unter „Mobil“ gespeichert (Feld telefon2, Eingabe unverändert)',
-          d_ == [{'name': 'Dora Disponentin', 'funktion': 'Disposition', 'telefon': '', 'telefon2': '0176 - 555 66 77', 'email': ''}], d_)
+    check('Ansprechpartner angelegt: Vorwahl und Rufnummer als eine Nummer, Mobilnummer bleibt in Telefon 1 (kein Tausch mehr), Notiz',
+          d_ == [{'name': 'Dora Disponentin', 'funktion': 'Disposition', 'telefon': '0176 555 66 77', 'telefon2': '', 'email': '', 'notiz': 'immer gut drauf'}], d_)
     k_ = pg.inner_text('#kontakte .crm-kkarte.haupt')
-    check('Karte: Hauptansprechpartner mit Funktion, „Mobil 0176 5556677“ (einheitlich, anklickbar), Stammdaten-Namen dahinter',
-          'Dora Disponentin' in k_ and 'Hauptansprechpartner' in k_ and 'Disposition' in k_ and '0176 5556677' in k_ and 'Mobil' in k_
+    check('Karte: Hauptansprechpartner mit Funktion, „Mobil 0176 5556 677“ (Viererblöcke, anklickbar), Notiz, Stammdaten-Namen dahinter',
+          'Dora Disponentin' in k_ and 'Hauptansprechpartner' in k_ and 'Disposition' in k_ and '0176 5556 677' in k_ and 'Mobil' in k_
+          and pg.text_content('#kontakte .crm-kkarte.haupt .crm-kk-notiz') == 'immer gut drauf'
           and pg.get_attribute('#kontakte .crm-kkarte.haupt a[href^="tel:"]', 'href') == 'tel:01765556677' and karten() == ['Dora Disponentin', 'Frau Beispiel', 'Herr Test'], (k_, karten()))
+    check('Übersicht: Notiz beim Ansprechpartner', 'immer gut drauf' in pg.text_content('#kunde-inhalt .crm-ku-ap'))
+    pg.click('#kontakte [data-kontakt-bearbeiten="0"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
+    check('Fenster „bearbeiten“: gespeicherte Nummer wieder in Vorwahl und Rufnummer (in Viererblöcken) geteilt, Notiz da', pg.input_value('#kt-telefon-vw') == '0176'
+          and pg.input_value('#kt-telefon') == '5556 677' and pg.input_value('#kt-telefon2-vw') == '' and pg.input_value('#kt-notiz') == 'immer gut drauf',
+          [pg.input_value(x) for x in ('#kt-telefon-vw', '#kt-telefon', '#kt-notiz')])
+    pg.click('#dlg-kontakt [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
     # zweite Sitzung ergänzt inzwischen einen Ansprechpartner: Hinweis im Fenster, Karten mit der neuen Fassung, nichts überschrieben, Eingabe bleibt
     _k = dokument('crm-kunden')['eintraege']['kaaa111111111']['kontakte']
     st_x, _ = X.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'kontakte': _k + [{'name': 'Erik Einkauf'}]}, 'vorher': {'kontakte': _k}})
@@ -592,12 +620,14 @@ with sync_playwright() as p:
     pg.click('#kontakte [data-kontakt-bearbeiten="2"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
     check('Fenster „bearbeiten“: Werte von Erik, nicht Hauptansprechpartner, „Entfernen“ sichtbar', pg.text_content('#kontakt-titel') == 'Ansprechpartner bearbeiten'
           and pg.input_value('#kt-name') == 'Erik Einkauf' and not pg.is_checked('#kt-haupt') and pg.is_visible('#kt-entfernen'))
-    pg.fill('#kt-telefon', '040 / 765 43 - 21'); pg.fill('#kt-email', 'erik@musterfleischerei.example')
+    pg.fill('#kt-telefon-vw', '040'); pg.fill('#kt-telefon', '765 43 - 21'); pg.fill('#kt-telefon2', '0170 / 33 44 55'); pg.fill('#kt-email', 'erik@musterfleischerei.example')
     with gespeichert():
         pg.click('#kt-speichern')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
     k_ = pg.inner_text('#kontakte .crm-kkarte:has-text("Erik Einkauf")')
-    check('Festnetznummer als „Telefon“ in einheitlicher Schreibweise („040 / 765 43 - 21“ → „040 7654321“)', 'Telefon' in k_ and '040 7654321' in k_ and 'Mobil' not in k_, k_)
+    e_ = next(x for x in dokument('crm-kunden')['eintraege']['kaaa111111111']['kontakte'] if x['name'] == 'Erik Einkauf')
+    check('Festnetznummer als „Telefon“ in Viererblöcken („040“ + „765 43 - 21“ → „040 7654 321“); ganze Nummer im Feld Rufnummer geht ohne Vorwahlfeld',
+          'Telefon' in k_ and '040 7654 321' in k_ and '0170 3344 55' in k_ and (e_['telefon'], e_['telefon2']) == ('040 765 43 - 21', '0170 / 33 44 55'), (k_, e_))
     mails_ = pg.eval_on_selector_all('#kunde-aktionen .crm-mail .menue a', 'a => a.map((x) => [x.getAttribute("href"), x.querySelector("b").textContent])')
     check('Kopf: Menü „E-Mail“ – allgemeine Adresse und jeder Ansprechpartner mit Adresse öffnen das E-Mail-Programm (mailto:)', mails_ == [['mailto:einkauf@musterfleischerei.example', 'Allgemein'],
           ['mailto:erik@musterfleischerei.example', 'Erik Einkauf']], mails_)
@@ -605,8 +635,8 @@ with sync_playwright() as p:
     pg.click('#kunde-aktionen .crm-anrufen summary')
     m_ = pg.inner_text('#kunde-aktionen .crm-anrufen .menue')
     check('Kopf: Menü „Anrufen“ – Zentrale und jede Nummer mit Namen und Art (Ansprechpartner ohne Nummer fehlen)', pg.is_visible('#kunde-aktionen .crm-anrufen .menue')
-          and 'Zentrale' in m_ and '040 1234567' in m_ and 'Dora Disponentin' in m_ and 'Mobil' in m_ and '0176 5556677' in m_ and 'Erik Einkauf' in m_ and '040 7654321' in m_ and 'Fritz' not in m_
-          and pg.locator('#kunde-aktionen .crm-anrufen .menue a').count() == 3, m_)
+          and 'Zentrale' in m_ and '040 1234 567' in m_ and 'Dora Disponentin' in m_ and 'Mobil' in m_ and '0176 5556 677' in m_ and 'Erik Einkauf' in m_ and '040 7654 321' in m_ and 'Fritz' not in m_
+          and pg.locator('#kunde-aktionen .crm-anrufen .menue a').count() == 4, m_)
     pg.screenshot(path=os.path.join(SH, 'crm_anrufen_1280.png'))
     pg.click('#kunde-aktionen .crm-anrufen summary')
     pg.locator('#kontakte').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_kontakte_1280.png'))
@@ -833,7 +863,7 @@ with sync_playwright() as p:
     pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden]) #kontakte .crm-kkarte')
     pg.click('#kunde-aktionen .crm-anrufen summary'); pg.screenshot(path=os.path.join(SH, 'crm_kontakte_dunkel_1280.png'))
     check('dunkel: Menü „Anrufen“ mit beiden Mobilnummern (Hauptansprechpartner zuerst)', pg.eval_on_selector_all('#kunde-aktionen .crm-anrufen .menue .nr', 'e => e.map((x) => x.textContent)')
-          == ['0172 6301560', '01519 1234567'])
+          == ['0172 6301 560', '01519 1234 567'])
     ctx.close()
 
     kt_ = dokument('crm-kunden')['eintraege']['kaaa111111111']['kontakte']
@@ -962,7 +992,7 @@ check('MHD-Kachel ohne Preise, Beträge und Mengen', '123456' not in json.dumps(
 st, c = MONA.call('crm_cockpit')
 check('MHD-Kachel je Vertreter: nur Kunden der Ansicht (Vertreter oder Vertreter 2)', st == 200 and c['ansicht'] == 'vertreter'
       and [x['key'] for x in c['mhd']['kunden']] == ['kbbb222222222'], c.get('mhd', {}).get('kunden'))
-check('MHD-Kachel im Master-Cockpit: alle Kunden', [x['key'] for x in A.call('crm_cockpit')[1]['mhd']['kunden']] == ['kccc333333333', 'kaaa111111111', 'kbbb222222222'])
+check('MHD-Kachel im Master-Cockpit: alle Kunden', [x['key'] for x in A.call('crm_cockpit&vertreter=alle')[1]['mhd']['kunden']] == ['kccc333333333', 'kaaa111111111', 'kbbb222222222'])
 WV = {'artikel': '700002', 'kunden': ['kccc333333333', 'kfff666666666'], 'datum': tag(2)}
 check('Wiedervorlage: nur mit CRM bearbeiten → 403', MIA.call('crm_mhd_wiedervorlage', WV)[0] == 403)
 check('Wiedervorlage: nur mit MHD-Ware → 403', Bb.call('crm_mhd_wiedervorlage', WV)[0] == 403)
@@ -1039,7 +1069,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
     pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
     pg.fill('#au-user', 'verena'); pg.fill('#pw1', 'Leserin-Zugang-1'); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
-    pg.goto(B + '/module/crm/'); pg.wait_for_selector('#tab-cockpit .crm-ck-raster')
+    pg.goto(B + '/module/crm/#cockpit'); pg.wait_for_selector('#tab-cockpit .crm-ck-raster')
     check('ohne Recht MHD-Ware: keine Kachel im Cockpit', pg.locator('.crm-ck-mhdkarte').count() == 0)
     ctx.close()
     br.close()
@@ -1133,6 +1163,9 @@ st, c = V.call('crm_cockpit')
 check('ohne zugeordneten Vertreter und ohne Master: Ansicht „ohne“ – keine Zahlen', st == 200 and c['ansicht'] == 'ohne' and c['kennzahlen'] is None and c['signale'] == [] and c['top'] == []
       and V.call('crm_cockpit&vertreter=11')[0] == 403)
 st, c = GF.call('crm_cockpit')
+check('Master-Recht ohne eigenen Vertreter, ohne Wunsch: Verkäufer-Ansicht des ersten Vertreters (Inhaber 02.12.2026)', st == 200 and c['ansicht'] == 'vertreter'
+      and c['vertreter'] == '11' and c['vergleich'] is None and c['rechte']['master'] is True, (st, c.get('ansicht'), c.get('vertreter')))
+st, c = GF.call('crm_cockpit&vertreter=alle')
 z = c.get('kennzahlen') or {}
 vg = {x['nr']: x for x in c.get('vergleich') or []}
 ALLE = {'900001', '900002', '900003', '900006', '999999'}
@@ -1148,7 +1181,8 @@ check('Master: Ansicht eines Vertreters (12: nur Beispiel Catering)', st == 200 
 st, c = GF.call('crm_cockpit&vertreter=_')
 check('Master: Kunden ohne Vertreter', st == 200 and c['ansicht'] == 'ohne_vertreter' and c['kennzahlen']['j365'] == summe({'900006'}, *J365))
 check('Master: unbekannter Vertreter 404, ungültige Angabe 422', GF.call('crm_cockpit&vertreter=99')[0] == 404 and GF.call('crm_cockpit&vertreter=' + 'a%3Bb')[0] == 422)
-check('Administrator: Master-Cockpit', A.call('crm_cockpit')[1].get('ansicht') == 'master')
+check('Administrator: zuerst eine Verkäufer-Ansicht, Master-Cockpit auf Wunsch', A.call('crm_cockpit')[1].get('ansicht') == 'vertreter'
+      and A.call('crm_cockpit&vertreter=alle')[1].get('ansicht') == 'master')
 st, c = VK.call('crm_cockpit')
 roh = json.dumps(c)
 check('Nur kg (€ verboten): keine Umsätze im Cockpit, Mengen ja, Top-Kunden nach Menge', st == 200 and '"umsatz' not in roh and c['kennzahlen']['j365'] == {'menge': summe(VERA, *J365)['menge']}
@@ -1211,15 +1245,21 @@ check('Umsatzstatistik: Bestellpausen mit derselben Regel (gemeinsame Funktion) 
 with sync_playwright() as p:
     br = p.chromium.launch()
 
-    def seite(user, pw, ip, breite=1280, thema='light'):
+    def seite(user, pw, ip, breite=1280, thema='light', kennzahlen=True):
         ctx = br.new_context(viewport={'width': breite, 'height': 900}, extra_http_headers={'X-Forwarded-For': ip}, locale='de-DE', timezone_id='Europe/Berlin', color_scheme=thema)
         pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e))); pg.on('console', lambda m: fehler.append(m.text) if m.type == 'error' else None)
         pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
         pg.fill('#au-user', user); pg.fill('#pw1', pw); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
-        pg.goto(B + '/module/crm/'); pg.wait_for_selector('#tab-cockpit .crm-ck-kpis')
+        pg.goto(B + '/module/crm/'); pg.wait_for_selector('#k-tabelle')   # Start mit „Kunden“
+        pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit [data-ck-kpis]')
+        if kennzahlen:
+            pg.click('[data-ck-kpis]'); pg.wait_for_selector('#ck-kpis:not([hidden])')
         return ctx, pg
 
     ctx, pg = seite('vv', 'Editor-Zugang-77', '198.51.100.31')
+    pg.reload(); pg.wait_for_selector('#tab-cockpit #ck-kpis:not([hidden])')
+    check('UI Kennzahlen: aufgeklappt bleibt aufgeklappt (je Browser gemerkt); Adresse #cockpit öffnet das Cockpit', pg.get_attribute('[data-ck-kpis]', 'aria-expanded') == 'true'
+          and pg.get_attribute('#crm-tabs [data-tab="cockpit"]', 'aria-selected') == 'true')
     t = pg.inner_text('#tab-cockpit')
     tl = t.lower()   # Überschriften und Kennzeichen erscheinen in Großbuchstaben (CSS)
     check('UI Mein Cockpit: Titel, Vertreter, Umsatz und Menge des Monats mit Vorjahr, Signale', 'Mein Cockpit' in t and 'vertreter 11' in tl and 'vera vertrieb' in tl
@@ -1290,6 +1330,10 @@ with sync_playwright() as p:
     ctx.close()
 
     ctx, pg = seite('gf', 'Konto-Passwort-9', '198.51.100.32')
+    check('UI Master-Recht ohne eigenen Vertreter: Cockpit öffnet mit der Verkäufer-Ansicht des ersten Vertreters (Inhaber 02.12.2026)',
+          pg.text_content('#tab-cockpit h1') == 'Cockpit · Vera Vertrieb' and pg.get_attribute('[data-ck-modus="vertreter"]', 'aria-pressed') == 'true'
+          and pg.get_attribute('[data-ck-wahl="alle"]', 'aria-pressed') == 'false' and pg.input_value('#ck-vertreter') == '11', pg.text_content('#tab-cockpit h1'))
+    pg.click('[data-ck-wahl="alle"]'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent === 'Vertrieb gesamt'")
     t = pg.inner_text('#tab-cockpit')
     check('UI Master-Cockpit: Vertrieb gesamt, Vertreter im Vergleich, auffällige Kunden, Kunden ohne Vertreter', 'Vertrieb gesamt' in t and 'vertreter im vergleich' in t.lower()
           and '11 – Vera Vertrieb' in t and 'ohne Vertreter' in t and 'auffällige kunden' in t.lower() and pg.get_attribute('[data-ck-wahl="alle"]', 'aria-pressed') == 'true', t[:600])
@@ -1306,7 +1350,15 @@ with sync_playwright() as p:
     check('UI Master: Vertreter-Auswahl', 'Probe Markt Ost' in pg.inner_text('#tab-cockpit'))
     pg.click('[data-ck-wahl="alle"]'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent === 'Vertrieb gesamt'")
     pg.click('[data-ck-modus="vertreter"]'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent.startsWith('Cockpit ·')")
-    check('UI Master: Umschalter Verkäufer-Ansicht', pg.is_visible('#ck-vertreter'))
+    check('UI Master: Umschalter Verkäufer-Ansicht – zurück zum zuletzt gewählten Vertreter', pg.is_visible('#ck-vertreter') and pg.input_value('#ck-vertreter') == '11')
+    pg.select_option('#ck-vertreter', '12'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent.includes('Tom Tour')")
+    pg.click('[data-ck-wahl="alle"]'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent === 'Vertrieb gesamt'")
+    pg.reload(); pg.wait_for_function("(document.querySelector('#tab-cockpit h1') || {}).textContent === 'Cockpit · Tom Tour'")
+    check('UI Master: neu geöffnet wieder die Verkäufer-Ansicht – des zuletzt gewählten Vertreters, nie das Master-Cockpit', pg.input_value('#ck-vertreter') == '12'
+          and pg.get_attribute('[data-ck-wahl="alle"]', 'aria-pressed') == 'false')
+    pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('[data-k-chip="signal"]')
+    pg.click('[data-k-chip="signal"]'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 1")
+    check('UI Kunden „Mit Signal“ folgt der Ansicht des Cockpits (Vertreter 12: Beispiel Catering)', 'Beispiel Catering' in pg.inner_text('#k-tabelle'), pg.inner_text('#k-tabelle')[:200])
     ctx.close()
 
     ctx, pg = seite('vn', 'Weg-Kennwort-42', '198.51.100.34')
@@ -1320,7 +1372,9 @@ with sync_playwright() as p:
     check('UI Pop-up ohne € und kg: keine Zahlen, Hinweis', '€' not in ue and 'ausgeblendet' in ue and 'top-artikel' in ue.lower(), ue[:400])
     ctx.close()
 
-    ctx, pg = seite('vv', 'Editor-Zugang-77', '198.51.100.31', breite=390, thema='dark')
+    ctx, pg = seite('vv', 'Editor-Zugang-77', '198.51.100.31', breite=390, thema='dark', kennzahlen=False)
+    pg.screenshot(path=os.path.join(SH, 'crm_mein_cockpit_zu_390.png'), full_page=False)
+    pg.click('[data-ck-kpis]'); pg.wait_for_selector('#ck-kpis:not([hidden])')
     bw = pg.evaluate('document.documentElement.scrollWidth')
     check('390 px dunkel: Mein Cockpit ohne seitliches Scrollen', bw <= 390, bw)
     pg.screenshot(path=os.path.join(SH, 'crm_mein_cockpit_390.png'), full_page=True)
@@ -1334,6 +1388,7 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_karten_390.png'), full_page=False)
     ctx.close()
     ctx, pg = seite('gf', 'Konto-Passwort-9', '198.51.100.32', breite=390)
+    pg.click('[data-ck-wahl="alle"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-vergleich')
     check('390 px: Master-Cockpit ohne seitliches Scrollen (Vergleich als Karten)', pg.evaluate('document.documentElement.scrollWidth') <= 390 and pg.is_hidden('.crm-ck-vergleich thead'))
     pg.screenshot(path=os.path.join(SH, 'crm_master_cockpit_390.png'), full_page=True)
     ctx.close()
