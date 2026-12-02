@@ -599,7 +599,8 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   (Rückfall auf die Vorversion), werden aber nicht mehr gezeigt. Die Liste (`crm_liste`) liefert dazu `aktiv` (= Status nicht
   Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren);
   die Oberfläche nennt die Felder „Telefon 1“ und „Telefon 2“ (seit 02.12.2026) und fragt Vorwahl und Rufnummer getrennt ab;
-  gespeichert wird „Vorwahl Rufnummer“ wie eingegeben. `kontakte[].notiz`: Notiz je Ansprechpartner (bis 300 Zeichen, seit
+  eine geänderte Nummer wird als „Vorwahl Rufnummer“ gespeichert, eine unveränderte bleibt, wie sie war (auch ältere ohne
+  Vorwahl). `kontakte[].notiz`: Notiz je Ansprechpartner (bis 300 Zeichen, seit
   02.12.2026, fehlt bei älteren; nicht im CSV-Export, nicht im Protokoll). Der erste Eintrag in
   `kontakte` ist der Hauptansprechpartner (Reihenfolge, kein eigenes Feld). Ob eine Nummer „Mobil“ heißt, entscheidet die Vorwahl
   (015x–017x); angezeigt wird sie einheitlich (`telAnzeige` in `crm.js`: Vorwahl, dann die Rufnummer in Viererblöcken von links,

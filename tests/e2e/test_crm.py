@@ -129,7 +129,8 @@ check('ohne Anmeldung: 401', N.call('crm_start')[0] == 401 and N.call('crm_kunde
 check('Tester ohne CRM-Recht: 403', O.call('crm_start')[0] == 403 and O.call('crm_verlauf&key=kaaa111111111')[0] == 403)
 st, d = V.call('crm_start')
 check('crm.sehen: Start ok, ohne Bearbeiten/Export; Umsätze in € und Mengen in kg Standard an, kein Master-Cockpit', st == 200
-      and d['rechte'] == {'bearbeiten': False, 'exportieren': False, 'stammdaten': False, 'euro': True, 'kg': True, 'master': False, 'einzel': False, 'einzelBearbeiten': False}
+      and d['rechte'] == {'bearbeiten': False, 'exportieren': False, 'stammdaten': False, 'euro': True, 'kg': True, 'master': False, 'einzel': False, 'einzelBearbeiten': False,
+                         'angebotSenden': False}
       and d['ich'] == '', d.get('rechte'))
 for a, b in (('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': 'Catering'}}), ('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': 'x'}),
              ('crm_interessent_save', {'firma': 'Neu GmbH'}), ('crm_export', {})):
@@ -151,7 +152,8 @@ check('ohne CSRF-Token: 403', Bb.call('crm_kunde_save', {'key': 'kaaa111111111',
 Bb.csrf = csrf
 st, d = A.call('crm_start')
 check('Administrator: alle Rechte inkl. Stammdaten-Verweis und Master-Cockpit', st == 200
-      and d['rechte'] == {'bearbeiten': True, 'exportieren': True, 'stammdaten': True, 'euro': True, 'kg': True, 'master': True, 'einzel': True, 'einzelBearbeiten': True}, d.get('rechte'))
+      and d['rechte'] == {'bearbeiten': True, 'exportieren': True, 'stammdaten': True, 'euro': True, 'kg': True, 'master': True, 'einzel': True, 'einzelBearbeiten': True,
+                         'angebotSenden': True}, d.get('rechte'))
 
 # ── Kunden aus den Stammdaten (nur lesend) ──
 st, d = Bb.call('crm_start')
@@ -367,7 +369,7 @@ storage_write('kunden', KUNDEN)
 # Ansprechpartner mit unterschiedlich geschriebenen Nummern (Spalte „Kontakt“, Karten, einheitliche Anzeige): Mobilnummer im
 # Feld „Telefon“, gegliederte Schreibweisen, ein Ansprechpartner ohne Nummer
 st, _ = Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'kontakte': [
-    {'name': 'Marc Lischick', 'telefon2': '0172 - 630 15 60', 'email': 'm.lischick@beispiel.example'}, {'name': 'Herr Quadt'},
+    {'name': 'Marc Lischick', 'telefon2': '0172 - 630 15 60', 'email': 'm.lischick@beispiel.example'}, {'name': 'Herr Quadt', 'telefon': '6301560'},   # ältere Nummer ohne Vorwahl
     {'name': 'Ida Inhaberin', 'funktion': 'Inhaberin', 'telefon': '01519 / 123 45 67'}]}})
 assert st == 200
 
@@ -390,11 +392,10 @@ with sync_playwright() as p:
     reiter_ = pg.eval_on_selector_all('#crm-tabs [data-tab]', 'b => b.map((x) => [x.dataset.tab, x.getAttribute("aria-selected")])')
     check('CRM öffnet mit „Kunden“, danach „Cockpit“ (Inhaber 02.12.2026)', reiter_[:2] == [['kunden', 'true'], ['cockpit', 'false']] and pg.is_hidden('#tab-cockpit')
           and pg.is_visible('#tab-kunden') and pg.evaluate('location.hash') == '#kunden', reiter_)
-    pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit [data-ck-kpis]')
-    check('Cockpit: Kennzahlen-Leiste zugeklappt, Knopf „Kennzahlen einblenden“', pg.is_hidden('#ck-kpis') and pg.get_attribute('[data-ck-kpis]', 'aria-expanded') == 'false'
-          and pg.text_content('[data-ck-kpis]').strip() == 'Kennzahlen einblenden')
-    pg.click('[data-ck-kpis]'); pg.wait_for_selector('#ck-kpis:not([hidden])')
-    check('… Knopf klappt die Leiste auf', pg.get_attribute('[data-ck-kpis]', 'aria-expanded') == 'true' and pg.text_content('[data-ck-kpis]').strip() == 'Kennzahlen ausblenden')
+    pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-klappe')
+    check('Cockpit: Kennzahlen-Leiste zugeklappt, Knopf „Kennzahlen“', pg.is_hidden('#tab-cockpit .crm-ck-kpis') and pg.text_content('.crm-ck-klappe > summary').strip() == 'Kennzahlen')
+    pg.click('.crm-ck-klappe > summary'); pg.wait_for_selector('#tab-cockpit .crm-ck-kpis', state='visible')
+    check('… Knopf klappt die Leiste auf, der Fokus bleibt auf dem Knopf', pg.evaluate("document.activeElement.tagName") == 'SUMMARY')
     kp = pg.inner_text('#tab-cockpit')
     check('Cockpit ohne zugeordneten Vertreter: Hinweis, Kennzahlen, Heute dran (Wiedervorlagen), letzte Aktivität, keine Umsätze', 'Aktive Kunden' in kp
           and 'Angebot nachfassen' in kp and 'Muster schicken' in kp and 'Erstgespräch vor Ort' in kp and 'kein Vertreter zugeordnet' in kp and '€' not in kp, kp[:500])
@@ -574,11 +575,12 @@ with sync_playwright() as p:
           felder_ == [['Telefon 1', ['kt-telefon-vw', 'kt-telefon']], ['Telefon 2', ['kt-telefon2-vw', 'kt-telefon2']]] and pg.is_visible('#kt-notiz')
           and 'Mobil' not in pg.inner_text('#dlg-kontakt'), felder_)
     pg.fill('#kt-name', 'Dora Disponentin'); pg.fill('#kt-funktion', 'Disposition')
-    for vw_, nr_, meld_ in (('04a', '555', 'Vorwahl bitte nur aus Ziffern'), ('', '555 66 77', 'Bitte die Vorwahl eintragen'), ('0176', '', 'Rufnummer zur Vorwahl')):
+    for vw_, nr_, meld_, feld_ in (('04a', '555', 'Vorwahl bitte nur aus Ziffern', 'kt-telefon-vw'), ('', '555 66 77', 'Bitte die Vorwahl eintragen', 'kt-telefon-vw'),
+                                   ('0176', '', 'Rufnummer zur Vorwahl', 'kt-telefon'), ('0176', '0176 5556677', 'Rufnummer ohne Vorwahl', 'kt-telefon')):
         pg.fill('#kt-telefon-vw', vw_); pg.fill('#kt-telefon', nr_); pg.click('#kt-speichern')
         pg.wait_for_function(f"document.querySelector('#kontakt-meldung').textContent.includes({meld_!r})")
-        check(f'Telefon 1 „{vw_}“ / „{nr_}“: Hinweis „{meld_} …“, Fenster bleibt offen, nichts gespeichert', offen() and namen() == []
-              and pg.evaluate("document.activeElement.id") == 'kt-telefon-vw', pg.text_content('#kontakt-meldung'))
+        check(f'Telefon 1 „{vw_}“ / „{nr_}“: Hinweis „{meld_} …“, Fokus im betroffenen Feld, Fenster bleibt offen, nichts gespeichert', offen() and namen() == []
+              and pg.evaluate("document.activeElement.id") == feld_, (pg.text_content('#kontakt-meldung'), pg.evaluate("document.activeElement.id")))
     pg.fill('#kt-telefon-vw', '0176'); pg.fill('#kt-telefon', '555 66 77'); pg.fill('#kt-notiz', 'immer gut drauf')
     with gespeichert():
         pg.click('#kt-speichern')
@@ -857,13 +859,31 @@ with sync_playwright() as p:
     check('CSV-Download über die Oberfläche', dl.value.suggested_filename.startswith('CRM_') and dl.value.suggested_filename.endswith('.csv'), dl.value.suggested_filename)
     bg = pg.evaluate("getComputedStyle(document.body).backgroundColor")
     check('dunkles Design', bg == 'rgb(18, 16, 17)', bg)
+    pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-klappe')
     pg.screenshot(path=os.path.join(SH, 'crm_cockpit_dunkel_1280.png'), full_page=True)
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
     pg.click('#k-tabelle button[data-oeffnen="kddd444444444"]'); pg.wait_for_selector('#dlg-kunde[open]')
     pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden]) #kontakte .crm-kkarte')
     pg.click('#kunde-aktionen .crm-anrufen summary'); pg.screenshot(path=os.path.join(SH, 'crm_kontakte_dunkel_1280.png'))
-    check('dunkel: Menü „Anrufen“ mit beiden Mobilnummern (Hauptansprechpartner zuerst)', pg.eval_on_selector_all('#kunde-aktionen .crm-anrufen .menue .nr', 'e => e.map((x) => x.textContent)')
-          == ['0172 6301 560', '01519 1234 567'])
+    check('dunkel: Menü „Anrufen“ mit allen Nummern (Hauptansprechpartner zuerst), eine ältere ohne Vorwahl wie gespeichert',
+          pg.eval_on_selector_all('#kunde-aktionen .crm-anrufen .menue .nr', 'e => e.map((x) => x.textContent)') == ['0172 6301 560', '6301560', '01519 1234 567'])
+    pg.click('#kunde-aktionen .crm-anrufen summary')
+    quadt_ = lambda: dokument('crm-kunden')['eintraege']['kddd444444444']['kontakte'][1]   # noqa: E731
+    pg.click('#kontakte [data-kontakt-bearbeiten="1"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
+    check('Altnummer ohne Vorwahl: steht im Fenster unverändert unter Rufnummer', pg.input_value('#kt-telefon-vw') == '' and pg.input_value('#kt-telefon') == '6301560')
+    pg.fill('#kt-notiz', '<b>leise</b> sprechen')
+    with pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url):
+        pg.click('#kt-speichern')
+    pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
+    check('Altnummer ohne Vorwahl: nur die Notiz geändert – speicherbar, die Nummer bleibt, wie sie war (kein „Bitte die Vorwahl eintragen“)',
+          quadt_()['telefon'] == '6301560' and quadt_()['notiz'] == '<b>leise</b> sprechen', quadt_())
+    check('Notiz mit spitzen Klammern erscheint als Text, nicht als HTML', pg.text_content('#kontakte .crm-kkarte:has-text("Herr Quadt") .crm-kk-notiz') == '<b>leise</b> sprechen'
+          and pg.locator('#kontakte .crm-kk-notiz b').count() == 0)
+    pg.click('#kontakte [data-kontakt-bearbeiten="1"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
+    pg.fill('#kt-telefon', '6301561'); pg.click('#kt-speichern')
+    pg.wait_for_function("document.querySelector('#kontakt-meldung').textContent.includes('Bitte die Vorwahl eintragen')")
+    check('… wird die Altnummer geändert, gilt die Vorwahl wieder', quadt_()['telefon'] == '6301560')
+    pg.click('#dlg-kontakt [data-schliessen]')
     ctx.close()
 
     kt_ = dokument('crm-kunden')['eintraege']['kaaa111111111']['kontakte']
@@ -1183,6 +1203,11 @@ check('Master: Kunden ohne Vertreter', st == 200 and c['ansicht'] == 'ohne_vertr
 check('Master: unbekannter Vertreter 404, ungültige Angabe 422', GF.call('crm_cockpit&vertreter=99')[0] == 404 and GF.call('crm_cockpit&vertreter=' + 'a%3Bb')[0] == 422)
 check('Administrator: zuerst eine Verkäufer-Ansicht, Master-Cockpit auf Wunsch', A.call('crm_cockpit')[1].get('ansicht') == 'vertreter'
       and A.call('crm_cockpit&vertreter=alle')[1].get('ansicht') == 'master')
+check('Kundenliste „Mit Signal“ (crm_signale): eigener Vertreter (auch als Vertreter 2), mit Master-Recht ohne eigenen Vertreter alle, ohne Vertreter keine; '
+      'nur Schlüssel; ohne Anmeldung 401, ohne CRM-Recht 403',
+      set(VV.call('crm_signale')[1]['keys']) == {'kaaa111111111', 'kbbb222222222', 'kccc333333333'} and VB.call('crm_signale')[1] == {'ok': True, 'keys': ['kbbb222222222']}
+      and set(GF.call('crm_signale')[1]['keys']) == {'kaaa111111111', 'kbbb222222222', 'kccc333333333', 'kfff666666666'} and V.call('crm_signale')[1]['keys'] == []
+      and N.call('crm_signale')[0] == 401 and O.call('crm_signale')[0] == 403, (VV.call('crm_signale')[1], GF.call('crm_signale')[1]))
 st, c = VK.call('crm_cockpit')
 roh = json.dumps(c)
 check('Nur kg (€ verboten): keine Umsätze im Cockpit, Mengen ja, Top-Kunden nach Menge', st == 200 and '"umsatz' not in roh and c['kennzahlen']['j365'] == {'menge': summe(VERA, *J365)['menge']}
@@ -1245,21 +1270,29 @@ check('Umsatzstatistik: Bestellpausen mit derselben Regel (gemeinsame Funktion) 
 with sync_playwright() as p:
     br = p.chromium.launch()
 
-    def seite(user, pw, ip, breite=1280, thema='light', kennzahlen=True):
+    def kennzahlen_auf(pg):
+        pg.click('#tab-cockpit .crm-ck-klappe > summary'); pg.wait_for_selector('#tab-cockpit .crm-ck-kpis', state='visible')
+
+    def seite(user, pw, ip, breite=1280, thema='light', kennzahlen=True, adresse='#cockpit'):
         ctx = br.new_context(viewport={'width': breite, 'height': 900}, extra_http_headers={'X-Forwarded-For': ip}, locale='de-DE', timezone_id='Europe/Berlin', color_scheme=thema)
         pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e))); pg.on('console', lambda m: fehler.append(m.text) if m.type == 'error' else None)
         pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
         pg.fill('#au-user', user); pg.fill('#pw1', pw); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
-        pg.goto(B + '/module/crm/'); pg.wait_for_selector('#k-tabelle')   # Start mit „Kunden“
-        pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit [data-ck-kpis]')
+        pg.goto(B + '/module/crm/' + adresse)
+        if adresse != '#cockpit':
+            pg.wait_for_selector('#k-tabelle'); return ctx, pg
+        pg.wait_for_selector('#tab-cockpit .crm-ck-klappe')
         if kennzahlen:
-            pg.click('[data-ck-kpis]'); pg.wait_for_selector('#ck-kpis:not([hidden])')
+            kennzahlen_auf(pg)
         return ctx, pg
 
     ctx, pg = seite('vv', 'Editor-Zugang-77', '198.51.100.31')
-    pg.reload(); pg.wait_for_selector('#tab-cockpit #ck-kpis:not([hidden])')
-    check('UI Kennzahlen: aufgeklappt bleibt aufgeklappt (je Browser gemerkt); Adresse #cockpit öffnet das Cockpit', pg.get_attribute('[data-ck-kpis]', 'aria-expanded') == 'true'
-          and pg.get_attribute('#crm-tabs [data-tab="cockpit"]', 'aria-selected') == 'true')
+    pg.evaluate("localStorage.setItem('crm.cockpit.vertreter', '12')")   # gemerkte Wahl zählt nur mit Master-Recht ohne eigenen Vertreter
+    pg.reload(); pg.wait_for_selector('#tab-cockpit .crm-ck-klappe')
+    check('UI neu geöffnet: Kennzahlen wieder zugeklappt (Vorauswahl), Adresse #cockpit öffnet das Cockpit, Verkäufer ohne Master: eigener Vertreter trotz gemerkter Wahl',
+          pg.is_hidden('#tab-cockpit .crm-ck-kpis') and pg.get_attribute('#crm-tabs [data-tab="cockpit"]', 'aria-selected') == 'true'
+          and pg.text_content('#tab-cockpit h1') == 'Mein Cockpit', pg.text_content('#tab-cockpit h1'))
+    kennzahlen_auf(pg)
     t = pg.inner_text('#tab-cockpit')
     tl = t.lower()   # Überschriften und Kennzeichen erscheinen in Großbuchstaben (CSS)
     check('UI Mein Cockpit: Titel, Vertreter, Umsatz und Menge des Monats mit Vorjahr, Signale', 'Mein Cockpit' in t and 'vertreter 11' in tl and 'vera vertrieb' in tl
@@ -1279,6 +1312,7 @@ with sync_playwright() as p:
           and pg.locator('#ku-gekauft .crm-ku-kaeufe li').first.inner_text().startswith(wt_) and '€' not in gk and ' kg' not in gk and pg.is_visible('#ku-gekauft [data-ku-tab="kennzahlen"]'), gk)
     check('UI Übersicht: keine Statistik (Kacheln, Balken) – die steht im Reiter „Kennzahlen“', pg.locator('[data-ku-panel="uebersicht"] .crm-ku-kpis, [data-ku-panel="uebersicht"] .crm-ku-saeule').count() == 0
           and 'Verlauf' not in [t.strip() for t in pg.eval_on_selector_all('#kunde-reiter [data-ku-tab]', 'b => b.map((x) => x.textContent)')])
+    check('UI Übersicht ohne Rechte zum Senden (nur „CRM ansehen“): keine Karte „Angebote“', pg.locator('#ku-angebote').count() == 0)
     pg.screenshot(path=os.path.join(SH, 'crm_kunde_uebersicht_1280.png'), full_page=False)
     pg.click('#ku-gekauft [data-ku-tab="kennzahlen"]'); pg.wait_for_selector('#dlg-kunde[open] [data-ku-panel="kennzahlen"]:not([hidden]) .crm-ku-kpis')
     ue = pg.inner_text('[data-ku-panel="kennzahlen"]')
@@ -1329,7 +1363,12 @@ with sync_playwright() as p:
     pg.click('#dlg-kunde [data-schliessen]')
     ctx.close()
 
-    ctx, pg = seite('gf', 'Konto-Passwort-9', '198.51.100.32')
+    ctx, pg = seite('gf', 'Konto-Passwort-9', '198.51.100.32', adresse='')
+    pg.wait_for_selector('[data-k-chip="signal"]')
+    check('UI Kunden ohne Besuch im Cockpit: „Mit Signal“ mit allen Kunden mit Signal (Master-Recht ohne eigenen Vertreter), Cockpit nicht geladen',
+          pg.text_content('[data-k-chip="signal"] b') == '4' and pg.inner_html('#tab-cockpit') == '', pg.text_content('[data-k-chip="signal"]'))
+    pg.click('[data-k-chip="signal"]'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 4")
+    pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-klappe'); kennzahlen_auf(pg)
     check('UI Master-Recht ohne eigenen Vertreter: Cockpit öffnet mit der Verkäufer-Ansicht des ersten Vertreters (Inhaber 02.12.2026)',
           pg.text_content('#tab-cockpit h1') == 'Cockpit · Vera Vertrieb' and pg.get_attribute('[data-ck-modus="vertreter"]', 'aria-pressed') == 'true'
           and pg.get_attribute('[data-ck-wahl="alle"]', 'aria-pressed') == 'false' and pg.input_value('#ck-vertreter') == '11', pg.text_content('#tab-cockpit h1'))
@@ -1347,18 +1386,18 @@ with sync_playwright() as p:
     check('UI Master: „Ansicht öffnen“ zeigt die Verkäufer-Ansicht des Vertreters', 'Beispiel Catering' in pg.inner_text('#tab-cockpit') and pg.is_visible('#ck-vertreter')
           and pg.input_value('#ck-vertreter') == '12')
     pg.select_option('#ck-vertreter', '11'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent.includes('Vera Vertrieb')")
-    check('UI Master: Vertreter-Auswahl', 'Probe Markt Ost' in pg.inner_text('#tab-cockpit'))
+    check('UI Master: Vertreter-Auswahl; aufgeklappte Kennzahlen bleiben beim Wechsel offen', 'Probe Markt Ost' in pg.inner_text('#tab-cockpit') and pg.is_visible('#tab-cockpit .crm-ck-kpis'))
+    pg.select_option('#ck-vertreter', '12'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent.includes('Tom Tour')")
     pg.click('[data-ck-wahl="alle"]'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent === 'Vertrieb gesamt'")
     pg.click('[data-ck-modus="vertreter"]'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent.startsWith('Cockpit ·')")
-    check('UI Master: Umschalter Verkäufer-Ansicht – zurück zum zuletzt gewählten Vertreter', pg.is_visible('#ck-vertreter') and pg.input_value('#ck-vertreter') == '11')
-    pg.select_option('#ck-vertreter', '12'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent.includes('Tom Tour')")
+    check('UI Master: Umschalter Verkäufer-Ansicht – zurück zum zuletzt gewählten Vertreter (12, nicht der erste)', pg.is_visible('#ck-vertreter') and pg.input_value('#ck-vertreter') == '12')
     pg.click('[data-ck-wahl="alle"]'); pg.wait_for_function("document.querySelector('#tab-cockpit h1').textContent === 'Vertrieb gesamt'")
     pg.reload(); pg.wait_for_function("(document.querySelector('#tab-cockpit h1') || {}).textContent === 'Cockpit · Tom Tour'")
     check('UI Master: neu geöffnet wieder die Verkäufer-Ansicht – des zuletzt gewählten Vertreters, nie das Master-Cockpit', pg.input_value('#ck-vertreter') == '12'
-          and pg.get_attribute('[data-ck-wahl="alle"]', 'aria-pressed') == 'false')
-    pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('[data-k-chip="signal"]')
-    pg.click('[data-k-chip="signal"]'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 1")
-    check('UI Kunden „Mit Signal“ folgt der Ansicht des Cockpits (Vertreter 12: Beispiel Catering)', 'Beispiel Catering' in pg.inner_text('#k-tabelle'), pg.inner_text('#k-tabelle')[:200])
+          and pg.get_attribute('[data-ck-wahl="alle"]', 'aria-pressed') == 'false' and pg.is_hidden('#tab-cockpit .crm-ck-kpis'))
+    pg.evaluate("localStorage.setItem('crm.cockpit.vertreter', '99')")
+    pg.reload(); pg.wait_for_function("(document.querySelector('#tab-cockpit h1') || {}).textContent === 'Cockpit · Vera Vertrieb'")
+    check('UI Master: gemerkter Vertreter, den es nicht mehr gibt → der erste Vertreter', pg.input_value('#ck-vertreter') == '11')
     ctx.close()
 
     ctx, pg = seite('vn', 'Weg-Kennwort-42', '198.51.100.34')
@@ -1374,7 +1413,7 @@ with sync_playwright() as p:
 
     ctx, pg = seite('vv', 'Editor-Zugang-77', '198.51.100.31', breite=390, thema='dark', kennzahlen=False)
     pg.screenshot(path=os.path.join(SH, 'crm_mein_cockpit_zu_390.png'), full_page=False)
-    pg.click('[data-ck-kpis]'); pg.wait_for_selector('#ck-kpis:not([hidden])')
+    kennzahlen_auf(pg)
     bw = pg.evaluate('document.documentElement.scrollWidth')
     check('390 px dunkel: Mein Cockpit ohne seitliches Scrollen', bw <= 390, bw)
     pg.screenshot(path=os.path.join(SH, 'crm_mein_cockpit_390.png'), full_page=True)
@@ -1458,6 +1497,9 @@ with sync_playwright() as p:
         pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open]')
         pg.click('#kunde-reiter [data-ku-tab="angebote"]'); pg.wait_for_selector('.crm-ez-liste [data-ez-oeffnen]')
         check(f'{breite}px: Reiter „Angebote“ mit dem Einzelangebot des Kunden', ez['nr'] in pg.inner_text('[data-ku-panel="angebote"]') and 'Im Portal' in pg.inner_text('.crm-ez-liste'))
+        if breite == 1280:
+            pg.wait_for_selector('#ku-angebote [data-senden^="e:"]', state='attached')
+            check('Karte „Angebote“ ohne Recht „Wochenangebot senden“: nur die Einzelangebote', pg.locator('#ku-angebote [data-senden="link"]').count() == 0)
         pg.click('[data-ez="neu"]'); pg.wait_for_selector('#ez-suche')
         pg.fill('#ez-suche', '700002'); pg.wait_for_selector('#ez-treffer [data-ez-treffer]')
         check(f'{breite}px: Artikelsuche mit Treffer', '700002' in pg.inner_text('#ez-treffer'))
@@ -1482,13 +1524,69 @@ with sync_playwright() as p:
         if breite == 390:
             check('390 px: Editor ohne seitliches Scrollen im Pop-up', pg.evaluate("document.querySelector('#dlg-kunde').scrollWidth <= document.querySelector('#dlg-kunde').clientWidth + 1"))
         pg.screenshot(path=os.path.join(SH, f'crm_einzelangebot_{breite}.png'), full_page=False)
-        pg.click('[data-ez="mail"]'); pg.wait_for_selector('#ez-mail')
+        pg.click('[data-ez="mail"]'); pg.wait_for_selector('#dlg-senden[open]')
+        check(f'{breite}px: „Per E-Mail senden“ öffnet das Fenster „Angebot senden“ mit diesem Angebot; ohne „CRM bearbeiten“ keine Notiz im Verlauf',
+              nr in pg.inner_text('#senden-angebote label:has(input:checked)') and pg.is_hidden('#senden-verlauf-zeile') and pg.is_visible('#senden-format'),
+              pg.inner_text('#senden-angebote'))
         expire_session(next(c['value'] for c in ctx.cookies() if c['name'].endswith('WA_ADMIN')))
-        pg.click('#ez-senden'); pg.wait_for_selector('#ez-mail [name="pw"]')
-        check(f'{breite}px: E-Mail – Bestätigung mit Passwort im Formular', 'Passwort' in pg.inner_text('#ez-mail'))
+        pg.click('#senden-knopf'); pg.wait_for_selector('#senden-pw-zeile:not([hidden])')
+        check(f'{breite}px: E-Mail – Bestätigung mit Passwort im Fenster', 'Passwort' in pg.inner_text('#senden-meldung'))
+        pg.click('#dlg-senden button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
         pg.click('[data-ez="liste"]'); pg.wait_for_selector('.crm-ez-liste')
         check(f'{breite}px: zurück zur Liste – neues Angebot steht oben', nr in pg.inner_text('.crm-ez-liste li:first-child'))
         pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+        ctx.close()
+    br.close()
+
+# ── „Angebot senden“ in der Übersicht (Inhaber 02.12.2026): Karte „Angebote“, Fenster mit Angebot, Form und gewählten Adressen.
+#    Diese Gruppe hat kein Postfach: der Versand endet mit der Meldung des Servers (erfolgreicher Versand: test_einzelangebote.py) ──
+st, r = A.call('user_save', {'id': '', 'name': 'Anton Senden', 'username': 'as', 'role': 'viewer', 'active': True, 'password': 'Senden-Zugang-88', 'mustChange': False,
+                             'grant': ['crm.sehen', 'crm.bearbeiten', 'einzelangebote.bearbeiten', 'kunden.sehen', 'wochenangebot.senden', 'versand.zugang']})
+assert st == 200, r
+with sync_playwright() as p:
+    br = p.chromium.launch()
+    for breite in (1280, 390):
+        ctx = br.new_context(viewport={'width': breite, 'height': 900}, extra_http_headers={'X-Forwarded-For': '198.51.100.44'}, locale='de-DE', timezone_id='Europe/Berlin')
+        pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
+        # erwartet: 403 „Bestätigung nötig“ und 409 „Versand nicht eingerichtet“ (meldet der Browser als Ladefehler)
+        pg.on('console', lambda m: fehler.append(m.text) if m.type == 'error' and '403 (Forbidden)' not in m.text and '409 (Conflict)' not in m.text else None)
+        pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
+        pg.fill('#au-user', 'as'); pg.fill('#pw1', 'Senden-Zugang-88'); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
+        pg.goto(B + '/module/crm/#kunden'); pg.wait_for_selector('#k-tabelle')
+        pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector(f'#ku-angebote [data-senden="e:{ez["id"]}"]')
+        karte_ = pg.inner_text('#ku-angebote')
+        if breite == 1280:
+            check('Karte „Angebote“: Angebotslink des Kunden und gültige Einzelangebote, je mit „Senden“', pg.locator('#ku-angebote [data-senden="link"]').count() == 1
+                  and 'Wochenangebot' in karte_ and ez['nr'] in karte_ and 1 <= pg.locator('#ku-angebote [data-senden^="e:"]').count() <= 3, karte_)
+            pg.locator('#ku-angebote').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_angebote_karte_1280.png'))
+            pg.click(f'#ku-angebote [data-senden="e:{ez["id"]}"]'); pg.wait_for_selector('#dlg-senden[open]')
+            an_ = pg.eval_on_selector_all('#senden-an input', 'x => x.map((i) => [i.value, i.checked, i.disabled])')
+            check('Fenster „Angebot senden“: gewähltes Einzelangebot, Form sichtbar, Adressen des Kunden (Hauptansprechpartner vorgewählt), ohne E-Mail ausgegraut',
+                  pg.is_checked(f'#senden-angebote input[value="e:{ez["id"]}"]') and pg.is_visible('#senden-format') and pg.is_visible('#senden-verlauf-zeile')
+                  and an_[:2] == [['einkauf@musterfleischerei.example', False, False], ['fritz@musterfleischerei.example', True, False]] and len(an_) == 3 and an_[2][1:] == [False, True], an_)
+            pg.check('#senden-an input[value="einkauf@musterfleischerei.example"]'); pg.fill('#senden-note', 'Wie am Telefon besprochen.')
+            pg.screenshot(path=os.path.join(SH, 'crm_angebot_senden_1280.png'))
+            expire_session(next(c['value'] for c in ctx.cookies() if c['name'].endswith('WA_ADMIN')))
+            pg.click('#senden-knopf'); pg.wait_for_selector('#senden-pw-zeile:not([hidden])')
+            check('Senden verlangt die Bestätigung: Passwortfeld im Fenster', 'Passwort' in pg.inner_text('#senden-meldung'))
+            pg.fill('#senden-pw', 'Senden-Zugang-88'); pg.click('#senden-knopf')
+            pg.wait_for_function("document.querySelector('#senden-meldung').classList.contains('fehler')")
+            check('… nach dem Passwort die Meldung des Servers im Fenster (hier ohne Postfach), Eingaben bleiben', pg.evaluate("document.querySelector('#dlg-senden').open")
+                  and 'nicht eingerichtet' in pg.text_content('#senden-meldung') and pg.input_value('#senden-note') == 'Wie am Telefon besprochen.'
+                  and pg.is_checked('#senden-an input[value="einkauf@musterfleischerei.example"]'), pg.text_content('#senden-meldung'))
+            pg.check('#senden-angebote input[value="link"]')
+            check('Angebotslink gewählt: ohne Wahl der Form', pg.is_hidden('#senden-format'))
+            pg.uncheck('#senden-an input[value="fritz@musterfleischerei.example"]'); pg.uncheck('#senden-an input[value="einkauf@musterfleischerei.example"]'); pg.click('#senden-knopf')
+            check('ohne Empfänger: Hinweis im Fenster', 'mindestens einen Empfänger' in pg.inner_text('#senden-meldung'))
+            pg.keyboard.press('Escape'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
+            check('Escape schließt nur das Fenster „Angebot senden“', pg.evaluate("document.querySelector('#dlg-kunde').open"))
+        else:
+            pg.click('#ku-angebote [data-senden="link"]'); pg.wait_for_selector('#dlg-senden[open]')
+            check('390 px: Fenster „Angebot senden“ ohne seitliches Scrollen', pg.evaluate("document.querySelector('#dlg-senden').scrollWidth <= document.querySelector('#dlg-senden').clientWidth + 1"))
+            pg.screenshot(path=os.path.join(SH, 'crm_angebot_senden_390.png'))
+            pg.click('#dlg-senden button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
+            check('390 px: Abbrechen schließt nur das Fenster', pg.evaluate("document.querySelector('#dlg-kunde').open"))
+            pg.locator('#ku-angebote').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_angebote_karte_390.png'))
         ctx.close()
     br.close()
 

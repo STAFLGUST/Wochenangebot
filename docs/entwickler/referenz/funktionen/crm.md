@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 197 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 207 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -10,6 +10,7 @@ _Aktionen: CRM · Vertrieb (Oberfläche crm.intern, Daten und Regeln in app/api/
 
 - `crm_key_param(v)` – Schlüssel aus der Anfrage (Kunden-ID der Verwaltung oder Interessent „i…“)
 - `crm_eintrag(key)` – Ein Eintrag der Liste (nach dem Speichern an die Oberfläche zurück)
+- `crm_versand_vermerken(key, me, verlauf, note, was, erg)` – „Angebot senden“: den Versand als E-Mail-Aktivität im Verlauf vermerken – nur auf Wunsch ($verlauf) und mit „CRM bearbeiten“; genannt werden die zugestellten …
 
 ## `app/api/module/crm/cockpit.php`
 
@@ -20,6 +21,7 @@ _CRM · Mein Cockpit, Master-Cockpit und die Zahlen im Kunden-Pop-up – Reiter 
 - `crm_um(w, r)` – [Umsatz, Menge] → nur die erlaubten Werte: umsatz (Cent), menge (Tausendstel kg)
 - `crm_zahlen_filtern(x, r)` – Felder umsatz…/menge… (auch in Listen darin) ohne das jeweilige Recht entfernen
 - `crm_cockpit_ansicht(me, wunsch)` – Ansicht: 'vertreter' (Nummer), 'master' (alle), 'ohne_vertreter' (Master: Kunden ohne Vertreter) oder 'ohne' (kein Vertreter zugeordnet, kein Master-Recht: …
+- `crm_signal_kunden(me)` – Kunden mit Signal im eigenen Bereich – Auswahl „Mit Signal“ der Kundenliste, unabhängig von der Ansicht des Cockpits: der eigene Vertreter, mit crm.master …
 - `crm_im_bereich(c, a)` – Gehört der Kunde der Verwaltung zur Ansicht?
 - `crm_signal_gewicht(s, r)` – Reihenfolge der Signale je Art: wirtschaftlich größte zuerst – nach dem, was der Mitarbeiter sehen darf (€, sonst kg)
 - `crm_cockpit(me, wunsch)` – Cockpit der Ansicht: Kennzahlen (Monat und Jahr bis zum Stand mit Vorjahr, 365 Tage), Signale, Top-Kunden und – im Master-Cockpit – die Vertreter im …
@@ -79,6 +81,8 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_kunde_status(id, c, blaetter)` – Status eines Kunden der Verwaltung (Cockpit: „aktive Kunden“ = Status Aktiv)
 - `crm_startseite(me)` – Startseite des Dashboards („Heute für Sie“, lib/startseite.php): Wiedervorlagen der eigenen Kunden und Interessenten (wie „Mein Cockpit“: Vertreter oder …
 - `crm_karte_punkte()` – Karte: Koordinaten der Anschriften aus dem Adressverzeichnis des Servers (lib/adressen.php) – je Kunde bzw. Interessent [Breite, Länge, 'h' \| 's'] …
+- `crm_empfaenger(c, an)` – Empfänger für „Angebot senden“ (Inhaber 02.12.2026): nur Adressen dieses Kunden – die allgemeine Adresse der Stammdaten (Anrede wie bisher mit dem …
+- `crm_aktivitaet_schreiben(key, art, notiz, me, naechster, faellig)` – Aktivität in den Verlauf (Schnappschuss von Firma und Kundennummer, GR-106): setzt „Letzter Kontakt“, bei einer Bestellung auch „Letzter Auftrag“, und bei …
 - `crm_aktivitaet_aus(a)` – Aktivität für die Oberfläche (ohne interne Kennungen der Person)
 - `crm_protokoll_aenderungen(key, nr, alt, neu)` – Protokolleintrag (GR-106 unberührt): ohne Kontaktdaten und Notizen – nur Kundennummer, Feld und bei Auswahlfeldern der Wert
 - `crm_csv(liste, vertreter)` – CSV (Semikolon, UTF-8 mit BOM – öffnet in Excel direkt richtig)
@@ -113,7 +117,6 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 - `startWahl()` – Erste Ansicht: null = Standard des Servers (eigener Vertreter, sonst der erste); der gemerkte nur mit Master-Recht ohne eigenen Vertreter und nur, solange es …
 - `laden(wahl)`
-- `vorladen(c)`
 - `zeichne(host, c)`
 
 **Bausteine**
@@ -142,8 +145,6 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 **Bedienung**
 
-- `signale()` – Erstes Signal eines Kunden aus dem geladenen Cockpit (Kundenliste: Kennzeichen und Auswahl „Mit Signal“)
-
 **Kunden-Pop-up: „Zuletzt gekauft“ (Übersicht) und Reiter „Kennzahlen“ – ein Abruf für beide**
 
 - `umsatz(key, c, ziel)` – ziel.gekauft: leere Karte der Übersicht, ziel.kennzahlen: Reiter – beide füllt nur diese Datei (laden, Fehler, Zahlen)
@@ -163,7 +164,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 **Datum, Zahlen, Namen**
 
 - `telTeile(n)` – Vorwahl und Rufnummer einer gespeicherten Nummer: die erste Zifferngruppe mit 0 vor einem Leerzeichen, „/“ oder „-“; die Rufnummer ohne Gliederung, eine …
-- `telAnzeige(n)`
+- `telAnzeige(n)` – Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, dann die Rufnummer in Viererblöcken von links – leichter ins Telefon …
 - `kontaktListe(k)` – Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner, haupt), danach Namen aus den Stammdaten bzw. der …
 - `anrufNummern(k)` – Alle Nummern eines Kunden mit Inhaber: Zentrale, dann je Ansprechpartner (Hauptansprechpartner zuerst); gleiche Ziffern einmal, die erste gewinnt (Menü …
 - `kontaktZelle(k)` – Spalte „Kontakt“ (Kundenliste, Wiedervorlagen): Zentrale, Hauptansprechpartner mit seinen eigenen Nummern, weitere als Hinweis – jede Nummer steht bei ihrem …
@@ -198,6 +199,8 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `v2Zelle(k)`
 - `wannZelle(k)` – Wann (Anruf-Rhythmus der Wiedervorlage) und darunter „Wiedervorlage 2“ (zweiter Rhythmus) – beide direkt in der Liste änderbar (Inhaber 02.12.2026)
 - `suchText(k)` – Durchsuchbarer Text eines Kunden (Kundenliste und Kartensuche), zwischengespeichert bis zum nächsten Laden
+- `kundenChips()` – Auswahl „Meine Kunden · Alle · Mit Signal“ – eigene Funktion, weil die Signale nach dem Start nachkommen (signaleLaden)
+- `signaleLaden()` – Kunden mit Signal im eigenen Bereich (eigener Vertreter, mit Master-Recht sonst alle) – nach dem Start nachgeladen, damit die Liste nicht auf die Umsatzdaten …
 - `kunden()`
 
 **Wiedervorlagen (Anrufliste)**
@@ -248,7 +251,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `auswahl(label, name, k, liste, leer)`
 - `kontaktKarten(k)` – Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten als eigene Karte (übernehmbar).
 - `kopfMenue(cls, ico, titel, l)` – Knöpfe „Anrufen“ und „E-Mail“ im Kopf des Kunden-Pop-ups: ein Ziel direkt als Link, mehrere als Menü mit Namen. l: [{ href, wer, art, text, knopf }] – knopf …
-- `mailKnopf(k)` – „E-Mail“ öffnet das E-Mail-Programm (mailto:) – allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse (Inhaber 02.12.2026); gleiche …
+- `mailAdressen(k)` – Adressen des Kunden: allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse (Inhaber 02.12.2026); gleiche Adresse einmal, die erste …
 - `stammdaten(k)`
 - `kuReiter(k)`
 - `kuTabZeigen(tab)`
@@ -268,7 +271,6 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Fenster „Ansprechpartner“ (anlegen, ändern, entfernen, Hauptansprechpartner)**
 
-- `ktNummer(f, name)` – Nummer aus Vorwahl und Rufnummer; Fehlertext oder [Nummer]
 - `kontaktDialog(i, vorlage)`
 - `ktMeldung(text)`
 - `kontakteSpeichern(liste, vorher)` – Liste mit „vorher“ speichern, höchstens ein Aufruf zur Zeit
@@ -278,6 +280,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `ladeVerlauf(key)`
 - `verlaufZeigen(alle)` – Verlauf der Übersicht: die neuesten VERLAUF_ANFANG Einträge, „Ältere anzeigen“ zeigt alle
 - `blattStatus(text, art)`
+- `neueAktivitaet(a)` – Neue Aktivität in den Daten der Seite (Cockpit „letzte Aktivitäten“, Statistik)
 
 **Interessent**
 
@@ -304,7 +307,7 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 **Laden**
 
 - `liste()`
-- `oeffnen(id, weiter)`
+- `oeffnen(id)`
 - `artikelLaden()`
 
 **Zeichnen**
@@ -313,7 +316,6 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 - `listeHtml()`
 - `positionZeile(p, i)`
 - `editor()`
-- `mailForm()`
 - `meldung(t, art)`
 - `geaendert()`
 
@@ -328,7 +330,24 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 - `nachLaden()`
 - `status(s)`
 - `loeschen()`
-- `senden(f)`
+
+## `app/module/crm/senden.js`
+
+_STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026) Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per E-Mail senden“ …_
+
+- `zumSenden(k)` – Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink (Recht „Wochenangebot senden“ mit Zugang „Versand“) und die gültigen …
+
+**Karte „Angebote“ der Übersicht**
+
+- `inhalt(k)`
+- `karteNeu()`
+- `laden(key, neu)` – Einzelangebote laden – beim Öffnen eines anderen Kunden oder nach einem Versand ($neu)
+
+**Fenster „Angebot per E-Mail senden“**
+
+- `meldung(t, art)`
+- `oeffnen(k, wahl, vorher)`
+- `senden()`
 
 ## `tests/e2e/test_crm.py`
 
@@ -344,4 +363,5 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `zelle()` – Spalte „Kontakt“: jede Nummer steht bei ihrem Besitzer (vorher zwei unabhängige Spalten, Firmennummer neben dem ersten Namen)
 - `vj(d_)`
 - `summe(kunden, von, bis)`
-- `seite(user, pw, ip, breite, thema, kennzahlen)`
+- `kennzahlen_auf(pg)`
+- `seite(user, pw, ip, breite, thema, kennzahlen, adresse)`

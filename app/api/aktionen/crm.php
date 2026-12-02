@@ -28,6 +28,19 @@ function crm_eintrag(string $key): ?array
     foreach (crm_liste() as $e) if ($e['key'] === $key) return $e;
     return null;
 }
+/* „Angebot senden“: den Versand als E-Mail-Aktivität im Verlauf vermerken – nur auf Wunsch ($verlauf) und mit „CRM bearbeiten“;
+   genannt werden die zugestellten Adressen, nicht zugestellte gesondert, dazu die persönliche Nachricht */
+function crm_versand_vermerken(string $key, array $me, bool $verlauf, string $note, string $was, array $erg): array
+{
+    if (!$verlauf || !may($me, 'crm.bearbeiten')) return [];
+    $wer = fn($x) => $x['name'] !== '' ? "{$x['name']} ({$x['email']})" : $x['email'];
+    $ok = array_filter($erg, fn($x) => $x['ok']);
+    $nicht = array_filter($erg, fn($x) => !$x['ok']);
+    $note = trim($note);
+    $text = "$was gesendet an " . implode(', ', array_map($wer, $ok)) . ($nicht ? ' · nicht zugestellt an ' . implode(', ', array_map($wer, $nicht)) : '')
+          . ($note !== '' ? "\nNachricht: $note" : '');
+    return ['aktivitaet' => crm_aktivitaet_aus(crm_aktivitaet_schreiben($key, 'E-Mail', mb_substr($text, 0, 2000), $me)), 'kunde' => crm_eintrag($key)];
+}
 
 switch ($action) {
         /* Start: Kunden der Verwaltung und Interessenten mit Kundenblatt, Vertreter, Auswahllisten, letzte Aktivitäten */
@@ -40,7 +53,8 @@ switch ($action) {
             foreach ($akt as $a) { if (isset($jeArt[$a['art']])) $jeArt[$a['art']]++; if ($a['at'] >= $seit) $tage30++; }
             respond(['ok' => true, 'heute' => date('Y-m-d'), 'name' => $me['name'], 'ich' => (string)($me['vertreter'] ?? ''),
                      'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren'), 'stammdaten' => may($me, 'kunden.bearbeiten')]
-                                 + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten')],
+                                 + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten'),
+                                    'angebotSenden' => may($me, 'wochenangebot.senden') && modul_zugang_frei($me, 'versand')],   // Angebotslink wie im Versand
                      'kunden' => crm_liste(), 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
                      'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
                      'statistik' => ['gesamt' => count($akt), 'jeArt' => $jeArt, 'tage30' => $tage30]]);
@@ -54,6 +68,13 @@ switch ($action) {
             $w = $_GET['vertreter'] ?? null;
             if ($w !== null && (!is_string($w) || !preg_match('/^[0-9A-Za-z._-]{0,10}$/', $w))) fail('Ungültiger Vertreter.', 422);
             respond(crm_cockpit($me, $w));
+        }
+
+        /* Kundenliste, Auswahl „Mit Signal“: Kunden mit Signal im eigenen Bereich (nur Schlüssel) */
+        case 'crm_signale': {
+            $me = require_perm('crm.sehen');
+            header('Cache-Control: no-store');
+            respond(['ok' => true, 'keys' => crm_signal_kunden($me)]);
         }
 
         /* Kunden-Pop-up, Reiter „Kennzahlen“ und Karte „Zuletzt gekauft“: Umsätze, Signale und Artikel eines Kunden aus den Umsatzdaten (wie das Cockpit nach Rechten) */
@@ -107,14 +128,37 @@ switch ($action) {
             einzel_entfernen($e['id']);
             respond(['ok' => true]);
         }
-        /* Per E-Mail an den Kunden – mit derselben Bestätigung wie im Eingabebereich (Schlüssel einzel_senden) */
+        /* Per E-Mail an gewählte Adressen dieses Kunden („an“, Fenster „Angebot senden“) – mit derselben Bestätigung wie im
+           Eingabebereich (Schlüssel einzel_senden), auf Wunsch („verlauf“) im Verlauf vermerkt. Ohne „an“ an die Adresse der
+           Stammdaten wie bis 02.12.2026 (ältere offene Fenster) */
         case 'crm_einzel_senden': {
             $me = require_perm_confirmed('einzelangebote.bearbeiten', 'einzel_senden');
             if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
             $b = body();
-            crm_einzel_von(crm_einzel_kunde($b['key'] ?? ''), $b['id'] ?? '');
+            $c = crm_einzel_kunde($b['key'] ?? '');
+            $e = crm_einzel_von($c, $b['id'] ?? '');
+            $an = array_key_exists('an', $b) ? crm_empfaenger($c, $b['an']) : [];
             $cfg = require_mail();
-            respond(['ok' => true, 'angebot' => einzel_mail($b, $me, $cfg)]);
+            $erg = [];
+            $v = einzel_mail(['kid' => (string)$c['id']] + $b, $me, $cfg, $an, $erg);   // kid: das Angebot gehört noch diesem Kunden
+            respond(['ok' => true, 'angebot' => $v, 'ergebnisse' => $erg] + crm_versand_vermerken((string)$c['id'], $me, ($b['verlauf'] ?? false) === true,
+                    mb_substr((string)($b['note'] ?? ''), 0, 1000), "Einzelangebot {$e['nr']}" . (($b['format'] ?? '') === 'pdf' ? ' als PDF' : ''), $erg));
+        }
+        /* Angebotslink an gewählte Adressen des Kunden („Angebot senden“, Inhaber 02.12.2026) – dieselbe E-Mail wie kunde_mail
+           „angebot“; Rechte wie der Wochenversand (kunden_rundmail, versand_senden): wochenangebot.senden mit Zugang „Versand“,
+           Bestätigung mit dem Schlüssel kunde_mail, dazu CRM ansehen. Bauen und senden: angebotslink_senden des Angebots */
+        case 'crm_angebot_senden': {
+            $me = require_perm_confirmed('wochenangebot.senden', 'kunde_mail');
+            require_modulzugang('versand', true);
+            if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
+            $b = body();
+            $c = crm_stammkunden()[crm_key_param($b['key'] ?? '')] ?? null;
+            if (!$c) fail('Angebote gibt es nur für Kunden aus den Stammdaten.', 404);
+            $an = crm_empfaenger($c, $b['an'] ?? null);
+            $cfg = require_mail();
+            $note = mb_substr((string)($b['note'] ?? ''), 0, 1000);
+            $erg = angebotslink_senden($cfg, $c, $an, $note);
+            respond(['ok' => true, 'ergebnisse' => $erg] + crm_versand_vermerken((string)$c['id'], $me, ($b['verlauf'] ?? false) === true, $note, 'Angebotslink', $erg));
         }
 
         /* Karte: Koordinaten der Anschriften (Hausnummer bzw. Straße) aus dem Adressverzeichnis auf dem Server; ohne Eintrag
@@ -179,24 +223,7 @@ switch ($action) {
             $faellig = crm_datum($b['faellig'] ?? '', 'Wiedervorlage');
             if ($notiz === '' && $naechster === '') fail('Bitte eine Notiz oder einen nächsten Schritt eintragen.', 422);
             if ($faellig !== '' && $naechster === '') fail('Für eine Wiedervorlage bitte den nächsten Schritt angeben.', 422);
-            [$firma, $nr] = crm_firma_nr($key);
-            $heute = date('Y-m-d');
-            $a = with_lock('crm-kunden', function () use ($key, $art, $notiz, $naechster, $faellig, $firma, $nr, $me, $heute) {
-                $akt = crm_aktivitaeten_doc();
-                $e = ['id' => crm_id('a'), 'key' => $key, 'art' => $art, 'notiz' => $notiz, 'naechster' => $naechster, 'faellig' => $faellig,
-                      'at' => now(), 'von' => $me['name'], 'vonId' => $me['id'], 'firma' => $firma, 'nr' => $nr];   // Schnappschuss (GR-106)
-                $akt['liste'][] = $e;
-                if (count($akt['liste']) > CRM_MAX_AKTIVITAETEN) $akt['liste'] = array_slice($akt['liste'], -CRM_MAX_AKTIVITAETEN);
-                crm_schreiben('crm-aktivitaeten', $akt);
-                $doc = crm_kunden_doc();
-                $blatt = $doc['eintraege'][$key] ?? [];
-                $blatt['letzterKontakt'] = $heute;
-                if ($art === 'Bestellung') $blatt['letzterAuftrag'] = $heute;
-                if ($naechster !== '') { $blatt['naechsterSchritt'] = $naechster; $blatt['wiedervorlage'] = $faellig; }
-                $doc['eintraege'][$key] = array_merge($blatt, ['geaendert' => now(), 'geaendertVon' => $me['name']]);
-                crm_schreiben('crm-kunden', $doc);
-                return $e;
-            });
+            $a = crm_aktivitaet_schreiben($key, $art, $notiz, $me, $naechster, $faellig);
             respond(['ok' => true, 'aktivitaet' => crm_aktivitaet_aus($a), 'kunde' => crm_eintrag($key)]);
         }
 

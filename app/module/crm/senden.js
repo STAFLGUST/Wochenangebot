@@ -1,0 +1,147 @@
+/* STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026)
+   Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per
+   E-Mail senden“ (#dlg-senden in index.html) – auch für „Per E-Mail senden“ im Reiter „Angebote“ (einzelangebot.js). Schickt den
+   Angebotslink (crm_angebot_senden) oder ein Einzelangebot (crm_einzel_senden, Liste oder PDF) an gewählte Adressen dieses
+   Kunden: die allgemeine Adresse der Stammdaten und Ansprechpartner mit E-Mail – Rechte und Adressen prüft der Server
+   (crm_empfaenger). Bestätigung wie bei jedem Kundenversand: Passwort, auf dem Keycloak-Host erneute Anmeldung; danach öffnet
+   die Seite das Fenster mit denselben Angaben wieder (sessionStorage, keine Geheimnisse). Wird von crm.js aufgerufen
+   (window.STAFL_CRM_SENDEN) mit dessen Hilfsfunktionen (CK). */
+'use strict';
+(() => {
+  const MERK = 'crm.angebot.senden';
+  const L = { key: '', liste: [] };   // Einzelangebote des offenen Kunden (crm_einzel_liste; der Reiter „Angebote“ meldet seine)
+  let C = null, offenFuer = '';
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+
+  /* Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink (Recht „Wochenangebot senden“ mit Zugang
+     „Versand“) und die gültigen Einzelangebote (senden mit „Einzelangebote bearbeiten“) */
+  function zumSenden(k) {
+    const r = C.daten().rechte, h = C.heute();
+    const link = k.art === 'kunde' && r.angebotSenden && k.angebote.length
+      ? [{ wahl: 'link', titel: k.angebote.join(', '), nr: '', sub: 'Angebotslink ins Kundenportal', zuletzt: '', senden: true }] : [];
+    const ez = L.key === k.key ? L.liste.filter((e) => e.status !== 'zurueckgezogen' && e.positionCount > 0 && (!e.gueltigBis || e.gueltigBis >= h)) : [];
+    return [...link, ...ez.map((e) => {
+      const g = (e.gesendet || []).filter((x) => x.ok).pop();
+      return { wahl: 'e:' + e.id, titel: 'Einzelangebot', nr: e.nr, senden: !!r.einzelBearbeiten,
+        sub: [e.titel, `${e.positionCount} ${e.positionCount === 1 ? 'Position' : 'Positionen'}`, e.gueltigBis ? 'gültig bis ' + C.de(e.gueltigBis) : ''].filter(Boolean).join(' · '),
+        zuletzt: g ? `zuletzt gesendet ${C.deZeit(g.t)} an ${g.to}` : '' };
+    })];
+  }
+  const mitEinzel = (k) => k.art === 'kunde' && !!C.daten().rechte.einzel;
+  const titel = (a) => C.esc(a.titel) + (a.nr ? ` <span class="nr">${C.esc(a.nr)}</span>` : '');   // die Nummer bricht nie um
+
+  /* ---------- Karte „Angebote“ der Übersicht ---------- */
+  function inhalt(k) {
+    const l = zumSenden(k);
+    const zeilen = [...l.filter((a) => a.wahl === 'link'), ...l.filter((a) => a.wahl !== 'link').slice(0, 3)]   // höchstens 3 Einzelangebote, alle im Reiter
+      .map((a) => `<div class="zeile"><div><b>${titel(a)}</b><small>${C.esc(a.sub)}</small>${a.zuletzt ? `<small>${C.esc(a.zuletzt)}</small>` : ''}</div>
+        ${a.senden ? `<button type="button" class="btn" data-senden="${C.esc(a.wahl)}">${C.icon('senden')}<span>Senden</span></button>` : ''}</div>`).join('');
+    const leer = mitEinzel(k) && L.key !== k.key ? 'Wird geladen …' : 'Kein gültiges Angebot zum Senden.';
+    return `<div class="crm-ku-teilkopf"><h3>Angebote</h3>${mitEinzel(k) ? '<button type="button" class="crm-link" data-ku-tab="angebote">Alle</button>' : ''}</div>
+      ${zeilen || `<p class="crm-leer">${leer}</p>`}`;
+  }
+  function karteNeu() {
+    const k = C && C.kunde(C.offen()), h = $('#ku-angebote');
+    if (k && h) h.innerHTML = inhalt(k);
+  }
+  /* Einzelangebote laden – beim Öffnen eines anderen Kunden oder nach einem Versand ($neu) */
+  async function laden(key, neu = false) {
+    const k = C.kunde(key);
+    if (!k || !mitEinzel(k) || (!neu && L.key === key)) return;
+    const r = await C.api('crm_einzel_liste', null, '&key=' + encodeURIComponent(key));
+    if (C.offen() !== key) return;
+    Object.assign(L, { key, liste: r.status === 200 && r.data.ok ? r.data.liste : [] });
+    karteNeu();
+  }
+
+  /* ---------- Fenster „Angebot per E-Mail senden“ ---------- */
+  function meldung(t, art = 'fehler') { const m = $('#senden-meldung'); m.textContent = t; m.className = 'crm-meldung' + (t ? ' ' + art : ''); }
+  async function oeffnen(k, wahl, vorher = null) {
+    if (wahl.startsWith('e:') && !L.liste.some((e) => 'e:' + e.id === wahl)) await laden(k.key, true);   // eben im Reiter angelegt
+    const ang = zumSenden(k).filter((a) => a.senden);
+    if (!ang.length) { C.toast('Kein Angebot zum Senden.', true); return; }
+    const da = ang.some((a) => a.wahl === wahl), w = da ? wahl : vorher ? '' : ang[0].wahl;   // nach der Bestätigung nie still ein anderes
+    const adr = C.mailAdressen(k), ohne = C.kontaktListe(k).filter((p) => !p.email && !p.stamm);
+    const an = new Set(vorher ? vorher.an : [(adr.find((x) => x.haupt) || adr[0] || {}).mail]);   // vorgewählt: Hauptansprechpartner, sonst die erste Adresse
+    offenFuer = k.key;
+    $('#senden-kunde').textContent = [k.firma, k.nr ? 'Kunde ' + k.nr : ''].filter(Boolean).join(' · ');
+    $('#senden-angebote').innerHTML = ang.map((a) => `<label class="crm-senden-wahl"><input type="radio" name="senden-angebot" value="${C.esc(a.wahl)}"${a.wahl === w ? ' checked' : ''}><span><b>${titel(a)}</b><small>${C.esc(a.sub)}</small></span></label>`).join('');
+    $('#senden-an').innerHTML = (adr.map((x) => `<label class="crm-senden-an"><input type="checkbox" value="${C.esc(x.mail)}"${an.has(x.mail) ? ' checked' : ''}><span><span><b>${C.esc(x.wer)}</b>${x.art ? ` <small>${C.esc(x.art)}</small>` : ''}</span><small>${C.esc(x.mail)}</small></span></label>`).join('')
+      + ohne.map((p) => `<div class="crm-senden-an aus"><input type="checkbox" disabled aria-label="${C.esc(p.name || 'Ansprechpartner')}: keine E-Mail-Adresse"><span><span><b>${C.esc(p.name || 'Ohne Namen')}</b> <small>keine E-Mail-Adresse – im Kundenblatt ergänzen</small></span></span></div>`).join(''))
+      || '<p class="crm-leer">Für diesen Kunden ist keine E-Mail-Adresse hinterlegt – bitte im Kundenblatt beim Ansprechpartner ergänzen.</p>';
+    for (const x of $$('[name="senden-format"]')) x.checked = x.value === ((vorher && vorher.format) || 'liste');
+    $('#senden-note').value = vorher ? String(vorher.note || '') : '';
+    $('#senden-verlauf-zeile').hidden = !C.darf(); $('#senden-verlauf').checked = vorher ? !!vorher.verlauf : true;
+    $('#senden-pw-zeile').hidden = true; $('#senden-pw').value = '';
+    meldung(vorher && !da ? 'Das gewählte Angebot ist nicht mehr gültig – bitte ein Angebot wählen.' : '');
+    $('#dlg-senden').showModal();
+  }
+  async function senden() {
+    const knopf = $('#senden-knopf');
+    const w = { key: offenFuer, wahl: ($('[name="senden-angebot"]:checked') || {}).value || '', an: $$('#senden-an input:checked').map((x) => x.value),
+      note: $('#senden-note').value, verlauf: C.darf() && $('#senden-verlauf').checked, format: ($('[name="senden-format"]:checked') || {}).value || 'liste' };
+    if (!w.wahl) { meldung('Bitte ein Angebot wählen.'); return; }
+    if (!w.an.length) { meldung('Bitte mindestens einen Empfänger wählen.'); return; }
+    const einzel = w.wahl.startsWith('e:');
+    knopf.disabled = true;
+    try {
+      if (!$('#senden-pw-zeile').hidden) {
+        const pr = await C.api('reauth', { password: $('#senden-pw').value });
+        if (pr.status !== 200) { meldung(C.fehlerText(pr, 'Passwort nicht bestätigt')); $('#senden-pw').value = ''; $('#senden-pw').focus(); return; }
+      }
+      const r = await C.api(einzel ? 'crm_einzel_senden' : 'crm_angebot_senden',
+        { key: w.key, an: w.an, note: w.note, verlauf: w.verlauf, ...(einzel ? { id: w.wahl.slice(2), format: w.format } : {}) });
+      if (r.status === 403 && r.data.code === 'reauth_required' && typeof r.data.anmelden === 'string' && r.data.anmelden.startsWith('/oidc/')) {
+        try { sessionStorage.setItem(MERK, JSON.stringify(w)); } catch { /* ohne Speicher: danach erneut auswählen */ }
+        location.assign(r.data.anmelden + encodeURIComponent(location.href));
+        return;
+      }
+      if (r.status === 403 && r.data.code === 'confirmation_required') {
+        $('#senden-pw-zeile').hidden = false; meldung('Bitte bestätigen Sie den Versand mit Ihrem Passwort.', 'ok'); $('#senden-pw').focus();
+        return;
+      }
+      if (r.status !== 200 || !r.data.ok) { meldung(C.fehlerText(r, 'E-Mail nicht gesendet')); return; }
+      $('#dlg-senden').close();
+      const erg = r.data.ergebnisse || [], wer = (x) => x.name || x.email, nicht = erg.filter((x) => !x.ok);
+      C.toast(nicht.length ? `Gesendet an ${erg.filter((x) => x.ok).map(wer).join(', ')} – nicht zugestellt an ${nicht.map(wer).join(', ')}.`
+        : `${einzel ? 'Einzelangebot' : 'Angebotslink'} an ${erg.map(wer).join(', ')} gesendet.`, nicht.length > 0);
+      if (r.data.kunde) C.ersetze(r.data.kunde);
+      if (r.data.aktivitaet) C.neueAktivitaet(r.data.aktivitaet);
+      if (C.offen() === w.key) {
+        await C.oeffne(w.key);   // Verlauf und Kopf neu, eine angefangene Notiz bleibt
+        await laden(w.key, true);   // „zuletzt gesendet“
+        if (window.STAFL_CRM_EINZEL) window.STAFL_CRM_EINZEL.neu(w.key);
+      }
+    } finally { knopf.disabled = false; }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-senden]');
+    const k = b && C && C.kunde(C.offen());
+    if (k) oeffnen(k, b.dataset.senden);
+  });
+  document.addEventListener('submit', (e) => { if (e.target.id === 'senden-form') { e.preventDefault(); senden(); } });
+
+  window.STAFL_CRM_SENDEN = {
+    /* Karte der Übersicht (leer ohne Rechte); laden() holt die Einzelangebote des Kunden nach */
+    karte(k, c) {
+      C = c;
+      return k.art === 'kunde' && ((c.daten().rechte.angebotSenden && k.angebote.length) || c.daten().rechte.einzel)
+        ? `<section class="crm-ku-karte crm-ku-angebote" id="ku-angebote">${inhalt(k)}</section>` : '';
+    },
+    laden(key, c) { C = c; laden(key); },
+    /* Der Reiter „Angebote“ hat seine Liste neu geladen: dieselbe Liste für Karte und Fenster */
+    liste(key, l) { if (C && C.offen() === key) { Object.assign(L, { key, liste: l }); karteNeu(); } },
+    oeffnen(key, wahl, c) { C = c; const k = c.kunde(key); if (k) oeffnen(k, wahl); },
+    /* Zurück von der Bestätigung bei Keycloak: Kunden-Pop-up und Fenster mit denselben Angaben (gesendet wird erneut per Klick) */
+    async fortsetzen(c) {
+      C = c;
+      let w = null;
+      try { w = JSON.parse(sessionStorage.getItem(MERK) || 'null'); sessionStorage.removeItem(MERK); } catch { /* ohne Speicher */ }
+      const k = w && typeof w.key === 'string' ? c.kunde(w.key) : null;
+      if (!k || !Array.isArray(w.an) || typeof w.wahl !== 'string') return;
+      await c.oeffne(w.key);
+      await laden(w.key, true);
+      await oeffnen(k, w.wahl, w);
+    },
+  };
+})();

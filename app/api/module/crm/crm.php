@@ -30,6 +30,7 @@ const CRM_ARTEN = ['Telefonat', 'E-Mail', 'Besuch', 'Muster/Probe', 'Angebot', '
 const CRM_TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const CRM_MAX_KONTAKTE = 12;
 const CRM_MAX_INTERESSENTEN = 5000;
+const CRM_MAX_EMPFAENGER = 5;   // „Angebot senden“: höchstens so viele Adressen auf einmal
 const CRM_MAX_AKTIVITAETEN = 50000;   // darüber fallen die ältesten Einträge weg (bei ~20 am Tag nach etwa 7 Jahren)
 
 /* Anruf-Rhythmen (Wiedervorlage „Wann“) wie in der bisherigen Vertriebsliste */
@@ -166,7 +167,7 @@ function crm_kontakte($v): array
         if (!is_array($k)) throw new InvalidArgumentException('Ansprechpartner: ungültige Angaben.');
         $n = $i + 1;
         $row = ['name' => crm_text($k['name'] ?? '', 80, "Ansprechpartner $n"), 'funktion' => crm_text($k['funktion'] ?? '', 60, "Funktion $n"),
-                'telefon' => crm_text($k['telefon'] ?? '', 40, "Telefon $n"), 'telefon2' => crm_text($k['telefon2'] ?? '', 40, "Telefon 2 ($n)"),   // zweite Nummer (Inhaber 01.12.2026)
+                'telefon' => crm_text($k['telefon'] ?? '', 40, "Telefon 1 (Ansprechpartner $n)"), 'telefon2' => crm_text($k['telefon2'] ?? '', 40, "Telefon 2 (Ansprechpartner $n)"),
                 'email' => crm_email($k['email'] ?? '', "E-Mail $n"), 'notiz' => crm_text($k['notiz'] ?? '', 300, "Notiz zu Ansprechpartner $n")];   // Notiz je Ansprechpartner (Inhaber 02.12.2026)
         if (implode('', $row) === '') continue;   // leere Zeile weglassen
         $out[] = $row;
@@ -368,6 +369,53 @@ function crm_karte_punkte(): array
         if ($p) $out[(string)$key] = [round($p['lat'], 5), round($p['lon'], 5), $p['genau'] === 'haus' ? 'h' : 's'];
     }
     return $out;
+}
+
+/* Empfänger für „Angebot senden“ (Inhaber 02.12.2026): nur Adressen dieses Kunden – die allgemeine Adresse der Stammdaten
+   (Anrede wie bisher mit dem Ansprechpartner der Stammdaten) und die Ansprechpartner des Kundenblatts mit E-Mail (Anrede mit
+   ihrem Namen); gleiche Adresse einmal, die erste gewinnt. $an: gewählte Adressen aus dem Browser – jede muss eine dieser
+   Adressen sein (sonst 422), Name und Schreibweise kommen immer vom Server. Ergebnis: [['email', 'name'], …] */
+function crm_empfaenger(array $c, $an): array
+{
+    if (!is_array($an) || !$an) fail('Bitte mindestens einen Empfänger wählen.', 422);
+    if (count($an) > CRM_MAX_EMPFAENGER) fail('Höchstens ' . CRM_MAX_EMPFAENGER . ' Empfänger auf einmal.', 422);
+    $bekannt = [];
+    $kontakte = crm_kunden_doc()['eintraege'][(string)$c['id']]['kontakte'] ?? [];
+    foreach ([['email' => $c['email'] ?? '', 'name' => $c['ansprechpartner'] ?? ''], ...(is_array($kontakte) ? $kontakte : [])] as $p) {
+        $m = trim((string)($p['email'] ?? ''));
+        if ($m !== '' && !isset($bekannt[mb_strtolower($m)])) $bekannt[mb_strtolower($m)] = ['email' => $m, 'name' => trim((string)($p['name'] ?? ''))];
+    }
+    $out = [];
+    foreach ($an as $x) {
+        $k = is_string($x) ? mb_strtolower(trim($x)) : '';
+        if (!isset($bekannt[$k])) fail('Diese Adresse gehört nicht zu diesem Kunden – bitte im Kundenblatt als Ansprechpartner eintragen.', 422);
+        $out[$k] = $bekannt[$k];
+    }
+    return array_values($out);
+}
+
+/* Aktivität in den Verlauf (Schnappschuss von Firma und Kundennummer, GR-106): setzt „Letzter Kontakt“, bei einer Bestellung
+   auch „Letzter Auftrag“, und bei Angabe den nächsten Schritt mit Wiedervorlage. Prüfung der Eingaben beim Aufrufer. */
+function crm_aktivitaet_schreiben(string $key, string $art, string $notiz, array $me, string $naechster = '', string $faellig = ''): array
+{
+    [$firma, $nr] = crm_firma_nr($key);
+    $heute = date('Y-m-d');
+    return with_lock('crm-kunden', function () use ($key, $art, $notiz, $naechster, $faellig, $firma, $nr, $me, $heute) {
+        $akt = crm_aktivitaeten_doc();
+        $e = ['id' => crm_id('a'), 'key' => $key, 'art' => $art, 'notiz' => $notiz, 'naechster' => $naechster, 'faellig' => $faellig,
+              'at' => now(), 'von' => $me['name'], 'vonId' => $me['id'], 'firma' => $firma, 'nr' => $nr];   // Schnappschuss (GR-106)
+        $akt['liste'][] = $e;
+        if (count($akt['liste']) > CRM_MAX_AKTIVITAETEN) $akt['liste'] = array_slice($akt['liste'], -CRM_MAX_AKTIVITAETEN);
+        crm_schreiben('crm-aktivitaeten', $akt);
+        $doc = crm_kunden_doc();
+        $blatt = $doc['eintraege'][$key] ?? [];
+        $blatt['letzterKontakt'] = $heute;
+        if ($art === 'Bestellung') $blatt['letzterAuftrag'] = $heute;
+        if ($naechster !== '') { $blatt['naechsterSchritt'] = $naechster; $blatt['wiedervorlage'] = $faellig; }
+        $doc['eintraege'][$key] = array_merge($blatt, ['geaendert' => now(), 'geaendertVon' => $me['name']]);
+        crm_schreiben('crm-kunden', $doc);
+        return $e;
+    });
 }
 
 /* Aktivität für die Oberfläche (ohne interne Kennungen der Person) */

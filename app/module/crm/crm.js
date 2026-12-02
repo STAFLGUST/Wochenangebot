@@ -26,7 +26,7 @@
   const SEITE = 200;   // Zeilen je Abschnitt in den Tabellen („Weitere anzeigen“)
   let csrf = '';
   const S = {
-    d: null, tab: 'kunden', byKey: new Map(),   // Start mit „Kunden“ (Inhaber 02.12.2026)
+    d: null, tab: 'kunden', byKey: new Map(), signale: new Set(),   // Start mit „Kunden“ (Inhaber 02.12.2026)
     kunden: { q: '', segment: '', vertreter: '', vertreter2: '', angebot: '', wv: '', status: 'offen', mein: false, signal: false, n: SEITE },
     wv: { q: '', vertreter: '', termin: 'alle', wann: [], n: SEITE, reihenfolge: null },
     karte: { ja: true, nein: false, gebiet: '', gebiete: false, suche: '' },
@@ -72,10 +72,10 @@
     const m = /^(0[1-9]\d*)\s*[\s/-]\s*(\d[\d\s-]*)$/.exec(String(n || '').trim().replace(/\s+/g, ' '));
     return m ? [m[1], m[2].replace(/\s+-\s+|\s+/g, '')] : null;
   }
+  const vierer = (nr) => { const [n, ...dw] = nr.split('-'); return n.replace(/(\d{4})(?=\d)/g, '$1 ') + (dw.length ? '-' + dw.join('-') : ''); };
   /* Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, dann die Rufnummer in Viererblöcken von links
      – leichter ins Telefon einzutippen (Inhaber 02.12.2026): „0172 - 630 15 60“ → „0172 6301 560“, „040 7654321-21“ →
      „040 7654 321-21“. Ohne erkennbare Vorwahl die Eingabe, nur „ - “ wird zum Leerzeichen. */
-  const vierer = (nr) => { const [n, ...dw] = nr.split('-'); return n.replace(/(\d{4})(?=\d)/g, '$1 ') + (dw.length ? '-' + dw.join('-') : ''); };
   function telAnzeige(n) {
     const t = telTeile(n);
     return t ? t[0] + ' ' + vierer(t[1]) : String(n || '').trim().replace(/\s+/g, ' ').replace(/\s+-\s+/g, ' ');
@@ -208,16 +208,17 @@
 
   /* ---------- Cockpit (cockpit.js): Mein Cockpit, Master-Cockpit ---------- */
   function kpi(titel, w, zusatz = '', cls = '') { return `<div class="crm-wert crm-glas ${cls}"><span>${esc(titel)}</span><b>${esc(w)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</div>`; }
-  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up) und einzelangebot.js */
+  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up), einzelangebot.js und senden.js */
   const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
     daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey,
-    signaleNeu: () => { if (S.d && S.tab === 'kunden') zeichne(); },
+    mailAdressen, kontaktListe, oeffne, neueAktivitaet,   // senden.js
+    senden: (id) => window.STAFL_CRM_SENDEN.oeffnen(offenKey, 'e:' + id, CK),   // „Per E-Mail senden“ im Reiter „Angebote“
+    einzelListe: (key, l) => { if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.liste(key, l); },
     kundenAlle: () => { Object.assign(S.kunden, { mein: false, vertreter: '', vertreter2: '', signal: false, n: SEITE }); zeigeTab('kunden'); } };
   function cockpit() {
     if (window.STAFL_CRM_COCKPIT) window.STAFL_CRM_COCKPIT.zeichne($('#tab-cockpit'), CK);
     else $('#tab-cockpit').innerHTML = '<p class="crm-fehler">Das Cockpit konnte nicht geladen werden.</p>';
   }
-  const signalListe = () => (window.STAFL_CRM_COCKPIT ? window.STAFL_CRM_COCKPIT.signale() : new Map());
 
   /* ---------- Kunden ---------- */
   /* Status-Filter: „offen“ = Aktive und Interessenten (Standard), „alle“, sonst genau dieser Status */
@@ -232,7 +233,7 @@
      steht (Inhaber 02.12.2026); die übrigen Filter gelten weiter */
   const sucheAktiv = () => SU.woerter(S.kunden.q).length > 0;
   function kundenListe() {
-    const f = S.kunden, q = SU.woerter(f.q), sig = f.signal ? signalListe() : null, vt = !q.length;
+    const f = S.kunden, q = SU.woerter(f.q), sig = f.signal ? S.signale : null, vt = !q.length;
     return S.d.kunden.filter((k) => {
       if (!statusPasst(k)) return false;
       if (sig && !sig.has(k.key)) return false;
@@ -264,20 +265,33 @@
       k.crm.kontakte.flatMap((p) => [p.name, p.funktion, p.telefon, p.telefon2, p.email]));
     return k._suche;
   }
-  function kunden() {
-    const f = S.kunden, liste = kundenListe(), b = darf(), sig = signalListe(), ich = S.d.ich;
-    const host = $('#tab-kunden'), suche = sucheAktiv(), mein = f.mein && !suche;
+  /* Auswahl „Meine Kunden · Alle · Mit Signal“ – eigene Funktion, weil die Signale nach dem Start nachkommen (signaleLaden) */
+  function kundenChips() {
+    const f = S.kunden, ich = S.d.ich, mein = f.mein && !sucheAktiv();
     const nMein = ich ? S.d.kunden.filter((k) => statusPasst(k) && istMein(k)).length : 0;
+    return `<div class="crm-chips" role="group" aria-label="Auswahl">${ich ? `<button type="button" data-k-chip="mein" aria-pressed="${mein && !f.signal}">Meine Kunden <b>${nMein}</b></button>` : ''}
+      <button type="button" data-k-chip="alle" aria-pressed="${!mein && !f.signal}">Alle <b>${S.d.kunden.filter(statusPasst).length}</b></button>
+      ${S.signale.size ? `<button type="button" data-k-chip="signal" aria-pressed="${f.signal}">Mit Signal <b>${S.signale.size}</b></button>` : ''}</div>`;
+  }
+  /* Kunden mit Signal im eigenen Bereich (eigener Vertreter, mit Master-Recht sonst alle) – nach dem Start nachgeladen, damit
+     die Liste nicht auf die Umsatzdaten wartet; ersetzt dann nur die Auswahl, nicht die Tabelle (Fokus bleibt) */
+  async function signaleLaden() {
+    const r = await api('crm_signale');
+    if (r.status !== 200 || !r.data.ok) return;   // ohne Signale fehlt nur die Auswahl „Mit Signal“
+    S.signale = new Set(r.data.keys);
+    const c = S.tab === 'kunden' && $('#tab-kunden .crm-chips');
+    if (c) c.outerHTML = kundenChips();
+  }
+  function kunden() {
+    const f = S.kunden, liste = kundenListe(), b = darf();
+    const host = $('#tab-kunden'), suche = sucheAktiv();
     const angebote = [...new Set(S.d.kunden.flatMap((k) => k.angebote))].sort((a, c) => a.localeCompare(c, 'de'));
     const wahl = (w, t, wert_) => `<option value="${esc(w)}"${w === wert_ ? ' selected' : ''}>${esc(t)}</option>`;
-    const chips = `<div class="crm-chips" role="group" aria-label="Auswahl">${ich ? `<button type="button" data-k-chip="mein" aria-pressed="${mein && !f.signal}">Meine Kunden <b>${nMein}</b></button>` : ''}
-      <button type="button" data-k-chip="alle" aria-pressed="${!mein && !f.signal}">Alle <b>${S.d.kunden.filter(statusPasst).length}</b></button>
-      ${sig.size ? `<button type="button" data-k-chip="signal" aria-pressed="${f.signal}">Mit Signal <b>${sig.size}</b></button>` : ''}</div>`;
     const fokus = document.activeElement && document.activeElement.id === 'k-suche' ? document.activeElement.selectionStart : null;
     host.innerHTML = `
       <div class="crm-titel"><h1>Kunden</h1><p>${liste.length} von ${S.d.kunden.length}${suche && (f.mein || f.vertreter || f.vertreter2) ? ' · Suche über alle Vertreter' : ''} · Stammdaten aus der Verwaltung, Kundenblatt im CRM</p>
         ${b ? `<button type="button" class="btn primary" data-neu-interessent>${icon('plus')}Interessent</button>` : ''}</div>
-      ${chips}
+      ${kundenChips()}
       <div class="crm-leiste">
         <label class="crm-suche"><span class="sr-only">Suchen</span>${icon('search')}<input type="search" id="k-suche" value="${esc(f.q)}" placeholder="Firma, Kundennummer, Kundengruppe, Ort, Ansprechpartner, Telefon …"></label>
         <select id="k-status" aria-label="Status">${STATUS_FILTER.map(([w, t]) => `<option value="${w}"${f.status === w ? ' selected' : ''}>${t}</option>`).join('')}</select>
@@ -783,15 +797,16 @@
       ${l.map((x) => `<a href="${esc(x.href)}"><span><b>${esc(x.wer)}</b>${x.art ? `<small>${esc(x.art)}</small>` : ''}</span><span class="nr">${esc(x.text)}</span></a>`).join('')}</div></details>`;
   }
   const anrufenKnopf = (k) => kopfMenue('crm-anrufen', 'phone', 'Anrufen', anrufNummern(k).map((x) => ({ href: 'tel:' + telZiffern(x.nr), wer: x.wer, art: x.art, text: telAnzeige(x.nr), knopf: telAnzeige(x.nr) })));
-  /* „E-Mail“ öffnet das E-Mail-Programm (mailto:) – allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse
-     (Inhaber 02.12.2026); gleiche Adresse einmal, die erste gewinnt */
-  function mailKnopf(k) {
+  /* Adressen des Kunden: allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse (Inhaber 02.12.2026); gleiche
+     Adresse einmal, die erste gewinnt – Menü „E-Mail“ und Fenster „Angebot senden“ (der Server prüft dieselbe Liste, crm_empfaenger) */
+  function mailAdressen(k) {
     const l = [...(k.email ? [{ mail: k.email, wer: 'Allgemein', art: '' }] : []),
-      ...kontaktListe(k).filter((p) => p.email).map((p) => ({ mail: p.email, wer: p.name || 'Ansprechpartner', art: [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · ') }))]
+      ...kontaktListe(k).filter((p) => p.email).map((p) => ({ mail: p.email, wer: p.name || 'Ansprechpartner', haupt: p.haupt, art: [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · ') }))]
       .map((x) => ({ ...x, mail: String(x.mail).trim() }));
-    const eins = l.filter((x, j) => l.findIndex((y) => y.mail.toLowerCase() === x.mail.toLowerCase()) === j);
-    return kopfMenue('crm-mail', 'mail', 'E-Mail', eins.map((x) => ({ href: 'mailto:' + x.mail, wer: x.wer, art: x.art, text: x.mail })));
+    return l.filter((x, j) => l.findIndex((y) => y.mail.toLowerCase() === x.mail.toLowerCase()) === j);
   }
+  /* „E-Mail“ öffnet das E-Mail-Programm (mailto:) */
+  const mailKnopf = (k) => kopfMenue('crm-mail', 'mail', 'E-Mail', mailAdressen(k).map((x) => ({ href: 'mailto:' + x.mail, wer: x.wer, art: x.art, text: x.mail })));
   function stammdaten(k) {
     const dd = (t, v, weit = false) => `<div${weit ? ' class="weit"' : ''}><dt>${esc(t)}</dt><dd>${v || '<span class="crm-gedaempft">—</span>'}</dd></div>`;
     const adr = [k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.land].filter(Boolean).map(esc).join('<br>');
@@ -873,6 +888,7 @@
     const dlg = $('#dlg-kunde');
     if (!dlg.open) dlg.showModal();
     ladeVerlauf(key);
+    if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.laden(key, CK);   // Karte „Angebote“: Einzelangebote des Kunden
     if (mitUmsatz(k)) window.STAFL_CRM_COCKPIT.umsatz(key, CK, { gekauft: $('#ku-gekauft'), kennzahlen: $('#kunde-inhalt [data-ku-panel="kennzahlen"]') });
   }
   function kopfAktionen(k) {
@@ -903,7 +919,7 @@
           <ul class="crm-verlauf" id="verlauf"><li class="crm-leer">Verlauf wird geladen …</li></ul>
           <button type="button" class="btn crm-ku-mehr" id="verlauf-mehr" hidden></button>
         </section></div>
-      <div class="seite">${naechsterSchritt(k)}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
+      <div class="seite">${naechsterSchritt(k)}${window.STAFL_CRM_SENDEN ? window.STAFL_CRM_SENDEN.karte(k, CK) : ''}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
     </div>`;
   }
   /* Wiedervorlage schnell: morgen, nächster Freitag (heute Freitag: in einer Woche), in 1 oder 2 Wochen – Datum steht am Knopf */
@@ -964,20 +980,14 @@
      Gespeichert wird die ganze Liste mit dem Stand beim Öffnen („vorher“): hat jemand anderes inzwischen gespeichert, lehnt
      der Server mit 409 ab, die Karten zeigen seine Fassung und die Eingaben bleiben im Fenster. Der bearbeitete Eintrag wird
      an seinem Inhalt wiedergefunden, nicht an der Stelle – ist er inzwischen geändert oder entfernt, wird nichts überschrieben.
-     Telefon 1 und 2 (Felder telefon/telefon2, GR-006) je mit eigenem Feld für die Vorwahl; gespeichert als „Vorwahl Rufnummer“.
-     Eine Nummer bleibt in ihrem Feld (bis 02.12.2026 wanderte eine Mobilnummer nach „Mobil“). Notiz je Ansprechpartner (notiz). */
+     Telefon 1 und 2 (Felder telefon/telefon2, GR-006) je mit eigenem Feld für die Vorwahl; eine geänderte Nummer wird als
+     „Vorwahl Rufnummer“ gespeichert, eine unveränderte bleibt, wie sie war. Eine Nummer bleibt in ihrem Feld (bis 02.12.2026
+     wanderte eine Mobilnummer nach „Mobil“). Notiz je Ansprechpartner (notiz). */
   const KT_FELDER = ['name', 'funktion', 'telefon', 'telefon2', 'email', 'notiz'];
-  const KT_TEL = ['telefon', 'telefon2'];
+  const KT_TEL = [['telefon', 'Telefon 1'], ['telefon2', 'Telefon 2']];
   const gleicherKontakt = (a, b) => KT_FELDER.every((f) => (a[f] || '') === (b[f] || ''));
-  /* Nummer aus Vorwahl und Rufnummer; Fehlertext oder [Nummer] */
-  function ktNummer(f, name) {
-    const vw = $('#kt-' + f + '-vw').value.replace(/\s+/g, ''), nr = $('#kt-' + f).value.trim();
-    if (vw && !/^(0\d{1,6}|\+\d{2,8})$/.test(vw)) return `${name}: Die Vorwahl bitte nur aus Ziffern, mit 0 oder + am Anfang (z. B. 040 oder 0172).`;
-    if (vw && !nr) return `${name}: Bitte die Rufnummer zur Vorwahl eintragen.`;
-    if (nr && !vw && !/^[0+]/.test(nr)) return `${name}: Bitte die Vorwahl eintragen.`;
-    return [[vw, nr].filter(Boolean).join(' ')];
-  }
-  let ktOrig = null, ktLaeuft = false;   // ktLaeuft: höchstens ein Speichern zur Zeit (Doppelklick auf „Entfernen“ oder den Stern)
+  // ktTel: je Nummer Vorwahl und Rufnummer beim Öffnen und die gespeicherte Fassung; ktLaeuft: höchstens ein Speichern zur Zeit
+  let ktOrig = null, ktTel = {}, ktLaeuft = false;
   function kontaktDialog(i = null, vorlage = {}) {
     const k = S.byKey.get(offenKey); if (!k) return;
     const p = i === null ? null : basis.kontakte[i];   // Stand der Karten (offenes Kundenblatt), nicht der zuletzt geladene
@@ -985,7 +995,10 @@
     ktOrig = p;
     const w = { ...(p || vorlage) };
     for (const f of KT_FELDER) $('#kt-' + f).value = w[f] || '';
-    for (const f of KT_TEL) { const t = telTeile(w[f]); $('#kt-' + f + '-vw').value = t ? t[0] : ''; $('#kt-' + f).value = t ? vierer(t[1]) : (w[f] || ''); }
+    for (const [f] of KT_TEL) {
+      const t = telTeile(w[f]), vw = t ? t[0] : '', nr = t ? vierer(t[1]) : (w[f] || '');
+      $('#kt-' + f + '-vw').value = vw; $('#kt-' + f).value = nr; ktTel[f] = [vw, nr, w[f] || ''];
+    }
     $('#kontakt-titel').textContent = p ? 'Ansprechpartner bearbeiten' : 'Neuer Ansprechpartner';
     $('#kontakt-kunde').textContent = k.firma;
     const hk = $('#kt-haupt');
@@ -1013,10 +1026,15 @@
     else {
       const neu = Object.fromEntries(KT_FELDER.map((f) => [f, $('#kt-' + f).value.trim()]));
       if (!neu.name) { ktMeldung('Bitte einen Namen eintragen.'); $('#kt-name').focus(); return; }
-      for (const [f, name] of [['telefon', 'Telefon 1'], ['telefon2', 'Telefon 2']]) {
-        const t = ktNummer(f, name);
-        if (typeof t === 'string') { ktMeldung(t); $('#kt-' + f + '-vw').focus(); return; }
-        neu[f] = t[0];
+      for (const [f, name] of KT_TEL) {
+        const vw = $('#kt-' + f + '-vw').value.replace(/\s+/g, ''), nr = $('#kt-' + f).value.trim(), [vw0, nr0, alt] = ktTel[f];
+        if (vw === vw0 && nr === nr0) { neu[f] = alt; continue; }   // unverändert – auch eine ältere Nummer ohne Vorwahl bleibt speicherbar
+        const [fehler, feld] = vw && !/^(0\d{1,6}|\+\d{2,8})$/.test(vw) ? ['Die Vorwahl bitte nur aus Ziffern, mit 0 oder + am Anfang (z. B. 040 oder 0172).', '-vw']
+          : vw && !nr ? ['Bitte die Rufnummer zur Vorwahl eintragen.', '']
+          : vw && /^[0+]/.test(nr) ? ['Die Vorwahl steht schon im eigenen Feld – bitte die Rufnummer ohne Vorwahl eintragen.', '']
+          : nr && !vw && !/^[0+]/.test(nr) ? ['Bitte die Vorwahl eintragen.', '-vw'] : [''];
+        if (fehler) { ktMeldung(`${name}: ${fehler}`); $('#kt-' + f + feld).focus(); return; }
+        neu[f] = [vw, nr].filter(Boolean).join(' ');
       }
       if (i < 0) { liste.push(neu); i = liste.length - 1; } else liste[i] = neu;
       if ($('#kt-haupt').checked && i > 0) liste.unshift(...liste.splice(i, 1));
@@ -1113,6 +1131,12 @@
   });
   const zahlOderText = (v) => (typeof v === 'number' ? zahl(v) : (v ?? ''));
 
+  /* Neue Aktivität in den Daten der Seite (Cockpit „letzte Aktivitäten“, Statistik) */
+  function neueAktivitaet(a) {
+    S.d.letzte.unshift(a); S.d.letzte = S.d.letzte.slice(0, 30);
+    S.d.statistik.gesamt++; S.d.statistik.tage30++; S.d.statistik.jeArt[a.art] = (S.d.statistik.jeArt[a.art] || 0) + 1;
+  }
+
   /* „Neue Notiz“: nächster Schritt, Wiedervorlage und Speichern klappen auf, sobald jemand ins Feld geht */
   document.addEventListener('focusin', (e) => { const f = e.target.closest && e.target.closest('#akt-form'); if (f) f.classList.add('offen'); });
   /* Notiz (Aktivität) speichern */
@@ -1126,8 +1150,7 @@
       $('#akt-speichern').disabled = false;
       if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
       ersetze(r.data.kunde);
-      S.d.letzte.unshift(r.data.aktivitaet); S.d.letzte = S.d.letzte.slice(0, 30);
-      S.d.statistik.gesamt++; S.d.statistik.tage30++; S.d.statistik.jeArt[r.data.aktivitaet.art] = (S.d.statistik.jeArt[r.data.aktivitaet.art] || 0) + 1;
+      neueAktivitaet(r.data.aktivitaet);
       toast('Notiz gespeichert.');
       e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
@@ -1299,13 +1322,12 @@
     $('#crm-login').hidden = true; $('#crm-app').hidden = false;
     const [h, aktion] = location.hash.slice(1).split('/'), tab = h === 'mhd' ? 'cockpit' : h;
     zeigeTab($(`#crm-tabs button[data-tab="${CSS.escape(tab)}"]:not([hidden])`) ? tab : 'kunden');
-    if (window.STAFL_CRM_COCKPIT) window.STAFL_CRM_COCKPIT.vorladen(CK);   // Signale für die Kundenliste
+    signaleLaden();
     // Schnellaktion der Startseite („…/#kunden/neu“): Fenster „Neuer Interessent“ gleich öffnen – nur mit Recht zum
     // Bearbeiten (Anzeige; beim Speichern prüft der Server). zeigeTab hat die Adresse schon auf „#kunden“ gekürzt.
     if (aktion === 'neu' && darf()) interessentDialog();
-    // Zurück von der Bestätigung bei Keycloak (E-Mail eines Einzelangebots): Kunden-Pop-up mit dem Angebot wieder öffnen
-    const weiter = window.STAFL_CRM_EINZEL && window.STAFL_CRM_EINZEL.fortsetzen();
-    if (weiter && S.byKey.has(weiter)) oeffne(weiter, 'angebote');
+    // Zurück von der Bestätigung bei Keycloak („Angebot senden“): Kunden-Pop-up und Fenster mit denselben Angaben wieder öffnen
+    if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.fortsetzen(CK).catch(() => toast('Das Fenster „Angebot senden“ ließ sich nicht wieder öffnen.', true));
   }
   themaKnopf();
   laden().catch(() => fehler('Keine Verbindung zum Server.'));
