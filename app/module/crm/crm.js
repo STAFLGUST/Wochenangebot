@@ -1,7 +1,7 @@
 /* STAFL-Plattform · CRM · Vertrieb
    Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei.
    Kunden kommen aus den Stammdaten der Verwaltung (nur lesend, außer Vertreter 2 über die Schnittstelle der Verwaltung);
-   das CRM ergänzt je Kunde ein Kundenblatt (Ansprechpartner, Segment, Status Aktiv/Interessent/Inaktiv, Wann/Erledigt,
+   das CRM ergänzt je Kunde ein Kundenblatt (Ansprechpartner, Kategorie = Feld segment, Status Aktiv/Interessent/Inaktiv, Wann/Erledigt,
    Potenzial, nächster Schritt, Notiz), Interessenten und den Aktivitätenverlauf. Phase und Reiter „Pipeline“ entfallen
    (Inhaber 01.12.2026). Ansprechpartner (Inhaber 02.12.2026): Spalte „Kontakt“ in den Listen, Karten im Kundenblatt,
    Fenster „Ansprechpartner“, Menü „Anrufen“; Nummern einheitlich angezeigt (telAnzeige), Mobil an der Vorwahl erkannt.
@@ -26,7 +26,7 @@
   let csrf = '';
   const S = {
     d: null, tab: 'cockpit', byKey: new Map(),
-    kunden: { q: '', segment: '', vertreter: '', vertreter2: '', status: 'offen', mein: false, signal: false, n: SEITE },
+    kunden: { q: '', segment: '', vertreter: '', vertreter2: '', angebot: '', wv: '', status: 'offen', mein: false, signal: false, n: SEITE },
     wv: { q: '', vertreter: '', termin: 'alle', wann: [], n: SEITE, reihenfolge: null },
     karte: { ja: true, nein: false, gebiet: '', gebiete: false, suche: '' },
   };
@@ -76,7 +76,8 @@
   const telZiffern = (n) => String(n || '').replace(/[^\d+]/g, '');   // für tel:-Links und zum Vergleichen
   /* Mobilnummer an der Vorwahl erkennen (015x, 016x, 017x, auch +49 / 0049) – entscheidet nur die Beschriftung */
   const istMobil = (n) => /^(?:(?:\+|00)490?|0)1[5-7]/.test(telZiffern(n));
-  const telLink = (n) => `<a href="tel:${esc(telZiffern(n))}">${esc(telAnzeige(n))}</a>`;
+  /* Zwei Nummern in einem Feld („… / …“) dürfen zwischen den Nummern umbrechen, eine Nummer nie (.tel-teil) */
+  const telLink = (n) => `<a href="tel:${esc(telZiffern(n))}">${telAnzeige(n).split(' / ').map((t) => `<span class="tel-teil">${esc(t)}</span>`).join(' / ')}</a>`;
   /* Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner, haupt), danach
      Namen aus den Stammdaten bzw. der Adresse des Interessenten (stamm), die im Kundenblatt nicht schon stehen – nur Name */
   function kontaktListe(k) {
@@ -111,9 +112,11 @@
     const leer = h ? '' : `<div class="gedaempft">Kein Ansprechpartner${darf() ? ` · <button type="button" class="crm-link" data-kontakt-ergaenzen="${esc(k.key)}">ergänzen</button>` : ''}</div>`;
     return `<div class="crm-kontaktzelle">${k.telefon ? nrZeile('Zentrale', k.telefon) : ''}${haupt}${weitere}${leer}</div>`;
   }
-  /* Angebotszuordnung aus der Verwaltung (freigeschaltete Angebote, nur Namen); Interessenten haben keine (Inhaber 02.12.2026) */
-  const angebotZeile = (k) => (k.art === 'interessent' ? '' : `<div class="gedaempft crm-angebot">${k.angebote.length
-    ? `${k.angebote.length === 1 ? 'Angebot' : 'Angebote'}: ${esc(k.angebote.join(', '))}` : 'ohne Angebot'}</div>`);
+  /* Spalte „Angebot“: wirksame Angebote aus der Verwaltung (nur Namen); Interessenten haben keine (Inhaber 02.12.2026) */
+  const angebotZelle = (k) => (k.art === 'interessent' ? '<span class="gedaempft">—</span>'
+    : k.angebote.map((a) => `<div>${esc(a)}</div>`).join('') || '<span class="gedaempft">ohne Angebot</span>');
+  /* Kundengruppe in der Liste ohne Konditionszusatz („Fleischerei oh. Kondi.“ → „Fleischerei“, Inhaber 02.12.2026) */
+  const gruppeKurz = (g) => String(g || '').replace(/\s*(?:oh\.|ohne|mit)\s*Kondi(?:\.|tion(?:en)?)?\s*$/i, '');
   const firmaKnopf = (k) => `<button type="button" class="crm-firma" data-oeffnen="${esc(k.key)}">${esc(k.firma || 'Ohne Firmenname')}</button>`;
   const opts = (liste, wert_, leer = '') => (leer !== null ? `<option value="">${esc(leer)}</option>` : '') + liste.map((v) => `<option value="${esc(v)}"${v === wert_ ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const vOpts = (wert_, leer = 'Alle Vertreter') => `<option value="">${esc(leer)}</option>` + S.d.vertreter.map((v) => `<option value="${esc(v.nr)}"${v.nr === wert_ ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
@@ -199,7 +202,7 @@
   /* ---------- Cockpit (cockpit.js): Mein Cockpit, Master-Cockpit ---------- */
   function kpi(titel, w, zusatz = '', cls = '') { return `<div class="crm-wert crm-glas ${cls}"><span>${esc(titel)}</span><b>${esc(w)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</div>`; }
   /* Hilfsfunktionen des CRM für cockpit.js (Cockpit und Übersicht im Kunden-Pop-up) */
-  const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, telefone, telLink, kontakte: kontaktListe, nummern, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
+  const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, telLink, kontakte: kontaktListe, nummern, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
     daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey, letzteAktivitaeten: (key) => kuAktivitaeten(key),
     kundenAlle: () => { Object.assign(S.kunden, { mein: false, vertreter: '', vertreter2: '', signal: false, n: SEITE }); zeigeTab('kunden'); } };
   function cockpit() {
@@ -213,15 +216,24 @@
   const STATUS_FILTER = [['offen', 'Aktive und Interessenten'], ['Aktiv', 'Nur aktive'], ['Interessent', 'Nur Interessenten'], ['Inaktiv', 'Nur inaktive'], ['alle', 'Alle']];
   const statusPasst = (k) => S.kunden.status === 'alle' || (S.kunden.status === 'offen' ? k.crm.status !== 'Inaktiv' : k.crm.status === S.kunden.status);
   const istMein = (k) => k.vertreter === S.d.ich || k.vertreter2 === S.d.ich;
+  /* Filter „Wiedervorlage“: '+' mit Rhythmus, '-' ohne, sonst genau dieser Rhythmus (Wann oder Wiedervorlage 2) */
+  const wvPasst = (k, w) => { const r = [k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean); return w === '+' ? r.length > 0 : w === '-' ? !r.length : r.includes(w); };
+  /* Filter „Angebot“: '-' = Kunden ohne Angebot (Interessenten haben keine und zählen nicht), sonst Angebotsname */
+  const angebotPasst = (k, a) => (a === '-' ? k.art !== 'interessent' && !k.angebote.length : k.angebote.includes(a));
+  /* Wer sucht, sucht über alle Vertreter: „Meine Kunden“ und die Vertreter-Auswahl ruhen, solange etwas im Suchfeld
+     steht (Inhaber 02.12.2026); die übrigen Filter gelten weiter */
+  const sucheAktiv = () => SU.woerter(S.kunden.q).length > 0;
   function kundenListe() {
-    const f = S.kunden, q = SU.woerter(f.q), sig = f.signal ? signalListe() : null;
+    const f = S.kunden, q = SU.woerter(f.q), sig = f.signal ? signalListe() : null, vt = !q.length;
     return S.d.kunden.filter((k) => {
       if (!statusPasst(k)) return false;
       if (sig && !sig.has(k.key)) return false;
-      if (f.mein && !istMein(k)) return false;
+      if (vt && f.mein && !istMein(k)) return false;
       if (f.segment && k.crm.segment !== f.segment) return false;
-      if (f.vertreter && k.vertreter !== f.vertreter) return false;
-      if (f.vertreter2 && (f.vertreter2 === '-' ? k.vertreter2 : k.vertreter2 !== f.vertreter2)) return false;
+      if (vt && f.vertreter && k.vertreter !== f.vertreter) return false;
+      if (vt && f.vertreter2 && (f.vertreter2 === '-' ? k.vertreter2 : k.vertreter2 !== f.vertreter2)) return false;
+      if (f.angebot && !angebotPasst(k, f.angebot)) return false;
+      if (f.wv && !wvPasst(k, f.wv)) return false;
       return SU.passt(q, suchText(k));
     });
   }
@@ -246,33 +258,38 @@
   }
   function kunden() {
     const f = S.kunden, liste = kundenListe(), b = darf(), sig = signalListe(), ich = S.d.ich;
-    const host = $('#tab-kunden');
+    const host = $('#tab-kunden'), suche = sucheAktiv(), mein = f.mein && !suche;
     const nMein = ich ? S.d.kunden.filter((k) => statusPasst(k) && istMein(k)).length : 0;
-    const chips = `<div class="crm-chips" role="group" aria-label="Auswahl">${ich ? `<button type="button" data-k-chip="mein" aria-pressed="${f.mein && !f.signal}">Meine Kunden <b>${nMein}</b></button>` : ''}
-      <button type="button" data-k-chip="alle" aria-pressed="${!f.mein && !f.signal}">Alle <b>${S.d.kunden.filter(statusPasst).length}</b></button>
+    const angebote = [...new Set(S.d.kunden.flatMap((k) => k.angebote))].sort((a, c) => a.localeCompare(c, 'de'));
+    const wahl = (w, t, wert_) => `<option value="${esc(w)}"${w === wert_ ? ' selected' : ''}>${esc(t)}</option>`;
+    const chips = `<div class="crm-chips" role="group" aria-label="Auswahl">${ich ? `<button type="button" data-k-chip="mein" aria-pressed="${mein && !f.signal}">Meine Kunden <b>${nMein}</b></button>` : ''}
+      <button type="button" data-k-chip="alle" aria-pressed="${!mein && !f.signal}">Alle <b>${S.d.kunden.filter(statusPasst).length}</b></button>
       ${sig.size ? `<button type="button" data-k-chip="signal" aria-pressed="${f.signal}">Mit Signal <b>${sig.size}</b></button>` : ''}</div>`;
     const fokus = document.activeElement && document.activeElement.id === 'k-suche' ? document.activeElement.selectionStart : null;
     host.innerHTML = `
-      <div class="crm-titel"><h1>Kunden</h1><p>${liste.length} von ${S.d.kunden.length} · Stammdaten aus der Verwaltung, Kundenblatt im CRM</p>
+      <div class="crm-titel"><h1>Kunden</h1><p>${liste.length} von ${S.d.kunden.length}${suche && (f.mein || f.vertreter || f.vertreter2) ? ' · Suche über alle Vertreter' : ''} · Stammdaten aus der Verwaltung, Kundenblatt im CRM</p>
         ${b ? `<button type="button" class="btn primary" data-neu-interessent>${icon('plus')}Interessent</button>` : ''}</div>
       ${chips}
       <div class="crm-leiste">
         <label class="crm-suche"><span class="sr-only">Suchen</span>${icon('search')}<input type="search" id="k-suche" value="${esc(f.q)}" placeholder="Firma, Kundennummer, Kundengruppe, Ort, Ansprechpartner, Telefon …"></label>
         <select id="k-status" aria-label="Status">${STATUS_FILTER.map(([w, t]) => `<option value="${w}"${f.status === w ? ' selected' : ''}>${t}</option>`).join('')}</select>
-        <select id="k-segment" aria-label="Segment">${opts(S.d.segmente, f.segment, 'Alle Segmente')}</select>
-        <select id="k-vertreter" aria-label="Vertreter">${vOpts(f.vertreter)}</select>
-        <select id="k-vertreter2" aria-label="Vertreter 2">${vOpts(f.vertreter2, 'Alle Vertreter 2').replace('</option>', `</option><option value="-"${f.vertreter2 === '-' ? ' selected' : ''}>ohne Vertreter 2</option>`)}</select>
+        <select id="k-vertreter" aria-label="Vertreter 1">${vOpts(f.vertreter, 'Vertreter 1')}</select>
+        <select id="k-vertreter2" aria-label="Vertreter 2">${vOpts(f.vertreter2, 'Vertreter 2').replace('</option>', `</option>${wahl('-', 'ohne Vertreter 2', f.vertreter2)}`)}</select>
+        <select id="k-angebot" aria-label="Angebot">${wahl('', 'Angebot', f.angebot)}${wahl('-', 'ohne Angebot', f.angebot)}${angebote.map((a) => wahl(a, a, f.angebot)).join('')}</select>
+        <select id="k-segment" aria-label="Kategorie">${opts(S.d.segmente, f.segment, 'Kategorie')}</select>
+        <select id="k-wv" aria-label="Wiedervorlage">${wahl('', 'Wiedervorlage', f.wv)}${wahl('+', 'mit Wiedervorlage', f.wv)}${wahl('-', 'ohne Wiedervorlage', f.wv)}${S.d.rhythmen.map((r) => wahl(r, r, f.wv)).join('')}</select>
       </div>
       <div class="crm-tabelle-rahmen crm-glas crm-karten-rahmen"><table class="crm-tabelle crm-karten" id="k-tabelle">
-        <thead><tr><th>Kunde</th><th>Kontakt</th><th>Vertreter</th><th>Segment</th><th>Status</th><th>Wiedervorlage</th></tr></thead>
-        <tbody>${liste.slice(0, f.n).map((k) => { const s_ = sig.get(k.key); return `<tr class="${k.aktiv ? '' : 'aus'}">
-          <td class="kunde">${firmaKnopf(k)} ${k.art === 'interessent' ? '<span class="crm-pille info">Interessent</span>' : ''}${s_ ? ` <span class="crm-pille ${s_.art === 'neu' ? 'ok' : 'warn'}">${esc(window.STAFL_CRM_COCKPIT.signalKurz(s_))}</span>` : ''}<div class="gedaempft">${k.nr ? 'KN ' + esc(k.nr) + ' · ' : ''}${esc([k.plz, k.ort].filter(Boolean).join(' ') || 'Ort fehlt')}${k.gruppe ? ' · ' + esc(k.gruppe) : ''}</div>${angebotZeile(k)}</td>
+        <thead><tr><th>Kunde</th><th>Kontakt</th><th>Vertreter</th><th>Angebot</th><th>Kategorie</th><th>Status</th><th>Wiedervorlage</th></tr></thead>
+        <tbody>${liste.slice(0, f.n).map((k) => `<tr class="${k.aktiv ? '' : 'aus'}">
+          <td class="kunde">${firmaKnopf(k)} ${k.art === 'interessent' ? '<span class="crm-pille info">Interessent</span>' : ''}<div class="gedaempft">${k.nr ? 'KN ' + esc(k.nr) + ' · ' : ''}${esc([k.plz, k.ort].filter(Boolean).join(' ') || 'Ort fehlt')}${k.gruppe ? ' · ' + esc(gruppeKurz(k.gruppe)) : ''}</div></td>
           <td class="kontakt" data-label="Kontakt">${kontaktZelle(k)}</td>
           <td class="nw vt" data-label="Vertreter">${vName(k.vertreter) ? esc(vName(k.vertreter)) : '<span class="gedaempft">—</span>'}${v2Zelle(k)}</td>
-          <td data-label="Segment">${b ? `<select data-feld="segment" data-key="${esc(k.key)}" aria-label="Segment ${esc(k.firma)}">${opts(S.d.segmente, k.crm.segment, null)}</select>` : esc(k.crm.segment)}</td>
+          <td class="angebot" data-label="Angebot">${angebotZelle(k)}</td>
+          <td data-label="Kategorie">${b ? `<select data-feld="segment" data-key="${esc(k.key)}" aria-label="Kategorie ${esc(k.firma)}">${opts(S.d.segmente, k.crm.segment, null)}</select>` : esc(k.crm.segment)}</td>
           <td data-label="Status">${b ? `<select data-feld="status" data-key="${esc(k.key)}" aria-label="Status ${esc(k.firma)}">${opts(S.d.status, k.crm.status, null)}</select>` : esc(k.crm.status)}</td>
           <td class="wann" data-label="Wiedervorlage">${wannZelle(k)}</td>
-        </tr>`; }).join('') || '<tr><td colspan="6" class="crm-leer">Keine Kunden gefunden.</td></tr>'}</tbody></table>
+        </tr>`).join('') || '<tr><td colspan="7" class="crm-leer">Keine Kunden gefunden.</td></tr>'}</tbody></table>
         ${liste.length > f.n ? `<div class="crm-mehr"><button type="button" class="btn" data-mehr="kunden">Weitere ${Math.min(SEITE, liste.length - f.n)} anzeigen (${liste.length - f.n} übrig)</button></div>` : ''}
       </div>`;
     if (fokus !== null) { const i = $('#k-suche'); i.focus(); i.setSelectionRange(fokus, fokus); }
@@ -689,12 +706,12 @@
     const art = Object.entries(S.d.statistik.jeArt).filter((x) => x[1]);
     const artMax = Math.max(1, ...art.map((x) => x[1]));
     $('#tab-auswertung').innerHTML = `
-      <div class="crm-titel"><h1>Auswertung</h1><p>Bestand, Aktivitäten und Chancen je Vertreter und Segment.</p></div>
+      <div class="crm-titel"><h1>Auswertung</h1><p>Bestand, Aktivitäten und Chancen je Vertreter und Kategorie.</p></div>
       <div class="crm-kpis">
         ${kpi('Aktivitäten gesamt', S.d.statistik.gesamt)}
         ${kpi('Letzte 30 Tage', S.d.statistik.tage30)}
         ${kpi('Interessenten', K.filter((k) => k.crm.status === 'Interessent').length)}
-        ${kpi('Ohne Segment', K.filter((k) => k.crm.segment === 'Nicht zugeordnet').length, 'Segment im Kundenblatt prüfen')}
+        ${kpi('Ohne Kategorie', K.filter((k) => k.crm.segment === 'Nicht zugeordnet').length, 'Kategorie im Kundenblatt prüfen')}
         ${kpi('Ohne Wann', K.filter((k) => k.aktiv && !k.crm.rhythmus1 && !k.crm.rhythmus2).length, 'aktive Kunden ohne Anruf-Rhythmus')}
       </div>
       <div class="crm-raster">
@@ -702,7 +719,7 @@
           <div class="crm-tabelle-rahmen" style="max-height:none"><table class="crm-tabelle"><thead><tr><th>Vertreter</th><th>Kunden</th><th>davon aktiv</th><th>Aktivitäten</th><th title="Potenzial × DB/kg der Interessenten">DB-Chance</th></tr></thead>
           <tbody>${proV.map((v) => `<tr><td>${esc(v.name)}</td><td>${v.kunden}</td><td>${v.aktiv}</td><td>${v.akt}</td><td class="nw">${geld(v.db)}</td></tr>`).join('') || '<tr><td colspan="5" class="crm-leer">Keine Vertreter in den Stammdaten.</td></tr>'}</tbody></table></div>
         </section>
-        <section class="crm-karte crm-glas"><h3>Segmente</h3>
+        <section class="crm-karte crm-glas"><h3>Kategorien</h3>
           ${seg.map(([s, n]) => `<div class="crm-balken"><span>${esc(s)}</span><div class="spur"><i style="width:${Math.max(3, n / segMax * 100)}%"></i></div><b>${n}</b></div>`).join('')}
           <p class="crm-klein">Kunden aus den Stammdaten sind zunächst „Nicht zugeordnet“.</p>
         </section>
@@ -815,7 +832,7 @@
       <section class="crm-abschnitt">
         <div class="crm-abschnitt-kopf"><h3>Vertrieb</h3><span class="crm-status" id="blatt-status">${b ? 'Änderungen werden beim Verlassen eines Feldes gespeichert.' : 'Nur ansehen – zum Bearbeiten fehlt das Recht „CRM bearbeiten“.'}</span></div>
         <div class="crm-felder vier">
-          ${auswahl('Segment', 'segment', k, S.d.segmente)}${auswahl('Status', 'status', k, S.d.status)}
+          ${auswahl('Kategorie', 'segment', k, S.d.segmente)}${auswahl('Status', 'status', k, S.d.status)}
           ${auswahl('Wann', 'rhythmus1', k, rh, '— nicht festgelegt —')}${auswahl('Wann 2', 'rhythmus2', k, rh, '— nicht festgelegt —')}
           ${auswahl('Erledigt', 'anrufStatus', k, S.d.anruf)}
           <label>Aktiv in der Wiedervorlage<select data-blatt="anrufAktiv"${b ? '' : ' disabled'}><option value="Ja"${k.crm.anrufAktiv ? ' selected' : ''}>Ja</option><option value="Nein"${k.crm.anrufAktiv ? '' : ' selected'}>Nein</option></select></label>
@@ -991,6 +1008,7 @@
     }
     // Filter
     const f = { 'k-status': ['kunden', 'status'], 'k-segment': ['kunden', 'segment'], 'k-vertreter': ['kunden', 'vertreter'], 'k-vertreter2': ['kunden', 'vertreter2'],
+      'k-angebot': ['kunden', 'angebot'], 'k-wv': ['kunden', 'wv'],
       'wv-termin': ['wv', 'termin'], 'wv-vertreter': ['wv', 'vertreter'] }[el.id];
     if (f) { S[f[0]][f[1]] = el.value; S[f[0]].n = SEITE; f[0] === 'kunden' ? kunden() : wiedervorlagen(true); return; }
     if (el.matches('[data-wann]')) { S.wv.wann = $$('[data-wann]:checked').map((x) => x.value); S.wv.n = SEITE; $('#wv-wann summary').textContent = S.wv.wann.length ? `Wann: ${S.wv.wann.length} gewählt` : 'Wann: alle'; wiedervorlagen(true); return; }

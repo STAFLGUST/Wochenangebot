@@ -190,20 +190,24 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-tabelle td.nw { white-space: nowrap; }
 /* Freitext (Firma, z. B. eine eingefügte lange Bezeichnung ohne Leerzeichen) darf umbrechen – sonst schob ein einziges
    langes Wort Telefon, Vertreter und die Auswahlfelder rechts aus der Tabelle (Prüfung 10.11.2026) */
-.crm-tabelle td.kunde { overflow-wrap: anywhere; min-width: 200px; }
+.crm-tabelle td.kunde { overflow-wrap: anywhere; min-width: 170px; }
+#k-tabelle th, #k-tabelle td { padding-left: 10px; padding-right: 10px; }   /* sieben Spalten passen bei 1280 px (Karten am Handy: eigener Abstand) */
 .crm-tabelle .gedaempft, .crm-gedaempft { color: var(--crm-muted); font-size: 12.5px; }
 .crm-tabelle select { height: 32px; padding: 0 8px; border-radius: 9px; font-size: 13px; width: auto; min-width: 70px; max-width: 200px; }
 .crm-tabelle td.wann select { display: block; width: 190px; }
 .crm-tabelle td.wann select + select { margin-top: 4px; }
 /* Kundenliste: unter dem Vertreter „Vertreter 2“, unter „Wann“ „Wiedervorlage 2“ – je mit kleiner Beschriftung */
 .crm-tabelle td.vt select.crm-v2 { display: block; width: 100%; min-width: 130px; max-width: 170px; height: 28px; font-size: 12.5px; color: var(--crm-muted); }
+.crm-tabelle td.vt .gedaempft { white-space: normal; }   /* „Vertreter 2: …“ darf umbrechen – Platz für die Spalte „Angebot“ bei 1280 px */
 .crm-tabelle label.crm-zweit { margin-top: 6px; gap: 3px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--r-leise); }
 .crm-tabelle label.crm-zweit select { text-transform: none; letter-spacing: normal; font-weight: 400; }
 #k-tabelle td.wann select { width: 100%; min-width: 140px; }   /* dehnbar, damit die Liste ab 1280 px ohne seitliches Scrollen passt */
 .crm-tabelle td.wann .gedaempft { margin-top: 3px; }
 /* Spalte „Kontakt“: Zentrale, Hauptansprechpartner mit seinen Nummern, weitere als Hinweis */
-.crm-kontaktzelle { display: flex; flex-direction: column; gap: 2px; min-width: 190px; }
-.crm-nr { display: grid; grid-template-columns: 58px auto; gap: 8px; align-items: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.crm-kontaktzelle { display: flex; flex-direction: column; gap: 2px; min-width: 170px; }
+.crm-nr { display: grid; grid-template-columns: 58px auto; gap: 8px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.crm-nr .art, .tel-teil { white-space: nowrap; }
+.crm-tabelle .crm-nr a { white-space: normal; }   /* zwei Nummern in einem Feld brechen zwischen den Nummern um, nicht die Tabelle */
 .crm-nr .art { font-size: 11.5px; color: var(--crm-muted); }
 .crm-kontaktzelle .haupt { margin-top: 5px; padding-top: 6px; border-top: 1px dashed var(--crm-linie); }
 .crm-kontaktzelle .haupt:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
@@ -448,9 +452,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ck-liste .wert { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .crm-ck-liste .was small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .crm-ck-vt { font-size: 12px; color: var(--crm-muted); white-space: nowrap; }
-.crm-ck-tel { width: 34px; height: 34px; flex: none; }
-a.crm-ck-tel { color: var(--crm-text); }
-/* Kachel „MHD-Ware“: Kunde, darunter seine Artikel als Marken (umbrechend), rechts Wiedervorlage und Anrufen */
+/* Kachel „MHD-Ware“: Kunde, darunter seine Artikel als Marken (umbrechend), rechts Wiedervorlage */
 .crm-ck-mhd { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .crm-ck-mhd .crm-mhd-marke { display: inline-block; max-width: 100%; height: 22px; line-height: 22px; padding: 0 8px; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
 .crm-ck-wv { flex: none; height: 30px; font-size: 13px; }
@@ -546,13 +548,12 @@ a.crm-ck-tel { color: var(--crm-text); }
   .crm-ck-kpis, .crm-ku-kpis { grid-template-columns: 1fr 1fr; }
   .crm-kpis.crm-ck-kpis .crm-wert:nth-child(5) { grid-column: auto; }
   .crm-ck-kpis .crm-wert:last-child:nth-child(odd), .crm-ku-kpis .crm-wert:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  /* Heute dran: Art und Zeitpunkt oben, Kunde darunter, Anrufen rechts */
-  .crm-ck-liste li.h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "art wann tel" "was was tel"; gap: 4px 10px; align-items: center; }
+  /* Heute dran: Art und Zeitpunkt oben, Kunde darunter */
+  .crm-ck-liste li.h { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art wann" "was was"; gap: 4px 10px; align-items: center; }
   .crm-ck-liste li.h .crm-ck-art { grid-area: art; justify-self: start; }
   .crm-ck-liste li.h .wann { grid-area: wann; justify-self: end; }
   .crm-ck-liste li.h .was { grid-area: was; }
-  .crm-ck-liste li.h .crm-ck-tel { grid-area: tel; }
-  /* MHD-Ware: Kunde und Artikel über die volle Breite, Wiedervorlage und Anrufen rechts darunter */
+  /* MHD-Ware: Kunde und Artikel über die volle Breite, Wiedervorlage rechts darunter */
   .crm-ck-liste li.m { flex-wrap: wrap; row-gap: 8px; }
   .crm-ck-liste li.m .was { flex-basis: 100%; }
   .crm-ck-liste li.m .was + * { margin-left: auto; }

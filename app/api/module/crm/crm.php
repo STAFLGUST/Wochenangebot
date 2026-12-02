@@ -164,7 +164,7 @@ function crm_kontakte($v): array
 function crm_felder(): array
 {
     return [
-        'segment' => ['Segment', function ($v) { return crm_wahl($v, CRM_SEGMENTE, 'Segment'); }, true],
+        'segment' => ['Kategorie', function ($v) { return crm_wahl($v, CRM_SEGMENTE, 'Kategorie'); }, true],   // Feld heißt weiter segment (GR-006), angezeigt „Kategorie“ (Inhaber 02.12.2026)
         'status' => ['Status', function ($v) { return crm_wahl($v, CRM_STATUS, 'Status', false); }, true],
         'kontakte' => ['Ansprechpartner', 'crm_kontakte', false],
         'rhythmus1' => ['Wann', function ($v) { return crm_wahl($v, crm_rhythmen(), 'Wann'); }, true],
@@ -382,7 +382,7 @@ function crm_protokoll_aenderungen(string $key, string $nr, array $alt, array $n
 function crm_csv(array $liste, array $vertreter): string
 {
     $vn = []; foreach ($vertreter as $v) $vn[$v['nr']] = $v['name'];
-    $kopf = ['Art', 'Kundennummer', 'Firma', 'Status', 'Vertreter', 'Vertreter 2', 'Kundengruppe', 'Segment', 'Straße', 'PLZ', 'Ort', 'Land', 'Telefon', 'E-Mail',
+    $kopf = ['Art', 'Kundennummer', 'Firma', 'Status', 'Vertreter', 'Vertreter 2', 'Kundengruppe', 'Kategorie', 'Straße', 'PLZ', 'Ort', 'Land', 'Telefon', 'E-Mail',
              'Ansprechpartner', 'Weitere Ansprechpartner', 'Wann', 'Wann 2', 'Erledigt', 'Nächster Schritt', 'Wiedervorlage', 'Letzter Kontakt', 'Letzter Auftrag',
              'Potenzial kg', 'Netto €/kg', 'DB €/kg', 'Ø Bestellmenge kg', 'Kontaktpräferenz', 'Notiz'];
     $zelle = function ($v) {
