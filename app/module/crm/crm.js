@@ -111,6 +111,9 @@
     const leer = h ? '' : `<div class="gedaempft">Kein Ansprechpartner${darf() ? ` · <button type="button" class="crm-link" data-kontakt-ergaenzen="${esc(k.key)}">ergänzen</button>` : ''}</div>`;
     return `<div class="crm-kontaktzelle">${k.telefon ? nrZeile('Zentrale', k.telefon) : ''}${haupt}${weitere}${leer}</div>`;
   }
+  /* Angebotszuordnung aus der Verwaltung (freigeschaltete Angebote, nur Namen); Interessenten haben keine (Inhaber 02.12.2026) */
+  const angebotZeile = (k) => (k.art === 'interessent' ? '' : `<div class="gedaempft crm-angebot">${k.angebote.length
+    ? `${k.angebote.length === 1 ? 'Angebot' : 'Angebote'}: ${esc(k.angebote.join(', '))}` : 'ohne Angebot'}</div>`);
   const firmaKnopf = (k) => `<button type="button" class="crm-firma" data-oeffnen="${esc(k.key)}">${esc(k.firma || 'Ohne Firmenname')}</button>`;
   const opts = (liste, wert_, leer = '') => (leer !== null ? `<option value="">${esc(leer)}</option>` : '') + liste.map((v) => `<option value="${esc(v)}"${v === wert_ ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const vOpts = (wert_, leer = 'Alle Vertreter') => `<option value="">${esc(leer)}</option>` + S.d.vertreter.map((v) => `<option value="${esc(v.nr)}"${v.nr === wert_ ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
@@ -263,7 +266,7 @@
       <div class="crm-tabelle-rahmen crm-glas crm-karten-rahmen"><table class="crm-tabelle crm-karten" id="k-tabelle">
         <thead><tr><th>Kunde</th><th>Kontakt</th><th>Vertreter</th><th>Segment</th><th>Status</th><th>Wiedervorlage</th></tr></thead>
         <tbody>${liste.slice(0, f.n).map((k) => { const s_ = sig.get(k.key); return `<tr class="${k.aktiv ? '' : 'aus'}">
-          <td class="kunde">${firmaKnopf(k)} ${k.art === 'interessent' ? '<span class="crm-pille info">Interessent</span>' : ''}${s_ ? ` <span class="crm-pille ${s_.art === 'neu' ? 'ok' : 'warn'}">${esc(window.STAFL_CRM_COCKPIT.signalKurz(s_))}</span>` : ''}<div class="gedaempft">${k.nr ? 'KN ' + esc(k.nr) + ' · ' : ''}${esc([k.plz, k.ort].filter(Boolean).join(' ') || 'Ort fehlt')}${k.gruppe ? ' · ' + esc(k.gruppe) : ''}</div></td>
+          <td class="kunde">${firmaKnopf(k)} ${k.art === 'interessent' ? '<span class="crm-pille info">Interessent</span>' : ''}${s_ ? ` <span class="crm-pille ${s_.art === 'neu' ? 'ok' : 'warn'}">${esc(window.STAFL_CRM_COCKPIT.signalKurz(s_))}</span>` : ''}<div class="gedaempft">${k.nr ? 'KN ' + esc(k.nr) + ' · ' : ''}${esc([k.plz, k.ort].filter(Boolean).join(' ') || 'Ort fehlt')}${k.gruppe ? ' · ' + esc(k.gruppe) : ''}</div>${angebotZeile(k)}</td>
           <td class="kontakt" data-label="Kontakt">${kontaktZelle(k)}</td>
           <td class="nw vt" data-label="Vertreter">${vName(k.vertreter) ? esc(vName(k.vertreter)) : '<span class="gedaempft">—</span>'}${v2Zelle(k)}</td>
           <td data-label="Segment">${b ? `<select data-feld="segment" data-key="${esc(k.key)}" aria-label="Segment ${esc(k.firma)}">${opts(S.d.segmente, k.crm.segment, null)}</select>` : esc(k.crm.segment)}</td>

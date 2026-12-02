@@ -432,6 +432,8 @@ with sync_playwright() as p:
     z_ = zelle()
     check('Kontakt mit Namen aus den Stammdaten (ohne Nummer): Zentrale, erster Name, „+1 weiterer“', z_['zentrale'] == 'Zentrale040 1234567'
           and z_['person'] == 'Frau Beispiel' and z_['nr'] == [] and z_['weitere'] == '+1 weiterer: Herr Test', z_)
+    angebot_ = lambda key: pg.text_content(f'#k-tabelle tr:has(button[data-oeffnen="{key}"]) td.kunde .crm-angebot')   # noqa: E731
+    check('Angebotszuordnung in der Kundenliste: wirksame Angebote mit Namen (direkt und über die Kundengruppe, einmal)', angebot_('kaaa111111111') == 'Angebot: Wochenangebot', angebot_('kaaa111111111'))
     suche_eine('probe markt', 'kccc333333333')
     z_ = zelle()
     check('Zwei Nummern in einem Feld bleiben lesbar wie eingegeben (nicht zu einer Nummer verschmolzen), Durchwahl „8104-12“ bleibt',
@@ -474,6 +476,7 @@ with sync_playwright() as p:
     check('Vertreter 2 ohne „Kunden bearbeiten“: bei Kunden nur Text, bei Interessenten Auswahl', pg.locator('#k-tabelle select[data-v2-key="kbbb222222222"]').count() == 0
           and 'Vertreter 2: Vera Vertrieb' in pg.text_content('#k-tabelle tr:has(button[data-oeffnen="kbbb222222222"]) td.vt') and pg.locator(f'#k-tabelle select[data-v2-key="{INT["key"]}"]').count() == 1
           and pg.text_content(f'#k-tabelle label.crm-zweit:has(select[data-v2-key="{INT["key"]}"])').startswith('Vertreter 2'))
+    check('Interessent ohne Angebotszeile (Angebote gibt es nur für Kunden der Verwaltung)', pg.locator(f'#k-tabelle tr:has(button[data-oeffnen="{INT["key"]}"]) .crm-angebot').count() == 0)
     pg.select_option(f'#k-tabelle select[data-v2-key="{INT["key"]}"]', '12'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Vertreter 2 gespeichert.'")
     check('Vertreter 2 des Interessenten direkt in der Liste gespeichert', next(i for i in dokument('crm-interessenten')['liste'] if i['id'] == INT['key'])['vertreter2'] == '12')
     with gespeichert():
