@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 186 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 189 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -25,7 +25,7 @@ _CRM · Mein Cockpit, Master-Cockpit und die Übersicht im Kunden-Pop-up (Auftra
 - `crm_cockpit(me, wunsch)` – Cockpit der Ansicht: Kennzahlen (Monat und Jahr bis zum Stand mit Vorjahr, 365 Tage), Signale, Top-Kunden und – im Master-Cockpit – die Vertreter im …
 - `crm_cockpit_mhd(a, stamm)` – Kachel „MHD-Ware“ (Recht crm.mhd_ware, Inhaber 01.12.2026; ersetzt den Reiter): Kunden der Ansicht, die Artikel der MHD-Liste des Bestands in den letzten 3 …
 - `crm_cockpit_vergleich(stamm, kb, r, blaetter)` – Master-Cockpit: je Vertreter (und „ohne Vertreter“) aktive Kunden (Status im CRM), Umsatz/Menge im Monat mit Vorjahr und in 365 Tagen, Signale
-- `crm_kunde_umsatz(me, key)` – Übersicht im Kunden-Pop-up: Umsatz und Menge (365 Tage mit Vorjahr), Monate mit Vorjahr, letzter Kauf, Rhythmus, Preisniveau (nur mit € und kg), Top-Artikel, …
+- `crm_kunde_umsatz(me, key)` – Kunden-Pop-up („Zuletzt gekauft“ in der Übersicht, Reiter „Kennzahlen“): Umsatz und Menge (365 Tage mit Vorjahr), Monate mit Vorjahr, letzter Kauf, Rhythmus, …
 
 ## `app/api/module/crm/crm.php`
 
@@ -142,15 +142,14 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 - `signale()` – Erstes Signal eines Kunden aus dem geladenen Cockpit (Kundenliste: Kennzeichen und Auswahl „Mit Signal“)
 
-**Kunden-Pop-up: Reiter „Übersicht“**
+**Kunden-Pop-up: „Zuletzt gekauft“ (Übersicht) und Reiter „Kennzahlen“ – ein Abruf für beide**
 
-- `uebersicht(host, key, c)`
-- `uebersichtZeichnen(host, key, u)`
+- `umsatz(key, c, ziel)`
+- `umsatzZeichnen(ziel, key, u)`
+- `gekauft(u)` – „Zuletzt gekauft“: letzter Kauf mit Rhythmus, das wichtigste Signal als eine Zeile, die letzten Liefertage mit ihren Artikeln (nur Namen – keine Beträge oder …
+- `kennzahlen(host, key, u)` – Reiter „Kennzahlen“: Hinweise, Kacheln, Monatsbalken mit Vorjahr, Top-Artikel, „Auffällig bei Artikeln“
 - `artikelTabelle(x, r)`
 - `auffaellig(x)`
-- `naechsterSchritt(k)`
-- `plusTage(iso, n)`
-- `ansprechpartner(k)` – Ansprechpartner wie im Kundenblatt (crm.js kontaktListe): Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer, Mobilnummern beschriftet
 
 ## `app/module/crm/crm.js`
 
@@ -251,6 +250,13 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `kuTabZeigen(tab)`
 - `oeffne(key, tab)`
 - `kopfAktionen(k)`
+
+**Übersicht im Kunden-Pop-up (Inhaber 02.12.2026: Gesprächsnotizen zuerst, Statistik im Reiter „Kennzahlen“)**
+
+- `uebersichtHtml(k)`
+- `notizForm(k)`
+- `naechsterSchritt(k)`
+- `ansprechpartner(k)` – Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale; Nummern als Link, keine runden Knöpfe …
 - `kontakteNeuZeichnen(k)` – Nach dem Speichern von Ansprechpartnern: Karten, Menü „Anrufen“ und die Liste dahinter neu zeigen
 
 **Fenster „Ansprechpartner“ (anlegen, ändern, entfernen, Hauptansprechpartner)**
@@ -262,7 +268,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `speichereKontakt(entfernen)`
 - `hauptKontakt(i)`
 - `ladeVerlauf(key)`
-- `kuAktivitaeten(key)` – Übersicht: die letzten drei Aktivitäten (aus dem geladenen Verlauf)
+- `verlaufZeigen(key, alle)` – Verlauf der Übersicht: die neuesten VERLAUF_ANFANG Einträge, „Ältere anzeigen“ zeigt alle
 - `blattStatus(text, art)`
 
 **Interessent**

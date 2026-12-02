@@ -174,7 +174,7 @@ switch ($action) {
             $b = body();
             $key = crm_key_param($b['key'] ?? '');
             $art = crm_wahl($b['art'] ?? '', CRM_ARTEN, 'Art', false);
-            $notiz = crm_text($b['notiz'] ?? '', 500, 'Ergebnis / Betreff');
+            $notiz = crm_text($b['notiz'] ?? '', 2000, 'Notiz');   // Gesprächsnotiz (bis 01.12.2026: 500 Zeichen)
             $naechster = crm_text($b['naechster'] ?? '', 160, 'Nächster Schritt');
             $faellig = crm_datum($b['faellig'] ?? '', 'Wiedervorlage');
             if ($notiz === '' && $naechster === '') fail('Bitte Ergebnis oder nächsten Schritt eintragen.', 422);

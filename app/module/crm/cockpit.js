@@ -1,6 +1,7 @@
 /* STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026): „Mein Cockpit“ je Verkäufer, Master-Cockpit mit Umschalter
-   und Vertreter-Auswahl (Recht crm.master) und der Reiter „Übersicht“ im Kunden-Pop-up (Signale, Umsatz und Menge mit Vorjahr,
-   Monatsbalken, Top-Artikel, „Auffällig bei Artikeln“, nächster Schritt, letzte Aktivitäten, Ansprechpartner).
+   und Vertreter-Auswahl (Recht crm.master), im Kunden-Pop-up der Reiter „Kennzahlen“ (Signale, Umsatz und Menge mit Vorjahr,
+   Monatsbalken, Top-Artikel, „Auffällig bei Artikeln“) und die Karte „Zuletzt gekauft“ der Übersicht (letzte Liefertage mit
+   Artikeln, Inhaber 02.12.2026).
    Zahlen kommen nur über die Aktionen crm_cockpit und crm_kunde_umsatz; was der Mitarbeiter nicht sehen darf (Umsätze in €,
    Mengen in kg), liefert der Server gar nicht erst aus – fehlende Werte blendet die Seite aus. Wiedervorlagen, Anrufe
    und Aktivitäten stammen aus den Daten von crm_start (die Kachel „Verkaufschancen“ nach Phase entfällt, Inhaber 01.12.2026).
@@ -324,24 +325,54 @@
     return m;
   }
 
-  /* ================= Kunden-Pop-up: Reiter „Übersicht“ ================= */
-  async function uebersicht(host, key, c) {
+  /* ================= Kunden-Pop-up: „Zuletzt gekauft“ (Übersicht) und Reiter „Kennzahlen“ – ein Abruf für beide ================= */
+  async function umsatz(key, c, ziel) {
     K.c = c;
     const alt = K.ku.get(key);
-    if (alt) uebersichtZeichnen(host, key, alt);
-    else host.innerHTML = '<p class="crm-leer">Umsätze werden geladen …</p>';
+    if (alt) umsatzZeichnen(ziel, key, alt);
+    else ziel.kennzahlen.innerHTML = '<p class="crm-leer">Umsätze werden geladen …</p>';
     const r = await c.api('crm_kunde_umsatz', null, '&key=' + encodeURIComponent(key));
-    if (!host.isConnected || c.offen() !== key) return;
-    if (r.status !== 200 || !r.data.ok) { host.innerHTML = `<p class="crm-fehler">${c.esc(c.fehlerText(r, 'Umsätze nicht geladen'))}</p>`; return; }
+    if (!ziel.kennzahlen.isConnected || c.offen() !== key) return;
+    if (r.status !== 200 || !r.data.ok) {
+      const f = `<p class="crm-fehler">${c.esc(c.fehlerText(r, 'Umsätze nicht geladen'))}</p>`;
+      ziel.kennzahlen.innerHTML = f;
+      if (ziel.gekauft) ziel.gekauft.innerHTML = '<h3>Zuletzt gekauft</h3>' + f;
+      return;
+    }
     K.ku.set(key, r.data);
-    uebersichtZeichnen(host, key, r.data);
+    umsatzZeichnen(ziel, key, r.data);
   }
-  function uebersichtZeichnen(host, key, u) {
+  function umsatzZeichnen(ziel, key, u) {
+    if (ziel.gekauft) ziel.gekauft.innerHTML = gekauft(u);
+    kennzahlen(ziel.kennzahlen, key, u);
+  }
+  const WT_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  const tagKurz = (d) => `${WT_KURZ[new Date(d + 'T12:00:00').getDay()]} ${tagMonat(d)}`;
+  /* „Zuletzt gekauft“: letzter Kauf mit Rhythmus, das wichtigste Signal als eine Zeile, die letzten Liefertage mit ihren
+     Artikeln (nur Namen – keine Beträge oder Mengen, Controlling kundenbild_kunde) */
+  function gekauft(u) {
+    const c = K.c, x = u.kunde;
+    const kopf = `<div class="crm-ku-teilkopf"><h3>Zuletzt gekauft</h3>${u.stand ? `<span class="crm-klein">Stand ${c.esc(tagMonat(u.stand))}</span>` : ''}</div>`;
+    if (!u.stand) return kopf + '<p class="crm-leer">Noch keine Umsatzdaten importiert.</p>';
+    if (!x || !x.zuletzt) return kopf + `<p class="crm-leer">Keine Käufe in den Umsatzdaten (bis ${c.de(u.stand)}).</p>`;
+    const rh = x.rhythmus;
+    const takt = [da(rh.abstand) ? `im Schnitt alle ${NF0.format(Math.round(rh.abstand))} Tage` : '', rh.wochentage.length ? `meist ${rh.wochentage.map((w) => WOCHENTAGE[w].slice(0, 2)).join(' und ')}` : ''].filter(Boolean).join(', ');
+    const s = x.signale.find((y) => ['pause', 'weniger', 'neu'].includes(y.art));
+    const sig = !s ? '' : s.art === 'pause' ? ['warn', 'Bestellpause', `seit ${plural(s.pause, 'Tag', 'Tagen')} nichts gekauft`]
+      : s.art === 'weniger' ? ['minus', 'Kauft weniger', `${prozent(s.anteil)} Menge in 3 Monaten${s.vorAllem ? `, vor allem ${s.vorAllem.name}` : ''}`]
+        : ['plus', 'Neu dabei', `erster Kauf am ${c.de(s.erster)}`];
+    const tage = (x.letzteKaeufe || []).slice(0, 4).map((d) => `<li><span class="datum">${c.esc(tagKurz(d.datum))}</span><span>${d.artikel.map((a) => c.esc(a.name) + (a.neu ? ' <span class="crm-pille ok">neu</span>' : '')).join(', ')}</span></li>`).join('');
+    return `${kopf}<p class="crm-ku-takt">Letzter Kauf <b>${c.esc(tagKurz(x.zuletzt))}</b>${takt ? ' · ' + c.esc(takt) : ''}</p>
+      ${sig ? `<p class="crm-ku-signal ${sig[0]}"><b>${sig[1]}</b><span>${c.esc(sig[2])}</span></p>` : ''}${tage ? `<ul class="crm-ku-kaeufe">${tage}</ul>` : ''}
+      <button type="button" class="crm-link" data-ku-tab="kennzahlen">Alle Artikel und Zahlen unter Kennzahlen</button>`;
+  }
+  /* Reiter „Kennzahlen“: Hinweise, Kacheln, Monatsbalken mit Vorjahr, Top-Artikel, „Auffällig bei Artikeln“ */
+  function kennzahlen(host, key, u) {
     const c = K.c, k = c.kunde(key), r = u.rechte, x = u.kunde;
     if (!k) return;
     const teile = [];
     if (!u.stand) teile.push('<p class="crm-ck-hinweis">Noch keine Umsatzdaten importiert.</p>');
-    else if (u.fremd) teile.push('<p class="crm-ck-hinweis">Umsätze und Mengen zeigt die Übersicht nur für Kunden Ihres Vertreters – für alle Kunden mit dem Recht „CRM: Master-Cockpit“.</p>');
+    else if (u.fremd) teile.push('<p class="crm-ck-hinweis">Umsätze und Mengen zeigen die Kennzahlen nur für Kunden Ihres Vertreters – für alle Kunden mit dem Recht „CRM: Master-Cockpit“.</p>');
     else if (!x) teile.push(`<p class="crm-ck-hinweis">Keine Umsätze für diesen Kunden in den Umsatzdaten (bis ${c.de(u.stand)}).</p>`);
     if (x) {
       // Hinweise: Bestellpause, kauft weniger, neu
@@ -374,10 +405,8 @@
       // Top-Artikel und Auffälliges
       teile.push(`<div class="crm-ku-raster"><section class="crm-ku-teil">${artikelTabelle(x, r)}</section><section class="crm-ku-teil">${auffaellig(x)}</section></div>`);
     }
-    teile.push(`<div class="crm-ku-raster drei">${naechsterSchritt(k)}<section class="crm-ku-teil"><h3>Letzte Aktivitäten</h3><ul class="crm-zeilen" id="ku-akt"><li class="crm-leer">Wird geladen …</li></ul></section>${ansprechpartner(k)}</div>`);
     if (u.stand) teile.push(`<p class="crm-klein crm-ku-fuss">Umsatzdaten der Warenwirtschaft bis ${c.de(u.stand)}${r.euro || r.kg ? '' : ' · Umsätze und Mengen sind für Ihren Zugang ausgeblendet'}.</p>`);
     host.innerHTML = teile.join('');
-    c.letzteAktivitaeten(key);
   }
   function artikelTabelle(x, r) {
     const c = K.c, eu = r.euro, m = r.kg;
@@ -403,29 +432,9 @@
       + gruppe('Neu', 'plus', a.neu, (e) => `seit ${c.de(e.erster)} · ${plural(e.kauftage, 'Lieferung', 'Lieferungen')}${da(e.menge) ? ` · ${kg(e.menge)}` : ''}`);
     return `<div class="crm-ku-teilkopf"><h3>Auffällig bei Artikeln</h3></div>${html || '<p class="crm-leer">Nichts Auffälliges – die Artikel laufen wie üblich.</p>'}`;
   }
-  function naechsterSchritt(k) {
-    const c = K.c, b = c.darf(), s = k.crm.naechsterSchritt;
-    const t = k.crm.wiedervorlage ? c.tageBis(k.crm.wiedervorlage) : null;
-    const rh = [k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean).join(' und ');
-    return `<section class="crm-ku-teil" id="ku-schritt"><h3>Nächster Schritt</h3>${s ? `<b class="crm-ku-schritt">${c.esc(s)}</b>` : '<p class="crm-leer">Kein nächster Schritt geplant.</p>'}
-      <small class="crm-klein">${k.crm.wiedervorlage ? `<span class="${t < 0 ? 'crm-ueber' : ''}">Wiedervorlage ${c.de(k.crm.wiedervorlage)}</span>` : ''}${k.crm.wiedervorlage && rh ? ' · ' : ''}${rh ? 'Rhythmus: ' + c.esc(rh) : ''}</small>
-      ${b && s ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
-        <div class="crm-ku-verschieben" hidden><label>Neue Wiedervorlage<input type="date" id="ku-wv" value="${c.esc(plusTage(k.crm.wiedervorlage && t > 0 ? k.crm.wiedervorlage : c.heute(), 7))}"></label><button type="button" class="btn primary" data-ku-wv-speichern>Übernehmen</button></div>` : ''}
-      ${b ? `<button type="button" class="btn crm-ku-akt" data-ku-tab="verlauf" data-ku-fokus>${c.icon('plus')}Aktivität erfassen</button>` : ''}</section>`;
-  }
-  function plusTage(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
-  /* Ansprechpartner wie im Kundenblatt (crm.js kontaktListe): Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer,
-     Mobilnummern beschriftet */
-  function ansprechpartner(k) {
-    const c = K.c, leute = c.kontakte(k);
-    const tel = k.telefon ? `<div><b>Zentrale</b>${c.telLink(k.telefon)}</div>` : '';
-    const wege = (p) => { const n = c.nummern(p); return n.length ? n.map((x) => (x.art === 'Mobil' ? '<small>Mobil</small> ' : '') + c.telLink(x.nr)).join(' · ') : p.email ? `<a href="mailto:${c.esc(p.email)}">${c.esc(p.email)}</a>` : ''; };
-    return `<section class="crm-ku-teil crm-ku-ap"><h3>Ansprechpartner</h3>${tel}${leute.slice(0, 5).map((p) => `<div><b>${c.esc(p.name || '—')}${p.funktion ? ' · ' + c.esc(p.funktion) : ''}</b><span>${wege(p)}</span></div>`).join('')}
-      ${!tel && !leute.length ? '<p class="crm-leer">Keine Ansprechpartner hinterlegt.</p>' : ''}${k.crm.praeferenz ? `<small class="crm-klein">${c.esc(k.crm.praeferenz)}</small>` : ''}</section>`;
-  }
 
   window.STAFL_CRM_COCKPIT = {
-    zeichne, uebersicht, signale,
+    zeichne, umsatz, signale,
     neu() { K.d = null; K.fehler = ''; K.ku.clear(); },
     vergessen(key) { K.ku.delete(key); },
     ansicht: () => K.d,

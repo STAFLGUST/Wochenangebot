@@ -92,7 +92,7 @@ _Controlling · Kundenbild – Schnittstelle für das CRM (GR-101; Leser „crm�
 - `kundenbild_monate(stand)` – Monate (JJJJ-MM) der letzten 12 Monate bis zum Monat des Stands
 - `kundenbild_zusammenfassung(k, L, mitSignalen)` – Kennzahlen eines Kunden für Cockpit und Liste: Fenster als [Umsatz, Menge], 12 Monate, letzter Kauf, Kauftage, Signale
 - `kundenbild_kunden(nur)` – Cockpit: alle Kunden bzw. nur $nur (Kundennummern) mit Kennzahlen und Signalen.
-- `kundenbild_kunde(nr)` – Kunden-Pop-up: ein Kunde mit Kennzahlen (365 Tage mit Vorjahr), Monaten mit Vorjahr, Rhythmus, Preisniveau, Top-Artikeln und „Auffällig bei Artikeln“ (nicht …
+- `kundenbild_kunde(nr)` – Kunden-Pop-up: ein Kunde mit Kennzahlen (365 Tage mit Vorjahr), Monaten mit Vorjahr, Rhythmus, Preisniveau, Top-Artikeln, „Auffällig bei Artikeln“ (nicht …
 
 ## `app/api/module/controlling/umsatz.php`
 
