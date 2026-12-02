@@ -73,7 +73,7 @@ HEUTE = dt.date.today().isoformat()
 storage_write('vertreter', {'rev': 1, 'groups': [{'nr': '11', 'name': 'Vera Vertrieb', 'kurz': 'VV', 'telefon': '', 'plz': '', 'ort': '', 'land': ''},
                                                  {'nr': '12', 'name': 'Tom Tour', 'kurz': 'TT', 'telefon': '', 'plz': '', 'ort': '', 'land': ''}]})
 storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleischereien Nord oh. Kondi.', 'klasse': '', 'kategorie': ''},
-                                                     {'nr': '201', 'name': 'Mitarbeiter', 'klasse': '', 'kategorie': ''}]})   # Konditionszusatz: in der Kundenliste ausgeblendet
+                                                     {'nr': '201', 'name': 'Mitarbeiter', 'klasse': '', 'kategorie': ''}]})   # Kundengruppe: nur in der Suche, nicht in der Zeile
 
 
 def kunde(i, nr, firma, plz, ort, land='', aktiv=True, vt='11', vt2='', angebote=None, **extra):
@@ -506,28 +506,37 @@ with sync_playwright() as p:
     check('Filter Wiedervorlage 2 „Monatlich“', 'Alpen Feinkost' in pg.inner_text('#k-tabelle'))
     pg.select_option('#k-wv2', ''); pg.select_option('#k-wv1', 'Monatlich'); pg.wait_for_selector('#k-tabelle td.crm-leer')
     check('Filter Wiedervorlage 1 „Monatlich“ sucht nur in Wiedervorlage 1 (Alpen Feinkost hat „Monatlich“ nur als Wiedervorlage 2)', 'Keine Kunden gefunden.' in pg.inner_text('#k-tabelle'))
-    zahl_ = "document.querySelectorAll('#k-tabelle button[data-oeffnen]').length"
+    keys_ = lambda: set(pg.eval_on_selector_all('#k-tabelle button[data-oeffnen]', 'b => b.map((x) => x.dataset.oeffnen)'))   # noqa: E731 – die Liste zeichnet beim Wechsel sofort neu
+    def je_wert(sel, werte):   # je Auswahl die angezeigten Kunden, danach wieder „alle“
+        out = {}
+        for w in werte:
+            pg.select_option(sel, w); out[w] = keys_()
+        pg.select_option(sel, ''); return out
     pg.select_option('#k-wv1', '')
-    gesamt_ = pg.evaluate(zahl_)
-    hat_wv1 = "[...document.querySelectorAll('#k-tabelle tbody tr')].map((t) => !!t.querySelector('td.wann select[data-feld=rhythmus1]').value)"
-    pg.select_option('#k-wv1', '+'); pg.wait_for_function(f"(() => {{ const l = {hat_wv1}; return l.length > 0 && l.every(Boolean); }})()")
-    n_mit = pg.evaluate(zahl_)
-    pg.select_option('#k-wv1', '-'); pg.wait_for_function(f"(() => {{ const l = {hat_wv1}; return l.length > 0 && !l.some(Boolean); }})()")
-    n_ohne = pg.evaluate(zahl_)
-    pg.select_option('#k-wv1', ''); pg.wait_for_function(f"{zahl_} === {gesamt_}")
-    check('Filter Wiedervorlage 1 „mit“ und „ohne“ teilen die Liste vollständig', n_mit >= 1 and n_ohne >= 1 and n_mit + n_ohne == gesamt_, (n_mit, n_ohne, gesamt_))
-    pg.select_option('#k-termin', 'wv-heute'); pg.wait_for_function(f"{zahl_} === 2")
-    heute_ = sorted(pg.eval_on_selector_all('#k-tabelle button[data-oeffnen]', 'b => b.map((x) => x.dataset.oeffnen)'))
-    check('Filter Termin „Wiedervorlage heute“: die beiden Kunden mit Wiedervorlage heute', heute_ == ['kaaa111111111', 'kbbb222222222'], heute_)
-    termin_ = {}
-    for w_ in ('ueber', 'wv-heute', 'woche', 'kuenftig', 'ohne'):
-        pg.select_option('#k-termin', w_)
-        pg.wait_for_function(f"document.querySelector('#k-tabelle tbody tr') && document.querySelector('#k-termin').value === {w_!r}")
-        termin_[w_] = pg.evaluate(zahl_)
-    pg.select_option('#k-termin', ''); pg.wait_for_function(f"{zahl_} === {gesamt_}")
-    check('Filter Termin: überfällig + heute + künftig + ohne Termin ergeben die ganze Liste, „diese Woche“ enthält heute',
-          termin_['ueber'] + termin_['wv-heute'] + termin_['kuenftig'] + termin_['ohne'] == gesamt_ and termin_['wv-heute'] <= termin_['woche'] <= termin_['wv-heute'] + termin_['kuenftig'],
-          (termin_, gesamt_))
+    alle_ = keys_()
+    for sel_, feld_, name_ in (('#k-wv1', 'rhythmus1', 'Wiedervorlage 1'), ('#k-wv2', 'rhythmus2', 'Wiedervorlage 2')):
+        mo_ = je_wert(sel_, ('+', '-'))
+        mit_ = set(pg.evaluate(f"[...document.querySelectorAll('#k-tabelle tbody tr')].filter((t) => t.querySelector('td.wann select[data-feld={feld_}]').value)"
+                               ".map((t) => t.querySelector('button[data-oeffnen]').dataset.oeffnen)"))
+        check(f'Filter {name_} „mit“ und „ohne“: genau die Kunden mit bzw. ohne {name_}, zusammen die ganze Liste',
+              mo_['+'] == mit_ and mo_['-'] == alle_ - mit_ and mit_ and alle_ - mit_, (mo_, mit_))
+    # Termin: Daten mit Grenzfällen setzen (gestern, Sonntag dieser Woche, Montag danach), Seite neu laden, danach zurücksetzen
+    heute_ = dt.date.fromisoformat(HEUTE)
+    sonntag_ = heute_ + dt.timedelta(days=6 - heute_.weekday())
+    termine_ = {'kccc333333333': sonntag_, 'kddd444444444': sonntag_ + dt.timedelta(days=1), 'kfff666666666': heute_ - dt.timedelta(days=1)}
+    vorher_ = {k: dokument('crm-kunden')['eintraege'].get(k) or {} for k in termine_}
+    for k, d_ in termine_.items():
+        assert Bb.call('crm_kunde_save', {'key': k, 'felder': {'naechsterSchritt': 'Termin-Test', 'wiedervorlage': d_.isoformat()}})[0] == 200
+    pg.reload(); pg.wait_for_selector('#k-tabelle')
+    datum_ = {**{k: dt.date.fromisoformat(HEUTE) for k in ('kaaa111111111', 'kbbb222222222')}, **termine_}
+    soll_ = {'ueber': {k for k, d in datum_.items() if d < heute_}, 'wv-heute': {k for k, d in datum_.items() if d == heute_},
+             'woche': {k for k, d in datum_.items() if heute_ <= d <= sonntag_}, 'kuenftig': {k for k, d in datum_.items() if d > heute_}, 'ohne': alle_ - set(datum_)}
+    ist_ = je_wert('#k-termin', tuple(soll_))
+    check('Filter Termin: überfällig (gestern), heute, diese Woche (bis einschließlich Sonntag, nicht der Montag danach), künftig, ohne Termin – je genau die erwarteten Kunden',
+          ist_ == soll_ and 'kccc333333333' in ist_['woche'] and 'kddd444444444' not in ist_['woche'] and ist_['ueber'] == {'kfff666666666'}, (ist_, soll_))
+    for k, b_ in vorher_.items():
+        assert Bb.call('crm_kunde_save', {'key': k, 'felder': {'naechsterSchritt': b_.get('naechsterSchritt', ''), 'wiedervorlage': b_.get('wiedervorlage', '')}})[0] == 200
+    pg.reload(); pg.wait_for_selector('#k-tabelle')
     check('Vertreter 2 ohne „Kunden bearbeiten“: bei Kunden nur Text, bei Interessenten Auswahl', pg.locator('#k-tabelle select[data-v2-key="kbbb222222222"]').count() == 0
           and 'Vertreter 2: Vera Vertrieb' in pg.text_content('#k-tabelle tr:has(button[data-oeffnen="kbbb222222222"]) td.vt') and pg.locator(f'#k-tabelle select[data-v2-key="{INT["key"]}"]').count() == 1
           and pg.text_content(f'#k-tabelle label.crm-zweit:has(select[data-v2-key="{INT["key"]}"])').startswith('Vertreter 2'))

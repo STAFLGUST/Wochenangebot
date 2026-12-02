@@ -59,6 +59,7 @@
   const geld = (n) => (n ? F.euro(n) : '—');   // 0 = kein Wert eingetragen
   const zahl = (n) => (n ?? '') === '' || n === null ? '' : String(n).replace('.', ',');
   const heute = () => S.d.heute;
+  const wochentag = () => (new Date(heute() + 'T12:00:00').getDay() + 6) % 7;   // Mo = 0 … So = 6
   const tageBis = (iso) => { if (!iso) return Infinity; const a = new Date(iso + 'T12:00:00'), b = new Date(heute() + 'T12:00:00'); return Math.round((a - b) / 86400000); };
   const vName = (nr) => { if (!nr) return ''; const v = S.d.vertreter.find((x) => x.nr === nr); return v ? v.name : nr; };
   const wert = (k) => (k.crm.potenzialKg || 0) * (k.crm.preisKg || 0);
@@ -132,12 +133,26 @@
   function naechsterAnruf(r) {
     const v = String(r || '').toLowerCase(), tag = TAGE.findIndex((t) => v.includes(t));
     if (tag < 0) return Infinity;
-    const h = new Date(heute() + 'T12:00:00'), delta = (tag - ((h.getDay() + 6) % 7) + 7) % 7;
+    const h = new Date(heute() + 'T12:00:00'), delta = (tag - wochentag() + 7) % 7;
     const gerade = v.includes('ungerade') ? 1 : (v.includes('gerade') ? 0 : -1);
     for (let o = delta; o <= delta + 14; o += 7) { const d = new Date(h); d.setDate(h.getDate() + o); if (gerade < 0 || kw(d) % 2 === gerade) return o; }
     return Infinity;
   }
   const heuteAnrufen = (k) => k.crm.anrufAktiv && (naechsterAnruf(k.crm.rhythmus1) === 0 || naechsterAnruf(k.crm.rhythmus2) === 0);
+  /* Termin-Filter: „heute“ und „offen“ nach dem Anruf-Rhythmus, die übrigen nach dem Datum der Wiedervorlage */
+  function terminPasst(k, w) {
+    const t = tageBis(k.crm.wiedervorlage), hat = !!k.crm.wiedervorlage;
+    switch (w) {
+      case 'heute': return heuteAnrufen(k);
+      case 'offen': return k.crm.anrufAktiv && k.crm.anrufStatus !== 'Erledigt' && !!(k.crm.rhythmus1 || k.crm.rhythmus2);
+      case 'ueber': return hat && t < 0;
+      case 'wv-heute': return hat && t === 0;
+      case 'woche': return hat && t >= 0 && t <= 6 - wochentag();   // heute bis Sonntag
+      case 'kuenftig': return hat && t > 0;
+      case 'ohne': return !hat;
+      default: return true;
+    }
+  }
   const faellig = () => S.d.kunden.filter((k) => k.crm.naechsterSchritt && k.crm.wiedervorlage && tageBis(k.crm.wiedervorlage) <= 0);
 
   /* ---------- Kopf, Anmeldung, Thema ---------- */
@@ -222,6 +237,8 @@
   /* ---------- Kunden ---------- */
   /* Status-Filter: „offen“ = Aktive und Interessenten (Standard), „alle“, sonst genau dieser Status */
   const STATUS_FILTER = [['offen', 'Aktive und Interessenten'], ['Aktiv', 'Nur aktive'], ['Interessent', 'Nur Interessenten'], ['Inaktiv', 'Nur inaktive'], ['alle', 'Alle']];
+  const TERMIN_FILTER = [['', 'Termin'], ['ueber', 'Wiedervorlage überfällig'], ['wv-heute', 'Wiedervorlage heute'], ['woche', 'Wiedervorlage diese Woche'],
+    ['kuenftig', 'Wiedervorlage künftig'], ['ohne', 'ohne Termin']];
   const statusPasst = (k) => S.kunden.status === 'alle' || (S.kunden.status === 'offen' ? k.crm.status !== 'Inaktiv' : k.crm.status === S.kunden.status);
   const istMein = (k) => k.vertreter === S.d.ich || k.vertreter2 === S.d.ich;
   /* Filter „Wiedervorlage 1/2“ je Rhythmus (Inhaber 02.12.2026): '+' mit, '-' ohne, sonst genau dieser Rhythmus */
@@ -288,6 +305,7 @@
     const host = $('#tab-kunden'), suche = sucheAktiv();
     const angebote = [...new Set(S.d.kunden.flatMap((k) => k.angebote))].sort((a, c) => a.localeCompare(c, 'de'));
     const wahl = (w, t, wert_) => `<option value="${esc(w)}"${w === wert_ ? ' selected' : ''}>${esc(t)}</option>`;
+    const wvWahl = (id, titel, w) => `<select id="${id}" aria-label="${titel}">${wahl('', titel, w)}${wahl('+', 'mit ' + titel, w)}${wahl('-', 'ohne ' + titel, w)}${S.d.rhythmen.map((r) => wahl(r, r, w)).join('')}</select>`;
     const fokus = document.activeElement && document.activeElement.id === 'k-suche' ? document.activeElement.selectionStart : null;
     host.innerHTML = `
       <div class="crm-titel"><h1>Kunden</h1><p>${liste.length} von ${S.d.kunden.length}${suche && (f.mein || f.vertreter || f.vertreter2) ? ' · Suche über alle Vertreter' : ''} · Stammdaten aus der Verwaltung, Kundenblatt im CRM</p>
@@ -300,8 +318,8 @@
         <select id="k-vertreter2" aria-label="Vertreter 2">${vOpts(f.vertreter2, 'Vertreter 2').replace('</option>', `</option>${wahl('-', 'ohne Vertreter 2', f.vertreter2)}`)}</select>
         <select id="k-angebot" aria-label="Angebot">${wahl('', 'Angebot', f.angebot)}${wahl('-', 'ohne Angebot', f.angebot)}${angebote.map((a) => wahl(a, a, f.angebot)).join('')}</select>
         <select id="k-segment" aria-label="Kategorie">${opts(S.d.segmente, f.segment, 'Kategorie')}</select>
-        ${['1', '2'].map((n) => { const w = f['wv' + n]; return `<select id="k-wv${n}" aria-label="Wiedervorlage ${n}">${wahl('', 'Wiedervorlage ' + n, w)}${wahl('+', `mit Wiedervorlage ${n}`, w)}${wahl('-', `ohne Wiedervorlage ${n}`, w)}${S.d.rhythmen.map((r) => wahl(r, r, w)).join('')}</select>`; }).join('')}
-        <select id="k-termin" aria-label="Termin der Wiedervorlage">${KUNDEN_TERMIN.map(([w, t]) => wahl(w, t, f.termin)).join('')}</select>
+        ${wvWahl('k-wv1', 'Wiedervorlage 1', f.wv1)}${wvWahl('k-wv2', 'Wiedervorlage 2', f.wv2)}
+        <select id="k-termin" aria-label="Termin der Wiedervorlage">${TERMIN_FILTER.map(([w, t]) => wahl(w, t, f.termin)).join('')}</select>
       </div>
       <div class="crm-tabelle-rahmen crm-glas crm-karten-rahmen"><table class="crm-tabelle crm-karten" id="k-tabelle">
         <thead><tr><th>Kunde</th><th>Kontakt</th><th>Vertreter</th><th>Angebot</th><th>Kategorie</th><th>Status</th><th>Wiedervorlage</th></tr></thead>
@@ -326,23 +344,6 @@
   });
 
   /* ---------- Wiedervorlagen (Anrufliste) ---------- */
-  /* Termin-Filter (Reiter Wiedervorlagen und Kundenliste): „heute“ und „offen“ nach dem Anruf-Rhythmus, die übrigen nach dem
-     Datum der Wiedervorlage; „woche“ = heute bis Sonntag */
-  function terminPasst(k, w) {
-    const t = tageBis(k.crm.wiedervorlage), hat = !!k.crm.wiedervorlage;
-    switch (w) {
-      case 'heute': return heuteAnrufen(k);
-      case 'offen': return k.crm.anrufAktiv && k.crm.anrufStatus !== 'Erledigt' && !!(k.crm.rhythmus1 || k.crm.rhythmus2);
-      case 'ueber': return hat && t < 0;
-      case 'wv-heute': return hat && t === 0;
-      case 'woche': return hat && t >= 0 && t <= 6 - (new Date(heute() + 'T12:00:00').getDay() + 6) % 7;
-      case 'kuenftig': return hat && t > 0;
-      case 'ohne': return !hat;
-      default: return true;
-    }
-  }
-  const KUNDEN_TERMIN = [['', 'Termin'], ['ueber', 'Wiedervorlage überfällig'], ['wv-heute', 'Wiedervorlage heute'], ['woche', 'Wiedervorlage diese Woche'],
-    ['kuenftig', 'Wiedervorlage künftig'], ['ohne', 'ohne Termin']];
   function wvReihenfolge() {
     // Einmal je Aufruf festgelegt, damit Zeilen beim Bearbeiten nicht springen: aktiv vor inaktiv, offen vor erledigt, nächster Anruf zuerst
     const sort = S.d.kunden.slice().sort((a, b) => (a.crm.anrufAktiv === b.crm.anrufAktiv ? 0 : a.crm.anrufAktiv ? -1 : 1)
