@@ -425,11 +425,9 @@ with sync_playwright() as p:
           and z_['tel'] == ['tel:01726301560'], z_)
     check('Beschriftung „Wiedervorlage 2“ unter „Wann“ in der Liste', pg.text_content('#k-tabelle tbody tr td.wann label.crm-zweit').startswith('Wiedervorlage 2'))
     gespeichert = lambda: pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url)   # noqa: E731 – auf die Antwort warten, nicht auf die Meldung (kann vom vorigen Speichern noch stehen)
-    with gespeichert():
-        pg.select_option('#k-tabelle select[data-feld="rhythmus2"][data-key="kddd444444444"]', 'Freitag - wöchentlich')
-    check('„Wiedervorlage 2“ (zweiter Rhythmus) direkt in der Liste gespeichert', dokument('crm-kunden')['eintraege']['kddd444444444'].get('rhythmus2') == 'Freitag - wöchentlich')
-    with gespeichert():   # zurück: kein Ergebnis, das vom Wochentag abhängt
-        pg.select_option('#k-tabelle select[data-feld="rhythmus2"][data-key="kddd444444444"]', '')
+    with gespeichert():   # „Monatlich“ ohne Wochentag: kein späteres Ergebnis hängt vom Tag des Testlaufs ab
+        pg.select_option('#k-tabelle select[data-feld="rhythmus2"][data-key="kddd444444444"]', 'Monatlich')
+    check('„Wiedervorlage 2“ (zweiter Rhythmus) direkt in der Liste gespeichert', dokument('crm-kunden')['eintraege']['kddd444444444'].get('rhythmus2') == 'Monatlich')
     suche_eine('musterfleischerei', 'kaaa111111111')
     z_ = zelle()
     check('Kontakt mit Namen aus den Stammdaten (ohne Nummer): Zentrale, erster Name, „+1 weiterer“', z_['zentrale'] == 'Zentrale040 1234567'
@@ -742,7 +740,7 @@ with sync_playwright() as p:
     ctx, pg = anmelden('verena', 'Leserin-Zugang-1', '198.51.100.3')
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
     check('nur ansehen: keine Auswahlfelder, kein „Interessent“, kein „ergänzen“', pg.locator('#k-tabelle select').count() == 0 and pg.locator('[data-neu-interessent]').count() == 0
-          and pg.locator('#k-tabelle [data-kontakt-ergaenzen]').count() == 0 and 'Wiedervorlage 2: Freitag - wöchentlich' in pg.text_content('#k-tabelle'))
+          and pg.locator('#k-tabelle [data-kontakt-ergaenzen]').count() == 0 and 'Wiedervorlage 2: Monatlich' in pg.text_content('#k-tabelle'))
     pg.click('#k-tabelle button[data-oeffnen="kbbb222222222"]'); pg.wait_for_selector('#dlg-kunde[open]')
     check('nur ansehen: Kundenblatt gesperrt, keine Aktivität', pg.locator('#kunde-inhalt [data-blatt]:not([disabled])').count() == 0 and pg.locator('#akt-form').count() == 0)
     pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden])')
