@@ -134,7 +134,7 @@ function crm_cockpit(array $me, ?string $wunsch): array
     $top = [];
     $aus = crm_nr_aus();
     foreach ($kb['kunden'] as $kk => $z) {
-        if (isset($aus[(string)$kk])) continue;   // ausgeblendete Kundengruppe (Mitarbeiter): auch nicht in den Summen
+        if (isset($aus[(string)$kk])) continue;   // ausgeblendete Kundengruppen (crm_gruppe_aus): auch nicht in den Summen
         foreach ($fenster as $w) { $sum[$w][0] += $z['w'][$w][0]; $sum[$w][1] += $z['w'][$w][1]; }
         if ($z['kauftage'] > 0) $mitKauf++;
         $key = $keyJeNr[(string)$kk] ?? null;

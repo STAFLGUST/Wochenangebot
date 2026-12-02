@@ -47,7 +47,9 @@ switch ($action) {
         case 'crm_start': {
             $me = require_perm('crm.sehen');
             header('Cache-Control: no-store');
-            $akt = array_reverse(crm_aktivitaeten_doc()['liste']);   // zuletzt erfasst zuerst (auch bei gleicher Sekunde)
+            $kunden = crm_liste(); $bekannt = array_flip(array_column($kunden, 'key'));
+            // zuletzt erfasst zuerst (auch bei gleicher Sekunde); ohne Aktivitäten ausgeblendeter Kunden (crm_gruppe_aus)
+            $akt = array_values(array_filter(array_reverse(crm_aktivitaeten_doc()['liste']), fn($a) => isset($bekannt[$a['key'] ?? ''])));
             usort($akt, function ($a, $b) { return strcmp($b['at'], $a['at']); });
             $jeArt = array_fill_keys(CRM_ARTEN, 0); $tage30 = 0; $seit = gmdate('Y-m-d\TH:i:s\Z', time() - 30 * 86400);
             foreach ($akt as $a) { if (isset($jeArt[$a['art']])) $jeArt[$a['art']]++; if ($a['at'] >= $seit) $tage30++; }
@@ -55,7 +57,7 @@ switch ($action) {
                      'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren'), 'stammdaten' => may($me, 'kunden.bearbeiten')]
                                  + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten'),
                                     'angebotSenden' => may($me, 'wochenangebot.senden') && modul_zugang_frei($me, 'versand')],   // Angebotslink wie im Versand
-                     'kunden' => crm_liste(), 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
+                     'kunden' => $kunden, 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
                      'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
                      'statistik' => ['gesamt' => count($akt), 'jeArt' => $jeArt, 'tage30' => $tage30]]);
         }

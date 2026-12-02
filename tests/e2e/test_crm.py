@@ -92,7 +92,7 @@ KUNDEN = {'rev': 3, 'updatedAt': '2026-10-01T08:00:00Z', 'customers': [
     kunde('keee555555555', '900005', 'Ruhender Handel', '28195', 'Bremen', aktiv=False),
     kunde('kfff666666666', '900006', 'Test-Gastro Süd', '80331', 'München', vt='', strasse='Testgasse 9'),   # Nummer unbekannt: Straße
     {**kunde('kggg777777777', '900007', 'Mitarbeiterkauf Beispiel', '20095', 'Hamburg'), 'gruppe': '201'},    # Kundengruppe 201 Mitarbeiter: nie im CRM
-    {**kunde('khhh888888888', '900008', 'REWE Markt Beispiel', '20095', 'Hamburg'), 'gruppe': '98'},    # REWE-Gruppe: im Modul REWE, nie im CRM
+    {**kunde('khhh888888888', '900008', 'REWE Markt Beispiel', '20095', 'Hamburg'), 'gruppe': '098'},   # REWE-Gruppe 98 (mit führender Null): im Modul REWE, nie im CRM
 ]}
 storage_write('kunden', KUNDEN)
 kunden_vorher = storage_raw('kunden')
@@ -264,6 +264,13 @@ st, r = Bb.call('crm_aktivitaet', {'key': 'kbbb222222222', 'art': 'Telefonat', '
 check('Aktivität gespeichert: letzter Kontakt heute, nächster Schritt mit Wiedervorlage', st == 200 and r['kunde']['crm']['letzterKontakt'] == HEUTE
       and r['kunde']['crm']['naechsterSchritt'] == 'Muster schicken' and r['kunde']['crm']['wiedervorlage'] == HEUTE and r['aktivitaet']['von'] == 'Bert Bearbeiter', r)
 st, r = X.call('crm_aktivitaet', {'key': 'kbbb222222222', 'art': 'Bestellung', 'notiz': '240 kg Hüfte'})
+akt_ = dokument('crm-aktivitaeten')
+storage_write('crm-aktivitaeten', {**akt_, 'liste': akt_['liste'] + [{'id': 'aREWE1', 'key': 'khhh888888888', 'art': 'Telefonat', 'notiz': 'aus der Zeit vor dem Ausblenden',
+                                                                  'at': '2026-12-01T10:00:00Z', 'von': 'Test', 'firma': 'REWE Markt Beispiel', 'nr': '900008'}]})
+d_ = Bb.call('crm_start')[1]
+check('Aktivitäten ausgeblendeter Kunden (REWE-Gruppe) nicht unter „Letzte Aktivitäten“ und nicht in der Statistik', 'aREWE1' not in [a['id'] for a in d_['letzte']]
+      and d_['statistik']['gesamt'] == len(akt_['liste']), d_['statistik'])
+storage_write('crm-aktivitaeten', akt_)
 check('Bestellung setzt „Letzter Auftrag“, nächster Schritt bleibt', st == 200 and r['kunde']['crm']['letzterAuftrag'] == HEUTE and r['kunde']['crm']['naechsterSchritt'] == 'Muster schicken', r)
 check('Aktivität ohne Ergebnis und nächsten Schritt → 422', Bb.call('crm_aktivitaet', {'key': 'kbbb222222222', 'art': 'Notiz'})[0] == 422)
 check('Wiedervorlage ohne nächsten Schritt → 422', Bb.call('crm_aktivitaet', {'key': 'kbbb222222222', 'art': 'Notiz', 'notiz': 'x', 'faellig': HEUTE})[0] == 422)
