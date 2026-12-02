@@ -285,11 +285,11 @@ function einzel_entfernen(string $id): void
    Adresse eine E-Mail mit eigener Anrede; leer = die Adresse des Kunden wie bisher. Dass jede Adresse zu diesem Kunden
    gehört, prüft der Aufrufer (crm_empfaenger). $ergebnisse: je Adresse email, name, ok, error. Fehler 502 nur, wenn keine
    E-Mail zugestellt wurde. Die Passwortbestätigung (require_perm_confirmed, Schlüssel einzel_senden) und das Postfach
-   (require_mail) prüft die Aktion. */
+   (require_mail) prüft die Aktion. $b['kid'] (CRM): das Angebot muss noch diesem Kunden gehören – die Adressen sind seine. */
 function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$ergebnisse = null): array
 {
     $e = einzel_holen((string)($b['id'] ?? ''));
-    if ($e === null) fail('Einzelangebot nicht gefunden.', 404);
+    if ($e === null || (isset($b['kid']) && $b['kid'] !== $e['kid'])) fail('Einzelangebot nicht gefunden.', 404);
     if (!$e['positions']) fail('Das Einzelangebot hat noch keine Positionen.', 422);
     if (($e['status'] ?? '') === 'zurueckgezogen') fail('Das Einzelangebot ist zurückgezogen und wird nicht mehr versendet.', 422);
     if (!einzel_gueltig($e)) fail('Das Einzelangebot ist abgelaufen. Bitte zuerst „gültig bis“ anpassen.', 422);
@@ -299,20 +299,14 @@ function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$e
         if (empty($c['email'])) fail("Für „{$c['firma']}“ ist keine E-Mail-Adresse hinterlegt.", 422);
         $an = [['email' => $c['email'], 'name' => (string)($c['ansprechpartner'] ?? '')]];
     }
-    $an = array_values($an);
     $note = mb_substr(trim((string)($b['note'] ?? '')), 0, 1000);
     $format = (string)($b['format'] ?? 'liste');
     if (!in_array($format, ['liste', 'pdf'], true)) fail('Unbekanntes Format.', 422);
-    @set_time_limit(120);
     $pdf = $format === 'pdf' ? [['name' => einzel_pdf_name($e), 'type' => 'application/pdf', 'data' => einzel_pdf($e, $c)]] : null;
-    $jobs = [];
-    foreach ($an as $i => $r) {
-        [$sub, $txt, $html] = mail_tpl_einzel(['email' => $r['email'], 'ansprechpartner' => $r['name']] + $c, $e, $note, $format);   // Anrede je Empfänger
-        $jobs[$i] = ['to' => $r['email'], 'name' => $r['name'] ?: $c['firma'], 'subject' => $sub, 'text' => $txt, 'html' => $html] + ($pdf ? ['anhaenge' => $pdf] : []);
-    }
-    $res = mail_send_many($cfg, $jobs);
-    $ergebnisse = array_map(fn($i) => ['email' => $an[$i]['email'], 'name' => $an[$i]['name'], 'ok' => $res[$i]['ok'], 'error' => $res[$i]['error'] ?? ''], array_keys($an));
-    mail_record(array_map(fn($x) => ['kid' => $c['id'], 'firma' => $c['firma'], 'to' => $x['email'], 'typ' => 'einzelangebot', 'ok' => $x['ok'], 'error' => $x['error']], $ergebnisse));
+    $ergebnisse = mail_an_adressen($cfg, $c, $an, 'einzelangebot', function (array $cx) use ($e, $note, $format, $pdf): array {
+        [$sub, $txt, $html] = mail_tpl_einzel($cx, $e, $note, $format);
+        return ['to' => $cx['email'], 'name' => $cx['ansprechpartner'] ?: $cx['firma'], 'subject' => $sub, 'text' => $txt, 'html' => $html] + ($pdf ? ['anhaenge' => $pdf] : []);
+    });
     $e = with_lock('einzelangebote', function () use ($e, $ergebnisse, $me, $format) {
         $d = einzel_load();
         $i = einzel_find($d, $e['id']);

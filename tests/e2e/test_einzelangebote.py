@@ -254,10 +254,11 @@ check('CRM: Einzelangebot an zwei gewählte Adressen – je eine E-Mail mit eige
       and 'Guten Tag Frau Probe,' in neu_['kantine.einzel@example.org']['text'] and 'Für beide.' in neu_['fritz@example.org']['text'], (st, r.get('ergebnisse'), list(neu_)))
 check('… am Angebot je Adresse vermerkt; ohne „CRM bearbeiten“ kein Eintrag im Verlauf', [g['to'] for g in r['angebot']['gesendet'][-2:]] == ['fritz@example.org', 'kantine.einzel@example.org']
       and 'aktivitaet' not in r and not any(a_['key'] == kid for a_ in (doc('crm-aktivitaeten') or {}).get('liste', [])), r['angebot']['gesendet'][-2:])
+assert A.call('reauth', {'password': PW})[0] == 200
 for name_, an_ in (('fremde Adresse', ['fremd@example.org']), ('Adresse eines anderen Kunden', ['kantine.andere@example.org']), ('keine Adresse', []),
                    ('mehr als 5 Adressen', ['fritz@example.org'] * 6), ('keine Liste', 'fritz@example.org')):
     check(f'CRM „Angebot senden“: {name_} → 422', V.call('crm_einzel_senden', {'key': kid, 'id': e1['id'], 'an': an_})[0] == 422
-          and A.call('crm_angebot_senden', {'key': kid, 'an': an_})[0] in (403, 422))
+          and A.call('crm_angebot_senden', {'key': kid, 'an': an_})[0] == 422)
 check('… dabei keine E-Mail verschickt', len(smtp.messages) == n0 + 2, len(smtp.messages) - n0)
 # Angebotslink: Recht „Wochenangebot senden“ mit Zugang „Versand“ (wie der Versand) und CRM ansehen; Bestätigung kunde_mail
 A.call('user_save', {'username': 'vosa', 'name': 'Volker Ohne Versand', 'role': 'viewer', 'active': True, 'password': 'Ohne-Versand-77', 'mustChange': False,
@@ -282,10 +283,23 @@ m = smtp.messages[-1] if len(smtp.messages) > n0 else {}
 akt_ = [a_ for a_ in (doc('crm-aktivitaeten') or {}).get('liste', []) if a_['key'] == kid]
 check('Angebotslink an Fritz Fahrer: eigene Anrede, Link ins Portal, Nachricht', st == 200 and r['ergebnisse'] == [{'email': 'fritz@example.org', 'name': 'Fritz Fahrer', 'ok': True, 'error': ''}]
       and m.get('to') == ['fritz@example.org'] and 'Guten Tag Fritz Fahrer,' in m.get('text', '') and 'Wie besprochen.' in m.get('text', '') and 'kantine.einzel' in m.get('text', ''), (st, r, m.get('to')))
+check('… an einen Ansprechpartner ohne Abmeldelink (der gälte für den ganzen Kunden)', m and m['msg']['List-Unsubscribe'] is None and 'abmelden' not in (m.get('text', '') + m.get('html', '')).lower())
 check('… im Verlauf als E-Mail vermerkt (mit Nachricht, Schnappschuss der Firma) und im Versandprotokoll', len(akt_) == 1 and akt_[0]['art'] == 'E-Mail'
       and akt_[0]['notiz'] == 'Angebotslink gesendet an Fritz Fahrer (fritz@example.org)\nNachricht: Wie besprochen.' and akt_[0]['firma'] == 'Kantine <Einzel>'
       and r['aktivitaet']['id'] == akt_[0]['id'] and r['kunde']['crm']['letzterKontakt'] == A.call('crm_start')[1]['heute']
       and any(x['typ'] == 'angebot' and x['to'] == 'fritz@example.org' and x['kid'] == kid for x in (doc('mailversand') or [])), akt_)
+assert A.call('crm_kunde_save', {'key': kid, 'felder': {'kontakte': [{'name': 'Fritz Fahrer', 'funktion': 'Einkauf', 'email': 'fritz@example.org'}, {'name': 'Dora Disponentin', 'telefon': '040 1111'},
+                                                                      {'name': 'Abe Abgelehnt', 'email': 'abgelehnt@example.org'}]}})[0] == 200
+n0 = len(smtp.messages)
+st, r = A.call('crm_einzel_senden', {'key': kid, 'id': e1['id'], 'an': ['fritz@example.org', 'abgelehnt@example.org'], 'verlauf': True})
+until(lambda: len(smtp.messages) > n0)
+ml_ = next(c_ for c_ in A.call('kunden')[1]['customers'] if c_['id'] == kid).get('mailLast', {})
+check('Eine Adresse abgewiesen: 200 mit Ergebnis je Adresse, im Verlauf „nicht zugestellt an …“, beide am Angebot vermerkt, „letzte E-Mail“ zeigt den Erfolg', st == 200
+      and [(x['email'], x['ok']) for x in r['ergebnisse']] == [('fritz@example.org', True), ('abgelehnt@example.org', False)]
+      and ' · nicht zugestellt an Abe Abgelehnt (abgelehnt@example.org)' in r['aktivitaet']['notiz'] and [g['ok'] for g in r['angebot']['gesendet'][-2:]] == [True, False]
+      and ml_.get('ok') is True and ml_.get('to') == 'fritz@example.org', (st, r.get('ergebnisse'), ml_))
+check('Alle Adressen abgewiesen → 502', A.call('crm_einzel_senden', {'key': kid, 'id': e1['id'], 'an': ['abgelehnt@example.org']})[0] == 502
+      and A.call('crm_angebot_senden', {'key': kid, 'an': ['abgelehnt@example.org']})[0] == 502)
 n0 = len(smtp.messages)
 st, r = A.call('crm_einzel_senden', {'key': kid, 'id': e1['id'], 'an': ['fritz@example.org'], 'format': 'pdf', 'verlauf': True})
 until(lambda: len(smtp.messages) > n0)
@@ -860,15 +874,19 @@ with sync_playwright() as p:
     s_.goto(BASE + '/module/crm/#kunden'); s_.wait_for_selector('#k-tabelle')
     s_.click(f'#k-tabelle button[data-oeffnen="{kid}"]'); s_.wait_for_selector('#ku-angebote [data-senden="link"]')
     s_.click('#ku-angebote [data-senden="link"]'); s_.wait_for_selector('#dlg-senden[open]')
-    s_.check('#senden-an input[value="kantine.einzel@example.org"]'); s_.fill('#sd-note', 'Neue Preise ab Montag.')
+    s_.check('#senden-an input[value="kantine.einzel@example.org"]'); s_.fill('#senden-note', 'Neue Preise ab Montag.')
     n0 = len(smtp.messages)
-    s_.click('#sd-senden'); s_.wait_for_function("!document.querySelector('#dlg-senden').open || document.querySelector('#senden-meldung').classList.contains('fehler')")
+    s_.click('#senden-knopf'); s_.wait_for_function("!document.querySelector('#dlg-senden').open || document.querySelector('#senden-meldung').classList.contains('fehler')")
     until(lambda: len(smtp.messages) >= n0 + 2)
     s_.wait_for_function("document.querySelector('#verlauf') && document.querySelector('#verlauf li') && document.querySelector('#verlauf li').textContent.includes('Neue Preise ab Montag.')")
     v_ = s_.locator('#verlauf li').first.inner_text()
     check('CRM-Oberfläche: Angebotslink an zwei gewählte Adressen gesendet, Hinweis und Eintrag oben im Verlauf', sorted(x['to'][0] for x in smtp.messages[n0:]) == ['fritz@example.org', 'kantine.einzel@example.org']
           and s_.text_content('#crm-toast') == 'Angebotslink an Frau Probe, Fritz Fahrer gesendet.' and v_.startswith('E-Mail') and 'Angebotslink gesendet an Frau Probe (kantine.einzel@example.org), Fritz Fahrer (fritz@example.org)' in v_,
           (s_.text_content('#crm-toast'), v_[:200], s_.text_content('#senden-meldung')))
+    mk_ = {x['to'][0]: x for x in smtp.messages[n0:]}
+    check('… Abmeldelink nur in der E-Mail an die Adresse des Kunden, nicht an den Ansprechpartner', mk_['kantine.einzel@example.org']['msg']['List-Unsubscribe'] is not None
+          and 'abmelden' in mk_['kantine.einzel@example.org']['text'].lower() and mk_['fritz@example.org']['msg']['List-Unsubscribe'] is None
+          and 'abmelden' not in mk_['fritz@example.org']['text'].lower())
     s_.screenshot(path=SH + '/crm-angebot-gesendet.png')
     sctx.close()
     br.close()

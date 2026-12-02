@@ -119,17 +119,17 @@
 <dialog class="crm-dialog" id="dlg-senden" aria-labelledby="senden-titel">
   <form method="dialog" id="senden-form" novalidate>
     <div class="crm-fkopf"><div><h2 id="senden-titel">Angebot per E-Mail senden</h2><p class="crm-klein" id="senden-kunde"></p></div><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-    <fieldset class="crm-sd-teil"><legend>Angebot</legend><div class="crm-sd-liste" id="senden-angebote"></div>
-      <div class="crm-seg crm-sd-format" id="senden-format" role="radiogroup" aria-label="Form des Einzelangebots"><label><input type="radio" name="sd-format" value="liste" checked> Liste in der E-Mail</label><label><input type="radio" name="sd-format" value="pdf"> PDF im Anhang</label></div>
+    <fieldset class="crm-senden-teil"><legend>Angebot</legend><div class="crm-senden-liste" id="senden-angebote"></div>
+      <div class="crm-seg crm-senden-format" id="senden-format" role="radiogroup" aria-label="Form des Einzelangebots"><label><input type="radio" name="senden-format" value="liste" checked> Liste in der E-Mail</label><label><input type="radio" name="senden-format" value="pdf"> PDF im Anhang</label></div>
     </fieldset>
-    <fieldset class="crm-sd-teil"><legend>An</legend><div id="senden-an"></div>
+    <fieldset class="crm-senden-teil"><legend>An</legend><div id="senden-an"></div>
       <p class="crm-klein">Nur Adressen dieses Kunden: die allgemeine Adresse aus den Stammdaten und die Ansprechpartner im Kundenblatt. Jeder Empfänger bekommt eine eigene E-Mail mit seiner Anrede.</p>
     </fieldset>
-    <label>Persönliche Nachricht (freiwillig)<textarea id="sd-note" maxlength="1000" rows="3" placeholder="z. B. Wie besprochen das Angebot für die Grillsaison."></textarea></label>
-    <label class="crm-check" id="sd-verlauf-zeile"><input type="checkbox" id="sd-verlauf" checked><span>Notiz im Verlauf anlegen („E-Mail · … gesendet an …“)</span></label>
-    <label id="sd-pw-zeile" hidden>Zur Bestätigung Ihr Passwort<input type="password" id="sd-pw" autocomplete="current-password"></label>
+    <label>Persönliche Nachricht (freiwillig)<textarea id="senden-note" maxlength="1000" rows="3" placeholder="z. B. Wie besprochen das Angebot für die Grillsaison."></textarea></label>
+    <label class="crm-check" id="senden-verlauf-zeile"><input type="checkbox" id="senden-verlauf" checked><span>Notiz im Verlauf anlegen („E-Mail · … gesendet an …“)</span></label>
+    <label id="senden-pw-zeile" hidden>Zur Bestätigung Ihr Passwort<input type="password" id="senden-pw" autocomplete="current-password"></label>
     <p class="crm-meldung" id="senden-meldung" role="status"></p>
-    <div class="crm-knoepfe"><span class="crm-platz"></span><button type="button" class="btn" data-schliessen>Abbrechen</button><button type="submit" class="btn primary" id="sd-senden"><svg class="i" aria-hidden="true"><use href="#i-senden"/></svg>Senden</button></div>
+    <div class="crm-knoepfe"><span class="crm-platz"></span><button type="button" class="btn" data-schliessen>Abbrechen</button><button type="submit" class="btn primary" id="senden-knopf"><svg class="i" aria-hidden="true"><use href="#i-senden"/></svg>Senden</button></div>
   </form>
 </dialog>
 
@@ -164,6 +164,7 @@
 <script src="../../assets/detailkarte.js"></script>
 <script src="cockpit.js"></script>
 <script src="einzelangebot.js"></script>
+<script src="senden.js"></script>
 <script src="crm.js"></script>
 </body>
 </html>

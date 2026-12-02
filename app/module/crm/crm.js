@@ -201,9 +201,12 @@
 
   /* ---------- Cockpit (cockpit.js): Mein Cockpit, Master-Cockpit ---------- */
   function kpi(titel, w, zusatz = '', cls = '') { return `<div class="crm-wert crm-glas ${cls}"><span>${esc(titel)}</span><b>${esc(w)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</div>`; }
-  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up) und einzelangebot.js */
+  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up), einzelangebot.js und senden.js */
   const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
     daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey,
+    mailAdressen, kontaktListe, oeffne, neueAktivitaet,   // senden.js
+    senden: (id) => window.STAFL_CRM_SENDEN.oeffnen(offenKey, 'e:' + id, CK),   // „Per E-Mail senden“ im Reiter „Angebote“
+    einzelListe: (key, l) => { if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.liste(key, l); },
     kundenAlle: () => { Object.assign(S.kunden, { mein: false, vertreter: '', vertreter2: '', signal: false, n: SEITE }); zeigeTab('kunden'); } };
   function cockpit() {
     if (window.STAFL_CRM_COCKPIT) window.STAFL_CRM_COCKPIT.zeichne($('#tab-cockpit'), CK);
@@ -865,7 +868,7 @@
     const dlg = $('#dlg-kunde');
     if (!dlg.open) dlg.showModal();
     ladeVerlauf(key);
-    if (mitAngeboten(k)) ladeEinzel(key);
+    if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.laden(key, CK);   // Karte „Angebote“: Einzelangebote des Kunden
     if (mitUmsatz(k)) window.STAFL_CRM_COCKPIT.umsatz(key, CK, { gekauft: $('#ku-gekauft'), kennzahlen: $('#kunde-inhalt [data-ku-panel="kennzahlen"]') });
   }
   function kopfAktionen(k) {
@@ -896,7 +899,7 @@
           <ul class="crm-verlauf" id="verlauf"><li class="crm-leer">Verlauf wird geladen …</li></ul>
           <button type="button" class="btn crm-ku-mehr" id="verlauf-mehr" hidden></button>
         </section></div>
-      <div class="seite">${naechsterSchritt(k)}${angeboteKarte(k)}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
+      <div class="seite">${naechsterSchritt(k)}${window.STAFL_CRM_SENDEN ? window.STAFL_CRM_SENDEN.karte(k, CK) : ''}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
     </div>`;
   }
   /* Wiedervorlage schnell: morgen, nächster Freitag (heute Freitag: in einer Woche), in 1 oder 2 Wochen – Datum steht am Knopf */
@@ -929,35 +932,6 @@
       ${b && s ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
         <div class="crm-ku-verschieben" hidden><label>Neue Wiedervorlage<input type="date" id="ku-wv" value="${esc(plusTage(k.crm.wiedervorlage && t > 0 ? k.crm.wiedervorlage : heute(), 7))}"></label><button type="button" class="btn primary" data-ku-wv-speichern>Übernehmen</button></div>` : ''}</section>`;
   }
-  /* Karte „Angebote“ (Inhaber 02.12.2026): der Angebotslink des Kunden (Recht „Wochenangebot senden“ mit Zugang „Versand“) und
-     seine gültigen Einzelangebote, je mit „Senden“ – das Fenster „Angebot senden“ schickt an gewählte Adressen des Kunden */
-  const mitLink = (k) => k.art === 'kunde' && !!S.d.rechte.angebotSenden && k.angebote.length > 0;
-  const sendbar = (e) => e.status !== 'zurueckgezogen' && e.positionCount > 0 && (!e.gueltigBis || e.gueltigBis >= heute());
-  let einzelListe = { key: '', liste: [] };   // Einzelangebote des offenen Kunden (crm_einzel_liste)
-  const angeboteKarte = (k) => (mitLink(k) || mitAngeboten(k) ? `<section class="crm-ku-karte crm-ku-angebote" id="ku-angebote">${angeboteInhalt(k)}</section>` : '');
-  function angeboteInhalt(k) {
-    const knopf = (wahl) => `<button type="button" class="btn" data-senden="${esc(wahl)}">${icon('senden')}<span>Senden</span></button>`;
-    const zeile = (titel, sub, weiter, kn) => `<div class="zeile"><div><b>${titel}</b><small>${esc(sub)}</small>${weiter ? `<small>${esc(weiter)}</small>` : ''}</div>${kn}</div>`;
-    const geladen = einzelListe.key === k.key || !mitAngeboten(k);
-    const ez = einzelListe.key === k.key ? einzelListe.liste.filter(sendbar).slice(0, 3) : [];
-    const html = (mitLink(k) ? zeile(esc(k.angebote.join(', ')), 'Angebotslink ins Kundenportal', '', knopf('link')) : '')
-      + ez.map((e) => {
-        const g = (e.gesendet || []).filter((x) => x.ok).pop();
-        return zeile(einzelTitel(e), [e.titel, e.gueltigBis ? 'gültig bis ' + de(e.gueltigBis) : ''].filter(Boolean).join(' · '),
-          g ? `zuletzt gesendet ${deZeit(g.t)} an ${g.to}` : '', S.d.rechte.einzelBearbeiten ? knopf('e:' + e.id) : '');
-      }).join('');
-    return `<div class="crm-ku-teilkopf"><h3>Angebote</h3>${mitAngeboten(k) ? '<button type="button" class="crm-link" data-ku-tab="angebote">Alle</button>' : ''}</div>
-      ${html || `<p class="crm-leer">${geladen ? 'Kein gültiges Angebot zum Senden.' : 'Wird geladen …'}</p>`}`;
-  }
-  const einzelTitel = (e) => `Einzelangebot <span class="nr">${esc(e.nr)}</span>`;   // die Nummer bricht nie um
-  async function ladeEinzel(key) {
-    const r = await api('crm_einzel_liste', null, '&key=' + encodeURIComponent(key));
-    if (offenKey !== key) return;
-    einzelListe = { key, liste: r.status === 200 && r.data.ok ? r.data.liste : [] };
-    const k = S.byKey.get(key), h = $('#ku-angebote');
-    if (k && h) h.innerHTML = angeboteInhalt(k);
-  }
-
   /* Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale;
      Nummern als Link, keine runden Knöpfe (Inhaber 02.12.2026) */
   function ansprechpartner(k) {
@@ -1069,8 +1043,7 @@
   /* Änderung eines Feldes im Kundenblatt speichern */
   document.addEventListener('change', async (e) => {
     const el = e.target;
-    if (el.id === 'kt-haupt') { delete el.dataset.vorschlag; return; }
-    if (el.name === 'sd-angebot') { sdFormat(); return; }   // bewusst gewählt: bleibt auch nach einem Konflikt
+    if (el.id === 'kt-haupt') { delete el.dataset.vorschlag; return; }   // bewusst gewählt: bleibt auch nach einem Konflikt
     if (el.matches('[data-blatt]') && offenKey) {
       const name = el.dataset.blatt;
       let v = el.value;
@@ -1128,80 +1101,6 @@
     S.d.statistik.gesamt++; S.d.statistik.tage30++; S.d.statistik.jeArt[a.art] = (S.d.statistik.jeArt[a.art] || 0) + 1;
   }
 
-  /* ---------- Fenster „Angebot senden“ (Inhaber 02.12.2026) ----------
-     Angebotslink (crm_angebot_senden) oder Einzelangebot (crm_einzel_senden) an gewählte Adressen des Kunden; Bestätigung wie beim
-     Einzelangebot: Passwort, auf dem Keycloak-Host erneute Anmeldung – danach öffnet die Seite das Fenster mit denselben Angaben */
-  const SD_MERK = 'crm.angebot.senden';   // nur sessionStorage, keine Geheimnisse
-  let sdKey = '';
-  function sendenOeffnen(k, wahl, vorher = null) {
-    const ez = einzelListe.key === k.key && S.d.rechte.einzelBearbeiten ? einzelListe.liste.filter(sendbar) : [];
-    const ang = [...(mitLink(k) ? [{ wahl: 'link', titel: esc(k.angebote.join(', ')), sub: 'Angebotslink ins Kundenportal' }] : []),
-      ...ez.map((e) => ({ wahl: 'e:' + e.id, titel: einzelTitel(e),
-        sub: [e.titel, `${e.positionCount} ${e.positionCount === 1 ? 'Position' : 'Positionen'}`, e.gueltigBis ? 'gültig bis ' + de(e.gueltigBis) : ''].filter(Boolean).join(' · ') }))];
-    if (!ang.length) { toast('Kein Angebot zum Senden.', true); return; }
-    const w = ang.some((a) => a.wahl === wahl) ? wahl : ang[0].wahl;
-    const adr = mailAdressen(k), ohne = kontaktListe(k).filter((p) => !p.email && !p.stamm);
-    const an = new Set(vorher ? vorher.an : [(adr.find((x) => x.haupt) || adr[0] || {}).mail]);   // vorgewählt: Hauptansprechpartner, sonst die erste Adresse
-    sdKey = k.key;
-    $('#senden-kunde').textContent = [k.firma, k.nr ? 'Kunde ' + k.nr : ''].filter(Boolean).join(' · ');
-    $('#senden-angebote').innerHTML = ang.map((a) => `<label class="crm-sd-wahl"><input type="radio" name="sd-angebot" value="${esc(a.wahl)}"${a.wahl === w ? ' checked' : ''}><span><b>${a.titel}</b><small>${esc(a.sub)}</small></span></label>`).join('');   // titel schon maskiert
-    $('#senden-an').innerHTML = (adr.map((x) => `<label class="crm-sd-an"><input type="checkbox" value="${esc(x.mail)}"${an.has(x.mail) ? ' checked' : ''}><span><span><b>${esc(x.wer)}</b>${x.art ? ` <small>${esc(x.art)}</small>` : ''}</span><small>${esc(x.mail)}</small></span></label>`).join('')
-      + ohne.map((p) => `<div class="crm-sd-an aus"><input type="checkbox" disabled aria-label="${esc(p.name || 'Ansprechpartner')}: keine E-Mail-Adresse"><span><span><b>${esc(p.name || 'Ohne Namen')}</b> <small>keine E-Mail-Adresse – im Kundenblatt ergänzen</small></span></span></div>`).join(''))
-      || '<p class="crm-leer">Für diesen Kunden ist keine E-Mail-Adresse hinterlegt – bitte im Kundenblatt beim Ansprechpartner ergänzen.</p>';
-    for (const x of $$('[name="sd-format"]')) x.checked = x.value === ((vorher && vorher.format) || 'liste');
-    $('#sd-note').value = vorher ? String(vorher.note || '') : '';
-    $('#sd-verlauf-zeile').hidden = !darf(); $('#sd-verlauf').checked = vorher ? !!vorher.verlauf : true;
-    $('#sd-pw-zeile').hidden = true; $('#sd-pw').value = '';
-    $('#senden-meldung').textContent = ''; $('#senden-meldung').className = 'crm-meldung';
-    sdFormat();
-    $('#dlg-senden').showModal();
-  }
-  const sdFormat = () => { $('#senden-format').hidden = !String(($('#senden-angebote input:checked') || {}).value || '').startsWith('e:'); };
-  async function angebotSenden() {
-    const m = $('#senden-meldung'), knopf = $('#sd-senden');
-    const fehler = (t) => { m.className = 'crm-meldung fehler'; m.textContent = t; };
-    const w = { key: sdKey, wahl: ($('#senden-angebote input:checked') || {}).value || '', an: $$('#senden-an input:checked').map((x) => x.value),
-      note: $('#sd-note').value, verlauf: darf() && $('#sd-verlauf').checked, format: ($('[name="sd-format"]:checked') || {}).value || 'liste' };
-    if (!w.an.length) { fehler('Bitte mindestens einen Empfänger wählen.'); return; }
-    const einzel = w.wahl.startsWith('e:');
-    knopf.disabled = true;
-    try {
-      if (!$('#sd-pw-zeile').hidden) {
-        const pr = await api('reauth', { password: $('#sd-pw').value });
-        if (pr.status !== 200) { fehler(fehlerText(pr, 'Passwort nicht bestätigt')); $('#sd-pw').value = ''; $('#sd-pw').focus(); return; }
-      }
-      const r = await api(einzel ? 'crm_einzel_senden' : 'crm_angebot_senden',
-        { key: w.key, an: w.an, note: w.note, verlauf: w.verlauf, ...(einzel ? { id: w.wahl.slice(2), format: w.format } : {}) });
-      if (r.status === 403 && r.data.code === 'reauth_required' && typeof r.data.anmelden === 'string' && r.data.anmelden.startsWith('/oidc/')) {
-        try { sessionStorage.setItem(SD_MERK, JSON.stringify(w)); } catch { /* ohne Speicher: danach erneut auswählen */ }
-        location.assign(r.data.anmelden + encodeURIComponent(location.href));
-        return;
-      }
-      if (r.status === 403 && r.data.code === 'confirmation_required') {
-        $('#sd-pw-zeile').hidden = false; m.className = 'crm-meldung ok'; m.textContent = 'Bitte bestätigen Sie den Versand mit Ihrem Passwort.'; $('#sd-pw').focus();
-        return;
-      }
-      if (r.status !== 200 || !r.data.ok) { fehler(fehlerText(r, 'E-Mail nicht gesendet')); return; }
-      $('#dlg-senden').close();
-      const erg = r.data.ergebnisse || [], wer = (x) => x.name || x.email, nicht = erg.filter((x) => !x.ok);
-      toast(nicht.length ? `Gesendet an ${erg.filter((x) => x.ok).map(wer).join(', ')} – nicht zugestellt an ${nicht.map(wer).join(', ')}.`
-        : `${einzel ? 'Einzelangebot' : 'Angebotslink'} an ${erg.map(wer).join(', ')} gesendet.`, nicht.length > 0);
-      if (r.data.kunde) ersetze(r.data.kunde);
-      if (r.data.aktivitaet) neueAktivitaet(r.data.aktivitaet);
-      if (offenKey === w.key) oeffne(w.key);   // Verlauf und „zuletzt gesendet“ neu
-    } finally { knopf.disabled = false; }
-  }
-  /* Zurück von der Bestätigung bei Keycloak: Kunden-Pop-up und Fenster mit denselben Angaben wieder öffnen (senden erneut per Klick) */
-  async function sendenFortsetzen() {
-    let w = null;
-    try { w = JSON.parse(sessionStorage.getItem(SD_MERK) || 'null'); sessionStorage.removeItem(SD_MERK); } catch { /* ohne Speicher */ }
-    const k = w && typeof w.key === 'string' ? S.byKey.get(w.key) : null;
-    if (!k || !Array.isArray(w.an) || typeof w.wahl !== 'string') return;
-    await oeffne(w.key);
-    if (w.wahl.startsWith('e:')) await ladeEinzel(w.key);
-    sendenOeffnen(k, w.wahl, w);
-  }
-
   /* „Neue Notiz“: nächster Schritt, Wiedervorlage und Speichern klappen auf, sobald jemand ins Feld geht */
   document.addEventListener('focusin', (e) => { const f = e.target.closest && e.target.closest('#akt-form'); if (f) f.classList.add('offen'); });
   /* Notiz (Aktivität) speichern */
@@ -1221,7 +1120,6 @@
       oeffne(key);
       return;
     }
-    if (e.target.id === 'senden-form') { e.preventDefault(); angebotSenden(); return; }
     if (e.target.id === 'interessent-form') { e.preventDefault(); speichereInteressent(); }
     if (e.target.id === 'kontakt-form') { e.preventDefault(); speichereKontakt(); }
   });
@@ -1263,7 +1161,6 @@
     const wp = t.closest('[data-wv]');
     if (wp) { $('#akt-faellig').value = wp.dataset.wv; if (!$('#akt-naechster').value.trim()) $('#akt-naechster').focus(); return; }
     if (t.closest('#verlauf-mehr')) { verlaufZeigen(true); return; }
-    const sd = t.closest('[data-senden]'); if (sd) { const k = S.byKey.get(offenKey); if (k) sendenOeffnen(k, sd.dataset.senden); return; }
     if (t.closest('[data-ku-erledigt]')) {
       const k = await speichereFelder(offenKey, { naechsterSchritt: '', wiedervorlage: '' });
       if (k) { toast('Nächster Schritt erledigt.'); oeffne(offenKey); }
@@ -1392,9 +1289,8 @@
     // Schnellaktion der Startseite („…/#kunden/neu“): Fenster „Neuer Interessent“ gleich öffnen – nur mit Recht zum
     // Bearbeiten (Anzeige; beim Speichern prüft der Server). zeigeTab hat die Adresse schon auf „#kunden“ gekürzt.
     if (aktion === 'neu' && darf()) interessentDialog();
-    // Zurück von der Bestätigung bei Keycloak (E-Mail eines Einzelangebots): Kunden-Pop-up mit dem Angebot wieder öffnen
-    const weiter = window.STAFL_CRM_EINZEL && window.STAFL_CRM_EINZEL.fortsetzen();
-    if (weiter && S.byKey.has(weiter)) oeffne(weiter, 'angebote'); else sendenFortsetzen();
+    // Zurück von der Bestätigung bei Keycloak („Angebot senden“): Kunden-Pop-up und Fenster mit denselben Angaben wieder öffnen
+    if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.fortsetzen(CK).catch(() => toast('Das Fenster „Angebot senden“ ließ sich nicht wieder öffnen.', true));
   }
   themaKnopf();
   laden().catch(() => fehler('Keine Verbindung zum Server.'));
