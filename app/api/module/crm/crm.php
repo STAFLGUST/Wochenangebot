@@ -76,11 +76,25 @@ function crm_vertreter(): array
     foreach (vertreter_load()['groups'] as $v) $out[] = ['nr' => (string)$v['nr'], 'name' => (string)$v['name'], 'kurz' => (string)($v['kurz'] ?? '')];
     return $out;
 }
-/* Kunden der Verwaltung: Kunden-ID → Kunde */
+/* Kundengruppen, die das CRM nicht zeigt – kein Vertrieb (Inhaber 02.12.2026: 201 Mitarbeiter) */
+const CRM_GRUPPEN_AUS = ['201'];
+function crm_gruppe_aus(array $c): bool { return in_array(trim((string)($c['gruppe'] ?? '')), CRM_GRUPPEN_AUS, true); }
+/* Kunden der Verwaltung im CRM: Kunden-ID → Kunde, ohne die Gruppen aus CRM_GRUPPEN_AUS (überall im CRM: Liste, Cockpit,
+   Karte, Wiedervorlagen, CSV, Pop-up, Speichern) */
 function crm_stammkunden(): array
 {
     $out = [];
-    foreach (customers_load()['customers'] as $c) if (is_array($c) && isset($c['id'])) $out[(string)$c['id']] = $c;
+    foreach (customers_load()['customers'] as $c) if (is_array($c) && isset($c['id']) && !crm_gruppe_aus($c)) $out[(string)$c['id']] = $c;
+    return $out;
+}
+/* Kundennummern (code_key) der ausgeblendeten Gruppen: ihre Umsätze zählen auch in den Summen des Master-Cockpits nicht */
+function crm_nr_aus(): array
+{
+    $out = [];
+    foreach (customers_load()['customers'] as $c) {
+        $nr = is_array($c) ? trim((string)($c['nr'] ?? '')) : '';
+        if ($nr !== '' && crm_gruppe_aus($c)) $out[code_key($nr)] = true;
+    }
     return $out;
 }
 /* Ist der Schlüssel ein Kunde der Verwaltung oder ein Interessent des CRM? */

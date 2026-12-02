@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 184 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 186 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -44,7 +44,9 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 **Stammdaten der Verwaltung (nur lesend, Schnittstelle des Eigentümers)**
 
 - `crm_vertreter()`
-- `crm_stammkunden()` – Kunden der Verwaltung: Kunden-ID → Kunde
+- `crm_gruppe_aus(c)`
+- `crm_stammkunden()` – Kunden der Verwaltung im CRM: Kunden-ID → Kunde, ohne die Gruppen aus CRM_GRUPPEN_AUS (überall im CRM: Liste, Cockpit, Karte, Wiedervorlagen, CSV, Pop-up, …
+- `crm_nr_aus()` – Kundennummern (code_key) der ausgeblendeten Gruppen: ihre Umsätze zählen auch in den Summen des Master-Cockpits nicht
 - `crm_schluessel_gueltig(key)` – Ist der Schlüssel ein Kunde der Verwaltung oder ein Interessent des CRM?
 - `crm_firma_nr(key)`
 - `crm_ist_aktiv(key)` – Aktiv-Stand eines Kunden laut Verwaltung bzw. eines Interessenten – Grundlage des Status, solange im CRM keiner gesetzt ist

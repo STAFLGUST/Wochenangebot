@@ -72,7 +72,8 @@ HEUTE = dt.date.today().isoformat()
 # ── Testdaten: Vertreter, Kundengruppe, Kunden (Stammdaten der Verwaltung) ──
 storage_write('vertreter', {'rev': 1, 'groups': [{'nr': '11', 'name': 'Vera Vertrieb', 'kurz': 'VV', 'telefon': '', 'plz': '', 'ort': '', 'land': ''},
                                                  {'nr': '12', 'name': 'Tom Tour', 'kurz': 'TT', 'telefon': '', 'plz': '', 'ort': '', 'land': ''}]})
-storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleischereien Nord oh. Kondi.', 'klasse': '', 'kategorie': ''}]})   # Konditionszusatz: in der Kundenliste ausgeblendet
+storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleischereien Nord oh. Kondi.', 'klasse': '', 'kategorie': ''},
+                                                     {'nr': '201', 'name': 'Mitarbeiter', 'klasse': '', 'kategorie': ''}]})   # Konditionszusatz: in der Kundenliste ausgeblendet
 
 
 def kunde(i, nr, firma, plz, ort, land='', aktiv=True, vt='11', vt2='', angebote=None, **extra):
@@ -89,6 +90,7 @@ KUNDEN = {'rev': 3, 'updatedAt': '2026-10-01T08:00:00Z', 'customers': [
     kunde('kddd444444444', '900004', 'Alpen Feinkost', '6020', 'Innsbruck', land='Österreich'),                  # Ausland: kein Kartenpunkt
     kunde('keee555555555', '900005', 'Ruhender Handel', '28195', 'Bremen', aktiv=False),
     kunde('kfff666666666', '900006', 'Test-Gastro Süd', '80331', 'München', vt='', strasse='Testgasse 9'),   # Nummer unbekannt: Straße
+    {**kunde('kggg777777777', '900007', 'Mitarbeiterkauf Beispiel', '20095', 'Hamburg'), 'gruppe': '201'},    # Kundengruppe 201 Mitarbeiter: nie im CRM
 ]}
 storage_write('kunden', KUNDEN)
 kunden_vorher = storage_raw('kunden')
@@ -155,7 +157,8 @@ check('Administrator: alle Rechte inkl. Stammdaten-Verweis und Master-Cockpit', 
 st, d = Bb.call('crm_start')
 kd = {k['key']: k for k in d['kunden']}
 k1 = kd['kaaa111111111']
-check('alle 6 Kunden der Verwaltung, keine Interessenten', st == 200 and len(d['kunden']) == 6 and all(k['art'] == 'kunde' for k in d['kunden']), len(d.get('kunden', [])))
+check('alle 6 Kunden der Verwaltung, keine Interessenten, ohne Kundengruppe 201 (Mitarbeiter)', st == 200 and len(d['kunden']) == 6 and all(k['art'] == 'kunde' for k in d['kunden'])
+      and 'kggg777777777' not in [k['key'] for k in d['kunden']], len(d.get('kunden', [])))
 check('Stammfelder übernommen (Nummer, Firma, Anschrift, Telefon, E-Mail, Ansprechpartner, Vertreter, Gruppe)', k1['nr'] == '900001' and k1['firma'] == 'Musterfleischerei Nord GmbH'
       and k1['plz'] == '20095' and k1['telefon'] == '040 1234567' and k1['email'] == 'einkauf@musterfleischerei.example' and k1['vertreter'] == '11'
       and k1['gruppe'] == 'Fleischereien Nord oh. Kondi.' and k1['gruppeNr'] == '5' and k1['ansprechpartner'] == 'Frau Beispiel, Herr Test', k1)
@@ -220,6 +223,7 @@ for name, felder in (('unbekanntes Segment', {'segment': 'Raumfahrt'}), ('ungül
                      ('unbekannter Status', {'status': 'Verloren'}), ('leerer Status', {'status': ''}), ('Phase (entfallen)', {'phase': 'Angebot'})):
     check(f'Kundenblatt: {name} → 422', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': felder})[0] == 422)
 check('Kundenblatt: unbekannter Kunde → 404', Bb.call('crm_kunde_save', {'key': 'kzzz999999999', 'felder': {'segment': 'Catering'}})[0] == 404)
+check('Kundengruppe 201 (Mitarbeiter): im CRM unbekannt → 404', Bb.call('crm_kunde_save', {'key': 'kggg777777777', 'felder': {'segment': 'Catering'}})[0] == 404)
 check('Kundenblatt: ohne Felder → 422', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {}})[0] == 422)
 # inaktiver Kunde ohne Kundenblatt: „Aktiv in der Wiedervorlage“ einschalten wird gespeichert (Vergleich mit dem echten Standard „nein“)
 st, r = Bb.call('crm_kunde_save', {'key': 'keee555555555', 'felder': {'anrufAktiv': True}})
@@ -987,6 +991,7 @@ for t in range(0, 729, 7):
     if t >= 30:
         ZEILEN.append((t, '900002', '700002', 30000, 30000, 1))                    # seit 35 Tagen nichts → Bestellpause
     ZEILEN.append((t, '900003', '700002', 25000 if t <= 90 else 50000, 25000 if t <= 90 else 50000, 1))   # 10 €/kg, −50 % → kauft weniger
+    ZEILEN.append((t, '900007', '700002', 2000, 3000, 1))                          # Mitarbeiterkauf (Gruppe 201): zählt im CRM nirgends
     if t % 14 == 0:
         ZEILEN.append((t, '999999', '700002', 10000, 10000, 1))                    # ohne Kundenstammsatz
 for t in (20, 13, 6):
@@ -1067,7 +1072,7 @@ st, c = GF.call('crm_cockpit')
 z = c.get('kennzahlen') or {}
 vg = {x['nr']: x for x in c.get('vergleich') or []}
 ALLE = {'900001', '900002', '900003', '900006', '999999'}
-check('Master-Cockpit (crm.master, ohne eigenen Vertreter): alle Kunden inkl. Umsatz ohne Stammsatz', st == 200 and c['ansicht'] == 'master' and z['j365'] == summe(ALLE, *J365)
+check('Master-Cockpit (crm.master, ohne eigenen Vertreter): alle Kunden inkl. Umsatz ohne Stammsatz, ohne Mitarbeiterkäufe (Gruppe 201)', st == 200 and c['ansicht'] == 'master' and z['j365'] == summe(ALLE, *J365)
       and z['ohneStammsatz'] == 1 and z['kunden'] == 5, (st, c.get('ansicht'), z))
 check('Master: Vertreter im Vergleich – Kunden mit zwei Vertretern zählen bei beiden, „ohne Vertreter“', set(vg) == {'11', '12', '_'} and vg['11']['j365'] == summe(VERA, *J365)
       and vg['12']['j365'] == summe({'900002'}, *J365) and vg['_']['j365'] == summe({'900006'}, *J365) and vg['11']['kunden'] == 4 and vg['_']['kunden'] == 1
