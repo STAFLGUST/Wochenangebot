@@ -1318,6 +1318,146 @@ with sync_playwright() as p:
     ctx, pg = anmelden('otto', 'Ohne-Konto-78', '198.51.100.13', ziel='#lg-err:not([hidden])')
     check('ohne Leergut-Recht: Hinweis statt Inhalt', 'Berechtigung' in text(pg, '#lg-err') and pg.is_hidden('#lg-app'))
     ctx.close()
+
+    # ── Kontoauszug aus Excel (ergänzt nur, ändert nichts): API ──
+    def neues_konto(name, **mehr):
+        st_, r_ = V.call('leergut_partner_save', {'name': name, 'art': 'spedition', 'mandant': 'standard', 'fristTage': 14, 'lademittel': ['eu', 'e2', 'h1'], **mehr})
+        assert st_ == 200, r_
+        return r_['partner']['id']
+
+    def saldo_bis(liste, bis=''):
+        s_ = {}
+        for b_ in liste:
+            if b_.get('storno') or (bis and b_['datum'] > bis):
+                continue
+            for k_, n_ in (b_['abgang'] or {}).items():
+                s_[k_] = s_.get(k_, 0) + n_
+            for k_, n_ in (b_['zugang'] or {}).items():
+                s_[k_] = s_.get(k_, 0) - n_
+        return {k_: n_ for k_, n_ in s_.items() if n_}
+
+    def konto_der(pid):
+        return V.call('leergut_konto&partner=' + pid)[1]
+
+    def tag(d, bk, mg):
+        return {'datum': d, 'zugang': {k: n for k, n in zip(('eu', 'e2', 'h1'), bk) if n}, 'abgang': {k: n for k, n in zip(('eu', 'e2', 'h1'), mg) if n}}
+
+    # Inhalt der Testdatei tests/fixtures/leergut/packmittel-konto.xlsx (Generator konto_erzeugen.py), ohne den Tag mit lauter Nullen
+    KT = [tag('2026-06-11', (0, 10, 2), (0, 0, 0)), tag('2026-08-03', (0, 100, 5), (0, 120, 8)), tag('2026-08-04', (2, 60, 3), (0, 50, 6)),
+          tag('2026-09-02', (0, 40, 4), (1, 90, 2)), tag('2026-10-05', (0, 30, 0), (0, 25, 5))]
+    KA = [{'stichtag': '2026-07-31', 'saldo': {'eu': -10, 'e2': 200, 'h1': 20}}, {'stichtag': '2026-08-31', 'saldo': {'eu': -12, 'e2': 200, 'h1': 24}},
+          {'stichtag': '2026-09-30', 'saldo': {'eu': -11, 'e2': 250, 'h1': 22}}, {'stichtag': '2026-10-31', 'saldo': {'eu': -11, 'e2': 245, 'h1': 27}}]
+    KB = {'datei': 'packmittel-konto.xlsx', 'bewegungen': KT, 'abstimmungen': KA}
+    ANFANG = {'datum': '2026-06-10', 'typ': 'anfang', 'zugang': {'eu': 10}, 'abgang': {'e2': 200, 'h1': 20}}   # Stand vor dem Auszug
+    PK = neues_konto('Test-Packmittelkonto')
+    for b_ in (ANFANG, tag('2026-08-03', (0, 100, 5), (0, 120, 8)), tag('2026-08-04', (0, 61, 3), (0, 50, 6)), tag('2026-09-02', (0, 0, 0), (0, 1, 0))):
+        st, r = Bb.call('leergut_bewegung_save', {'partner': PK, **b_})
+        assert st == 200, r
+    st, r = Bb.call('leergut_bewegung_storno', {'id': r['bewegung']['id'], 'grund': 'Test'})
+    assert st == 200, r
+    vorher = konto_der(PK)
+    abst_vorher = len(V.call('leergut_start')[1]['abstimmungen'])
+    st, r = V.call('leergut_konto_import', {'partner': PK, **KB, 'vorschau': True})
+    check('Kontoauszug Vorschau: 3 neue Tage, 1 gleich (08-03), 1 abweichend (08-04, stornierter Tag 09-02 zählt nicht), 4 Monatsstände', st == 200 and not r['fehler']
+          and r['zahlen'] == {'neu': 3, 'gleich': 1, 'abweichend': 1, 'abstimmungenNeu': 4, 'abstimmungenDa': 0}, r)
+    check('Kontoauszug Vorschau: abweichender Tag mit beiden Werten, Konto zum letzten Stichtag vorher/nachher gegen den Stand laut Auszug',
+          [(x['datum'], x['bisher']['zugang'], x['datei']['zugang']) for x in r['abweichend']] == [('2026-08-04', {'e2': 61, 'h1': 3}, {'eu': 2, 'e2': 60, 'h1': 3})]
+          and r['konto']['stichtag'] == '2026-10-31' and r['konto']['vorher'] == saldo_bis(vorher['bewegungen'], '2026-10-31') and r['konto']['dachser'] == KA[-1]['saldo']
+          and r['konto']['nachher'] != r['konto']['vorher'], r['konto'])
+    check('Kontoauszug Vorschau schreibt nichts', konto_der(PK)['bewegungen'] == vorher['bewegungen'] and len(V.call('leergut_start')[1]['abstimmungen']) == abst_vorher)
+    st, r = V.call('leergut_konto_import', {'partner': PK, **KB})
+    k = konto_der(PK)
+    neu_b = [b for b in k['bewegungen'] if b['quelle'] == 'konto']
+    check('Kontoauszug übernommen: nur die 3 neuen Tage gebucht (Quelle „konto“, Text mit Dateiname, erfasst von Vera), Vorhandenes unverändert',
+          st == 200 and r['zahlen']['neu'] == 3 and sorted(b['datum'] for b in neu_b) == ['2026-06-11', '2026-09-02', '2026-10-05']
+          and all('packmittel-konto.xlsx' in b['text'] and b['erfasst']['von'] == 'Vera Verwalten' and b['typ'] == 'bewegung' and b['storno'] is None for b in neu_b)
+          and all(b in k['bewegungen'] for b in vorher['bewegungen']), (r, k['bewegungen']))
+    a_konto = [a for a in k['abstimmungen'] if a['herkunft'] == 'konto']
+    check('Kontoauszug: 4 Monatsstände als offene Abstimmung (inkl. 31.07. vor dem ersten Monat), Quelle mit Dateiname, Saldo wie in der Datei',
+          sorted((a['stichtag'], a['saldo']) for a in a_konto) == sorted((x['stichtag'], x['saldo']) for x in KA) and all(a['status'] == 'offen' and 'packmittel-konto.xlsx' in a['quelle'] for a in a_konto), a_konto)
+    check('Kontoauszug: unser Saldo je Auszug ist der Stand nach den neuen Buchungen (Schnappschuss)',
+          all(a['eigen'] == saldo_bis(k['bewegungen'], a['stichtag']) for a in a_konto) and {a['stichtag']: a['eigen'] for a in a_konto}['2026-07-31'] == {'eu': -10, 'e2': 190, 'h1': 18}, [(a['stichtag'], a['eigen']) for a in a_konto])
+    check('Kontoauszug: Abweichung nicht gebucht – Tag 08-04 weiter nur mit der alten Buchung', [b['zugang'] for b in k['bewegungen'] if b['datum'] == '2026-08-04'] == [{'e2': 61, 'h1': 3}])
+    st, r2 = V.call('leergut_konto_import', {'partner': PK, **KB})
+    k2 = konto_der(PK)
+    check('Kontoauszug zweimal: nichts geändert (idempotent), alle Tage gleich bzw. abweichend, Monatsstände schon da',
+          st == 200 and r2['zahlen'] == {'neu': 0, 'gleich': 4, 'abweichend': 1, 'abstimmungenNeu': 0, 'abstimmungenDa': 4}
+          and k2['bewegungen'] == k['bewegungen'] and k2['abstimmungen'] == k['abstimmungen'], r2)
+    check('Kontoauszug: Protokoll ohne Mengen', 'Leergut: Kontoauszug (Excel) abgeglichen – Test-Packmittelkonto, 3 neue Tage, 1 schon gebucht, 1 abweichend (nicht gebucht), 4 neue Abstimmungen'
+          in json.dumps(A.call('log')[1], ensure_ascii=False))
+    # Fehler und Rechte
+    PL = neues_konto('Test-Packmittelkonto leer')
+    n_leer = len(konto_der(PL)['bewegungen'])
+    for name, kb, text_ in (('unbekanntes Lademittel', {'bewegungen': [tag('2026-08-03', (0, 1, 0), (0, 0, 0)) | {'zugang': {'zz': 1}}]}, 'unbekanntes Lademittel'),
+                            ('Datum doppelt', {'bewegungen': [KT[0], KT[0]]}, 'doppelt'), ('ungültiges Datum', {'bewegungen': [{**KT[0], 'datum': '31.04.2026'}]}, 'Datum'),
+                            ('Menge negativ', {'bewegungen': [tag('2026-08-03', (0, -1, 0), (0, 0, 0))]}, 'Zahl ab 0'),
+                            ('Stichtag doppelt', {'bewegungen': [], 'abstimmungen': [KA[0], KA[0]]}, 'doppelt')):
+        st, r = V.call('leergut_konto_import', {'partner': PL, 'datei': 'x.xlsx', 'abstimmungen': [], **kb, 'vorschau': True})
+        check(f'Kontoauszug Vorschau: {name} → Fehler mit Zeilennummer', st == 200 and len(r['fehler']) >= 1 and text_ in r['fehler'][-1]['text'] and r['fehler'][-1]['zeile'] >= 1, r)
+        st, r = V.call('leergut_konto_import', {'partner': PL, 'datei': 'x.xlsx', 'abstimmungen': [], **kb})
+        check(f'Kontoauszug übernehmen: {name} → 422, nichts gebucht', st == 422 and r['fehler'] and len(konto_der(PL)['bewegungen']) == n_leer, (st, r))
+    check('Kontoauszug: unbekannter Partner → 404', V.call('leergut_konto_import', {'partner': 'pnix', **KB, 'vorschau': True})[0] == 404)
+    check('Kontoauszug: nur mit „verwalten“ (Buchen und Ansehen 403, ohne Anmeldung nicht)', Bb.call('leergut_konto_import', {'partner': PL, **KB})[0] == 403
+          and L.call('leergut_konto_import', {'partner': PL, **KB})[0] == 403 and N.call('leergut_konto_import', {'partner': PL, **KB})[0] in (401, 404) and len(konto_der(PL)['bewegungen']) == n_leer)
+    check('Kontoauszug: inaktives Konto → 422', V.call('leergut_konto_import', {'partner': neues_konto('Test-Packmittelkonto inaktiv', aktiv=False), **KB, 'vorschau': True})[0] == 422)
+
+    # ── Kontoauszug aus Excel: Oberfläche ──
+    xlsx = os.path.join(HIER, '..', 'fixtures', 'leergut', 'packmittel-konto.xlsx')
+    P2 = neues_konto('Test-Spedition Excel')
+    st, r = Bb.call('leergut_bewegung_save', {'partner': P2, **ANFANG})
+    P3 = neues_konto('Test-Spedition Handy')
+    ctx, pg = anmelden('vera', 'Verwalt-Konto-56', '198.51.100.12')
+    pg.click('#lg-tabs [data-tab="konten"]'); pg.click(f'#lg-k-liste [data-konto="{P2}"]'); pg.wait_for_selector('.lg-saldo')
+    check('Kontoauszug UI: Knopf „Kontoauszug einlesen (Excel)“ am Konto mit Recht verwalten', pg.is_visible('[data-k-aktion="kontoauszug"]'))
+    pg.set_input_files('#ka-datei', xlsx)
+    pg.wait_for_selector('#ka-vorschau .lg-vorschau')
+    kachel = lambda n: pg.inner_text(f'#ka-vorschau [data-z="{n}"] b')
+    check('Kontoauszug UI: Vorschau – 5 neue Tage (Nulltag weggelassen), 4 Monatsstände, nichts abweichend',
+          [kachel(n) for n in ('neu', 'gleich', 'abweichend', 'abstimmungenNeu', 'abstimmungenDa')] == ['5', '0', '0', '4', '0'] and pg.is_enabled('#ka-uebernehmen')
+          and 'test-spedition excel' in text(pg, '#ka-kopf').lower() and 'packmittel-konto.xlsx' in text(pg, '#ka-kopf'), text(pg, '#ka-vorschau'))
+    check('Kontoauszug UI: Konto danach stimmt mit dem Stand laut Datei überein (31.10.2026)', 'Konto zum 31.10.2026' in text(pg, '#ka-vorschau') and 'danach gleich dem Stand laut Datei' in text(pg, '#ka-vorschau'), text(pg, '#ka-vorschau'))
+    check('Kontoauszug UI: noch nichts gebucht (Vorschau)', not [b for b in konto_der(P2)['bewegungen'] if b['quelle'] == 'konto'])
+    pg.screenshot(path=os.path.join(SH, 'leergut_kontoauszug_1280.png'))
+    pg.mouse.click(4, 4)
+    check('Kontoauszug UI: Klick neben den Dialog schließt nicht', pg.is_visible('#dlg-kontoauszug'))
+    pg.click('#ka-uebernehmen'); zu(pg, '#dlg-kontoauszug')
+    pg.wait_for_function("(document.querySelector('#lg-toast')?.textContent || '').startsWith('Kontoauszug übernommen')")
+    k = konto_der(P2)
+    check('Kontoauszug UI: übernommen – Tage und Monatsstände wie in der Datei (Parser = Testdaten), Saldo zum 31.10. gleich dem Stand laut Datei',
+          sorted((b['datum'], b['zugang'] or {}, b['abgang'] or {}) for b in k['bewegungen'] if b['quelle'] == 'konto') == sorted((b['datum'], b['zugang'], b['abgang']) for b in KT)
+          and sorted((a['stichtag'], a['saldo']) for a in k['abstimmungen']) == sorted((x['stichtag'], x['saldo']) for x in KA)
+          and saldo_bis(k['bewegungen'], '2026-10-31') == KA[-1]['saldo'], k['abstimmungen'])
+    pg.wait_for_function("(document.querySelector('#lg-k-detail')?.textContent || '').includes('+245')")
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-vorschau .lg-vorschau')
+    check('Kontoauszug UI: zweimal dieselbe Datei – „Alles schon erfasst“, Übernehmen gesperrt', 'Alles schon erfasst' in text(pg, '#ka-meldung') and pg.is_disabled('#ka-uebernehmen')
+          and [kachel(n) for n in ('neu', 'gleich', 'abstimmungenNeu', 'abstimmungenDa')] == ['0', '5', '0', '4'], text(pg, '#ka-vorschau'))
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    # Datei mit unbekanntem Packmittel
+    import openpyxl
+    wb = openpyxl.load_workbook(xlsx)
+    wb['Pro Tag']['C5'] = 'Kartons'
+    falsch = os.path.join(tempfile.mkdtemp(), 'falsch.xlsx'); wb.save(falsch)
+    pg.set_input_files('#ka-datei', falsch)
+    pg.wait_for_function("(document.querySelector('#ka-meldung')?.textContent || '').includes('gibt es im Modul nicht')")
+    check('Kontoauszug UI: unbekanntes Packmittel in der Kopfzeile wird genannt, nichts zu übernehmen', 'Kartons' in text(pg, '#ka-meldung') and pg.is_disabled('#ka-uebernehmen'), text(pg, '#ka-meldung'))
+    ctx.close()
+
+    ctx, pg = anmelden('bea', 'Buchung-Konto-34', '198.51.100.11')
+    pg.click('#lg-tabs [data-tab="konten"]'); pg.click(f'#lg-k-liste [data-konto="{P3}"]'); pg.wait_for_selector('.lg-salden, .lg-leer-text')
+    pg.wait_for_selector('[data-k-aktion="bewegung"]')
+    check('Kontoauszug UI: ohne Recht verwalten kein Knopf', pg.locator('[data-k-aktion="kontoauszug"]').count() == 0)
+    ctx.close()
+
+    ctx, pg = anmelden('vera', 'Verwalt-Konto-56', '198.51.100.12', 390, 'dark', 844)
+    pg.click('#lg-tabs [data-tab="konten"]'); pg.click(f'#lg-k-liste [data-konto="{P3}"]'); pg.wait_for_selector('[data-k-aktion="kontoauszug"]')
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-vorschau #ka-konto')
+    check('Kontoauszug UI 390px: Vorschau (Konto ohne Anfangsbestand weicht ab) ohne waagerechtes Scrollen',
+          'weicht vom Stand laut Datei ab' in text(pg, '#ka-vorschau') and pg.evaluate("(() => { const d = document.querySelector('#dlg-kontoauszug'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; })()"))
+    pg.screenshot(path=os.path.join(SH, 'leergut_kontoauszug_390_dark.png'))
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    ctx.close()
+    log = json.dumps(A.call('log')[1], ensure_ascii=False)
+    check('Kontoauszug: Protokoll nennt Konto und Zahlen, keine Mengen', 'Test-Spedition Excel, 5 neue Tage, 0 schon gebucht, 0 abweichend (nicht gebucht), 4 neue Abstimmungen' in log)
     br.close()
 check('keine JavaScript-Fehler', not fehler, fehler)
 
