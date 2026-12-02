@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 189 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 193 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -13,7 +13,7 @@ _Aktionen: CRM · Vertrieb (Oberfläche crm.intern, Daten und Regeln in app/api/
 
 ## `app/api/module/crm/cockpit.php`
 
-_CRM · Mein Cockpit, Master-Cockpit und die Übersicht im Kunden-Pop-up (Auftrag des Inhabers 01.11.2026)._
+_CRM · Mein Cockpit, Master-Cockpit und die Zahlen im Kunden-Pop-up – Reiter „Kennzahlen“ und Karte „Zuletzt gekauft“ der Übersicht (Auftrag des Inhabers 01.11.2026, Aufteilung 02.12.2026)._
 
 - `crm_kundenbild()` – Schnittstelle des Controllings laden (nur, wenn das CRM Zahlen braucht)
 - `crm_zahlrechte(me)` – Welche Zahlen darf der Mitarbeiter sehen?
@@ -144,10 +144,10 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 **Kunden-Pop-up: „Zuletzt gekauft“ (Übersicht) und Reiter „Kennzahlen“ – ein Abruf für beide**
 
-- `umsatz(key, c, ziel)`
-- `umsatzZeichnen(ziel, key, u)`
+- `umsatz(key, c, ziel)` – ziel.gekauft: leere Karte der Übersicht, ziel.kennzahlen: Reiter – beide füllt nur diese Datei (laden, Fehler, Zahlen)
+- `umsatzZeichnen(ziel, u)`
 - `gekauft(u)` – „Zuletzt gekauft“: letzter Kauf mit Rhythmus, das wichtigste Signal als eine Zeile, die letzten Liefertage mit ihren Artikeln (nur Namen – keine Beträge oder …
-- `kennzahlen(host, key, u)` – Reiter „Kennzahlen“: Hinweise, Kacheln, Monatsbalken mit Vorjahr, Top-Artikel, „Auffällig bei Artikeln“
+- `kennzahlen(host, u)` – Reiter „Kennzahlen“: Hinweise, Kacheln, Monatsbalken mit Vorjahr, Top-Artikel, „Auffällig bei Artikeln“
 - `artikelTabelle(x, r)`
 - `auffaellig(x)`
 
@@ -244,7 +244,8 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `feld(label, name, k, typ, extra)`
 - `auswahl(label, name, k, liste, leer)`
 - `kontaktKarten(k)` – Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten als eigene Karte (übernehmbar).
-- `anrufenKnopf(k)` – Kopf des Kunden-Pop-ups: eine Nummer als Knopf, mehrere als Menü „Anrufen“ (Zentrale, dann die Ansprechpartner)
+- `kopfMenue(cls, ico, titel, l)` – Knöpfe „Anrufen“ und „E-Mail“ im Kopf des Kunden-Pop-ups: ein Ziel direkt als Link, mehrere als Menü mit Namen. l: [{ href, wer, art, text, knopf }] – knopf …
+- `mailKnopf(k)` – „E-Mail“ öffnet das E-Mail-Programm (mailto:) – allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse (Inhaber 02.12.2026); gleiche …
 - `stammdaten(k)`
 - `kuReiter(k)`
 - `kuTabZeigen(tab)`
@@ -253,11 +254,14 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Übersicht im Kunden-Pop-up (Inhaber 02.12.2026: Gesprächsnotizen zuerst, Statistik im Reiter „Kennzahlen“)**
 
+- `notizZurueck(w)`
 - `uebersichtHtml(k)`
+- `schnellWv()` – Wiedervorlage schnell: morgen, nächster Freitag (heute Freitag: in einer Woche), in 1 oder 2 Wochen – Datum steht am Knopf
 - `notizForm(k)`
 - `naechsterSchritt(k)`
 - `ansprechpartner(k)` – Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale; Nummern als Link, keine runden Knöpfe …
-- `kontakteNeuZeichnen(k)` – Nach dem Speichern von Ansprechpartnern: Karten, Menü „Anrufen“ und die Liste dahinter neu zeigen
+- `uebersichtNeu(k)` – Übersicht nach Änderungen im Kundenblatt: Karten aus k.crm neu – die angefangene Notiz bleibt stehen
+- `kontakteNeuZeichnen(k)` – Nach dem Speichern von Ansprechpartnern: Karten, Menüs „Anrufen“ und „E-Mail“, Übersicht und die Liste dahinter neu zeigen
 
 **Fenster „Ansprechpartner“ (anlegen, ändern, entfernen, Hauptansprechpartner)**
 
@@ -268,7 +272,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `speichereKontakt(entfernen)`
 - `hauptKontakt(i)`
 - `ladeVerlauf(key)`
-- `verlaufZeigen(key, alle)` – Verlauf der Übersicht: die neuesten VERLAUF_ANFANG Einträge, „Ältere anzeigen“ zeigt alle
+- `verlaufZeigen(alle)` – Verlauf der Übersicht: die neuesten VERLAUF_ANFANG Einträge, „Ältere anzeigen“ zeigt alle
 - `blattStatus(text, art)`
 
 **Interessent**

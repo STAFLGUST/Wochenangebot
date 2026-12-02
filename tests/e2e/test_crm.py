@@ -592,12 +592,16 @@ with sync_playwright() as p:
     pg.click('#kontakte [data-kontakt-bearbeiten="2"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
     check('Fenster „bearbeiten“: Werte von Erik, nicht Hauptansprechpartner, „Entfernen“ sichtbar', pg.text_content('#kontakt-titel') == 'Ansprechpartner bearbeiten'
           and pg.input_value('#kt-name') == 'Erik Einkauf' and not pg.is_checked('#kt-haupt') and pg.is_visible('#kt-entfernen'))
-    pg.fill('#kt-telefon', '040 / 765 43 - 21')
+    pg.fill('#kt-telefon', '040 / 765 43 - 21'); pg.fill('#kt-email', 'erik@musterfleischerei.example')
     with gespeichert():
         pg.click('#kt-speichern')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
     k_ = pg.inner_text('#kontakte .crm-kkarte:has-text("Erik Einkauf")')
     check('Festnetznummer als „Telefon“ in einheitlicher Schreibweise („040 / 765 43 - 21“ → „040 7654321“)', 'Telefon' in k_ and '040 7654321' in k_ and 'Mobil' not in k_, k_)
+    mails_ = pg.eval_on_selector_all('#kunde-aktionen .crm-mail .menue a', 'a => a.map((x) => [x.getAttribute("href"), x.querySelector("b").textContent])')
+    check('Kopf: Menü „E-Mail“ – allgemeine Adresse und jeder Ansprechpartner mit Adresse öffnen das E-Mail-Programm (mailto:)', mails_ == [['mailto:einkauf@musterfleischerei.example', 'Allgemein'],
+          ['mailto:erik@musterfleischerei.example', 'Erik Einkauf']], mails_)
+    check('Übersicht: Ansprechpartner nach dem Speichern ohne neues Öffnen aktuell', 'Erik Einkauf' in pg.text_content('#kunde-inhalt .crm-ku-ap'))
     pg.click('#kunde-aktionen .crm-anrufen summary')
     m_ = pg.inner_text('#kunde-aktionen .crm-anrufen .menue')
     check('Kopf: Menü „Anrufen“ – Zentrale und jede Nummer mit Namen und Art (Ansprechpartner ohne Nummer fehlen)', pg.is_visible('#kunde-aktionen .crm-anrufen .menue')
@@ -614,6 +618,8 @@ with sync_playwright() as p:
         pg.click('#kt-entfernen')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
     check('Ansprechpartner entfernt', namen() == ['Fritz Fahrer', 'Dora Disponentin'], namen())
+    check('… Übersicht und Knopf „E-Mail“ folgen: Erik fehlt, nur noch die allgemeine Adresse (direkt als Link)', 'Erik' not in pg.text_content('#kunde-inhalt .crm-ku-ap')
+          and pg.locator('#kunde-aktionen .crm-mail .menue').count() == 0 and pg.get_attribute('#kunde-aktionen a.crm-mail', 'href') == 'mailto:einkauf@musterfleischerei.example')
     check('nach dem Speichern: Fokus auf „+ Ansprechpartner“ (die Karten sind neu gezeichnet)', pg.evaluate("document.activeElement.matches('[data-kontakt-neu]')"))
     pg.click('[data-kontakt-neu]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open"); pg.keyboard.press('Escape')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
@@ -642,7 +648,12 @@ with sync_playwright() as p:
     check('Übersicht: „Bedarf & Absprachen“ (Notiz des Kundenblatts) oben im Verlauf', 'Bedarf: Rinderbrust' in pg.inner_text('#ku-bedarf'), pg.inner_text('#ku-bedarf'))
     pg.click('[data-akt-art="Besuch"]')
     lang_ = 'Kühlhaus besichtigt.\nBedarf: ' + 'Rinderhüfte, ' * 45 + 'Ende'
-    pg.fill('#akt-notiz', lang_); pg.fill('#akt-naechster', 'Preise schicken'); pg.click('[data-wv-plus="7"]')
+    pg.fill('#akt-notiz', lang_); pg.fill('#akt-naechster', 'Preise schicken')
+    fr_ = pg.get_attribute('.crm-notiz-schnell button:has-text("Freitag")', 'data-wv'); pg.click('.crm-notiz-schnell button:has-text("Freitag")')
+    fr_d = dt.date.fromisoformat(fr_)
+    check('Wiedervorlage „Freitag“: der nächste Freitag (heute Freitag: in einer Woche)', fr_d.weekday() == 4 and 1 <= (fr_d - dt.date.today()).days <= 7
+          and pg.input_value('#akt-faellig') == fr_, (fr_, pg.input_value('#akt-faellig')))
+    pg.click('.crm-notiz-schnell button:has-text("1 Woche")')
     in_7 = (dt.date.today() + dt.timedelta(days=7)).isoformat()
     check('Neue Notiz: Art per Knopf, Wiedervorlage „1 Woche“ setzt das Datum', pg.get_attribute('[data-akt-art="Besuch"]', 'aria-pressed') == 'true'
           and pg.get_attribute('[data-akt-art="Telefonat"]', 'aria-pressed') == 'false' and pg.input_value('#akt-art') == 'Besuch' and pg.input_value('#akt-faellig') == in_7, pg.input_value('#akt-faellig'))
@@ -657,12 +668,23 @@ with sync_playwright() as p:
           and v_.startswith('Besuch') and 'Bert Bearbeiter' in v_ and 'Kühlhaus besichtigt.\nBedarf:' in v_ and 'Preise schicken' in v_ and 'Wiedervorlage' in v_, (a_, v_[:200]))
     check('Nach dem Speichern: Notizfeld leer und zugeklappt, Nächster Schritt rechts aktualisiert', pg.input_value('#akt-notiz') == '' and pg.is_hidden('#akt-naechster')
           and 'Preise schicken' in pg.inner_text('#ku-schritt'))
-    pg.click('[data-bedarf-bearbeiten]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden])')
+    # angefangene Notiz bleibt stehen, wenn „Verschieben“ die Übersicht neu zeichnet; Schließen fragt einmal nach
+    pg.fill('#akt-notiz', 'Entwurf: Rückfrage Lieferzeit')
+    pg.click('[data-ku-verschieben]'); wv_alt = pg.input_value('#ku-wv'); pg.click('[data-ku-wv-speichern]')
+    pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Wiedervorlage verschoben.' && document.querySelector('#ku-schritt').textContent.includes('Wiedervorlage')")
+    pg.wait_for_selector('#verlauf li:not(.crm-leer)')
+    check('„Verschieben“: neue Wiedervorlage gespeichert, die angefangene Notiz bleibt im Feld (aufgeklappt)', dokument('crm-kunden')['eintraege']['kaaa111111111']['wiedervorlage'] == wv_alt
+          and pg.input_value('#akt-notiz') == 'Entwurf: Rückfrage Lieferzeit' and 'offen' in pg.get_attribute('#akt-form', 'class'), pg.input_value('#akt-notiz'))
+    pg.click('#ku-bedarf [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden])')
     check('„Bedarf & Absprachen“ bearbeiten führt ins Kundenblatt zum Feld', pg.evaluate("document.activeElement.dataset.blatt") == 'notiz')
-    pg.click('#kunde-reiter [data-ku-tab="uebersicht"]')
-    pg.screenshot(path=os.path.join(SH, 'crm_kunde_uebersicht_neu_1280.png'))
     pg.screenshot(path=os.path.join(SH, 'crm_kundenblatt_1280.png'), full_page=False)
     pg.click('#dlg-kunde [data-schliessen]')
+    pg.wait_for_function("document.querySelector('#crm-toast').textContent.startsWith('Die Notiz ist nicht gespeichert')")
+    check('Schließen mit angefangener Notiz: Hinweis, das Pop-up bleibt offen und zeigt die Notiz', pg.evaluate("document.querySelector('#dlg-kunde').open")
+          and pg.evaluate("document.activeElement.id") == 'akt-notiz')
+    pg.fill('#akt-notiz', '')
+    pg.screenshot(path=os.path.join(SH, 'crm_kunde_uebersicht_neu_1280.png'))
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
 
     # Wiedervorlagen
     pg.click('#crm-tabs button[data-tab="wiedervorlagen"]'); pg.wait_for_selector('#wv-tabelle')
@@ -814,6 +836,9 @@ with sync_playwright() as p:
           == ['0172 6301560', '01519 1234567'])
     ctx.close()
 
+    kt_ = dokument('crm-kunden')['eintraege']['kaaa111111111']['kontakte']
+    check('Fritz Fahrer mit E-Mail, vor dem Laden der Seite (Menü „E-Mail“ mit zwei Adressen)', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'kontakte': [{**kt_[0], 'email': 'fritz@musterfleischerei.example'}] + kt_[1:]},
+                                                                          'vorher': {'kontakte': kt_}})[0] == 200)
     ctx, pg = anmelden('bert', 'Bearbeiter-Zugang-1', '198.51.100.4', breite=390)
     breit = pg.evaluate("document.documentElement.scrollWidth")
     check('390 px: Cockpit ohne seitliches Scrollen', breit <= 390, breit)
@@ -832,8 +857,7 @@ with sync_playwright() as p:
           and pg.evaluate("document.querySelector('#k-tabelle').scrollWidth <= document.querySelector('#k-tabelle').parentElement.clientWidth + 1"))
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_390.png'), full_page=False)
     pg.fill('#k-suche', ''); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length > 5")
-    for i_ in range(5):
-        Bb.call('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': f'Rückruf {i_ + 1}'})
+    check('5 weitere Aktivitäten angelegt', all(Bb.call('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': f'Rückruf {i_ + 1}'})[0] == 200 for i_ in range(5)))
     n_akt = sum(1 for a in dokument('crm-aktivitaeten')['liste'] if a['key'] == 'kaaa111111111')
     pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open] [data-ku-panel="uebersicht"]:not([hidden])')
     pg.wait_for_selector('#verlauf-mehr:not([hidden])')
@@ -853,6 +877,11 @@ with sync_playwright() as p:
     check('390 px: Menü „Anrufen“ ganz im Bild', pg.evaluate("(() => { const r = document.querySelector('#kunde-aktionen .crm-anrufen .menue').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()"))
     pg.screenshot(path=os.path.join(SH, 'crm_anrufen_390.png'), full_page=False)
     pg.click('#kunde-aktionen .crm-anrufen summary')
+    pg.click('#kunde-aktionen .crm-mail summary')
+    check('390 px: Menü „E-Mail“ ganz im Bild, zwei Adressen', pg.locator('#kunde-aktionen .crm-mail .menue a').count() == 2
+          and pg.evaluate("(() => { const r = document.querySelector('#kunde-aktionen .crm-mail .menue').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()"))
+    pg.screenshot(path=os.path.join(SH, 'crm_mail_390.png'), full_page=False)
+    pg.click('#kunde-aktionen .crm-mail summary')
     pg.click('#kontakte [data-kontakt-bearbeiten="0"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
     check('390 px: Fenster „Ansprechpartner“ ohne seitliches Scrollen', pg.evaluate("document.querySelector('#dlg-kontakt').scrollWidth <= document.querySelector('#dlg-kontakt').clientWidth + 1"))
     pg.screenshot(path=os.path.join(SH, 'crm_kontakt_fenster_390.png'), full_page=False)
@@ -1022,7 +1051,7 @@ ZEILEN = []   # (Datum, Kunde, Artikel, Menge in Tausendstel kg, Umsatz in Cent,
 for t in range(0, 729, 7):
     ZEILEN.append((t, '900001', '700002', 50000, 60000, 1))                        # 12 €/kg, jede Woche
     if t >= 70:
-        ZEILEN.append((t, '900001', '40100', 5000, 10000, 1))                      # seit 70 Tagen nicht mehr → „Artikel weg“
+        ZEILEN.append((t, '900001', '40100', 5000, 100000, 1))                     # seit 70 Tagen nicht mehr → „Artikel weg“; 20 €/kg: mehr Umsatz als 700002
     if t >= 30:
         ZEILEN.append((t, '900002', '700002', 30000, 30000, 1))                    # seit 35 Tagen nichts → Bestellpause
     ZEILEN.append((t, '900003', '700002', 25000 if t <= 90 else 50000, 25000 if t <= 90 else 50000, 1))   # 10 €/kg, −50 % → kauft weniger
@@ -1136,13 +1165,13 @@ check('Pop-up: 365 Tage mit Vorjahr, letzter Kauf, Rhythmus (alle 7 Tage, Wochen
       and k['w']['v365'] == summe({'900001'}, E - dt.timedelta(days=729), E - dt.timedelta(days=365)) and k['zuletzt'] == E.isoformat()
       and k['rhythmus']['abstand'] == 7 and k['rhythmus']['wochentage'] == [E.isoweekday()], (st, k.get('w'), k.get('rhythmus')))
 check('Pop-up: 12 Monate mit Vorjahr', len(k['monate']) == 12 and k['monate'][-1]['monat'] == E.strftime('%Y-%m') and k['monate'][-1]['jetzt']['umsatz'] > 0)
-check('Pop-up: Top-Artikel mit Vorjahr und Ø Preis aller Kunden (Cent je kg), Leergut nicht dabei', list(art) == ['700002', '40100'] and art['700002']['j365']['menge'] > 0
+check('Pop-up: Top-Artikel nach Umsatz mit Vorjahr und Ø Preis aller Kunden (Cent je kg), Leergut nicht dabei', list(art) == ['40100', '700002'] and art['700002']['j365']['menge'] > 0
       and 0 < art['700002']['preisAlle'] < 1200 and '90000' not in art, k.get('artikel'))
 check('Pop-up: Preisniveau – zahlt mehr als der Ø aller Kunden', k['preisniveau'] is not None and k['preisniveau'] > 0, k.get('preisniveau'))
 check('Pop-up: Auffällig – Artikel 40100 nicht mehr gekauft', [a['nr'] for a in k['auffaellig']['weg']] == ['40100'] and k['auffaellig']['weniger'] == [] and k['signale'][0]['art'] == 'weg')
 lk = k.get('letzteKaeufe') or []
-check('Pop-up „Zuletzt gekauft“: die letzten 6 Liefertage (neueste zuerst) mit Artikelnamen, ohne Beträge und Mengen, Leergut nicht dabei',
-      [d['datum'] for d in lk] == [(E - dt.timedelta(days=t_)).isoformat() for t_ in range(0, 42, 7)] and all([a['nr'] for a in d['artikel']] == ['700002'] for d in lk)
+check('Pop-up „Zuletzt gekauft“: die letzten 4 Liefertage (neueste zuerst) mit Artikelnamen, ohne Beträge und Mengen, Leergut nicht dabei',
+      [d['datum'] for d in lk] == [(E - dt.timedelta(days=t_)).isoformat() for t_ in range(0, 28, 7)] and all([a['nr'] for a in d['artikel']] == ['700002'] for d in lk)
       and 'umsatz' not in json.dumps(lk) and 'menge' not in json.dumps(lk) and not any(a['neu'] for d in lk for a in d['artikel']), lk[:2])
 st, u = VV.call('crm_kunde_umsatz&key=kccc333333333')
 k = u.get('kunde') or {}
@@ -1161,7 +1190,7 @@ roh = json.dumps(u)
 check('Pop-up nur kg: keine Umsätze, kein Preis, kein Preisniveau', st == 200 and '"umsatz' not in roh and u['kunde']['preisniveau'] is None and all(a['preisAlle'] is None for a in u['kunde']['artikel']))
 st, u = VN.call('crm_kunde_umsatz&key=kaaa111111111')
 roh = json.dumps(u)
-check('Pop-up ohne € und kg: Artikel und Signale ohne Zahlen, Artikel nach Datum (die Reihenfolge verrät keine Größe)', st == 200 and '"umsatz' not in roh and '"menge' not in roh
+check('Pop-up ohne € und kg: Artikel und Signale ohne Zahlen, Artikel nach Datum statt nach Umsatz (die Reihenfolge verrät keine Größe)', st == 200 and '"umsatz' not in roh and '"menge' not in roh
       and [a['nr'] for a in u['kunde']['artikel']] == ['700002', '40100'] and [a['zuletzt'] for a in u['kunde']['artikel']] == sorted([a['zuletzt'] for a in u['kunde']['artikel']], reverse=True) and '777777' not in roh)
 # Kunden anderer Vertreter: ohne Master keine Umsätze und Mengen – sonst ließe sich das gesperrte Master-Cockpit aus den Pop-ups nachbauen
 st, u = VB.call('crm_kunde_umsatz&key=kaaa111111111')   # Vertreter 12 öffnet einen Kunden von Vertreter 11
@@ -1221,8 +1250,9 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_kunde_kennzahlen_1280.png'), full_page=False)
     pg.click('#dlg-kunde [data-schliessen]')
     pg.click('#tab-cockpit button[data-oeffnen="kccc333333333"]')
-    pg.wait_for_selector('#dlg-kunde[open] #ku-gekauft .crm-ku-signal.minus')
-    check('UI Übersicht: „kauft weniger“ als eine Zeile in „Zuletzt gekauft“', 'kauft weniger' in pg.inner_text('#ku-gekauft .crm-ku-signal').lower() and '−50,0 % Menge' in pg.inner_text('#ku-gekauft .crm-ku-signal'))
+    pg.wait_for_selector('#dlg-kunde[open] #ku-gekauft .crm-ku-hinweis.minus')
+    sg_ = pg.inner_text('#ku-gekauft .crm-ku-hinweis')
+    check('UI Übersicht: „kauft weniger“ als eine Zeile in „Zuletzt gekauft“ – mit Vergleich wie im Cockpit', 'kauft weniger' in sg_.lower() and '−50,0 % Menge zum Vorjahr' in sg_, sg_)
     pg.click('#kunde-reiter [data-ku-tab="kennzahlen"]'); pg.wait_for_selector('[data-ku-panel="kennzahlen"]:not([hidden]) .crm-ku-hinweis.minus')
     check('UI Kennzahlen: Hinweis „kauft weniger“ oben', 'kauft weniger' in pg.inner_text('.crm-ku-hinweise').lower() and '−50,0 % Menge' in pg.inner_text('.crm-ku-hinweise'))
     pg.click('#dlg-kunde [data-schliessen]')
@@ -1251,6 +1281,11 @@ with sync_playwright() as p:
           and '€' not in ue and ' kg' not in ue and '€' not in gk and ' kg' not in gk and pg.locator('#ku-gekauft .crm-ku-kaeufe .crm-pille.ok').count() == 1, (ue[:300], gk))
     pg.screenshot(path=os.path.join(SH, 'crm_popup_fremd_1280.png'))
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.screenshot(path=os.path.join(SH, 'crm_popup_fremd_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.click('#dlg-kunde [data-schliessen]')
+    pg.click(f'#k-tabelle button[data-oeffnen="{INT["key"]}"]'); pg.wait_for_selector('#dlg-kunde[open] #verlauf li:not(.crm-leer)')
+    reiter_ = [x.strip() for x in pg.eval_on_selector_all('#kunde-reiter [data-ku-tab]', 'b => b.map((x) => x.textContent)')]
+    check('UI Pop-up Interessent (ohne Kundennummer): nur Übersicht und Kundenblatt, ohne „Zuletzt gekauft“ und Kennzahlen; Verlauf mit dem Erstgespräch',
+          reiter_ == ['Übersicht', 'Kundenblatt'] and pg.locator('#ku-gekauft, [data-ku-panel="kennzahlen"]').count() == 0 and 'Erstgespräch vor Ort' in pg.inner_text('#verlauf'), reiter_)
     pg.click('#dlg-kunde [data-schliessen]')
     ctx.close()
 
@@ -1292,7 +1327,7 @@ with sync_playwright() as p:
     pg.click('#tab-cockpit .crm-ck-top button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open] #ku-gekauft .crm-ku-takt')
     check('390 px: Pop-up passt in die Breite', pg.evaluate("document.querySelector('#dlg-kunde').scrollWidth <= document.querySelector('#dlg-kunde').clientWidth + 1"))
     folge_ = pg.evaluate("['#akt-form', '#ku-schritt', '.crm-ku-verlauf', '#ku-gekauft', '.crm-ku-ap'].map((s) => document.querySelector(s)).filter(Boolean).map((e) => Math.round(e.getBoundingClientRect().top))")
-    check('390 px: Übersicht in einer Spalte – Notiz, nächster Schritt, Verlauf, zuletzt gekauft, Ansprechpartner', len(folge_) >= 4 and folge_ == sorted(folge_), folge_)
+    check('390 px: Übersicht in einer Spalte – nächster Schritt, Verlauf, zuletzt gekauft, Ansprechpartner (ohne „CRM bearbeiten“ keine Notiz)', len(folge_) == 4 and folge_ == sorted(folge_), folge_)
     pg.screenshot(path=os.path.join(SH, 'crm_kunde_uebersicht_390.png'), full_page=False)
     pg.click('#dlg-kunde [data-schliessen]')
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')

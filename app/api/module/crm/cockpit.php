@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-/* CRM · Mein Cockpit, Master-Cockpit und die Übersicht im Kunden-Pop-up (Auftrag des Inhabers 01.11.2026).
+/* CRM · Mein Cockpit, Master-Cockpit und die Zahlen im Kunden-Pop-up – Reiter „Kennzahlen“ und Karte
+   „Zuletzt gekauft“ der Übersicht (Auftrag des Inhabers 01.11.2026, Aufteilung 02.12.2026).
    „Mein Cockpit“: die Kunden des Vertreters, der dem Mitarbeiter in der Verwaltung zugeordnet ist (Feld „vertreter“ am Nutzer)
    – Kunden, bei denen er Vertreter oder Vertreter 2 ist. Master-Cockpit (Recht crm.master; Administratoren haben alle Rechte):
    alle Vertreter im Vergleich und der Umschalter auf die Ansicht jedes Vertreters bzw. der Kunden ohne Vertreter.
@@ -238,7 +239,8 @@ function crm_kunde_umsatz(array $me, string $key): array
             'j365' => crm_um($x['j365'], $r), 'v365' => crm_um($x['v365'], $r),
             'preisAlle' => $preis && $x['alle'] ? (int)round($x['alle'][0] * 1000 / $x['alle'][1]) : null], $k['artikel']),
         'artikelGesamt' => $k['artikelGesamt'],
-        'letzteKaeufe' => $k['letzteKaeufe'] ?? [],
+        'letzteKaeufe' => array_map(fn($d) => ['datum' => $d['datum'], 'artikel' => array_map(fn($a) => ['nr' => $a['nr'], 'name' => $a['name'], 'neu' => $a['neu']], $d['artikel'])],
+            $k['letzteKaeufe']),   // nur diese Felder – kommt im Controlling etwas hinzu, geht es nicht ungeprüft durch
         'signale' => crm_zahlen_filtern($k['signale'], $r),
         'auffaellig' => crm_zahlen_filtern($k['auffaellig'], $r),
     ];

@@ -326,50 +326,50 @@
   }
 
   /* ================= Kunden-Pop-up: „Zuletzt gekauft“ (Übersicht) und Reiter „Kennzahlen“ – ein Abruf für beide ================= */
+  /* ziel.gekauft: leere Karte der Übersicht, ziel.kennzahlen: Reiter – beide füllt nur diese Datei (laden, Fehler, Zahlen) */
   async function umsatz(key, c, ziel) {
     K.c = c;
     const alt = K.ku.get(key);
-    if (alt) umsatzZeichnen(ziel, key, alt);
-    else ziel.kennzahlen.innerHTML = '<p class="crm-leer">Umsätze werden geladen …</p>';
+    if (alt) umsatzZeichnen(ziel, alt);
+    else { ziel.kennzahlen.innerHTML = '<p class="crm-leer">Umsätze werden geladen …</p>'; ziel.gekauft.innerHTML = gekauftKopf('') + '<p class="crm-leer">Wird geladen …</p>'; }
     const r = await c.api('crm_kunde_umsatz', null, '&key=' + encodeURIComponent(key));
     if (!ziel.kennzahlen.isConnected || c.offen() !== key) return;
     if (r.status !== 200 || !r.data.ok) {
       const f = `<p class="crm-fehler">${c.esc(c.fehlerText(r, 'Umsätze nicht geladen'))}</p>`;
       ziel.kennzahlen.innerHTML = f;
-      if (ziel.gekauft) ziel.gekauft.innerHTML = '<h3>Zuletzt gekauft</h3>' + f;
+      ziel.gekauft.innerHTML = gekauftKopf('') + f;
       return;
     }
     K.ku.set(key, r.data);
-    umsatzZeichnen(ziel, key, r.data);
+    umsatzZeichnen(ziel, r.data);
   }
-  function umsatzZeichnen(ziel, key, u) {
-    if (ziel.gekauft) ziel.gekauft.innerHTML = gekauft(u);
-    kennzahlen(ziel.kennzahlen, key, u);
+  function umsatzZeichnen(ziel, u) {
+    ziel.gekauft.innerHTML = gekauft(u);
+    kennzahlen(ziel.kennzahlen, u);
   }
-  const WT_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-  const tagKurz = (d) => `${WT_KURZ[new Date(d + 'T12:00:00').getDay()]} ${tagMonat(d)}`;
+  const tagKurz = (d) => `${WOCHENTAGE[new Date(d + 'T12:00:00').getDay() || 7].slice(0, 2)} ${tagMonat(d)}`;
+  /* Signale des Kunden als Hinweis (Reiter „Kennzahlen“ ausführlich, „Zuletzt gekauft“ eine Zeile) */
+  const SIGNAL = { pause: ['warn', 'Bestellpause'], weniger: ['minus', 'Kauft weniger'], neu: ['plus', 'Neu dabei'] };
+  const hinweis = (art, html) => `<div class="crm-ku-hinweis ${SIGNAL[art][0]}"><b>${SIGNAL[art][1]}</b><span>${html}</span></div>`;
+  const gekauftKopf = (stand) => `<div class="crm-ku-teilkopf"><h3>Zuletzt gekauft</h3>${stand ? `<span class="crm-klein">Stand ${K.c.esc(tagMonat(stand))}</span>` : ''}</div>`;
   /* „Zuletzt gekauft“: letzter Kauf mit Rhythmus, das wichtigste Signal als eine Zeile, die letzten Liefertage mit ihren
      Artikeln (nur Namen – keine Beträge oder Mengen, Controlling kundenbild_kunde) */
   function gekauft(u) {
-    const c = K.c, x = u.kunde;
-    const kopf = `<div class="crm-ku-teilkopf"><h3>Zuletzt gekauft</h3>${u.stand ? `<span class="crm-klein">Stand ${c.esc(tagMonat(u.stand))}</span>` : ''}</div>`;
+    const c = K.c, x = u.kunde, kopf = gekauftKopf(u.stand);
     if (!u.stand) return kopf + '<p class="crm-leer">Noch keine Umsatzdaten importiert.</p>';
     if (!x || !x.zuletzt) return kopf + `<p class="crm-leer">Keine Käufe in den Umsatzdaten (bis ${c.de(u.stand)}).</p>`;
     const rh = x.rhythmus;
     const takt = [da(rh.abstand) ? `im Schnitt alle ${NF0.format(Math.round(rh.abstand))} Tage` : '', rh.wochentage.length ? `meist ${rh.wochentage.map((w) => WOCHENTAGE[w].slice(0, 2)).join(' und ')}` : ''].filter(Boolean).join(', ');
-    const s = x.signale.find((y) => ['pause', 'weniger', 'neu'].includes(y.art));
-    const sig = !s ? '' : s.art === 'pause' ? ['warn', 'Bestellpause', `seit ${plural(s.pause, 'Tag', 'Tagen')} nichts gekauft`]
-      : s.art === 'weniger' ? ['minus', 'Kauft weniger', `${prozent(s.anteil)} Menge in 3 Monaten${s.vorAllem ? `, vor allem ${s.vorAllem.name}` : ''}`]
-        : ['plus', 'Neu dabei', `erster Kauf am ${c.de(s.erster)}`];
-    const tage = (x.letzteKaeufe || []).slice(0, 4).map((d) => `<li><span class="datum">${c.esc(tagKurz(d.datum))}</span><span>${d.artikel.map((a) => c.esc(a.name) + (a.neu ? ' <span class="crm-pille ok">neu</span>' : '')).join(', ')}</span></li>`).join('');
+    const s = x.signale.find((y) => SIGNAL[y.art]);
+    const sig = !s ? '' : hinweis(s.art, c.esc(s.art === 'pause' ? pauseText(s) : s.art === 'weniger' ? wenigerText(s) : `erster Kauf am ${c.de(s.erster)}`));
+    const tage = x.letzteKaeufe.map((d) => `<li><span class="datum">${c.esc(tagKurz(d.datum))}</span><span>${d.artikel.map((a) => c.esc(a.name) + (a.neu ? ' <span class="crm-pille ok">neu</span>' : '')).join(', ')}</span></li>`).join('');
     return `${kopf}<p class="crm-ku-takt">Letzter Kauf <b>${c.esc(tagKurz(x.zuletzt))}</b>${takt ? ' · ' + c.esc(takt) : ''}</p>
-      ${sig ? `<p class="crm-ku-signal ${sig[0]}"><b>${sig[1]}</b><span>${c.esc(sig[2])}</span></p>` : ''}${tage ? `<ul class="crm-ku-kaeufe">${tage}</ul>` : ''}
+      ${sig}${tage ? `<ul class="crm-ku-kaeufe">${tage}</ul>` : ''}
       <button type="button" class="crm-link" data-ku-tab="kennzahlen">Alle Artikel und Zahlen unter Kennzahlen</button>`;
   }
   /* Reiter „Kennzahlen“: Hinweise, Kacheln, Monatsbalken mit Vorjahr, Top-Artikel, „Auffällig bei Artikeln“ */
-  function kennzahlen(host, key, u) {
-    const c = K.c, k = c.kunde(key), r = u.rechte, x = u.kunde;
-    if (!k) return;
+  function kennzahlen(host, u) {
+    const c = K.c, r = u.rechte, x = u.kunde;
     const teile = [];
     if (!u.stand) teile.push('<p class="crm-ck-hinweis">Noch keine Umsatzdaten importiert.</p>');
     else if (u.fremd) teile.push('<p class="crm-ck-hinweis">Umsätze und Mengen zeigen die Kennzahlen nur für Kunden Ihres Vertreters – für alle Kunden mit dem Recht „CRM: Master-Cockpit“.</p>');
@@ -378,9 +378,9 @@
       // Hinweise: Bestellpause, kauft weniger, neu
       const hin = [];
       for (const s of x.signale) {
-        if (s.art === 'pause') hin.push(`<div class="crm-ku-hinweis warn"><b>Bestellpause</b><span>Seit <b>${plural(s.pause, 'Tag', 'Tagen')}</b> nichts gekauft – sonst im Schnitt alle ${NF0.format(Math.round(s.abstand))} Tage${x.rhythmus.wochentage.length ? ` (meist ${x.rhythmus.wochentage.map((w) => WOCHENTAGE[w]).join(' und ')})` : ''}.</span></div>`);
-        if (s.art === 'weniger') hin.push(`<div class="crm-ku-hinweis minus"><b>Kauft weniger</b><span>Letzte 3 Monate <b>${c.esc(prozent(s.anteil))} Menge</b> ${s.basis === 'vorjahr' ? 'zum Vorjahr' : 'zu den 3 Monaten davor'}${s.vorAllem ? `, vor allem ${c.esc(s.vorAllem.name)}` : ''}.</span></div>`);
-        if (s.art === 'neu') hin.push(`<div class="crm-ku-hinweis plus"><b>Neu dabei</b><span>Erster Kauf am ${c.de(s.erster)} · ${plural(s.kauftage, 'Lieferung', 'Lieferungen')}.</span></div>`);
+        if (s.art === 'pause') hin.push(hinweis('pause', `Seit <b>${plural(s.pause, 'Tag', 'Tagen')}</b> nichts gekauft – sonst im Schnitt alle ${NF0.format(Math.round(s.abstand))} Tage${x.rhythmus.wochentage.length ? ` (meist ${x.rhythmus.wochentage.map((w) => WOCHENTAGE[w]).join(' und ')})` : ''}.`));
+        if (s.art === 'weniger') hin.push(hinweis('weniger', `Letzte 3 Monate <b>${c.esc(prozent(s.anteil))} Menge</b> ${s.basis === 'vorjahr' ? 'zum Vorjahr' : 'zu den 3 Monaten davor'}${s.vorAllem ? `, vor allem ${c.esc(s.vorAllem.name)}` : ''}.`));
+        if (s.art === 'neu') hin.push(hinweis('neu', `Erster Kauf am ${c.de(s.erster)} · ${plural(s.kauftage, 'Lieferung', 'Lieferungen')}.`));
       }
       if (hin.length) teile.push(`<div class="crm-ku-hinweise">${hin.join('')}</div>`);
       // Kennzahlen
