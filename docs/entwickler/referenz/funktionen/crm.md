@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 202 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 207 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -21,6 +21,7 @@ _CRM · Mein Cockpit, Master-Cockpit und die Zahlen im Kunden-Pop-up – Reiter 
 - `crm_um(w, r)` – [Umsatz, Menge] → nur die erlaubten Werte: umsatz (Cent), menge (Tausendstel kg)
 - `crm_zahlen_filtern(x, r)` – Felder umsatz…/menge… (auch in Listen darin) ohne das jeweilige Recht entfernen
 - `crm_cockpit_ansicht(me, wunsch)` – Ansicht: 'vertreter' (Nummer), 'master' (alle), 'ohne_vertreter' (Master: Kunden ohne Vertreter) oder 'ohne' (kein Vertreter zugeordnet, kein Master-Recht: …
+- `crm_signal_kunden(me)` – Kunden mit Signal im eigenen Bereich – Auswahl „Mit Signal“ der Kundenliste, unabhängig von der Ansicht des Cockpits: der eigene Vertreter, mit crm.master …
 - `crm_im_bereich(c, a)` – Gehört der Kunde der Verwaltung zur Ansicht?
 - `crm_signal_gewicht(s, r)` – Reihenfolge der Signale je Art: wirtschaftlich größte zuerst – nach dem, was der Mitarbeiter sehen darf (€, sonst kg)
 - `crm_cockpit(me, wunsch)` – Cockpit der Ansicht: Kennzahlen (Monat und Jahr bis zum Stand mit Vorjahr, 365 Tage), Signale, Top-Kunden und – im Master-Cockpit – die Vertreter im …
@@ -114,6 +115,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 **Laden**
 
+- `startWahl()` – Erste Ansicht: null = Standard des Servers (eigener Vertreter, sonst der erste); der gemerkte nur mit Master-Recht ohne eigenen Vertreter und nur, solange es …
 - `laden(wahl)`
 - `zeichne(host, c)`
 
@@ -143,8 +145,6 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 **Bedienung**
 
-- `signale()` – Erstes Signal eines Kunden aus dem geladenen Cockpit (Kundenliste: Kennzeichen und Auswahl „Mit Signal“)
-
 **Kunden-Pop-up: „Zuletzt gekauft“ (Übersicht) und Reiter „Kennzahlen“ – ein Abruf für beide**
 
 - `umsatz(key, c, ziel)` – ziel.gekauft: leere Karte der Übersicht, ziel.kennzahlen: Reiter – beide füllt nur diese Datei (laden, Fehler, Zahlen)
@@ -163,7 +163,8 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Datum, Zahlen, Namen**
 
-- `telAnzeige(n)` – Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, Leerzeichen, Rufnummer ohne Gliederung („0172 - 630 15 60“ → „0172 6301560“, …
+- `telTeile(n)` – Vorwahl und Rufnummer einer gespeicherten Nummer: die erste Zifferngruppe mit 0 vor einem Leerzeichen, „/“ oder „-“; die Rufnummer ohne Gliederung, eine …
+- `telAnzeige(n)` – Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, dann die Rufnummer in Viererblöcken von links – leichter ins Telefon …
 - `kontaktListe(k)` – Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner, haupt), danach Namen aus den Stammdaten bzw. der …
 - `anrufNummern(k)` – Alle Nummern eines Kunden mit Inhaber: Zentrale, dann je Ansprechpartner (Hauptansprechpartner zuerst); gleiche Ziffern einmal, die erste gewinnt (Menü …
 - `kontaktZelle(k)` – Spalte „Kontakt“ (Kundenliste, Wiedervorlagen): Zentrale, Hauptansprechpartner mit seinen eigenen Nummern, weitere als Hinweis – jede Nummer steht bei ihrem …
@@ -198,6 +199,8 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `v2Zelle(k)`
 - `wannZelle(k)` – Wann (Anruf-Rhythmus der Wiedervorlage) und darunter „Wiedervorlage 2“ (zweiter Rhythmus) – beide direkt in der Liste änderbar (Inhaber 02.12.2026)
 - `suchText(k)` – Durchsuchbarer Text eines Kunden (Kundenliste und Kartensuche), zwischengespeichert bis zum nächsten Laden
+- `kundenChips()` – Auswahl „Meine Kunden · Alle · Mit Signal“ – eigene Funktion, weil die Signale nach dem Start nachkommen (signaleLaden)
+- `signaleLaden()` – Kunden mit Signal im eigenen Bereich (eigener Vertreter, mit Master-Recht sonst alle) – nach dem Start nachgeladen, damit die Liste nicht auf die Umsatzdaten …
 - `kunden()`
 
 **Wiedervorlagen (Anrufliste)**
@@ -360,4 +363,5 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `zelle()` – Spalte „Kontakt“: jede Nummer steht bei ihrem Besitzer (vorher zwei unabhängige Spalten, Firmennummer neben dem ersten Namen)
 - `vj(d_)`
 - `summe(kunden, von, bis)`
-- `seite(user, pw, ip, breite, thema)`
+- `kennzahlen_auf(pg)`
+- `seite(user, pw, ip, breite, thema, kennzahlen, adresse)`

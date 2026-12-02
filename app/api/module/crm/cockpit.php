@@ -43,13 +43,14 @@ function crm_zahlen_filtern(array $x, array $r): array
 }
 
 /* Ansicht: 'vertreter' (Nummer), 'master' (alle), 'ohne_vertreter' (Master: Kunden ohne Vertreter) oder 'ohne' (kein Vertreter
-   zugeordnet, kein Master-Recht: nur Wiedervorlagen, Chancen, Aktivitäten). Ohne Wunsch: der eigene Vertreter, sonst Master.
+   zugeordnet, kein Master-Recht: nur Wiedervorlagen, Chancen, Aktivitäten). Ohne Wunsch immer eine Verkäufer-Ansicht (Inhaber
+   02.12.2026): der eigene Vertreter, mit crm.master sonst der erste (ohne Vertreter in den Stammdaten „ohne Vertreter“).
    Andere Vertreter und „alle“ nur mit crm.master. */
 function crm_cockpit_ansicht(array $me, ?string $wunsch): array
 {
     $master = may($me, 'crm.master');
     $ich = (string)($me['vertreter'] ?? '');
-    if ($wunsch === null || $wunsch === '') $wunsch = $ich !== '' ? $ich : ($master ? 'alle' : 'ohne');
+    if ($wunsch === null || $wunsch === '') $wunsch = $ich !== '' ? $ich : ($master ? (crm_vertreter()[0]['nr'] ?? '_') : 'ohne');
     if (!$master) {
         if ($wunsch === 'ohne' && $ich === '') return ['art' => 'ohne', 'vertreter' => null];
         if ($wunsch !== $ich) fail('Die Ansicht anderer Vertreter und das Master-Cockpit sehen nur Mitarbeiter mit dem Recht „CRM: Master-Cockpit“.', 403);
@@ -59,6 +60,27 @@ function crm_cockpit_ansicht(array $me, ?string $wunsch): array
     if ($wunsch === '_') return ['art' => 'ohne_vertreter', 'vertreter' => '_'];
     if ($wunsch !== $ich && !in_array($wunsch, array_column(crm_vertreter(), 'nr'), true)) fail('Diesen Vertreter gibt es nicht.', 404);
     return ['art' => 'vertreter', 'vertreter' => $wunsch];
+}
+
+/* Kunden mit Signal im eigenen Bereich – Auswahl „Mit Signal“ der Kundenliste, unabhängig von der Ansicht des Cockpits: der
+   eigene Vertreter, mit crm.master ohne eigenen Vertreter alle Kunden, sonst keine (wie die Ansicht „ohne“). Nur Schlüssel, keine
+   Zahlen – das Signal eines Kunden zeigt auch sein Pop-up jedem mit „CRM ansehen“. */
+function crm_signal_kunden(array $me): array
+{
+    $ich = (string)($me['vertreter'] ?? '');
+    $a = $ich !== '' ? ['art' => 'vertreter', 'vertreter' => $ich] : (may($me, 'crm.master') ? ['art' => 'master', 'vertreter' => null] : null);
+    if ($a === null) return [];
+    $keyJeNr = [];
+    foreach (crm_stammkunden() as $id => $c) {
+        $nr = trim((string)($c['nr'] ?? ''));
+        if ($nr !== '' && crm_im_bereich($c, $a)) $keyJeNr[code_key($nr)] = (string)$id;
+    }
+    crm_kundenbild();
+    $out = [];
+    foreach (kundenbild_kunden($a['art'] === 'master' ? null : array_keys($keyJeNr))['kunden'] as $kk => $z) {
+        if ($z['signale'] && isset($keyJeNr[(string)$kk])) $out[] = $keyJeNr[(string)$kk];
+    }
+    return $out;
 }
 
 /* Gehört der Kunde der Verwaltung zur Ansicht? */

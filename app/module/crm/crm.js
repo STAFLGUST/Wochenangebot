@@ -8,8 +8,9 @@
    Cockpit (Mein Cockpit, Master-Cockpit, Kachel „MHD-Ware“ mit Recht crm.mhd_ware – der eigene Reiter entfällt, Inhaber
    01.12.2026), im Kunden-Pop-up der Reiter „Kennzahlen“ und die Karte „Zuletzt gekauft“ in cockpit.js; Reiter „Angebote“
    (Einzelangebot beim Kunden, Rechte einzelangebote.*) in einzelangebot.js.
-   Alle Rechte prüft der Server bei jeder Aktion (GR-103) – ausgeblendete Knöpfe sind nur Anzeige. Adresse „#<reiter>“ wählt
-   den Reiter, „#kunden/neu“ öffnet zusätzlich „Neuer Interessent“ (Schnellaktion der Startseite des Dashboards).
+   Alle Rechte prüft der Server bei jeder Aktion (GR-103) – ausgeblendete Knöpfe sind nur Anzeige. Das CRM öffnet mit „Kunden“
+   (Inhaber 02.12.2026). Adresse „#<reiter>“ wählt den Reiter, „#kunden/neu“ öffnet zusätzlich „Neuer Interessent“ (Schnellaktion
+   der Startseite des Dashboards), die alte Adresse „#mhd“ das Cockpit mit der Kachel „MHD-Ware“.
    Kein Inline-Skript (Content-Security-Policy), keine fremden Kartendienste: Detailkarte mit Straßen und Gebäuden vom
    eigenen Server (../../assets/detailkarte.js, OpenStreetMap), sonst zeichnet die Seite selbst (Umrisse
    ../../assets/karte.json); PLZ-Mittelpunkte plz.json, Nielsen-Gebiete nielsen.json (werkzeuge/nielsen_gebiete.py). */
@@ -25,7 +26,7 @@
   const SEITE = 200;   // Zeilen je Abschnitt in den Tabellen („Weitere anzeigen“)
   let csrf = '';
   const S = {
-    d: null, tab: 'cockpit', byKey: new Map(),
+    d: null, tab: 'kunden', byKey: new Map(), signale: new Set(),   // Start mit „Kunden“ (Inhaber 02.12.2026)
     kunden: { q: '', segment: '', vertreter: '', vertreter2: '', angebot: '', wv: '', status: 'offen', mein: false, signal: false, n: SEITE },
     wv: { q: '', vertreter: '', termin: 'alle', wann: [], n: SEITE, reihenfolge: null },
     karte: { ja: true, nein: false, gebiet: '', gebiete: false, suche: '' },
@@ -64,14 +65,20 @@
   const db = (k) => (k.crm.potenzialKg || 0) * (k.crm.dbKg || 0);
   const initialen = (name) => { const t = String(name || '').trim().split(/[\s.\-_]+/).filter(Boolean); return (t.length > 1 ? t[0][0] + t[1][0] : (t[0] || '?').slice(0, 2)).toLocaleUpperCase('de-DE'); };
   const darf = () => !!(S.d && S.d.rechte.bearbeiten);
-  /* Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, Leerzeichen, Rufnummer ohne Gliederung
-     („0172 - 630 15 60“ → „0172 6301560“, „040 / 765 43 - 21“ → „040 7654321“). Ein Bindestrich ohne Leerzeichen in der
-     Rufnummer bleibt (Durchwahl „8104-12“). Ohne Vorwahl mit einer 0 (international, 0049, Text) oder mit einem zweiten „/“
-     (zwei Nummern in einem Feld) bleibt die Eingabe stehen, nur „ - “ wird zum Leerzeichen. */
+  /* Vorwahl und Rufnummer einer gespeicherten Nummer: die erste Zifferngruppe mit 0 vor einem Leerzeichen, „/“ oder „-“; die
+     Rufnummer ohne Gliederung, eine Durchwahl mit Bindestrich bleibt („8104-12“). null: keine solche Vorwahl (international,
+     0049, Text) oder ein zweites „/“ (zwei Nummern in einem Feld) – dann bleibt die Eingabe stehen */
+  function telTeile(n) {
+    const m = /^(0[1-9]\d*)\s*[\s/-]\s*(\d[\d\s-]*)$/.exec(String(n || '').trim().replace(/\s+/g, ' '));
+    return m ? [m[1], m[2].replace(/\s+-\s+|\s+/g, '')] : null;
+  }
+  const vierer = (nr) => { const [n, ...dw] = nr.split('-'); return n.replace(/(\d{4})(?=\d)/g, '$1 ') + (dw.length ? '-' + dw.join('-') : ''); };
+  /* Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, dann die Rufnummer in Viererblöcken von links
+     – leichter ins Telefon einzutippen (Inhaber 02.12.2026): „0172 - 630 15 60“ → „0172 6301 560“, „040 7654321-21“ →
+     „040 7654 321-21“. Ohne erkennbare Vorwahl die Eingabe, nur „ - “ wird zum Leerzeichen. */
   function telAnzeige(n) {
-    const s = String(n || '').trim().replace(/\s+/g, ' ');
-    const m = /^(0[1-9]\d*)\s*[\s/-]\s*(\d[\d\s-]*)$/.exec(s);
-    return m ? m[1] + ' ' + m[2].replace(/\s+-\s+|\s+/g, '') : s.replace(/\s+-\s+/g, ' ');
+    const t = telTeile(n);
+    return t ? t[0] + ' ' + vierer(t[1]) : String(n || '').trim().replace(/\s+/g, ' ').replace(/\s+-\s+/g, ' ');
   }
   const telZiffern = (n) => String(n || '').replace(/[^\d+]/g, '');   // für tel:-Links und zum Vergleichen
   /* Mobilnummer an der Vorwahl erkennen (015x, 016x, 017x, auch +49 / 0049) – entscheidet nur die Beschriftung */
@@ -212,7 +219,6 @@
     if (window.STAFL_CRM_COCKPIT) window.STAFL_CRM_COCKPIT.zeichne($('#tab-cockpit'), CK);
     else $('#tab-cockpit').innerHTML = '<p class="crm-fehler">Das Cockpit konnte nicht geladen werden.</p>';
   }
-  const signalListe = () => (window.STAFL_CRM_COCKPIT ? window.STAFL_CRM_COCKPIT.signale() : new Map());
 
   /* ---------- Kunden ---------- */
   /* Status-Filter: „offen“ = Aktive und Interessenten (Standard), „alle“, sonst genau dieser Status */
@@ -227,7 +233,7 @@
      steht (Inhaber 02.12.2026); die übrigen Filter gelten weiter */
   const sucheAktiv = () => SU.woerter(S.kunden.q).length > 0;
   function kundenListe() {
-    const f = S.kunden, q = SU.woerter(f.q), sig = f.signal ? signalListe() : null, vt = !q.length;
+    const f = S.kunden, q = SU.woerter(f.q), sig = f.signal ? S.signale : null, vt = !q.length;
     return S.d.kunden.filter((k) => {
       if (!statusPasst(k)) return false;
       if (sig && !sig.has(k.key)) return false;
@@ -259,20 +265,33 @@
       k.crm.kontakte.flatMap((p) => [p.name, p.funktion, p.telefon, p.telefon2, p.email]));
     return k._suche;
   }
-  function kunden() {
-    const f = S.kunden, liste = kundenListe(), b = darf(), sig = signalListe(), ich = S.d.ich;
-    const host = $('#tab-kunden'), suche = sucheAktiv(), mein = f.mein && !suche;
+  /* Auswahl „Meine Kunden · Alle · Mit Signal“ – eigene Funktion, weil die Signale nach dem Start nachkommen (signaleLaden) */
+  function kundenChips() {
+    const f = S.kunden, ich = S.d.ich, mein = f.mein && !sucheAktiv();
     const nMein = ich ? S.d.kunden.filter((k) => statusPasst(k) && istMein(k)).length : 0;
+    return `<div class="crm-chips" role="group" aria-label="Auswahl">${ich ? `<button type="button" data-k-chip="mein" aria-pressed="${mein && !f.signal}">Meine Kunden <b>${nMein}</b></button>` : ''}
+      <button type="button" data-k-chip="alle" aria-pressed="${!mein && !f.signal}">Alle <b>${S.d.kunden.filter(statusPasst).length}</b></button>
+      ${S.signale.size ? `<button type="button" data-k-chip="signal" aria-pressed="${f.signal}">Mit Signal <b>${S.signale.size}</b></button>` : ''}</div>`;
+  }
+  /* Kunden mit Signal im eigenen Bereich (eigener Vertreter, mit Master-Recht sonst alle) – nach dem Start nachgeladen, damit
+     die Liste nicht auf die Umsatzdaten wartet; ersetzt dann nur die Auswahl, nicht die Tabelle (Fokus bleibt) */
+  async function signaleLaden() {
+    const r = await api('crm_signale');
+    if (r.status !== 200 || !r.data.ok) return;   // ohne Signale fehlt nur die Auswahl „Mit Signal“
+    S.signale = new Set(r.data.keys);
+    const c = S.tab === 'kunden' && $('#tab-kunden .crm-chips');
+    if (c) c.outerHTML = kundenChips();
+  }
+  function kunden() {
+    const f = S.kunden, liste = kundenListe(), b = darf();
+    const host = $('#tab-kunden'), suche = sucheAktiv();
     const angebote = [...new Set(S.d.kunden.flatMap((k) => k.angebote))].sort((a, c) => a.localeCompare(c, 'de'));
     const wahl = (w, t, wert_) => `<option value="${esc(w)}"${w === wert_ ? ' selected' : ''}>${esc(t)}</option>`;
-    const chips = `<div class="crm-chips" role="group" aria-label="Auswahl">${ich ? `<button type="button" data-k-chip="mein" aria-pressed="${mein && !f.signal}">Meine Kunden <b>${nMein}</b></button>` : ''}
-      <button type="button" data-k-chip="alle" aria-pressed="${!mein && !f.signal}">Alle <b>${S.d.kunden.filter(statusPasst).length}</b></button>
-      ${sig.size ? `<button type="button" data-k-chip="signal" aria-pressed="${f.signal}">Mit Signal <b>${sig.size}</b></button>` : ''}</div>`;
     const fokus = document.activeElement && document.activeElement.id === 'k-suche' ? document.activeElement.selectionStart : null;
     host.innerHTML = `
       <div class="crm-titel"><h1>Kunden</h1><p>${liste.length} von ${S.d.kunden.length}${suche && (f.mein || f.vertreter || f.vertreter2) ? ' · Suche über alle Vertreter' : ''} · Stammdaten aus der Verwaltung, Kundenblatt im CRM</p>
         ${b ? `<button type="button" class="btn primary" data-neu-interessent>${icon('plus')}Interessent</button>` : ''}</div>
-      ${chips}
+      ${kundenChips()}
       <div class="crm-leiste">
         <label class="crm-suche"><span class="sr-only">Suchen</span>${icon('search')}<input type="search" id="k-suche" value="${esc(f.q)}" placeholder="Firma, Kundennummer, Kundengruppe, Ort, Ansprechpartner, Telefon …"></label>
         <select id="k-status" aria-label="Status">${STATUS_FILTER.map(([w, t]) => `<option value="${w}"${f.status === w ? ' selected' : ''}>${t}</option>`).join('')}</select>
@@ -763,6 +782,7 @@
           <div class="wer"><b>${esc(name)}</b>${haupt ? `<span class="crm-pille haupt">${icon('stern')}Hauptansprechpartner</span>` : ''}${p.stamm ? '<span class="crm-pille">Stammdaten</span>' : ''}${zusatz}</div>
           ${b && !p.stamm ? `<button type="button" class="crm-rund klein" data-kontakt-bearbeiten="${p.i}" aria-label="${esc(name)} bearbeiten">${icon('stift')}</button>` : ''}</div>
         ${wege.length ? `<div class="wege">${wege.join('')}</div>` : leer}
+        ${p.notiz ? `<p class="crm-kk-notiz">${esc(p.notiz)}</p>` : ''}
         ${b && !p.stamm && !p.haupt ? `<button type="button" class="crm-link" data-kontakt-haupt="${p.i}">${icon('stern')}Zum Hauptansprechpartner machen</button>` : ''}
       </article>`;
     }).join('');
@@ -936,8 +956,8 @@
      Nummern als Link, keine runden Knöpfe (Inhaber 02.12.2026) */
   function ansprechpartner(k) {
     const wege = (p) => { const n = nummern(p); return n.length ? n.map((x) => (x.art === 'Mobil' ? '<small>Mobil</small> ' : '') + telLink(x.nr)).join(' · ') : p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''; };
-    const zeile = (name, zusatz, w) => `<div class="ap"><b>${esc(name)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}${w ? `<span>${w}</span>` : ''}</div>`;
-    const html = kontaktListe(k).slice(0, 3).map((p) => zeile(p.name || 'Ohne Namen', [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · '), wege(p))).join('')
+    const zeile = (name, zusatz, w, notiz = '') => `<div class="ap"><b>${esc(name)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}${w ? `<span>${w}</span>` : ''}${notiz ? `<small class="crm-kk-notiz">${esc(notiz)}</small>` : ''}</div>`;
+    const html = kontaktListe(k).slice(0, 3).map((p) => zeile(p.name || 'Ohne Namen', [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · '), wege(p), p.notiz)).join('')
       + (k.telefon ? zeile('Zentrale', '', telLink(k.telefon)) : '');
     return `<section class="crm-ku-karte crm-ku-ap"><h3>Ansprechpartner</h3>${html || '<p class="crm-leer">Keine Ansprechpartner hinterlegt.</p>'}
       ${k.crm.praeferenz ? `<small class="crm-klein">${esc(k.crm.praeferenz)}</small>` : ''}<button type="button" class="crm-link" data-ku-tab="kundenblatt">Alle im Kundenblatt</button></section>`;
@@ -960,19 +980,25 @@
      Gespeichert wird die ganze Liste mit dem Stand beim Öffnen („vorher“): hat jemand anderes inzwischen gespeichert, lehnt
      der Server mit 409 ab, die Karten zeigen seine Fassung und die Eingaben bleiben im Fenster. Der bearbeitete Eintrag wird
      an seinem Inhalt wiedergefunden, nicht an der Stelle – ist er inzwischen geändert oder entfernt, wird nichts überschrieben.
-     Felder bleiben telefon/telefon2 (GR-006); „Mobil“ ist telefon2. */
-  const KT_FELDER = ['name', 'funktion', 'telefon', 'telefon2', 'email'];
+     Telefon 1 und 2 (Felder telefon/telefon2, GR-006) je mit eigenem Feld für die Vorwahl; eine geänderte Nummer wird als
+     „Vorwahl Rufnummer“ gespeichert, eine unveränderte bleibt, wie sie war. Eine Nummer bleibt in ihrem Feld (bis 02.12.2026
+     wanderte eine Mobilnummer nach „Mobil“). Notiz je Ansprechpartner (notiz). */
+  const KT_FELDER = ['name', 'funktion', 'telefon', 'telefon2', 'email', 'notiz'];
+  const KT_TEL = [['telefon', 'Telefon 1'], ['telefon2', 'Telefon 2']];
   const gleicherKontakt = (a, b) => KT_FELDER.every((f) => (a[f] || '') === (b[f] || ''));
-  /* Mobilnummer unter „Telefon“ tauscht mit „Mobil“, wenn dort keine Mobilnummer steht – beim Öffnen und beim Speichern gleich */
-  const mobilNachHinten = (w) => { if (istMobil(w.telefon) && !istMobil(w.telefon2)) [w.telefon, w.telefon2] = [w.telefon2 || '', w.telefon]; return w; };
-  let ktOrig = null, ktLaeuft = false;   // ktLaeuft: höchstens ein Speichern zur Zeit (Doppelklick auf „Entfernen“ oder den Stern)
+  // ktTel: je Nummer Vorwahl und Rufnummer beim Öffnen und die gespeicherte Fassung; ktLaeuft: höchstens ein Speichern zur Zeit
+  let ktOrig = null, ktTel = {}, ktLaeuft = false;
   function kontaktDialog(i = null, vorlage = {}) {
     const k = S.byKey.get(offenKey); if (!k) return;
     const p = i === null ? null : basis.kontakte[i];   // Stand der Karten (offenes Kundenblatt), nicht der zuletzt geladene
     if (i !== null && !p) return;
     ktOrig = p;
-    const w = mobilNachHinten({ ...(p || vorlage) });
+    const w = { ...(p || vorlage) };
     for (const f of KT_FELDER) $('#kt-' + f).value = w[f] || '';
+    for (const [f] of KT_TEL) {
+      const t = telTeile(w[f]), vw = t ? t[0] : '', nr = t ? vierer(t[1]) : (w[f] || '');
+      $('#kt-' + f + '-vw').value = vw; $('#kt-' + f).value = nr; ktTel[f] = [vw, nr, w[f] || ''];
+    }
     $('#kontakt-titel').textContent = p ? 'Ansprechpartner bearbeiten' : 'Neuer Ansprechpartner';
     $('#kontakt-kunde').textContent = k.firma;
     const hk = $('#kt-haupt');
@@ -998,8 +1024,18 @@
     if ((ktOrig || entfernen) && i < 0) { ktMeldung('Dieser Ansprechpartner wurde inzwischen geändert oder entfernt. Bitte das Fenster schließen und neu öffnen.'); return; }
     if (entfernen) liste.splice(i, 1);
     else {
-      const neu = mobilNachHinten(Object.fromEntries(KT_FELDER.map((f) => [f, $('#kt-' + f).value.trim()])));
+      const neu = Object.fromEntries(KT_FELDER.map((f) => [f, $('#kt-' + f).value.trim()]));
       if (!neu.name) { ktMeldung('Bitte einen Namen eintragen.'); $('#kt-name').focus(); return; }
+      for (const [f, name] of KT_TEL) {
+        const vw = $('#kt-' + f + '-vw').value.replace(/\s+/g, ''), nr = $('#kt-' + f).value.trim(), [vw0, nr0, alt] = ktTel[f];
+        if (vw === vw0 && nr === nr0) { neu[f] = alt; continue; }   // unverändert – auch eine ältere Nummer ohne Vorwahl bleibt speicherbar
+        const [fehler, feld] = vw && !/^(0\d{1,6}|\+\d{2,8})$/.test(vw) ? ['Die Vorwahl bitte nur aus Ziffern, mit 0 oder + am Anfang (z. B. 040 oder 0172).', '-vw']
+          : vw && !nr ? ['Bitte die Rufnummer zur Vorwahl eintragen.', '']
+          : vw && /^[0+]/.test(nr) ? ['Die Vorwahl steht schon im eigenen Feld – bitte die Rufnummer ohne Vorwahl eintragen.', '']
+          : nr && !vw && !/^[0+]/.test(nr) ? ['Bitte die Vorwahl eintragen.', '-vw'] : [''];
+        if (fehler) { ktMeldung(`${name}: ${fehler}`); $('#kt-' + f + feld).focus(); return; }
+        neu[f] = [vw, nr].filter(Boolean).join(' ');
+      }
       if (i < 0) { liste.push(neu); i = liste.length - 1; } else liste[i] = neu;
       if ($('#kt-haupt').checked && i > 0) liste.unshift(...liste.splice(i, 1));
       else if (!$('#kt-haupt').checked && i === 0 && liste.length > 1) liste.splice(1, 0, liste.shift());
@@ -1284,8 +1320,9 @@
     setzeDaten(r.data);
     S.kunden.mein = !!r.data.ich;   // Verkäufer: Kundenliste zuerst mit seinen Kunden (Vertreter oder Vertreter 2; Auswahl „Alle“ daneben)
     $('#crm-login').hidden = true; $('#crm-app').hidden = false;
-    const [tab, aktion] = location.hash.slice(1).split('/');
-    zeigeTab($(`#crm-tabs button[data-tab="${CSS.escape(tab)}"]:not([hidden])`) ? tab : 'cockpit');
+    const [h, aktion] = location.hash.slice(1).split('/'), tab = h === 'mhd' ? 'cockpit' : h;
+    zeigeTab($(`#crm-tabs button[data-tab="${CSS.escape(tab)}"]:not([hidden])`) ? tab : 'kunden');
+    signaleLaden();
     // Schnellaktion der Startseite („…/#kunden/neu“): Fenster „Neuer Interessent“ gleich öffnen – nur mit Recht zum
     // Bearbeiten (Anzeige; beim Speichern prüft der Server). zeigeTab hat die Adresse schon auf „#kunden“ gekürzt.
     if (aktion === 'neu' && darf()) interessentDialog();

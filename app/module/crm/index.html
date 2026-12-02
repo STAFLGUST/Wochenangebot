@@ -42,14 +42,14 @@
 
     <section id="crm-app" hidden>
       <nav class="crm-tabs stafl-streifen" id="crm-tabs" role="tablist" aria-label="Bereiche">
-        <button type="button" role="tab" data-tab="cockpit" aria-selected="true">Cockpit</button>
-        <button type="button" role="tab" data-tab="kunden" aria-selected="false">Kunden</button>
+        <button type="button" role="tab" data-tab="kunden" aria-selected="true">Kunden</button>
+        <button type="button" role="tab" data-tab="cockpit" aria-selected="false">Cockpit</button>
         <button type="button" role="tab" data-tab="wiedervorlagen" aria-selected="false">Wiedervorlagen <span class="crm-zahl" id="crm-faellig" hidden></span></button>
         <button type="button" role="tab" data-tab="karte" aria-selected="false">Karte</button>
         <button type="button" role="tab" data-tab="auswertung" aria-selected="false">Auswertung</button>
       </nav>
-      <div class="crm-tab" id="tab-cockpit" role="tabpanel"></div>
-      <div class="crm-tab" id="tab-kunden" role="tabpanel" hidden></div>
+      <div class="crm-tab" id="tab-kunden" role="tabpanel"></div>
+      <div class="crm-tab" id="tab-cockpit" role="tabpanel" hidden></div>
       <div class="crm-tab" id="tab-wiedervorlagen" role="tabpanel" hidden></div>
       <div class="crm-tab" id="tab-karte" role="tabpanel" hidden></div>
       <div class="crm-tab" id="tab-auswertung" role="tabpanel" hidden></div>
@@ -104,11 +104,12 @@
     <div class="crm-felder zwei">
       <label>Name<input type="text" id="kt-name" maxlength="80" autocomplete="off" required></label>
       <label>Funktion<input type="text" id="kt-funktion" maxlength="60" autocomplete="off" placeholder="z. B. Einkauf, Inhaber"></label>
-      <label>Telefon (Büro, Durchwahl)<input type="tel" id="kt-telefon" maxlength="40" autocomplete="off"></label>
-      <label>Mobil<input type="tel" id="kt-telefon2" maxlength="40" autocomplete="off"></label>
+      <div class="crm-tel-feld" role="group" aria-labelledby="kt-tel1-name"><span id="kt-tel1-name">Telefon 1</span><div class="crm-tel"><input type="tel" id="kt-telefon-vw" maxlength="9" autocomplete="off" placeholder="Vorwahl" aria-label="Vorwahl"><input type="tel" id="kt-telefon" maxlength="30" autocomplete="off" placeholder="Rufnummer" aria-label="Rufnummer"></div></div>
+      <div class="crm-tel-feld" role="group" aria-labelledby="kt-tel2-name"><span id="kt-tel2-name">Telefon 2</span><div class="crm-tel"><input type="tel" id="kt-telefon2-vw" maxlength="9" autocomplete="off" placeholder="Vorwahl" aria-label="Vorwahl"><input type="tel" id="kt-telefon2" maxlength="30" autocomplete="off" placeholder="Rufnummer" aria-label="Rufnummer"></div></div>
       <label class="breit">E-Mail<input type="email" id="kt-email" maxlength="160" autocomplete="off"></label>
+      <label class="breit">Notiz zum Ansprechpartner<textarea id="kt-notiz" maxlength="300" rows="2" placeholder="z. B. immer gut drauf, lieber vormittags anrufen"></textarea></label>
     </div>
-    <p class="crm-klein">Schreibweise egal: „0172 - 630 15 60“ wird als „0172 6301560“ angezeigt. Eine Mobilnummer im Feld „Telefon“ kommt beim Speichern unter „Mobil“, wenn dort keine Mobilnummer steht.</p>
+    <p class="crm-klein">Vorwahl und Rufnummer getrennt eintragen, die Schreibweise ist egal: Angezeigt wird die Rufnummer in Viererblöcken, „0172“ und „630 15 60“ als „0172 6301 560“. Eine Durchwahl mit Bindestrich anhängen („7654321-21“).</p>
     <label class="crm-check crm-haupt-wahl"><input type="checkbox" id="kt-haupt"><span><b>Hauptansprechpartner</b><small>Steht in der Kundenliste und im Menü „Anrufen“ an erster Stelle.</small></span></label>
     <p class="crm-meldung" id="kontakt-meldung" role="status"></p>
     <div class="crm-knoepfe"><button type="button" class="btn gefahr" id="kt-entfernen">Entfernen</button><span class="crm-platz"></span><button type="button" class="btn" data-schliessen>Abbrechen</button><button type="submit" class="btn primary" id="kt-speichern">Speichern</button></div>

@@ -9,6 +9,9 @@
    Lücke mehr unter einer kurzen Kachel. Kachel „MHD-Ware“ (statt des eigenen Reiters, Recht crm.mhd_ware – ohne das Recht liefert
    der Server keine Daten): je Kunde die Artikel kurz vor Ablauf, die er in 3 Monaten gekauft hat, in den Farben der MHD-Liste;
    „Wiedervorlage“ legt für heute je Artikel „MHD-Ware anbieten: …“ an (crm_mhd_wiedervorlage, zusätzlich CRM bearbeiten).
+   Erste Ansicht immer eine Verkäufer-Ansicht (Inhaber 02.12.2026): der eigene Vertreter, mit Master-Recht ohne eigenen Vertreter
+   der zuletzt gewählte (in diesem Browser gemerkt), sonst der erste – das Master-Cockpit nur auf Klick. Die Kennzahlen-Leiste
+   ist beim Öffnen zugeklappt und klappt per Knopf auf.
    Wird von crm.js aufgerufen (window.STAFL_CRM_COCKPIT). */
 'use strict';
 (() => {
@@ -30,7 +33,10 @@
   const monatName = (m) => (m ? MONATE[+m.slice(5, 7) - 1] : '');
   const tagMonat = (d) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : '');
 
-  const K = { d: null, wahl: null, laedt: 0, laeuft: false, fehler: '', host: null, c: null, ku: new Map(), mhdAlle: false, mhdWv: new Set() };
+  const K = { d: null, wahl: null, kpis: false, laedt: 0, laeuft: false, fehler: '', host: null, c: null, ku: new Map(), mhdAlle: false, mhdWv: new Set() };
+  const MERK_VT = 'crm.cockpit.vertreter';   // localStorage: nur Bequemlichkeit, fehlt er, gilt der Standard des Servers
+  const gemerkt = () => { try { return localStorage.getItem(MERK_VT); } catch { return null; } };
+  const merken = (v) => { try { localStorage.setItem(MERK_VT, v); } catch { /* ohne Speicher */ } };
   const MHD_ANFANG = 8;   // so viele Kunden zeigt die Kachel „MHD-Ware“, der Rest auf Klick
   const MHD_FARBE = { abgelaufen: 'vorbei', '0-4': 'rot', '5-7': 'orange', '8-14': 'gelb' };   // wie die MHD-Liste des Bestands
 
@@ -53,6 +59,13 @@
   }
 
   /* ---------- Laden ---------- */
+  /* Erste Ansicht: null = Standard des Servers (eigener Vertreter, sonst der erste); der gemerkte nur mit Master-Recht ohne
+     eigenen Vertreter und nur, solange es ihn noch gibt */
+  function startWahl() {
+    const D = K.c.daten(), v = gemerkt();
+    if (!v || D.ich || !D.rechte.master) return null;
+    return v === '_' || D.vertreter.some((x) => x.nr === v) ? v : null;
+  }
   async function laden(wahl) {
     const nr = ++K.laedt;
     K.laeuft = true;
@@ -60,13 +73,16 @@
     if (nr !== K.laedt) return;
     K.laeuft = false;
     if (r.status !== 200 || !r.data.ok) K.fehler = K.c.fehlerText(r, 'Das Cockpit konnte nicht geladen werden');
-    else { K.fehler = ''; K.d = r.data; K.wahl = wahl; }
+    else {
+      K.fehler = ''; K.d = r.data; K.wahl = wahl;
+      if (r.data.rechte.master && !r.data.ich && r.data.ansicht !== 'master') merken(r.data.vertreter);   // nur dort zählt die Wahl (startWahl)
+    }
     if (K.host && !K.host.hidden) rendern();
   }
   function zeichne(host, c) {
     K.host = host; K.c = c;
     if (!K.d && !K.fehler) {
-      if (!K.laeuft) laden(K.wahl);
+      if (!K.laeuft) laden(K.wahl ?? startWahl());
       host.innerHTML = '<div class="crm-titel"><h1>Cockpit</h1><p>Wird geladen …</p></div>';
       return;
     }
@@ -186,7 +202,7 @@
       const t = [[anzahl.weniger, 'kauft weniger'], [anzahl.weg, 'Artikel weg'], [anzahl.neu, 'neu']].filter((x) => x[0]).map((x) => `${x[0]} ${x[1]}`).join(' · ');
       k.push(kachel('Signale', NF0.format(n), t || 'alles im üblichen Rahmen'));
     }
-    html += `<div class="crm-kpis crm-ck-kpis">${k.join('')}</div>`;
+    html += `<details class="crm-ck-klappe"${K.kpis ? ' open' : ''}><summary class="crm-link">${c.icon('back')}Kennzahlen</summary><div class="crm-kpis crm-ck-kpis">${k.join('')}</div></details>`;
 
     if (master) html += vergleich(d);
     // Heute dran und Signale
@@ -306,24 +322,15 @@
   document.addEventListener('click', (e) => {
     const w = e.target.closest('[data-ck-wahl]');
     if (w && K.c) { laden(w.dataset.ckWahl); return; }
-    if (e.target.closest('[data-ck-modus="vertreter"]') && K.d && K.d.ansicht === 'master') {
-      const D = K.c.daten();
-      laden(K.d.ich || (D.vertreter[0] && D.vertreter[0].nr) || '_');
-      return;
-    }
+    if (e.target.closest('[data-ck-modus="vertreter"]') && K.d && K.d.ansicht === 'master') { laden(startWahl()); return; }   // null: Standard des Servers
     if (e.target.closest('[data-ck-alle]') && K.c) { K.c.kundenAlle(); return; }
     const wv = e.target.closest('[data-ck-mhd-wv]');
     if (wv && K.d && K.d.mhd) { mhdWiedervorlage(wv); return; }
     if (e.target.closest('[data-ck-mhd-alle]') && K.d) { K.mhdAlle = !K.mhdAlle; rendern(); }
   });
   document.addEventListener('change', (e) => { if (e.target.id === 'ck-vertreter' && K.c) laden(e.target.value); });
-
-  /* Erstes Signal eines Kunden aus dem geladenen Cockpit (Kundenliste: Kennzeichen und Auswahl „Mit Signal“) */
-  function signale() {
-    const m = new Map();
-    for (const s of (K.d ? K.d.signale : [])) if (!m.has(s.key)) m.set(s.key, s);
-    return m;
-  }
+  // Kennzahlen auf/zu bleibt beim Neuzeichnen (anderer Vertreter) – „toggle“ steigt nicht auf, darum in der Capture-Phase
+  document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('crm-ck-klappe')) K.kpis = e.target.open; }, true);
 
   /* ================= Kunden-Pop-up: „Zuletzt gekauft“ (Übersicht) und Reiter „Kennzahlen“ – ein Abruf für beide ================= */
   /* ziel.gekauft: leere Karte der Übersicht, ziel.kennzahlen: Reiter – beide füllt nur diese Datei (laden, Fehler, Zahlen) */
@@ -434,7 +441,7 @@
   }
 
   window.STAFL_CRM_COCKPIT = {
-    zeichne, umsatz, signale,
+    zeichne, umsatz,
     neu() { K.d = null; K.fehler = ''; K.ku.clear(); },
     vergessen(key) { K.ku.delete(key); },
     ansicht: () => K.d,

@@ -167,8 +167,8 @@ function crm_kontakte($v): array
         if (!is_array($k)) throw new InvalidArgumentException('Ansprechpartner: ungültige Angaben.');
         $n = $i + 1;
         $row = ['name' => crm_text($k['name'] ?? '', 80, "Ansprechpartner $n"), 'funktion' => crm_text($k['funktion'] ?? '', 60, "Funktion $n"),
-                'telefon' => crm_text($k['telefon'] ?? '', 40, "Telefon $n"), 'telefon2' => crm_text($k['telefon2'] ?? '', 40, "Telefon 2 ($n)"),   // zweite Nummer (Inhaber 01.12.2026)
-                'email' => crm_email($k['email'] ?? '', "E-Mail $n")];
+                'telefon' => crm_text($k['telefon'] ?? '', 40, "Telefon 1 (Ansprechpartner $n)"), 'telefon2' => crm_text($k['telefon2'] ?? '', 40, "Telefon 2 (Ansprechpartner $n)"),
+                'email' => crm_email($k['email'] ?? '', "E-Mail $n"), 'notiz' => crm_text($k['notiz'] ?? '', 300, "Notiz zu Ansprechpartner $n")];   // Notiz je Ansprechpartner (Inhaber 02.12.2026)
         if (implode('', $row) === '') continue;   // leere Zeile weglassen
         $out[] = $row;
     }

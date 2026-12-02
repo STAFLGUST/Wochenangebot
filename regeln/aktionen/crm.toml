@@ -17,6 +17,9 @@ oberflaeche = "crm.intern"
 [aktion.crm_cockpit]
 oberflaeche = "crm.intern"
 
+[aktion.crm_signale]
+oberflaeche = "crm.intern"
+
 [aktion.crm_kunde_umsatz]
 oberflaeche = "crm.intern"
 

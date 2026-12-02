@@ -70,6 +70,13 @@ switch ($action) {
             respond(crm_cockpit($me, $w));
         }
 
+        /* Kundenliste, Auswahl „Mit Signal“: Kunden mit Signal im eigenen Bereich (nur Schlüssel) */
+        case 'crm_signale': {
+            $me = require_perm('crm.sehen');
+            header('Cache-Control: no-store');
+            respond(['ok' => true, 'keys' => crm_signal_kunden($me)]);
+        }
+
         /* Kunden-Pop-up, Reiter „Kennzahlen“ und Karte „Zuletzt gekauft“: Umsätze, Signale und Artikel eines Kunden aus den Umsatzdaten (wie das Cockpit nach Rechten) */
         case 'crm_kunde_umsatz': {
             $me = require_perm('crm.sehen');

@@ -598,9 +598,13 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Wiedervorlage“ (`anrufAktiv`) folgt ohne Eintrag dem Status. Ältere Einträge mit `phase` bleiben unverändert gespeichert
   (Rückfall auf die Vorversion), werden aber nicht mehr gezeigt. Die Liste (`crm_liste`) liefert dazu `aktiv` (= Status nicht
   Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren);
-  die Oberfläche nennt die Felder „Telefon (Büro, Durchwahl)“ und „Mobil“ (= `telefon2`, seit 02.12.2026). Der erste Eintrag in
+  die Oberfläche nennt die Felder „Telefon 1“ und „Telefon 2“ (seit 02.12.2026) und fragt Vorwahl und Rufnummer getrennt ab;
+  eine geänderte Nummer wird als „Vorwahl Rufnummer“ gespeichert, eine unveränderte bleibt, wie sie war (auch ältere ohne
+  Vorwahl). `kontakte[].notiz`: Notiz je Ansprechpartner (bis 300 Zeichen, seit
+  02.12.2026, fehlt bei älteren; nicht im CSV-Export, nicht im Protokoll). Der erste Eintrag in
   `kontakte` ist der Hauptansprechpartner (Reihenfolge, kein eigenes Feld). Ob eine Nummer „Mobil“ heißt, entscheidet die Vorwahl
-  (015x–017x); angezeigt wird sie einheitlich (`telAnzeige` in `crm.js`), gespeichert bleibt die Eingabe. Steht mehr als eine
+  (015x–017x); angezeigt wird sie einheitlich (`telAnzeige` in `crm.js`: Vorwahl, dann die Rufnummer in Viererblöcken von links,
+  „0172 6301 560“), gespeichert bleibt die Eingabe. Steht mehr als eine
   Nummer in einem Feld (zweites „/“) oder beginnt sie nicht mit einer deutschen Vorwahl (+49, 0049, Text), zeigt die Oberfläche
   die Eingabe unverändert.
   Segment, Wann und Wann 2 pflegt auch der Kunden-Dialog der Verwaltung: Aktion `kunden` liefert mit „CRM ansehen“ `crm`
