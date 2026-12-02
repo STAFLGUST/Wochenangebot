@@ -3,7 +3,7 @@
    Ansichten: Übersicht (Fristen, offene Abschreibungen, Leergut bei Kunden mit Abholliste, Salden), Konten (nach Name
    oder Wert; Saldo wie im Palettenkonto der Spedition:
    gesamt · davon bestätigt · davon offen, Bewegungen mit laufendem Saldo), Abstimmungen, Dachser-Abschreibungen (mit
-   „Dachser-Liste einlesen“: Text oder .eml, der Server liest und gleicht ab),
+   „Dachser-Liste einlesen“: Text oder .eml, der Server liest und gleicht ab; am Konto „Kontoauszug einlesen (Excel)“),
    Bilanz zum Stichtag mit CSV und Inventur, Einstellungen (Partner, Lademittel, WinAB-Kundenbericht, Datenpaket).
    WinAB-Bericht „Lademittelbewegungen Kunden“ (.XLS): liest der Browser mit StockCore (stock-core.js), abgleichen und buchen
    macht der Server; Kundenkonten aus WinAB stehen in Übersicht und Bilanz zusammengefasst in einer Zeile.
@@ -339,6 +339,7 @@
       darf('bearbeiten') && p.aktiv ? `<button class="btn primary sm" type="button" data-k-aktion="bewegung"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Bewegung</button>` : '',
       darf('bearbeiten') ? `<button class="btn sm" type="button" data-k-aktion="auszug"><svg class="i" aria-hidden="true"><use href="#i-dokument"/></svg>Auszug erfassen</button>` : '',
       p.email ? `<a class="btn sm" href="${esc(saldoMail(p, ko))}"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg>Saldo anfragen</a>` : '',
+      darf('verwalten') && p.aktiv ? `<button class="btn sm" type="button" data-k-aktion="kontoauszug"><svg class="i" aria-hidden="true"><use href="#i-upload"/></svg>Kontoauszug einlesen (Excel)</button>` : '',
       darf('verwalten') ? `<button class="btn sm ghost" type="button" data-k-aktion="partner"><svg class="i" aria-hidden="true"><use href="#i-stift"/></svg>Partner</button>` : ''].join('');
     const karten = lms.map((lid) => {
       const g = obj(ko.saldo)[lid] || 0, b = best ? (obj(best.saldo)[lid] || 0) : null, o = obj(ko.offenSeitBestaetigung)[lid] || 0;
@@ -393,6 +394,7 @@
     if (a.dataset.kAktion === 'bewegung') oeffneBewegung(S.kontoId);
     if (a.dataset.kAktion === 'auszug') oeffneAuszug({ partner: S.kontoId });
     if (a.dataset.kAktion === 'partner') oeffnePartner(S.kontoId);
+    if (a.dataset.kAktion === 'kontoauszug') $('#ka-datei').click();
     if (a.dataset.kAktion === 'alle') { S.alleBew = true; zeigeKonto(S.kontoId, false); }
   });
 
@@ -501,6 +503,129 @@
     const z = r.data.zahlen;
     $('#dlg-dachser').close();
     toast(`Dachser-Liste übernommen: ${zahl(z.neu)} neu, ${zahl(z.ergaenzt)} ergänzt`);
+    await neuLaden();
+  });
+
+  /* ---------- Kontoauszug aus Excel einlesen (Packmittel-Konto eines Partners, z. B. DACHSER) ----------
+     Blatt „Pro Tag“: je Tag bekommen (= Zugang) und mitgegeben (= Abgang) je Packmittel. Blatt „Stand Monatsende“: „Stand laut …“
+     je Monat und „Stand vorher“ des ersten Monats als Auszüge. Der Browser liest, der Server gleicht ab (Vorschau, dann Übernehmen). */
+  const MONATE = ['januar', 'februar', 'maerz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+  const kopfNorm = (t) => String(t ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '');
+  function lmNachKopf(text) {   // „Fleischkästen (E2)“ über die Klammer, „Euro-Paletten“ über den Namen des Lademittels
+    const klammer = (String(text).match(/\(([^)]+)\)\s*$/) || [])[1], aktiv = S.d.lademittel.filter((x) => x.aktiv);   // Karton u. Ä. ist kein Leergut
+    const l = aktiv.find((x) => klammer && [x.id, x.kurz].some((k) => k && kopfNorm(k) === kopfNorm(klammer)))
+      || aktiv.find((x) => kopfNorm(text).includes(kopfNorm(x.name)));
+    if (!l) throw new Error(`Das Packmittel „${text}“ gibt es im Modul nicht. Bitte unter Einstellungen anlegen oder umbenennen.`);
+    return l.id;
+  }
+  const monatsende = (jahr, monat, zurueck = 0) => new Date(Date.UTC(jahr, monat - zurueck, 0)).toISOString().slice(0, 10);   // Tag 0 des Folgemonats
+  function leseKonto(sheets, datei, partner) {
+    const blatt = (re) => sheets.find((x) => re.test(x.name));
+    const tag = blatt(/pro\s*tag/i), stand = blatt(/monatsende/i);
+    if (!tag) throw new Error('In der Datei fehlt das Blatt „Pro Tag“.');
+    const g = tag.grid, kopf = g.findIndex((z) => z && kopfNorm(z[0]) === 'datum');
+    if (kopf < 0 || !g[kopf + 1]) throw new Error('Im Blatt „Pro Tag“ fehlt die Kopfzeile mit „Datum“ und den Packmitteln darunter.');
+    const spalten = [];   // [Spalte, Seite, Lademittel]
+    let seite = '';
+    for (let c = 2; c < Math.max(g[kopf].length, g[kopf + 1].length); c++) {
+      const k = kopfNorm(g[kopf][c]);
+      if (k) {   // verbundene Überschrift: gilt für die Spalten bis zur nächsten
+        seite = k.includes('bekommen') ? 'zugang' : k.includes('mitgegeben') ? 'abgang' : '';
+        if (!seite) throw new Error(`Die Überschrift „${g[kopf][c]}“ ist weder „bekommen“ noch „mitgegeben“.`);
+      }
+      const name = g[kopf + 1][c];
+      if (name !== undefined && name !== '') spalten.push([c, seite, lmNachKopf(name)]);
+    }
+    if (!spalten.some((x) => x[1] === 'zugang') || !spalten.some((x) => x[1] === 'abgang')) throw new Error('Im Blatt „Pro Tag“ fehlen die Spalten „bekommen“ und „mitgegeben“.');
+    const bewegungen = [], zeilen = [], alleTage = [];
+    for (let r = kopf + 2; r < g.length; r++) {
+      const d = window.StockCore.toDate((g[r] || [])[0], true);   // Monats- und Summenzeilen haben kein Datum in Spalte A
+      if (!d) continue;
+      alleTage.push(d);
+      const b = { datum: d, zugang: {}, abgang: {} };
+      for (const [c, s, lid] of spalten) {
+        const v = g[r][c], n = v === undefined || v === '' ? 0 : Number(v);
+        if (!Number.isInteger(n)) throw new Error(`Zeile ${r + 1}: „${v}“ ist keine ganze Zahl.`);
+        if (n) b[s][lid] = n;
+      }
+      if (Object.keys(b.zugang).length || Object.keys(b.abgang).length) { bewegungen.push(b); zeilen.push(r + 1); }
+    }
+    if (!alleTage.length) throw new Error('Im Blatt „Pro Tag“ stehen keine Tage mit Datum.');
+    const staende = new Map(), setze = (stichtag, lid, n) => { if (!staende.has(stichtag)) staende.set(stichtag, {}); staende.get(stichtag)[lid] = n; };
+    if (stand) {
+      const h = stand.grid.findIndex((z) => z && kopfNorm(z[0]) === 'packmittel' && kopfNorm(z[1]) === 'monat');
+      const iV = h < 0 ? -1 : stand.grid[h].findIndex((x) => kopfNorm(x) === 'standvorher'), iL = h < 0 ? -1 : stand.grid[h].findIndex((x) => kopfNorm(x).startsWith('standlaut'));
+      if (h < 0 || iV < 0 || iL < 0) throw new Error('Im Blatt „Stand Monatsende“ fehlen die Überschriften „Packmittel“, „Monat“, „Stand vorher“ und „Stand laut …“.');
+      const zahlOderNull = (v) => (v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+      // shortcut: Jahr = Jahr der Tage im selben Monat, sonst des ersten Tages – reicht innerhalb eines Jahreswechsels, nicht bei Lücken von über einem Jahr
+      const jahr = (m) => +(alleTage.find((x) => +x.slice(5, 7) === m) || alleTage[0]).slice(0, 4);
+      const ersterMonat = new Set();
+      for (const z of stand.grid.slice(h + 1)) {
+        const m = z ? MONATE.indexOf(kopfNorm(z[1])) + 1 : 0;
+        if (!m) continue;   // Leer- und Hinweiszeilen
+        const lid = lmNachKopf(z[0]);
+        if (!ersterMonat.has(lid)) { ersterMonat.add(lid); const v = zahlOderNull(z[iV]); if (v !== null) setze(monatsende(jahr(m), m, 1), lid, v); }
+        const l = zahlOderNull(z[iL]);
+        if (l !== null) setze(monatsende(jahr(m), m), lid, l);
+      }
+    }
+    const abstimmungen = [...staende].sort((a, b) => a[0].localeCompare(b[0])).map(([stichtag, saldo]) => ({ stichtag, saldo }));
+    return { zeilen, body: { partner, datei, bewegungen, abstimmungen } };
+  }
+  function zeigeKontoauszug(st, d) {
+    const z = d.zahlen, k = d.konto, ids = sortiertLm(new Set([...Object.keys(obj(k.vorher)), ...Object.keys(obj(k.nachher)), ...Object.keys(obj(k.dachser))]));
+    const kacheln = [['neu', z.neu, 'Neue Tage (werden gebucht)'], ['gleich', z.gleich, 'Schon gebucht'], ['abweichend', z.abweichend, 'Andere Menge (nicht gebucht)'],
+      ['abstimmungenNeu', z.abstimmungenNeu, 'Neue Monatsstände'], ['abstimmungenDa', z.abstimmungenDa, 'Monatsstände schon da']];
+    const stimmt = k.dachser && gleicheMengen(k.nachher, k.dachser);
+    const beide = (m) => `${mengen(m.zugang, { vorzeichen: false, leer: '0' })} bekommen · ${mengen(m.abgang, { vorzeichen: false, leer: '0' })} mitgegeben`;
+    $('#ka-vorschau').innerHTML = `<div class="lg-vorschau">${kacheln.map(([n, w, t]) => `<div data-z="${n}"><b>${zahl(w)}</b><span>${t}</span></div>`).join('')}</div>
+      ${d.abweichend.length ? `<p class="lg-meldung">An diesen Tagen steht schon etwas anderes im Konto – nicht geändert, bitte prüfen:</p>
+        <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-abweichend"><thead><tr><th>Tag</th><th>im Konto</th><th>laut Datei</th></tr></thead><tbody>${d.abweichend.map((x) => `<tr>
+          <td data-label="Tag">${esc(datum(x.datum))}</td><td data-label="im Konto">${beide(x.bisher)}</td><td data-label="laut Datei">${beide(x.datei)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${ids.length ? `<h3 class="lg-w-titel">Konto${k.stichtag ? ' zum ' + esc(datum(k.stichtag)) : ''}</h3>
+        ${k.dachser ? `<p><span class="lg-chip ${stimmt ? 'gruen' : 'rot'}">${stimmt ? 'danach gleich dem Stand laut Datei' : 'danach weicht vom Stand laut Datei ab'}</span></p>` : ''}
+        <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-konto"><thead><tr><th>Packmittel</th><th>Konto vorher</th><th>Konto danach</th>${k.dachser ? '<th>laut Datei</th>' : ''}</tr></thead><tbody>${ids.map((id) => `<tr>
+          <td data-label="Packmittel">${esc(lm(id).name)}</td><td data-label="Konto vorher">${vzHtml(obj(k.vorher)[id] || 0)}</td><td data-label="Konto danach">${vzHtml(obj(k.nachher)[id] || 0)}</td>
+          ${k.dachser ? `<td data-label="laut Datei">${vzHtml(obj(k.dachser)[id] || 0)}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}`;
+    if (!z.neu && !z.abstimmungenNeu) { const m = $('#ka-meldung'); m.className = 'lg-meldung ok'; m.textContent = 'Alles schon erfasst – es gibt nichts Neues.'; return; }
+    S.kontoauszug = st; $('#ka-uebernehmen').disabled = false;
+  }
+  $('#ka-datei').addEventListener('change', async (ev) => {
+    const f = ev.target.files[0]; ev.target.value = '';
+    if (!f) return;
+    const partner = S.kontoId, m = $('#ka-meldung');
+    S.kontoauszug = null; $('#ka-uebernehmen').disabled = true; $('#ka-vorschau').innerHTML = '';
+    $('#ka-kopf').textContent = `${partnerName(partner)} · ${f.name}`;
+    oeffne($('#dlg-kontoauszug'));
+    m.className = 'lg-meldung';
+    let st;
+    try {
+      if (f.size > 20 * 1024 * 1024) throw new Error('Die Datei ist zu groß (höchstens 20 MB).');
+      const b = new Uint8Array(await f.arrayBuffer());
+      if (b[0] !== 0x50 || b[1] !== 0x4b) throw new Error('Bitte eine Excel-Datei im Format .xlsx wählen.');
+      st = leseKonto(await window.StockCore.readStockWorkbook(b.buffer, f.name), f.name, partner);
+    } catch (e) { m.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    const r = await api('leergut_konto_import', { ...st.body, vorschau: true });
+    if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (r.status !== 200 || !r.data.ok) { m.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
+    if ((r.data.fehler || []).length) {
+      const wo = (x) => (x.teil === 'bewegungen' ? `Blatt „Pro Tag“, Zeile ${zahl(st.zeilen[x.zeile - 1])}` : `Stand Monatsende, ${datum((st.body.abstimmungen[x.zeile - 1] || {}).stichtag)}`);
+      $('#ka-vorschau').innerHTML = `<p class="lg-meldung">${zahl(r.data.fehler.length)} Fehler in der Datei – nichts übernommen:</p><ul class="lg-fehlerliste">${r.data.fehler.map((x) => `<li>${esc(wo(x))}: ${esc(x.text)}</li>`).join('')}</ul>`;
+      return;
+    }
+    zeigeKontoauszug(st, r.data);
+  });
+  $('#ka-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const st = S.kontoauszug, knopf = $('#ka-uebernehmen'), m = $('#ka-meldung');
+    if (!st) return;
+    knopf.disabled = true;
+    const r = await api('leergut_konto_import', st.body);
+    if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (r.status !== 200 || !r.data.ok) { knopf.disabled = false; m.className = 'lg-meldung'; m.textContent = fehlerText(r, 'Übernehmen fehlgeschlagen'); return; }
+    S.kontoauszug = null;
+    $('#dlg-kontoauszug').close();
+    toast(`Kontoauszug übernommen: ${zahl(r.data.zahlen.neu)} neue Tage, ${zahl(r.data.zahlen.abstimmungenNeu)} Monatsstände`);
     await neuLaden();
   });
 
