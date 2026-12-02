@@ -201,9 +201,12 @@
 
   /* ---------- Cockpit (cockpit.js): Mein Cockpit, Master-Cockpit ---------- */
   function kpi(titel, w, zusatz = '', cls = '') { return `<div class="crm-wert crm-glas ${cls}"><span>${esc(titel)}</span><b>${esc(w)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</div>`; }
-  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up) und einzelangebot.js */
+  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up), einzelangebot.js und senden.js */
   const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
     daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey,
+    mailAdressen, kontaktListe, oeffne, neueAktivitaet,   // senden.js
+    senden: (id) => window.STAFL_CRM_SENDEN.oeffnen(offenKey, 'e:' + id, CK),   // „Per E-Mail senden“ im Reiter „Angebote“
+    einzelListe: (key, l) => { if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.liste(key, l); },
     kundenAlle: () => { Object.assign(S.kunden, { mein: false, vertreter: '', vertreter2: '', signal: false, n: SEITE }); zeigeTab('kunden'); } };
   function cockpit() {
     if (window.STAFL_CRM_COCKPIT) window.STAFL_CRM_COCKPIT.zeichne($('#tab-cockpit'), CK);
@@ -774,15 +777,16 @@
       ${l.map((x) => `<a href="${esc(x.href)}"><span><b>${esc(x.wer)}</b>${x.art ? `<small>${esc(x.art)}</small>` : ''}</span><span class="nr">${esc(x.text)}</span></a>`).join('')}</div></details>`;
   }
   const anrufenKnopf = (k) => kopfMenue('crm-anrufen', 'phone', 'Anrufen', anrufNummern(k).map((x) => ({ href: 'tel:' + telZiffern(x.nr), wer: x.wer, art: x.art, text: telAnzeige(x.nr), knopf: telAnzeige(x.nr) })));
-  /* „E-Mail“ öffnet das E-Mail-Programm (mailto:) – allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse
-     (Inhaber 02.12.2026); gleiche Adresse einmal, die erste gewinnt */
-  function mailKnopf(k) {
+  /* Adressen des Kunden: allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse (Inhaber 02.12.2026); gleiche
+     Adresse einmal, die erste gewinnt – Menü „E-Mail“ und Fenster „Angebot senden“ (der Server prüft dieselbe Liste, crm_empfaenger) */
+  function mailAdressen(k) {
     const l = [...(k.email ? [{ mail: k.email, wer: 'Allgemein', art: '' }] : []),
-      ...kontaktListe(k).filter((p) => p.email).map((p) => ({ mail: p.email, wer: p.name || 'Ansprechpartner', art: [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · ') }))]
+      ...kontaktListe(k).filter((p) => p.email).map((p) => ({ mail: p.email, wer: p.name || 'Ansprechpartner', haupt: p.haupt, art: [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · ') }))]
       .map((x) => ({ ...x, mail: String(x.mail).trim() }));
-    const eins = l.filter((x, j) => l.findIndex((y) => y.mail.toLowerCase() === x.mail.toLowerCase()) === j);
-    return kopfMenue('crm-mail', 'mail', 'E-Mail', eins.map((x) => ({ href: 'mailto:' + x.mail, wer: x.wer, art: x.art, text: x.mail })));
+    return l.filter((x, j) => l.findIndex((y) => y.mail.toLowerCase() === x.mail.toLowerCase()) === j);
   }
+  /* „E-Mail“ öffnet das E-Mail-Programm (mailto:) */
+  const mailKnopf = (k) => kopfMenue('crm-mail', 'mail', 'E-Mail', mailAdressen(k).map((x) => ({ href: 'mailto:' + x.mail, wer: x.wer, art: x.art, text: x.mail })));
   function stammdaten(k) {
     const dd = (t, v, weit = false) => `<div${weit ? ' class="weit"' : ''}><dt>${esc(t)}</dt><dd>${v || '<span class="crm-gedaempft">—</span>'}</dd></div>`;
     const adr = [k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.land].filter(Boolean).map(esc).join('<br>');
@@ -864,6 +868,7 @@
     const dlg = $('#dlg-kunde');
     if (!dlg.open) dlg.showModal();
     ladeVerlauf(key);
+    if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.laden(key, CK);   // Karte „Angebote“: Einzelangebote des Kunden
     if (mitUmsatz(k)) window.STAFL_CRM_COCKPIT.umsatz(key, CK, { gekauft: $('#ku-gekauft'), kennzahlen: $('#kunde-inhalt [data-ku-panel="kennzahlen"]') });
   }
   function kopfAktionen(k) {
@@ -894,7 +899,7 @@
           <ul class="crm-verlauf" id="verlauf"><li class="crm-leer">Verlauf wird geladen …</li></ul>
           <button type="button" class="btn crm-ku-mehr" id="verlauf-mehr" hidden></button>
         </section></div>
-      <div class="seite">${naechsterSchritt(k)}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
+      <div class="seite">${naechsterSchritt(k)}${window.STAFL_CRM_SENDEN ? window.STAFL_CRM_SENDEN.karte(k, CK) : ''}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
     </div>`;
   }
   /* Wiedervorlage schnell: morgen, nächster Freitag (heute Freitag: in einer Woche), in 1 oder 2 Wochen – Datum steht am Knopf */
@@ -1090,6 +1095,12 @@
   });
   const zahlOderText = (v) => (typeof v === 'number' ? zahl(v) : (v ?? ''));
 
+  /* Neue Aktivität in den Daten der Seite (Cockpit „letzte Aktivitäten“, Statistik) */
+  function neueAktivitaet(a) {
+    S.d.letzte.unshift(a); S.d.letzte = S.d.letzte.slice(0, 30);
+    S.d.statistik.gesamt++; S.d.statistik.tage30++; S.d.statistik.jeArt[a.art] = (S.d.statistik.jeArt[a.art] || 0) + 1;
+  }
+
   /* „Neue Notiz“: nächster Schritt, Wiedervorlage und Speichern klappen auf, sobald jemand ins Feld geht */
   document.addEventListener('focusin', (e) => { const f = e.target.closest && e.target.closest('#akt-form'); if (f) f.classList.add('offen'); });
   /* Notiz (Aktivität) speichern */
@@ -1103,8 +1114,7 @@
       $('#akt-speichern').disabled = false;
       if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
       ersetze(r.data.kunde);
-      S.d.letzte.unshift(r.data.aktivitaet); S.d.letzte = S.d.letzte.slice(0, 30);
-      S.d.statistik.gesamt++; S.d.statistik.tage30++; S.d.statistik.jeArt[r.data.aktivitaet.art] = (S.d.statistik.jeArt[r.data.aktivitaet.art] || 0) + 1;
+      neueAktivitaet(r.data.aktivitaet);
       toast('Notiz gespeichert.');
       e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
@@ -1279,9 +1289,8 @@
     // Schnellaktion der Startseite („…/#kunden/neu“): Fenster „Neuer Interessent“ gleich öffnen – nur mit Recht zum
     // Bearbeiten (Anzeige; beim Speichern prüft der Server). zeigeTab hat die Adresse schon auf „#kunden“ gekürzt.
     if (aktion === 'neu' && darf()) interessentDialog();
-    // Zurück von der Bestätigung bei Keycloak (E-Mail eines Einzelangebots): Kunden-Pop-up mit dem Angebot wieder öffnen
-    const weiter = window.STAFL_CRM_EINZEL && window.STAFL_CRM_EINZEL.fortsetzen();
-    if (weiter && S.byKey.has(weiter)) oeffne(weiter, 'angebote');
+    // Zurück von der Bestätigung bei Keycloak („Angebot senden“): Kunden-Pop-up und Fenster mit denselben Angaben wieder öffnen
+    if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.fortsetzen(CK).catch(() => toast('Das Fenster „Angebot senden“ ließ sich nicht wieder öffnen.', true));
   }
   themaKnopf();
   laden().catch(() => fehler('Keine Verbindung zum Server.'));

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 193 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 202 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -10,6 +10,7 @@ _Aktionen: CRM · Vertrieb (Oberfläche crm.intern, Daten und Regeln in app/api/
 
 - `crm_key_param(v)` – Schlüssel aus der Anfrage (Kunden-ID der Verwaltung oder Interessent „i…“)
 - `crm_eintrag(key)` – Ein Eintrag der Liste (nach dem Speichern an die Oberfläche zurück)
+- `crm_versand_vermerken(key, me, verlauf, note, was, erg)` – „Angebot senden“: den Versand als E-Mail-Aktivität im Verlauf vermerken – nur auf Wunsch ($verlauf) und mit „CRM bearbeiten“; genannt werden die zugestellten …
 
 ## `app/api/module/crm/cockpit.php`
 
@@ -79,6 +80,8 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_kunde_status(id, c, blaetter)` – Status eines Kunden der Verwaltung (Cockpit: „aktive Kunden“ = Status Aktiv)
 - `crm_startseite(me)` – Startseite des Dashboards („Heute für Sie“, lib/startseite.php): Wiedervorlagen der eigenen Kunden und Interessenten (wie „Mein Cockpit“: Vertreter oder …
 - `crm_karte_punkte()` – Karte: Koordinaten der Anschriften aus dem Adressverzeichnis des Servers (lib/adressen.php) – je Kunde bzw. Interessent [Breite, Länge, 'h' \| 's'] …
+- `crm_empfaenger(c, an)` – Empfänger für „Angebot senden“ (Inhaber 02.12.2026): nur Adressen dieses Kunden – die allgemeine Adresse der Stammdaten (Anrede wie bisher mit dem …
+- `crm_aktivitaet_schreiben(key, art, notiz, me, naechster, faellig)` – Aktivität in den Verlauf (Schnappschuss von Firma und Kundennummer, GR-106): setzt „Letzter Kontakt“, bei einer Bestellung auch „Letzter Auftrag“, und bei …
 - `crm_aktivitaet_aus(a)` – Aktivität für die Oberfläche (ohne interne Kennungen der Person)
 - `crm_protokoll_aenderungen(key, nr, alt, neu)` – Protokolleintrag (GR-106 unberührt): ohne Kontaktdaten und Notizen – nur Kundennummer, Feld und bei Auswahlfeldern der Wert
 - `crm_csv(liste, vertreter)` – CSV (Semikolon, UTF-8 mit BOM – öffnet in Excel direkt richtig)
@@ -245,7 +248,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `auswahl(label, name, k, liste, leer)`
 - `kontaktKarten(k)` – Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten als eigene Karte (übernehmbar).
 - `kopfMenue(cls, ico, titel, l)` – Knöpfe „Anrufen“ und „E-Mail“ im Kopf des Kunden-Pop-ups: ein Ziel direkt als Link, mehrere als Menü mit Namen. l: [{ href, wer, art, text, knopf }] – knopf …
-- `mailKnopf(k)` – „E-Mail“ öffnet das E-Mail-Programm (mailto:) – allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse (Inhaber 02.12.2026); gleiche …
+- `mailAdressen(k)` – Adressen des Kunden: allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse (Inhaber 02.12.2026); gleiche Adresse einmal, die erste …
 - `stammdaten(k)`
 - `kuReiter(k)`
 - `kuTabZeigen(tab)`
@@ -274,6 +277,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `ladeVerlauf(key)`
 - `verlaufZeigen(alle)` – Verlauf der Übersicht: die neuesten VERLAUF_ANFANG Einträge, „Ältere anzeigen“ zeigt alle
 - `blattStatus(text, art)`
+- `neueAktivitaet(a)` – Neue Aktivität in den Daten der Seite (Cockpit „letzte Aktivitäten“, Statistik)
 
 **Interessent**
 
@@ -300,7 +304,7 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 **Laden**
 
 - `liste()`
-- `oeffnen(id, weiter)`
+- `oeffnen(id)`
 - `artikelLaden()`
 
 **Zeichnen**
@@ -309,7 +313,6 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 - `listeHtml()`
 - `positionZeile(p, i)`
 - `editor()`
-- `mailForm()`
 - `meldung(t, art)`
 - `geaendert()`
 
@@ -324,7 +327,24 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 - `nachLaden()`
 - `status(s)`
 - `loeschen()`
-- `senden(f)`
+
+## `app/module/crm/senden.js`
+
+_STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026) Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per E-Mail senden“ …_
+
+- `zumSenden(k)` – Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink (Recht „Wochenangebot senden“ mit Zugang „Versand“) und die gültigen …
+
+**Karte „Angebote“ der Übersicht**
+
+- `inhalt(k)`
+- `karteNeu()`
+- `laden(key, neu)` – Einzelangebote laden – beim Öffnen eines anderen Kunden oder nach einem Versand ($neu)
+
+**Fenster „Angebot per E-Mail senden“**
+
+- `meldung(t, art)`
+- `oeffnen(k, wahl, vorher)`
+- `senden()`
 
 ## `tests/e2e/test_crm.py`
 

@@ -261,8 +261,9 @@ function mail_tpl_bestellung(array $o, bool $copy): array
     return [$subject, $t, mail_layout($subject, $h, $copy ? mail_settings()['signature'] : '', $copy ? "Diese E-Mail bestätigt den Eingang Ihres Bestellwunsches bei {$CFG['company']}." : 'Automatisch erzeugt vom Angebotsportal. Antworten gehen direkt an den Kunden.')];
 }
 
-/* Wochenangebot / Angebotslink: [Betreff, Text, HTML] */
-function mail_tpl_angebot(array $c, string $note, ?array $wk, array $preis = MAIL_PREIS_AUS): array
+/* Wochenangebot / Angebotslink: [Betreff, Text, HTML]. $abmelden = false (02.12.2026): ohne Abmeldelink und -knopf – für den
+   Angebotslink an einen Ansprechpartner („Angebot senden“ im CRM), der Abmeldecode gälte für den ganzen Kunden */
+function mail_tpl_angebot(array $c, string $note, ?array $wk, array $preis = MAIL_PREIS_AUS, bool $abmelden = true): array
 {
     global $CFG;
     $kw = $wk ? "KW {$wk['week']}/{$wk['year']}" : '';
@@ -278,13 +279,14 @@ function mail_tpl_angebot(array $c, string $note, ?array $wk, array $preis = MAI
     $t = mail_greeting($c) . "\n\n" . $intro . "\n\n" . ($note !== '' ? $note . "\n\n" : '');
     foreach ($zeilen as $z) $t .= ($z['block'][0] ?? '') . "{$z['name']}:\n{$z['url']}\n" . ($z['kurz'] ? "Nur Änderungen: {$z['kurz']}\n" : '') . "\n";
     if ($user !== '') $t .= "Anmeldung mit Ihrer Benutzerkennung: $user\nPasswort vergessen? Antworten Sie einfach auf diese E-Mail.\n\n";
-    $ab = abmelde_url($c);
-    $t .= $sig . "\n\n-- \n" . mail_footer('angebot') . "\nVom Wochenangebot abmelden: $ab\n";
+    $ab = $abmelden ? abmelde_url($c) : '';
+    $t .= $sig . "\n\n-- \n" . ($abmelden ? mail_footer('angebot') . "\nVom Wochenangebot abmelden: $ab\n" : mail_footer('zugang') . "\n");
     $h = '<p style="margin:0 0 14px;">' . mail_h(mail_greeting($c)) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
         . ($note !== '' ? '<p style="margin:0 0 14px;padding:12px 14px;background:#f7efe9;border-radius:8px;">' . nl2br(mail_h($note)) . '</p>' : '');
     foreach ($zeilen as $z) $h .= ($z['block'][1] ?? '') . mail_button($z['url'], $z['name'] . ' ansehen')
         . ($z['kurz'] ? '<p style="margin:-4px 0 12px;font-size:12.5px;"><a href="' . mail_h($z['kurz']) . '" style="color:#5f574f;">Nur Änderungen ansehen</a></p>' : '');
     if ($user !== '') $h .= '<p style="margin:14px 0 0;font-size:13px;color:#4a443e;">Anmeldung mit Ihrer Benutzerkennung <strong>' . mail_h($user) . '</strong>. Passwort vergessen? Antworten Sie einfach auf diese E-Mail.</p>';
+    if (!$abmelden) return [$subject, $t, mail_layout($subject, $h, $sig, mail_footer('zugang'))];
     $abBtn = '<p style="max-width:560px;margin:10px auto 0;text-align:center;"><a href="' . mail_h($ab) . '" style="display:inline-block;padding:7px 14px;border:1px solid #cfc6bb;border-radius:8px;color:#5f574f;font-size:12px;text-decoration:none;">Vom Wochenangebot abmelden</a></p>';
     return [$subject, $t, mail_layout($subject, $h, $sig, mail_footer('angebot'), $abBtn)];
 }
@@ -472,6 +474,42 @@ function wochenmail_grund(array $c): string
     if (!customer_offers($c)) return 'kein Angebot freigeschaltet';
     if (array_key_exists('mailAngebot', $c) && empty($c['mailAngebot'])) return !empty($c['abgemeldet']) ? 'hat sich vom Wochenangebot abgemeldet' : 'Wochenangebot per E-Mail nicht gewünscht';
     return '';
+}
+/* Angebotslink wie kunde_mail „angebot“ an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM
+   (Inhaber 02.12.2026). $an: [['email', 'name'], …], vom Aufrufer gegen die Adressen dieses Kunden geprüft (crm_empfaenger);
+   Rechte und Bestätigung prüft der Aufrufer. Je Adresse eine E-Mail mit eigener Anrede; 422, wenn der Kunde den Angebotslink
+   nicht bekommen kann (wochenmail_grund – auch nach Abmeldung vom Wochenangebot). Ergebnis je Adresse: email, name, ok, error. */
+function angebotslink_senden(array $cfg, array $c, array $an, string $note): array
+{
+    if (!$an) fail('Bitte mindestens einen Empfänger wählen.', 422);
+    // Grund mit der gewählten Adresse prüfen: eine fehlende Adresse in den Stammdaten ist hier kein Hindernis
+    $g = wochenmail_grund(['email' => (string)$an[0]['email']] + $c);
+    if ($g !== '') fail("Für „{$c['firma']}“ ist das nicht möglich: $g.", 422);
+    $note = mb_substr(trim($note), 0, 1000);
+    $wk = mail_week();
+    $stamm = mb_strtolower(trim((string)($c['email'] ?? '')));
+    $out = mail_an_adressen($cfg, $c, $an, 'angebot', function (array $cx) use ($note, $wk, $stamm): array {
+        if (mb_strtolower($cx['email']) === $stamm) return mail_job_for($cx, 'angebot', $note, $wk);   // wie bisher, mit Abmelden
+        [$sub, $txt, $html] = mail_tpl_angebot($cx, $note, $wk, MAIL_PREIS_AUS, false);   // Ansprechpartner: ohne Abmelden des ganzen Kunden
+        return ['to' => $cx['email'], 'name' => $cx['ansprechpartner'] ?: $cx['firma'], 'subject' => $sub, 'text' => $txt, 'html' => $html];
+    });
+    foreach ($out as $x) audit('mail', MAIL_TYP['angebot'] . " an „{$c['firma']}“ ({$x['email']}) " . ($x['ok'] ? 'gesendet' : 'nicht zugestellt: ' . $x['error']));
+    if (!array_filter($out, fn($x) => $x['ok'])) fail('Die E-Mail konnte nicht zugestellt werden: ' . ($out[0]['error'] ?: 'unbekannter Fehler'), 502);
+    return $out;
+}
+/* Eine E-Mail je Adresse desselben Kunden senden und im Versandprotokoll vermerken (Angebotslink, Einzelangebot). $job baut den
+   Auftrag für $cx = der Kunde mit E-Mail und Ansprechpartner der Adresse (Anrede je Empfänger). Ergebnis je Adresse in derselben
+   Reihenfolge: email, name, ok, error. Zugestellte zuletzt vermerkt, damit „letzte E-Mail“ beim Kunden einen Erfolg zeigt. */
+function mail_an_adressen(array $cfg, array $c, array $an, string $typ, callable $job): array
+{
+    $an = array_values($an);
+    @set_time_limit(120);
+    $res = mail_send_many($cfg, array_map(fn($r) => $job(['email' => $r['email'], 'ansprechpartner' => $r['name']] + $c), $an));
+    $out = array_map(fn($i) => ['email' => $an[$i]['email'], 'name' => $an[$i]['name'], 'ok' => $res[$i]['ok'], 'error' => $res[$i]['error'] ?? ''], array_keys($an));
+    $folge = $out;
+    usort($folge, fn($x, $y) => $x['ok'] <=> $y['ok']);   // stabil: erst nicht zugestellte, dann zugestellte
+    mail_record(array_map(fn($x) => ['kid' => $c['id'], 'firma' => $c['firma'], 'to' => $x['email'], 'typ' => $typ, 'ok' => $x['ok'], 'error' => $x['error']], $folge));
+    return $out;
 }
 /* Empfänger als Zeile der Liste: nur, was die Auswahl braucht (keine Anschrift, keine Zugangsdaten) */
 function versand_kunde_zeile(array $c, string $grund, ?array $wk = null): array

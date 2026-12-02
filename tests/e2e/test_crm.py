@@ -129,7 +129,8 @@ check('ohne Anmeldung: 401', N.call('crm_start')[0] == 401 and N.call('crm_kunde
 check('Tester ohne CRM-Recht: 403', O.call('crm_start')[0] == 403 and O.call('crm_verlauf&key=kaaa111111111')[0] == 403)
 st, d = V.call('crm_start')
 check('crm.sehen: Start ok, ohne Bearbeiten/Export; Umsätze in € und Mengen in kg Standard an, kein Master-Cockpit', st == 200
-      and d['rechte'] == {'bearbeiten': False, 'exportieren': False, 'stammdaten': False, 'euro': True, 'kg': True, 'master': False, 'einzel': False, 'einzelBearbeiten': False}
+      and d['rechte'] == {'bearbeiten': False, 'exportieren': False, 'stammdaten': False, 'euro': True, 'kg': True, 'master': False, 'einzel': False, 'einzelBearbeiten': False,
+                         'angebotSenden': False}
       and d['ich'] == '', d.get('rechte'))
 for a, b in (('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': 'Catering'}}), ('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': 'x'}),
              ('crm_interessent_save', {'firma': 'Neu GmbH'}), ('crm_export', {})):
@@ -151,7 +152,8 @@ check('ohne CSRF-Token: 403', Bb.call('crm_kunde_save', {'key': 'kaaa111111111',
 Bb.csrf = csrf
 st, d = A.call('crm_start')
 check('Administrator: alle Rechte inkl. Stammdaten-Verweis und Master-Cockpit', st == 200
-      and d['rechte'] == {'bearbeiten': True, 'exportieren': True, 'stammdaten': True, 'euro': True, 'kg': True, 'master': True, 'einzel': True, 'einzelBearbeiten': True}, d.get('rechte'))
+      and d['rechte'] == {'bearbeiten': True, 'exportieren': True, 'stammdaten': True, 'euro': True, 'kg': True, 'master': True, 'einzel': True, 'einzelBearbeiten': True,
+                         'angebotSenden': True}, d.get('rechte'))
 
 # ── Kunden aus den Stammdaten (nur lesend) ──
 st, d = Bb.call('crm_start')
@@ -1239,6 +1241,7 @@ with sync_playwright() as p:
           and pg.locator('#ku-gekauft .crm-ku-kaeufe li').first.inner_text().startswith(wt_) and '€' not in gk and ' kg' not in gk and pg.is_visible('#ku-gekauft [data-ku-tab="kennzahlen"]'), gk)
     check('UI Übersicht: keine Statistik (Kacheln, Balken) – die steht im Reiter „Kennzahlen“', pg.locator('[data-ku-panel="uebersicht"] .crm-ku-kpis, [data-ku-panel="uebersicht"] .crm-ku-saeule').count() == 0
           and 'Verlauf' not in [t.strip() for t in pg.eval_on_selector_all('#kunde-reiter [data-ku-tab]', 'b => b.map((x) => x.textContent)')])
+    check('UI Übersicht ohne Rechte zum Senden (nur „CRM ansehen“): keine Karte „Angebote“', pg.locator('#ku-angebote').count() == 0)
     pg.screenshot(path=os.path.join(SH, 'crm_kunde_uebersicht_1280.png'), full_page=False)
     pg.click('#ku-gekauft [data-ku-tab="kennzahlen"]'); pg.wait_for_selector('#dlg-kunde[open] [data-ku-panel="kennzahlen"]:not([hidden]) .crm-ku-kpis')
     ue = pg.inner_text('[data-ku-panel="kennzahlen"]')
@@ -1403,6 +1406,9 @@ with sync_playwright() as p:
         pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open]')
         pg.click('#kunde-reiter [data-ku-tab="angebote"]'); pg.wait_for_selector('.crm-ez-liste [data-ez-oeffnen]')
         check(f'{breite}px: Reiter „Angebote“ mit dem Einzelangebot des Kunden', ez['nr'] in pg.inner_text('[data-ku-panel="angebote"]') and 'Im Portal' in pg.inner_text('.crm-ez-liste'))
+        if breite == 1280:
+            pg.wait_for_selector('#ku-angebote [data-senden^="e:"]', state='attached')
+            check('Karte „Angebote“ ohne Recht „Wochenangebot senden“: nur die Einzelangebote', pg.locator('#ku-angebote [data-senden="link"]').count() == 0)
         pg.click('[data-ez="neu"]'); pg.wait_for_selector('#ez-suche')
         pg.fill('#ez-suche', '700002'); pg.wait_for_selector('#ez-treffer [data-ez-treffer]')
         check(f'{breite}px: Artikelsuche mit Treffer', '700002' in pg.inner_text('#ez-treffer'))
@@ -1427,13 +1433,69 @@ with sync_playwright() as p:
         if breite == 390:
             check('390 px: Editor ohne seitliches Scrollen im Pop-up', pg.evaluate("document.querySelector('#dlg-kunde').scrollWidth <= document.querySelector('#dlg-kunde').clientWidth + 1"))
         pg.screenshot(path=os.path.join(SH, f'crm_einzelangebot_{breite}.png'), full_page=False)
-        pg.click('[data-ez="mail"]'); pg.wait_for_selector('#ez-mail')
+        pg.click('[data-ez="mail"]'); pg.wait_for_selector('#dlg-senden[open]')
+        check(f'{breite}px: „Per E-Mail senden“ öffnet das Fenster „Angebot senden“ mit diesem Angebot; ohne „CRM bearbeiten“ keine Notiz im Verlauf',
+              nr in pg.inner_text('#senden-angebote label:has(input:checked)') and pg.is_hidden('#senden-verlauf-zeile') and pg.is_visible('#senden-format'),
+              pg.inner_text('#senden-angebote'))
         expire_session(next(c['value'] for c in ctx.cookies() if c['name'].endswith('WA_ADMIN')))
-        pg.click('#ez-senden'); pg.wait_for_selector('#ez-mail [name="pw"]')
-        check(f'{breite}px: E-Mail – Bestätigung mit Passwort im Formular', 'Passwort' in pg.inner_text('#ez-mail'))
+        pg.click('#senden-knopf'); pg.wait_for_selector('#senden-pw-zeile:not([hidden])')
+        check(f'{breite}px: E-Mail – Bestätigung mit Passwort im Fenster', 'Passwort' in pg.inner_text('#senden-meldung'))
+        pg.click('#dlg-senden button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
         pg.click('[data-ez="liste"]'); pg.wait_for_selector('.crm-ez-liste')
         check(f'{breite}px: zurück zur Liste – neues Angebot steht oben', nr in pg.inner_text('.crm-ez-liste li:first-child'))
         pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+        ctx.close()
+    br.close()
+
+# ── „Angebot senden“ in der Übersicht (Inhaber 02.12.2026): Karte „Angebote“, Fenster mit Angebot, Form und gewählten Adressen.
+#    Diese Gruppe hat kein Postfach: der Versand endet mit der Meldung des Servers (erfolgreicher Versand: test_einzelangebote.py) ──
+st, r = A.call('user_save', {'id': '', 'name': 'Anton Senden', 'username': 'as', 'role': 'viewer', 'active': True, 'password': 'Senden-Zugang-88', 'mustChange': False,
+                             'grant': ['crm.sehen', 'crm.bearbeiten', 'einzelangebote.bearbeiten', 'kunden.sehen', 'wochenangebot.senden', 'versand.zugang']})
+assert st == 200, r
+with sync_playwright() as p:
+    br = p.chromium.launch()
+    for breite in (1280, 390):
+        ctx = br.new_context(viewport={'width': breite, 'height': 900}, extra_http_headers={'X-Forwarded-For': '198.51.100.44'}, locale='de-DE', timezone_id='Europe/Berlin')
+        pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
+        # erwartet: 403 „Bestätigung nötig“ und 409 „Versand nicht eingerichtet“ (meldet der Browser als Ladefehler)
+        pg.on('console', lambda m: fehler.append(m.text) if m.type == 'error' and '403 (Forbidden)' not in m.text and '409 (Conflict)' not in m.text else None)
+        pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
+        pg.fill('#au-user', 'as'); pg.fill('#pw1', 'Senden-Zugang-88'); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
+        pg.goto(B + '/module/crm/#kunden'); pg.wait_for_selector('#k-tabelle')
+        pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector(f'#ku-angebote [data-senden="e:{ez["id"]}"]')
+        karte_ = pg.inner_text('#ku-angebote')
+        if breite == 1280:
+            check('Karte „Angebote“: Angebotslink des Kunden und gültige Einzelangebote, je mit „Senden“', pg.locator('#ku-angebote [data-senden="link"]').count() == 1
+                  and 'Wochenangebot' in karte_ and ez['nr'] in karte_ and 1 <= pg.locator('#ku-angebote [data-senden^="e:"]').count() <= 3, karte_)
+            pg.locator('#ku-angebote').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_angebote_karte_1280.png'))
+            pg.click(f'#ku-angebote [data-senden="e:{ez["id"]}"]'); pg.wait_for_selector('#dlg-senden[open]')
+            an_ = pg.eval_on_selector_all('#senden-an input', 'x => x.map((i) => [i.value, i.checked, i.disabled])')
+            check('Fenster „Angebot senden“: gewähltes Einzelangebot, Form sichtbar, Adressen des Kunden (Hauptansprechpartner vorgewählt), ohne E-Mail ausgegraut',
+                  pg.is_checked(f'#senden-angebote input[value="e:{ez["id"]}"]') and pg.is_visible('#senden-format') and pg.is_visible('#senden-verlauf-zeile')
+                  and an_[:2] == [['einkauf@musterfleischerei.example', False, False], ['fritz@musterfleischerei.example', True, False]] and len(an_) == 3 and an_[2][1:] == [False, True], an_)
+            pg.check('#senden-an input[value="einkauf@musterfleischerei.example"]'); pg.fill('#senden-note', 'Wie am Telefon besprochen.')
+            pg.screenshot(path=os.path.join(SH, 'crm_angebot_senden_1280.png'))
+            expire_session(next(c['value'] for c in ctx.cookies() if c['name'].endswith('WA_ADMIN')))
+            pg.click('#senden-knopf'); pg.wait_for_selector('#senden-pw-zeile:not([hidden])')
+            check('Senden verlangt die Bestätigung: Passwortfeld im Fenster', 'Passwort' in pg.inner_text('#senden-meldung'))
+            pg.fill('#senden-pw', 'Senden-Zugang-88'); pg.click('#senden-knopf')
+            pg.wait_for_function("document.querySelector('#senden-meldung').classList.contains('fehler')")
+            check('… nach dem Passwort die Meldung des Servers im Fenster (hier ohne Postfach), Eingaben bleiben', pg.evaluate("document.querySelector('#dlg-senden').open")
+                  and 'nicht eingerichtet' in pg.text_content('#senden-meldung') and pg.input_value('#senden-note') == 'Wie am Telefon besprochen.'
+                  and pg.is_checked('#senden-an input[value="einkauf@musterfleischerei.example"]'), pg.text_content('#senden-meldung'))
+            pg.check('#senden-angebote input[value="link"]')
+            check('Angebotslink gewählt: ohne Wahl der Form', pg.is_hidden('#senden-format'))
+            pg.uncheck('#senden-an input[value="fritz@musterfleischerei.example"]'); pg.uncheck('#senden-an input[value="einkauf@musterfleischerei.example"]'); pg.click('#senden-knopf')
+            check('ohne Empfänger: Hinweis im Fenster', 'mindestens einen Empfänger' in pg.inner_text('#senden-meldung'))
+            pg.keyboard.press('Escape'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
+            check('Escape schließt nur das Fenster „Angebot senden“', pg.evaluate("document.querySelector('#dlg-kunde').open"))
+        else:
+            pg.click('#ku-angebote [data-senden="link"]'); pg.wait_for_selector('#dlg-senden[open]')
+            check('390 px: Fenster „Angebot senden“ ohne seitliches Scrollen', pg.evaluate("document.querySelector('#dlg-senden').scrollWidth <= document.querySelector('#dlg-senden').clientWidth + 1"))
+            pg.screenshot(path=os.path.join(SH, 'crm_angebot_senden_390.png'))
+            pg.click('#dlg-senden button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
+            check('390 px: Abbrechen schließt nur das Fenster', pg.evaluate("document.querySelector('#dlg-kunde').open"))
+            pg.locator('#ku-angebote').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_angebote_karte_390.png'))
         ctx.close()
     br.close()
 
