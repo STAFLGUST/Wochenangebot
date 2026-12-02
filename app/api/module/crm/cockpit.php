@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-/* CRM · Mein Cockpit, Master-Cockpit und die Übersicht im Kunden-Pop-up (Auftrag des Inhabers 01.11.2026).
+/* CRM · Mein Cockpit, Master-Cockpit und die Zahlen im Kunden-Pop-up – Reiter „Kennzahlen“ und Karte
+   „Zuletzt gekauft“ der Übersicht (Auftrag des Inhabers 01.11.2026, Aufteilung 02.12.2026).
    „Mein Cockpit“: die Kunden des Vertreters, der dem Mitarbeiter in der Verwaltung zugeordnet ist (Feld „vertreter“ am Nutzer)
    – Kunden, bei denen er Vertreter oder Vertreter 2 ist. Master-Cockpit (Recht crm.master; Administratoren haben alle Rechte):
    alle Vertreter im Vergleich und der Umschalter auf die Ansicht jedes Vertreters bzw. der Kunden ohne Vertreter.
@@ -208,8 +209,9 @@ function crm_cockpit_vergleich(array $stamm, array $kb, array $r, array $blaette
     return $out;
 }
 
-/* Übersicht im Kunden-Pop-up: Umsatz und Menge (365 Tage mit Vorjahr), Monate mit Vorjahr, letzter Kauf, Rhythmus, Preisniveau
-   (nur mit € und kg), Top-Artikel, Signale und „Auffällig bei Artikeln“. Interessenten und Kunden ohne Nummer: keine Umsätze.
+/* Kunden-Pop-up („Zuletzt gekauft“ in der Übersicht, Reiter „Kennzahlen“): Umsatz und Menge (365 Tage mit Vorjahr), Monate mit
+   Vorjahr, letzter Kauf, Rhythmus, Preisniveau (nur mit € und kg), Top-Artikel (ohne € und kg nach Datum, sonst verriete die
+   Reihenfolge die Größe), letzte Liefertage mit Artikeln, Signale und „Auffällig bei Artikeln“. Interessenten und Kunden ohne Nummer: keine Umsätze.
    Ohne crm.master Zahlen nur für Kunden der eigenen Ansicht (wie im Cockpit, crm_cockpit_ansicht) – sonst ließe sich das gesperrte
    Master-Cockpit aus den Pop-ups zusammenzählen; Kunden anderer Vertreter wie ohne € und kg („fremd“, Entscheidung 22.11.2026). */
 function crm_kunde_umsatz(array $me, string $key): array
@@ -237,8 +239,11 @@ function crm_kunde_umsatz(array $me, string $key): array
             'j365' => crm_um($x['j365'], $r), 'v365' => crm_um($x['v365'], $r),
             'preisAlle' => $preis && $x['alle'] ? (int)round($x['alle'][0] * 1000 / $x['alle'][1]) : null], $k['artikel']),
         'artikelGesamt' => $k['artikelGesamt'],
+        'letzteKaeufe' => array_map(fn($d) => ['datum' => $d['datum'], 'artikel' => array_map(fn($a) => ['nr' => $a['nr'], 'name' => $a['name'], 'neu' => $a['neu']], $d['artikel'])],
+            $k['letzteKaeufe']),   // nur diese Felder – kommt im Controlling etwas hinzu, geht es nicht ungeprüft durch
         'signale' => crm_zahlen_filtern($k['signale'], $r),
         'auffaellig' => crm_zahlen_filtern($k['auffaellig'], $r),
     ];
+    if (!$r['euro'] && !$r['kg']) usort($o['kunde']['artikel'], fn($x, $y) => strcmp((string)$y['zuletzt'], (string)$x['zuletzt']) ?: strcmp($x['name'], $y['name']));
     return $o;
 }

@@ -320,23 +320,34 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-haupt-wahl span b, .crm-haupt-wahl span small { display: block; }
 .crm-haupt-wahl span small { margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--crm-muted); }
 /* Menü „Anrufen“ im Kopf des Kunden-Pop-ups (details[data-menue]: Escape und Klick daneben schließen, theme.js hält es im Bild) */
-.crm-anrufen { position: relative; }
-.crm-anrufen > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; height: 38px; }
-.crm-anrufen > summary::-webkit-details-marker { display: none; }
-.crm-anrufen .menue { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; min-width: 280px; padding: 6px; display: flex; flex-direction: column;
+.crm-kopfmenue { position: relative; }
+.crm-kopfmenue > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; height: 38px; }
+.crm-kopfmenue > summary::-webkit-details-marker { display: none; }
+.crm-kopfmenue .menue { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; min-width: 280px; padding: 6px; display: flex; flex-direction: column;
   border: 1px solid var(--crm-linie); border-radius: 14px; background: var(--crm-deckend); box-shadow: var(--crm-schatten); }
-.crm-anrufen .menue a { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; padding: 6px 10px; border-radius: 10px; color: inherit; text-decoration: none; font-size: 14px; }
-.crm-anrufen .menue a:hover, .crm-anrufen .menue a:focus-visible { background: var(--crm-aus); }
-.crm-anrufen .menue small { display: block; font-size: 12px; color: var(--crm-muted); }
-.crm-anrufen .menue .nr { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crm-kopfmenue .menue a { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; padding: 6px 10px; border-radius: 10px; color: inherit; text-decoration: none; font-size: 14px; }
+.crm-kopfmenue .menue a:hover, .crm-kopfmenue .menue a:focus-visible { background: var(--crm-aus); }
+.crm-kopfmenue .menue small { display: block; font-size: 12px; color: var(--crm-muted); }
+.crm-kopfmenue .menue .nr { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crm-mail .menue a { flex-direction: column; align-items: flex-start; gap: 2px; }   /* Name über der Adresse – lange Adressen brechen um */
+.crm-mail .menue .nr { white-space: normal; overflow-wrap: anywhere; color: var(--crm-muted); font-size: 13px; }
 .crm-status { font-size: 13px; color: var(--crm-muted); min-height: 18px; }
 .crm-status.ok { color: var(--crm-ok); }
 .crm-status.fehler { color: var(--crm-fehler); }
 .crm-verlauf { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.crm-verlauf li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--crm-linie); font-size: 14px; }
+.crm-verlauf li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--crm-linie); font-size: 14px; }
 .crm-verlauf li:first-child { border-top: 0; }
-.crm-verlauf time { color: var(--crm-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.crm-verlauf small { display: block; color: var(--crm-muted); font-size: 12.5px; margin-top: 2px; }
+.crm-verlauf li.crm-leer { display: block; }
+.crm-verlauf .ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--crm-aus); color: var(--crm-muted); }
+.crm-verlauf .ico .i { width: 15px; height: 15px; }
+.crm-verlauf .text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.crm-verlauf .kopf { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.crm-verlauf .kopf .wer { color: var(--crm-muted); font-size: 13px; }
+.crm-verlauf .kopf .wer::before { content: "· "; }
+.crm-verlauf time { margin-left: auto; color: var(--crm-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crm-verlauf p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }   /* Absätze der Notiz bleiben */
+.crm-ku-wv { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 9px; background: var(--crm-info-bg); color: var(--crm-info); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.crm-ku-wv .i { width: 13px; height: 13px; flex: none; }
 .crm-knoepfe { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
 .crm-platz { flex: 1; }
 
@@ -394,7 +405,6 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
   .crm-dinhalt { padding: 14px 16px 20px; }
   .crm-dialog > form { padding: 18px; }
   .crm-dialog > form > .crm-knoepfe:last-child{ margin:0 -18px -18px; padding:8px 18px calc(18px + env(safe-area-inset-bottom)) }
-  .crm-verlauf li { grid-template-columns: 1fr; gap: 2px; }
   .crm-balken { grid-template-columns: 96px minmax(0, 1fr) 40px; }
   .crm-tabelle .m-aus { display: none; }
   .crm-karte-flaeche { height: 62dvh; }
@@ -486,7 +496,6 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ku-reiter { grid-column: 1 / -1; justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .crm-ku-reiter button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; }
 .crm-ku-reiter button[aria-selected="true"] { background: var(--crm-reiter-aktiv); color: var(--crm-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
-.crm-ku-reiter .crm-zahl { background: var(--crm-muted); }
 .crm-ku-panel { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .crm-ku-panel[hidden] { display: none; }
 .crm-ku-panel .crm-ck-hinweis { margin: 0; background: var(--crm-aus); }
@@ -511,7 +520,6 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ku-saeule .spur i { display: block; width: 42%; min-height: 1px; border-radius: 3px 3px 0 0; }
 .crm-ku-saeule i.jetzt.lauf { opacity: .5; }
 .crm-ku-raster { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.crm-ku-raster.drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .crm-ku-teil { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .crm-ku-teil h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--crm-muted); }
 .crm-ku-teilkopf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -525,19 +533,56 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ku-auff div small { color: var(--crm-muted); font-size: 12.5px; }
 #ku-schritt { gap: 6px; }
 .crm-ku-schritt { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }   /* lange Wörter brechen um statt über den Fensterrand */
-.crm-ku-teil > div:not(.crm-knoepfe):not(.crm-ku-verschieben):not(.crm-ku-auff):not(.crm-ku-teilkopf):not(.crm-tabelle-rahmen) { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--crm-linie); font-size: 14px; }
-.crm-ku-teil > div a { color: inherit; white-space: nowrap; }
-.crm-ku-ap > div > span { text-align: right; }
-.crm-ku-ap > div small { color: var(--crm-muted); font-size: 12px; }
 .crm-ku-verschieben { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .crm-ku-verschieben[hidden] { display: none; }
 .crm-ku-verschieben input { width: auto; }
-.crm-ku-akt { align-self: flex-start; margin-top: 4px; }
-.crm-ku-teil .crm-knoepfe { margin-top: 2px; }
 .crm-ku-fuss { margin-top: -6px; }
+/* Übersicht (Inhaber 02.12.2026): links „Neue Notiz“ und Verlauf, rechts nächster Schritt, zuletzt gekauft, Ansprechpartner */
+.crm-ku-uebersicht { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 340px); gap: 20px; align-items: start; }
+.crm-ku-uebersicht > .haupt, .crm-ku-uebersicht > .seite { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.crm-ku-karte { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--crm-linie); border-radius: 16px; }
+.crm-ku-karte h3, .crm-ku-verlauf h3 { margin: 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--crm-muted); }
+.crm-ku-karte .crm-link { align-self: flex-start; font-size: 13px; }
+.crm-ku-verlauf { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.crm-ku-mehr { align-self: flex-start; height: 34px; font-size: 13px; }
+.crm-ku-bedarf { padding: 10px 14px; border-radius: 14px; background: var(--crm-aus); font-size: 14px; }
+.crm-ku-bedarf .kopf { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.crm-ku-bedarf p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.crm-notiz-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.crm-ku-karte .crm-notiz-kopf h3 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--crm-text); }
+.crm-notiz-arten { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--crm-aus); }
+.crm-notiz-arten button { height: 30px; padding: 0 10px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: 13px; font-weight: 550; color: var(--crm-muted); cursor: pointer; }
+.crm-notiz-arten button[aria-pressed="true"] { background: var(--crm-reiter-aktiv); color: var(--crm-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+.crm .crm-notiz textarea { min-height: 64px; }
+.crm-notiz:not(.offen) .crm-notiz-mehr { display: none; }   /* klappt auf, sobald jemand ins Feld geht (crm.js) */
+.crm-notiz-mehr { display: flex; flex-direction: column; gap: 8px; }
+.crm-notiz-wv { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: 10px; }
+.crm-notiz-wv label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--crm-muted); }
+.crm-notiz-schnell { display: flex; flex-wrap: wrap; gap: 6px; }
+.crm-notiz-schnell button { height: 28px; padding: 0 11px; border: 1px solid var(--crm-linie); border-radius: 999px; background: none; font: inherit; font-size: 12.5px; color: var(--crm-text); cursor: pointer; }
+.crm-notiz-schnell button:hover, .crm-notiz-arten button:hover { color: var(--crm-text); }
+.crm-notiz-fuss { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.crm-notiz-fuss .crm-meldung { margin: 0; }
+.crm-ku-takt { margin: 0; font-size: 14px; }
+.crm-ku-gekauft .crm-ku-hinweis { gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 13px; }
+.crm-ku-kaeufe { list-style: none; margin: 0; padding: 0; }
+.crm-ku-kaeufe li { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--crm-linie); font-size: 13.5px; }
+.crm-ku-kaeufe .datum { font-weight: 600; font-variant-numeric: tabular-nums; }
+.crm-ku-kaeufe .crm-pille { height: 18px; padding: 0 6px; font-size: 11px; }
+.crm-ku-ap .ap { display: flex; flex-direction: column; gap: 1px; padding: 8px 0; border-top: 1px solid var(--crm-linie); font-size: 14px; }
+.crm-ku-ap .ap:first-of-type { border-top: 0; padding-top: 0; }
+.crm-ku-ap .ap small { color: var(--crm-muted); font-size: 12.5px; }
+.crm-ku-ap .ap span { font-variant-numeric: tabular-nums; }
+.crm-ku-ap .ap a { color: inherit; }
+@media (max-width: 860px) {   /* eine Spalte: Notiz, nächster Schritt, Verlauf, zuletzt gekauft, Ansprechpartner */
+  .crm-ku-uebersicht { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+  .crm-ku-uebersicht > .haupt, .crm-ku-uebersicht > .seite { display: contents; }
+  .crm-notiz, #ku-schritt { order: -1; }   /* nach vorn, alles Weitere in der Reihenfolge des Dokuments */
+}
+@media (max-width: 480px) { .crm-notiz-wv { grid-template-columns: minmax(0, 1fr); } }
 
 @media (max-width: 1100px) {
-  .crm-ck-raster, .crm-ku-raster, .crm-ku-raster.drei { grid-template-columns: minmax(0, 1fr); }
+  .crm-ck-raster, .crm-ku-raster { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .crm-ck-wahl { width: 100%; margin-left: 0; }
@@ -601,11 +646,11 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
   /* Kunden-Pop-up */
   .crm-ku .crm-dkopf { grid-template-columns: minmax(0, 1fr) auto; }
   .crm-ku .crm-dkopf-zu { grid-column: 2; grid-row: 1; }
-  .crm-ku .crm-dkopf-aktionen { grid-column: 1 / -1; justify-content: stretch; }
+  .crm-ku .crm-dkopf-aktionen { grid-column: 1 / -1; justify-content: stretch; position: relative; }
   .crm-ku .crm-dkopf-aktionen .btn { flex: 1; justify-content: center; }
-  .crm-ku .crm-dkopf-aktionen .crm-anrufen { flex: 1; display: flex; }
-  .crm-ku .crm-dkopf-aktionen .crm-anrufen > summary { width: 100%; }
-  .crm-anrufen .menue { left: 0; right: auto; }
+  .crm-ku .crm-dkopf-aktionen .crm-kopfmenue { flex: 1; display: flex; position: static; }   /* Menü an der ganzen Knopfzeile, nie über den Rand */
+  .crm-ku .crm-dkopf-aktionen .crm-kopfmenue > summary { width: 100%; }
+  .crm-ku .crm-kopfmenue .menue { left: 0; right: 0; min-width: 0; }
   .crm-ku-saeule .spur { height: 64px; }
   .crm-ku-saeulen { gap: 3px; }
   .crm-ku-saeule span { font-size: 9.5px; }

@@ -30,6 +30,7 @@ const KUNDENBILD_ARTIKEL_WENIGER = 0.3;    // Artikel kauft weniger: mindestens 
 const KUNDENBILD_NEU_RUHE = 365;           // neu: die 365 Tage vor dem ersten Kauf ohne Kauf
 const KUNDENBILD_TOP_ARTIKEL = 8;          // Top-Artikel im Kunden-Pop-up
 const KUNDENBILD_AUFFAELLIG = 5;           // je Gruppe „Auffällig bei Artikeln“ im Kunden-Pop-up
+const KUNDENBILD_LETZTE_KAEUFE = 4;        // „Zuletzt gekauft“ im Kunden-Pop-up: so viele letzte Liefertage (so viele zeigt das CRM)
 
 /* Tagnummer → Datum (JJJJ-MM-TT) */
 function kundenbild_datum(int $t): string { return gmdate('Y-m-d', $t * 86400); }
@@ -217,8 +218,10 @@ function kundenbild_kunden(?array $nur = null): array
             'vorjahr' => kundenbild_vorjahr($L['stand']), 'kunden' => $out];
 }
 
-/* Kunden-Pop-up: ein Kunde mit Kennzahlen (365 Tage mit Vorjahr), Monaten mit Vorjahr, Rhythmus, Preisniveau, Top-Artikeln
-   und „Auffällig bei Artikeln“ (nicht mehr gekauft, kauft weniger, neu). null = keine Umsatzdaten zu dieser Nummer. */
+/* Kunden-Pop-up: ein Kunde mit Kennzahlen (365 Tage mit Vorjahr), Monaten mit Vorjahr, Rhythmus, Preisniveau, Top-Artikeln,
+   „Auffällig bei Artikeln“ (nicht mehr gekauft, kauft weniger, neu) und den letzten Liefertagen mit ihren Artikeln
+   (letzteKaeufe, erweitert 02.12.2026 für „Zuletzt gekauft“: Datum und je Artikel Nummer, Name und „neu“ – keine Beträge oder
+   Mengen). null = keine Umsatzdaten zu dieser Nummer. */
 function kundenbild_kunde(string $nr): ?array
 {
     $L = kundenbild_lesen([$nr], true);
@@ -277,5 +280,15 @@ function kundenbild_kunde(string $nr): ?array
     usort($neu, fn($x, $y) => $y['umsatz'] <=> $x['umsatz'] ?: $y['menge'] <=> $x['menge']);
     $o['auffaellig'] = ['weg' => array_slice($weg, 0, KUNDENBILD_AUFFAELLIG), 'weniger' => array_slice($weniger, 0, KUNDENBILD_AUFFAELLIG),
                         'neu' => array_slice($neu, 0, KUNDENBILD_AUFFAELLIG)];
+    // Zuletzt gekauft: die letzten Liefertage (365 Tage, $kauf) mit den Artikeln des Tages – nur Namen, alphabetisch (keine
+    // Beträge, Mengen oder Rangfolge); neu = an diesem Tag zum ersten Mal gekauft (Regel „neu“ oben, alle neuen Artikel)
+    $neuAm = array_column($neu, 'erster', 'nr');
+    $o['letzteKaeufe'] = [];
+    foreach (array_reverse(array_slice($kauf, -KUNDENBILD_LETZTE_KAEUFE)) as $t) {
+        $datum = kundenbild_datum($t); $l = [];
+        foreach ($k['art'] as $anr => $a) if (isset($a['tage'][$t])) $l[] = ['nr' => (string)$anr, 'name' => kundenbild_artikel_name((string)$anr)['name'], 'neu' => ($neuAm[(string)$anr] ?? null) === $datum];
+        usort($l, fn($x, $y) => strnatcasecmp($x['name'], $y['name']));
+        $o['letzteKaeufe'][] = ['datum' => $datum, 'artikel' => $l];
+    }
     return ['stand' => $L['stand'], 'von' => $L['von'], 'vorjahr' => kundenbild_vorjahr($L['stand']), 'kunde' => $o];
 }

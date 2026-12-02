@@ -4,9 +4,9 @@
    das CRM ergänzt je Kunde ein Kundenblatt (Ansprechpartner, Kategorie = Feld segment, Status Aktiv/Interessent/Inaktiv, Wann/Erledigt,
    Potenzial, nächster Schritt, Notiz), Interessenten und den Aktivitätenverlauf. Phase und Reiter „Pipeline“ entfallen
    (Inhaber 01.12.2026). Ansprechpartner (Inhaber 02.12.2026): Spalte „Kontakt“ in den Listen, Karten im Kundenblatt,
-   Fenster „Ansprechpartner“, Menü „Anrufen“; Nummern einheitlich angezeigt (telAnzeige), Mobil an der Vorwahl erkannt.
+   Fenster „Ansprechpartner“, Menüs „Anrufen“ und „E-Mail“; Nummern einheitlich angezeigt (telAnzeige), Mobil an der Vorwahl erkannt.
    Cockpit (Mein Cockpit, Master-Cockpit, Kachel „MHD-Ware“ mit Recht crm.mhd_ware – der eigene Reiter entfällt, Inhaber
-   01.12.2026) und der Reiter „Übersicht“ im Kunden-Pop-up mit Umsätzen und Signalen in cockpit.js; Reiter „Angebote“
+   01.12.2026), im Kunden-Pop-up der Reiter „Kennzahlen“ und die Karte „Zuletzt gekauft“ in cockpit.js; Reiter „Angebote“
    (Einzelangebot beim Kunden, Rechte einzelangebote.*) in einzelangebot.js.
    Alle Rechte prüft der Server bei jeder Aktion (GR-103) – ausgeblendete Knöpfe sind nur Anzeige. Adresse „#<reiter>“ wählt
    den Reiter, „#kunden/neu“ öffnet zusätzlich „Neuer Interessent“ (Schnellaktion der Startseite des Dashboards).
@@ -201,9 +201,9 @@
 
   /* ---------- Cockpit (cockpit.js): Mein Cockpit, Master-Cockpit ---------- */
   function kpi(titel, w, zusatz = '', cls = '') { return `<div class="crm-wert crm-glas ${cls}"><span>${esc(titel)}</span><b>${esc(w)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</div>`; }
-  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit und Übersicht im Kunden-Pop-up) */
-  const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, telLink, kontakte: kontaktListe, nummern, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
-    daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey, letzteAktivitaeten: (key) => kuAktivitaeten(key),
+  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up) und einzelangebot.js */
+  const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
+    daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey,
     kundenAlle: () => { Object.assign(S.kunden, { mein: false, vertreter: '', vertreter2: '', signal: false, n: SEITE }); zeigeTab('kunden'); } };
   function cockpit() {
     if (window.STAFL_CRM_COCKPIT) window.STAFL_CRM_COCKPIT.zeichne($('#tab-cockpit'), CK);
@@ -727,7 +727,7 @@
           ${art.length ? art.map(([a, n]) => `<div class="crm-balken"><span>${esc(a)}</span><div class="spur"><i style="width:${Math.max(3, n / artMax * 100)}%"></i></div><b>${n}</b></div>`).join('') : '<p class="crm-leer">Noch keine Aktivitäten protokolliert.</p>'}
         </section>
         <section class="crm-karte crm-glas"><h3>Wirtschaftliche Auswertung</h3>
-          <p class="crm-klein">Umsatz, Menge und letzter Kauf je Kunde stehen im Cockpit und in der Übersicht des Kunden (aus der Umsatzstatistik, je nach Recht). Hier zählt nur das im Kundenblatt eingetragene Potenzial – Umsätze werden nicht geschätzt.</p>
+          <p class="crm-klein">Umsatz, Menge und letzter Kauf je Kunde stehen im Cockpit und in den Kennzahlen des Kunden (aus der Umsatzstatistik, je nach Recht). Hier zählt nur das im Kundenblatt eingetragene Potenzial – Umsätze werden nicht geschätzt.</p>
         </section>
       </div>`;
   }
@@ -765,12 +765,23 @@
     }).join('');
   }
   /* Kopf des Kunden-Pop-ups: eine Nummer als Knopf, mehrere als Menü „Anrufen“ (Zentrale, dann die Ansprechpartner) */
-  function anrufenKnopf(k) {
-    const nr = anrufNummern(k);
-    if (!nr.length) return '';
-    if (nr.length === 1) return `<a class="btn" href="tel:${esc(telZiffern(nr[0].nr))}">${icon('phone')}<span>${esc(telAnzeige(nr[0].nr))}</span></a>`;
-    return `<details class="crm-anrufen" data-menue><summary class="btn">${icon('phone')}<span>Anrufen</span></summary><div class="menue">
-      ${nr.map((x) => `<a href="tel:${esc(telZiffern(x.nr))}"><span><b>${esc(x.wer)}</b>${x.art ? `<small>${esc(x.art)}</small>` : ''}</span><span class="nr">${esc(telAnzeige(x.nr))}</span></a>`).join('')}</div></details>`;
+  /* Knöpfe „Anrufen“ und „E-Mail“ im Kopf des Kunden-Pop-ups: ein Ziel direkt als Link, mehrere als Menü mit Namen.
+     l: [{ href, wer, art, text, knopf }] – knopf = Beschriftung, wenn es nur ein Ziel gibt */
+  function kopfMenue(cls, ico, titel, l) {
+    if (!l.length) return '';
+    if (l.length === 1) return `<a class="btn ${cls}" href="${esc(l[0].href)}" title="${esc(l[0].wer + ': ' + l[0].text)}">${icon(ico)}<span>${esc(l[0].knopf || titel)}</span></a>`;
+    return `<details class="crm-kopfmenue ${cls}" data-menue><summary class="btn">${icon(ico)}<span>${titel}</span></summary><div class="menue">
+      ${l.map((x) => `<a href="${esc(x.href)}"><span><b>${esc(x.wer)}</b>${x.art ? `<small>${esc(x.art)}</small>` : ''}</span><span class="nr">${esc(x.text)}</span></a>`).join('')}</div></details>`;
+  }
+  const anrufenKnopf = (k) => kopfMenue('crm-anrufen', 'phone', 'Anrufen', anrufNummern(k).map((x) => ({ href: 'tel:' + telZiffern(x.nr), wer: x.wer, art: x.art, text: telAnzeige(x.nr), knopf: telAnzeige(x.nr) })));
+  /* „E-Mail“ öffnet das E-Mail-Programm (mailto:) – allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse
+     (Inhaber 02.12.2026); gleiche Adresse einmal, die erste gewinnt */
+  function mailKnopf(k) {
+    const l = [...(k.email ? [{ mail: k.email, wer: 'Allgemein', art: '' }] : []),
+      ...kontaktListe(k).filter((p) => p.email).map((p) => ({ mail: p.email, wer: p.name || 'Ansprechpartner', art: [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · ') }))]
+      .map((x) => ({ ...x, mail: String(x.mail).trim() }));
+    const eins = l.filter((x, j) => l.findIndex((y) => y.mail.toLowerCase() === x.mail.toLowerCase()) === j);
+    return kopfMenue('crm-mail', 'mail', 'E-Mail', eins.map((x) => ({ href: 'mailto:' + x.mail, wer: x.wer, art: x.art, text: x.mail })));
   }
   function stammdaten(k) {
     const dd = (t, v, weit = false) => `<div${weit ? ' class="weit"' : ''}><dt>${esc(t)}</dt><dd>${v || '<span class="crm-gedaempft">—</span>'}</dd></div>`;
@@ -782,30 +793,32 @@
       ${dd('Anschrift', adr)}${dd('Zentrale', k.telefon ? telLink(k.telefon) : '')}${dd('E-Mail', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : '', true)}
     </dl>`;
   }
-  /* Kunden-Pop-up mit den Reitern Übersicht (Umsätze und Signale, cockpit.js – nur Kunden mit Kundennummer), Kundenblatt
-     (Stammdaten, Ansprechpartner, Vertrieb) und Verlauf (Aktivität protokollieren, Verlauf) */
-  const KU_REITER = [['uebersicht', 'Übersicht'], ['kundenblatt', 'Kundenblatt'], ['angebote', 'Angebote'], ['verlauf', 'Verlauf']];
+  /* Kunden-Pop-up mit den Reitern Übersicht (neue Notiz, Verlauf, nächster Schritt, zuletzt gekauft, Ansprechpartner – für jeden
+     Kunden), Kennzahlen (Umsätze und Signale, cockpit.js – nur Kunden mit Kundennummer), Kundenblatt (Stammdaten,
+     Ansprechpartner, Vertrieb) und Angebote. Der frühere Reiter „Verlauf“ steht in der Übersicht (Inhaber 02.12.2026). */
+  const KU_REITER = [['uebersicht', 'Übersicht'], ['kennzahlen', 'Kennzahlen'], ['kundenblatt', 'Kundenblatt'], ['angebote', 'Angebote']];
   let kuTab = 'uebersicht';
-  const verlaufSpeicher = new Map();
+  let verlauf = [];   // Verlauf des offenen Kunden (ladeVerlauf)
   const mitUmsatz = (k) => k.art === 'kunde' && !!k.nr && !!window.STAFL_CRM_COCKPIT;
   const mitAngeboten = (k) => k.art === 'kunde' && !!S.d.rechte.einzel && !!window.STAFL_CRM_EINZEL;   // Einzelangebote nur für Kunden der Stammdaten
+  const reiterDa = (k, id) => (id !== 'kennzahlen' || mitUmsatz(k)) && (id !== 'angebote' || mitAngeboten(k));
   function kuReiter(k) {
-    const n = verlaufSpeicher.has(k.key) ? verlaufSpeicher.get(k.key).length : k.aktivitaeten;
-    return KU_REITER.filter(([id]) => (id !== 'uebersicht' || mitUmsatz(k)) && (id !== 'angebote' || mitAngeboten(k)))
-      .map(([id, name]) => `<button type="button" role="tab" data-ku-tab="${id}" aria-selected="${id === kuTab}">${name}${id === 'verlauf' && n ? ` <span class="crm-zahl">${n}</span>` : ''}</button>`).join('');
+    return KU_REITER.filter(([id]) => reiterDa(k, id))
+      .map(([id, name]) => `<button type="button" role="tab" data-ku-tab="${id}" aria-selected="${id === kuTab}">${name}</button>`).join('');
   }
   function kuTabZeigen(tab) {
+    const k = S.byKey.get(offenKey);
+    if (!k || !reiterDa(k, tab)) tab = 'uebersicht';   // ausgeblendeter Reiter (z. B. Rechte inzwischen geändert)
     kuTab = tab;
     for (const b of $$('#kunde-reiter [data-ku-tab]')) b.setAttribute('aria-selected', String(b.dataset.kuTab === tab));
     for (const p of $$('#kunde-inhalt [data-ku-panel]')) p.hidden = p.dataset.kuPanel !== tab;
     $('#kunde-inhalt').scrollTop = 0;
-    const k = S.byKey.get(offenKey);
-    if (tab === 'angebote' && k && mitAngeboten(k)) window.STAFL_CRM_EINZEL.zeichne($('#kunde-inhalt [data-ku-panel="angebote"]'), offenKey, CK);
+    if (tab === 'angebote') window.STAFL_CRM_EINZEL.zeichne($('#kunde-inhalt [data-ku-panel="angebote"]'), offenKey, CK);
   }
   async function oeffne(key, tab) {
     const k = S.byKey.get(key); if (!k) return;
-    if (tab) kuTab = tab; else if (offenKey !== key) kuTab = mitUmsatz(k) ? 'uebersicht' : 'kundenblatt';
-    if ((kuTab === 'uebersicht' && !mitUmsatz(k)) || (kuTab === 'angebote' && !mitAngeboten(k))) kuTab = 'kundenblatt';
+    const entwurf = offenKey === key ? notizEntwurf() : null;   // derselbe Kunde neu gezeichnet (Erledigt, Verschieben …): Notiz behalten
+    if (tab) kuTab = tab; else if (offenKey !== key) kuTab = 'uebersicht';
     offenKey = key;
     basis = { key, kontakte: k.crm.kontakte, notiz: k.crm.notiz };
     const b = darf();
@@ -817,7 +830,8 @@
     $('#kunde-reiter').innerHTML = kuReiter(k);
     const rh = S.d.rhythmen;
     $('#kunde-inhalt').innerHTML = `
-      <div data-ku-panel="uebersicht" class="crm-ku-panel" role="tabpanel" hidden></div>
+      <div data-ku-panel="uebersicht" class="crm-ku-panel" role="tabpanel" hidden>${uebersichtHtml(k)}</div>
+      ${mitUmsatz(k) ? '<div data-ku-panel="kennzahlen" class="crm-ku-panel" role="tabpanel" hidden></div>' : ''}
       <div data-ku-panel="kundenblatt" class="crm-ku-panel" role="tabpanel" hidden>
       <section class="crm-abschnitt">
         <div class="crm-abschnitt-kopf"><h3>${k.art === 'interessent' ? 'Adresse des Interessenten' : 'Stammdaten'}</h3>
@@ -844,37 +858,96 @@
         </div>
       </section>
       </div>
-      <div data-ku-panel="angebote" class="crm-ku-panel" role="tabpanel" hidden></div>
-      <div data-ku-panel="verlauf" class="crm-ku-panel" role="tabpanel" hidden>
-      ${b ? `<section class="crm-abschnitt">
-        <div class="crm-abschnitt-kopf"><h3>Aktivität protokollieren</h3></div>
-        <form class="crm-felder vier" id="akt-form" novalidate>
-          <label>Art<select id="akt-art">${opts(S.d.arten, 'Telefonat', null)}</select></label>
-          <label class="crm-akt-notiz" style="grid-column: span 3">Ergebnis / Betreff<input type="text" id="akt-notiz" maxlength="500" placeholder="z. B. Bedarf für KW 44 besprochen"></label>
-          <label style="grid-column: span 2">Nächster Schritt<input type="text" id="akt-naechster" maxlength="160" placeholder="z. B. Angebot nachfassen"></label>
-          <label>Wiedervorlage am<input type="date" id="akt-faellig"></label>
-          <div style="display:flex;align-items:flex-end"><button type="submit" class="btn primary" id="akt-speichern">Aktivität speichern</button></div>
-        </form>
-        <p class="crm-meldung" id="akt-meldung" role="status"></p>
-      </section>` : ''}
-      <section class="crm-abschnitt">
-        <div class="crm-abschnitt-kopf"><h3>Verlauf</h3><span class="crm-klein" id="verlauf-zahl"></span></div>
-        <ul class="crm-verlauf" id="verlauf"><li class="crm-leer">Verlauf wird geladen …</li></ul>
-      </section>
-      </div>`;
+      <div data-ku-panel="angebote" class="crm-ku-panel" role="tabpanel" hidden></div>`;
     kuTabZeigen(kuTab);
+    notizZurueck(entwurf);
     const dlg = $('#dlg-kunde');
     if (!dlg.open) dlg.showModal();
     ladeVerlauf(key);
-    if (mitUmsatz(k)) window.STAFL_CRM_COCKPIT.uebersicht($('#kunde-inhalt [data-ku-panel="uebersicht"]'), key, CK);
+    if (mitUmsatz(k)) window.STAFL_CRM_COCKPIT.umsatz(key, CK, { gekauft: $('#ku-gekauft'), kennzahlen: $('#kunde-inhalt [data-ku-panel="kennzahlen"]') });
   }
   function kopfAktionen(k) {
-    $('#kunde-aktionen').innerHTML = anrufenKnopf(k)
-      + (darf() ? `<button type="button" class="btn primary" data-ku-tab="verlauf" data-ku-fokus>${icon('plus')}<span>Aktivität</span></button>` : '');
+    $('#kunde-aktionen').innerHTML = anrufenKnopf(k) + mailKnopf(k)
+      + (darf() ? `<button type="button" class="btn primary" data-ku-tab="uebersicht" data-ku-fokus="#akt-notiz">${icon('plus')}<span>Notiz</span></button>` : '');
   }
-  /* Nach dem Speichern von Ansprechpartnern: Karten, Menü „Anrufen“ und die Liste dahinter neu zeigen */
+
+  /* ---------- Übersicht im Kunden-Pop-up (Inhaber 02.12.2026: Gesprächsnotizen zuerst, Statistik im Reiter „Kennzahlen“) ----------
+     links „Neue Notiz“ (immer offen, Art per Knopf, Wiedervorlage klappt beim Schreiben auf) und der Verlauf (neueste zuerst),
+     rechts nächster Schritt, „Zuletzt gekauft“ (cockpit.js, nur Kunden mit Kundennummer) und Ansprechpartner */
+  const ARTEN_VORN = ['Telefonat', 'Besuch', 'E-Mail', 'Notiz'];   // die häufigsten zuerst, die übrigen dahinter
+  const ART_ICON = { Telefonat: 'phone', 'E-Mail': 'mail', Besuch: 'pin', 'Muster/Probe': 'box', Angebot: 'notiz', Bestellung: 'korb', Notiz: 'notiz' };
+  const VERLAUF_ANFANG = 5;   // so viele Einträge zeigt der Verlauf, der Rest auf Klick
+  const NOTIZ_FELDER = ['akt-art', 'akt-notiz', 'akt-naechster', 'akt-faellig'];
+  const notizEntwurf = () => ($('#akt-form') ? NOTIZ_FELDER.map((id) => $('#' + id).value) : null);
+  function notizZurueck(w) {
+    if (!w || !$('#akt-form') || !w.slice(1).some((x) => x.trim())) return;
+    NOTIZ_FELDER.forEach((id, i) => { $('#' + id).value = w[i]; });
+    for (const b of $$('[data-akt-art]')) b.setAttribute('aria-pressed', String(b.dataset.aktArt === w[0]));
+    $('#akt-form').classList.add('offen');
+  }
+  const plusTage = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  function uebersichtHtml(k) {
+    return `<div class="crm-ku-uebersicht">
+      <div class="haupt">${darf() ? notizForm(k) : ''}
+        <section class="crm-ku-verlauf"><div class="crm-ku-teilkopf"><h3>Verlauf</h3><span class="crm-klein" id="verlauf-zahl"></span></div>
+          <div id="ku-bedarf">${bedarfHtml(k)}</div>
+          <ul class="crm-verlauf" id="verlauf"><li class="crm-leer">Verlauf wird geladen …</li></ul>
+          <button type="button" class="btn crm-ku-mehr" id="verlauf-mehr" hidden></button>
+        </section></div>
+      <div class="seite">${naechsterSchritt(k)}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
+    </div>`;
+  }
+  /* Wiedervorlage schnell: morgen, nächster Freitag (heute Freitag: in einer Woche), in 1 oder 2 Wochen – Datum steht am Knopf */
+  function schnellWv() {
+    const h = heute(), fr = (12 - new Date(h + 'T12:00:00').getDay()) % 7 || 7;
+    return [[1, 'Morgen'], [fr, 'Freitag'], [7, '1 Woche'], [14, '2 Wochen']].map(([n, t]) => `<button type="button" data-wv="${plusTage(h, n)}">${t}</button>`).join('');
+  }
+  const ersetztText = (k) => (k.crm.naechsterSchritt ? `Ein neuer nächster Schritt ersetzt „${k.crm.naechsterSchritt}“.` : '');
+  function notizForm(k) {
+    const arten = [...ARTEN_VORN.filter((a) => S.d.arten.includes(a)), ...S.d.arten.filter((a) => !ARTEN_VORN.includes(a))];
+    return `<form class="crm-ku-karte crm-notiz" id="akt-form" novalidate>
+      <div class="crm-notiz-kopf"><h3>Neue Notiz</h3><div class="crm-notiz-arten" role="group" aria-label="Art">${arten.map((a, i) => `<button type="button" data-akt-art="${esc(a)}" aria-pressed="${i === 0}">${esc(a)}</button>`).join('')}</div></div>
+      <input type="hidden" id="akt-art" value="${esc(arten[0])}">
+      <textarea id="akt-notiz" maxlength="2000" rows="2" aria-label="Notiz" placeholder="Was wurde besprochen? Einfach lostippen …"></textarea>
+      <div class="crm-notiz-mehr">
+        <div class="crm-notiz-wv"><label>Nächster Schritt<input type="text" id="akt-naechster" maxlength="160" placeholder="z. B. Angebot nachfassen"></label><label>Wiedervorlage am<input type="date" id="akt-faellig"></label></div>
+        <div class="crm-notiz-schnell" role="group" aria-label="Wiedervorlage schnell setzen">${schnellWv()}</div>
+        <p class="crm-klein" id="akt-ersetzt"${ersetztText(k) ? '' : ' hidden'}>${esc(ersetztText(k))}</p>
+        <div class="crm-notiz-fuss"><p class="crm-meldung" id="akt-meldung" role="status"></p><button type="submit" class="btn primary" id="akt-speichern">Speichern</button></div>
+      </div></form>`;
+  }
+  /* „Bedarf & Absprachen“ (Feld notiz des Kundenblatts) oben im Verlauf – bearbeitet wird es im Kundenblatt */
+  const bedarfHtml = (k) => (k.crm.notiz ? `<div class="crm-ku-bedarf"><div class="kopf"><b>Bedarf &amp; Absprachen</b>${darf() ? '<button type="button" class="crm-link" data-ku-tab="kundenblatt" data-ku-fokus=\'[data-blatt="notiz"]\'>bearbeiten</button>' : ''}</div><p>${esc(k.crm.notiz)}</p></div>` : '');
+  function naechsterSchritt(k) {
+    const b = darf(), s = k.crm.naechsterSchritt;
+    const t = k.crm.wiedervorlage ? tageBis(k.crm.wiedervorlage) : null;
+    const rh = [k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean).join(' und ');
+    return `<section class="crm-ku-karte" id="ku-schritt"><h3>Nächster Schritt</h3>${s ? `<b class="crm-ku-schritt">${esc(s)}</b>` : '<p class="crm-leer">Kein nächster Schritt geplant.</p>'}
+      <small class="crm-klein">${k.crm.wiedervorlage ? `<span class="${t < 0 ? 'crm-ueber' : ''}">Wiedervorlage ${de(k.crm.wiedervorlage)}</span>` : ''}${k.crm.wiedervorlage && rh ? ' · ' : ''}${rh ? 'Rhythmus: ' + esc(rh) : ''}</small>
+      ${b && s ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
+        <div class="crm-ku-verschieben" hidden><label>Neue Wiedervorlage<input type="date" id="ku-wv" value="${esc(plusTage(k.crm.wiedervorlage && t > 0 ? k.crm.wiedervorlage : heute(), 7))}"></label><button type="button" class="btn primary" data-ku-wv-speichern>Übernehmen</button></div>` : ''}</section>`;
+  }
+  /* Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale;
+     Nummern als Link, keine runden Knöpfe (Inhaber 02.12.2026) */
+  function ansprechpartner(k) {
+    const wege = (p) => { const n = nummern(p); return n.length ? n.map((x) => (x.art === 'Mobil' ? '<small>Mobil</small> ' : '') + telLink(x.nr)).join(' · ') : p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''; };
+    const zeile = (name, zusatz, w) => `<div class="ap"><b>${esc(name)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}${w ? `<span>${w}</span>` : ''}</div>`;
+    const html = kontaktListe(k).slice(0, 3).map((p) => zeile(p.name || 'Ohne Namen', [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · '), wege(p))).join('')
+      + (k.telefon ? zeile('Zentrale', '', telLink(k.telefon)) : '');
+    return `<section class="crm-ku-karte crm-ku-ap"><h3>Ansprechpartner</h3>${html || '<p class="crm-leer">Keine Ansprechpartner hinterlegt.</p>'}
+      ${k.crm.praeferenz ? `<small class="crm-klein">${esc(k.crm.praeferenz)}</small>` : ''}<button type="button" class="crm-link" data-ku-tab="kundenblatt">Alle im Kundenblatt</button></section>`;
+  }
+  /* Übersicht nach Änderungen im Kundenblatt: Karten aus k.crm neu – die angefangene Notiz bleibt stehen */
+  function uebersichtNeu(k) {
+    if (!k || offenKey !== k.key || !$('#ku-schritt')) return;
+    $('#ku-bedarf').innerHTML = bedarfHtml(k);
+    $('#ku-schritt').outerHTML = naechsterSchritt(k);
+    $('#kunde-inhalt .crm-ku-ap').outerHTML = ansprechpartner(k);
+    const e = $('#akt-ersetzt'); if (e) { e.textContent = ersetztText(k); e.hidden = !e.textContent; }
+  }
+  /* Nach dem Speichern von Ansprechpartnern: Karten, Menüs „Anrufen“ und „E-Mail“, Übersicht und die Liste dahinter neu zeigen */
   function kontakteNeuZeichnen(k) {
-    if (offenKey === k.key && $('#kontakte')) { $('#kontakte').innerHTML = kontaktKarten(k); kopfAktionen(k); }
+    if (offenKey === k.key && $('#kontakte')) { $('#kontakte').innerHTML = kontaktKarten(k); kopfAktionen(k); uebersichtNeu(k); }
     if (S.tab === 'kunden') kunden(); else if (S.tab === 'wiedervorlagen') wiedervorlagen(true);
   }
 
@@ -948,21 +1021,19 @@
     const r = await api('crm_verlauf', null, '&key=' + encodeURIComponent(key));
     if (offenKey !== key || !$('#verlauf')) return;
     if (r.status !== 200) { $('#verlauf').innerHTML = `<li class="crm-leer">${esc(fehlerText(r, 'Verlauf nicht geladen'))}</li>`; return; }
-    const l = r.data.aktivitaeten;
-    verlaufSpeicher.set(key, l);
-    $('#verlauf-zahl').textContent = l.length ? `${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'}` : '';
-    $('#verlauf').innerHTML = l.length ? l.map(verlaufZeile).join('') : '<li class="crm-leer">Noch keine Aktivitäten protokolliert.</li>';
-    const k = S.byKey.get(key); if (k) $('#kunde-reiter').innerHTML = kuReiter(k);
-    kuAktivitaeten(key);
+    verlauf = r.data.aktivitaeten;
+    verlaufZeigen(false);
   }
-  const verlaufZeile = (a) => `<li><time>${esc(deZeit(a.at))}</time><div><b>${esc(a.art)}</b>${a.notiz ? ' · ' + esc(a.notiz) : ''}<small>${esc(a.von)}${a.naechster ? ` · Nächster Schritt: ${esc(a.naechster)}${a.faellig ? ' bis ' + de(a.faellig) : ''}` : ''}</small></div></li>`;
-  /* Übersicht: die letzten drei Aktivitäten (aus dem geladenen Verlauf) */
-  function kuAktivitaeten(key) {
-    const ziel = $('#ku-akt'), l = verlaufSpeicher.get(key);
-    if (!ziel || !l || offenKey !== key) return;
-    ziel.innerHTML = l.length ? l.slice(0, 3).map((a) => `<li><div class="was"><b>${esc(a.art)}${a.notiz ? ' · ' + esc(a.notiz) : ''}</b><small>${esc(deZeit(a.at))} · ${esc(a.von)}</small></div></li>`).join('')
-      : '<li class="crm-leer">Noch keine Aktivitäten.</li>';
+  /* Verlauf der Übersicht: die neuesten VERLAUF_ANFANG Einträge, „Ältere anzeigen“ zeigt alle */
+  function verlaufZeigen(alle) {
+    const l = verlauf, mehr = $('#verlauf-mehr');
+    $('#verlauf-zahl').textContent = l.length ? `${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'} · neueste zuerst` : '';
+    $('#verlauf').innerHTML = l.length ? (alle ? l : l.slice(0, VERLAUF_ANFANG)).map(verlaufZeile).join('')
+      : `<li class="crm-leer">Noch keine Notizen${darf() ? ' – die erste schreiben Sie oben unter „Neue Notiz“' : ''}.</li>`;
+    mehr.hidden = alle || l.length <= VERLAUF_ANFANG;
+    mehr.textContent = `Ältere anzeigen · ${l.length - VERLAUF_ANFANG} weitere`;
   }
+  const verlaufZeile = (a) => `<li><span class="ico" aria-hidden="true">${icon(ART_ICON[a.art] || 'notiz')}</span><div class="text"><div class="kopf"><b>${esc(a.art)}</b><span class="wer">${esc(a.von)}</span><time>${esc(deZeit(a.at))}</time></div>${a.notiz ? `<p>${esc(a.notiz)}</p>` : ''}${a.naechster ? `<span class="crm-ku-wv">${icon('kalender')}${a.faellig ? `Wiedervorlage ${esc(de(a.faellig))}: ` : 'Nächster Schritt: '}${esc(a.naechster)}</span>` : ''}</div></li>`;
   function blattStatus(text, art = '') { const s = $('#blatt-status'); if (s) { s.textContent = text; s.className = 'crm-status ' + art; } }
   /* Änderung eines Feldes im Kundenblatt speichern */
   document.addEventListener('change', async (e) => {
@@ -977,6 +1048,7 @@
       const basisNotiz = basis.notiz;
       const k = await speichereFelder(offenKey, { [name]: v }, name === 'notiz' ? { notiz: basisNotiz } : null);
       if (name === 'notiz') $('#notiz-fremd')?.remove();
+      uebersichtNeu(S.byKey.get(offenKey));   // auch nach einem Konflikt: die Übersicht zeigt den gespeicherten Stand
       if (k) blattStatus('Gespeichert.', 'ok');
       else if (name === 'notiz' && basis.notiz !== basisNotiz) {
         // 409: die Basis steht jetzt auf der fremden Fassung; der eigene Text bleibt im Feld, Speichern ist eine bewusste Entscheidung
@@ -1018,7 +1090,9 @@
   });
   const zahlOderText = (v) => (typeof v === 'number' ? zahl(v) : (v ?? ''));
 
-  /* Aktivität speichern */
+  /* „Neue Notiz“: nächster Schritt, Wiedervorlage und Speichern klappen auf, sobald jemand ins Feld geht */
+  document.addEventListener('focusin', (e) => { const f = e.target.closest && e.target.closest('#akt-form'); if (f) f.classList.add('offen'); });
+  /* Notiz (Aktivität) speichern */
   document.addEventListener('submit', async (e) => {
     if (e.target.id === 'akt-form') {
       e.preventDefault();
@@ -1031,8 +1105,8 @@
       ersetze(r.data.kunde);
       S.d.letzte.unshift(r.data.aktivitaet); S.d.letzte = S.d.letzte.slice(0, 30);
       S.d.statistik.gesamt++; S.d.statistik.tage30++; S.d.statistik.jeArt[r.data.aktivitaet.art] = (S.d.statistik.jeArt[r.data.aktivitaet.art] || 0) + 1;
-      toast('Aktivität protokolliert.');
-      verlaufSpeicher.delete(key);
+      toast('Notiz gespeichert.');
+      e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
       return;
     }
@@ -1071,7 +1145,12 @@
     const t = e.target;
     const o = t.closest('[data-oeffnen]'); if (o) { oeffne(o.dataset.oeffnen); return; }
     const kt = t.closest('[data-ku-tab]');
-    if (kt) { kuTabZeigen(kt.dataset.kuTab); if (kt.hasAttribute('data-ku-fokus')) { const i = $('#akt-notiz'); if (i) i.focus(); } return; }
+    if (kt) { kuTabZeigen(kt.dataset.kuTab); const f = kt.dataset.kuFokus && $(kt.dataset.kuFokus); if (f) f.focus(); return; }
+    const ar = t.closest('[data-akt-art]');
+    if (ar) { for (const x of $$('[data-akt-art]')) x.setAttribute('aria-pressed', String(x === ar)); $('#akt-art').value = ar.dataset.aktArt; $('#akt-notiz').focus(); return; }
+    const wp = t.closest('[data-wv]');
+    if (wp) { $('#akt-faellig').value = wp.dataset.wv; if (!$('#akt-naechster').value.trim()) $('#akt-naechster').focus(); return; }
+    if (t.closest('#verlauf-mehr')) { verlaufZeigen(true); return; }
     if (t.closest('[data-ku-erledigt]')) {
       const k = await speichereFelder(offenKey, { naechsterSchritt: '', wiedervorlage: '' });
       if (k) { toast('Nächster Schritt erledigt.'); oeffne(offenKey); }
@@ -1137,14 +1216,22 @@
     }
   });
   /* Kunden-Pop-up schließen: ein ungespeichertes Einzelangebot erst nach einem zweiten Versuch verwerfen */
-  let kuWarnung = false;
+  let kuWarnung = '';   // worauf der letzte Schließversuch hingewiesen hat – der nächste schließt trotzdem
   function kuSchliessenOk() {
-    const ez = window.STAFL_CRM_EINZEL;
-    if (!ez || !ez.ungespeichert()) return true;
-    if (kuWarnung) { kuWarnung = false; ez.verwerfen(); return true; }
-    kuWarnung = true; kuTabZeigen('angebote');
-    toast('Das Einzelangebot ist nicht gespeichert – erneut schließen verwirft die Änderungen.', true);
-    return false;
+    const n = $('#akt-notiz'), ez = window.STAFL_CRM_EINZEL, ezOffen = ez && ez.ungespeichert();
+    if (n && n.value.trim() && kuWarnung !== 'notiz') {   // angefangene Notiz: erst nach Hinweis verwerfen
+      kuWarnung = 'notiz'; kuTabZeigen('uebersicht'); n.focus();
+      toast('Die Notiz ist nicht gespeichert – erneut schließen verwirft sie.', true);
+      return false;
+    }
+    if (ezOffen && kuWarnung !== 'angebot') {
+      kuWarnung = 'angebot'; kuTabZeigen('angebote');
+      toast('Das Einzelangebot ist nicht gespeichert – erneut schließen verwirft die Änderungen.', true);
+      return false;
+    }
+    if (ezOffen) ez.verwerfen();
+    kuWarnung = '';
+    return true;
   }
   $('#dlg-kunde').addEventListener('cancel', (e) => { if (!kuSchliessenOk()) e.preventDefault(); });
   // Nach dem Schließen des Kundenblatts die aktuelle Ansicht mit den neuen Werten zeichnen
