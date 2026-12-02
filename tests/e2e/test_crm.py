@@ -73,7 +73,8 @@ HEUTE = dt.date.today().isoformat()
 storage_write('vertreter', {'rev': 1, 'groups': [{'nr': '11', 'name': 'Vera Vertrieb', 'kurz': 'VV', 'telefon': '', 'plz': '', 'ort': '', 'land': ''},
                                                  {'nr': '12', 'name': 'Tom Tour', 'kurz': 'TT', 'telefon': '', 'plz': '', 'ort': '', 'land': ''}]})
 storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleischereien Nord oh. Kondi.', 'klasse': '', 'kategorie': ''},
-                                                     {'nr': '201', 'name': 'Mitarbeiter', 'klasse': '', 'kategorie': ''}]})   # Kundengruppe: nur in der Suche, nicht in der Zeile
+                                                     {'nr': '201', 'name': 'Mitarbeiter', 'klasse': '', 'kategorie': ''},
+                                                     {'nr': '98', 'name': 'REWE Direktanlieferung', 'klasse': '', 'kategorie': ''}]})   # Kundengruppe: nur in der Suche, nicht in der Zeile
 
 
 def kunde(i, nr, firma, plz, ort, land='', aktiv=True, vt='11', vt2='', angebote=None, **extra):
@@ -91,6 +92,7 @@ KUNDEN = {'rev': 3, 'updatedAt': '2026-10-01T08:00:00Z', 'customers': [
     kunde('keee555555555', '900005', 'Ruhender Handel', '28195', 'Bremen', aktiv=False),
     kunde('kfff666666666', '900006', 'Test-Gastro Süd', '80331', 'München', vt='', strasse='Testgasse 9'),   # Nummer unbekannt: Straße
     {**kunde('kggg777777777', '900007', 'Mitarbeiterkauf Beispiel', '20095', 'Hamburg'), 'gruppe': '201'},    # Kundengruppe 201 Mitarbeiter: nie im CRM
+    {**kunde('khhh888888888', '900008', 'REWE Markt Beispiel', '20095', 'Hamburg'), 'gruppe': '98'},    # REWE-Gruppe: im Modul REWE, nie im CRM
 ]}
 storage_write('kunden', KUNDEN)
 kunden_vorher = storage_raw('kunden')
@@ -159,8 +161,8 @@ check('Administrator: alle Rechte inkl. Stammdaten-Verweis und Master-Cockpit', 
 st, d = Bb.call('crm_start')
 kd = {k['key']: k for k in d['kunden']}
 k1 = kd['kaaa111111111']
-check('alle 6 Kunden der Verwaltung, keine Interessenten, ohne Kundengruppe 201 (Mitarbeiter)', st == 200 and len(d['kunden']) == 6 and all(k['art'] == 'kunde' for k in d['kunden'])
-      and 'kggg777777777' not in [k['key'] for k in d['kunden']], len(d.get('kunden', [])))
+check('alle 6 Kunden der Verwaltung, keine Interessenten, ohne Kundengruppe 201 (Mitarbeiter) und ohne REWE-Gruppen (98)', st == 200 and len(d['kunden']) == 6
+      and all(k['art'] == 'kunde' for k in d['kunden']) and not {'kggg777777777', 'khhh888888888'} & {k['key'] for k in d['kunden']}, len(d.get('kunden', [])))
 check('Stammfelder übernommen (Nummer, Firma, Anschrift, Telefon, E-Mail, Ansprechpartner, Vertreter, Gruppe)', k1['nr'] == '900001' and k1['firma'] == 'Musterfleischerei Nord GmbH'
       and k1['plz'] == '20095' and k1['telefon'] == '040 1234567' and k1['email'] == 'einkauf@musterfleischerei.example' and k1['vertreter'] == '11'
       and k1['gruppe'] == 'Fleischereien Nord oh. Kondi.' and k1['gruppeNr'] == '5' and k1['ansprechpartner'] == 'Frau Beispiel, Herr Test', k1)
@@ -228,7 +230,8 @@ for name, felder in (('unbekanntes Segment', {'segment': 'Raumfahrt'}), ('ungül
                      ('unbekannter Status', {'status': 'Verloren'}), ('leerer Status', {'status': ''}), ('Phase (entfallen)', {'phase': 'Angebot'})):
     check(f'Kundenblatt: {name} → 422', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': felder})[0] == 422)
 check('Kundenblatt: unbekannter Kunde → 404', Bb.call('crm_kunde_save', {'key': 'kzzz999999999', 'felder': {'segment': 'Catering'}})[0] == 404)
-check('Kundengruppe 201 (Mitarbeiter): im CRM unbekannt → 404', Bb.call('crm_kunde_save', {'key': 'kggg777777777', 'felder': {'segment': 'Catering'}})[0] == 404)
+check('Kundengruppe 201 (Mitarbeiter) und REWE-Gruppe 98: im CRM unbekannt → 404', Bb.call('crm_kunde_save', {'key': 'kggg777777777', 'felder': {'segment': 'Catering'}})[0] == 404
+      and Bb.call('crm_kunde_save', {'key': 'khhh888888888', 'felder': {'segment': 'Catering'}})[0] == 404)
 check('Kundenblatt: ohne Felder → 422', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {}})[0] == 422)
 # inaktiver Kunde ohne Kundenblatt: „Aktiv in der Wiedervorlage“ einschalten wird gespeichert (Vergleich mit dem echten Standard „nein“)
 st, r = Bb.call('crm_kunde_save', {'key': 'keee555555555', 'felder': {'anrufAktiv': True}})

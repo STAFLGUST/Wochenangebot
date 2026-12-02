@@ -77,8 +77,9 @@ function crm_vertreter(): array
     foreach (vertreter_load()['groups'] as $v) $out[] = ['nr' => (string)$v['nr'], 'name' => (string)$v['name'], 'kurz' => (string)($v['kurz'] ?? '')];
     return $out;
 }
-/* Kundengruppen, die das CRM nicht zeigt – kein Vertrieb (Inhaber 02.12.2026: 201 Mitarbeiter) */
-const CRM_GRUPPEN_AUS = ['201'];
+/* Kundengruppen, die das CRM nicht zeigt (Inhaber 02.12.2026): 201 Mitarbeiter (kein Vertrieb) und die REWE-Gruppen – REWE-Märkte
+   betreut das Modul REWE (Vordisposition), nicht das CRM */
+const CRM_GRUPPEN_AUS = ['201', '80', '90', '91', '96', '97', '98', '99', '100', '101', '186'];
 function crm_gruppe_aus(array $c): bool { return in_array(trim((string)($c['gruppe'] ?? '')), CRM_GRUPPEN_AUS, true); }
 /* Kunden der Verwaltung im CRM: Kunden-ID → Kunde, ohne die Gruppen aus CRM_GRUPPEN_AUS (überall im CRM: Liste, Cockpit,
    Karte, Wiedervorlagen, CSV, Pop-up, Speichern) */
