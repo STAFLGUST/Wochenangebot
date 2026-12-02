@@ -26,7 +26,9 @@ declare(strict_types=1);
    Fremde Daten nur lesend über die Schnittstellen der Verwaltung: Mitarbeiter (users_load) und Kundenstamm
    (customers_load) – REWE-Märkte sind WinAB-Kunden; Name, Anschrift und Telefon kommen über die Kd.-Nr. aus dem
    Kundenstamm, die eigenen Felder des Marktes gelten nur, solange die Nummer dort fehlt. Notizen und Ansprechpartner
-   bleiben im REWE-Modul (nicht im CRM sichtbar, Entscheidung des Inhabers 30.10.2026).
+   bleiben im REWE-Modul (nicht im CRM sichtbar, Entscheidung des Inhabers 30.10.2026). Einzige Schreibstelle im Kundenstamm:
+   der Vertreter der Märkte folgt der Zuordnung (rw_vertreter_abgleich beim Start → kunden_vertreter_rewe_abgleichen der Verwaltung,
+   Inhaber 02.12.2026).
    Team (rewe-stamm.team): je Mitarbeiter „alle Listen“ und „Wochenabschluss“ als eigene Zuweisung im Modul – wirkt
    zusätzlich zu den Rechten rewe.alle und rewe.exportieren (rw_alle, rw_export). Mitarbeiter lassen sich im Modul ergänzen
    (rewe-stamm.mitglieder: wie „REWE ansehen“ + „REWE bearbeiten“ für die eigenen Märkte, rw_sehen/rw_bearbeiten) und
@@ -435,6 +437,23 @@ function rw_ab_setzen(array $hist, string $kw, string $feld, string $wert): arra
     return $hist;
 }
 function rw_zustaendig(array $m, string $kw): string { return rw_ab($m['zustaendig'] ?? [], $kw, 'nutzer'); }
+/* Vertreter der Märkte im Kundenstamm = Vertreternummer des Zuständigen der Abfragewoche – derselbe, den das Tool zeigt (Inhaber
+   02.12.2026, kunden_vertreter_rewe_abgleichen der Verwaltung). Ein Fehler bricht den Start nicht ab; der nächste gleicht erneut ab. */
+function rw_vertreter_abgleich(): void
+{
+    try {
+        $vt = [];
+        foreach (users_load() as $u) $vt[(string)($u['id'] ?? '')] = (string)($u['vertreter'] ?? '');
+        $kw = rw_kw_abfrage(); $soll = [];
+        foreach (rw_maerkte_doc()['liste'] as $m) {
+            $nr = trim((string)($m['kdNr'] ?? ''));
+            if ($nr !== '') $soll[code_key($nr)] = $vt[rw_zustaendig($m, $kw)] ?? '';
+        }
+        kunden_vertreter_rewe_abgleichen($soll);
+    } catch (Throwable $e) {
+        error_log('REWE: Abgleich der Vertreter fehlgeschlagen – ' . $e->getMessage());
+    }
+}
 function rw_lw(array $m, string $kw): string { return rw_ab($m['lieferweg'] ?? [], $kw, 'id'); }
 
 /* ---------- Team und Sichtbarkeit (GR-103, serverseitig je Markt) ----------
