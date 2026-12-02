@@ -473,6 +473,26 @@ function wochenmail_grund(array $c): string
     if (array_key_exists('mailAngebot', $c) && empty($c['mailAngebot'])) return !empty($c['abgemeldet']) ? 'hat sich vom Wochenangebot abgemeldet' : 'Wochenangebot per E-Mail nicht gewünscht';
     return '';
 }
+/* Angebotslink wie kunde_mail „angebot“ an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM
+   (Inhaber 02.12.2026). $an: [['email', 'name'], …], vom Aufrufer gegen die Adressen dieses Kunden geprüft (crm_empfaenger);
+   Rechte und Bestätigung prüft der Aufrufer. Je Adresse eine E-Mail mit eigener Anrede; 422, wenn der Kunde den Angebotslink
+   nicht bekommen kann (wochenmail_grund – auch nach Abmeldung vom Wochenangebot). Ergebnis je Adresse: email, name, ok, error. */
+function angebotslink_senden(array $cfg, array $c, array $an, string $note): array
+{
+    $an = array_values($an);
+    if (!$an) fail('Bitte mindestens einen Empfänger wählen.', 422);
+    $g = wochenmail_grund(['email' => (string)$an[0]['email']] + $c);
+    if ($g !== '') fail("Für „{$c['firma']}“ ist das nicht möglich: $g.", 422);
+    $note = mb_substr(trim($note), 0, 1000);
+    $wk = mail_week();
+    $jobs = array_map(fn($r) => mail_job_for(['email' => $r['email'], 'ansprechpartner' => $r['name']] + $c, 'angebot', $note, $wk), $an);   // Anrede je Empfänger
+    @set_time_limit(120);
+    $res = mail_send_many($cfg, $jobs);
+    $out = array_map(fn($i) => ['email' => $an[$i]['email'], 'name' => $an[$i]['name'], 'ok' => $res[$i]['ok'], 'error' => $res[$i]['error'] ?? ''], array_keys($an));
+    mail_record(array_map(fn($x) => ['kid' => $c['id'], 'firma' => $c['firma'], 'to' => $x['email'], 'typ' => 'angebot', 'ok' => $x['ok'], 'error' => $x['error']], $out));
+    foreach ($out as $x) audit('mail', MAIL_TYP['angebot'] . " an „{$c['firma']}“ ({$x['email']}) " . ($x['ok'] ? 'gesendet' : 'nicht zugestellt: ' . $x['error']));
+    return $out;
+}
 /* Empfänger als Zeile der Liste: nur, was die Auswahl braucht (keine Anschrift, keine Zugangsdaten) */
 function versand_kunde_zeile(array $c, string $grund, ?array $wk = null): array
 {

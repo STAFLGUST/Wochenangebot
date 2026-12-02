@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-62 Dateien, 985 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+62 Dateien, 986 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -78,7 +78,7 @@ _Einzelangebote: ein Angebot für genau einen Kunden (Angebot bearbeiten → Ein
 - `einzel_speichern(b, me)` – Anlegen ($b['id'] leer: neue Nummer E-JJJJ-0001) oder ändern (mit revision, sonst 409); Protokoll; Ansicht zurück
 - `einzel_status_setzen(b, me)` – Status setzen: entwurf, freigegeben (Portal, braucht Positionen und Gültigkeit), zurueckgezogen; Ansicht zurück
 - `einzel_entfernen(id)` – Löschen (mit Protokoll)
-- `einzel_mail(b, me, cfg)` – Per E-Mail an den Kunden ($b: id, note, format liste\|pdf); Versand im Verlauf des Angebots und im Protokoll; Ansicht zurück.
+- `einzel_mail(b, me, cfg, an, ergebnisse)` – Per E-Mail an den Kunden ($b: id, note, format liste\|pdf); Versand im Verlauf des Angebots und im Protokoll; Ansicht zurück.
 - `einzel_pdf_senden(e)` – PDF eines Einzelangebots ausliefern (Vorschau des E-Mail-Anhangs) – beendet die Anfrage
 
 **Portal**
@@ -160,6 +160,7 @@ _E-Mails an Kunden, Abmelden, Bestellwunsch-Vorlagen, Einmal-Links, Versand._
 **Versand an Kunden (Schnittstelle des Angebots)**
 
 - `wochenmail_grund(c)` – Warum bekommt ein Kunde die Wochen-Mail nicht? '' = er bekommt sie
+- `angebotslink_senden(cfg, c, an, note)` – Angebotslink wie kunde_mail „angebot“ an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM (Inhaber 02.12.2026).
 - `versand_kunde_zeile(c, grund, wk)` – Empfänger als Zeile der Liste: nur, was die Auswahl braucht (keine Anschrift, keine Zugangsdaten)
 - `wochenmail_empfaenger()` – Empfänger des Wochenangebots: woche (mail_week oder null), empfaenger (bekommen die Mail), ausgeschlossen (mit Grund)
 - `wochenmail_senden(cfg, ids, note, week, year, preis)` – Wochenangebot an höchstens 20 Kunden senden (ein Teil): Ergebnis je Kunden-ID in der Reihenfolge von $ids.
@@ -1563,6 +1564,8 @@ _Einzelangebote (Angebot bearbeiten → Einzelangebote)_
 **E-Mail**
 
 **E-Mail aus dem CRM (Kunden-Pop-up, Reiter „Angebote“: crm_einzel_senden, gleiche Funktion und Bestätigung)**
+
+**„Angebot senden“ im CRM (Übersicht, Inhaber 02.12.2026): an gewählte Adressen des Kunden – Einzelangebot und Angebotslink**
 
 - `pdf_inhalt(data)` – Text der Seiteninhalte (FlateDecode) eines PDF, als Windows-1252 gelesen.
 - `hole(cl, action)`
