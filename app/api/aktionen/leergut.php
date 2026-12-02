@@ -325,18 +325,22 @@ switch ($action) {
             $b = body();
             $vorschau = !empty($b['vorschau']);
             $erg = with_lock('leergut-bewegungen', function () use ($b, $me, $vorschau) {
+                $k = lg_konto_pruefen($b, lg_stamm());
+                if ($k['fehler']) return ['fehler' => $k['fehler']];
                 $doc = lg_doc('leergut-bewegungen'); $abst = lg_doc('leergut-abstimmungen');
-                $e = lg_konto_abgleich($b, lg_stamm(), $doc['liste'], $abst['liste'], $me);
-                if ($e['fehler'] || $vorschau) return $e;
-                if ($e['neueBewegungen']) { $doc['liste'] = array_merge($doc['liste'], $e['neueBewegungen']); lg_schreiben('leergut-bewegungen', $doc); }
-                if ($e['neueAbstimmungen']) { $abst['liste'] = array_merge($abst['liste'], $e['neueAbstimmungen']); lg_schreiben('leergut-abstimmungen', $abst); }
-                return $e;
+                $e = lg_konto_abgleich($k, $doc['liste'], $abst['liste'], $me);
+                if (count($doc['liste']) + count($e['neueBewegungen']) > LG_MAX_BEWEGUNGEN) fail('Zu viele Bewegungen.', 422);
+                if (count($abst['liste']) + count($e['neueAbstimmungen']) > LG_MAX_ABSTIMMUNGEN) fail('Zu viele Abstimmungen.', 422);
+                if (!$vorschau) {
+                    if ($e['neueBewegungen']) { $doc['liste'] = array_merge($doc['liste'], $e['neueBewegungen']); lg_schreiben('leergut-bewegungen', $doc); }
+                    if ($e['neueAbstimmungen']) { $abst['liste'] = array_merge($abst['liste'], $e['neueAbstimmungen']); lg_schreiben('leergut-abstimmungen', $abst); }
+                }
+                return ['fehler' => []] + $e['antwort'];
             });
             if ($erg['fehler']) {
                 if ($vorschau) respond(['ok' => true, 'fehler' => $erg['fehler']]);
                 respond(['ok' => false, 'error' => 'Die Datei enthält Fehler – nichts übernommen.', 'fehler' => $erg['fehler']], 422);
             }
-            unset($erg['neueBewegungen'], $erg['neueAbstimmungen']);
             if (!$vorschau) {
                 $z = $erg['zahlen'];
                 audit('leergut', 'Leergut: Kontoauszug (Excel) abgeglichen – ' . $erg['partner'] . ', ' . $z['neu'] . ' neue Tage, ' . $z['gleich'] . ' schon gebucht, ' . $z['abweichend']
