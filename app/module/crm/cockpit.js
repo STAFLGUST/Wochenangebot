@@ -93,13 +93,12 @@
     return `${a.name} seit ${plural(Math.round(a.pause / 7), 'Woche', 'Wochen')} nicht mehr${s.anzahl > 1 ? ` (+${s.anzahl - 1} weitere)` : ''}`;
   }
   function heuteZeile(h) {
-    const c = K.c, k = h.k, tel = c.telefone(k)[0];
+    const c = K.c, k = h.k;
     let text = '', wann = '', cls = '';
     if (h.art === 'wv') { text = k.crm.naechsterSchritt; wann = h.t < 0 ? `überfällig ${plural(-h.t, 'Tag', 'Tage')}` : 'heute'; cls = h.t < 0 ? 'ueber' : ''; }
     if (h.art === 'anruf') { text = `Rhythmus: ${[k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean).join(' und ')}${k.crm.letzterKontakt ? ` · letzter Kontakt ${c.de(k.crm.letzterKontakt)}` : ''}`; wann = 'heute'; }
     if (h.art === 'pause') { text = pauseText(h.s); wann = `seit ${tagMonat(h.s.letzter)}`; cls = 'warn'; }
-    return `<li class="h">${pille(h.art)}<div class="was">${c.firmaKnopf(k)}<small>${c.esc(text)}</small></div><span class="wann ${cls}">${c.esc(wann)}</span>
-      ${tel ? `<a class="crm-rund klein crm-ck-tel" href="tel:${c.esc(tel.replace(/[^\d+]/g, ''))}" aria-label="${c.esc(k.firma)} anrufen">${c.icon('phone')}</a>` : '<span class="crm-ck-tel"></span>'}</li>`;
+    return `<li class="h">${pille(h.art)}<div class="was">${c.firmaKnopf(k)}<small>${c.esc(text)}</small></div><span class="wann ${cls}">${c.esc(wann)}</span></li>`;
   }
   function signalZeile(s) {
     const c = K.c, k = c.kunde(s.key);
@@ -225,13 +224,11 @@
     const c = K.c, art = new Map(m.artikel.map((a) => [a.code, a])), b = c.darf();
     const kunden = m.kunden.map((x) => [x, c.kunde(x.key)]).filter(([, k]) => k);
     const zeile = ([x, k]) => {
-      const tel = c.telefone(k)[0];
       const marken = x.artikel.map((p) => { const a = art.get(p.code) || { name: 'Artikel ' + p.code };
         return `<span class="crm-mhd-marke ${MHD_FARBE[a.stufe] || ''}" title="${c.esc(`${a.name} (${p.code}) · ${plural(p.kaeufe, 'Kauf', 'Käufe')} in 3 Monaten, zuletzt ${c.de(p.zuletzt)}`)}">${c.esc(a.name)}${a.mhd ? ` · ${tagMonat(a.mhd)}` : ''}</span>`; }).join('');
       const wv = !b ? '' : K.mhdWv.has(x.key) ? '<span class="crm-ck-vt">Wiedervorlage ✓</span>'
         : `<button type="button" class="btn crm-ck-wv" data-ck-mhd-wv="${c.esc(x.key)}">Wiedervorlage</button>`;
-      return `<li class="m"><div class="was">${c.firmaKnopf(k)}<span class="crm-ck-mhd">${marken}</span></div>${wv}
-        ${tel ? `<a class="crm-rund klein crm-ck-tel" href="tel:${c.esc(tel.replace(/[^\d+]/g, ''))}" aria-label="${c.esc(k.firma)} anrufen">${c.icon('phone')}</a>` : '<span class="crm-ck-tel"></span>'}</li>`;
+      return `<li class="m"><div class="was">${c.firmaKnopf(k)}<span class="crm-ck-mhd">${marken}</span></div>${wv}</li>`;
     };
     const mehr = kunden.length - MHD_ANFANG;
     return `<section class="crm-karte crm-glas crm-ck-mhdkarte"><div class="crm-karte-kopf"><h3>MHD-Ware <span class="crm-pille">${kunden.length}</span></h3></div>
@@ -326,7 +323,6 @@
     for (const s of (K.d ? K.d.signale : [])) if (!m.has(s.key)) m.set(s.key, s);
     return m;
   }
-  const signalKurz = (s) => (s.art === 'pause' ? 'Bestellpause' : s.art === 'weniger' ? `kauft weniger ${prozent(s.anteil)}` : s.art === 'weg' ? 'Artikel weg' : 'neu');
 
   /* ================= Kunden-Pop-up: Reiter „Übersicht“ ================= */
   async function uebersicht(host, key, c) {
@@ -429,7 +425,7 @@
   }
 
   window.STAFL_CRM_COCKPIT = {
-    zeichne, uebersicht, signale, signalKurz,
+    zeichne, uebersicht, signale,
     neu() { K.d = null; K.fehler = ''; K.ku.clear(); },
     vergessen(key) { K.ku.delete(key); },
     ansicht: () => K.d,

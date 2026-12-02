@@ -26,7 +26,7 @@ Kunde aus dem Pop-up, fremde Angebote 404, gleiche Prüfungen und Protokoll wie 
 beim Versand; Oberfläche (Reiter „Angebote“, Artikelsuche, Summe, Speichern, Freigabe, Warnung beim Schließen, 1280/390 px).
 Nur synthetische Testdaten.
 
-Testdaten: Vertreter 11 Vera Vertrieb, 12 Tom Tour; Kundengruppe 5 Fleischereien Nord. Kunden 900001 Musterfleischerei Nord
+Testdaten: Vertreter 11 Vera Vertrieb, 12 Tom Tour; Kundengruppe 5 Fleischereien Nord oh. Kondi. Kunden 900001 Musterfleischerei Nord
 (Hamburg, Kundenzugang, Angebot std), 900002 Beispiel Catering (Kiel, Vertreter 12 und 11), 900003 Probe Markt Ost (Dresden,
 PLZ ohne führende 0), 900004 Alpen Feinkost (Österreich, kein Kartenpunkt), 900005 Ruhender Handel (inaktiv), 900006 Test-Gastro
 Süd (ohne Vertreter). Nutzer: verena (sehen), bert (bearbeiten), xena (bearbeiten und exportieren), otto (ohne Recht), nora
@@ -72,7 +72,8 @@ HEUTE = dt.date.today().isoformat()
 # ── Testdaten: Vertreter, Kundengruppe, Kunden (Stammdaten der Verwaltung) ──
 storage_write('vertreter', {'rev': 1, 'groups': [{'nr': '11', 'name': 'Vera Vertrieb', 'kurz': 'VV', 'telefon': '', 'plz': '', 'ort': '', 'land': ''},
                                                  {'nr': '12', 'name': 'Tom Tour', 'kurz': 'TT', 'telefon': '', 'plz': '', 'ort': '', 'land': ''}]})
-storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleischereien Nord', 'klasse': '', 'kategorie': ''}]})
+storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleischereien Nord oh. Kondi.', 'klasse': '', 'kategorie': ''},
+                                                     {'nr': '201', 'name': 'Mitarbeiter', 'klasse': '', 'kategorie': ''}]})   # Konditionszusatz: in der Kundenliste ausgeblendet
 
 
 def kunde(i, nr, firma, plz, ort, land='', aktiv=True, vt='11', vt2='', angebote=None, **extra):
@@ -89,6 +90,7 @@ KUNDEN = {'rev': 3, 'updatedAt': '2026-10-01T08:00:00Z', 'customers': [
     kunde('kddd444444444', '900004', 'Alpen Feinkost', '6020', 'Innsbruck', land='Österreich'),                  # Ausland: kein Kartenpunkt
     kunde('keee555555555', '900005', 'Ruhender Handel', '28195', 'Bremen', aktiv=False),
     kunde('kfff666666666', '900006', 'Test-Gastro Süd', '80331', 'München', vt='', strasse='Testgasse 9'),   # Nummer unbekannt: Straße
+    {**kunde('kggg777777777', '900007', 'Mitarbeiterkauf Beispiel', '20095', 'Hamburg'), 'gruppe': '201'},    # Kundengruppe 201 Mitarbeiter: nie im CRM
 ]}
 storage_write('kunden', KUNDEN)
 kunden_vorher = storage_raw('kunden')
@@ -155,10 +157,11 @@ check('Administrator: alle Rechte inkl. Stammdaten-Verweis und Master-Cockpit', 
 st, d = Bb.call('crm_start')
 kd = {k['key']: k for k in d['kunden']}
 k1 = kd['kaaa111111111']
-check('alle 6 Kunden der Verwaltung, keine Interessenten', st == 200 and len(d['kunden']) == 6 and all(k['art'] == 'kunde' for k in d['kunden']), len(d.get('kunden', [])))
+check('alle 6 Kunden der Verwaltung, keine Interessenten, ohne Kundengruppe 201 (Mitarbeiter)', st == 200 and len(d['kunden']) == 6 and all(k['art'] == 'kunde' for k in d['kunden'])
+      and 'kggg777777777' not in [k['key'] for k in d['kunden']], len(d.get('kunden', [])))
 check('Stammfelder übernommen (Nummer, Firma, Anschrift, Telefon, E-Mail, Ansprechpartner, Vertreter, Gruppe)', k1['nr'] == '900001' and k1['firma'] == 'Musterfleischerei Nord GmbH'
       and k1['plz'] == '20095' and k1['telefon'] == '040 1234567' and k1['email'] == 'einkauf@musterfleischerei.example' and k1['vertreter'] == '11'
-      and k1['gruppe'] == 'Fleischereien Nord' and k1['gruppeNr'] == '5' and k1['ansprechpartner'] == 'Frau Beispiel, Herr Test', k1)
+      and k1['gruppe'] == 'Fleischereien Nord oh. Kondi.' and k1['gruppeNr'] == '5' and k1['ansprechpartner'] == 'Frau Beispiel, Herr Test', k1)
 check('Angebote nur als Namen', k1['angebote'] == ['Wochenangebot'], k1['angebote'])
 roh = json.dumps(d)
 check('keine Zugangsdaten der Kunden in der Antwort', 'muster-nord' not in roh and 'platzhalter-kein-echter-hash' not in roh and '"login"' not in roh)
@@ -220,6 +223,7 @@ for name, felder in (('unbekanntes Segment', {'segment': 'Raumfahrt'}), ('ungül
                      ('unbekannter Status', {'status': 'Verloren'}), ('leerer Status', {'status': ''}), ('Phase (entfallen)', {'phase': 'Angebot'})):
     check(f'Kundenblatt: {name} → 422', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': felder})[0] == 422)
 check('Kundenblatt: unbekannter Kunde → 404', Bb.call('crm_kunde_save', {'key': 'kzzz999999999', 'felder': {'segment': 'Catering'}})[0] == 404)
+check('Kundengruppe 201 (Mitarbeiter): im CRM unbekannt → 404', Bb.call('crm_kunde_save', {'key': 'kggg777777777', 'felder': {'segment': 'Catering'}})[0] == 404)
 check('Kundenblatt: ohne Felder → 422', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {}})[0] == 422)
 # inaktiver Kunde ohne Kundenblatt: „Aktiv in der Wiedervorlage“ einschalten wird gespeichert (Vergleich mit dem echten Standard „nein“)
 st, r = Bb.call('crm_kunde_save', {'key': 'keee555555555', 'felder': {'anrufAktiv': True}})
@@ -394,7 +398,9 @@ with sync_playwright() as p:
           and 'Ruhender Interessent' not in pg.inner_text('#k-tabelle') and 'Neukunde Grillhaus GmbH' in pg.inner_text('#k-tabelle')
           and pg.input_value('#k-status') == 'offen' and pg.locator('#k-phase').count() == 0)
     kopf_ = pg.eval_on_selector_all('#k-tabelle thead th', 'e => e.map((x) => x.textContent)')
-    check('Kunden: Spalte „Kontakt“ statt Telefon und Ansprechpartner; Status und Wiedervorlage', kopf_ == ['Kunde', 'Kontakt', 'Vertreter', 'Segment', 'Status', 'Wiedervorlage'], kopf_)
+    check('Kunden: Spalten Kontakt, Angebot (links neben Kategorie), Kategorie statt Segment', kopf_ == ['Kunde', 'Kontakt', 'Vertreter', 'Angebot', 'Kategorie', 'Status', 'Wiedervorlage'], kopf_)
+    check('Kunden: Filter heißen Vertreter 1, Vertreter 2, Angebot, Kategorie, Wiedervorlage',
+          [pg.evaluate(f"document.querySelector('#{i} option').textContent") for i in ('k-vertreter', 'k-vertreter2', 'k-angebot', 'k-segment', 'k-wv')] == ['Vertreter 1', 'Vertreter 2', 'Angebot', 'Kategorie', 'Wiedervorlage'])
     pg.select_option('#k-status', 'Inaktiv'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
     check('Filter Status „Nur inaktive“: Kunde und Interessent', 'Ruhender Handel' in pg.inner_text('#k-tabelle') and 'Ruhender Interessent' in pg.inner_text('#k-tabelle'))
     pg.select_option('#k-status', 'Interessent'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
@@ -432,8 +438,10 @@ with sync_playwright() as p:
     z_ = zelle()
     check('Kontakt mit Namen aus den Stammdaten (ohne Nummer): Zentrale, erster Name, „+1 weiterer“', z_['zentrale'] == 'Zentrale040 1234567'
           and z_['person'] == 'Frau Beispiel' and z_['nr'] == [] and z_['weitere'] == '+1 weiterer: Herr Test', z_)
-    angebot_ = lambda key: pg.text_content(f'#k-tabelle tr:has(button[data-oeffnen="{key}"]) td.kunde .crm-angebot')   # noqa: E731
-    check('Angebotszuordnung in der Kundenliste: wirksame Angebote mit Namen (direkt und über die Kundengruppe, einmal)', angebot_('kaaa111111111') == 'Angebot: Wochenangebot', angebot_('kaaa111111111'))
+    angebot_ = lambda key: pg.text_content(f'#k-tabelle tr:has(button[data-oeffnen="{key}"]) td.angebot')   # noqa: E731
+    check('Spalte „Angebot“: wirksame Angebote mit Namen (direkt und über die Kundengruppe, einmal)', angebot_('kaaa111111111') == 'Wochenangebot', angebot_('kaaa111111111'))
+    zeile_ = pg.inner_text('#k-tabelle tr:has(button[data-oeffnen="kaaa111111111"]) td.kunde')
+    check('Kundenzeile: Kundengruppe ohne „oh. Kondi.“, kein Signal-Hinweis, keine Angebotszeile mehr', 'Fleischereien Nord' in zeile_ and 'Kondi' not in zeile_ and 'Angebot' not in zeile_, zeile_)
     suche_eine('probe markt', 'kccc333333333')
     z_ = zelle()
     check('Zwei Nummern in einem Feld bleiben lesbar wie eingegeben (nicht zu einer Nummer verschmolzen), Durchwahl „8104-12“ bleibt',
@@ -473,10 +481,25 @@ with sync_playwright() as p:
     pg.select_option('#k-vertreter2', '-'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 5")
     check('Filter „ohne Vertreter 2“', 'Beispiel Catering' not in pg.inner_text('#k-tabelle') and 'Neukunde Grillhaus' not in pg.inner_text('#k-tabelle'))
     pg.select_option('#k-vertreter2', '')
+    zeilen_ = lambda: pg.evaluate("[...document.querySelectorAll('#k-tabelle tbody tr')].map((t) => t.innerText)")   # noqa: E731
+    pg.select_option('#k-angebot', '-'); pg.wait_for_selector('#k-tabelle td.crm-leer')
+    check('Filter Angebot „ohne Angebot“: keine (alle Kunden der Gruppe haben das Wochenangebot, Interessenten zählen nicht)', 'Keine Kunden gefunden.' in pg.inner_text('#k-tabelle'))
+    pg.select_option('#k-angebot', 'Wochenangebot'); pg.wait_for_function("document.querySelectorAll('#k-tabelle button[data-oeffnen]').length > 0")
+    check('Filter Angebot „Wochenangebot“: Kunden mit dem Angebot, keine Interessenten', pg.locator('#k-tabelle td.kunde .crm-pille.info').count() == 0 and any('Musterfleischerei' in z for z in zeilen_()), zeilen_())
+    pg.select_option('#k-angebot', '')
+    pg.select_option('#k-wv', 'Monatlich'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 1 && !!document.querySelector('#k-tabelle button[data-oeffnen=\"kddd444444444\"]')")
+    check('Filter Wiedervorlage „Monatlich“: auch über Wiedervorlage 2', 'Alpen Feinkost' in pg.inner_text('#k-tabelle'))
+    hat_wv = "[...document.querySelectorAll('#k-tabelle tbody tr')].map((t) => [...t.querySelectorAll('td.wann select')].some((x) => x.value))"
+    pg.select_option('#k-wv', '+'); pg.wait_for_function(f"(() => {{ const l = {hat_wv}; return l.length > 1 && l.every(Boolean); }})()")
+    n_mit = len(pg.evaluate(hat_wv))
+    pg.select_option('#k-wv', '-'); pg.wait_for_function(f"(() => {{ const l = {hat_wv}; return l.length > 0 && !l.some(Boolean); }})()")
+    n_ohne = len(pg.evaluate(hat_wv))
+    pg.select_option('#k-wv', ''); pg.wait_for_function(f"document.querySelectorAll('#k-tabelle tbody tr').length === {n_mit + n_ohne}")
+    check('Filter Wiedervorlage „mit“ und „ohne“ teilen die Liste vollständig', n_mit >= 2 and n_ohne >= 1, (n_mit, n_ohne))
     check('Vertreter 2 ohne „Kunden bearbeiten“: bei Kunden nur Text, bei Interessenten Auswahl', pg.locator('#k-tabelle select[data-v2-key="kbbb222222222"]').count() == 0
           and 'Vertreter 2: Vera Vertrieb' in pg.text_content('#k-tabelle tr:has(button[data-oeffnen="kbbb222222222"]) td.vt') and pg.locator(f'#k-tabelle select[data-v2-key="{INT["key"]}"]').count() == 1
           and pg.text_content(f'#k-tabelle label.crm-zweit:has(select[data-v2-key="{INT["key"]}"])').startswith('Vertreter 2'))
-    check('Interessent ohne Angebotszeile (Angebote gibt es nur für Kunden der Verwaltung)', pg.locator(f'#k-tabelle tr:has(button[data-oeffnen="{INT["key"]}"]) .crm-angebot').count() == 0)
+    check('Interessent: Angebot „—“ (Angebote gibt es nur für Kunden der Verwaltung)', pg.text_content(f'#k-tabelle tr:has(button[data-oeffnen="{INT["key"]}"]) td.angebot') == '—')
     pg.select_option(f'#k-tabelle select[data-v2-key="{INT["key"]}"]', '12'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Vertreter 2 gespeichert.'")
     check('Vertreter 2 des Interessenten direkt in der Liste gespeichert', next(i for i in dokument('crm-interessenten')['liste'] if i['id'] == INT['key'])['vertreter2'] == '12')
     with gespeichert():
@@ -494,9 +517,9 @@ with sync_playwright() as p:
     with gespeichert():
         sel.select_option('Gastronomie')
     check('Segment direkt in der Tabelle gespeichert', dokument('crm-kunden')['eintraege']['kfff666666666']['segment'] == 'Gastronomie')
-    check('1280 px: Kundenliste ohne seitliches Scrollen (Vertreter 2 und Wann passen)',
+    check('1280 px: Kundenliste mit sieben Spalten ohne seitliches Scrollen (auch mit zwei Nummern in einem Feld)',
           pg.evaluate("(() => { const t = document.querySelector('#k-tabelle'); return t.scrollWidth <= t.parentElement.clientWidth + 1; })()"),
-          pg.evaluate("[document.querySelector('#k-tabelle').scrollWidth, document.querySelector('#k-tabelle').parentElement.clientWidth]"))
+          pg.evaluate("[document.querySelector('#k-tabelle').scrollWidth, document.querySelector('#k-tabelle').parentElement.clientWidth, [...document.querySelectorAll('#k-tabelle th')].map((t) => t.offsetWidth)]"))
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_1280.png'), full_page=False)
 
     # Kunden-Pop-up: Übersicht (ohne Umsatzdaten: Hinweis), Kundenblatt, Verlauf
@@ -781,7 +804,7 @@ with sync_playwright() as p:
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
     pg.fill('#k-suche', 'fleischereien'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 5")
     check('390 px: Kunden mit Kundengruppe ohne seitliches Scrollen der Seite', pg.evaluate("document.documentElement.scrollWidth") <= 390)
-    check('390 px: Kundenliste als Karten (Firma, Vertreter, Segment, Status, Wiedervorlage) ohne inneres Seitwärtsscrollen', pg.is_hidden('#k-tabelle thead')
+    check('390 px: Kundenliste als Karten (Firma, Vertreter, Angebot, Kategorie, Status, Wiedervorlage) ohne inneres Seitwärtsscrollen', pg.is_hidden('#k-tabelle thead')
           and pg.evaluate("[...document.querySelectorAll('#k-tabelle tbody tr')].every((t) => t.scrollWidth <= t.clientWidth + 1 && getComputedStyle(t).display === 'grid')")
           and pg.evaluate("document.querySelector('#k-tabelle').scrollWidth <= document.querySelector('#k-tabelle').parentElement.clientWidth + 1"))
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_390.png'), full_page=False)
@@ -968,6 +991,7 @@ for t in range(0, 729, 7):
     if t >= 30:
         ZEILEN.append((t, '900002', '700002', 30000, 30000, 1))                    # seit 35 Tagen nichts → Bestellpause
     ZEILEN.append((t, '900003', '700002', 25000 if t <= 90 else 50000, 25000 if t <= 90 else 50000, 1))   # 10 €/kg, −50 % → kauft weniger
+    ZEILEN.append((t, '900007', '700002', 2000, 3000, 1))                          # Mitarbeiterkauf (Gruppe 201): zählt im CRM nirgends
     if t % 14 == 0:
         ZEILEN.append((t, '999999', '700002', 10000, 10000, 1))                    # ohne Kundenstammsatz
 for t in (20, 13, 6):
@@ -1048,7 +1072,7 @@ st, c = GF.call('crm_cockpit')
 z = c.get('kennzahlen') or {}
 vg = {x['nr']: x for x in c.get('vergleich') or []}
 ALLE = {'900001', '900002', '900003', '900006', '999999'}
-check('Master-Cockpit (crm.master, ohne eigenen Vertreter): alle Kunden inkl. Umsatz ohne Stammsatz', st == 200 and c['ansicht'] == 'master' and z['j365'] == summe(ALLE, *J365)
+check('Master-Cockpit (crm.master, ohne eigenen Vertreter): alle Kunden inkl. Umsatz ohne Stammsatz, ohne Mitarbeiterkäufe (Gruppe 201)', st == 200 and c['ansicht'] == 'master' and z['j365'] == summe(ALLE, *J365)
       and z['ohneStammsatz'] == 1 and z['kunden'] == 5, (st, c.get('ansicht'), z))
 check('Master: Vertreter im Vergleich – Kunden mit zwei Vertretern zählen bei beiden, „ohne Vertreter“', set(vg) == {'11', '12', '_'} and vg['11']['j365'] == summe(VERA, *J365)
       and vg['12']['j365'] == summe({'900002'}, *J365) and vg['_']['j365'] == summe({'900006'}, *J365) and vg['11']['kunden'] == 4 and vg['_']['kunden'] == 1
@@ -1128,7 +1152,8 @@ with sync_playwright() as p:
     tl = t.lower()   # Überschriften und Kennzeichen erscheinen in Großbuchstaben (CSS)
     check('UI Mein Cockpit: Titel, Vertreter, Umsatz und Menge des Monats mit Vorjahr, Signale', 'Mein Cockpit' in t and 'vertreter 11' in tl and 'vera vertrieb' in tl
           and f'Umsatz {["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"][E.month - 1]}' in t and 'zum Vorjahr' in t, t[:600])
-    check('UI Heute dran: Bestellpause mit Anrufen-Knopf', 'BESTELLPAUSE' in t.upper() and 'seit 35 Tagen nichts' in t and pg.locator('#tab-cockpit .crm-ck-liste li.h a.crm-ck-tel').count() >= 1)
+    check('UI Heute dran: Bestellpause, ohne Telefon-Knopf in den Cockpit-Listen (Inhaber 02.12.2026)', 'BESTELLPAUSE' in t.upper() and 'seit 35 Tagen nichts' in t
+          and pg.locator('#tab-cockpit .crm-ck-liste li.h').count() >= 1 and pg.locator('#tab-cockpit .crm-ck-liste a[href^="tel:"]').count() == 0)
     check('UI Signale: kauft weniger, nicht mehr gekauft', 'kauft weniger' in tl and 'Probe Markt Ost' in t and '−50,0 %' in t and 'artikel nicht mehr gekauft' in tl and 'seit 10 Wochen nicht mehr' in t, t[:900])
     check('UI Top-Kunden mit 12-Monats-Balken', pg.locator('#tab-cockpit .crm-ck-top .crm-ck-zeile:not(.kopf)').count() == 3 and pg.locator('#tab-cockpit .crm-ck-balken').first.locator('i').count() == 12)
     check('UI ohne Master: kein Umschalter', pg.locator('[data-ck-wahl]').count() == 0)
@@ -1151,7 +1176,18 @@ with sync_playwright() as p:
     check('UI Kunden: zuerst die eigenen Kunden, Auswahl Meine Kunden · Alle · Mit Signal', pg.get_attribute('[data-k-chip="mein"]', 'aria-pressed') == 'true'
           and pg.locator('#k-tabelle tbody tr').count() == 4 and pg.is_visible('[data-k-chip="signal"]'))
     pg.click('[data-k-chip="signal"]'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 3")
-    check('UI Kunden „Mit Signal“: Kennzeichen in der Liste', 'Bestellpause' in pg.inner_text('#k-tabelle') and 'kauft weniger' in pg.inner_text('#k-tabelle'))
+    check('UI Kunden „Mit Signal“: filtert, ohne Hinweis unter dem Kundennamen', 'Bestellpause' not in pg.inner_text('#k-tabelle') and 'kauft weniger' not in pg.inner_text('#k-tabelle'))
+    firmen_ = "[...document.querySelectorAll('#k-tabelle button[data-oeffnen]')].map((b) => b.textContent)"
+    pg.click('[data-k-chip="alle"]'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length > 4")
+    alle_ = pg.evaluate(firmen_)
+    pg.click('[data-k-chip="mein"]'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 4")
+    meine_ = pg.evaluate(firmen_)
+    fremd_ = next(n for n in alle_ if n not in meine_)
+    pg.fill('#k-suche', fremd_); pg.wait_for_function(f"[...document.querySelectorAll('#k-tabelle button[data-oeffnen]')].some((b) => b.textContent === {fremd_!r})")
+    check('UI Kunden: Suche über alle Vertreter, auch bei „Meine Kunden“ (Hinweis, Auswahl „Alle“)', pg.get_attribute('[data-k-chip="alle"]', 'aria-pressed') == 'true'
+          and 'Suche über alle Vertreter' in pg.inner_text('#tab-kunden .crm-titel'), (fremd_, meine_))
+    pg.fill('#k-suche', ''); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 4")
+    check('… Suchfeld leer: wieder „Meine Kunden“', pg.get_attribute('[data-k-chip="mein"]', 'aria-pressed') == 'true')
     pg.click('[data-k-chip="alle"]'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length > 4")
     pg.click('#k-tabelle button[data-oeffnen="kfff666666666"]'); pg.wait_for_selector('#dlg-kunde[open] [data-ku-panel="uebersicht"] .crm-ck-hinweis')
     ue = pg.inner_text('[data-ku-panel="uebersicht"]')
