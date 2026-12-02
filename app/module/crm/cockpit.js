@@ -418,11 +418,13 @@
       ${b ? `<button type="button" class="btn crm-ku-akt" data-ku-tab="verlauf" data-ku-fokus>${c.icon('plus')}Aktivität erfassen</button>` : ''}</section>`;
   }
   function plusTage(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+  /* Ansprechpartner wie im Kundenblatt (crm.js kontaktListe): Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer,
+     Mobilnummern beschriftet */
   function ansprechpartner(k) {
-    const c = K.c;
-    const leute = [...(k.ansprechpartner ? String(k.ansprechpartner).split(/[,;\n]+/).map((n) => ({ name: n.trim() })).filter((p) => p.name) : []), ...k.crm.kontakte];
+    const c = K.c, leute = c.kontakte(k);
     const tel = k.telefon ? `<div><b>Zentrale</b>${c.telLink(k.telefon)}</div>` : '';
-    return `<section class="crm-ku-teil"><h3>Ansprechpartner</h3>${tel}${leute.slice(0, 5).map((p) => `<div><b>${c.esc(p.name || '—')}${p.funktion ? ' · ' + c.esc(p.funktion) : ''}</b>${p.telefon || p.telefon2 ? [p.telefon, p.telefon2].filter(Boolean).map(c.telLink).join(' · ') : p.email ? `<a href="mailto:${c.esc(p.email)}">${c.esc(p.email)}</a>` : ''}</div>`).join('')}
+    const wege = (p) => { const n = c.nummern(p); return n.length ? n.map((x) => (x.art === 'Mobil' ? '<small>Mobil</small> ' : '') + c.telLink(x.nr)).join(' · ') : p.email ? `<a href="mailto:${c.esc(p.email)}">${c.esc(p.email)}</a>` : ''; };
+    return `<section class="crm-ku-teil"><h3>Ansprechpartner</h3>${tel}${leute.slice(0, 5).map((p) => `<div><b>${c.esc(p.name || '—')}${p.funktion ? ' · ' + c.esc(p.funktion) : ''}</b><span>${wege(p)}</span></div>`).join('')}
       ${!tel && !leute.length ? '<p class="crm-leer">Keine Ansprechpartner hinterlegt.</p>' : ''}${k.crm.praeferenz ? `<small class="crm-klein">${c.esc(k.crm.praeferenz)}</small>` : ''}</section>`;
   }
 

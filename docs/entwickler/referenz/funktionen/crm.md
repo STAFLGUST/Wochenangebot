@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 172 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 183 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -148,7 +148,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 - `auffaellig(x)`
 - `naechsterSchritt(k)`
 - `plusTage(iso, n)`
-- `ansprechpartner(k)`
+- `ansprechpartner(k)` – Ansprechpartner wie im Kundenblatt (crm.js kontaktListe): Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer, Mobilnummern beschriftet
 
 ## `app/module/crm/crm.js`
 
@@ -159,8 +159,11 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Datum, Zahlen, Namen**
 
-- `namen(k)` – Alle Ansprechpartner (Stammdaten + Kundenblatt) und Telefonnummern eines Kunden
+- `namen(k)` – Alle Ansprechpartner (Stammdaten + Kundenblatt) und Telefonnummern eines Kunden (Suche, Cockpit)
 - `telefone(k)`
+- `telAnzeige(n)` – Telefonnummern überall gleich zeigen, gespeichert bleibt die Eingabe: Vorwahl, Leerzeichen, Rufnummer ohne Gliederung („0172 - 630 15 60“ → „0172 6301560“).
+- `kontaktListe(k)` – Ansprechpartner eines Kunden: die des Kundenblatts (i = Stelle; der erste ist der Hauptansprechpartner), danach Namen aus den Stammdaten bzw. der Adresse des …
+- `kontaktZelle(k)` – Spalte „Kontakt“ (Kundenliste, Wiedervorlagen): Zentrale, Hauptansprechpartner mit seinen eigenen Nummern, weitere als Hinweis – jede Nummer steht bei ihrem …
 - `kw(d)` – Anruf-Rhythmus: in wie vielen Tagen ist der nächste Termin?
 - `naechsterAnruf(r)`
 
@@ -190,7 +193,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 - `kundenListe()`
 - `v2Zelle(k)`
-- `wannZelle(k)` – Wann (Anruf-Rhythmus der Wiedervorlage) in der Liste; ein zweiter Rhythmus steht darunter (ändern im Kundenblatt)
+- `wannZelle(k)` – Wann (Anruf-Rhythmus der Wiedervorlage) und darunter „Wiedervorlage 2“ (zweiter Rhythmus) – beide direkt in der Liste änderbar (Inhaber 02.12.2026)
 - `suchText(k)` – Durchsuchbarer Text eines Kunden (Kundenliste und Kartensuche), zwischengespeichert bis zum nächsten Laden
 - `kunden()`
 
@@ -240,15 +243,24 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 - `feld(label, name, k, typ, extra)`
 - `auswahl(label, name, k, liste, leer)`
-- `kontaktZeile(p)`
+- `kontaktKarten(k)` – Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten als eigene Karte (übernehmbar).
+- `anrufenKnopf(k)` – Kopf des Kunden-Pop-ups: eine Nummer als Knopf, mehrere als Menü „Anrufen“ (Zentrale, dann die Ansprechpartner)
 - `stammdaten(k)`
 - `kuReiter(k)`
 - `kuTabZeigen(tab)`
 - `oeffne(key, tab)`
+- `kopfAktionen(k)`
+- `kontakteNeu(k)` – Nach dem Speichern von Ansprechpartnern: Karten, Menü „Anrufen“ und die Liste dahinter neu zeigen
+
+**Fenster „Ansprechpartner“ (anlegen, ändern, entfernen, Hauptansprechpartner)**
+
+- `kontaktDialog(i, vorlage)`
+- `ktMeldung(text)`
+- `speichereKontakt(entfernen)`
+- `hauptKontakt(i)`
 - `ladeVerlauf(key)`
 - `kuAktivitaeten(key)` – Übersicht: die letzten drei Aktivitäten (aus dem geladenen Verlauf)
 - `blattStatus(text, art)`
-- `kontakteAusFormular()`
 
 **Interessent**
 
@@ -311,6 +323,8 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `dokument(name)`
 - `kunde(i, nr, firma, plz, ort, land, aktiv, vt, vt2, angebote, **extra)`
 - `anmelden(user, pw, ip, breite, thema)`
+- `suche_eine(q, key)`
+- `zelle()` – Spalte „Kontakt“: jede Nummer steht bei ihrem Besitzer (vorher zwei unabhängige Spalten, Firmennummer neben dem ersten Namen)
 - `vj(d_)`
 - `summe(kunden, von, bis)`
 - `seite(user, pw, ip, breite, thema)`

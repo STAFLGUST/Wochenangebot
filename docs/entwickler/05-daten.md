@@ -597,13 +597,16 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Verwaltung (`active`, Aktiv-Regel des WinAB-Imports) bzw. des Interessenten (`aktiv`) – `crm_blatt()`. „Aktiv in der
   Wiedervorlage“ (`anrufAktiv`) folgt ohne Eintrag dem Status. Ältere Einträge mit `phase` bleiben unverändert gespeichert
   (Rückfall auf die Vorversion), werden aber nicht mehr gezeigt. Die Liste (`crm_liste`) liefert dazu `aktiv` (= Status nicht
-  Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren).
+  Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren);
+  die Oberfläche nennt die Felder „Telefon (Büro, Durchwahl)“ und „Mobil“ (= `telefon2`, seit 02.12.2026). Der erste Eintrag in
+  `kontakte` ist der Hauptansprechpartner (Reihenfolge, kein eigenes Feld). Ob eine Nummer „Mobil“ heißt, entscheidet die Vorwahl
+  (015x–017x); angezeigt wird sie einheitlich (`telAnzeige` in `crm.js`), gespeichert bleibt die Eingabe.
   Segment, Wann und Wann 2 pflegt auch der Kunden-Dialog der Verwaltung: Aktion `kunden` liefert mit „CRM ansehen“ `crm`
   (`crm_vertrieb_auswahl`: Auswahllisten und gesetzte Werte), `kunde_save` nimmt `crm` an (`crm_vertrieb_pruefen` vor dem
   Speichern der Stammdaten, Recht „CRM bearbeiten“; danach `crm_vertrieb_setzen`).
   Ansprechpartner und Notiz ersetzt der Browser im Ganzen; er schickt dazu ihren Stand beim Öffnen als `vorher` mit (optional,
   nur erweitert) – weicht der gespeicherte Wert ab, antwortet der Server 409 `konflikt` mit dem aktuellen Kunden. Der Browser
-  zeigt dann die neuen Ansprechpartner; bei der Notiz bleibt der eigene Text im Feld, die fremde Fassung steht im Hinweis
+  zeigt dann die neuen Ansprechpartner (das Fenster „Ansprechpartner“ bleibt mit den Eingaben offen); bei der Notiz bleibt der eigene Text im Feld, die fremde Fassung steht im Hinweis
   darunter („Meinen Text speichern“ überschreibt sie bewusst).
 - **`crm-interessenten`**: `{"rev": 2, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "vertreter": "", "vertreter2": "", "aktiv": true, "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
 - **`crm-aktivitaeten`**: `{"rev": 40, "updatedAt": "…", "liste": [{"id": "a…", "key": "k…", "art": "Telefonat", "notiz": "…", "naechster": "…", "faellig": "…", "at": "…", "von": "…", "vonId": "u…", "firma": "Testfirma GmbH", "nr": "10001"}]}`.
