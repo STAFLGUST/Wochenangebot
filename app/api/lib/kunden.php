@@ -205,6 +205,39 @@ function kunde_vertreter2_setzen(string $id, string $nr): array
     return $c;
 }
 
+/* Vertreter der REWE-Märkte – Schnittstelle der Verwaltung für das Modul REWE (Inhaber 02.12.2026: „Vertreter folgt der Zuordnung
+   im REWE-Tool“). $soll: Kd.-Nr. (code_key) → Vertreternummer des zuständigen Mitarbeiters. Gesetzt wird nur ein bekannter
+   Vertreter; der Kunde trägt dann „vertreterRewe“, und der WinAB-Import überschreibt seinen Vertreter nicht mehr
+   (module/verwaltung/import.php). Fehlt das Soll (niemand zuständig, keine Vertreternummer am Mitarbeiter, Markt entfernt),
+   entfällt die Markierung – der Vertreter bleibt, bis der Import ihn wieder setzt. Schreibt nur bei Änderung; liefert die Zahl
+   der Kunden mit neuem Vertreter. */
+function kunden_vertreter_rewe(array $soll): int
+{
+    $bekannt = array_flip(array_map('strval', array_column(vertreter_load()['groups'], 'nr')));
+    $aend = with_lock('kunden', function () use ($soll, $bekannt) {
+        $d = customers_load(); $aend = []; $schreiben = false;
+        foreach ($d['customers'] as $i => $c) {
+            $nr = trim((string)($c['nr'] ?? ''));
+            $vt = $nr !== '' ? (string)($soll[code_key($nr)] ?? '') : '';
+            $alt = (string)($c['vertreter'] ?? '');
+            if ($vt !== '' && isset($bekannt[$vt])) {
+                if ($alt === $vt && !empty($c['vertreterRewe'])) continue;
+                $c['vertreter'] = $vt; $c['vertreterRewe'] = now();
+                if ($alt !== $vt) { $c['changed'] = now(); $aend[] = [$c, $alt]; }
+            } elseif (!empty($c['vertreterRewe'])) unset($c['vertreterRewe']);
+            else continue;
+            $d['customers'][$i] = $c; $schreiben = true;
+        }
+        if ($schreiben) { $d['rev'] = (int)$d['rev'] + 1; $d['updatedAt'] = now(); customers_save($d); }
+        return $aend;
+    });
+    if ($aend) audit('customers', 'Vertreter aus der REWE-Zuordnung (' . count($aend) . ' Kunden)', array_map(function ($x) {
+        [$c, $alt] = $x;
+        return ['k' => "c{$c['id']}|vertreter", 'code' => (string)($c['nr'] ?? ''), 'name' => (string)$c['firma'], 'f' => CUSTOMER_LABELS['vertreter'], 'from' => $alt, 'to' => (string)$c['vertreter']];
+    }, $aend));
+    return count($aend);
+}
+
 /* ---------------- Listen der Stammdaten (Kundengruppen, VK-Gruppen, Vertreter, Versandarten, Lieferanten, Abteilungen) ----------------
    Dokument je Liste (Name wie die Liste): { rev, groups: [{ nr, name, …Felder der Liste }], updatedAt, updatedBy }.
    Kunden verweisen über „gruppe“ auf eine Kundengruppe, über „vertreter“/„vertreter2“ auf Vertreter und über „versandart“

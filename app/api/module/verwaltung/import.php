@@ -123,7 +123,8 @@ function kunden_dmy(string $iso): string { return preg_match('/^(\d{4})-(\d{2})-
    Neuanlage in den letzten 18 Monaten (bzw. mit „*“) werden inaktiv und mit „autoInaktiv“ gekennzeichnet; kommt wieder eine
    Rechnung, werden nur so gekennzeichnete Kunden wieder aktiv – von Hand deaktivierte bleiben inaktiv, von Hand wieder
    aktivierte („aktivVonHand“, kunde_save) aktiv. Kunden, die sich in den 18 Monaten auf der Angebotsseite angemeldet haben, bleiben aktiv. Kunden, die nicht in der Datei stehen, bleiben unverändert.
-   Vertreter 2, der von Hand geändert wurde („vertreter2VonHand“: kunde_save oder Kundenliste des CRM), überschreibt der Import nicht (Inhaber 01.12.2026).
+   Vertreter 2, der von Hand geändert wurde („vertreter2VonHand“: kunde_save oder Kundenliste des CRM), überschreibt der Import nicht (Inhaber 01.12.2026),
+   ebenso den Vertreter der REWE-Märkte („vertreterRewe“: folgt der Zuordnung im Modul REWE, Inhaber 02.12.2026).
    $b: rows, anlegen, aktivRegel, wawiFelder (Felder, die die Datei enthält), quelle, rev (nur Übernahme). $pruefen: nur Vorschau.
    $details: zusätzlich Ergebnis je Zeile („zeilen“). Die Rechte- und Bestätigungsprüfung macht der Aufrufer (Aktion kunden_import bzw. Importzentrale). */
 function kunden_import_lauf(array $b, bool $pruefen, bool $details = false): array
@@ -203,6 +204,7 @@ function kunden_import_lauf(array $b, bool $pruefen, bool $details = false): arr
             $c = $d['customers'][$idx];
             $neu = $c; $diff = [];
             if (!empty($c['vertreter2VonHand'])) $x['vertreter2'] = '';   // von Hand gesetzt: bleibt (leerer Wert ändert nichts)
+            if (!empty($c['vertreterRewe'])) $x['vertreter'] = '';        // REWE-Markt: Vertreter folgt der Zuordnung im Modul REWE (kunden_vertreter_rewe)
             foreach (['nr', 'gruppe', 'vertreter', 'vertreter2', 'versandart', 'strasse', 'plz', 'ort', 'land', 'telefon'] as $f) if ($x[$f] !== '' && (string)($c[$f] ?? '') !== $x[$f]) $neu[$f] = $x[$f];   // Warenwirtschaft führt Adresse, Gruppe, Vertreter, Versandart
             foreach (['firma', 'email'] as $f) if ($x[$f] !== '' && (string)($c[$f] ?? '') === '') $neu[$f] = $x[$f];                                     // nur ergänzen
             foreach (array_merge(['firma', 'email'], ['nr', 'gruppe', 'vertreter', 'vertreter2', 'versandart', 'strasse', 'plz', 'ort', 'land', 'telefon']) as $f) if ((string)($c[$f] ?? '') !== (string)($neu[$f] ?? '')) $diff[$f] = [(string)($c[$f] ?? ''), (string)$neu[$f]];

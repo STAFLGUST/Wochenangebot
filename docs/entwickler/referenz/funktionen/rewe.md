@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 186 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+5 Dateien, 187 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/rewe.php`
 
@@ -107,6 +107,7 @@ _REWE · Vordisposition Dry Aged_
 - `rw_ab(hist, kw, feld)` – Wert zur KW: letzter Eintrag mit ab ≤ KW; vor dem ersten Eintrag gilt der erste
 - `rw_ab_setzen(hist, kw, feld, wert)` – Neuer Wert ab KW: spätere Einträge entfallen, gleicher Wert wie vorher → keine Änderung
 - `rw_zustaendig(m, kw)`
+- `rw_vertreter_abgleich()` – Vertreter der Märkte im Kundenstamm = Vertreternummer des Mitarbeiters, der in der laufenden KW zuständig ist (Inhaber 02.12.2026) – geschrieben über …
 - `rw_lw(m, kw)`
 
 **Team und Sichtbarkeit (GR-103, serverseitig je Markt)**

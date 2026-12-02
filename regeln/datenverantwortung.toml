@@ -525,7 +525,7 @@ name = "kunden"
 eigentuemer = "verwaltung"
 bereich = "kundenseite"
 leser = ["angebot", "crm", "rewe", "controlling", "leergut"]   # CRM, REWE, Controlling und Leergut: nur lesend über customers_load (E-1); REWE-Märkte sind WinAB-Kunden (Name, Anschrift über die Kd.-Nr.); Controlling: Firma, Ort, Vertreter, Kundengruppe der Umsatzauswertung; Leergut: Firma je Kd.-Nr. für neue Kundenkonten aus der WinAB-Datei, Versandart und Lademittelbestand laut WinAB (Anzeige)
-schreiber = ["angebot", "plattform", "crm"]   # Altbestand: Kundenportal (Passwort, Abmelden), Kunden-E-Mails; CRM: Vertreter 2 über kunde_vertreter2_setzen der Verwaltung (Inhaber 01.12.2026) und „letzte E-Mail“ (mailLast) nur über die Versandfunktionen des Angebots (einzel_mail, angebotslink_senden – „Angebot senden“, 02.12.2026)
+schreiber = ["angebot", "plattform", "crm", "rewe"]   # Altbestand: Kundenportal (Passwort, Abmelden), Kunden-E-Mails; REWE: Vertreter der Märkte über kunden_vertreter_rewe der Verwaltung (folgt der Zuordnung, Inhaber 02.12.2026); CRM: Vertreter 2 über kunde_vertreter2_setzen der Verwaltung (Inhaber 01.12.2026) und „letzte E-Mail“ (mailLast) nur über die Versandfunktionen des Angebots (einzel_mail, angebotslink_senden – „Angebot senden“, 02.12.2026)
 schutz = "vertraulich"
 beschreibung = "Kundenzugänge des Portals (Passwort nur als Hash, GR-003); bis Trennstufe 2 auch alle Stammdaten, danach nur die Felder unter felder_kundenseite"
 # Ab Trennstufe 2 im gemeinsamen Ordner nur diese Felder (lib/kunden.php kunden_teilen); emailMaske: gekürzte Adresse für die Abmeldeseite
