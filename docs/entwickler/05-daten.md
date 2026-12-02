@@ -716,11 +716,19 @@ die vier Listen, zuletzt der neue Stamm ohne Marke. Bleibt die Marke nach einem 
 
 Kontoauszug aus Excel (`leergut_konto_import`, nur mit `leergut.verwalten`, `vorschau: true` schreibt nichts): `{"partner": "<Partner-ID>", "datei": "…",
 "bewegungen": [{"datum": "…", "zugang": {"e2": 11}, "abgang": {"e2": 5}}], "abstimmungen": [{"stichtag": "…", "saldo": {"e2": 200}}]}` – der Browser liest
-die .xlsx (Blätter „Pro Tag“ und „Stand Monatsende“, bekommen = `zugang`, mitgegeben = `abgang`), der Server ergänzt nur (`lg_konto_abgleich`): ein Tag ohne
-nicht stornierte Buchung des Kontos wird als Bewegung mit `quelle: "konto"` gebucht, mit gleichen Summen je Lademittel übersprungen (`gleich`), mit anderen
-Summen nicht gebucht und gemeldet (`abweichend`); ein Auszug mit gleichem Stichtag am Konto wird übersprungen, sonst offen mit `herkunft: "konto"` angelegt
-(`eigen` nach den neuen Buchungen). Ein zweiter Lauf mit derselben Datei ändert nichts. Antwort: `zahlen`, `abweichend`, `konto` (unser Saldo bis zum letzten
-Stichtag der Datei vorher/nachher neben dem Stand laut Datei); Fehler je Zeile in `fehler`, dann wird nichts gebucht.
+die .xlsx (Blätter „Pro Tag“ und „Stand Monatsende“, bekommen = `zugang`, mitgegeben = `abgang`; Beschriftungen nur bei genau einem gleichnamigen aktiven
+Lademittel, Monate ohne Jahr nur, wenn genau ein Jahr zu den Tagen passt), der Server prüft (`lg_konto_pruefen`) und gleicht ab (`lg_konto_abgleich`). Abgelehnt
+(422) werden inaktive Konten und Konten mit WinAB-Nummer (`kundenNr`, `lieferantNr`, `lieferantNrWeitere`): sie füllt WinAB, eine zweite Quelle würde doppelt buchen.
+Der Beginn des Kontos ist der späteste Tag einer nicht stornierten Buchung vom Typ `anfang` oder mit `quelle: "import"` und der späteste Stichtag einer
+bestätigten Abstimmung; bis dahin ist das Konto geführt. Je Tag der Datei gilt die erste passende Regel: bis zum Beginn `vorBeginn`; mit nicht stornierten
+Buchungen des Kontos `gleich` (gleiche Summen je Lademittel) oder `abweichend` (nicht gebucht, beide Werte in der Antwort); nur mit stornierter Buchung der
+Quelle `konto` `storniert` (bewusst, kommt nicht zurück); sonst `neu` (Bewegung mit `quelle: "konto"`). `andere` listet nicht gebuchte Fremdbuchungen nach dem Beginn
+zwischen erstem und letztem Tag der Datei an Tagen, die nicht in der Datei stehen (mögliche Doppelte auf verschobenem Datum). Je Stichtag: nach heute `zukunft`;
+Abstimmung des Kontos mit gleichem Stichtag `da` (gleicher Saldo) oder `abweichend` (unverändert); sonst `neu` (offen, `herkunft: "konto"`, `eigen` nach den neuen
+Buchungen). Ein zweiter Lauf mit derselben Datei ändert nichts. Antwort: `zahlen` (`neu`, `gleich`, `abweichend`, `storniert`, `vorBeginn`, `abstimmungenNeu`,
+`abstimmungenDa`, `abstimmungenAbweichend`, `abstimmungenZukunft`), `beginn`, `abweichend`, `storniert`, `andere`, `auszuege` (je Stichtag `art`, Saldo laut Datei und
+im Modul) und `konto` (unser Saldo bis zum letzten vergangenen Stichtag der Datei vorher/nachher neben `auszug`, dem Stand laut Datei); Fehler je Zeile in `fehler`,
+dann wird nichts gebucht. Grenzen (422): `LG_MAX_KONTO_ZEILEN` je Teil, `LG_MAX_BEWEGUNGEN`, `LG_MAX_ABSTIMMUNGEN`.
 
 WinAB-Datei (`leergut_winab_import`, nur mit `leergut.verwalten`, `vorschau: true` schreibt nichts): `{"bericht": {"datei": "…", "von": "<Übernehmen ab>",
 "bis": "<Stand>", "dateiVon": "<Beginn der Datei>"?, "lfVon": "<Lieferantenbelege ab>"?, "quelle": "csv"?}, "kunden": [{"nr": "9100001", "name": "…"?}],

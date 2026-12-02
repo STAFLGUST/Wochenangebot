@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-4 Dateien, 139 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+4 Dateien, 147 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/leergut.php`
 
@@ -96,7 +96,8 @@ _Leergut · Leergutkonten und Abstimmung_
 
 **Kontoauszug aus Excel (z. B. Packmittel-Konto bei DACHSER)**
 
-- `lg_konto_abgleich(b, stamm, bew, abst, me)`
+- `lg_konto_pruefen(b, stamm)`
+- `lg_konto_abgleich(k, bew, abst, me)` – Abgleich geprüfter Dateizeilen mit dem Konto: ['neueBewegungen', 'neueAbstimmungen', 'antwort'] – schreibt nichts
 
 **WinAB: Lademittelbewegungen (CSV „Lademittelbewegungen komplett“ oder Bericht „… Kunden“ als .XLS)**
 
@@ -183,9 +184,10 @@ _STAFL-Plattform · Leergut – Oberfläche der Leergutkonten_
 
 **Kontoauszug aus Excel einlesen (Packmittel-Konto eines Partners, z. B. DACHSER)**
 
-- `lmNachKopf(text)`
+- `lmNachKopf(text)` – Lademittel zu einer Beschriftung („Fleischkästen (E2)“, „Euro-Paletten“): nur gleicher Name, Kurzname oder Kennung (Klammerinhalt oder ganze Beschriftung, …
+- `monatZelle(v)` – Monatszelle → [Monat, Jahr oder 0]: Datum (Seriennummer oder Date), „August 2026“ oder nur „August“
 - `leseKonto(sheets, datei, partner)`
-- `zeigeKontoauszug(st, d)`
+- `zeigeKontoauszug(d)`
 
 **Bilanz und Inventur**
 
@@ -271,3 +273,9 @@ _Leergut (Modul leergut, Oberfläche leergut.intern unter /module/leergut/) – 
 - `saldo_bis(liste, bis)`
 - `konto_der(pid)`
 - `tag(d, bk, mg)`
+- `zahlen(**kw)`
+- `ka_variante(name, aendern, fehlertext)`
+- `umbenennen(zelle, wert)`
+- `f_(wb_)`
+- `ohne_seite(wb_)`
+- `monat_mit_jahr(wb_)`
