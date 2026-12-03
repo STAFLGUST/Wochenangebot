@@ -429,8 +429,25 @@ with sync_playwright() as p:
           filter_ == ['Vertreter 1', 'Vertreter 2', 'Angebot', 'Kategorie', 'Wiedervorlage 1', 'Wiedervorlage 2', 'Termin'], filter_)
     pg.select_option('#k-status', 'Inaktiv'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
     check('Filter Status „Nur inaktive“: Kunde und Interessent', 'Ruhender Handel' in pg.inner_text('#k-tabelle') and 'Ruhender Interessent' in pg.inner_text('#k-tabelle'))
+
+    def kundenblatt_oeffnen(key):
+        """Kunden-Pop-up eines Kunden der Liste im Reiter „Kundenblatt“ öffnen"""
+        pg.click(f'#k-tabelle button[data-oeffnen="{key}"]'); pg.wait_for_selector('#dlg-kunde[open]')
+        pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden])')
+
+    def popup_schliessen():
+        pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
+    kundenblatt_oeffnen('keee555555555')
+    check('Kundenblatt eines in der Verwaltung inaktiven Kunden: Hinweis „inaktiv“ neben „Stammdaten“', pg.inner_text('#kunde-inhalt .crm-ku-stamm .crm-pille') == 'inaktiv')
+    popup_schliessen()
     pg.select_option('#k-status', 'Interessent'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
     check('Filter Status „Nur Interessenten“ (ohne den inaktiven)', 'Neukunde Grillhaus' in pg.inner_text('#k-tabelle') and 'Ruhender Interessent' not in pg.inner_text('#k-tabelle'))
+    kundenblatt_oeffnen(INT['key'])
+    st_ = pg.inner_text('#kunde-inhalt .crm-ku-stamm')
+    check('Kundenblatt eines Interessenten: rechts „Adresse des Interessenten“ mit „Adresse bearbeiten“, ohne aktiv/inaktiv und ohne „Pflege in der Verwaltung“',
+          'Adresse des Interessenten' in st_ and pg.locator('#kunde-inhalt .crm-ku-stamm [data-interessent-bearbeiten]').count() == 1
+          and pg.locator('#kunde-inhalt .crm-ku-stamm .crm-pille').count() == 0 and 'Pflege in der Verwaltung' not in st_, st_)
+    popup_schliessen()
     pg.select_option('#k-status', 'alle'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 9")
     check('Filter Status „Alle“: Kunden und Interessenten', True)
     pg.select_option('#k-status', 'offen')
@@ -602,20 +619,22 @@ with sync_playwright() as p:
           and dokument('crm-kunden')['eintraege']['kaaa111111111']['praeferenz'] == 'lieber nachmittags', pg.input_value(pf_))
     # neuer Aufbau (Entwurf „CRM Kundenblatt“, Inhaber 03.12.2026): Vertrieb in Gruppen, Stammdaten rechts, Schalter, Abstand zu heute
     def rel_(iso):
+        """Abstand eines Datums zu heute wie relTag in crm.js („heute“, „in 3 Tagen“, „vor 5 Tagen“)"""
         if not iso:
             return ''
-        t = (dt.date.fromisoformat(iso) - dt.date.today()).days
+        t = (dt.date.fromisoformat(iso) - dt.date.fromisoformat(HEUTE)).days
         return {0: 'heute', 1: 'morgen', -1: 'gestern'}.get(t, f'in {t} Tagen' if t > 0 else f'vor {-t} Tagen')
+    gruppen_ = pg.eval_on_selector_all('#kunde-inhalt .crm-vgruppe > h4', 'e => e.map((x) => x.textContent)')
+    check('Kundenblatt neu: Vertrieb in den Gruppen Einordnung · Anrufen · Termine · Kontakt', gruppen_ == ['Einordnung', 'Anrufen', 'Termine', 'Kontakt'], gruppen_)
     box_ = lambda s: pg.eval_on_selector(s, 'e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }')   # noqa: E731
     haupt_, stamm_ = box_('#kunde-inhalt .crm-ku-blatt > .haupt'), box_('#kunde-inhalt .crm-ku-stamm')
+    hinweis_ = pg.inner_text('#kunde-inhalt .crm-ku-stamm .crm-pille')
+    check('1280 px: Stammdaten rechts neben Vertrieb, Hinweis „aktiv“ statt Feld „In der Verwaltung“', stamm_[0] >= haupt_[2] and abs(stamm_[1] - haupt_[1]) < 2
+          and hinweis_ == 'aktiv' and 'In der Verwaltung' not in pg.inner_text('#kunde-inhalt .crm-stamm'), (haupt_, stamm_, hinweis_))
     wv_alt_ = dokument('crm-kunden')['eintraege']['kaaa111111111']['wiedervorlage']
     rel_feld_ = lambda n: pg.inner_text(f'#kunde-inhalt input[data-blatt="{n}"] + .crm-relativ')   # noqa: E731
-    check('Kundenblatt neu: Vertrieb in Gruppen Einordnung · Anrufen · Termine · Kontakt, Stammdaten rechts daneben mit Hinweis „aktiv“, Datum mit Abstand zu heute',
-          pg.eval_on_selector_all('#kunde-inhalt .crm-vgruppe > h4', 'e => e.map((x) => x.textContent)') == ['Einordnung', 'Anrufen', 'Termine', 'Kontakt']
-          and stamm_[0] >= haupt_[2] and abs(stamm_[1] - haupt_[1]) < 2 and pg.inner_text('#kunde-inhalt .crm-ku-stamm .crm-pille') == 'aktiv'
-          and 'In der Verwaltung' not in pg.inner_text('#kunde-inhalt .crm-stamm') and rel_feld_('wiedervorlage') == rel_(wv_alt_) != '',
-          (haupt_, stamm_, rel_feld_('wiedervorlage'), wv_alt_))
-    in_3_ = (dt.date.today() + dt.timedelta(days=3)).isoformat()
+    check('Datum mit Abstand zu heute darunter', rel_feld_('wiedervorlage') == rel_(wv_alt_) != '', (rel_feld_('wiedervorlage'), wv_alt_))
+    in_3_ = (dt.date.fromisoformat(HEUTE) + dt.timedelta(days=3)).isoformat()
     pg.fill('#kunde-inhalt input[data-blatt="wiedervorlage"]', in_3_); pg.press('#kunde-inhalt input[data-blatt="wiedervorlage"]', 'Tab')
     pg.wait_for_function("document.querySelector('#kunde-inhalt input[data-blatt=\"wiedervorlage\"] + .crm-relativ').textContent === 'in 3 Tagen'")
     check('Wiedervorlage geändert: gespeichert, darunter „in 3 Tagen“', dokument('crm-kunden')['eintraege']['kaaa111111111']['wiedervorlage'] == in_3_)

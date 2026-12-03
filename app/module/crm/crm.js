@@ -764,7 +764,7 @@
   /* ---------- Kundenblatt ---------- */
   let offenKey = '';
   let basis = {};   // Ansprechpartner, wie sie im offenen Kundenblatt stehen (für die Konfliktprüfung beim Speichern)
-  const relTag = (iso) => { if (!iso) return ''; const t = tageBis(iso); return t === 0 ? 'heute' : t === 1 ? 'morgen' : t === -1 ? 'gestern' : t > 0 ? `in ${t} Tagen` : `vor ${-t} Tagen`; };
+  const relTag = (iso) => { if (!iso) return ''; const t = tageBis(iso); return ({ 0: 'heute', 1: 'morgen', [-1]: 'gestern' })[t] ?? (t > 0 ? `in ${t} Tagen` : `vor ${-t} Tagen`); };
   const schalterText = (an) => (an ? 'Ja, anrufen' : 'Nein');
   function feld(label, name, k, typ = 'text') {   // Datum mit Abstand zu heute darunter („in 6 Tagen“)
     return `<label>${esc(label)}<input type="${typ}" data-blatt="${name}" value="${esc(k.crm[name] ?? '')}"${darf() ? '' : ' disabled'}>${typ === 'date' ? `<small class="crm-relativ">${relTag(k.crm[name])}</small>` : ''}</label>`;
@@ -772,13 +772,8 @@
   function auswahl(label, name, k, liste, leer = null) {
     return `<label>${esc(label)}<select data-blatt="${name}"${darf() ? '' : ' disabled'}>${opts(liste, k.crm[name], leer)}</select></label>`;
   }
-  const schalter = (k) => `<label class="crm-schalter">In der Wiedervorlage<span><input type="checkbox" role="switch" data-blatt="anrufAktiv"${k.crm.anrufAktiv ? ' checked' : ''}${darf() ? '' : ' disabled'}><b>${schalterText(k.crm.anrufAktiv)}</b></span></label>`;
-  const gruppe = (titel, felder, inhalt) => `<div class="crm-vgruppe"><h4>${titel}</h4><div class="crm-felder ${felder}">${inhalt}</div></div>`;
-  /* Zusatz am gespeicherten Feld neu: Abstand zu heute am Datum, Ja/Nein am Schalter */
-  function blattZusatz(el, k) {
-    const z = el.parentElement.querySelector('.crm-relativ, b');
-    if (z) z.textContent = el.type === 'checkbox' ? schalterText(k.crm.anrufAktiv) : relTag(k.crm[el.dataset.blatt]);
-  }
+  const schalter = (k) => `<label class="crm-schalter">In der Wiedervorlage<span><input type="checkbox" role="switch" data-blatt="anrufAktiv"${k.crm.anrufAktiv ? ' checked' : ''}${darf() ? '' : ' disabled'}><b aria-hidden="true">${schalterText(k.crm.anrufAktiv)}</b></span></label>`;
+  const gruppe = (titel, spalten, ...felder) => `<div class="crm-vgruppe"><h4>${titel}</h4><div class="${['crm-felder', spalten].filter(Boolean).join(' ')}">${felder.join('')}</div></div>`;
   /* Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten
      als eigene Karte (übernehmbar). Bearbeitet wird im Fenster „Ansprechpartner“ (kontaktDialog), nicht in der Karte. */
   function kontaktKarten(k) {
@@ -825,12 +820,35 @@
     const dd = (t, v, weit = false) => `<div${weit ? ' class="weit"' : ''}><dt>${esc(t)}</dt><dd>${v || '<span class="crm-gedaempft">—</span>'}</dd></div>`;
     const adr = [k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.land].filter(Boolean).map(esc).join('<br>');
     // Ansprechpartner der Stammdaten stehen als Karte unter „Ansprechpartner“
-    // „In der Verwaltung aktiv/inaktiv“ steht als Hinweis neben der Überschrift
     return `<dl class="crm-stamm">
       ${dd('Kundennummer', esc(k.nr))}${dd('Kundengruppe', esc(k.gruppe))}${dd('Vertreter', esc(vName(k.vertreter)))}${dd('Vertreter 2', esc(vName(k.vertreter2)))}
       ${dd('Anschrift', adr, true)}${dd('Zentrale', k.telefon ? telLink(k.telefon) : '')}${dd('Angebote', esc(k.angebote.join(', ')))}
       ${dd('E-Mail', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : '', true)}
     </dl>`;
+  }
+  /* Reiter „Kundenblatt“ (Entwurf des Inhabers 03.12.2026): links Vertrieb in Gruppen und die Ansprechpartner, rechts die
+     Stammdaten (aktiv/inaktiv laut Verwaltung) bzw. die Adresse des Interessenten */
+  function kundenblattHtml(k) {
+    const b = darf(), rh = S.d.rhythmen, offen = '— nicht festgelegt —', kunde = k.art === 'kunde';
+    const kopf = kunde ? `<h3>Stammdaten</h3><span class="crm-pille ${k.stammAktiv ? 'ok' : 'warn'}" title="In der Verwaltung">${k.stammAktiv ? 'aktiv' : 'inaktiv'}</span>`
+      : `<h3>Adresse des Interessenten</h3>${b ? '<button type="button" class="btn" data-interessent-bearbeiten>Adresse bearbeiten</button>' : ''}`;
+    const fuss = kunde ? `<p class="crm-klein">Pflege in der Verwaltung${S.d.rechte.stammdaten ? ` · <a href="${esc(verwaltungKunden())}" target="_blank" rel="noopener">Kunden öffnen ${icon('extern')}</a>` : ''}</p>` : '';
+    return `<div class="crm-ku-blatt">
+      <div class="haupt">
+        <section class="crm-ku-karte crm-vertrieb">
+          <div class="crm-vertrieb-kopf"><h3>Vertrieb</h3><span class="crm-status" id="blatt-status">${b ? 'Wird beim Verlassen eines Feldes gespeichert.' : 'Nur ansehen – zum Bearbeiten fehlt das Recht „CRM bearbeiten“.'}</span></div>
+          ${gruppe('Einordnung', 'zwei', auswahl('Kategorie', 'segment', k, S.d.segmente), auswahl('Status', 'status', k, S.d.status))}
+          ${gruppe('Anrufen', 'zwei', auswahl('Wann', 'rhythmus1', k, rh, offen), auswahl('Wann 2', 'rhythmus2', k, rh, offen), auswahl('Erledigt', 'anrufStatus', k, S.d.anruf), schalter(k))}
+          ${gruppe('Termine', 'drei-gleich', feld('Wiedervorlage am', 'wiedervorlage', k, 'date'), feld('Letzter Kontakt', 'letzterKontakt', k, 'date'), feld('Letzter Auftrag', 'letzterAuftrag', k, 'date'))}
+          ${gruppe('Kontakt', '', feld('Kontaktpräferenz', 'praeferenz', k))}
+        </section>
+        <section class="crm-abschnitt">
+          <div class="crm-abschnitt-kopf"><h3>Ansprechpartner</h3>${b ? `<button type="button" class="btn" data-kontakt-neu>${icon('plus')}Ansprechpartner</button>` : ''}</div>
+          <div class="crm-kkarten" id="kontakte">${kontaktKarten(k)}</div>
+        </section>
+      </div>
+      <aside class="crm-ku-stamm"><div class="crm-abschnitt-kopf">${kopf}</div>${stammdaten(k)}${fuss}</aside>
+    </div>`;
   }
   /* Kunden-Pop-up mit den Reitern Übersicht (neue Notiz, Verlauf, nächster Schritt, zuletzt gekauft, Ansprechpartner – für jeden
      Kunden), Kennzahlen (Umsätze und Signale, cockpit.js – nur Kunden mit Kundennummer), Kundenblatt (Stammdaten,
@@ -860,39 +878,16 @@
     if (tab) kuTab = tab; else if (offenKey !== key) kuTab = 'uebersicht';
     offenKey = key;
     basis = { key, kontakte: k.crm.kontakte };
-    const b = darf();
     $('#kunde-kicker').textContent = [k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), k.crm.segment !== 'Nicht zugeordnet' ? k.crm.segment : '', k.crm.status].filter(Boolean).join(' · ');
     $('#kunde-titel').textContent = k.firma || 'Kunde';
     $('#kunde-sub').textContent = [anschrift(k), vName(k.vertreter) ? 'Vertreter ' + vName(k.vertreter) : 'ohne Vertreter',
       k.crm.geaendert ? `zuletzt geändert ${deZeit(k.crm.geaendert)} von ${k.crm.geaendertVon}` : ''].filter(Boolean).join(' · ');
     kopfAktionen(k);
     $('#kunde-reiter').innerHTML = kuReiter(k);
-    const rh = S.d.rhythmen;
     $('#kunde-inhalt').innerHTML = `
       <div data-ku-panel="uebersicht" class="crm-ku-panel" role="tabpanel" hidden>${uebersichtHtml(k)}</div>
       ${mitUmsatz(k) ? '<div data-ku-panel="kennzahlen" class="crm-ku-panel" role="tabpanel" hidden></div>' : ''}
-      <div data-ku-panel="kundenblatt" class="crm-ku-panel" role="tabpanel" hidden><div class="crm-ku-blatt">
-        <div class="haupt">
-          <section class="crm-ku-karte crm-vertrieb">
-            <div class="crm-vertrieb-kopf"><h3>Vertrieb</h3><span class="crm-status" id="blatt-status">${b ? 'Wird beim Verlassen eines Feldes gespeichert.' : 'Nur ansehen – zum Bearbeiten fehlt das Recht „CRM bearbeiten“.'}</span></div>
-            ${gruppe('Einordnung', 'zwei', auswahl('Kategorie', 'segment', k, S.d.segmente) + auswahl('Status', 'status', k, S.d.status))}
-            ${gruppe('Anrufen', 'zwei', auswahl('Wann', 'rhythmus1', k, rh, '— nicht festgelegt —') + auswahl('Wann 2', 'rhythmus2', k, rh, '— nicht festgelegt —')
-              + auswahl('Erledigt', 'anrufStatus', k, S.d.anruf) + schalter(k))}
-            ${gruppe('Termine', 'drei-gleich', feld('Wiedervorlage am', 'wiedervorlage', k, 'date') + feld('Letzter Kontakt', 'letzterKontakt', k, 'date') + feld('Letzter Auftrag', 'letzterAuftrag', k, 'date'))}
-            ${gruppe('Kontakt', '', feld('Kontaktpräferenz', 'praeferenz', k))}
-          </section>
-          <section class="crm-abschnitt">
-            <div class="crm-abschnitt-kopf"><h3>Ansprechpartner</h3>${b ? `<button type="button" class="btn" data-kontakt-neu>${icon('plus')}Ansprechpartner</button>` : ''}</div>
-            <div class="crm-kkarten" id="kontakte">${kontaktKarten(k)}</div>
-          </section>
-        </div>
-        <aside class="crm-ku-stamm">
-          <div class="crm-abschnitt-kopf">${k.art === 'interessent' ? `<h3>Adresse des Interessenten</h3>${b ? '<button type="button" class="btn" data-interessent-bearbeiten>Adresse bearbeiten</button>' : ''}`
-            : `<h3>Stammdaten</h3><span class="crm-pille ${k.stammAktiv ? 'ok' : 'warn'}" title="In der Verwaltung">${k.stammAktiv ? 'aktiv' : 'inaktiv'}</span>`}</div>
-          ${stammdaten(k)}
-          ${k.art === 'kunde' ? `<p class="crm-klein">Pflege in der Verwaltung${S.d.rechte.stammdaten ? ` · <a href="${esc(verwaltungKunden())}" target="_blank" rel="noopener">Kunden öffnen ${icon('extern')}</a>` : ''}</p>` : ''}
-        </aside>
-      </div></div>
+      <div data-ku-panel="kundenblatt" class="crm-ku-panel" role="tabpanel" hidden>${kundenblattHtml(k)}</div>
       <div data-ku-panel="angebote" class="crm-ku-panel" role="tabpanel" hidden></div>`;
     kuTabZeigen(kuTab);
     notizZurueck(entwurf);
@@ -1103,7 +1098,8 @@
         const alt = S.byKey.get(offenKey); if (!alt) return;
         if (schalt) el.checked = !!alt.crm[name]; else el.value = alt.crm[name] ?? '';
       }
-      blattZusatz(el, k || S.byKey.get(offenKey));
+      const zusatz = el.nextElementSibling;   // <small> unter dem Datum, <b> am Schalter
+      if (zusatz) zusatz.textContent = schalt ? schalterText(el.checked) : relTag(el.value);
       return;
     }
     // Vertreter 2 in der Kundenliste (Kunden der Verwaltung: über deren Schnittstelle)
