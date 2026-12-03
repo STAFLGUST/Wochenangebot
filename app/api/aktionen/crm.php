@@ -92,13 +92,14 @@ switch ($action) {
         }
 
         /* Einzelangebote eines Kunden (Kunden-Pop-up, Reiter „Angebote“) – Liste ohne Positionen, dazu E-Mail und Portalzugang des Kunden;
-           ohneZugang: Interessent oder Kontakt der Akquise – nur per E-Mail, nie im Portal */
+           ohneZugang: Interessent oder Kontakt der Akquise – nur per E-Mail, nie im Portal; ein abgelegter Kontakt („kein Interesse“)
+           nur zum Ansehen */
         case 'crm_einzel_liste': {
             $me = crm_einzel_recht('sehen');
             header('Cache-Control: no-store');
             $c = crm_einzel_kunde($_GET['key'] ?? '');
             respond(['ok' => true, 'liste' => einzel_liste((string)$c['id']), 'email' => (string)($c['email'] ?? ''), 'portal' => !empty($c['login']['active']),
-                     'ohneZugang' => !empty($c['ohneZugang']), 'bearbeiten' => may($me, 'einzelangebote.bearbeiten'), 'heute' => date('Y-m-d')]);
+                     'ohneZugang' => !empty($c['ohneZugang']), 'bearbeiten' => may($me, 'einzelangebote.bearbeiten') && empty($c['abgelegt']), 'heute' => date('Y-m-d')]);
         }
         case 'crm_einzel_detail': {
             crm_einzel_recht('sehen');

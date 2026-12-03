@@ -7,7 +7,9 @@ Geprüft: Einzelangebot für einen Kontakt der Akquise und einen Interessenten (
 mitgeschickter Kunde oder Empfänger wird ignoriert); gespeichert im internen Dokument einzelangebote-intern – das Dokument
 einzelangebote, das als Kopie zur Kundenseite geht, enthält weder sie noch ihre Empfänger (ADR-007); keine Freigabe im Portal
 (CRM und Eingabebereich), keine Partien; der Eingabebereich ändert es und behält den Empfänger, ein dort gewählter Kunde der
-Stammdaten ersetzt ihn (dann im veröffentlichten Dokument); Design eines Einzelangebots lässt die Trennung unberührt; Versand an gewählte Adressen des
+Stammdaten ersetzt ihn (dann im veröffentlichten Dokument), senden kann er es nicht (nur das CRM kennt den Stand des
+Kontakts); Design eines Einzelangebots lässt die Trennung unberührt; „Kein Interesse heißt kein Angebot“: für einen abgelegten
+Kontakt wird nichts angelegt, geändert oder gesendet (422, ansehen bleibt), nach „Wieder aufnehmen“ geht es wieder; Versand an gewählte Adressen des
 Kontakts (eigene Anrede, ohne Portal-Link und Benutzerkennung, Fußzeile für persönliche E-Mails, PDF); Link zum Wochenangebot
 (ohne Kundenangebote, ohne Abmeldelink; 422, wenn das Wochenangebot nicht öffentlich ist); Stufe „Angebot gesendet“ auch ohne
 Vermerk im Verlauf; nur wer den Kontakt gezogen hat oder crm.master legt an, ändert und sendet (ansehen dürfen alle mit dem
@@ -81,8 +83,9 @@ M = Client('198.51.100.13'); M.call('login', {'username': 'mara', 'password': 'M
 L = Client('198.51.100.14'); L.call('login', {'username': 'leo', 'password': 'Leserin-Zugang-1'})
 
 # ── Testdaten: zwei Kontakte der Akquise (Vera), einer im Pool, ein Interessent ──
-FIRMA = {'firma': 'Grillhaus Muster GmbH', 'ansprechpartner': 'Karl Koch', 'plz': '20095', 'ort': 'Hamburg', 'email': 'info@grillhaus-muster.example'}   # = Schnappschuss am Angebot
-st, d = V.call('crm_akquise_save', {**FIRMA, 'strasse': 'Musterstr. 12', 'bereich': 'Gastronomie', 'telefon': '040 5550 100'})
+FIRMA = {'firma': 'Grillhaus Muster GmbH', 'ansprechpartner': 'Karl Koch', 'plz': '20095', 'ort': 'Hamburg'}   # = Schnappschuss am Angebot (ohne Adresse und E-Mail)
+MAIL = 'info@grillhaus-muster.example'
+st, d = V.call('crm_akquise_save', {**FIRMA, 'email': MAIL, 'strasse': 'Musterstr. 12', 'bereich': 'Gastronomie', 'telefon': '040 5550 100'})
 assert st == 200, d
 GRILL = d['kontakt']['key']
 assert V.call('crm_kunde_save', {'key': GRILL, 'felder': {'kontakte': [{'name': 'Karla Küche', 'funktion': 'Einkauf', 'email': 'kueche@grillhaus-muster.example'},
@@ -100,7 +103,7 @@ check('crm_start: das Wochenangebot ist öffentlich (sein Link lässt sich ohne 
 
 # ── Einzelangebot für einen Kontakt der Akquise ──
 st, d = V.call('crm_einzel_liste&key=' + GRILL)
-check('Liste: Kontakt der Akquise ohne Kundenzugang, noch leer', st == 200 and d['ohneZugang'] is True and d['portal'] is False and d['liste'] == [] and d['email'] == FIRMA['email'], d)
+check('Liste: Kontakt der Akquise ohne Kundenzugang, noch leer', st == 200 and d['ohneZugang'] is True and d['portal'] is False and d['liste'] == [] and d['email'] == MAIL and d['bearbeiten'] is True, d)
 check('Liste: Kunde der Verwaltung wie bisher; Kontakt im Pool und unbekannter Schlüssel 404', V.call('crm_einzel_liste&key=kaaa111111111')[1]['ohneZugang'] is False
       and V.call('crm_einzel_liste&key=' + POOL)[0] == 404 and V.call('crm_einzel_liste&key=iunbekannt')[0] == 404)
 st, d = V.call('crm_einzel_save', {'key': GRILL, 'kid': 'kaaa111111111', 'empfaenger': {'firma': 'Fremd GmbH', 'email': 'fremd@example.org'}, 'titel': 'Grillsaison', 'gueltigBis': BIS,
@@ -110,7 +113,7 @@ check('Angelegt: gehört dem Kontakt, Empfänger als Schnappschuss vom Server (m
       and ez['empfaenger'] == FIRMA and ez['firma'] == FIRMA['firma'] and ez['hatZugang'] is False and ez['status'] == 'entwurf' and ez['summen']['summe'] == 378.0, ez)
 oeff, intern = dokument('einzelangebote'), dokument('einzelangebote-intern')
 check('Gespeichert im internen Dokument; das veröffentlichte (Kopie für die Kundenseite) führt nur den Nummernkreis weiter – kein Angebot, keine Firma, keine Adresse', [x['id'] for x in intern['list']] == [ez['id']]
-      and oeff['list'] == [] and list(oeff['seq'].values()) == [1] and not any(w in json.dumps(oeff) for w in ('Grillhaus', 'grillhaus-muster', GRILL)), oeff)
+      and oeff['list'] == [] and list(oeff['seq'].values()) == [1] and not any(w in json.dumps(oeff) for w in ('Grillhaus', GRILL)) and MAIL not in json.dumps(intern), oeff)
 check('Kollege: ansehen ja, anlegen, ändern, Status und löschen nein (403) – nur wer gezogen hat oder crm.master', T.call('crm_einzel_liste&key=' + GRILL)[0] == 200
       and T.call('crm_einzel_detail&key=' + GRILL + '&id=' + ez['id'])[0] == 200 and T.call('crm_einzel_save', {'key': GRILL, 'positions': POS})[0] == 403
       and T.call('crm_einzel_save', {'key': GRILL, 'id': ez['id'], 'revision': ez['revision'], 'positions': POS})[0] == 403
@@ -148,15 +151,15 @@ assert A.call('einzel_loeschen', {'id': weg['id']})[0] == 200
 
 # ── Einzelangebot per E-Mail an gewählte Adressen des Kontakts ──
 check('Senden: fremde Adresse 422, Kollege 403, ohne Bearbeiten-Recht 403', V.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': ['fremd@example.org']})[0] == 422
-      and T.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': [FIRMA['email']]})[0] == 403 and L.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': [FIRMA['email']]})[0] == 403)
+      and T.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': [MAIL]})[0] == 403 and L.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': [MAIL]})[0] == 403)
 n0 = len(smtp.messages)
-st, r = V.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': ['KUECHE@grillhaus-muster.example', FIRMA['email'], 'abgelehnt@grillhaus-muster.example'], 'note': 'Wie am Telefon besprochen.', 'verlauf': True})
+st, r = V.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': ['KUECHE@grillhaus-muster.example', MAIL, 'abgelehnt@grillhaus-muster.example'], 'note': 'Wie am Telefon besprochen.', 'verlauf': True})
 neu = post(n0, 2)
 check('Einzelangebot an drei Adressen des Kontakts: je Adresse ein Ergebnis mit Namen vom Server, eine abgewiesen', st == 200 and [(x['email'], x['name'], x['ok']) for x in r.get('ergebnisse', [])]
-      == [('kueche@grillhaus-muster.example', 'Karla Küche', True), (FIRMA['email'], 'Karl Koch', True), ('abgelehnt@grillhaus-muster.example', 'Abe Abgelehnt', False)], (st, r))
+      == [('kueche@grillhaus-muster.example', 'Karla Küche', True), (MAIL, 'Karl Koch', True), ('abgelehnt@grillhaus-muster.example', 'Abe Abgelehnt', False)], (st, r))
 mk = neu.get('kueche@grillhaus-muster.example', {})
-check('E-Mail: eigene Anrede, Positionen, Nachricht – ohne Portal-Link und Benutzerkennung, Fußzeile der persönlichen E-Mail', set(neu) == {'kueche@grillhaus-muster.example', FIRMA['email']}
-      and 'Guten Tag Karla Küche,' in mk.get('text', '') and 'Guten Tag Karl Koch,' in neu[FIRMA['email']]['text'] and ez['nr'] in mk.get('subject', '') and '18,90 €/kg' in inhalt(mk)
+check('E-Mail: eigene Anrede, Positionen, Nachricht – ohne Portal-Link und Benutzerkennung, Fußzeile der persönlichen E-Mail', set(neu) == {'kueche@grillhaus-muster.example', MAIL}
+      and 'Guten Tag Karla Küche,' in mk.get('text', '') and 'Guten Tag Karl Koch,' in neu[MAIL]['text'] and ez['nr'] in mk.get('subject', '') and '18,90 €/kg' in inhalt(mk)
       and 'Wie am Telefon besprochen.' in inhalt(mk) and 'persönlich gesendet' in mk['text'] and 'persönlich gesendet' in mk['html']
       and not any(w in inhalt(mk) for w in ('Angebotsportal', 'Benutzerkennung', 'angebot=e-', 'abmelden')), (list(neu), mk.get('text')))
 akt = [a for a in dokument('crm-aktivitaeten')['liste'] if a['key'] == GRILL]
@@ -166,15 +169,31 @@ check('Verlauf: als E-Mail vermerkt, nicht zugestellte Adresse genannt; der Kont
 check('Am Angebot je Adresse vermerkt; Versandprotokoll mit dem Schlüssel des Kontakts; Stammdaten der Verwaltung unverändert (E-1)', [g['ok'] for g in r['angebot']['gesendet']] == [True, True, False]
       and sum(1 for x in dokument('mailversand') if x['typ'] == 'einzelangebot' and x['kid'] == GRILL) == 3 and storage_raw('kunden') == kunden_vorher, r['angebot'].get('gesendet'))
 n0 = len(smtp.messages)
-st, r = M.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': [FIRMA['email']], 'format': 'pdf'})
-m = post(n0).get(FIRMA['email'], {})
+st, r = M.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': [MAIL], 'format': 'pdf'})
+m = post(n0).get(MAIL, {})
 check('Master sendet für den Kollegen, als PDF im Anhang; ohne „verlauf“ kein Eintrag im Verlauf', st == 200 and 'aktivitaet' not in r and r['kunde']['akquise']['stufe'] == 'angebot'
       and m and any(a.get_content_type() == 'application/pdf' for a in m['msg'].iter_attachments()) and len([a for a in dokument('crm-aktivitaeten')['liste'] if a['key'] == GRILL]) == 1, (st, r))
 check('Alle Adressen abgewiesen → 502', V.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': ['abgelehnt@grillhaus-muster.example']})[0] == 502)
 n0 = len(smtp.messages)
 st, r = A.call('einzel_senden', {'id': ez['id']})
-m = post(n0).get(FIRMA['email'], {})
-check('Eingabebereich: Senden geht an die Adresse des gespeicherten Empfängers', st == 200 and m and 'Guten Tag Karl Koch,' in m['text'] and 'persönlich gesendet' in m['text'], (st, r))
+check('Eingabebereich: sendet solche Einzelangebote nicht (422 mit Verweis auf das CRM), keine E-Mail', st == 422 and 'im CRM' in r['error'] and len(smtp.messages) == n0, (st, r))
+
+# ── Kein Interesse heißt kein Angebot (Inhaber 03.12.2026) ──
+assert V.call('crm_akquise_stand', {'id': GRILL, 'stand': 'kein', 'grund': 'fester Lieferant'})[0] == 200
+st, d = V.call('crm_einzel_liste&key=' + GRILL)
+check('Abgelegter Kontakt: Einzelangebote nur zum Ansehen (Liste, Einzelangebot, PDF)', st == 200 and d['bearbeiten'] is False and [x['id'] for x in d['liste']] == [ez['id']]
+      and V.call('crm_einzel_detail&key=' + GRILL + '&id=' + ez['id'])[0] == 200 and V.call('crm_einzel_pdf&key=' + GRILL + '&id=' + ez['id'], raw=True)[0] == 200, d)
+n0 = len(smtp.messages)
+antworten = [V.call('crm_angebot_senden', {'key': GRILL, 'an': [MAIL]}), V.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': [MAIL]}),
+             M.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': [MAIL], 'format': 'pdf'}), V.call('crm_einzel_save', {'key': GRILL, 'titel': 'Neu', 'positions': POS}),
+             V.call('crm_einzel_save', {'key': GRILL, 'id': ez['id'], 'revision': ez['revision'], 'titel': 'Geändert', 'positions': POS}),
+             V.call('crm_einzel_status', {'key': GRILL, 'id': ez['id'], 'revision': ez['revision'], 'status': 'zurueckgezogen'}), V.call('crm_einzel_loeschen', {'key': GRILL, 'id': ez['id']})]
+check('Abgelegter Kontakt: kein Wochenangebot, kein Einzelangebot (auch nicht vom Master), nichts anlegen, ändern, zurückziehen, löschen – 422 mit Grund, keine E-Mail',
+      all(a[0] == 422 and 'Kein Interesse' in a[1].get('error', '') for a in antworten) and len(smtp.messages) == n0, [a[0] for a in antworten])
+assert V.call('crm_akquise_stand', {'id': GRILL, 'stand': 'offen'})[0] == 200
+n0 = len(smtp.messages)
+st, r = V.call('crm_angebot_senden', {'key': GRILL, 'an': [MAIL]})
+check('Wieder aufgenommen: Angebot geht wieder', st == 200 and MAIL in post(n0) and V.call('crm_einzel_liste&key=' + GRILL)[1]['bearbeiten'] is True, (st, r))
 
 # ── Link zum öffentlichen Wochenangebot ──
 check('Wochenangebot: fremde Adresse 422, Kollege 403, ohne Recht „Wochenangebot senden“ 403, Kontakt im Pool 404', V.call('crm_angebot_senden', {'key': LAND, 'an': ['fremd@example.org']})[0] == 422
@@ -199,7 +218,7 @@ m = post(n0).get('bistro@beispiel.example', {})
 check('Interessent (kein Kontakt der Akquise): jeder mit den Rechten sendet; im Verlauf „Link zum Wochenangebot“', st == 200 and 'Guten Tag Frau Beispiel,' in m.get('text', '')
       and r['aktivitaet']['notiz'] == 'Link zum Wochenangebot gesendet an Frau Beispiel (bistro@beispiel.example)' and r['kunde']['art'] == 'interessent', (st, r))
 st, d = T.call('crm_einzel_save', {'key': BISTRO, 'titel': 'Für das Bistro', 'positions': POS})
-check('Interessent: Einzelangebot mit Empfänger, keine Freigabe im Portal', st == 200 and d['angebot']['empfaenger']['firma'] == 'Bistro Beispiel' and d['angebot']['empfaenger']['email'] == 'bistro@beispiel.example'
+check('Interessent: Einzelangebot mit Empfänger, keine Freigabe im Portal', st == 200 and d['angebot']['empfaenger'] == {'firma': 'Bistro Beispiel', 'ansprechpartner': 'Frau Beispiel', 'plz': '21335', 'ort': 'Lüneburg'}
       and T.call('crm_einzel_status', {'key': BISTRO, 'id': d['angebot']['id'], 'revision': d['angebot']['revision'], 'status': 'freigegeben'})[0] == 422, d)
 check('Versand an Empfänger ohne Kundenzugang ändert die Stammdaten der Verwaltung nicht (E-1)', storage_raw('kunden') == kunden_vorher)
 check('Nach allem Versand: das veröffentlichte Dokument kennt weder die Angebote noch Adressen der Empfänger', dokument('einzelangebote')['list'] == []
@@ -250,6 +269,10 @@ with sync_playwright() as p:
     WEIN = d['kontakt']['key']
     st, d = V.call('crm_einzel_save', {'key': WEIN, 'titel': 'Zur Eröffnung', 'gueltigBis': BIS, 'positions': POS})
     ezw = d['angebot']
+    st, d = V.call('crm_akquise_save', {'firma': 'Abgelegt Muster', 'plz': '10115', 'ort': 'Berlin', 'email': 'post@abgelegt-muster.example'})
+    ABG = d['kontakt']['key']
+    assert V.call('crm_einzel_save', {'key': ABG, 'titel': 'Vor der Absage', 'gueltigBis': BIS, 'positions': POS})[0] == 200
+    assert V.call('crm_akquise_stand', {'id': ABG, 'stand': 'kein', 'grund': 'kein Bedarf'})[0] == 200
 
     ctx, pg = anmelden('vera', 'Editor-Zugang-77', '198.51.100.11')
     pg.goto(B + '/module/crm/#akquise'); pg.wait_for_selector('#akq-tabelle')
@@ -288,6 +311,15 @@ with sync_playwright() as p:
     pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
     pg.wait_for_function("(k) => document.querySelector(`#akq-tabelle tr:has([data-oeffnen=\"${k}\"])`).textContent.includes('Angebot gesendet')", arg=WEIN)
     check('Liste der Akquise: Stand „Angebot gesendet“, Zahl „Angebot gesendet“ zählt mit', text(pg, '.crm-akq-kpis .crm-wert:nth-child(4) b') == '2', text(pg, '.crm-akq-kpis'))
+    # Kein Interesse heißt kein Angebot: abgelegter Kontakt ohne „Senden“, sein Einzelangebot nur zum Ansehen
+    pg.click('[data-akq-ansicht="kein"]'); pg.click(f'#akq-tabelle [data-oeffnen="{ABG}"]'); pg.wait_for_selector('#ku-angebote:has-text("Einzelangebot")')
+    check('Abgelegter Kontakt: kein „Angebot senden“ in der Leiste, Karte „Angebote“ ohne „Senden“', pg.locator('#dlg-kunde [data-senden]').count() == 0
+          and 'Einzelangebot' in text(pg, '#ku-angebote') and 'Wochenangebot' not in text(pg, '#ku-angebote'), text(pg, '#ku-angebote'))
+    pg.click('#dlg-kunde [data-ku-tab="angebote"]'); pg.wait_for_selector('.crm-ez-zeile')
+    check('… Reiter „Angebote“: ansehen, aber kein „Neues Einzelangebot“', pg.locator('.crm-ez-zeile').count() == 1 and pg.locator('[data-ez="neu"]').count() == 0)
+    pg.click('.crm-ez-zeile'); pg.wait_for_selector('.crm-ez-knoepfe')
+    check('… Einzelangebot ohne Speichern, Senden und Löschen (PDF bleibt)', pg.locator('.crm-ez-knoepfe button').count() == 0 and pg.locator('.crm-ez-knoepfe [data-ez-pdf]').count() == 1, text(pg, '.crm-ez-knoepfe'))
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
     # Interessent in der Kundenliste: Karte und Reiter „Angebote“
     pg.click('#crm-tabs [data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
     pg.click(f'#k-tabelle button[data-oeffnen="{BISTRO}"]'); pg.wait_for_selector('#ku-angebote [data-senden="link"]')
@@ -307,8 +339,9 @@ with sync_playwright() as p:
     pg.click('#vt-einzel'); pg.wait_for_selector(f'#view-einzel tr[data-ez="{ezw["id"]}"]')
     check('Eingabebereich: Liste zeigt die Firma des Kontakts', 'Weinstube Muster' in text(pg, f'#view-einzel tr[data-ez="{ezw["id"]}"]'))
     pg.click(f'#view-einzel tr[data-ez="{ezw["id"]}"]'); pg.wait_for_selector('#ez-kunde')
-    check('Eingabebereich: Feld „Kunde“ mit der Firma, Hinweis „nur per E-Mail“, kein „Im Portal freigeben“', pg.input_value('#ez-kunde').startswith('Weinstube Muster')
-          and 'nur per E-Mail, nicht im Portal' in text(pg, '.ez-kinfo') and pg.locator('#ez-freigeben').count() == 0, text(pg, '.ez-kinfo'))
+    check('Eingabebereich: Feld „Kunde“ mit der Firma, Hinweis „Versand nur im CRM“, kein „Im Portal freigeben“, kein „Per E-Mail senden“', pg.input_value('#ez-kunde').startswith('Weinstube Muster')
+          and 'Versand per E-Mail nur im CRM' in text(pg, '.ez-kinfo') and pg.locator('#ez-freigeben').count() == 0 and pg.locator('#ez-mail').count() == 0
+          and 'weinstube-muster.example' not in text(pg, '.ez-kinfo'), text(pg, '.ez-kinfo'))
     pg.screenshot(path=os.path.join(SH, 'crm_akquise_angebot_eingabe_1280.png'))
     ctx.close()
 

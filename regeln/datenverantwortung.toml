@@ -132,7 +132,7 @@ bereich = "intern"   # Einzelangebote für Empfänger ohne Kundenzugang braucht 
 leser = ["crm"]       # wie einzelangebote nur über die Funktionen des Angebots (lib/einzelangebote.php)
 schreiber = ["crm"]   # ebenso: einzel_speichern mit Empfänger (Interessent oder Kontakt der Akquise), einzel_status_setzen, einzel_entfernen, einzel_mail
 schutz = "vertraulich"
-beschreibung = "Einzelangebote für Empfänger ohne Kundenzugang (seit 03.12.2026, aus dem CRM: Interessenten und Kontakte der Akquise) mit Schnappschuss des Empfängers (Firma, Ansprechpartner, PLZ, Ort, E-Mail) und Versandverlauf – nur per E-Mail, nie im Portal, ohne Partien; Nummernkreis im Dokument einzelangebote"
+beschreibung = "Einzelangebote für Empfänger ohne Kundenzugang (seit 03.12.2026, aus dem CRM: Interessenten und Kontakte der Akquise) mit Schnappschuss des Empfängers (Firma, Ansprechpartner, PLZ, Ort) und Versandverlauf – nur per E-Mail, nie im Portal, ohne Partien; Nummernkreis im Dokument einzelangebote"
 historie = "Empfänger als Schnappschuss beim Speichern (GR-106)"
 
 [[dokument]]

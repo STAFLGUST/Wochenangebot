@@ -7,10 +7,11 @@ declare(strict_types=1);
                     design? (gespeichertes Design, module/angebot/design.php – setzt nur design_setzen),
                     designFreigegeben? (Schnappschuss des Layouts für den Kunden – bei Freigabe und beim Speichern eines freigegebenen
                     Einzelangebots, design_einzel_freigeben; GR-106),
-                    empfaenger? (seit 03.12.2026: Empfänger ohne Kundenzugang – { firma, ansprechpartner, plz, ort, email },
+                    empfaenger? (seit 03.12.2026: Empfänger ohne Kundenzugang – { firma, ansprechpartner, plz, ort },
                     Schnappschuss beim Speichern; kid ist dann kein Kunde der Stammdaten, sondern der Schlüssel des Aufrufers,
                     z. B. Interessent oder Kontakt der Akquise im CRM. Solche Angebote gehen nur per E-Mail, nie ins Portal, ohne
-                    Partien – und sie stehen im internen Dokument „einzelangebote-intern“ ({ list }), siehe einzel_load) }
+                    Partien; gesendet wird nur an Adressen, die der Aufrufer nennt (er kennt den Stand des Kontakts – der
+                    Eingabebereich sendet sie nicht). Sie stehen im internen Dokument „einzelangebote-intern“, siehe einzel_load) }
    partie (optional, seit 13.11.2026): { lot, mhd, kg } – eine eingelagerte Partie des Bestands, die diese Position anbietet.
    Schnappschuss beim Zuordnen (GR-106): danach unverändert gespeichert, spätere Bestandsänderungen ändern das Angebot nicht.
    Freigegebene, gültige Einzelangebote sieht der Kunde im Portal als eigenes Angebot (Kennung „e-<id>“) und kann daraus
@@ -21,7 +22,7 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
 
 const EINZEL_STATUS = ['entwurf', 'freigegeben', 'zurueckgezogen'];
 const EINZEL_MAX_POS = 300;
-const EINZEL_EMPFAENGER = ['firma' => 120, 'ansprechpartner' => 120, 'plz' => 10, 'ort' => 80, 'email' => 160];   // Feld => Länge
+const EINZEL_EMPFAENGER = ['firma' => 120, 'ansprechpartner' => 120, 'plz' => 10, 'ort' => 80];   // Feld => Länge
 
 /* Alle Einzelangebote. Die für Empfänger ohne Kundenzugang (empfaenger) braucht die Kundenseite nie – „einzelangebote“ geht
    aber als Kopie zu ihr (ADR-007): sie stehen deshalb im internen Dokument „einzelangebote-intern“ und kommen hier dazu,
@@ -243,7 +244,7 @@ function einzel_holen(string $id): ?array
 }
 /* Anlegen ($b['id'] leer: neue Nummer E-JJJJ-0001) oder ändern (mit revision, sonst 409); Protokoll; Ansicht zurück.
    $empfaenger (erweitert 03.12.2026 für das CRM): Empfänger ohne Kundenzugang statt eines Kunden der Stammdaten – ['id' => Schlüssel
-   des Aufrufers, 'firma', 'ansprechpartner', 'plz', 'ort', 'email']; der Aufrufer prüft, dass es ihn gibt.
+   des Aufrufers, 'firma', 'ansprechpartner', 'plz', 'ort']; der Aufrufer prüft, dass es ihn gibt.
    Nie aus dem Browser: die Aktionen des Eingabebereichs übergeben ihn nicht. Wird ein solches Angebot dort bearbeitet (gleiche
    kid), bleibt sein gespeicherter Empfänger; ein dort gewählter Kunde der Stammdaten ersetzt ihn. */
 function einzel_speichern(array $b, array $me, ?array $empfaenger = null): array
@@ -329,7 +330,9 @@ function einzel_entfernen(string $id): void
    Adresse eine E-Mail mit eigener Anrede; leer = die Adresse des Kunden wie bisher. Dass jede Adresse zu diesem Kunden
    gehört, prüft der Aufrufer (crm_empfaenger). $ergebnisse: je Adresse email, name, ok, error. Fehler 502 nur, wenn keine
    E-Mail zugestellt wurde. Die Passwortbestätigung (require_perm_confirmed, Schlüssel einzel_senden) und das Postfach
-   (require_mail) prüft die Aktion. $b['kid'] (CRM): das Angebot muss noch diesem Kunden gehören – die Adressen sind seine. */
+   (require_mail) prüft die Aktion. $b['kid'] (CRM): das Angebot muss noch diesem Kunden gehören – die Adressen sind seine.
+   Einzelangebote für Empfänger ohne Kundenzugang gehen nur an genannte Adressen ($an): ob der Kontakt ein Angebot bekommen
+   darf, weiß nur der Aufrufer (CRM: „Kein Interesse heißt kein Angebot“). */
 function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$ergebnisse = null): array
 {
     $e = einzel_holen((string)($b['id'] ?? ''));
@@ -340,6 +343,7 @@ function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$e
     $c = einzel_kunde($e);
     if (!$c) fail('Der Kunde existiert nicht mehr.', 404);
     if (!$an) {
+        if (!empty($c['ohneZugang'])) fail('Dieses Einzelangebot gehört zu einem Kontakt im CRM – bitte dort über „Angebot senden“ verschicken.', 422);
         if (empty($c['email'])) fail("Für „{$c['firma']}“ ist keine E-Mail-Adresse hinterlegt.", 422);
         $an = [['email' => $c['email'], 'name' => (string)($c['ansprechpartner'] ?? '')]];
     }

@@ -448,7 +448,7 @@ _STAFL-Plattform · CRM · „Interessiert sich für“ (Inhaber 03.12.2026) Was
 
 _STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026) Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per E-Mail senden“ …_
 
-- `linkZeile(k)` – Der Angebotslink (Recht „Wochenangebot senden“ mit Zugang „Versand“): beim Kunden der Verwaltung seine Angebote im Portal, sonst das Wochenangebot – solange …
+- `linkZeile(k)`
 - `zumSenden(k)` – Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink zuoberst und die gültigen Einzelangebote (senden mit „Einzelangebote …
 
 **Karte „Angebote“ der Übersicht**

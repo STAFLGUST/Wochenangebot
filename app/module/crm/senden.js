@@ -16,9 +16,11 @@
 
   /* Der Angebotslink (Recht „Wochenangebot senden“ mit Zugang „Versand“): beim Kunden der Verwaltung seine Angebote im Portal,
      sonst das Wochenangebot – solange es öffentlich ist, lässt es sich ohne Kundenzugang öffnen */
+  /* Kein Interesse heißt kein Angebot (Inhaber 03.12.2026): ein abgelegter Kontakt der Akquise wird erst wieder aufgenommen */
+  const abgelegt = (k) => k.art === 'akquise' && k.akquise.stand === 'kein';
   function linkZeile(k) {
     const d = C.daten(), kunde = k.art === 'kunde';
-    if (!d.rechte.angebotSenden || !(kunde ? k.angebote.length : d.wochenangebotOeffentlich)) return [];
+    if (abgelegt(k) || !d.rechte.angebotSenden || !(kunde ? k.angebote.length : d.wochenangebotOeffentlich)) return [];
     return [{ wahl: 'link', nr: '', zuletzt: '', senden: true, titel: kunde ? k.angebote.join(', ') : 'Wochenangebot',
       sub: kunde ? 'Angebotslink ins Kundenportal' : 'Link zur öffentlichen Angebotsseite – ohne Anmeldung' }];
   }
@@ -30,7 +32,7 @@
     const ez = L.key === k.key ? L.liste.filter((e) => e.status !== 'zurueckgezogen' && e.positionCount > 0 && (!e.gueltigBis || e.gueltigBis >= h)) : [];
     return [...link, ...ez.map((e) => {
       const g = (e.gesendet || []).filter((x) => x.ok).pop();
-      return { wahl: 'e:' + e.id, titel: 'Einzelangebot', nr: e.nr, senden: !!r.einzelBearbeiten,
+      return { wahl: 'e:' + e.id, titel: 'Einzelangebot', nr: e.nr, senden: !!r.einzelBearbeiten && !abgelegt(k),
         sub: [e.titel, `${e.positionCount} ${e.positionCount === 1 ? 'Position' : 'Positionen'}`, e.gueltigBis ? 'gültig bis ' + C.de(e.gueltigBis) : ''].filter(Boolean).join(' · '),
         zuletzt: g ? `zuletzt gesendet ${C.deZeit(g.t)} an ${g.to}` : '' };
     })];
@@ -44,7 +46,7 @@
     const zeilen = [...l.filter((a) => a.wahl === 'link'), ...l.filter((a) => a.wahl !== 'link').slice(0, 3)]   // höchstens 3 Einzelangebote, alle im Reiter
       .map((a) => `<div class="zeile"><div><b>${titel(a)}</b><small>${C.esc(a.sub)}</small>${a.zuletzt ? `<small>${C.esc(a.zuletzt)}</small>` : ''}</div>
         ${a.senden ? `<button type="button" class="btn" data-senden="${C.esc(a.wahl)}">${C.icon('senden')}<span>Senden</span></button>` : ''}</div>`).join('');
-    const leer = mitEinzel() && L.key !== k.key ? 'Wird geladen …' : 'Kein gültiges Angebot zum Senden.';
+    const leer = abgelegt(k) ? 'Kein Interesse – kein Angebot. Zum Senden den Kontakt wieder aufnehmen.' : mitEinzel() && L.key !== k.key ? 'Wird geladen …' : 'Kein gültiges Angebot zum Senden.';
     return `<div class="crm-ku-teilkopf"><h3>Angebote</h3>${mitEinzel() ? '<button type="button" class="crm-link" data-ku-tab="angebote">Alle</button>' : ''}</div>
       ${zeilen || `<p class="crm-leer">${leer}</p>`}`;
   }

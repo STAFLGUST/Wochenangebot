@@ -631,14 +631,16 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   verliert so nichts (GR-006). Die Liste (`crm_liste`) liefert daraus `website`, `hinweis` und `herkunft` (mit `hist`, den früheren Runden in der Akquise).
 - **`einzelangebote-intern`** (seit 03.12.2026, `lib/einzelangebote.php`, Eigentümer Angebot): `{"list": [Einzelangebot]}` –
   Einzelangebote für **Empfänger ohne Kundenzugang** (aus dem CRM: Interessenten und gezogene Kontakte der Akquise). Aufbau wie
-  ein Eintrag in `einzelangebote`, dazu `"empfaenger": {"firma": "…", "ansprechpartner": "…", "plz": "…", "ort": "…", "email": "…"}`
-  (Schnappschuss beim Speichern, GR-106); `kid` ist der Schlüssel des Aufrufers (`i…`), kein Kunde der Stammdaten. Warum ein
+  ein Eintrag in `einzelangebote`, dazu `"empfaenger": {"firma": "…", "ansprechpartner": "…", "plz": "…", "ort": "…"}`
+  (Schnappschuss beim Speichern, GR-106; ohne Anschrift und E-Mail – die Adressen nennt das CRM beim Senden);
+  `kid` ist der Schlüssel des Aufrufers (`i…`), kein Kunde der Stammdaten. Warum ein
   eigenes Dokument: `einzelangebote` geht als Kopie zur Kundenseite (ADR-007 Stufe 2c), die diese Angebote nie braucht –
-  Kontaktdaten von Nicht-Kunden und der Versandverlauf (`gesendet`) bleiben so intern. `einzel_load()` führt beide Listen
+  die Empfänger und der Versandverlauf (`gesendet` mit den Adressen) bleiben so intern. `einzel_load()` führt beide Listen
   zusammen, soweit der Server das interne Dokument sieht (wie `kunden`/`kundenstamm`); geschrieben wird **nur** über
   `einzel_save()` (unter `with_lock('einzelangebote')`), das die Liste wieder aufteilt – nie `store_write('einzelangebote', …)`
   mit der Liste aus `einzel_load()`. Der Nummernkreis `seq` steht weiter in `einzelangebote`. Solche Angebote lassen sich nicht
-  im Portal freigeben und tragen keine Partien (422). Wählt der Eingabebereich einen Kunden der Stammdaten, entfällt
+  im Portal freigeben und tragen keine Partien (422); gesendet werden sie nur aus dem CRM (`crm_einzel_senden` mit `an` –
+  dort gilt „Kein Interesse heißt kein Angebot“), `einzel_senden` des Eingabebereichs antwortet 422. Wählt der Eingabebereich einen Kunden der Stammdaten, entfällt
   `empfaenger` und das Angebot wechselt ins veröffentlichte Dokument. Rückfall auf die Vorversion: sie sieht diese
   Einzelangebote nicht (das Dokument bleibt unberührt liegen) und ändert nichts daran.
 - **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…", "angebot": "…"}]}`.
