@@ -744,6 +744,108 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
   .crm-ez-pos td.knopf { grid-column: auto !important; width: auto; justify-self: end; }
   .crm-ez-knoepfe .btn { flex: 1 1 auto; }
 }
+/* ── „Interessiert sich für“ (interessen.js, Inhaber 03.12.2026): Bausteine statt Artikel – Karte der Übersicht, Marken in
+   Listen und das Fenster „Interesse eintragen“ ── */
+.crm-bs, .crm-int-pille { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border-radius: 8px; background: var(--crm-aus); color: var(--crm-text); font-size: 12.5px; font-weight: 550; overflow-wrap: anywhere; }
+.crm-int-pille { margin: 0 4px 4px 0; }
+.crm-int-zeile { display: flex; gap: 8px; align-items: flex-start; padding-top: 8px; border-top: 1px solid var(--crm-linie); }
+.crm-int .crm-ku-teilkopf + .crm-int-zeile { padding-top: 0; border-top: 0; }
+.crm-int-zeile .was { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.crm-int-b { display: flex; flex-wrap: wrap; gap: 4px; }
+.crm-int-zeile small { color: var(--crm-muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.crm-ku-karte.crm-int .crm-ku-teilkopf .crm-link { align-self: auto; }
+.crm-ie-feld { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; box-sizing: border-box; padding: 6px 10px; border: 1.5px solid var(--crm-akzent-ink); border-radius: 14px; background: var(--crm-deckend); }
+.crm-ie-feld:focus-within { box-shadow: var(--crm-fokus); }
+.crm-ie-chips { display: contents; }
+.crm .crm-ie-feld input[type="text"] { flex: 1 1 150px; width: auto; height: 32px; padding: 0 2px; border: 0; border-radius: 0; background: none; outline: none; box-shadow: none; font-size: 16px; }
+.crm-bs.an { gap: 2px; padding-right: 2px; min-height: 30px; background: var(--crm-text); color: var(--crm-bg); font-size: 13.5px; }
+.crm-bs.an button { width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; opacity: .75; }
+.crm-bs.an button:hover { opacity: 1; }
+.crm-ie-vorschlag { display: flex; flex-direction: column; margin-top: -6px; border: 1px solid var(--crm-linie); border-radius: 14px; overflow: hidden; }
+.crm-ie-vorschlag button { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 14px; border: 0; border-top: 1px solid var(--crm-linie); background: none; font: inherit; font-size: 15px; color: var(--crm-text); text-align: left; cursor: pointer; }
+.crm-ie-vorschlag button:first-child { border-top: 0; background: var(--crm-fehler-bg); }   /* den nimmt Enter */
+.crm-ie-vorschlag button:hover { background: var(--crm-aus); }
+.crm-ie-vorschlag small, .crm-ie-vorschlag kbd { color: var(--crm-muted); font: inherit; font-size: 12.5px; }
+.crm-ie-vorschlag kbd { margin-left: auto; }
+.crm-ie-gruppen { display: flex; flex-direction: column; gap: 10px; }
+.crm-ie-gruppe h3 { margin: 0 0 5px; font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--crm-muted); }
+.crm-ie-gruppe > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.crm-ie-gruppe button { height: 32px; padding: 0 12px; border: 1px solid var(--crm-linie); border-radius: 999px; background: var(--crm-deckend); color: var(--crm-text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.crm-ie-gruppe button[aria-pressed="true"] { background: var(--crm-text); border-color: var(--crm-text); color: var(--crm-bg); }
+
+/* ── Akquise (akquise.js, Inhaber 03.12.2026, Entwurf „CRM Akquise“): Reiter mit Liste nach Dringlichkeit, Leiste im
+   Kunden-Pop-up, Fenster „Aus dem Pool ziehen“ und „Liste importieren“ ── */
+.crm-akq-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.crm-titel .crm-akq-knoepfe .btn { margin-left: 0; }
+.crm-akq-kpis .crm-wert.akzent { outline: 1.5px solid var(--crm-akzent-ink); outline-offset: -1.5px; }
+.crm-tabelle .crm-akq-gruppe th { position: static; padding: 16px 12px 6px; background: none; color: var(--crm-text); font-size: 13.5px; font-weight: 650; text-transform: none; letter-spacing: 0; }
+.crm-akq-gruppe th b { margin-left: 4px; color: var(--crm-muted); font-variant-numeric: tabular-nums; }
+.crm-akq-tabelle td { vertical-align: middle; }
+.crm-akq-tabelle td.int { max-width: 300px; }
+.crm-akq-tabelle td.schritt b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.crm-akq-tabelle td.wege { white-space: nowrap; text-align: right; }
+.crm-akq-tabelle td.wege .crm-rund { display: inline-grid; margin-left: 4px; }
+.crm-akq-leiste { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--crm-aus); }
+.crm-akq-leiste .crm-knoepfe { margin-top: 0; }
+.crm-akq-schritte { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.crm-akq-schritte li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: 12px; background: var(--crm-deckend); color: var(--crm-muted); font-size: 13.5px; font-weight: 550; }
+.crm-akq-schritte .nr { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--crm-aus); font-size: 12px; font-weight: 700; }
+.crm-akq-schritte .nr .i { width: 13px; height: 13px; }
+.crm-akq-schritte small { display: block; color: var(--crm-muted); font-size: 11.5px; font-weight: 400; }
+.crm-akq-schritte li.fertig { color: var(--crm-ok); }
+.crm-akq-schritte li.fertig .nr { background: var(--crm-ok-bg); }
+.crm-akq-schritte li[aria-current] { color: var(--crm-text); font-weight: 650; outline: 1.5px solid var(--crm-akzent-ink); outline-offset: -1.5px; }
+.crm-akq-schritte li[aria-current] .nr { background: var(--accent); color: var(--accent-ink); }   /* wie der Hauptknopf – hell und dunkel lesbar */
+.crm-akq-kein { margin: 0; font-size: 14.5px; }
+.crm-akq-grund { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.crm .crm-akq-grund label { flex: 1 1 240px; }
+.crm-akq-pool .crm-dinhalt { gap: 12px; min-height: 46dvh; }
+.crm-akq-pool .crm-suche { flex: none; max-width: none; }
+.crm-akq-pool .crm-chips, .crm-akq-pool .crm-leiste { margin: 0; }
+.crm .crm-akq-pool .crm-leiste input[type="text"] { width: 170px; }
+.crm-akq-pz { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-top: 1px solid var(--crm-linie); }
+.crm-akq-pz:first-child { border-top: 0; }
+.crm-akq-pz:has(:checked) { background: var(--crm-fehler-bg); }
+.crm-akq-pz input { width: 20px; height: 20px; margin: 0; flex: none; }
+.crm .crm-akq-pz label { flex: 1; gap: 2px; color: var(--crm-text); font-size: 15px; font-weight: 400; cursor: pointer; }
+.crm-akq-pz label b { font-weight: 650; overflow-wrap: anywhere; }
+.crm-akq-pz label small, .crm-akq-pz .neben { color: var(--crm-muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.crm-akq-pz .neben { max-width: 230px; text-align: right; }
+.crm-akq-pz .neben.vorher { padding: 3px 8px; border-radius: 8px; background: var(--crm-warn-bg); color: var(--crm-warn); font-weight: 550; text-align: left; }
+.crm-akq-pz .btn { height: 34px; flex: none; }
+.crm-akq-nicht-dabei { padding: 10px 6px 0; border-top: 1px solid var(--crm-linie); }
+.crm-akq-fuss { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 24px 16px; border-top: 1px solid var(--crm-linie); background: var(--crm-deckend); }
+.crm-akq-fuss .crm-klein { flex: 1 1 220px; }
+.crm-akq-fuss .crm-meldung { flex-basis: 100%; }
+#aq-vorschau { display: flex; flex-direction: column; gap: 8px; }
+#aq-vorschau:empty { display: none; }
+.crm-akq-zahlen { margin: 0; font-size: 14px; }
+.crm-akq-zahlen b { color: var(--crm-ok); font-size: 16px; }
+.crm-akq-vorschau { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; border: 1px solid var(--crm-linie); border-radius: 12px; }
+.crm-akq-vorschau li { display: grid; grid-template-columns: 62px minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--crm-linie); font-size: 13.5px; }
+.crm-akq-vorschau li:first-child { border-top: 0; }
+.crm-akq-vorschau b, .crm-akq-vorschau li > span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-akq-vorschau b { font-weight: 600; }
+@media (max-width: 1100px) { .crm-akq-schritte { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .crm-akq-knoepfe { width: 100%; margin-left: 0; }
+  .crm-akq-knoepfe .btn { flex: 1 1 auto; justify-content: center; }
+  .crm-leiste > .crm-seg { width: 100%; overflow-x: auto; }
+  .crm-karten tr.crm-akq-gruppe { display: block; margin: 12px 0 6px; padding: 0 2px; border: 0; border-radius: 0; background: none; }
+  .crm-karten .crm-akq-gruppe th { display: block; padding: 0; }
+  .crm-karten td.int, .crm-karten td.schritt, .crm-karten td.wege { grid-column: 1 / -1; max-width: none; }
+  .crm-akq-tabelle td.wege { text-align: left; }
+  .crm-akq-tabelle td.wege .crm-rund { width: 40px; height: 40px; margin: 0 6px 0 0; }
+  .crm-akq-pz { flex-wrap: wrap; }
+  .crm-akq-pz .neben { order: 3; flex-basis: 100%; max-width: none; padding-left: 32px; text-align: left; box-sizing: border-box; }
+  .crm-akq-pz .neben.vorher { margin-left: 32px; flex-basis: auto; }
+  .crm-akq-fuss { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .crm-akq-fuss .btn { flex: 1 1 auto; justify-content: center; }
+  .crm-akq-vorschau li { grid-template-columns: minmax(0, 1fr) auto; }
+  .crm-akq-vorschau li > span:first-child, .crm-akq-vorschau li > span:nth-child(3) { display: none; }
+  .crm .crm-akq-pool .crm-leiste input[type="text"] { width: auto; flex: 1 1 140px; }
+}
+
 /* Fenster am Handy als Blatt von unten – wie in Controlling, Leergut, QS, REWE und Sicherheit */
 @media (max-width: 560px) {
   .crm-dialog, .crm-dialog.breit { width: 100vw; max-width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: 20px 20px 0 0; border-bottom: 0; }

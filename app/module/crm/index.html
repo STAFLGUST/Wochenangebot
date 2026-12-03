@@ -45,12 +45,14 @@
         <button type="button" role="tab" data-tab="kunden" aria-selected="true">Kunden</button>
         <button type="button" role="tab" data-tab="cockpit" aria-selected="false">Cockpit</button>
         <button type="button" role="tab" data-tab="wiedervorlagen" aria-selected="false">Wiedervorlagen <span class="crm-zahl" id="crm-faellig" hidden></span></button>
+        <button type="button" role="tab" data-tab="akquise" aria-selected="false">Akquise <span class="crm-zahl" id="crm-akq-zahl" hidden></span></button>
         <button type="button" role="tab" data-tab="karte" aria-selected="false">Karte</button>
         <button type="button" role="tab" data-tab="auswertung" aria-selected="false">Auswertung</button>
       </nav>
       <div class="crm-tab" id="tab-kunden" role="tabpanel"></div>
       <div class="crm-tab" id="tab-cockpit" role="tabpanel" hidden></div>
       <div class="crm-tab" id="tab-wiedervorlagen" role="tabpanel" hidden></div>
+      <div class="crm-tab" id="tab-akquise" role="tabpanel" hidden></div>
       <div class="crm-tab" id="tab-karte" role="tabpanel" hidden></div>
       <div class="crm-tab" id="tab-auswertung" role="tabpanel" hidden></div>
     </section>
@@ -134,6 +136,81 @@
   </form>
 </dialog>
 
+<!-- „Interessiert sich für“ (interessen.js): ein Interesse = Bausteine (Rind · Südamerika · Kugel) und ein freier Hinweis – ohne Artikel -->
+<dialog class="crm-dialog" id="dlg-interesse" aria-labelledby="interesse-titel">
+  <form method="dialog" id="interesse-form" novalidate>
+    <div class="crm-fkopf"><div><h2 id="interesse-titel">Interesse eintragen</h2><p class="crm-klein" id="interesse-kunde"></p></div><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="crm-ie-feld"><span class="crm-ie-chips" id="ie-chips"></span><input type="text" id="ie-wort" maxlength="40" autocomplete="off" aria-label="Baustein suchen oder eintippen" aria-controls="ie-vorschlag" placeholder="z. B. Rind Südamerika Kugel"></div>
+    <div class="crm-ie-vorschlag" id="ie-vorschlag" role="group" aria-label="Vorschläge" hidden></div>
+    <div class="crm-ie-gruppen" id="ie-gruppen"></div>
+    <label>Dazu, frei: Menge, Rhythmus, Preisvorstellung<input type="text" id="ie-hinweis" maxlength="160" autocomplete="off" placeholder="z. B. ca. 150 kg pro Woche, frisch"></label>
+    <p class="crm-klein">Einfach lostippen: bekannte Bausteine werden beim Leerzeichen übernommen, eigene Stichwörter mit Enter oder Komma. Artikel müssen nicht hinterlegt sein.</p>
+    <p class="crm-meldung" id="interesse-meldung" role="status"></p>
+    <div class="crm-knoepfe"><button type="button" class="btn gefahr" id="ie-entfernen">Entfernen</button><span class="crm-platz"></span><button type="button" class="btn" data-schliessen>Abbrechen</button><button type="submit" class="btn primary" id="ie-speichern">Speichern</button></div>
+  </form>
+</dialog>
+
+<!-- Akquise (akquise.js): Kontakte aus dem Pool ziehen -->
+<dialog class="crm-dialog breit crm-akq-pool" id="dlg-akq-pool" aria-labelledby="akq-pool-titel">
+  <div class="crm-dkopf"><div class="crm-dkopf-text"><h2 id="akq-pool-titel">Aus dem Pool ziehen</h2><p id="akq-pool-sub"></p></div><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="crm-dinhalt">
+    <label class="crm-suche"><span class="sr-only">Im Pool suchen</span><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="akq-pool-q" maxlength="80" autocomplete="off" placeholder="Firma, Ort, PLZ, Telefon oder Stichwort …"></label>
+    <div class="crm-chips" id="akq-pool-bereiche" role="group" aria-label="Bereich"></div>
+    <div class="crm-leiste">
+      <input type="text" id="akq-pool-plz" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="PLZ beginnt mit …" aria-label="Postleitzahl beginnt mit">
+      <select id="akq-pool-quelle" aria-label="Liste"></select>
+      <label class="crm-check"><input type="checkbox" id="akq-pool-tel"><span>nur mit Telefonnummer</span></label>
+      <span class="crm-platz"></span><b id="akq-pool-treffer" role="status"></b>
+    </div>
+    <div class="crm-akq-treffer" id="akq-pool-liste"></div>
+  </div>
+  <div class="crm-akq-fuss"><p class="crm-meldung" id="akq-pool-meldung" role="status"></p><p class="crm-klein">Gezogene Kontakte stehen unter „Meine Akquise“ und sind aus dem Pool heraus, bis Sie sie zurückgeben.</p>
+    <button type="button" class="btn" data-schliessen>Abbrechen</button><button type="button" class="btn primary" id="akq-pool-ziehen" disabled>Ziehen</button></div>
+</dialog>
+
+<!-- Akquise: Kontakt von Hand anlegen / Firmendaten ändern -->
+<dialog class="crm-dialog" id="dlg-akq-kontakt" aria-labelledby="akq-kontakt-titel">
+  <form method="dialog" id="akq-form" novalidate>
+    <div class="crm-fkopf"><h2 id="akq-kontakt-titel">Neuer Kontakt</h2><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="crm-felder zwei">
+      <label>Firma<input type="text" id="aq-firma" maxlength="120" autocomplete="off" required></label>
+      <label>Bereich<select id="aq-bereich"></select></label>
+    </div>
+    <label>Ansprechpartner<input type="text" id="aq-ansprechpartner" maxlength="120" autocomplete="off" placeholder="Name, falls schon bekannt"></label>
+    <label>Straße<input type="text" id="aq-strasse" maxlength="120" autocomplete="off"></label>
+    <div class="crm-felder drei">
+      <label>PLZ<input type="text" id="aq-plz" maxlength="10" inputmode="numeric" autocomplete="off"></label>
+      <label>Ort<input type="text" id="aq-ort" maxlength="80" autocomplete="off"></label>
+      <label>Land<input type="text" id="aq-land" maxlength="60" autocomplete="off"></label>
+    </div>
+    <div class="crm-felder zwei">
+      <label>Telefon<input type="tel" id="aq-telefon" maxlength="40" autocomplete="off"></label>
+      <label>E-Mail<input type="email" id="aq-email" maxlength="160" autocomplete="off"></label>
+    </div>
+    <label>Website<input type="text" id="aq-website" maxlength="160" autocomplete="off" placeholder="z. B. www.beispiel.de"></label>
+    <label>Hinweis<input type="text" id="aq-hinweis" maxlength="300" autocomplete="off" placeholder="z. B. Empfehlung von …, kauft bisher beim Großmarkt"></label>
+    <label class="crm-check" id="aq-pool-zeile"><input type="checkbox" id="aq-pool"><span>Nur in den Pool legen (nicht gleich für mich ziehen)</span></label>
+    <p class="crm-meldung" id="akq-meldung" role="status"></p>
+    <div class="crm-knoepfe"><span class="crm-platz"></span><button type="button" class="btn" data-schliessen>Abbrechen</button><button type="submit" class="btn primary" id="aq-speichern">Speichern</button></div>
+  </form>
+</dialog>
+
+<!-- Akquise: Liste importieren (Excel, erstes Tabellenblatt; nur mit dem Recht „Master-Cockpit“) -->
+<dialog class="crm-dialog" id="dlg-akq-import" aria-labelledby="akq-import-titel">
+  <form method="dialog" id="akq-import-form" novalidate>
+    <div class="crm-fkopf"><h2 id="akq-import-titel">Liste in den Pool importieren</h2><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <p class="crm-klein">Excel-Datei (.xlsx), erstes Tabellenblatt, erste Zeile mit Überschriften. Erkannt werden die Spalten <b>Firma</b> (Pflicht), Straße, PLZ, Ort, Land, Telefon, E-Mail, Ansprechpartner, Bereich, Website und Hinweis. Was schon Kunde, Interessent oder in der Akquise ist, wird übersprungen.</p>
+    <label>Datei<input type="file" id="aq-datei" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+    <div class="crm-felder zwei">
+      <label>Name der Liste<input type="text" id="aq-quelle" maxlength="80" autocomplete="off" placeholder="z. B. Gastro Nord 12/2026"></label>
+      <label>Bereich, wenn die Datei keinen nennt<select id="aq-imp-bereich"></select></label>
+    </div>
+    <div id="aq-vorschau" aria-live="polite"></div>
+    <p class="crm-meldung" id="akq-import-meldung" role="status"></p>
+    <div class="crm-knoepfe"><span class="crm-platz"></span><button type="button" class="btn" data-schliessen>Abbrechen</button><button type="submit" class="btn primary" id="aq-import-knopf">Prüfen</button></div>
+  </form>
+</dialog>
+
 <div class="crm-toast" id="crm-toast" role="status" aria-live="polite"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -159,6 +236,8 @@
   <symbol id="i-senden" viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></symbol>
   <symbol id="i-kalender" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-haken" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-extern" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
 </svg>
 <script src="../../assets/rahmen.js"></script>
@@ -166,6 +245,9 @@
 <script src="cockpit.js"></script>
 <script src="einzelangebot.js"></script>
 <script src="senden.js"></script>
+<script src="../../assets/offer-core.js"></script>
+<script src="interessen.js"></script>
+<script src="akquise.js"></script>
 <script src="crm.js"></script>
 </body>
 </html>

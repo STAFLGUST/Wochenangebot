@@ -11,6 +11,8 @@ declare(strict_types=1);
                        bzw. Interessent. Ältere Einträge können noch „phase“ enthalten (entfallen 01.12.2026, bleibt
                        gespeichert und wird nicht mehr gezeigt, GR-006)
      crm-interessenten Interessenten, die (noch) keine Kunden der Verwaltung sind – mit eigenen Adressangaben
+     crm-akquise       mögliche Kunden vor dem CRM (Pool, gezogen, kein Interesse – akquise.php); gezogene Kontakte nutzen
+                       Kundenblatt und Verlauf schon mit ihrem künftigen Interessenten-Schlüssel
      crm-aktivitaeten  Verlauf: Telefonat, E-Mail, Besuch, Muster, Angebot, Bestellung, Notiz – mit Schnappschuss von
                        Firma und Kundennummer (GR-106: spätere Stammdatenänderungen ändern den Verlauf nicht)
    Alle Schreibvorgänge sperren „crm-kunden“ (eine Sperre für alle drei Dokumente, keine Verklemmung).
@@ -20,6 +22,7 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
 require_once __DIR__ . '/../../lib/adressen.php';   // Anschrift → Koordinate (Karte, Plattformkern)
 require_once __DIR__ . '/cockpit.php';               // Mein Cockpit, Master-Cockpit, Zahlen im Kunden-Pop-up
 require_once __DIR__ . '/einzelangebot.php';         // Einzelangebot beim Kunden (über die Funktionen des Angebots)
+require_once __DIR__ . '/akquise.php';               // Akquise: Pool möglicher Kunden bis zur Übernahme ins CRM
 
 const CRM_SEGMENTE = ['Fleischerei', 'Einzelhandel', 'Cash & Carry', 'Catering', 'Gastronomie', 'Großhandel', 'Industrie', 'Sonstige', 'Nicht zugeordnet'];
 /* Status im CRM (Inhaber 01.12.2026, ersetzt die Phase): ohne Eintrag folgt er dem Aktiv-Stand der Verwaltung (WinAB-Import,
@@ -29,6 +32,13 @@ const CRM_ANRUF = ['Offen', 'Erledigt', 'Nochmal'];
 const CRM_ARTEN = ['Telefonat', 'E-Mail', 'Besuch', 'Muster/Probe', 'Angebot', 'Bestellung', 'Notiz'];
 const CRM_TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const CRM_MAX_KONTAKTE = 12;
+const CRM_MAX_INTERESSEN = 20;
+/* Bausteine für „Interessiert sich für“ (Inhaber 03.12.2026): kein Artikel, sondern eine Kombination wie Rind · Südamerika · Kugel.
+   Vorschläge – jedes andere Stichwort ist erlaubt und wird danach ebenfalls vorgeschlagen (crm_bausteine) */
+const CRM_BAUSTEINE = ['Tierart' => ['Rind', 'Kalb', 'Schwein', 'Lamm', 'Geflügel', 'Wild'],
+    'Herkunft' => ['Südamerika', 'Argentinien', 'Uruguay', 'Brasilien', 'Paraguay', 'Irland', 'Deutschland', 'USA', 'Australien', 'Neuseeland'],
+    'Teilstück' => ['Filet', 'Roastbeef', 'Entrecôte', 'Hüfte', 'Kugel', 'Oberschale', 'Unterschale', 'Tafelspitz', 'Hochrippe', 'Brust', 'Nacken', 'Keule', 'Rücken'],
+    'Zustand und Besonderes' => ['frisch', 'gefroren', 'Dry Aged', 'Bio', 'Halal']];
 const CRM_MAX_INTERESSENTEN = 5000;
 const CRM_MAX_EMPFAENGER = 5;   // „Angebot senden“: höchstens so viele Adressen auf einmal
 const CRM_MAX_AKTIVITAETEN = 50000;   // darüber fallen die ältesten Einträge weg (bei ~20 am Tag nach etwa 7 Jahren)
@@ -104,24 +114,30 @@ function crm_nr_aus(): array
     }
     return $out;
 }
-/* Ist der Schlüssel ein Kunde der Verwaltung oder ein Interessent des CRM? */
+/* Interessent des CRM oder gezogener Kontakt der Akquise (Schlüssel „i…“, akquise.php) – null, wenn es ihn nicht gibt */
+function crm_interessent(string $key): ?array
+{
+    foreach (crm_interessenten_doc()['liste'] as $i) if ($i['id'] === $key) return $i;
+    return akq_in_arbeit($key);
+}
+/* Ist der Schlüssel ein Kunde der Verwaltung, ein Interessent des CRM oder ein gezogener Kontakt der Akquise? */
 function crm_schluessel_gueltig(string $key): bool
 {
     if ($key === '' || strlen($key) > 40) return false;
-    if ($key[0] === 'i') { foreach (crm_interessenten_doc()['liste'] as $i) if ($i['id'] === $key) return true; return false; }
-    return isset(crm_stammkunden()[$key]);
+    return $key[0] === 'i' ? crm_interessent($key) !== null : isset(crm_stammkunden()[$key]);
 }
 function crm_firma_nr(string $key): array
 {
-    if ($key !== '' && $key[0] === 'i') { foreach (crm_interessenten_doc()['liste'] as $i) if ($i['id'] === $key) return [(string)$i['firma'], '']; return ['', '']; }
+    if ($key !== '' && $key[0] === 'i') return [(string)(crm_interessent($key)['firma'] ?? ''), ''];
     $c = crm_stammkunden()[$key] ?? null;
     return $c ? [(string)($c['firma'] ?? ''), (string)($c['nr'] ?? '')] : ['', ''];
 }
 
-/* Aktiv-Stand eines Kunden laut Verwaltung bzw. eines Interessenten – Grundlage des Status, solange im CRM keiner gesetzt ist */
+/* Aktiv-Stand eines Kunden laut Verwaltung bzw. eines Interessenten – Grundlage des Status, solange im CRM keiner gesetzt ist
+   (Kontakte der Akquise haben kein „aktiv“ und gelten als aktiv) */
 function crm_ist_aktiv(string $key): bool
 {
-    if ($key !== '' && $key[0] === 'i') { foreach (crm_interessenten_doc()['liste'] as $i) if ($i['id'] === $key) return !empty($i['aktiv']); return false; }
+    if ($key !== '' && $key[0] === 'i') { $i = crm_interessent($key); return $i !== null && ($i['aktiv'] ?? true); }
     return !empty((crm_stammkunden()[$key] ?? [])['active']);
 }
 
@@ -180,6 +196,35 @@ function crm_kontakte($v): array
     }
     return $out;
 }
+/* „Interessiert sich für“: je Eintrag Bausteine (b, z. B. Rind, Südamerika, Kugel) und ein freier Hinweis (t: Menge, Rhythmus) */
+function crm_interessen($v): array
+{
+    if (!is_array($v)) throw new InvalidArgumentException('Interessen: ungültige Angaben.');
+    if (count($v) > CRM_MAX_INTERESSEN) throw new InvalidArgumentException('Höchstens ' . CRM_MAX_INTERESSEN . ' Interessen je Kunde.');
+    $out = [];
+    foreach (array_values($v) as $x) {
+        if (!is_array($x) || !is_array($x['b'] ?? [])) throw new InvalidArgumentException('Interessen: ungültige Angaben.');
+        $b = [];
+        foreach (array_values($x['b'] ?? []) as $w) { $w = crm_text($w, 40, 'Baustein'); if ($w !== '' && !in_array($w, $b, true)) $b[] = $w; }
+        if (count($b) > 8) throw new InvalidArgumentException('Höchstens 8 Bausteine je Interesse.');
+        $t = crm_text($x['t'] ?? '', 160, 'Hinweis zum Interesse');
+        if ($b || $t !== '') $out[] = ['b' => $b, 't' => $t];
+    }
+    return $out;
+}
+/* Vorschläge für die Bausteine: die feste Grundliste und unter „Weitere“ alles, was schon einmal eingetragen wurde */
+function crm_bausteine(): array
+{
+    $fest = array_flip(array_map('mb_strtolower', array_merge(...array_values(CRM_BAUSTEINE))));
+    $weitere = [];
+    foreach (crm_kunden_doc()['eintraege'] as $e) {
+        foreach (is_array($e['interessen'] ?? null) ? $e['interessen'] : [] as $x) {
+            foreach (is_array($x['b'] ?? null) ? $x['b'] : [] as $w) if (is_string($w) && !isset($fest[mb_strtolower($w)])) $weitere[mb_strtolower($w)] = $w;
+        }
+    }
+    ksort($weitere, SORT_NATURAL);
+    return CRM_BAUSTEINE + ($weitere ? ['Weitere' => array_slice(array_values($weitere), 0, 200)] : []);
+}
 
 /* Felder eines Kundenblatts: Name => [Bezeichnung, Prüfung, im Protokoll mit Wert] */
 function crm_felder(): array
@@ -188,6 +233,7 @@ function crm_felder(): array
         'segment' => ['Kategorie', function ($v) { return crm_wahl($v, CRM_SEGMENTE, 'Kategorie'); }, true],   // Feld heißt weiter segment (GR-006), angezeigt „Kategorie“ (Inhaber 02.12.2026)
         'status' => ['Status', function ($v) { return crm_wahl($v, CRM_STATUS, 'Status', false); }, true],
         'kontakte' => ['Ansprechpartner', 'crm_kontakte', false],
+        'interessen' => ['Interessen', 'crm_interessen', false],
         'rhythmus1' => ['Wann', function ($v) { return crm_wahl($v, crm_rhythmen(), 'Wann'); }, true],
         'rhythmus2' => ['Wann 2', function ($v) { return crm_wahl($v, crm_rhythmen(), 'Wann 2'); }, true],
         'anrufStatus' => ['Erledigt', function ($v) { return crm_wahl($v, CRM_ANRUF, 'Erledigt-Status', false); }, true],
@@ -207,7 +253,7 @@ function crm_felder(): array
 /* Standardwerte eines Kundenblatts (nichts gespeichert = Standard); „Aktiv in der Wiedervorlage“ folgt dem Status */
 function crm_standard(string $status): array
 {
-    return ['segment' => 'Nicht zugeordnet', 'status' => $status, 'kontakte' => [], 'rhythmus1' => '', 'rhythmus2' => '',
+    return ['segment' => 'Nicht zugeordnet', 'status' => $status, 'kontakte' => [], 'interessen' => [], 'rhythmus1' => '', 'rhythmus2' => '',
             'anrufStatus' => 'Offen', 'anrufAktiv' => $status !== 'Inaktiv', 'potenzialKg' => null, 'preisKg' => null, 'dbKg' => null, 'bestellKg' => null,
             'letzterAuftrag' => '', 'letzterKontakt' => '', 'naechsterSchritt' => '', 'wiedervorlage' => '', 'praeferenz' => '', 'notiz' => ''];
 }
@@ -218,13 +264,24 @@ function crm_blatt(?array $e, bool $interessent, bool $aktiv): array
     $gesetzt = is_array($e) && in_array($e['status'] ?? null, CRM_STATUS, true);
     $out = crm_standard($gesetzt ? $e['status'] : (!$aktiv ? 'Inaktiv' : ($interessent ? 'Interessent' : 'Aktiv')));
     foreach ($out as $k => $_) if (is_array($e) && array_key_exists($k, $e) && $k !== 'status') $out[$k] = $e[$k];
-    if (!is_array($out['kontakte'])) $out['kontakte'] = [];
+    foreach (['kontakte', 'interessen'] as $liste) if (!is_array($out[$liste])) $out[$liste] = [];
     $out['geaendert'] = is_array($e) ? ($e['geaendert'] ?? null) : null;
     $out['geaendertVon'] = is_array($e) ? (string)($e['geaendertVon'] ?? '') : '';
     return $out;
 }
 
 /* ---------- Interessenten ---------- */
+/* Postleitzahl: nur bei Änderung geprüft (ältere Einträge bleiben speicherbar); Deutschland (Land leer oder „Deutschland“/„DE“)
+   fünfstellig, sonst Ziffern/Buchstaben/Leerzeichen/Bindestrich mit mindestens einer Ziffer (z. B. „1010“, „SW1A 1AA“) */
+/* Anschrift in Deutschland: Land leer oder eine der üblichen Schreibweisen (PLZ-Prüfung, Karte, Import der Akquise) */
+function crm_land_de(string $land): bool { return in_array(mb_strtolower(trim($land)), ['', 'd', 'de', 'deu', 'deutschland', 'germany'], true); }
+function crm_plz_pruefen(string $plz, string $land, string $alt): void
+{
+    if ($plz === '' || $plz === $alt) return;
+    $de = crm_land_de($land);
+    if ($de ? !preg_match('/^\d{5}$/', $plz) : !preg_match('/^(?=.*\d)[A-Za-z0-9 \-]{3,10}$/', $plz))
+        throw new InvalidArgumentException($de ? 'PLZ: bitte fünf Ziffern angeben.' : 'PLZ: bitte eine gültige Postleitzahl angeben.');
+}
 const CRM_INTERESSENT_FELDER = ['firma' => [120, 'Firma'], 'ansprechpartner' => [120, 'Ansprechpartner'], 'strasse' => [120, 'Straße'], 'plz' => [10, 'PLZ'],
     'ort' => [80, 'Ort'], 'land' => [60, 'Land'], 'telefon' => [40, 'Telefon'], 'email' => [160, 'E-Mail'], 'vertreter' => [10, 'Vertreter'], 'vertreter2' => [10, 'Vertreter 2']];
 function crm_interessent_pruefen(array $b, ?array $alt): array
@@ -234,19 +291,21 @@ function crm_interessent_pruefen(array $b, ?array $alt): array
     if (mb_strlen($row['firma']) < 2) throw new InvalidArgumentException('Bitte den Namen der Firma angeben.');
     $vt = array_column(crm_vertreter(), 'nr');
     foreach (['vertreter', 'vertreter2'] as $f) if ($row[$f] !== '' && $row[$f] !== (string)($alt[$f] ?? '') && !in_array($row[$f], $vt, true)) throw new InvalidArgumentException('Diesen Vertreter gibt es nicht. Vertreter werden in der Verwaltung unter Stammdaten → Vertreter gepflegt.');
-    // Postleitzahl: nur bei Änderung geprüft (ältere Einträge bleiben speicherbar); Deutschland (Land leer oder „Deutschland“/„DE“)
-    // fünfstellig, sonst Ziffern/Buchstaben/Leerzeichen/Bindestrich mit mindestens einer Ziffer (z. B. „1010“, „SW1A 1AA“)
-    if ($row['plz'] !== '' && $row['plz'] !== (string)($alt['plz'] ?? '')) {
-        $de = in_array(mb_strtolower($row['land']), ['', 'deutschland', 'de', 'germany'], true);
-        if ($de ? !preg_match('/^\d{5}$/', $row['plz']) : !preg_match('/^(?=.*\d)[A-Za-z0-9 \-]{3,10}$/', $row['plz']))
-            throw new InvalidArgumentException($de ? 'PLZ: bitte fünf Ziffern angeben.' : 'PLZ: bitte eine gültige Postleitzahl angeben.');
-    }
+    crm_plz_pruefen($row['plz'], $row['land'], (string)($alt['plz'] ?? ''));
     // Aktiv-Stand: Grundlage des Status, solange keiner gesetzt ist; die Oberfläche schickt ihn nicht mehr (Status im Kundenblatt)
     $row['aktiv'] = array_key_exists('aktiv', $b) ? !empty($b['aktiv']) : ($alt === null || !empty($alt['aktiv']));
     return $row;
 }
 
 /* ---------- Liste für die Oberfläche ---------- */
+/* Eintrag ohne Stammdaten der Verwaltung – Interessent oder Kontakt der Akquise (akquise.php): eine Form für die Oberfläche */
+function crm_zeile(array $i, string $art, bool $aktiv, array $blaetter, int $aktivitaeten): array
+{
+    $blatt = crm_blatt($blaetter[$i['id']] ?? null, true, $aktiv);
+    $row = ['key' => $i['id'], 'art' => $art, 'nr' => '', 'gruppe' => '', 'gruppeNr' => '', 'aktiv' => $blatt['status'] !== 'Inaktiv', 'stammAktiv' => $aktiv, 'angebote' => []];
+    foreach (CRM_INTERESSENT_FELDER as $f => $_) $row[$f] = (string)($i[$f] ?? '');
+    return $row + ['crm' => $blatt, 'aktivitaeten' => $aktivitaeten];
+}
 /* Kunden der Verwaltung und Interessenten mit Kundenblatt; Angebote nur als Namen (Schnittstelle des Angebots).
    aktiv = Status nicht „Inaktiv“ (Karte, Wiedervorlage, Auswertung); stammAktiv = Aktiv-Stand laut Verwaltung bzw. Interessent */
 function crm_liste(): array
@@ -273,12 +332,12 @@ function crm_liste(): array
                   'stammAktiv' => $stamm, 'angebote' => $namen, 'crm' => $blatt, 'aktivitaeten' => $zahl[$id] ?? 0];
     }
     foreach (crm_interessenten_doc()['liste'] as $i) {
-        $stamm = !empty($i['aktiv']);
-        $blatt = crm_blatt($blaetter[$i['id']] ?? null, true, $stamm);
-        $row = ['key' => $i['id'], 'art' => 'interessent', 'nr' => '', 'gruppe' => '', 'gruppeNr' => '', 'aktiv' => $blatt['status'] !== 'Inaktiv', 'stammAktiv' => $stamm, 'angebote' => []];
-        foreach (CRM_INTERESSENT_FELDER as $f => $_) $row[$f] = (string)($i[$f] ?? '');
-        $row['crm'] = $blatt;
-        $row['aktivitaeten'] = $zahl[$i['id']] ?? 0;
+        $row = crm_zeile($i, 'interessent', !empty($i['aktiv']), $blaetter, $zahl[$i['id']] ?? 0);
+        $a = $blaetter[$i['id']]['akquise'] ?? null;
+        if (is_array($a)) {   // aus der Akquise übernommen (akq_uebernehmen): Website, Hinweis und Herkunft stehen im Kundenblatt
+            $row += ['website' => (string)($a['website'] ?? ''), 'hinweis' => (string)($a['hinweis'] ?? ''),
+                     'herkunft' => ['quelle' => (string)($a['quelle'] ?? ''), 'uebernommen' => (string)($a['uebernommen'] ?? ''), 'hist' => akq_hist($a['hist'] ?? [])]];
+        }
         $out[] = $row;
     }
     usort($out, function ($a, $b) { return strnatcasecmp($a['firma'], $b['firma']) ?: strcmp($a['key'], $b['key']); });
@@ -367,8 +426,7 @@ function crm_karte_punkte(): array
     foreach (crm_interessenten_doc()['liste'] as $i) $alle[(string)$i['id']] = $i;
     $out = [];
     foreach ($alle as $key => $e) {
-        $land = strtolower(trim((string)($e['land'] ?? '')));
-        if ($land !== '' && !in_array($land, ['d', 'de', 'deu', 'deutschland', 'germany'], true)) continue;
+        if (!crm_land_de((string)($e['land'] ?? ''))) continue;
         $strasse = trim((string)($e['strasse'] ?? ''));
         if ($strasse === '') continue;
         $p = adressen_punkt($strasse, (string)($e['plz'] ?? ''), (string)($e['ort'] ?? ''));
@@ -509,7 +567,8 @@ function crm_mhd_artikel(string $code, array $liste): array
     return ['nr' => $code, 'name' => $name ?? 'Artikel ' . $code, 'mhd' => null, 'stufe' => '', 'mhdKg' => null, 'kg' => null];
 }
 /* Alle gültigen Schlüssel (Kunden der Verwaltung und Interessenten) mit [Firma, Kundennummer, aktiv] – einmal gelesen statt
-   je Schlüssel (crm_firma_nr/crm_ist_aktiv lesen bei jedem Aufruf neu) */
+   je Schlüssel (crm_firma_nr/crm_ist_aktiv lesen bei jedem Aufruf neu). Bewusst ohne Kontakte der Akquise: die
+   MHD-Wiedervorlage gilt nur für Kunden und Interessenten. */
 function crm_schluessel_menge(): array
 {
     $o = [];

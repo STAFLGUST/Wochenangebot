@@ -180,6 +180,8 @@
   function zeigeTab(tab) {
     S.tab = tab;
     for (const b of $$('#crm-tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    const leiste = $('#crm-tabs'), an = $('#crm-tabs [aria-selected="true"]');   // am Handy: der gewählte Reiter in die Mitte der Leiste
+    if (an) leiste.scrollLeft = an.offsetLeft - leiste.offsetLeft - (leiste.clientWidth - an.offsetWidth) / 2;
     for (const p of $$('.crm-tab')) p.hidden = p.id !== 'tab-' + tab;
     try { history.replaceState(null, '', '#' + tab); } catch { /* egal */ }
     zeichne();
@@ -188,7 +190,7 @@
   function zeichne() {
     const n = faellig().length;
     $('#crm-faellig').hidden = !n; $('#crm-faellig').textContent = n || '';
-    ({ cockpit, kunden, wiedervorlagen, karte, auswertung })[S.tab]();
+    ({ cockpit, kunden, wiedervorlagen, akquise, karte, auswertung })[S.tab]();
   }
 
   /* ---------- Daten ---------- */
@@ -200,9 +202,10 @@
   /* Eintrag nach dem Speichern ersetzen (Server liefert den ganzen Eintrag zurück) */
   function ersetze(k) {
     if (!k) return;
-    const i = S.d.kunden.findIndex((x) => x.key === k.key);
-    if (i >= 0) S.d.kunden[i] = k; else S.d.kunden.push(k);
     S.byKey.set(k.key, k);
+    if (k.art === 'akquise') return;   // Kontakte der Akquise führt akquise.js – in den Listen des CRM stehen sie nicht
+    const i = S.d.kunden.findIndex((x) => x.key === k.key);
+    if (i >= 0) S.d.kunden[i] = k; else { S.d.kunden.push(k); S.d.kunden.sort((x, y) => x.firma.localeCompare(y.firma, 'de')); }
   }
   /* vorher: Stand der Ansprechpartner beim Öffnen – der Server lehnt mit 409 ab, wenn jemand sie inzwischen geändert hat;
      die Basis steht dann auf seiner Fassung, die Liste wird neu gezeigt */
@@ -217,8 +220,10 @@
 
   /* ---------- Cockpit (cockpit.js): Mein Cockpit, Master-Cockpit ---------- */
   function kpi(titel, w, zusatz = '', cls = '') { return `<div class="crm-wert crm-glas ${cls}"><span>${esc(titel)}</span><b>${esc(w)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</div>`; }
-  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up), einzelangebot.js und senden.js */
+  /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up), einzelangebot.js, senden.js,
+     akquise.js und interessen.js */
   const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
+    anrufNummern, telZiffern, opts, alle: () => S.byKey.values(), vergessen: (key) => S.byKey.delete(key),   // akquise.js
     daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey,
     mailAdressen, kontaktListe, oeffne, neueAktivitaet,   // senden.js
     senden: (id) => window.STAFL_CRM_SENDEN.oeffnen(offenKey, 'e:' + id, CK),   // „Per E-Mail senden“ im Reiter „Angebote“
@@ -227,6 +232,11 @@
   function cockpit() {
     if (window.STAFL_CRM_COCKPIT) window.STAFL_CRM_COCKPIT.zeichne($('#tab-cockpit'), CK);
     else $('#tab-cockpit').innerHTML = '<p class="crm-fehler">Das Cockpit konnte nicht geladen werden.</p>';
+  }
+  /* Akquise (akquise.js): Pool möglicher Kunden, „Meine Akquise“, Übernahme ins CRM */
+  function akquise() {
+    if (window.STAFL_CRM_AKQUISE) window.STAFL_CRM_AKQUISE.zeichne($('#tab-akquise'), CK);
+    else $('#tab-akquise').innerHTML = '<p class="crm-fehler">Die Akquise konnte nicht geladen werden.</p>';
   }
 
   /* ---------- Kunden ---------- */
@@ -275,7 +285,7 @@
   /* Durchsuchbarer Text eines Kunden (Kundenliste und Kartensuche), zwischengespeichert bis zum nächsten Laden */
   function suchText(k) {
     if (!k._suche) k._suche = SU.heu(k.firma, k.nr, k.gruppe, k.gruppeNr ? 'KG ' + k.gruppeNr : '', k.plz, k.ort, k.email, k.telefon, k.ansprechpartner, vName(k.vertreter), vName(k.vertreter2),
-      k.crm.kontakte.flatMap((p) => [p.name, p.funktion, p.telefon, p.telefon2, p.email]));
+      k.crm.kontakte.flatMap((p) => [p.name, p.funktion, p.telefon, p.telefon2, p.email]), k.crm.interessen.flatMap((x) => [...x.b, x.t]));   // auch „Interessiert sich für“
     return k._suche;
   }
   /* Auswahl „Meine Kunden · Alle · Mit Signal“ – eigene Funktion, weil die Signale nach dem Start nachkommen (signaleLaden) */
@@ -307,7 +317,7 @@
         ${b ? `<button type="button" class="btn primary" data-neu-interessent>${icon('plus')}Interessent</button>` : ''}</div>
       ${kundenChips()}
       <div class="crm-leiste">
-        <label class="crm-suche"><span class="sr-only">Suchen</span>${icon('search')}<input type="search" id="k-suche" value="${esc(f.q)}" placeholder="Firma, Kundennummer, Kundengruppe, Ort, Ansprechpartner, Telefon …"></label>
+        <label class="crm-suche"><span class="sr-only">Suchen</span>${icon('search')}<input type="search" id="k-suche" value="${esc(f.q)}" placeholder="Firma, Kundennummer, Kundengruppe, Ort, Ansprechpartner, Telefon, Interesse …"></label>
         <select id="k-status" aria-label="Status">${STATUS_FILTER.map(([w, t]) => `<option value="${w}"${f.status === w ? ' selected' : ''}>${t}</option>`).join('')}</select>
         <select id="k-vertreter" aria-label="Vertreter 1">${vOpts(f.vertreter, 'Vertreter 1')}</select>
         <select id="k-vertreter2" aria-label="Vertreter 2">${vOpts(f.vertreter2, 'Vertreter 2').replace('</option>', `</option>${wahl('-', 'ohne Vertreter 2', f.vertreter2)}`)}</select>
@@ -783,7 +793,7 @@
       const haupt = !!p.haupt, name = p.name || 'Ohne Namen';
       const wege = [...nummern(p).map((x) => `<a class="weg" href="tel:${esc(telZiffern(x.nr))}">${icon(x.art === 'Mobil' ? 'mobil' : 'phone')}<span class="art">${x.art}</span><span>${esc(telAnzeige(x.nr))}</span></a>`),
         ...(p.email ? [`<a class="weg" href="mailto:${esc(p.email)}">${icon('mail')}<span class="art">E-Mail</span><span>${esc(p.email)}</span></a>`] : [])];
-      const zusatz = p.stamm ? `<small>Name ${k.art === 'kunde' ? 'aus den Stammdaten der Verwaltung' : 'aus der Adresse des Interessenten'}</small>` : `<small>${p.funktion ? esc(p.funktion) : 'Funktion nicht hinterlegt'}</small>`;
+      const zusatz = p.stamm ? `<small>Name ${k.art === 'kunde' ? 'aus den Stammdaten der Verwaltung' : k.art === 'akquise' ? 'aus den Firmendaten' : 'aus der Adresse des Interessenten'}</small>` : `<small>${p.funktion ? esc(p.funktion) : 'Funktion nicht hinterlegt'}</small>`;
       const leer = p.stamm ? (b ? `<button type="button" class="crm-link" data-kontakt-uebernehmen="${esc(p.name)}">Nummer und E-Mail im CRM ergänzen</button>` : '')
         : `<p>Keine Nummer und keine E-Mail hinterlegt.</p>${b ? `<button type="button" class="crm-link" data-kontakt-bearbeiten="${p.i}">Kontakt ergänzen</button>` : ''}`;
       return `<article class="crm-kkarte${haupt ? ' haupt' : ''}">
@@ -819,27 +829,37 @@
   function stammdaten(k) {
     const dd = (t, v, weit = false) => `<div${weit ? ' class="weit"' : ''}><dt>${esc(t)}</dt><dd>${v || '<span class="crm-gedaempft">—</span>'}</dd></div>`;
     const adr = [k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.land].filter(Boolean).map(esc).join('<br>');
+    const netz = k.website ? `<a href="${esc(/^https?:\/\//i.test(k.website) ? k.website : 'https://' + k.website)}" target="_blank" rel="noopener noreferrer">${esc(k.website)}</a>` : '';
+    const kontakt = `${dd('Anschrift', adr, true)}${dd('Zentrale', k.telefon ? telLink(k.telefon) : '')}`;
+    const mail = dd('E-Mail', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : '', true);
+    // Kontakt der Akquise: Firmendaten statt Stammdaten (noch ohne Kundennummer, Vertreter und Angebot)
+    if (k.art === 'akquise') return `<dl class="crm-stamm">${kontakt}${dd('Bereich', esc(k.akquise.bereich))}${mail}${dd('Website', netz, true)}
+      ${dd('Liste', esc(k.akquise.quelle), true)}${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}</dl>`;
+    // aus der Akquise übernommener Interessent: Website, Hinweis und Herkunft stehen weiter dabei
+    const herkunft = k.herkunft ? `${k.website ? dd('Website', netz, true) : ''}${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}
+      ${dd('Herkunft', esc(['Akquise', k.herkunft.quelle, k.herkunft.uebernommen ? 'übernommen ' + de(k.herkunft.uebernommen) : ''].filter(Boolean).join(' · ')), true)}
+      ${k.herkunft.hist.length && window.STAFL_CRM_AKQUISE ? dd('Vorher in der Akquise', window.STAFL_CRM_AKQUISE.vorgeschichte(k.herkunft.hist, CK), true) : ''}` : '';
     // Ansprechpartner der Stammdaten stehen als Karte unter „Ansprechpartner“
     return `<dl class="crm-stamm">
       ${dd('Kundennummer', esc(k.nr))}${dd('Kundengruppe', esc(k.gruppe))}${dd('Vertreter', esc(vName(k.vertreter)))}${dd('Vertreter 2', esc(vName(k.vertreter2)))}
-      ${dd('Anschrift', adr, true)}${dd('Zentrale', k.telefon ? telLink(k.telefon) : '')}${dd('Angebote', esc(k.angebote.join(', ')))}
-      ${dd('E-Mail', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : '', true)}
+      ${kontakt}${dd('Angebote', esc(k.angebote.join(', ')))}
+      ${mail}${herkunft}
     </dl>`;
   }
   /* Reiter „Kundenblatt“ (Entwurf des Inhabers 03.12.2026): links Vertrieb in Gruppen und die Ansprechpartner, rechts die
      Stammdaten (aktiv/inaktiv laut Verwaltung) bzw. die Adresse des Interessenten */
   function kundenblattHtml(k) {
-    const b = darf(), rh = S.d.rhythmen, offen = '— nicht festgelegt —', kunde = k.art === 'kunde';
-    const kopf = kunde ? `<h3>Stammdaten</h3><span class="crm-pille ${k.stammAktiv ? 'ok' : 'warn'}" title="In der Verwaltung"><span class="sr-only">In der Verwaltung </span>${k.stammAktiv ? 'aktiv' : 'inaktiv'}</span>`
+    const b = darf(), rh = S.d.rhythmen, offen = '— nicht festgelegt —', kunde = k.art === 'kunde', akq = k.art === 'akquise';
+    const kopf = akq ? `<h3>Firmendaten</h3>${b ? '<button type="button" class="btn" data-akq-bearbeiten>Bearbeiten</button>' : ''}` : kunde ? `<h3>Stammdaten</h3><span class="crm-pille ${k.stammAktiv ? 'ok' : 'warn'}" title="In der Verwaltung"><span class="sr-only">In der Verwaltung </span>${k.stammAktiv ? 'aktiv' : 'inaktiv'}</span>`
       : `<h3>Adresse des Interessenten</h3>${b ? '<button type="button" class="btn" data-interessent-bearbeiten>Adresse bearbeiten</button>' : ''}`;
     const fuss = kunde ? `<p class="crm-klein">Pflege in der Verwaltung${S.d.rechte.stammdaten ? ` · <a href="${esc(verwaltungKunden())}" target="_blank" rel="noopener">Kunden öffnen ${icon('extern')}</a>` : ''}</p>` : '';
     return `<div class="crm-ku-blatt">
       <div class="haupt">
         <section class="crm-ku-karte crm-vertrieb">
           <div class="crm-vertrieb-kopf"><h3>Vertrieb</h3><span class="crm-status" id="blatt-status">${b ? 'Wird beim Verlassen eines Feldes gespeichert.' : 'Nur ansehen – zum Bearbeiten fehlt das Recht „CRM bearbeiten“.'}</span></div>
-          ${gruppe('Einordnung', 'zwei', auswahl('Kategorie', 'segment', k, S.d.segmente), auswahl('Status', 'status', k, S.d.status))}
-          ${gruppe('Anrufen', 'zwei', auswahl('Wann', 'rhythmus1', k, rh, offen), auswahl('Wann 2', 'rhythmus2', k, rh, offen), auswahl('Erledigt', 'anrufStatus', k, S.d.anruf), schalter(k))}
-          ${gruppe('Termine', 'drei-gleich', feld('Wiedervorlage am', 'wiedervorlage', k, 'date'), feld('Letzter Kontakt', 'letzterKontakt', k, 'date'), feld('Letzter Auftrag', 'letzterAuftrag', k, 'date'))}
+          ${akq ? '' : gruppe('Einordnung', 'zwei', auswahl('Kategorie', 'segment', k, S.d.segmente), auswahl('Status', 'status', k, S.d.status))
+            + gruppe('Anrufen', 'zwei', auswahl('Wann', 'rhythmus1', k, rh, offen), auswahl('Wann 2', 'rhythmus2', k, rh, offen), auswahl('Erledigt', 'anrufStatus', k, S.d.anruf), schalter(k))}
+          ${gruppe('Termine', 'drei-gleich', feld('Wiedervorlage am', 'wiedervorlage', k, 'date'), feld('Letzter Kontakt', 'letzterKontakt', k, 'date'), akq ? '' : feld('Letzter Auftrag', 'letzterAuftrag', k, 'date'))}
           ${gruppe('Kontakt', '', feld('Kontaktpräferenz', 'praeferenz', k))}
         </section>
         <section class="crm-abschnitt">
@@ -878,9 +898,10 @@
     if (tab) kuTab = tab; else if (offenKey !== key) kuTab = 'uebersicht';
     offenKey = key;
     basis = { key, kontakte: k.crm.kontakte };
-    $('#kunde-kicker').textContent = [k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), k.crm.segment !== 'Nicht zugeordnet' ? k.crm.segment : '', k.crm.status].filter(Boolean).join(' · ');
+    const akq = k.art === 'akquise' ? k.akquise : null, bereich = akq ? akq.bereich : k.crm.segment;
+    $('#kunde-kicker').textContent = [akq ? 'Akquise' : k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), bereich !== 'Nicht zugeordnet' ? bereich : '', akq ? '' : k.crm.status].filter(Boolean).join(' · ');
     $('#kunde-titel').textContent = k.firma || 'Kunde';
-    $('#kunde-sub').textContent = [anschrift(k), vName(k.vertreter) ? 'Vertreter ' + vName(k.vertreter) : 'ohne Vertreter',
+    $('#kunde-sub').textContent = [anschrift(k), akq ? (akq.vonName ? 'gezogen von ' + akq.vonName : '') : vName(k.vertreter) ? 'Vertreter ' + vName(k.vertreter) : 'ohne Vertreter',
       k.crm.geaendert ? `zuletzt geändert ${deZeit(k.crm.geaendert)} von ${k.crm.geaendertVon}` : ''].filter(Boolean).join(' · ');
     kopfAktionen(k);
     $('#kunde-reiter').innerHTML = kuReiter(k);
@@ -918,14 +939,14 @@
   }
   const plusTage = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
   function uebersichtHtml(k) {
-    return `<div class="crm-ku-uebersicht">
+    return `${k.art === 'akquise' && window.STAFL_CRM_AKQUISE ? window.STAFL_CRM_AKQUISE.leiste(k, CK) : ''}<div class="crm-ku-uebersicht">
       <div class="haupt">${darf() ? notizForm(k) : ''}
         <section class="crm-ku-verlauf"><div class="crm-ku-teilkopf"><h3>Verlauf</h3><span class="crm-klein" id="verlauf-zahl"></span></div>
           <div id="ku-bedarf">${bedarfHtml(k)}</div>
           <ul class="crm-verlauf" id="verlauf"><li class="crm-leer">Verlauf wird geladen …</li></ul>
           <button type="button" class="btn crm-ku-mehr" id="verlauf-mehr" hidden></button>
         </section></div>
-      <div class="seite">${naechsterSchritt(k)}${window.STAFL_CRM_SENDEN ? window.STAFL_CRM_SENDEN.karte(k, CK) : ''}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
+      <div class="seite">${naechsterSchritt(k)}${window.STAFL_CRM_INTERESSEN ? window.STAFL_CRM_INTERESSEN.karte(k, CK) : ''}${window.STAFL_CRM_SENDEN ? window.STAFL_CRM_SENDEN.karte(k, CK) : ''}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
     </div>`;
   }
   /* Wiedervorlage schnell: morgen, nächster Freitag (heute Freitag: in einer Woche), in 1 oder 2 Wochen – Datum steht am Knopf */
@@ -1153,7 +1174,7 @@
       $('#akt-speichern').disabled = false;
       if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
       ersetze(r.data.kunde);
-      neueAktivitaet(r.data.aktivitaet);
+      if (r.data.kunde && r.data.kunde.art !== 'akquise') neueAktivitaet(r.data.aktivitaet);   // Kontakte der Akquise zählen im Cockpit nicht mit
       toast('Notiz gespeichert.');
       e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
@@ -1182,7 +1203,6 @@
     const r = await api('crm_interessent_save', b);
     if (r.status !== 200) { const m = $('#interessent-meldung'); m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     ersetze(r.data.kunde);
-    S.d.kunden.sort((x, y) => x.firma.localeCompare(y.firma, 'de'));
     d.close();
     toast(b.id ? 'Interessent gespeichert.' : 'Interessent angelegt.');
     zeichne();
@@ -1325,6 +1345,7 @@
     const [h, aktion] = location.hash.slice(1).split('/'), tab = h === 'mhd' ? 'cockpit' : h;
     zeigeTab($(`#crm-tabs button[data-tab="${CSS.escape(tab)}"]:not([hidden])`) ? tab : 'kunden');
     signaleLaden();
+    if (window.STAFL_CRM_AKQUISE) window.STAFL_CRM_AKQUISE.start(CK);   // Zahl „heute dran“ am Reiter
     // Schnellaktion der Startseite („…/#kunden/neu“): Fenster „Neuer Interessent“ gleich öffnen – nur mit Recht zum
     // Bearbeiten (Anzeige; beim Speichern prüft der Server). zeigeTab hat die Adresse schon auf „#kunden“ gekürzt.
     if (aktion === 'neu' && darf()) interessentDialog();

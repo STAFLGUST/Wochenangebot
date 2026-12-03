@@ -283,6 +283,13 @@ schutz = "vertraulich"
 beschreibung = "Interessenten ohne Kundennummer mit eigenen Adress- und Kontaktangaben (Kunden selbst pflegt die Verwaltung)"
 
 [[dokument]]
+name = "crm-akquise"
+eigentuemer = "crm"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Akquise: mögliche Kunden vor dem CRM (Pool aus importierten Listen oder von Hand, gezogene Kontakte, kein Interesse) mit Adress- und Kontaktangaben; „Ins CRM übernehmen“ verschiebt den Kontakt nach crm-interessenten"
+
+[[dokument]]
 name = "crm-aktivitaeten"
 eigentuemer = "crm"
 bereich = "intern"
