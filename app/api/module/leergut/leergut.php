@@ -32,6 +32,7 @@ declare(strict_types=1);
    WinAB-Kundennummer „kundenNr“, Bewegungen mit Herkunft „winab“; geänderte und ausgeglichene Belege werden storniert).
    Erste/letzte Lieferung und letzte Rückgabe laut Bericht (auch aus reinem Tausch) stehen am Partner (Feld „winab“) und
    fließen in „Leergut bei Kunden“ und die Abholliste (lg_kunden_leergut, lg_csv_kunden) ein.
+   Kontoauszug als Excel-Datei (Packmittel-Konto eines Partners): lg_konto_pruefen/lg_konto_abgleich – ergänzt nur neue Tage (Quelle „konto“) und Monatsstände.
    Dachser-Liste „Unterkonto-Vorspediteur“ (Mail „Infos von Fa. DACHSER“): lg_mail_text, lg_dachser_lesen, lg_dachser_abgleich.
    Keine Daten anderer Module. Gespeicherte Felder, die diese Fassung nicht kennt, bleiben beim Speichern erhalten (GR-006).
    Rechte (GR-103): leergut.sehen, leergut.bearbeiten, leergut.verwalten. */
@@ -49,6 +50,7 @@ const LG_MAX_BEWEGUNGEN = 200000;
 const LG_MAX_ABSTIMMUNGEN = 20000;
 const LG_MAX_ABSCHREIBUNGEN = 50000;
 const LG_MAX_INVENTUR = 2000;
+const LG_MAX_KONTO_ZEILEN = 5000;   // Tage bzw. Auszüge je Datei beim Einlesen eines Kontoauszugs
 const LG_MAX_MENGE = 1000000;     // Stück je Lademittel und Buchung
 const LG_MAX_VERLAUF = 100;
 const LG_FRIST_STANDARD = 14;
@@ -674,6 +676,115 @@ function lg_paket_pruefen($p, array $me): array
     $zahlen = ['lademittel' => count($stamm['lademittel']), 'partner' => count($stamm['partner'])];
     foreach ($docs as $k => $l) $zahlen[$k] = count($l);
     return ['stamm' => $stamm, 'docs' => $docs, 'zahlen' => $zahlen, 'fehler' => $fehler];
+}
+
+/* ---------- Kontoauszug aus Excel (z. B. Packmittel-Konto bei DACHSER) ----------
+   Die Oberfläche liest die .xlsx im Browser und schickt { partner, datei, vorschau, bewegungen: [{datum, zugang, abgang}],
+   abstimmungen: [{stichtag, saldo}] } (Mengen je Lademittel, 0 entfällt). Zwei Schritte wie bei den anderen Importen:
+   lg_konto_pruefen (Eingaben, Konto) und lg_konto_abgleich (rein ergänzend: nichts Vorhandenes wird geändert).
+   Beginn des Kontos: der späteste Tag einer Buchung „Anfangsbestand“ oder aus dem Datenpaket und der späteste bestätigte
+   Stichtag – bis dahin ist das Konto schon geführt, frühere Tage der Datei würden doppelt zählen. Je Tag der Datei gilt die erste Regel:
+     1. Tag ≤ Beginn                                           → vorBeginn  (nicht gebucht)
+     2. Tag hat nicht stornierte Buchungen des Kontos          → gleich bei gleichen Summen je Lademittel, sonst abweichend (nicht gebucht)
+     3. Tag nur mit stornierter Buchung der Quelle „konto“     → storniert  (nicht gebucht: so gewollt, eine Monatsdatei bringt ihn nicht zurück)
+     4. sonst                                                  → neu        (gebucht, Quelle „konto“)
+   Je Stichtag der Datei (Monatsstand) gilt die erste Regel:
+     1. Stichtag nach heute                                    → zukunft    (ein laufender Monat ist noch kein Monatsstand)
+     2. Abstimmung des Kontos mit diesem Stichtag              → da bei gleichem Saldo, sonst abweichend (nicht geändert)
+     3. sonst                                                  → neu        (offene Abstimmung, Herkunft „konto“)
+   „andere“ meldet nicht gebuchte Fremdbuchungen nach dem Beginn zwischen erstem und letztem Tag der Datei an Tagen, die nicht in der Datei
+   stehen: mögliche Doppelte auf verschobenem Datum. Ein zweiter Lauf mit derselben Datei ändert nichts. */
+function lg_konto_pruefen(array $b, array $stamm): array
+{
+    $p = lg_partner_finden($stamm, $b['partner'] ?? '');
+    if (empty($p['aktiv'])) fail('Das Konto ist nicht aktiv.', 422);
+    if ((string)($p['kundenNr'] ?? '') !== '' || (string)($p['lieferantNr'] ?? '') !== '' || !empty($p['lieferantNrWeitere']))
+        fail('Dieses Konto wird aus WinAB gefüllt. Eine zweite Quelle würde doppelt buchen – bitte nur Konten ohne WinAB-Nummer aus Excel einlesen.', 422);
+    $datei = lg_text($b['datei'] ?? '', 100, 'Dateiname');
+    $zeilen = ['bewegungen' => array_values((array)($b['bewegungen'] ?? [])), 'abstimmungen' => array_values((array)($b['abstimmungen'] ?? []))];
+    foreach ($zeilen as $teil => $l) if (count($l) > LG_MAX_KONTO_ZEILEN) throw new InvalidArgumentException("Zu viele Einträge in „{$teil}“ (höchstens " . LG_MAX_KONTO_ZEILEN . ').');
+    $fehler = []; $tage = []; $ausz = [];
+    $merke = function (string $teil, int $i, Throwable $e) use (&$fehler) { if (count($fehler) < 200) $fehler[] = ['teil' => $teil, 'zeile' => $i + 1, 'text' => $e->getMessage()]; };
+    foreach ($zeilen['bewegungen'] as $i => $x) {
+        try {
+            if (!is_array($x)) throw new InvalidArgumentException('ungültige Angaben');
+            $row = lg_bewegung_pruefen(['partner' => $p['id'], 'datum' => $x['datum'] ?? '', 'zugang' => $x['zugang'] ?? [], 'abgang' => $x['abgang'] ?? [],
+                                        'text' => 'Kontoauszug „' . $datei . '“'], $stamm);
+            if (isset($tage[$row['datum']])) throw new InvalidArgumentException('Das Datum kommt in der Datei doppelt vor.');
+            $tage[$row['datum']] = $row;
+        } catch (InvalidArgumentException $e) { $merke('bewegungen', $i, $e); }
+    }
+    foreach ($zeilen['abstimmungen'] as $i => $x) {
+        try {
+            if (!is_array($x)) throw new InvalidArgumentException('ungültige Angaben');
+            $row = lg_abstimmung_pruefen(['partner' => $p['id'], 'stichtag' => $x['stichtag'] ?? '', 'saldo' => $x['saldo'] ?? [],
+                                          'quelle' => 'Kontoauszug (Excel „' . $datei . '“)'], null, $stamm);
+            if (isset($ausz[$row['stichtag']])) throw new InvalidArgumentException('Der Stichtag kommt in der Datei doppelt vor.');
+            $ausz[$row['stichtag']] = $row;
+        } catch (InvalidArgumentException $e) { $merke('abstimmungen', $i, $e); }
+    }
+    ksort($tage); ksort($ausz);
+    return ['partner' => $p, 'datei' => $datei, 'tage' => $tage, 'auszuege' => $ausz, 'fehler' => $fehler];
+}
+
+/* Abgleich geprüfter Dateizeilen mit dem Konto: ['neueBewegungen', 'neueAbstimmungen', 'antwort'] – schreibt nichts */
+function lg_konto_abgleich(array $k, array $bew, array $abst, array $me): array
+{
+    $p = $k['partner']; $id = (string)$p['id']; $heute = date('Y-m-d');
+    $aktiv = lg_nach_partner($bew)[$id] ?? [];   // ohne stornierte, nach Datum
+    $stornoKonto = [];
+    foreach ($bew as $x) if ((string)$x['partner'] === $id && !empty($x['storno']) && ($x['quelle'] ?? '') === 'konto') $stornoKonto[$x['datum']] = true;
+    $meine = array_values(array_filter($abst, function ($a) use ($id) { return (string)($a['partner'] ?? '') === $id; }));
+    $beginn = '';
+    foreach ($aktiv as $x) if (($x['typ'] ?? '') === 'anfang' || ($x['quelle'] ?? '') === 'import') $beginn = max($beginn, $x['datum']);
+    foreach ($meine as $a) if (($a['status'] ?? '') === 'bestaetigt') $beginn = max($beginn, (string)$a['stichtag']);
+    $summe = [];   // Tag => ['zugang' => …, 'abgang' => …] der nicht stornierten Buchungen
+    foreach ($aktiv as $x) foreach (['zugang', 'abgang'] as $s) { $summe[$x['datum']][$s] ??= []; lg_addiere($summe[$x['datum']][$s], (array)$x[$s]); }
+
+    $zahlen = ['neu' => 0, 'gleich' => 0, 'abweichend' => 0, 'storniert' => 0, 'vorBeginn' => 0,
+               'abstimmungenNeu' => 0, 'abstimmungenDa' => 0, 'abstimmungenAbweichend' => 0, 'abstimmungenZukunft' => 0];
+    $neueBew = []; $abweichend = []; $storniert = [];
+    foreach ($k['tage'] as $datum => $row) {
+        $da = $summe[$datum] ?? null;
+        if ($datum <= $beginn) $art = 'vorBeginn';
+        elseif ($da !== null) $art = lg_ohne_null($da['zugang']) == lg_ohne_null($row['zugang']) && lg_ohne_null($da['abgang']) == lg_ohne_null($row['abgang']) ? 'gleich' : 'abweichend';
+        elseif (isset($stornoKonto[$datum])) $art = 'storniert';
+        else $art = 'neu';
+        $zahlen[$art]++;
+        if ($art === 'neu') $neueBew[] = ['id' => lg_id('b')] + $row + ['quelle' => 'konto', 'erfasst' => lg_wer($me), 'storno' => null];
+        if ($art === 'abweichend') $abweichend[] = ['datum' => $datum, 'bisher' => $da, 'datei' => ['zugang' => $row['zugang'], 'abgang' => $row['abgang']]];
+        if ($art === 'storniert') $storniert[] = $datum;
+    }
+    $andere = [];
+    if ($k['tage']) {
+        $von = array_key_first($k['tage']); $bis = array_key_last($k['tage']);
+        foreach ($aktiv as $x) {
+            if (($x['quelle'] ?? '') === 'konto' || $x['datum'] <= $beginn || $x['datum'] < $von || $x['datum'] > $bis || isset($k['tage'][$x['datum']])) continue;
+            $andere[] = ['datum' => $x['datum'], 'typ' => $x['typ'] ?? '', 'quelle' => $x['quelle'] ?? '', 'zugang' => (object)($x['zugang'] ?? []), 'abgang' => (object)($x['abgang'] ?? [])];
+        }
+    }
+
+    $nachher = array_merge($aktiv, $neueBew);
+    usort($nachher, function ($a, $b) { return strcmp($a['datum'], $b['datum']); });
+    $neueAbst = []; $auszuege = []; $letzter = '';
+    foreach ($k['auszuege'] as $stichtag => $row) {
+        $saldo = lg_ohne_null($row['saldo']); $modul = null;
+        if ($stichtag > $heute) $art = 'zukunft';
+        else {
+            $gleiche = array_values(array_filter($meine, function ($a) use ($stichtag) { return (string)$a['stichtag'] === $stichtag; }));
+            $art = $gleiche ? 'abweichend' : 'neu';
+            if ($gleiche) $modul = lg_ohne_null((array)$gleiche[0]['saldo']);
+            foreach ($gleiche as $a) if (lg_ohne_null((array)$a['saldo']) == $saldo) { $art = 'da'; $modul = $saldo; break; }
+            $letzter = $stichtag;
+        }
+        $zahlen['abstimmungen' . ucfirst($art)]++;
+        if ($art === 'neu') $neueAbst[] = ['id' => lg_id('a')] + $row + ['eigen' => lg_saldo_bis($nachher, $stichtag), 'erfasst' => lg_wer($me), 'herkunft' => 'konto', 'verlauf' => [], 'rev' => 1];
+        $auszuege[] = ['stichtag' => $stichtag, 'art' => $art, 'datei' => (object)$saldo, 'modul' => $modul === null ? null : (object)$modul];
+    }
+    return ['neueBewegungen' => $neueBew, 'neueAbstimmungen' => $neueAbst, 'antwort' => [
+        'zahlen' => $zahlen, 'beginn' => $beginn, 'abweichend' => $abweichend, 'storniert' => $storniert, 'andere' => $andere, 'auszuege' => $auszuege, 'partner' => $p['name'],
+        'konto' => ['stichtag' => $letzter, 'vorher' => (object)lg_saldo_bis($aktiv, $letzter), 'nachher' => (object)lg_saldo_bis($nachher, $letzter),
+                    'auszug' => $letzter !== '' ? (object)lg_ohne_null($k['auszuege'][$letzter]['saldo']) : null]]];
 }
 
 /* ---------- WinAB: Lademittelbewegungen (CSV „Lademittelbewegungen komplett“ oder Bericht „… Kunden“ als .XLS) ----------

@@ -5,7 +5,7 @@ declare(strict_types=1);
    Rechte (GR-103): leergut.sehen – Übersicht, Konten mit Bewegungen, Abstimmungen, Abschreibungen, Bilanz, CSV;
                     leergut.bearbeiten – Bewegungen buchen und stornieren, Auszüge erfassen und Status setzen,
                                          Abschreibungen und Inventur erfassen und ändern, Dachser-Liste einlesen;
-                    leergut.verwalten – Partner und Lademittel (Werte) pflegen, Datenpaket übernehmen.
+                    leergut.verwalten – Partner und Lademittel (Werte) pflegen, Datenpaket übernehmen, Kontoauszug aus Excel einlesen.
    Gleichzeitiges Bearbeiten: Abstimmungen, Abschreibungen und Inventur tragen „rev“; ein veralteter Stand bekommt 409.
    Bewegungen werden nie geändert oder gelöscht, nur storniert (Status statt Löschen) – auch beim WinAB-Abgleich.
    Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). */
@@ -315,6 +315,36 @@ switch ($action) {
                     . ($z['lieferantenNeu'] ? $z['lieferantenNeu'] . ($z['lieferantenNeu'] === 1 ? ' neues Lieferantenkonto, ' : ' neue Lieferantenkonten, ') : '') . $z['neu'] . ' neue Belege, ' . $z['geaendert'] . ' geändert, '
                     . $z['ausgeglichen'] . ' ausgeglichen' . ($z['ohneKonto'] ? ', ' . $z['ohneKonto'] . ' Lieferantenbelege ohne Konto' : '')
                     . ($z['inExcel'] + $z['abweichend'] ? ', ' . ($z['inExcel'] + $z['abweichend']) . ' schon in der Excel-Liste (' . $z['doppeltStorniert'] . ' doppelte storniert)' : ''));
+            }
+            respond(['ok' => true] + $erg);
+        }
+
+        /* Kontoauszug aus Excel (Browser liest die Datei): nur neue Tage und Monatsstände ergänzen; vorschau schreibt nichts */
+        case 'leergut_konto_import': {
+            $me = require_perm('leergut.verwalten', true);
+            $b = body();
+            $vorschau = !empty($b['vorschau']);
+            $erg = with_lock('leergut-bewegungen', function () use ($b, $me, $vorschau) {
+                $k = lg_konto_pruefen($b, lg_stamm());
+                if ($k['fehler']) return ['fehler' => $k['fehler']];
+                $doc = lg_doc('leergut-bewegungen'); $abst = lg_doc('leergut-abstimmungen');
+                $e = lg_konto_abgleich($k, $doc['liste'], $abst['liste'], $me);
+                if (count($doc['liste']) + count($e['neueBewegungen']) > LG_MAX_BEWEGUNGEN) fail('Zu viele Bewegungen.', 422);
+                if (count($abst['liste']) + count($e['neueAbstimmungen']) > LG_MAX_ABSTIMMUNGEN) fail('Zu viele Abstimmungen.', 422);
+                if (!$vorschau) {
+                    if ($e['neueBewegungen']) { $doc['liste'] = array_merge($doc['liste'], $e['neueBewegungen']); lg_schreiben('leergut-bewegungen', $doc); }
+                    if ($e['neueAbstimmungen']) { $abst['liste'] = array_merge($abst['liste'], $e['neueAbstimmungen']); lg_schreiben('leergut-abstimmungen', $abst); }
+                }
+                return ['fehler' => []] + $e['antwort'];
+            });
+            if ($erg['fehler']) {
+                if ($vorschau) respond(['ok' => true, 'fehler' => $erg['fehler']]);
+                respond(['ok' => false, 'error' => 'Die Datei enthält Fehler – nichts übernommen.', 'fehler' => $erg['fehler']], 422);
+            }
+            if (!$vorschau) {
+                $z = $erg['zahlen'];
+                audit('leergut', 'Leergut: Kontoauszug (Excel) abgeglichen – ' . $erg['partner'] . ', ' . $z['neu'] . ' neue Tage, ' . $z['gleich'] . ' schon gebucht, ' . $z['abweichend']
+                    . ' abweichend (nicht gebucht), ' . $z['abstimmungenNeu'] . ' neue Abstimmungen');
             }
             respond(['ok' => true] + $erg);
         }

@@ -294,6 +294,19 @@
   </form>
 </dialog>
 
+<!-- Eingabemaske: Kontoauszug aus Excel einlesen (die Datei wählt der Knopf am Konto) -->
+<input type="file" id="ka-datei" accept=".xlsx" class="sr-only" tabindex="-1" aria-hidden="true">
+<dialog class="lg-dialog" id="dlg-kontoauszug" aria-labelledby="ka-titel">
+  <form id="ka-form" novalidate>
+    <div class="lg-dialogkopf"><h2 id="ka-titel">Kontoauszug einlesen (Excel)</h2><button class="lg-dialog-schliessen" type="button" data-schliessen aria-label="Schließen">×</button></div>
+    <p class="lg-hinweis" id="ka-kopf"></p>
+    <p class="lg-hilfe">Nur Ergänzung: Tage ohne Buchung werden neu gebucht. Gleiche, abweichende, stornierte und Tage bis zum Beginn des Kontos werden übersprungen und nur gemeldet, Vorhandenes wird nicht geändert. Die Datei bleibt im Browser.</p>
+    <div id="ka-vorschau"></div>
+    <p class="lg-meldung" id="ka-meldung" role="alert"></p>
+    <div class="lg-knopfreihe"><button class="btn" type="button" data-schliessen>Abbrechen</button><button class="btn primary" type="submit" id="ka-uebernehmen" disabled>Übernehmen</button></div>
+  </form>
+</dialog>
+
 <!-- Eingabemaske: Inventur -->
 <dialog class="lg-dialog" id="dlg-inventur" aria-labelledby="iv-titel">
   <form id="iv-form" novalidate>
@@ -360,6 +373,7 @@
   <symbol id="i-stift" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
 </svg>
 <script src="../../assets/rahmen.js"></script>
+<script src="../../assets/offer-core.js"></script>
 <script src="../../assets/stock-core.js"></script>
 <script src="leergut.js"></script>
 </body>

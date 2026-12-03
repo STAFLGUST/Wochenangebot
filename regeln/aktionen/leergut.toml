@@ -55,6 +55,10 @@ schreibend = true
 oberflaeche = "leergut.intern"
 schreibend = true
 
+[aktion.leergut_konto_import]
+oberflaeche = "leergut.intern"
+schreibend = true
+
 [aktion.leergut_dachser_import]
 oberflaeche = "leergut.intern"
 schreibend = true
