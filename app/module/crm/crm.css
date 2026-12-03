@@ -552,7 +552,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ku-verlauf { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .crm-ku-mehr { align-self: flex-start; height: 34px; font-size: 13px; }
 .crm-ku-bedarf { padding: 10px 14px; border-radius: 14px; background: var(--crm-aus); font-size: 14px; }
-.crm-ku-bedarf .kopf { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.crm-ku-bedarf .kopf { font-size: 13px; }
 .crm-ku-bedarf p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .crm-notiz-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .crm-ku-karte .crm-notiz-kopf h3 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--crm-text); }

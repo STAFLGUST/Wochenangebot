@@ -2,10 +2,10 @@
    Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei.
    Kunden kommen aus den Stammdaten der Verwaltung (nur lesend, außer Vertreter 2 über die Schnittstelle der Verwaltung);
    das CRM ergänzt je Kunde ein Kundenblatt (Ansprechpartner, Kategorie = Feld segment, Status Aktiv/Interessent/Inaktiv, Wann/Erledigt,
-   Wiedervorlage, Kontaktpräferenz), Interessenten und den Aktivitätenverlauf; den nächsten Schritt setzt die Notiz in der Übersicht.
-   Potenzial, Preise/DB, Bestellmenge und Gesprächsnotiz stehen nicht mehr im Kundenblatt (Inhaber 03.12.2026; gespeicherte Werte
-   bleiben, GR-006). Phase und Reiter „Pipeline“ entfallen (Inhaber 01.12.2026). Ansprechpartner (Inhaber 02.12.2026): Spalte „Kontakt“ in den Listen, Karten im Kundenblatt,
-   Fenster „Ansprechpartner“, Menüs „Anrufen“ und „E-Mail“; Nummern einheitlich angezeigt (telAnzeige), Mobil an der Vorwahl erkannt.
+   Wiedervorlage, Kontaktpräferenz), Interessenten und den Aktivitätenverlauf; den nächsten Schritt setzt die Notiz der Übersicht.
+   Potenzial, Preise/DB, Bestellmenge, nächster Schritt und Gesprächsnotiz stehen nicht mehr im Kundenblatt (Inhaber 03.12.2026;
+   gespeicherte Werte bleiben, GR-006). Phase und Reiter „Pipeline“ entfallen (Inhaber 01.12.2026).
+   Ansprechpartner (Inhaber 02.12.2026): Spalte „Kontakt“ in den Listen, Karten im Kundenblatt, Fenster „Ansprechpartner“, Menüs „Anrufen“ und „E-Mail“; Nummern einheitlich angezeigt (telAnzeige), Mobil an der Vorwahl erkannt.
    Cockpit (Mein Cockpit, Master-Cockpit, Kachel „MHD-Ware“ mit Recht crm.mhd_ware – der eigene Reiter entfällt, Inhaber
    01.12.2026), im Kunden-Pop-up der Reiter „Kennzahlen“ und die Karte „Zuletzt gekauft“ in cockpit.js; Reiter „Angebote“
    (Einzelangebot beim Kunden, Rechte einzelangebote.*) in einzelangebot.js.
@@ -943,8 +943,8 @@
         <div class="crm-notiz-fuss"><p class="crm-meldung" id="akt-meldung" role="status"></p><button type="submit" class="btn primary" id="akt-speichern">Speichern</button></div>
       </div></form>`;
   }
-  /* „Bedarf & Absprachen“: früheres Feld „Gesprächsnotiz / Bedarf“ des Kundenblatts, oben im Verlauf nur noch zum Lesen –
-     das Feld entfällt (Inhaber 03.12.2026), neue Absprachen stehen als Notiz im Verlauf */
+  /* „Bedarf & Absprachen“: alte Gesprächsnotiz (Feld notiz) oben im Verlauf, nur noch lesend – das Feld im Kundenblatt entfällt
+     (Inhaber 03.12.2026) */
   const bedarfHtml = (k) => (k.crm.notiz ? `<div class="crm-ku-bedarf"><div class="kopf"><b>Bedarf &amp; Absprachen</b></div><p>${esc(k.crm.notiz)}</p></div>` : '');
   function naechsterSchritt(k) {
     const b = darf(), s = k.crm.naechsterSchritt;
