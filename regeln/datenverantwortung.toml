@@ -126,6 +126,16 @@ beschreibung = "Einzelangebote für genau einen Kunden (E-JJJJ-0001); Positionen
 historie = "Angebotene Partie als Schnappschuss aus dem Bestand beim Zuordnen (GR-106); spätere Bestandsänderungen ändern das Angebot nicht"
 
 [[dokument]]
+name = "einzelangebote-intern"
+eigentuemer = "angebot"
+bereich = "intern"   # Einzelangebote für Empfänger ohne Kundenzugang braucht die Kundenseite nie (einzel_load führt beide Listen zusammen)
+leser = ["crm"]       # wie einzelangebote nur über die Funktionen des Angebots (lib/einzelangebote.php)
+schreiber = ["crm"]   # ebenso: einzel_speichern mit Empfänger (Interessent oder Kontakt der Akquise), einzel_status_setzen, einzel_entfernen, einzel_mail
+schutz = "vertraulich"
+beschreibung = "Einzelangebote für Empfänger ohne Kundenzugang (seit 03.12.2026, aus dem CRM: Interessenten und Kontakte der Akquise) mit Schnappschuss des Empfängers (Firma, Ansprechpartner, PLZ, Ort) und Versandverlauf – nur per E-Mail, nie im Portal, ohne Partien; Nummernkreis im Dokument einzelangebote"
+historie = "Empfänger als Schnappschuss beim Speichern (GR-106)"
+
+[[dokument]]
 name = "bestellungen"
 eigentuemer = "angebot"
 bereich = "kundenseite"

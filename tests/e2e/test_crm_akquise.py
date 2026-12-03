@@ -510,7 +510,9 @@ with sync_playwright() as p:
     check('Kundenliste: Suche findet Kunden über ihr Interesse', 'Grillhaus Muster GmbH' in text(pg, '#k-tabelle'), text(pg, '#k-tabelle'))
     pg.click('#k-tabelle [data-oeffnen]'); pg.wait_for_selector('#ku-interessen')
     check('Kunden-Pop-up eines Interessenten: Karte „Interessiert sich für“ mit den Daten aus der Akquise', 'Rind Südamerika Kugel' in text(pg, '#ku-interessen') and 'ca. 150 kg pro Woche' in text(pg, '#ku-interessen'))
-    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
+    # nach dem Schließen zeichnet die Seite die Liste neu (close-Ereignis) – erst danach ins neue Suchfeld schreiben
+    pg.evaluate("document.querySelector('#k-suche').dataset.alt = '1'")
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open && !document.querySelector('#k-suche').dataset.alt")
     pg.fill('#k-suche', 'steakhaus'); pg.wait_for_function("document.querySelector('#k-tabelle tbody').textContent.includes('Steakhaus Beispiel')")
     pg.click('#k-tabelle [data-oeffnen]'); pg.wait_for_selector('#ku-interessen'); pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
     check('Kundenblatt eines übernommenen Interessenten: was vorher in der Akquise war, steht dabei', 'Vorher in der Akquise' in text(pg, '.crm-ku-stamm')

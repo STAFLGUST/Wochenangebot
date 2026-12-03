@@ -100,6 +100,18 @@ function akq_verlauf(): array
     }
     return $v;
 }
+/* Ein Angebot ging per E-Mail an den Kontakt (Angebotslink oder Einzelangebot, „Angebot senden“): er steht ab jetzt in der Stufe
+   „Angebot“ – auch ohne Vermerk im Verlauf. false, wenn der Schlüssel kein Kontakt in Arbeit ist */
+function akq_angebot_vermerken(string $id): bool
+{
+    if (($id[0] ?? '') !== 'i') return false;   // Kunde der Verwaltung: die Akquise gar nicht erst lesen
+    return with_lock('crm-kunden', function () use ($id) {
+        $doc = akq_doc(); $i = akq_find($doc, $id);
+        if ($i === null || $doc['liste'][$i]['stand'] === 'pool') return false;
+        if (empty($doc['liste'][$i]['angebot'])) { $doc['liste'][$i]['angebot'] = now(); akq_schreiben($doc); }
+        return true;
+    });
+}
 /* Was vorher in der Akquise war (kein Interesse, zurück im Pool) für die Oberfläche – Tag in Ortszeit */
 function akq_hist($hist): array
 {
@@ -111,7 +123,7 @@ function akq_eintrag(array $l, array $blaetter, array $verlauf): array
 {
     $v = $verlauf[$l['id']] ?? null;
     return crm_zeile($l, 'akquise', true, $blaetter, $v['n'] ?? 0) + ['website' => (string)($l['website'] ?? ''), 'hinweis' => (string)($l['hinweis'] ?? ''),
-        'akquise' => ['stand' => $l['stand'], 'stufe' => !$v ? 'neu' : ($v['angebot'] ? 'angebot' : 'kontakt'), 'bereich' => (string)($l['bereich'] ?? ''), 'quelle' => (string)($l['quelle'] ?? ''),
+        'akquise' => ['stand' => $l['stand'], 'stufe' => !empty($l['angebot']) || !empty($v['angebot']) ? 'angebot' : ($v ? 'kontakt' : 'neu'), 'bereich' => (string)($l['bereich'] ?? ''), 'quelle' => (string)($l['quelle'] ?? ''),
                       'von' => (string)($l['von'] ?? ''), 'vonName' => (string)($l['vonName'] ?? ''), 'gezogenAm' => ortstag((string)($l['gezogen'] ?? '')), 'grund' => (string)($l['grund'] ?? ''),
                       'hist' => akq_hist(array_slice(is_array($l['hist'] ?? null) ? $l['hist'] : [], -3))]];
 }
