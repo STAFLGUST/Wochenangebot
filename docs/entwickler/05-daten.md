@@ -640,8 +640,9 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   `einzel_save()` (unter `with_lock('einzelangebote')`), das die Liste wieder aufteilt – nie `store_write('einzelangebote', …)`
   mit der Liste aus `einzel_load()`. Der Nummernkreis `seq` steht weiter in `einzelangebote`. Solche Angebote lassen sich nicht
   im Portal freigeben und tragen keine Partien (422); gesendet werden sie nur aus dem CRM (`crm_einzel_senden` mit `an` –
-  dort gilt „Kein Interesse heißt kein Angebot“), `einzel_senden` des Eingabebereichs antwortet 422. Wählt der Eingabebereich einen Kunden der Stammdaten, entfällt
-  `empfaenger` und das Angebot wechselt ins veröffentlichte Dokument. Rückfall auf die Vorversion: sie sieht diese
+  dort gilt „Kein Interesse heißt kein Angebot“), `einzel_senden` des Eingabebereichs antwortet 422. Der Empfänger bleibt fest (ein
+  mitgeschickter Kunde zählt nicht): ein Angebot wechselt das Dokument nie – sonst gingen die Versandadressen in `gesendet`
+  mit ins veröffentlichte Dokument. Rückfall auf die Vorversion: sie sieht diese
   Einzelangebote nicht (das Dokument bleibt unberührt liegen) und ändert nichts daran.
 - **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…", "angebot": "…"}]}`.
   `angebot` (optional): Zeitpunkt des ersten Angebots per E-Mail aus „Angebot senden“ (`akq_angebot_vermerken`) – der Kontakt

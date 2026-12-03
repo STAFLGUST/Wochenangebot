@@ -162,7 +162,7 @@ _E-Mails an Kunden, Abmelden, Bestellwunsch-Vorlagen, Einmal-Links, Versand._
 **Versand an Kunden (Schnittstelle des Angebots)**
 
 - `wochenmail_grund(c)` – Warum bekommt ein Kunde die Wochen-Mail nicht? '' = er bekommt sie
-- `angebotslink_senden(cfg, c, an, note, oeffentlich)` – Angebotslink wie kunde_mail „angebot“ an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM (Inhaber 02.12.2026).
+- `angebotslink_senden(cfg, c, an, note)` – Angebotslink wie kunde_mail „angebot“ an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM (Inhaber 02.12.2026).
 - `mail_an_adressen(cfg, c, an, typ, job)` – Eine E-Mail je Adresse desselben Kunden senden und im Versandprotokoll vermerken (Angebotslink, Einzelangebot).
 - `versand_kunde_zeile(c, grund, wk)` – Empfänger als Zeile der Liste: nur, was die Auswahl braucht (keine Anschrift, keine Zugangsdaten)
 - `wochenmail_empfaenger()` – Empfänger des Wochenangebots: woche (mail_week oder null), empfaenger (bekommen die Mail), ausgeschlossen (mit Grund)

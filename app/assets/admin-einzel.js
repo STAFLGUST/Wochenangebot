@@ -11,8 +11,8 @@
    „Design“ (gespeicherte Einzelangebote, einzelangebote.bearbeiten) öffnet das Fenster „Design“ (app/module/angebot/design.js).
    E-Mail wahlweise mit den Positionen als Liste oder mit dem Angebot als PDF im Anhang (Design der Angebotsansicht).
    Einzelangebote aus dem CRM für Interessenten und Kontakte der Akquise (03.12.2026) haben statt eines Kunden einen gespeicherten
-   Empfänger ohne Kundenzugang (empfaenger): hier ansehen, ändern und drucken – ohne Freigabe im Portal; gesendet werden
-   sie nur im CRM („Angebot senden“), das den Stand des Kontakts kennt.
+   Empfänger ohne Kundenzugang (empfaenger): hier ansehen, ändern und drucken – ohne Freigabe im Portal und mit festem
+   Empfänger; gesendet werden sie nur im CRM („Angebot senden“), das den Stand des Kontakts kennt.
    Server: app/api/aktionen/einzelangebote.php
    ========================================================================== */
 (function () {
@@ -229,11 +229,11 @@
       </div>
       <section class="ez-main">
         <div class="gcard ez-kopf"><div class="form-grid two">
-          <div class="fld span2 ez-kwahl"><span id="ez-kunde-l">Kunde</span><div class="ez-kbox">${icon('search')}<input id="ez-kunde" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ez-kunde-list" aria-labelledby="ez-kunde-l" autocomplete="off" spellcheck="false" placeholder="Kunde suchen: Firma, Kundennummer, Ort, Ansprechpartner …" value="${esc(kLabel(k))}"${ro ? ' disabled' : ''}></div><ul id="ez-kunde-list" class="ez-klist" role="listbox" aria-label="Kunden" hidden></ul></div>
+          <div class="fld span2 ez-kwahl"><span id="ez-kunde-l">Kunde</span><div class="ez-kbox">${icon('search')}<input id="ez-kunde" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ez-kunde-list" aria-labelledby="ez-kunde-l" autocomplete="off" spellcheck="false" placeholder="Kunde suchen: Firma, Kundennummer, Ort, Ansprechpartner …" value="${esc(kLabel(k))}"${ro || ed.empfaenger ? ' disabled' : ''}></div><ul id="ez-kunde-list" class="ez-klist" role="listbox" aria-label="Kunden" hidden></ul></div>
           <label class="fld"><span>Titel <small class="muted">(optional)</small></span><input id="ez-titel" maxlength="120" value="${esc(ed.titel || '')}" placeholder="${esc(k ? 'Angebot für ' + k.firma : 'z. B. Angebot Grillsaison')}"${ro ? ' disabled' : ''}></label>
           <label class="fld"><span>Gültig bis</span><input id="ez-bis" type="date" value="${esc(ed.gueltigBis || '')}"${ro ? ' disabled' : ''}></label>
           <label class="fld span2"><span>Hinweis an den Kunden <small class="muted">(optional, erscheint im Angebot)</small></span><textarea id="ez-hinweis" rows="2" maxlength="1000"${ro ? ' disabled' : ''}>${esc(ed.hinweis || '')}</textarea></label>
-        </div>${k ? `<p class="hint ez-kinfo">${esc([k.ansprechpartner, k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.email].filter(Boolean).join(' · '))}${k === ed.empfaenger ? ' · <span class="st-warn">kein Kunde der Stammdaten (aus dem CRM) – Versand per E-Mail nur im CRM, keine Freigabe im Portal</span>'
+        </div>${k ? `<p class="hint ez-kinfo">${esc([k.ansprechpartner, k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.email].filter(Boolean).join(' · '))}${ed.empfaenger ? ' · <span class="st-warn">kein Kunde der Stammdaten (aus dem CRM) – Versand per E-Mail nur im CRM, keine Freigabe im Portal</span>'
           : k.login && k.login.active ? '' : ' · <span class="st-warn">kein Portal-Zugang – Freigabe im Portal sieht der Kunde erst mit Zugang</span>'}</p>` : ''}</div>
         <div class="gcard ez-pos">
           <div class="ez-pos-kopf"><h3>Positionen</h3><span class="ez-pos-n" id="ez-pos-n"></span>
@@ -241,10 +241,10 @@
           <div id="ez-pos"></div></div>
         <div class="ez-actions">
           ${ro ? '' : `<button type="button" class="btn primary" id="ez-save">${icon('check')}Speichern</button>`}
-          ${ro || !ed.id || k === ed.empfaenger ? '' : ed.status === 'freigegeben' ? `<button type="button" class="btn" id="ez-entfreigeben">${icon('undo')}Freigabe beenden</button>` : `<button type="button" class="btn" id="ez-freigeben">${icon('eye')}Im Portal freigeben</button>`}
+          ${ro || !ed.id || ed.empfaenger ? '' : ed.status === 'freigegeben' ? `<button type="button" class="btn" id="ez-entfreigeben">${icon('undo')}Freigabe beenden</button>` : `<button type="button" class="btn" id="ez-freigeben">${icon('eye')}Im Portal freigeben</button>`}
           <button type="button" class="btn" id="ez-druck"${ed.positions.length ? '' : ' disabled'}>${icon('print')}Drucken / PDF</button>
           ${ro || !ed.id ? '' : `<button type="button" class="btn" id="ez-design" title="Spalten, Hoch-/Querformat und Texte für Druck und Kundenseite">${icon('design')}Design</button>`}
-          ${ro || !ed.id || k === ed.empfaenger ? '' : `<button type="button" class="btn" id="ez-mail">${icon('mail')}Per E-Mail senden</button>`}
+          ${ro || !ed.id || ed.empfaenger ? '' : `<button type="button" class="btn" id="ez-mail">${icon('mail')}Per E-Mail senden</button>`}
           ${ro || !ed.id ? '' : `<span class="sp"></span><button type="button" class="btn ghost" id="ez-del" style="color:var(--accent)">${icon('trash', 'sm')}Löschen</button>`}
         </div>
         ${ed.id ? `<p class="hint ez-verlauf">Angelegt ${esc(dateTime(ed.created))} von ${esc(ed.createdBy || '')} · geändert ${esc(dateTime(ed.changed))}${ed.status === 'freigegeben' && ed.freigegebenAt ? ` · im Portal seit ${esc(dateTime(ed.freigegebenAt))}` : ''}${(ed.gesendet || []).length ? ' · per E-Mail: ' + ed.gesendet.slice(-3).map((g) => `${esc(dateTime(g.t))} an ${esc(g.to)}${g.format === 'pdf' ? ' (PDF)' : ''}${g.ok ? '' : ' (nicht zugestellt)'}`).join(', ') : ''}</p>` : ''}

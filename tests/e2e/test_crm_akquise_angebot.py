@@ -6,9 +6,10 @@ Angebotsseite (crm_angebot_senden) und Einzelangebote nur per E-Mail, als Liste 
 Geprüft: Einzelangebot für einen Kontakt der Akquise und einen Interessenten (Empfänger als Schnappschuss vom Server, ein
 mitgeschickter Kunde oder Empfänger wird ignoriert); gespeichert im internen Dokument einzelangebote-intern – das Dokument
 einzelangebote, das als Kopie zur Kundenseite geht, enthält weder sie noch ihre Empfänger (ADR-007); keine Freigabe im Portal
-(CRM und Eingabebereich), keine Partien; der Eingabebereich ändert es und behält den Empfänger, ein dort gewählter Kunde der
-Stammdaten ersetzt ihn (dann im veröffentlichten Dokument), senden kann er es nicht (nur das CRM kennt den Stand des
-Kontakts); Design eines Einzelangebots lässt die Trennung unberührt; „Kein Interesse heißt kein Angebot“: für einen abgelegten
+(CRM und Eingabebereich), keine Partien; der Eingabebereich ändert es, der Empfänger bleibt aber fest (ein mitgeschickter
+Kunde der Stammdaten zählt nicht – auch nach einem Versand bleibt das Angebot intern), senden kann er es nicht (nur das CRM
+kennt den Stand des Kontakts); Design eines Einzelangebots lässt die Trennung unberührt, das Dokument einzelangebote schreibt
+im Quelltext nur einzel_save; „Kein Interesse heißt kein Angebot“: für einen abgelegten
 Kontakt wird nichts angelegt, geändert oder gesendet (422, ansehen bleibt), nach „Wieder aufnehmen“ geht es wieder; Versand an gewählte Adressen des
 Kontakts (eigene Anrede, ohne Portal-Link und Benutzerkennung, Fußzeile für persönliche E-Mails, PDF); Link zum Wochenangebot
 (ohne Kundenangebote, ohne Abmeldelink; 422, wenn das Wochenangebot nicht öffentlich ist); Stufe „Angebot gesendet“ auch ohne
@@ -30,7 +31,7 @@ from playwright.sync_api import sync_playwright
 
 from kunden_hilfe import Client, B
 from smtp_test import TestSmtp
-from umgebung import SH, SMTP_PORT, _storage_raw, storage_raw, storage_write, trennstufe, until
+from umgebung import REPO, SH, SMTP_PORT, _storage_raw, storage_raw, storage_write, trennstufe, until
 
 PW = 'Sicheres-Passwort-1'
 res = []
@@ -136,18 +137,18 @@ ez = d.get('angebot', ez)
 check('Eingabebereich: neues Einzelangebot nur für Kunden der Stammdaten (Schlüssel eines Kontakts → 422)', A.call('einzel_save', {'kid': GRILL, 'positions': POS})[0] == 422)
 st, d = A.call('einzel_save', {'id': ez['id'], 'revision': ez['revision'], 'kid': GRILL, 'positions': [{'code': '10601', 'name': 'Roastbeef, frisch', 'qty': 5, 'price': 23.9, 'partie': {'lot': 'L-1'}}]})
 check('Keine Partien (Charge, MHD, Menge) für Empfänger ohne Kundenzugang: 422 mit Grund', st == 422 and 'nur Kunden der Stammdaten' in d['error'], d)
-st, d = V.call('crm_einzel_save', {'key': LAND, 'titel': 'Wegwerf', 'positions': POS})
-weg = d['angebot']
-st, d = A.call('einzel_save', {'id': weg['id'], 'revision': weg['revision'], 'kid': 'kaaa111111111', 'positions': POS})
-check('Eingabebereich: ein dort gewählter Kunde der Stammdaten ersetzt den Empfänger – am Kontakt steht es nicht mehr', st == 200 and 'empfaenger' not in d['angebot']
-      and d['angebot']['firma'] == 'Musterfleischerei Nord GmbH' and V.call('crm_einzel_liste&key=' + LAND)[1]['liste'] == []
-      and V.call('crm_einzel_detail&key=' + LAND + '&id=' + weg['id'])[0] == 404, d)
-check('… und es steht jetzt im veröffentlichten Dokument, das des Kontakts weiter nur im internen', [x['id'] for x in dokument('einzelangebote')['list']] == [weg['id']]
-      and [x['id'] for x in dokument('einzelangebote-intern')['list']] == [ez['id']])
-st, d = A.call('angebot_design_setzen', {'angebot': 'e-' + weg['id'], 'design': None})
-check('Design eines Einzelangebots speichern lässt die Trennung unberührt', st == 200 and [x['id'] for x in dokument('einzelangebote')['list']] == [weg['id']]
+st, d = A.call('angebot_design_setzen', {'angebot': 'e-' + ez['id'], 'design': None})
+check('Design eines solchen Einzelangebots speichern (eigene Schreibstelle im Modul Angebot) lässt es im internen Dokument', st == 200 and dokument('einzelangebote')['list'] == []
       and [x['id'] for x in dokument('einzelangebote-intern')['list']] == [ez['id']], (st, d))
-assert A.call('einzel_loeschen', {'id': weg['id']})[0] == 200
+# Sicherung der Trennung im Quelltext: „einzelangebote“ schreibt nur einzel_save (ein store_write mit der Liste aus einzel_load
+# brächte die internen Einzelangebote in die Kopie der Kundenseite)
+stellen = []
+for ordner, _, dateien in os.walk(os.path.join(REPO, 'app', 'api')):
+    for f in dateien:
+        if f.endswith('.php'):
+            with open(os.path.join(ordner, f), encoding='utf-8', errors='replace') as fh:   # einzelne Dateien tragen Binärtabellen
+                stellen += [f for zeile in fh if "store_write('einzelangebote', $" in zeile]   # Aufrufe, nicht die Kommentare dazu
+check('Quelltext: das Dokument einzelangebote schreibt nur einzel_save (eine Stelle in lib/einzelangebote.php)', stellen == ['einzelangebote.php'], stellen)
 
 # ── Einzelangebot per E-Mail an gewählte Adressen des Kontakts ──
 check('Senden: fremde Adresse 422, Kollege 403, ohne Bearbeiten-Recht 403', V.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': ['fremd@example.org']})[0] == 422
@@ -174,6 +175,12 @@ m = post(n0).get(MAIL, {})
 check('Master sendet für den Kollegen, als PDF im Anhang; ohne „verlauf“ kein Eintrag im Verlauf', st == 200 and 'aktivitaet' not in r and r['kunde']['akquise']['stufe'] == 'angebot'
       and m and any(a.get_content_type() == 'application/pdf' for a in m['msg'].iter_attachments()) and len([a for a in dokument('crm-aktivitaeten')['liste'] if a['key'] == GRILL]) == 1, (st, r))
 check('Alle Adressen abgewiesen → 502', V.call('crm_einzel_senden', {'key': GRILL, 'id': ez['id'], 'an': ['abgelehnt@grillhaus-muster.example']})[0] == 502)
+ez = V.call('crm_einzel_detail&key=' + GRILL + '&id=' + ez['id'])[1]['angebot']
+st, d = A.call('einzel_save', {'id': ez['id'], 'revision': ez['revision'], 'kid': 'kaaa111111111', 'titel': 'Grillsaison 2027', 'gueltigBis': BIS, 'hinweis': 'Lieferung Dienstag', 'positions': POS})
+check('Eingabebereich: der Empfänger bleibt fest – ein mitgeschickter Kunde der Stammdaten zählt nicht, das Angebot (mit den Versandadressen) bleibt intern', st == 200
+      and d['angebot']['kid'] == GRILL and d['angebot']['empfaenger'] == FIRMA and len(d['angebot']['gesendet']) == 5 and dokument('einzelangebote')['list'] == []
+      and 'grillhaus-muster' not in storage_raw('einzelangebote') and [x['id'] for x in V.call('crm_einzel_liste&key=' + GRILL)[1]['liste']] == [ez['id']], d)
+ez = d.get('angebot', ez)
 n0 = len(smtp.messages)
 st, r = A.call('einzel_senden', {'id': ez['id']})
 check('Eingabebereich: sendet solche Einzelangebote nicht (422 mit Verweis auf das CRM), keine E-Mail', st == 422 and 'im CRM' in r['error'] and len(smtp.messages) == n0, (st, r))
@@ -290,13 +297,12 @@ with sync_playwright() as p:
     pg.fill('#senden-note', 'Unser Angebot dieser Woche.')
     pg.screenshot(path=os.path.join(SH, 'crm_akquise_angebot_senden_1280.png'))
     n0 = len(smtp.messages)
-    pg.click('#senden-knopf'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
-    pg.wait_for_function("document.querySelector('#akq-leiste [aria-current=\"step\"]').textContent.includes('Angebot gesendet')")
+    pg.click('#senden-knopf'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Angebotslink an Frau Wein gesendet.'")
+    pg.wait_for_function("!document.querySelector('#dlg-senden').open && document.querySelector('#akq-leiste [aria-current=\"step\"]').textContent.includes('Angebot gesendet')")
     pg.wait_for_function("document.querySelector('#kunde-inhalt').textContent.includes('Link zum Wochenangebot gesendet an Frau Wein')")   # Verlauf lädt nach
     m = post(n0).get('post@weinstube-muster.example', {})
-    check('Gesendet: Meldung, E-Mail mit Anrede und Link, Leiste auf „Angebot gesendet“, Notiz im Verlauf', 'Angebotslink an Frau Wein gesendet.' in text(pg, '#crm-toast')
-          and 'Guten Tag Frau Wein,' in m.get('text', '') and f'{B}/\n' in m['text'] and 'Unser Angebot dieser Woche.' in m['text']
-          and 'Link zum Wochenangebot gesendet an Frau Wein' in text(pg, '#kunde-inhalt'), (text(pg, '#crm-toast'), m.get('text')))
+    check('Gesendet (Meldung oben abgewartet): E-Mail mit Anrede und Link, Leiste auf „Angebot gesendet“, Notiz im Verlauf', 'Guten Tag Frau Wein,' in m.get('text', '') and f'{B}/\n' in m['text'] and 'Unser Angebot dieser Woche.' in m['text']
+          and 'Link zum Wochenangebot gesendet an Frau Wein' in text(pg, '#kunde-inhalt'), m.get('text'))
     # Reiter „Angebote“: Einzelangebot ohne Freigabe im Portal
     pg.click('#dlg-kunde [data-ku-tab="angebote"]'); pg.wait_for_selector(f'[data-ez-oeffnen="{ezw["id"]}"]')
     check('Reiter „Angebote“: Hinweis „ohne Kundenzugang … per E-Mail“', 'ohne Kundenzugang geht es per E-Mail' in text(pg, '.crm-ez-kopf'), text(pg, '.crm-ez-kopf'))
@@ -310,7 +316,9 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
     pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
     pg.wait_for_function("(k) => document.querySelector(`#akq-tabelle tr:has([data-oeffnen=\"${k}\"])`).textContent.includes('Angebot gesendet')", arg=WEIN)
-    check('Liste der Akquise: Stand „Angebot gesendet“, Zahl „Angebot gesendet“ zählt mit', text(pg, '.crm-akq-kpis .crm-wert:nth-child(4) b') == '2', text(pg, '.crm-akq-kpis'))
+    gesendet_n = sum(1 for x in V.call('crm_akquise')[1]['kontakte'] if x['akquise']['stand'] == 'offen' and x['akquise']['stufe'] == 'angebot')
+    check('Liste der Akquise: Stand „Angebot gesendet“, die Kennzahl „Angebot gesendet“ zählt den Kontakt mit', gesendet_n >= 1
+          and text(pg, '.crm-akq-kpis .crm-wert:has-text("Angebot gesendet") b') == str(gesendet_n), text(pg, '.crm-akq-kpis'))
     # Kein Interesse heißt kein Angebot: abgelegter Kontakt ohne „Senden“, sein Einzelangebot nur zum Ansehen
     pg.click('[data-akq-ansicht="kein"]'); pg.click(f'#akq-tabelle [data-oeffnen="{ABG}"]'); pg.wait_for_selector('#ku-angebote:has-text("Einzelangebot")')
     check('Abgelegter Kontakt: kein „Angebot senden“ in der Leiste, Karte „Angebote“ ohne „Senden“', pg.locator('#dlg-kunde [data-senden]').count() == 0
@@ -340,7 +348,7 @@ with sync_playwright() as p:
     check('Eingabebereich: Liste zeigt die Firma des Kontakts', 'Weinstube Muster' in text(pg, f'#view-einzel tr[data-ez="{ezw["id"]}"]'))
     pg.click(f'#view-einzel tr[data-ez="{ezw["id"]}"]'); pg.wait_for_selector('#ez-kunde')
     check('Eingabebereich: Feld „Kunde“ mit der Firma, Hinweis „Versand nur im CRM“, kein „Im Portal freigeben“, kein „Per E-Mail senden“', pg.input_value('#ez-kunde').startswith('Weinstube Muster')
-          and 'Versand per E-Mail nur im CRM' in text(pg, '.ez-kinfo') and pg.locator('#ez-freigeben').count() == 0 and pg.locator('#ez-mail').count() == 0
+          and 'Versand per E-Mail nur im CRM' in text(pg, '.ez-kinfo') and pg.locator('#ez-freigeben').count() == 0 and pg.locator('#ez-mail').count() == 0 and pg.is_disabled('#ez-kunde')
           and 'weinstube-muster.example' not in text(pg, '.ez-kinfo'), text(pg, '.ez-kinfo'))
     pg.screenshot(path=os.path.join(SH, 'crm_akquise_angebot_eingabe_1280.png'))
     ctx.close()

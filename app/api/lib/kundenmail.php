@@ -483,15 +483,16 @@ function wochenmail_grund(array $c): string
    (Inhaber 02.12.2026). $an: [['email', 'name'], …], vom Aufrufer gegen die Adressen dieses Kunden geprüft (crm_empfaenger);
    Rechte und Bestätigung prüft der Aufrufer. Je Adresse eine E-Mail mit eigener Anrede; 422, wenn der Kunde den Angebotslink
    nicht bekommen kann (wochenmail_grund – auch nach Abmeldung vom Wochenangebot). Ergebnis je Adresse: email, name, ok, error.
-   $oeffentlich (erweitert 03.12.2026): $c ist ein Empfänger ohne Kundenzugang (['id', 'firma', 'ohneZugang' => true, …] – im CRM
-   ein Interessent oder Kontakt der Akquise). Er bekommt den Link zum öffentlichen Wochenangebot – nur solange es öffentlich ist
-   (std_public), nie ein Kundenangebot (GR-002), ohne Benutzerkennung und ohne Abmeldelink. */
-function angebotslink_senden(array $cfg, array $c, array $an, string $note, bool $oeffentlich = false): array
+   Erweitert 03.12.2026: $c kann ein Empfänger ohne Kundenzugang sein (['id', 'firma', 'ohneZugang' => true, …] – im CRM ein
+   Interessent oder Kontakt der Akquise; Kunden der Stammdaten tragen das Feld nie). Er bekommt den Link zum öffentlichen
+   Wochenangebot – nur solange es öffentlich ist (std_public), nie ein Kundenangebot (GR-002), ohne Benutzerkennung und Abmeldelink. */
+function angebotslink_senden(array $cfg, array $c, array $an, string $note): array
 {
     if (!$an) fail('Bitte mindestens einen Empfänger wählen.', 422);
+    $oeffentlich = !empty($c['ohneZugang']);
     if ($oeffentlich) {
         if (!std_public()) fail('Das Wochenangebot ist nicht öffentlich – ohne Kundenzugang lässt sich der Link nicht öffnen.', 422);
-        $c = ['angebote' => [OFFER_STD], 'gruppe' => '', 'login' => null, 'ohneZugang' => true] + $c;
+        $c = ['angebote' => [OFFER_STD], 'gruppe' => '', 'login' => null] + $c;
     } else {
         // Grund mit der gewählten Adresse prüfen: eine fehlende Adresse in den Stammdaten ist hier kein Hindernis
         $g = wochenmail_grund(['email' => (string)$an[0]['email']] + $c);

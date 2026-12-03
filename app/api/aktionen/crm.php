@@ -97,19 +97,19 @@ switch ($action) {
         case 'crm_einzel_liste': {
             $me = crm_einzel_recht('sehen');
             header('Cache-Control: no-store');
-            $c = crm_einzel_kunde($_GET['key'] ?? '');
+            $c = crm_angebot_fuer($_GET['key'] ?? '');
             respond(['ok' => true, 'liste' => einzel_liste((string)$c['id']), 'email' => (string)($c['email'] ?? ''), 'portal' => !empty($c['login']['active']),
                      'ohneZugang' => !empty($c['ohneZugang']), 'bearbeiten' => may($me, 'einzelangebote.bearbeiten') && empty($c['abgelegt']), 'heute' => date('Y-m-d')]);
         }
         case 'crm_einzel_detail': {
             crm_einzel_recht('sehen');
             header('Cache-Control: no-store');
-            $c = crm_einzel_kunde($_GET['key'] ?? '');
+            $c = crm_angebot_fuer($_GET['key'] ?? '');
             respond(['ok' => true, 'angebot' => einzel_view(crm_einzel_von($c, $_GET['id'] ?? ''), einzel_kunden_map()), 'fracht' => fracht_hinweis()]);
         }
         case 'crm_einzel_pdf': {
             crm_einzel_recht('sehen');
-            einzel_pdf_senden(crm_einzel_von(crm_einzel_kunde($_GET['key'] ?? ''), $_GET['id'] ?? ''));
+            einzel_pdf_senden(crm_einzel_von(crm_angebot_fuer($_GET['key'] ?? ''), $_GET['id'] ?? ''));
         }
         case 'crm_einzel_artikel': {
             $me = crm_einzel_recht('bearbeiten');
@@ -120,20 +120,20 @@ switch ($action) {
         case 'crm_einzel_save': {
             $me = crm_einzel_recht('bearbeiten', true);
             $b = body();
-            $c = crm_einzel_kunde($b['key'] ?? '', $me);
+            $c = crm_angebot_fuer($b['key'] ?? '', $me);
             if (is_string($b['id'] ?? null) && $b['id'] !== '') crm_einzel_von($c, $b['id']);
             respond(['ok' => true, 'angebot' => einzel_speichern(['kid' => (string)$c['id']] + $b, $me, empty($c['ohneZugang']) ? null : $c)]);
         }
         case 'crm_einzel_status': {
             $me = crm_einzel_recht('bearbeiten', true);
             $b = body();
-            crm_einzel_von(crm_einzel_kunde($b['key'] ?? '', $me), $b['id'] ?? '');
+            crm_einzel_von(crm_angebot_fuer($b['key'] ?? '', $me), $b['id'] ?? '');
             respond(['ok' => true, 'angebot' => einzel_status_setzen($b, $me)]);
         }
         case 'crm_einzel_loeschen': {
             $me = crm_einzel_recht('bearbeiten', true);
             $b = body();
-            $e = crm_einzel_von(crm_einzel_kunde($b['key'] ?? '', $me), $b['id'] ?? '');
+            $e = crm_einzel_von(crm_angebot_fuer($b['key'] ?? '', $me), $b['id'] ?? '');
             einzel_entfernen($e['id']);
             respond(['ok' => true]);
         }
@@ -144,7 +144,7 @@ switch ($action) {
             $me = require_perm_confirmed('einzelangebote.bearbeiten', 'einzel_senden');
             if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
             $b = body();
-            $c = crm_einzel_kunde($b['key'] ?? '', $me);
+            $c = crm_angebot_fuer($b['key'] ?? '', $me);
             $e = crm_einzel_von($c, $b['id'] ?? '');
             $an = array_key_exists('an', $b) ? crm_empfaenger($c, $b['an']) : [];
             $cfg = require_mail();
@@ -162,11 +162,11 @@ switch ($action) {
             require_modulzugang('versand', true);
             if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
             $b = body();
-            $c = crm_einzel_kunde($b['key'] ?? '', $me);
+            $c = crm_angebot_fuer($b['key'] ?? '', $me);
             $an = crm_empfaenger($c, $b['an'] ?? null);
             $cfg = require_mail();
             $note = mb_substr((string)($b['note'] ?? ''), 0, 1000);
-            $erg = angebotslink_senden($cfg, $c, $an, $note, !empty($c['ohneZugang']));
+            $erg = angebotslink_senden($cfg, $c, $an, $note);
             respond(['ok' => true, 'ergebnisse' => $erg] + crm_versand_vermerken((string)$c['id'], $me, ($b['verlauf'] ?? false) === true, $note,
                     empty($c['ohneZugang']) ? 'Angebotslink' : 'Link zum Wochenangebot', $erg));
         }

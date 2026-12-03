@@ -21,7 +21,7 @@ function crm_einzel_recht(string $art, bool $write = false): array
    (ohneZugang), ein Interessent bzw. gezogener Kontakt der Akquise mit den Feldern des Schnappschusses (EINZEL_EMPFAENGER).
    $schreibt: wer anlegt, ändert oder sendet – bei einem Kontakt der Akquise nur, wer ihn gezogen hat, oder crm.master (akq_eigen),
    und nie für einen abgelegten Kontakt: „Kein Interesse heißt kein Angebot“ (Inhaber 03.12.2026; abgelegt – ansehen bleibt) */
-function crm_einzel_kunde($key, ?array $schreibt = null): array
+function crm_angebot_fuer($key, ?array $schreibt = null): array
 {
     $k = crm_key_param($key);
     $c = crm_stammkunden()[$k] ?? null;
@@ -33,7 +33,7 @@ function crm_einzel_kunde($key, ?array $schreibt = null): array
         if ($abgelegt) fail('Der Kontakt ist als „Kein Interesse“ abgelegt – kein Angebot. Bitte zuerst wieder aufnehmen.', 422);
     }
     // dazu seine Adresse für crm_empfaenger – im Schnappschuss des Angebots steht sie nicht
-    return ['id' => $k, 'ohneZugang' => true, 'abgelegt' => $abgelegt] + array_intersect_key(crm_interessent($k) ?? [], EINZEL_EMPFAENGER + ['email' => 0]);   // crm_key_param: es gibt ihn
+    return ['id' => $k, 'ohneZugang' => true, 'abgelegt' => $abgelegt] + array_intersect_key($l ?? crm_interessent($k) ?? [], EINZEL_EMPFAENGER + ['email' => 0]);   // crm_key_param: es gibt ihn
 }
 /* Einzelangebot dieses Kunden (sonst 404 – auch wenn es einem anderen Kunden gehört) */
 function crm_einzel_von(array $c, $id): array

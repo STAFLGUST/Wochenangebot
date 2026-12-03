@@ -164,7 +164,7 @@
       <span class="nr" aria-hidden="true">${j < i ? C.icon('haken') : j + 1}</span><span>${t}${j === 0 && a.gezogenAm ? `<small>${C.de(a.gezogenAm)}</small>` : ''}</span></li>`).join('');
     const vorher = a.hist.length ? `<p class="crm-klein">Vorher in der Akquise: ${vorgeschichte(a.hist, CK)}</p>` : '';
     // öffnet das Fenster „Angebot senden“ (senden.js, data-senden) mit dem Wochenangebot vorgewählt
-    const d = C.daten(), angebot = d.rechte.angebotSenden && d.wochenangebotOeffentlich ? `<button type="button" class="btn" data-senden="link">${C.icon('senden')}Angebot senden</button>` : '';
+    const angebot = window.STAFL_CRM_SENDEN && window.STAFL_CRM_SENDEN.kannLink(k, C) ? `<button type="button" class="btn" data-senden="link">${C.icon('senden')}Angebot senden</button>` : '';
     const knoepfe = !darf ? '' : a.stand === 'kein'
       ? '<button type="button" class="btn primary" data-akq-offen>Wieder aufnehmen</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>'
       : `<button type="button" class="btn primary" data-akq-uebernehmen>Ins CRM übernehmen</button>${angebot}<button type="button" class="btn" data-akq-kein>Kein Interesse</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>`;

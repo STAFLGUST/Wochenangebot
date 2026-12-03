@@ -138,6 +138,8 @@
       return linkZeile(k).length || mitEinzel()
         ? `<section class="crm-ku-karte crm-ku-angebote" id="ku-angebote">${inhalt(k)}</section>` : '';
     },
+    /* Lässt sich diesem Kunden bzw. Kontakt der Angebotslink senden? (Knopf in der Leiste der Akquise) */
+    kannLink(k, c) { C = c; return linkZeile(k).length > 0; },
     laden(key, c) { C = c; laden(key); },
     /* Der Reiter „Angebote“ hat seine Liste neu geladen: dieselbe Liste für Karte und Fenster */
     liste(key, l) { if (C && C.offen() === key) { Object.assign(L, { key, liste: l }); karteNeu(); } },

@@ -11,7 +11,8 @@ declare(strict_types=1);
                     Schnappschuss beim Speichern; kid ist dann kein Kunde der Stammdaten, sondern der Schlüssel des Aufrufers,
                     z. B. Interessent oder Kontakt der Akquise im CRM. Solche Angebote gehen nur per E-Mail, nie ins Portal, ohne
                     Partien; gesendet wird nur an Adressen, die der Aufrufer nennt (er kennt den Stand des Kontakts – der
-                    Eingabebereich sendet sie nicht). Sie stehen im internen Dokument „einzelangebote-intern“, siehe einzel_load) }
+                    Eingabebereich sendet sie nicht). Der Empfänger bleibt, solange es das Angebot gibt: es wird nie zum Angebot
+                    eines Kunden. Sie stehen im internen Dokument „einzelangebote-intern“, siehe einzel_load) }
    partie (optional, seit 13.11.2026): { lot, mhd, kg } – eine eingelagerte Partie des Bestands, die diese Position anbietet.
    Schnappschuss beim Zuordnen (GR-106): danach unverändert gespeichert, spätere Bestandsänderungen ändern das Angebot nicht.
    Freigegebene, gültige Einzelangebote sieht der Kunde im Portal als eigenes Angebot (Kennung „e-<id>“) und kann daraus
@@ -30,14 +31,13 @@ const EINZEL_EMPFAENGER = ['firma' => 120, 'ansprechpartner' => 120, 'plz' => 10
 function einzel_load(): array
 {
     $d = store_read('einzelangebote');
-    $list = is_array($d['list'] ?? null) ? $d['list'] : [];
     $intern = store_sichtbar('einzelangebote-intern') ? store_read('einzelangebote-intern') : null;
-    $da = array_flip(array_column($list, 'id'));   // nach einem Abbruch zwischen beiden Schreibvorgängen gewinnt das veröffentlichte
-    foreach (is_array($intern['list'] ?? null) ? $intern['list'] : [] as $e) if (!isset($da[$e['id']])) $list[] = $e;
-    return ['seq' => is_array($d['seq'] ?? null) ? $d['seq'] : [], 'list' => $list];
+    return ['seq' => is_array($d['seq'] ?? null) ? $d['seq'] : [],
+            'list' => array_merge(is_array($d['list'] ?? null) ? $d['list'] : [], is_array($intern['list'] ?? null) ? $intern['list'] : [])];
 }
 /* Speichern (innerhalb von with_lock('einzelangebote')): Einzelangebote mit Empfänger ohne Kundenzugang ins interne Dokument,
-   alle anderen samt Nummernkreis wie bisher – nie store_write('einzelangebote', …) mit der Liste aus einzel_load */
+   alle anderen samt Nummernkreis wie bisher – nie store_write('einzelangebote', …) mit der Liste aus einzel_load (die einzige
+   Schreibstelle ist hier; test_crm_akquise_angebot.py prüft das). Ein Angebot wechselt das Dokument nie. */
 function einzel_save(array $d): void
 {
     $ohne = fn($e) => isset($e['empfaenger']);
@@ -66,11 +66,11 @@ function einzel_stand(?string $prev): string
    der Stammdaten – gespeichert wird sein Schnappschuss (EINZEL_EMPFAENGER) */
 function einzel_clean(array $b, ?array $empfaenger = null): array
 {
-    $kid = is_string($empfaenger['id'] ?? $b['kid'] ?? null) ? ($empfaenger['id'] ?? $b['kid']) : '';
+    $kid = (string)($empfaenger['id'] ?? (is_string($b['kid'] ?? null) ? $b['kid'] : ''));
     $c = $empfaenger;
     if ($c === null) foreach (customers_load()['customers'] as $x) if ($x['id'] === $kid) $c = $x;
     if (!$c || $kid === '') throw new InvalidArgumentException('Bitte einen Kunden wählen.');
-    $snap = null;
+    $snap = [];
     if ($empfaenger !== null) {
         foreach (EINZEL_EMPFAENGER as $f => $max) $snap[$f] = s($empfaenger[$f] ?? '', $max) ?? '';
         if ($snap['firma'] === '') throw new InvalidArgumentException('Der Empfänger braucht einen Firmennamen.');
@@ -108,14 +108,14 @@ function einzel_clean(array $b, ?array $empfaenger = null): array
             if ($lot === null) throw new InvalidArgumentException("Ungültige Partie bei „{$name}“.");
             if ($code === '') throw new InvalidArgumentException("Eine Partie lässt sich nur einer Position mit Artikelnummer zuordnen („{$name}“).");
             // Charge, MHD und Menge zeigt die Ausnahme von GR-001 nur dem Kunden des Angebots (Inhaber 13.11.2026)
-            if ($snap !== null) throw new InvalidArgumentException("Partien lassen sich nur Kunden der Stammdaten anbieten – „{$name}“ bitte ohne Partie.");
+            if ($snap) throw new InvalidArgumentException("Partien lassen sich nur Kunden der Stammdaten anbieten – „{$name}“ bitte ohne Partie.");
             $row['partie'] = ['lot' => $lot];
         }
         $pos[] = $row;
     }
-    return [$c, ['kid' => $kid, 'empfaenger' => $snap, 'titel' => s($b['titel'] ?? '', 120) ?? '', 'gueltigBis' => $bis !== '' ? $bis : null,
+    return [$c, ['kid' => $kid, 'titel' => s($b['titel'] ?? '', 120) ?? '', 'gueltigBis' => $bis !== '' ? $bis : null,
                  'hinweis' => mb_substr(trim(str_replace("\r", '', preg_replace('/[\x00-\x08\x0b-\x1f]/u', '', (string)($b['hinweis'] ?? '')) ?? '')), 0, 1000),
-                 'positions' => $pos]];
+                 'positions' => $pos] + ($snap ? ['empfaenger' => $snap] : [])];
 }
 /* ---------- Partien (Entscheidung des Inhabers 13.11.2026, GR-001 Version 2) ----------
    Eingelagerte Partien des Bestands je Artikel: code_key → Partienummer → { lot, mhd, kg }. Nur Partien mit Nummer; kommt
@@ -245,14 +245,14 @@ function einzel_holen(string $id): ?array
 /* Anlegen ($b['id'] leer: neue Nummer E-JJJJ-0001) oder ändern (mit revision, sonst 409); Protokoll; Ansicht zurück.
    $empfaenger (erweitert 03.12.2026 für das CRM): Empfänger ohne Kundenzugang statt eines Kunden der Stammdaten – ['id' => Schlüssel
    des Aufrufers, 'firma', 'ansprechpartner', 'plz', 'ort']; der Aufrufer prüft, dass es ihn gibt.
-   Nie aus dem Browser: die Aktionen des Eingabebereichs übergeben ihn nicht. Wird ein solches Angebot dort bearbeitet (gleiche
-   kid), bleibt sein gespeicherter Empfänger; ein dort gewählter Kunde der Stammdaten ersetzt ihn. */
+   Nie aus dem Browser: die Aktionen des Eingabebereichs übergeben ihn nicht. Wird ein solches Angebot dort bearbeitet, bleibt
+   sein gespeicherter Empfänger – ein mitgeschickter Kunde zählt nicht (sonst gingen Versandadressen des Kontakts mit dem
+   Angebot ins veröffentlichte Dokument). */
 function einzel_speichern(array $b, array $me, ?array $empfaenger = null): array
 {
     $id = is_string($b['id'] ?? null) ? $b['id'] : '';
-    if ($empfaenger === null && $id !== '' && ($alt = einzel_holen($id)) && is_array($alt['empfaenger'] ?? null) && ($b['kid'] ?? null) === $alt['kid']) $empfaenger = ['id' => $alt['kid']] + $alt['empfaenger'];
+    if ($empfaenger === null && $id !== '' && is_array(($alt = einzel_holen($id))['empfaenger'] ?? null)) $empfaenger = ['id' => $alt['kid']] + $alt['empfaenger'];
     [$c, $data] = einzel_clean($b, $empfaenger);
-    if ($data['empfaenger'] === null) unset($data['empfaenger']);
     $e = with_lock('einzelangebote', function () use ($id, $b, $data, $me) {
         $d = einzel_load();
         $i = $id === '' ? null : einzel_find($d, $id);
@@ -268,7 +268,6 @@ function einzel_speichern(array $b, array $me, ?array $empfaenger = null): array
             $d['list'][] = $e;
         } else {
             $e = $d['list'][$i];
-            if (!isset($data['empfaenger'])) unset($e['empfaenger']);   // jetzt ein Kunde der Stammdaten
             $e = array_merge($e, $data, ['revision' => (int)$e['revision'] + 1, 'changed' => now(), 'changedBy' => $me['name']]);
             if ($e['status'] === 'freigegeben' && !$e['positions']) fail('Ein im Portal freigegebenes Einzelangebot braucht mindestens eine Position. Bitte zuerst die Freigabe beenden.', 422);
             if ($e['status'] === 'freigegeben') {   // Kunde sieht die Änderung sofort (auch ein inzwischen gespeichertes Design); alte Bestellstände werden abgewiesen
