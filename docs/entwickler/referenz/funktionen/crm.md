@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-13 Dateien, 294 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+13 Dateien, 300 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -28,12 +28,16 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 - `akq_bekannt(doc)` – Was es schon gibt (Vergleichsschlüssel → „vorhanden“ in der Akquise bzw. „kunde“ = Kunde der Verwaltung oder Interessent)
 - `akq_pruefen(b, alt)` – Firmendaten prüfen wie die Adresse eines Interessenten (crm_interessent_pruefen, ohne Vertreter), dazu Website, Hinweis, Bereich
 - `akq_verlauf()` – Verlauf je Schlüssel für die Liste: Zahl der Aktivitäten und ob eine davon ein „Angebot“ war – daraus die Stufe (akq_eintrag)
+- `akq_standorte(l)` – Standorte eines zusammengefassten Kontakts (akq_zusammenfassen) bzw. der Herkunft im Kundenblatt: je Standort die Felder AKQ_STANDORT_FELDER als Text
 - `akq_hist(hist)` – Was vorher in der Akquise war (kein Interesse, zurück im Pool) für die Oberfläche – Tag in Ortszeit
 - `akq_eintrag(l, blaetter, verlauf)` – Ein Kontakt für die Oberfläche – die Zeile eines Interessenten (crm_zeile, art „akquise“), damit das Kunden-Pop-up ihn zeigt.
 - `akq_eintraege(zeilen, blaetter)` – Mehrere Kontakte für die Oberfläche – Kundenblätter und Verlauf dafür einmal gelesen
 - `akq_eintrag_von(id)` – Ein gezogener Kontakt als Eintrag (nach dem Speichern an die Oberfläche zurück) – null, wenn er nicht (mehr) in Arbeit ist
 - `akq_start(me)` – Reiter „Akquise“: die gezogenen Kontakte (eigene; mit crm.master alle), Größe des Pools und Übernahmen dieses Monats (die Herkunft steht im Kundenblatt des …
-- `akq_pool(q)` – Poolsuche nach der Suchregel der Plattform (such_passt) in Firma, Ort, PLZ, Ansprechpartner, Telefon, Hinweis; dazu Bereich, PLZ-Anfang, Liste und „nur mit …
+- `akq_pool(q)` – Poolsuche nach der Suchregel der Plattform (such_passt) in Firma, Ort, PLZ, Ansprechpartner, Telefon, Hinweis – bei einem zusammengefassten Kontakt auch in …
+- `akq_im_pool(doc, ids, min)` – Gewählte Kontakte des Pools für Zusammenfassen und Löschen: Stellen in der Liste nach Schlüssel – 409, wenn einer nicht (mehr) im Pool ist (dann ändert sich …
+- `akq_zusammenfassen(b, me)` – Kontakte des Pools zusammenfassen (crm.master, prüft die Aktion): $b['haupt'] bleibt als Kontakt, die übrigen aus $b['ids'] werden seine Standorte (mit ihren …
+- `akq_loeschen(ids, me)` – Kontakte aus dem Pool löschen (crm.master, prüft die Aktion) – mit Kundenblatt und Verlauf, falls sie schon in der Akquise waren; nicht umkehrbar.
 - `akq_ziehen(ids, me)` – Kontakte aus dem Pool ziehen: nur was noch im Pool ist – inzwischen von jemand anderem gezogene werden genannt, nicht gezogen.
 - `akq_speichern(b, me)` – Kontakt anlegen (gehört gleich dem Anlegenden – oder mit „pool“ in den Pool) oder die Firmendaten eines gezogenen Kontakts ändern (wer ihn gezogen hat oder …
 - `akq_stand_setzen(b, me)` – Ergebnis eines gezogenen Kontakts: „kein“ Interesse (mit Grund), zurück in den „pool“, oder wieder „offen“ (aufnehmen).
@@ -170,6 +174,7 @@ _STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: m�
 
 - `poolMeldung(t)`
 - `poolKnopf()`
+- `poolPflegen(kn, aktion)` – Gewählte Kontakte zusammenfassen bzw. löschen – zweiter Klick bestätigt; danach die Liste neu
 - `poolOeffnen()`
 - `poolSuchen()`
 - `poolZeichnen()`
@@ -496,3 +501,4 @@ _CRM · Akquise (Modul crm, Reiter „Akquise“ unter /module/crm/, Inhaber 03.
 - `schliessen(pg, liste)`
 - `zeilen(pg)`
 - `breit(pg, sel)`
+- `im_pool(firma, plz, ort, tel, **mehr)` – ── Pool pflegen (Inhaber 03.12.2026): Kontakte einer Zentrale zusammenfassen, Kontakte löschen – nur mit crm.master ──

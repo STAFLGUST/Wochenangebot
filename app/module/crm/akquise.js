@@ -26,7 +26,7 @@
   let C = null, esc = null;
   /* d: Antwort von crm_akquise (ich, master, importieren, pool, uebernommen) – die Kontakte selbst hält crm.js */
   const A = { d: null, laedt: null, fehler: '', ansicht: 'meine', q: '', bereich: '', stufe: '', spaeter: false };
-  const P = { q: '', bereich: '', plz: '', quelle: '', tel: false, wahl: new Set(), nr: 0, d: null, laeuft: false };   // Fenster „Aus dem Pool ziehen“
+  const P = { q: '', bereich: '', plz: '', quelle: '', tel: false, wahl: new Set(), namen: new Map(), nr: 0, d: null, laeuft: false };   // Fenster „Aus dem Pool ziehen“ (namen: gewählte Kontakte für „Zusammenfassen“)
   let imp = null;   // Import: { grid, vorschau }
 
   function mit(CK) { C = CK; esc = CK.esc; }
@@ -156,6 +156,11 @@
   /* Frühere Runden in der Akquise als Text („kein Interesse: zu klein (03.12.2026, Vera Vertrieb)“) – Leiste und Kundenblatt */
   const vorgeschichte = (hist, CK) => hist.map((h) => CK.esc(`${h.was} (${[CK.de(h.am), h.wer].filter(Boolean).join(', ')})`)).join(' · ');
 
+  /* Standorte eines zusammengefassten Kontakts (Leiste und Kundenblatt): aufklappbare Liste mit Anschrift und Telefon */
+  const standorte = (liste, CK) => (liste.length ? `<details class="crm-akq-standorte"><summary>${liste.length} ${liste.length === 1 ? 'weiterer Standort' : 'weitere Standorte'}</summary><ul>${
+    liste.map((s) => `<li><b>${CK.esc(s.firma)}</b> ${CK.esc([s.strasse, [s.plz, s.ort].filter(Boolean).join(' '), s.ansprechpartner].filter(Boolean).join(' · '))}${
+      s.telefon ? ` · <a href="tel:${CK.esc(CK.telZiffern(s.telefon))}">${CK.esc(s.telefon)}</a>` : ''}${s.email ? ` · <a href="mailto:${CK.esc(s.email)}">${CK.esc(s.email)}</a>` : ''}</li>`).join('')}</ul></details>` : '');
+
   /* ---------- Leiste über der Übersicht eines Kontakts (Kunden-Pop-up) ---------- */
   function leiste(k, CK) {
     mit(CK);
@@ -170,7 +175,7 @@
       ${a.stand === 'kein' ? `<p class="crm-akq-kein"><b>Kein Interesse</b>${a.grund ? ' · ' + esc(a.grund) : ''}</p>` : `<ol class="crm-akq-schritte" aria-label="Stand in der Akquise">${schritte}</ol>`}
       ${knoepfe ? `<div class="crm-knoepfe">${knoepfe}</div>` : ''}
       <div class="crm-akq-grund" hidden><label>Grund (freiwillig)<input type="text" id="akq-grund" maxlength="160" autocomplete="off" placeholder="z. B. fester Lieferant, zu klein, kein Bedarf"></label><button type="button" class="btn primary" data-akq-kein-ok>Ablegen</button></div>
-      ${a.stand === 'offen' && darf ? '<p class="crm-klein">„Ins CRM übernehmen“ macht aus dem Kontakt einen Interessenten unter „Kunden“ – Notizen, Ansprechpartner und Interessen bleiben.</p>' : ''}${vorher}
+      ${a.stand === 'offen' && darf ? '<p class="crm-klein">„Ins CRM übernehmen“ macht aus dem Kontakt einen Interessenten unter „Kunden“ – Notizen, Ansprechpartner und Interessen bleiben.</p>' : ''}${vorher}${standorte(a.standorte, CK)}
     </section>`;
   }
   /* Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner) */
@@ -206,9 +211,26 @@
   function poolKnopf() {
     const n = P.wahl.size, kn = $('#akq-pool-ziehen');
     kn.disabled = !n; kn.textContent = n ? `${n} ${n === 1 ? 'Kontakt' : 'Kontakte'} ziehen` : 'Ziehen';
+    // Pool pflegen (mit „Master-Cockpit“, wie der Import): ab einem gewählten Kontakt löschen, ab zwei zusammenfassen
+    $('#akq-pool-pflege').hidden = !n || !A.d.importieren;
+    $('#akq-pool-haupt-zeile').hidden = $('#akq-pool-zusammen').hidden = n < 2;
+    const haupt = $('#akq-pool-haupt').value;
+    $('#akq-pool-haupt').innerHTML = [...P.wahl].map((id) => `<option value="${esc(id)}"${id === haupt ? ' selected' : ''}>${esc(P.namen.get(id) || id)}</option>`).join('');
+    for (const [id, text] of [['#akq-pool-zusammen', 'Zusammenfassen'], ['#akq-pool-weg', 'Löschen']]) { delete $(id).dataset.sicher; $(id).textContent = text; }   // geänderte Auswahl: neu bestätigen
+  }
+  /* Gewählte Kontakte zusammenfassen bzw. löschen – zweiter Klick bestätigt; danach die Liste neu */
+  async function poolPflegen(kn, aktion) {
+    const n = P.wahl.size, ids = [...P.wahl], haupt = $('#akq-pool-haupt').value;
+    if (!sicher(kn, aktion === 'loeschen' ? `${n} ${n === 1 ? 'Kontakt' : 'Kontakte'} endgültig löschen?` : `${n} Kontakte zu einem zusammenfassen?`) || P.laeuft) return;
+    poolMeldung(''); P.laeuft = true;
+    const r = await C.api('crm_akquise_' + aktion, aktion === 'loeschen' ? { ids } : { ids, haupt });
+    P.laeuft = false;
+    if (r.status !== 200) { poolMeldung(C.fehlerText(r, 'Das hat nicht geklappt')); poolKnopf(); if (r.status === 409) { P.wahl.clear(); P.namen.clear(); poolKnopf(); poolSuchen(); } return; }
+    C.toast(aktion === 'loeschen' ? `${n} ${n === 1 ? 'Kontakt' : 'Kontakte'} aus dem Pool gelöscht.` : `${n} Kontakte zusammengefasst – es bleibt „${(P.namen.get(haupt) || '').split(' · ')[0]}“.`);
+    P.wahl.clear(); P.namen.clear(); poolKnopf(); poolSuchen();
   }
   function poolOeffnen() {
-    Object.assign(P, { q: '', bereich: '', plz: '', quelle: '', tel: false, d: null }); P.wahl.clear();
+    Object.assign(P, { q: '', bereich: '', plz: '', quelle: '', tel: false, d: null }); P.wahl.clear(); P.namen.clear();
     $('#akq-pool-q').value = ''; $('#akq-pool-plz').value = ''; $('#akq-pool-tel').checked = false;
     $('#akq-pool-liste').innerHTML = '<p class="crm-leer">Wird geladen …</p>';
     poolMeldung(''); poolKnopf();
@@ -236,7 +258,7 @@
     $('#akq-pool-liste').innerHTML = d.zeilen.map((z) => {
       const vorher = z.vorher ? `War schon in der Akquise: ${z.vorher.was} (${C.de(z.vorher.am)})` : z.quelle;
       return `<div class="crm-akq-pz">${b ? `<input type="checkbox" id="pz-${esc(z.id)}" data-akq-wahl="${esc(z.id)}"${P.wahl.has(z.id) ? ' checked' : ''}>` : ''}
-        <label for="pz-${esc(z.id)}"><b>${esc(z.firma)}</b><small>${esc([[z.plz, z.ort].filter(Boolean).join(' '), z.bereich !== 'Nicht zugeordnet' ? z.bereich : '', z.telefon].filter(Boolean).join(' · ') || 'ohne Anschrift')}</small></label>
+        <label for="pz-${esc(z.id)}"><b>${esc(z.firma)}</b><small>${esc([[z.plz, z.ort].filter(Boolean).join(' '), z.bereich !== 'Nicht zugeordnet' ? z.bereich : '', z.telefon, z.standorte ? `${z.standorte} ${z.standorte === 1 ? 'weiterer Standort' : 'weitere Standorte'}` : ''].filter(Boolean).join(' · ') || 'ohne Anschrift')}</small></label>
         <span class="neben${z.vorher ? ' vorher' : ''}">${esc(vorher)}</span>
         ${b ? `<button type="button" class="btn" data-akq-zieh="${esc(z.id)}" aria-label="${esc(z.firma)} ziehen">Ziehen</button>` : ''}</div>`;
     }).join('') || `<p class="crm-leer">${d.pool ? 'Kein Kontakt im Pool passt zu Suche und Auswahl.' : 'Im Pool ist noch kein Kontakt – eine Liste importieren oder Kontakte von Hand anlegen.'}</p>`;
@@ -250,7 +272,7 @@
     if (r.status !== 200) { poolMeldung(C.fehlerText(r, 'Ziehen fehlgeschlagen')); return; }
     const neu = r.data.kontakte;
     neu.forEach(C.ersetze);
-    for (const id of ids) P.wahl.delete(id);
+    for (const id of ids) { P.wahl.delete(id); P.namen.delete(id); }
     if (r.data.vergeben.length || !neu.length) {   // inzwischen von jemand anderem gezogen (oder nicht mehr im Pool): Fenster bleibt offen, Liste neu
       poolMeldung(r.data.vergeben.length ? `Inzwischen von jemand anderem gezogen: ${r.data.vergeben.join(', ')}.` : 'Diese Kontakte sind nicht mehr im Pool.');
       poolKnopf(); poolSuchen(); neuZeichnen();
@@ -371,6 +393,8 @@
     const zieh = hat('[data-akq-zieh]');
     if (zieh) { ziehen([zieh.dataset.akqZieh], true); return; }
     if (hat('#akq-pool-ziehen')) { ziehen([...P.wahl], false); return; }
+    if (hat('#akq-pool-zusammen')) { poolPflegen(hat('#akq-pool-zusammen'), 'zusammenfassen'); return; }
+    if (hat('#akq-pool-weg')) { poolPflegen(hat('#akq-pool-weg'), 'loeschen'); return; }
     const key = C.offen();
     if (!key || !hat('#akq-leiste')) return;
     if (hat('[data-akq-kein]')) { const g = $('.crm-akq-grund'); g.hidden = !g.hidden; if (!g.hidden) $('#akq-grund').focus(); return; }
@@ -400,7 +424,8 @@
     if (el.matches('[data-akq-wahl]')) {
       const id = el.dataset.akqWahl;
       if (el.checked && P.wahl.size >= ZIEHEN_MAX) { el.checked = false; poolMeldung(`Höchstens ${ZIEHEN_MAX} Kontakte auf einmal.`); return; }
-      if (el.checked) P.wahl.add(id); else P.wahl.delete(id);
+      const z = P.d.zeilen.find((x) => x.id === id);
+      if (el.checked) { P.wahl.add(id); P.namen.set(id, z ? [z.firma, [z.plz, z.ort].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : id); } else { P.wahl.delete(id); P.namen.delete(id); }
       poolMeldung(''); poolKnopf();
     }
     if (el.id === 'aq-datei') dateiLesen(el.files[0]);
@@ -412,5 +437,5 @@
     if (e.target.id === 'akq-import-form') { e.preventDefault(); importieren(); }
   });
 
-  window.STAFL_CRM_AKQUISE = { start: (CK) => { mit(CK); return laden(); }, zeichne, leiste, vorgeschichte };
+  window.STAFL_CRM_AKQUISE = { start: (CK) => { mit(CK); return laden(); }, zeichne, leiste, vorgeschichte, standorte };
 })();

@@ -629,7 +629,12 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   `{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03", "website": "…", "hinweis": "…", "hist": […]}`),
   nicht in der Zeile des Interessenten: `crm_kunde_save` ändert nur mitgeschickte Felder, auch in der Vorversion – ein Rückfall
   verliert so nichts (GR-006). Die Liste (`crm_liste`) liefert daraus `website`, `hinweis` und `herkunft` (mit `hist`, den früheren Runden in der Akquise).
-- **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
+- **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…",
+  "standorte": [{"firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…"}]}]}`.
+  `standorte` (optional, seit 03.12.2026): Kontakte des Pools, die `akq_zusammenfassen` in diesem Kontakt zusammengefasst hat
+  (höchstens 200) – ihre eigenen Zeilen gibt es nicht mehr; für Suche und Doppelten-Erkennung zählen sie weiter. Bei der
+  Übernahme ins CRM gehen sie in `crm-kunden[id].akquise.standorte`. Die Vorversion ignoriert das Feld und behält es (Zeilen
+  werden mit `array_merge` geändert).
   Mögliche Kunden vor dem CRM. `stand`: `pool` (niemandem zugeordnet), `offen` (von einem Mitarbeiter gezogen), `kein` (kein
   Interesse, mit `grund`). `bereich` ist eine Kategorie aus `CRM_SEGMENTE`, `quelle` der Name der importierten Liste bzw. „Von
   Hand angelegt“, `hist` die letzten 20 Standwechsel. Ein Kontakt hat von Anfang an einen Schlüssel wie ein Interessent (`i…`):

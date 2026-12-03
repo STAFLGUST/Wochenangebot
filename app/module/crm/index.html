@@ -164,7 +164,11 @@
     </div>
     <div class="crm-akq-treffer" id="akq-pool-liste"></div>
   </div>
-  <div class="crm-akq-fuss"><p class="crm-meldung" id="akq-pool-meldung" role="status"></p><p class="crm-klein">Gezogene Kontakte stehen unter „Meine Akquise“ und sind aus dem Pool heraus, bis Sie sie zurückgeben.</p>
+  <div class="crm-akq-fuss"><p class="crm-meldung" id="akq-pool-meldung" role="status"></p>
+    <!-- Pool pflegen (nur mit „CRM: Master-Cockpit“): gewählte Kontakte zu einem zusammenfassen oder löschen -->
+    <div class="crm-akq-pflege" id="akq-pool-pflege" hidden><label id="akq-pool-haupt-zeile">Zusammenfassen – als Kontakt bleibt <select id="akq-pool-haupt"></select></label>
+      <button type="button" class="btn" id="akq-pool-zusammen">Zusammenfassen</button><button type="button" class="btn gefahr" id="akq-pool-weg">Löschen</button></div>
+    <p class="crm-klein">Gezogene Kontakte stehen unter „Meine Akquise“ und sind aus dem Pool heraus, bis Sie sie zurückgeben.</p>
     <button type="button" class="btn" data-schliessen>Abbrechen</button><button type="button" class="btn primary" id="akq-pool-ziehen" disabled>Ziehen</button></div>
 </dialog>
 
