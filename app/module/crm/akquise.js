@@ -1,0 +1,387 @@
+/* STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026)
+   Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen.
+   - Liste „Meine Akquise“ (mit crm.master auch „Team“) nach Dringlichkeit: heute dran (Wiedervorlage fällig oder neu gezogen),
+     die nächsten 7 Tage, später; dazu „Kein Interesse“. Zahlen darüber: Pool, gezogen, in Kontakt, Angebot gesendet, übernommen.
+   - Fenster „Aus dem Pool ziehen“ (#dlg-akq-pool): Suche auf dem Server (crm_akquise_pool, der Pool kann groß sein), Bereiche
+     zum Antippen, PLZ-Anfang, Liste, „nur mit Telefon“; einzeln ziehen (öffnet den Kontakt) oder mehrere auf einmal.
+   - „Neu anlegen“ / „Firmendaten bearbeiten“ (#dlg-akq-kontakt) und „Importieren“ (#dlg-akq-import: Excel, erstes Tabellenblatt
+     als Raster an den Server – Spalten erkennen und Doppelte prüfen macht nur der Server; erst Vorschau, dann übernehmen).
+   - Ein gezogener Kontakt öffnet sich im Kunden-Pop-up von crm.js (art „akquise“): Notizen, Wiedervorlage, Ansprechpartner
+     und Interessen wie bei jedem Kunden. Diese Datei liefert dafür die Leiste über der Übersicht (Stand, „Ins CRM übernehmen“,
+     „Kein Interesse“, „Zurück in den Pool“).
+   Die Kontakte stehen in der Datenhaltung von crm.js (CK.ersetze / CK.kunde), hier nur ihre Schlüssel. Rechte prüft der Server
+   (app/api/module/crm/akquise.php). Wird von crm.js aufgerufen (window.STAFL_CRM_AKQUISE) mit dessen Hilfsfunktionen (CK). */
+'use strict';
+(() => {
+  const SPAETER_AB = 7;          // Wiedervorlage in mehr als so vielen Tagen: Abschnitt „Später“
+  const ZIEHEN_MAX = 25;         // wie der Server (AKQ_ZIEHEN_MAX)
+  const IMPORT_ZEILEN = 5000, IMPORT_SPALTEN = 30;
+  const FELDER = ['firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'website', 'hinweis'];
+  const STUFEN = { neu: ['Neu gezogen', 'info'], kontakt: ['In Kontakt', 'warn'], angebot: ['Angebot gesendet', 'ok'] };
+  const GRUPPEN = [['heute', 'Heute dran'], ['woche', 'In den nächsten 7 Tagen'], ['spaeter', 'Später und ohne Termin']];
+  const IMPORT_ART = { neu: ['neu', 'ok'], doppelt: ['doppelt in der Datei', ''], vorhanden: ['schon in der Akquise', ''], kunde: ['schon Kunde oder Interessent', 'warn'], fehler: ['ohne Firma', 'fehler'] };
+  const SU = window.STAFL_SUCHE;
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  const zahlDe = (n) => Number(n || 0).toLocaleString('de-DE');
+  let C = null, esc = null;
+  /* d: Antwort von crm_akquise (ich, master, importieren, pool, uebernommen); keys: gezogene Kontakte (Einträge über C.kunde) */
+  const A = { d: null, laedt: null, fehler: '', keys: [], ansicht: 'meine', q: '', bereich: '', stufe: '', spaeter: false };
+  const P = { q: '', bereich: '', plz: '', quelle: '', tel: false, wahl: new Set(), nr: 0, d: null };   // Fenster „Aus dem Pool ziehen“
+  let imp = null;   // Import: { grid, vorschau }
+
+  function mit(CK) { C = CK; esc = CK.esc; }
+  function laden() {
+    A.laedt = A.laedt || C.api('crm_akquise').then((r) => {
+      if (r.status !== 200 || !r.data.ok) { A.laedt = null; A.fehler = C.fehlerText(r, 'Die Akquise konnte nicht geladen werden'); return; }
+      A.d = r.data; A.fehler = '';
+      A.keys = r.data.kontakte.map((k) => { C.ersetze(k); return k.key; });
+      zahl();
+    });
+    return A.laedt;
+  }
+  const kontakte = () => A.keys.map((key) => C.kunde(key)).filter((k) => k && k.art === 'akquise');
+  const mein = (k) => k.akquise.von === A.d.ich;
+  const eigen = (k) => C.darf() && !!A.d && (mein(k) || A.d.master);   // Stand ändern: wer gezogen hat oder crm.master
+  /* Dringlichkeit eines offenen Kontakts: Wiedervorlage fällig oder noch nie angesprochen → heute */
+  function gruppeVon(k) {
+    if (!k.crm.wiedervorlage) return k.akquise.stufe === 'neu' ? 'heute' : 'spaeter';
+    const t = C.tageBis(k.crm.wiedervorlage);
+    return t <= 0 ? 'heute' : t <= SPAETER_AB ? 'woche' : 'spaeter';
+  }
+  /* Zahl am Reiter: eigene Kontakte, die heute dran sind */
+  function zahl() {
+    const z = $('#crm-akq-zahl'); if (!z || !A.d) return;
+    const n = kontakte().filter((k) => k.akquise.stand === 'offen' && mein(k) && gruppeVon(k) === 'heute').length;
+    z.hidden = !n; z.textContent = n || '';
+  }
+  function suchText(k) {
+    if (!k._akq) k._akq = SU.heu(k.firma, k.plz, k.ort, k.ansprechpartner, k.telefon, k.email, k.hinweis, k.akquise.bereich, k.akquise.quelle, k.akquise.vonName, k.crm.naechsterSchritt,
+      k.crm.kontakte.flatMap((p) => [p.name, p.funktion, p.telefon, p.telefon2, p.email]), k.crm.interessen.flatMap((x) => [...x.b, x.t]));
+    return k._akq;
+  }
+
+  /* ---------- Reiter ---------- */
+  function zeile(k) {
+    const a = k.akquise, [stufe, cls] = STUFEN[a.stufe] || STUFEN.neu;
+    const t = k.crm.wiedervorlage ? C.tageBis(k.crm.wiedervorlage) : null;
+    const wann = t === null ? '' : `<div class="${t < 0 ? 'crm-ueber' : 'gedaempft'}">${t === 0 ? 'heute' : t === 1 ? 'morgen' : t < 0 ? 'überfällig seit ' + C.de(k.crm.wiedervorlage) : C.de(k.crm.wiedervorlage)}</div>`;
+    const schritt = k.crm.naechsterSchritt ? `<b>${esc(k.crm.naechsterSchritt)}</b>${wann}`
+      : a.stand === 'offen' && a.stufe === 'neu' ? `<b>Erstkontakt</b>${wann || '<div class="gedaempft">noch offen</div>'}` : wann || '<span class="gedaempft">kein Termin</span>';
+    const tel = C.anrufNummern(k)[0], mail = C.mailAdressen(k)[0];
+    const wo = [k.ort, a.bereich !== 'Nicht zugeordnet' ? a.bereich : '', mein(k) ? '' : a.vonName].filter(Boolean).join(' · ');
+    return `<tr>
+      <td class="kunde">${C.firmaKnopf(k)}<div class="gedaempft">${esc(wo || 'Ort fehlt')}</div></td>
+      <td class="int" data-label="Interessiert sich für">${window.STAFL_CRM_INTERESSEN.pillen(k, C) || '<span class="gedaempft">Noch nichts eingetragen</span>'}</td>
+      <td data-label="Stand">${a.stand === 'kein' ? `<span class="crm-pille">Kein Interesse</span>${a.grund ? `<div class="gedaempft">${esc(a.grund)}</div>` : ''}` : `<span class="crm-pille ${cls}">${stufe}</span>`}</td>
+      <td class="nw" data-label="Letzter Kontakt">${k.crm.letzterKontakt ? C.de(k.crm.letzterKontakt) : '<span class="gedaempft">—</span>'}</td>
+      <td class="schritt" data-label="Nächster Schritt">${schritt}</td>
+      <td class="wege">${tel ? `<a class="crm-rund klein" href="tel:${esc(C.telZiffern(tel.nr))}" title="${esc(tel.wer + ': ' + tel.nr)}" aria-label="${esc(k.firma)} anrufen">${C.icon('phone')}</a>` : ''}${
+        mail ? `<a class="crm-rund klein" href="mailto:${esc(mail.mail)}" title="${esc(mail.wer + ': ' + mail.mail)}" aria-label="E-Mail an ${esc(k.firma)}">${C.icon('mail')}</a>` : ''}</td>
+    </tr>`;
+  }
+  function zeichne(host, CK) {
+    mit(CK);
+    if (!A.d) {
+      host.innerHTML = `<div class="crm-titel"><h1>Akquise</h1></div>${A.fehler ? `<p class="crm-fehler">${esc(A.fehler)}</p><p><button type="button" class="btn" data-akq-neu-laden>Erneut laden</button></p>` : '<p class="crm-leer">Wird geladen …</p>'}`;
+      if (!A.fehler) laden().then(() => { if (!host.hidden) zeichne(host, CK); });
+      return;
+    }
+    zahl();
+    const b = C.darf(), alle = kontakte(), offen = alle.filter((k) => k.akquise.stand === 'offen'), kein = alle.filter((k) => k.akquise.stand === 'kein');
+    if (A.ansicht === 'team' && !A.d.master) A.ansicht = 'meine';
+    const team = A.ansicht === 'team', basis = team ? offen : offen.filter(mein);
+    const sicht = A.ansicht === 'kein' ? kein : basis;
+    const q = SU.woerter(A.q), filter = q.length > 0 || !!A.bereich || !!A.stufe;
+    const liste = sicht.filter((k) => (!A.bereich || k.akquise.bereich === A.bereich) && (!A.stufe || A.ansicht === 'kein' || k.akquise.stufe === A.stufe) && SU.passt(q, suchText(k)))
+      .sort((x, y) => (x.crm.wiedervorlage || '9').localeCompare(y.crm.wiedervorlage || '9') || x.firma.localeCompare(y.firma, 'de'));
+    const stufeN = (s) => basis.filter((k) => k.akquise.stufe === s).length;
+    const ueb = team ? A.d.uebernommen.alle : A.d.uebernommen.meine;
+    const monat = new Date(C.heute() + 'T12:00:00').toLocaleDateString('de-DE', { month: 'long' });
+    const wert = (titel, n, klein, cls = '') => `<div class="crm-wert crm-glas ${cls}"><span>${titel}</span><b>${zahlDe(n)}</b><small>${klein}</small></div>`;
+    const seg = (id, name, n) => `<button type="button" data-akq-ansicht="${id}" aria-pressed="${A.ansicht === id}">${name} · ${zahlDe(n)}</button>`;
+    let zeilen;
+    if (A.ansicht === 'kein') zeilen = liste.length ? `<tbody>${liste.map(zeile).join('')}</tbody>` : '';
+    else {
+      const nachGruppe = { heute: [], woche: [], spaeter: [] };
+      for (const k of liste) nachGruppe[gruppeVon(k)].push(k);
+      const vorn = nachGruppe.heute.length + nachGruppe.woche.length;
+      zeilen = GRUPPEN.map(([id, name]) => {
+        const l = nachGruppe[id];
+        if (!l.length) return '';
+        const zu = id === 'spaeter' && !A.spaeter && !filter && vorn > 0;   // „Später“ erst auf Klick – außer es gibt nichts Dringenderes
+        return `<tbody><tr class="crm-akq-gruppe"><th colspan="6" scope="rowgroup">${zu ? `<button type="button" class="crm-link" data-akq-spaeter>${name} · ${l.length} anzeigen</button>` : `${name} <b>${l.length}</b>`}</th></tr>${zu ? '' : l.map(zeile).join('')}</tbody>`;
+      }).join('');
+    }
+    const leer = sicht.length ? 'Kein Kontakt passt zu Suche und Auswahl.'
+      : A.ansicht === 'kein' ? 'Kein Kontakt mit „kein Interesse“.'
+      : A.d.pool ? `Noch kein Kontakt gezogen – im Pool warten ${zahlDe(A.d.pool)}.` : 'Der Pool ist leer – eine Liste importieren oder einen Kontakt von Hand anlegen.';
+    const fokus = document.activeElement && document.activeElement.id === 'akq-suche' ? document.activeElement.selectionStart : null;
+    host.innerHTML = `
+      <div class="crm-titel"><h1>Akquise</h1><p>Mögliche Kunden gewinnen: aus dem Pool ziehen, bearbeiten, ins CRM übernehmen.</p>
+        ${b ? `<div class="crm-akq-knoepfe">${A.d.importieren ? `<button type="button" class="btn" data-akq-import>${C.icon('upload')}Importieren</button>` : ''}
+          <button type="button" class="btn" data-akq-neu>${C.icon('plus')}Neu anlegen</button>
+          <button type="button" class="btn primary" data-akq-pool-oeffnen>${C.icon('search')}Aus dem Pool ziehen</button></div>` : ''}</div>
+      <div class="crm-kpis crm-akq-kpis">
+        ${wert('Pool', A.d.pool, 'noch niemandem zugeordnet')}
+        ${wert(team ? 'Team in der Akquise' : 'Meine Akquise', basis.length, team ? 'von allen gezogen' : 'von mir gezogen', 'akzent')}
+        ${wert('In Kontakt', stufeN('kontakt'), 'mindestens eine Notiz')}
+        ${wert('Angebot gesendet', stufeN('angebot'), 'Notiz „Angebot“ im Verlauf')}
+        ${wert('Ins CRM übernommen', ueb, 'im ' + monat)}
+      </div>
+      <div class="crm-leiste">
+        <div class="crm-seg" role="group" aria-label="Ansicht">${seg('meine', 'Meine Akquise', offen.filter(mein).length)}${A.d.master ? seg('team', 'Team', offen.length) : ''}${seg('kein', 'Kein Interesse', kein.length)}</div>
+        <label class="crm-suche"><span class="sr-only">Suchen</span>${C.icon('search')}<input type="search" id="akq-suche" value="${esc(A.q)}" placeholder="Firma, Ort, Ansprechpartner, Interesse …"></label>
+        <select id="akq-bereich" aria-label="Bereich">${C.opts(C.daten().segmente, A.bereich, 'Bereich')}</select>
+        ${A.ansicht === 'kein' ? '' : `<select id="akq-stufe" aria-label="Stand"><option value="">Stand</option>${Object.entries(STUFEN).map(([id, [name]]) => `<option value="${id}"${A.stufe === id ? ' selected' : ''}>${name}</option>`).join('')}</select>`}
+      </div>
+      <div class="crm-tabelle-rahmen crm-glas crm-karten-rahmen"><table class="crm-tabelle crm-karten crm-akq-tabelle" id="akq-tabelle">
+        <thead><tr><th>Kontakt</th><th>Interessiert sich für</th><th>Stand</th><th>Letzter Kontakt</th><th>Nächster Schritt</th><th><span class="sr-only">Anrufen und E-Mail</span></th></tr></thead>
+        ${zeilen || `<tbody><tr><td colspan="6" class="crm-leer">${esc(leer)}</td></tr></tbody>`}</table></div>`;
+    if (fokus !== null) { const i = $('#akq-suche'); i.focus(); i.setSelectionRange(fokus, fokus); }
+  }
+  const neuZeichnen = () => { zahl(); C.neuZeichnen(); };
+  function aufnehmen(k) { C.ersetze(k); if (!A.keys.includes(k.key)) A.keys.push(k.key); }
+
+  /* ---------- Leiste über der Übersicht eines Kontakts (Kunden-Pop-up) ---------- */
+  function leiste(k, CK) {
+    mit(CK);
+    const a = k.akquise, darf = eigen(k), i = { neu: 0, kontakt: 1, angebot: 2 }[a.stufe] ?? 0;
+    const schritte = ['Gezogen', 'In Kontakt', 'Angebot gesendet', 'Ins CRM übernommen'].map((t, j) => `<li class="${j < i ? 'fertig' : ''}"${j === i ? ' aria-current="step"' : ''}>
+      <span class="nr" aria-hidden="true">${j < i ? C.icon('haken') : j + 1}</span><span>${t}${j === 0 && a.gezogenAm ? `<small>${C.de(a.gezogenAm)}</small>` : ''}</span></li>`).join('');
+    const vorher = a.hist.length ? `<p class="crm-klein">Vorher in der Akquise: ${a.hist.map((h) => esc(`${h.was} (${[C.de(h.am), h.wer].filter(Boolean).join(', ')})`)).join(' · ')}</p>` : '';
+    const knoepfe = !darf ? '' : a.stand === 'kein'
+      ? '<button type="button" class="btn primary" data-akq-offen>Wieder aufnehmen</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>'
+      : `<button type="button" class="btn primary" data-akq-uebernehmen>Ins CRM übernehmen</button><button type="button" class="btn" data-akq-kein>Kein Interesse</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>`;
+    return `<section class="crm-akq-leiste" id="akq-leiste" aria-label="Akquise">
+      ${a.stand === 'kein' ? `<p class="crm-akq-kein"><b>Kein Interesse</b>${a.grund ? ' · ' + esc(a.grund) : ''}</p>` : `<ol class="crm-akq-schritte" aria-label="Stand in der Akquise">${schritte}</ol>`}
+      ${knoepfe ? `<div class="crm-knoepfe">${knoepfe}</div>` : ''}
+      <div class="crm-akq-grund" hidden><label>Grund (freiwillig)<input type="text" id="akq-grund" maxlength="160" autocomplete="off" placeholder="z. B. fester Lieferant, zu klein, kein Bedarf"></label><button type="button" class="btn primary" data-akq-kein-ok>Ablegen</button></div>
+      ${a.stand === 'offen' && darf ? '<p class="crm-klein">„Ins CRM übernehmen“ macht aus dem Kontakt einen Interessenten unter „Kunden“ – Notizen, Ansprechpartner und Interessen bleiben.</p>' : ''}${vorher}
+    </section>`;
+  }
+  /* Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner) */
+  function sicher(kn, frage) { if (kn.dataset.sicher) return true; kn.dataset.sicher = '1'; kn.textContent = frage; return false; }
+  async function standSetzen(key, stand, grund = '') {
+    const r = await C.api('crm_akquise_stand', { id: key, stand, grund });
+    if (r.status !== 200) { C.toast(C.fehlerText(r, 'Speichern fehlgeschlagen'), true); return; }
+    if (stand === 'pool') {
+      A.keys = A.keys.filter((x) => x !== key); A.d.pool++; C.vergessen(key);
+      $('#dlg-kunde').close();   // zeichnet die Liste neu
+      C.toast('Zurück im Pool.');
+      return;
+    }
+    C.ersetze(r.data.kontakt);
+    C.toast(stand === 'kein' ? 'Als „kein Interesse“ abgelegt.' : 'Wieder aufgenommen.');
+    C.oeffne(key);
+  }
+  async function uebernehmen(key) {
+    const k = C.kunde(key), meiner = !!k && mein(k);
+    const r = await C.api('crm_akquise_uebernehmen', { id: key });
+    if (r.status !== 200) { C.toast(C.fehlerText(r, 'Übernehmen fehlgeschlagen'), true); return; }
+    A.keys = A.keys.filter((x) => x !== key);
+    if (meiner) A.d.uebernommen.meine++;
+    if ('alle' in A.d.uebernommen) A.d.uebernommen.alle++;
+    C.ersetze(r.data.kunde);   // jetzt Interessent: steht in der Kundenliste
+    C.daten().kunden.sort((x, y) => x.firma.localeCompare(y.firma, 'de'));
+    C.toast('Ins CRM übernommen – steht jetzt als Interessent unter „Kunden“.');
+    C.oeffne(key);
+  }
+
+  /* ---------- Fenster „Aus dem Pool ziehen“ ---------- */
+  function poolMeldung(t) { const m = $('#akq-pool-meldung'); m.textContent = t; m.className = 'crm-meldung' + (t ? ' fehler' : ''); }
+  function poolKnopf() {
+    const n = P.wahl.size, kn = $('#akq-pool-ziehen');
+    kn.disabled = !n; kn.textContent = n ? `${n} ${n === 1 ? 'Kontakt' : 'Kontakte'} ziehen` : 'Ziehen';
+  }
+  function poolOeffnen() {
+    Object.assign(P, { q: '', bereich: '', plz: '', quelle: '', tel: false, d: null }); P.wahl.clear();
+    $('#akq-pool-q').value = ''; $('#akq-pool-plz').value = ''; $('#akq-pool-tel').checked = false;
+    $('#akq-pool-liste').innerHTML = '<p class="crm-leer">Wird geladen …</p>';
+    poolMeldung(''); poolKnopf();
+    $('#dlg-akq-pool').showModal();
+    $('#akq-pool-q').focus();
+    poolSuchen();
+  }
+  async function poolSuchen() {
+    const nr = ++P.nr;
+    const r = await C.api('crm_akquise_pool', { q: P.q, bereich: P.bereich, plz: P.plz, quelle: P.quelle, tel: P.tel });
+    if (nr !== P.nr) return;   // eine neuere Suche läuft schon
+    if (r.status !== 200) { $('#akq-pool-liste').innerHTML = `<p class="crm-leer">${esc(C.fehlerText(r, 'Die Suche ist fehlgeschlagen'))}</p>`; return; }
+    P.d = r.data; A.d.pool = r.data.pool;
+    poolZeichnen();
+  }
+  function poolZeichnen() {
+    const d = P.d, b = C.darf();
+    $('#akq-pool-sub').textContent = d.pool ? `${zahlDe(d.pool)} mögliche Kunden, noch niemandem zugeordnet.` : 'Der Pool ist leer.';
+    const summe = Object.values(d.bereiche).reduce((x, y) => x + y, 0);
+    $('#akq-pool-bereiche').innerHTML = `<button type="button" data-akq-pb="" aria-pressed="${!P.bereich}">Alle <b>${zahlDe(summe)}</b></button>`
+      + C.daten().segmente.filter((s) => d.bereiche[s] || s === P.bereich).map((s) => `<button type="button" data-akq-pb="${esc(s)}" aria-pressed="${P.bereich === s}">${esc(s)} <b>${zahlDe(d.bereiche[s] || 0)}</b></button>`).join('');
+    $('#akq-pool-quelle').innerHTML = '<option value="">Alle Listen</option>' + Object.entries(d.quellen).map(([n, z]) => `<option value="${esc(n)}"${n === P.quelle ? ' selected' : ''}>${esc(n)} (${zahlDe(z)})</option>`).join('');
+    $('#akq-pool-treffer').textContent = `${zahlDe(d.treffer)} Treffer${d.treffer > d.zeilen.length ? ` · die ersten ${d.zeilen.length}` : ''}`;
+    $('#akq-pool-liste').innerHTML = d.zeilen.map((z) => {
+      const vorher = z.vorher ? `War schon in der Akquise: ${z.vorher.was} (${C.de(z.vorher.am)})` : z.quelle;
+      return `<div class="crm-akq-pz">${b ? `<input type="checkbox" id="pz-${esc(z.id)}" data-akq-wahl="${esc(z.id)}"${P.wahl.has(z.id) ? ' checked' : ''}>` : ''}
+        <label for="pz-${esc(z.id)}"><b>${esc(z.firma)}</b><small>${esc([[z.plz, z.ort].filter(Boolean).join(' '), z.bereich !== 'Nicht zugeordnet' ? z.bereich : '', z.telefon].filter(Boolean).join(' · ') || 'ohne Anschrift')}</small></label>
+        <span class="neben${z.vorher ? ' vorher' : ''}">${esc(vorher)}</span>
+        ${b ? `<button type="button" class="btn" data-akq-zieh="${esc(z.id)}" aria-label="${esc(z.firma)} ziehen">Ziehen</button>` : ''}</div>`;
+    }).join('') || `<p class="crm-leer">${d.pool ? 'Kein Kontakt im Pool passt zu Suche und Auswahl.' : 'Im Pool ist noch kein Kontakt – eine Liste importieren oder Kontakte von Hand anlegen.'}</p>`;
+    if (b) $('#akq-pool-liste').insertAdjacentHTML('beforeend', '<p class="crm-klein crm-akq-nicht-dabei">Nicht dabei? <button type="button" class="crm-link" data-akq-neu>Neu anlegen</button></p>');
+  }
+  async function ziehen(ids, oeffnen) {
+    poolMeldung('');
+    const r = await C.api('crm_akquise_ziehen', { ids });
+    if (r.status !== 200) { poolMeldung(C.fehlerText(r, 'Ziehen fehlgeschlagen')); return; }
+    const neu = r.data.kontakte;
+    for (const k of neu) { aufnehmen(k); P.wahl.delete(k.key); }
+    A.d.pool = Math.max(0, A.d.pool - neu.length);
+    if (r.data.vergeben.length) {   // inzwischen von jemand anderem gezogen: Fenster bleibt offen, Liste neu
+      for (const id of ids) P.wahl.delete(id);
+      poolMeldung(`Inzwischen von jemand anderem gezogen: ${r.data.vergeben.join(', ')}.`);
+      poolKnopf(); poolSuchen(); neuZeichnen();
+      return;
+    }
+    $('#dlg-akq-pool').close();
+    A.ansicht = 'meine';
+    neuZeichnen();
+    C.toast(neu.length === 1 ? 'Kontakt gezogen.' : `${neu.length} Kontakte gezogen.`);
+    if (oeffnen && neu[0]) C.oeffne(neu[0].key);
+  }
+
+  /* ---------- Fenster „Neuer Kontakt“ / „Firmendaten bearbeiten“ ---------- */
+  function kontaktDialog(k = null) {
+    const d = $('#dlg-akq-kontakt');
+    d.dataset.id = k ? k.key : '';
+    $('#akq-kontakt-titel').textContent = k ? 'Firmendaten bearbeiten' : 'Neuer Kontakt';
+    for (const f of FELDER) $('#aq-' + f).value = k ? k[f] : '';
+    $('#aq-bereich').innerHTML = C.opts(C.daten().segmente, k ? k.akquise.bereich : 'Nicht zugeordnet', null);
+    $('#aq-pool-zeile').hidden = !!k; $('#aq-pool').checked = false;
+    $('#akq-meldung').textContent = ''; $('#akq-meldung').className = 'crm-meldung';
+    if ($('#dlg-akq-pool').open) $('#dlg-akq-pool').close();
+    d.showModal();
+    $('#aq-firma').focus();
+  }
+  async function kontaktSpeichern() {
+    const d = $('#dlg-akq-kontakt'), id = d.dataset.id || '';
+    const b = { id, bereich: $('#aq-bereich').value, pool: !id && $('#aq-pool').checked };
+    for (const f of FELDER) b[f] = $('#aq-' + f).value;
+    $('#aq-speichern').disabled = true;
+    const r = await C.api('crm_akquise_save', b);
+    $('#aq-speichern').disabled = false;
+    if (r.status !== 200) { const m = $('#akq-meldung'); m.className = 'crm-meldung fehler'; m.textContent = C.fehlerText(r, 'Speichern fehlgeschlagen'); return; }
+    d.close();
+    if (r.data.pool) { A.d.pool++; C.toast('Kontakt in den Pool gelegt.'); neuZeichnen(); return; }
+    aufnehmen(r.data.kontakt);
+    C.toast(id ? 'Firmendaten gespeichert.' : 'Kontakt angelegt.');
+    if (!id) A.ansicht = 'meine';
+    neuZeichnen();
+    C.oeffne(r.data.kontakt.key, id ? 'kundenblatt' : undefined);
+  }
+
+  /* ---------- Fenster „Liste in den Pool importieren“ ---------- */
+  function impMeldung(t, art = 'fehler') { const m = $('#akq-import-meldung'); m.textContent = t; m.className = 'crm-meldung' + (t ? ' ' + art : ''); }
+  function impZurueck() {   // Datei, Name oder Bereich geändert: die Vorschau gilt nicht mehr
+    if (imp) imp.vorschau = null;
+    $('#aq-vorschau').innerHTML = ''; impMeldung('');
+    const kn = $('#aq-import-knopf'); kn.textContent = 'Prüfen'; kn.disabled = false;
+  }
+  function importDialog() {
+    imp = { grid: null, vorschau: null };
+    $('#aq-datei').value = ''; $('#aq-quelle').value = '';
+    $('#aq-imp-bereich').innerHTML = C.opts(C.daten().segmente, 'Nicht zugeordnet', null);
+    impZurueck();
+    $('#dlg-akq-import').showModal();
+  }
+  async function dateiLesen(f) {
+    imp.grid = null; impZurueck();
+    if (!f) return;
+    try {
+      const blatt = (await window.OfferCore.xlsxReadWorkbook(await f.arrayBuffer()))[0];
+      if (blatt.grid.length > IMPORT_ZEILEN + 1) throw new Error(`Die Datei hat mehr als ${zahlDe(IMPORT_ZEILEN)} Zeilen – bitte die Liste teilen.`);
+      imp.grid = blatt.grid.map((z) => Array.from({ length: Math.min(z.length, IMPORT_SPALTEN) }, (_, i) => z[i] ?? null));
+      if (!$('#aq-quelle').value.trim()) $('#aq-quelle').value = f.name.replace(/\.xlsx$/i, '').slice(0, 80);
+    } catch (err) { impMeldung(err.message || 'Die Datei ließ sich nicht lesen – bitte eine Excel-Datei (.xlsx) wählen.'); }
+  }
+  async function importieren() {
+    if (!imp.grid) { impMeldung('Bitte zuerst eine Excel-Datei (.xlsx) wählen.'); return; }
+    const uebernehmen = !!imp.vorschau, kn = $('#aq-import-knopf');
+    kn.disabled = true;
+    const r = await C.api('crm_akquise_import', { grid: imp.grid, quelle: $('#aq-quelle').value, bereich: $('#aq-imp-bereich').value, uebernehmen });
+    kn.disabled = false;
+    if (r.status !== 200) { impMeldung(C.fehlerText(r, 'Der Import ist fehlgeschlagen')); return; }
+    const z = r.data.zahlen;
+    if (uebernehmen) {
+      $('#dlg-akq-import').close();
+      A.d.pool += z.neu;
+      C.toast(`${zahlDe(z.neu)} ${z.neu === 1 ? 'Kontakt' : 'Kontakte'} in den Pool importiert.`);
+      neuZeichnen();
+      return;
+    }
+    imp.vorschau = r.data;
+    const teile = [['vorhanden', 'schon in der Akquise'], ['kunde', 'schon Kunde oder Interessent'], ['doppelt', 'doppelt in der Datei'], ['fehler', 'ohne Firma']].filter(([f]) => z[f]).map(([f, t]) => `${zahlDe(z[f])} ${t}`);
+    $('#aq-vorschau').innerHTML = `<p class="crm-akq-zahlen"><b>${zahlDe(z.neu)} neu</b>${teile.length ? ' · übersprungen: ' + esc(teile.join(', ')) : ''}</p>
+      <p class="crm-klein">Erkannte Spalten: ${esc(r.data.spalten.join(', '))}</p>
+      <ul class="crm-akq-vorschau">${r.data.zeilen.map((x) => { const [t, cls] = IMPORT_ART[x.art]; return `<li><span class="crm-gedaempft">Zeile ${x.zeile}</span><b>${esc(x.firma || '—')}</b><span>${esc(x.ort)}</span><span class="crm-pille ${cls}">${t}</span></li>`; }).join('')}</ul>
+      ${r.data.zeilen.length >= 30 ? '<p class="crm-klein">Gezeigt werden die ersten 30 Zeilen.</p>' : ''}`;
+    kn.textContent = z.neu ? `${zahlDe(z.neu)} ${z.neu === 1 ? 'Kontakt' : 'Kontakte'} übernehmen` : 'Nichts zu übernehmen';
+    kn.disabled = !z.neu;
+  }
+
+  /* ---------- Klicks und Eingaben ---------- */
+  document.addEventListener('click', (e) => {
+    if (!C) return;
+    const t = e.target, hat = (s) => t.closest(s);
+    const an = hat('[data-akq-ansicht]');
+    if (an) { A.ansicht = an.dataset.akqAnsicht; C.neuZeichnen(); return; }
+    if (hat('[data-akq-neu-laden]')) { A.fehler = ''; C.neuZeichnen(); return; }
+    if (hat('[data-akq-spaeter]')) { A.spaeter = true; C.neuZeichnen(); return; }
+    if (hat('[data-akq-pool-oeffnen]')) { poolOeffnen(); return; }
+    if (hat('[data-akq-neu]')) { kontaktDialog(); return; }
+    if (hat('[data-akq-import]')) { importDialog(); return; }
+    if (hat('[data-akq-bearbeiten]')) { const k = C.kunde(C.offen()); if (k && k.art === 'akquise') kontaktDialog(k); return; }
+    const pb = hat('[data-akq-pb]');
+    if (pb) { P.bereich = pb.dataset.akqPb; poolSuchen(); return; }
+    const zieh = hat('[data-akq-zieh]');
+    if (zieh) { ziehen([zieh.dataset.akqZieh], true); return; }
+    if (hat('#akq-pool-ziehen')) { ziehen([...P.wahl], false); return; }
+    const key = C.offen();
+    if (!key || !hat('#akq-leiste')) return;
+    if (hat('[data-akq-kein]')) { const g = $('.crm-akq-grund'); g.hidden = !g.hidden; if (!g.hidden) $('#akq-grund').focus(); return; }
+    if (hat('[data-akq-kein-ok]')) { standSetzen(key, 'kein', $('#akq-grund').value); return; }
+    if (hat('[data-akq-offen]')) { standSetzen(key, 'offen'); return; }
+    const zur = hat('[data-akq-zurueck]');
+    if (zur) { if (sicher(zur, 'Wirklich zurück in den Pool?')) standSetzen(key, 'pool'); return; }
+    const ueb = hat('[data-akq-uebernehmen]');
+    if (ueb && sicher(ueb, 'Jetzt ins CRM übernehmen?')) uebernehmen(key);
+  });
+  let zeit = 0;
+  document.addEventListener('input', (e) => {
+    if (!C) return;
+    const el = e.target;
+    if (el.id === 'akq-suche') { A.q = el.value; clearTimeout(zeit); zeit = setTimeout(() => C.neuZeichnen(), 150); }
+    if (el.id === 'akq-pool-q' || el.id === 'akq-pool-plz') { P.q = $('#akq-pool-q').value; P.plz = $('#akq-pool-plz').value.trim(); clearTimeout(zeit); zeit = setTimeout(poolSuchen, 200); }
+    if (el.id === 'aq-quelle' && imp && imp.vorschau) impZurueck();
+  });
+  document.addEventListener('change', (e) => {
+    if (!C) return;
+    const el = e.target;
+    if (el.id === 'akq-bereich') { A.bereich = el.value; C.neuZeichnen(); }
+    if (el.id === 'akq-stufe') { A.stufe = el.value; C.neuZeichnen(); }
+    if (el.id === 'akq-pool-quelle') { P.quelle = el.value; poolSuchen(); }
+    if (el.id === 'akq-pool-tel') { P.tel = el.checked; poolSuchen(); }
+    if (el.matches('[data-akq-wahl]')) {
+      const id = el.dataset.akqWahl;
+      if (el.checked && P.wahl.size >= ZIEHEN_MAX) { el.checked = false; poolMeldung(`Höchstens ${ZIEHEN_MAX} Kontakte auf einmal.`); return; }
+      if (el.checked) P.wahl.add(id); else P.wahl.delete(id);
+      poolMeldung(''); poolKnopf();
+    }
+    if (el.id === 'aq-datei') dateiLesen(el.files[0]);
+    if (el.id === 'aq-imp-bereich' && imp && imp.vorschau) impZurueck();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'akq-grund') { e.preventDefault(); standSetzen(C.offen(), 'kein', e.target.value); } });
+  document.addEventListener('submit', (e) => {
+    if (e.target.id === 'akq-form') { e.preventDefault(); kontaktSpeichern(); }
+    if (e.target.id === 'akq-import-form') { e.preventDefault(); importieren(); }
+  });
+
+  window.STAFL_CRM_AKQUISE = { start: (CK) => { mit(CK); return laden(); }, zeichne, leiste };
+})();

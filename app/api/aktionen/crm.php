@@ -10,6 +10,8 @@ declare(strict_types=1);
                     crm.master – Master-Cockpit und Ansicht anderer Vertreter; crm.umsatz_euro / crm.umsatz_kg – Umsätze in € bzw.
                     Mengen in kg im Cockpit und im Kunden-Pop-up (module/crm/cockpit.php);
                     einzelangebote.sehen / .bearbeiten (wie im Eingabebereich) – Einzelangebote beim Kunden (module/crm/einzelangebot.php).
+                    Akquise (crm_akquise*, module/crm/akquise.php): ansehen crm.sehen (eigene Kontakte, mit crm.master alle),
+                    ziehen und bearbeiten crm.bearbeiten, Import einer Liste crm.bearbeiten und crm.master.
    Kundenstammdaten liest das CRM nur (Eigentümer Verwaltung, E-1); geändert werden sie in der Verwaltung – einzige Ausnahme
    Vertreter 2 über die Schnittstelle der Verwaltung (Inhaber 01.12.2026).
    Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). */
@@ -22,11 +24,11 @@ function crm_key_param($v): string
     if (!preg_match('/^[A-Za-z0-9_-]{1,40}$/', $k) || !crm_schluessel_gueltig($k)) fail('Kunde nicht gefunden.', 404);
     return $k;
 }
-/* Ein Eintrag der Liste (nach dem Speichern an die Oberfläche zurück) */
+/* Ein Eintrag der Liste (nach dem Speichern an die Oberfläche zurück) – oder ein gezogener Kontakt der Akquise */
 function crm_eintrag(string $key): ?array
 {
     foreach (crm_liste() as $e) if ($e['key'] === $key) return $e;
-    return null;
+    return akq_eintrag_von($key);
 }
 /* „Angebot senden“: den Versand als E-Mail-Aktivität im Verlauf vermerken – nur auf Wunsch ($verlauf) und mit „CRM bearbeiten“;
    genannt werden die zugestellten Adressen, nicht zugestellte gesondert, dazu die persönliche Nachricht */
@@ -58,7 +60,7 @@ switch ($action) {
                                  + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten'),
                                     'angebotSenden' => may($me, 'wochenangebot.senden') && modul_zugang_frei($me, 'versand')],   // Angebotslink wie im Versand
                      'kunden' => $kunden, 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
-                     'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
+                     'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'bausteine' => crm_bausteine(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
                      'statistik' => ['gesamt' => count($akt), 'jeArt' => $jeArt, 'tage30' => $tage30]]);
         }
 
@@ -242,8 +244,9 @@ switch ($action) {
                 if ($idx === null && count($doc['liste']) >= CRM_MAX_INTERESSENTEN) fail('Zu viele Interessenten (höchstens ' . CRM_MAX_INTERESSENTEN . ').', 422);
                 $alt = $idx !== null ? $doc['liste'][$idx] : null;
                 $row = crm_interessent_pruefen($b, $alt);
-                $row = ['id' => $alt['id'] ?? crm_id('i')] + $row + ['erstellt' => $alt['erstellt'] ?? now(), 'erstelltVon' => $alt['erstelltVon'] ?? $me['name'],
-                        'geaendert' => now(), 'geaendertVon' => $me['name']];
+                // weitere Angaben am Interessenten bleiben (aus der Akquise: Website, Hinweis, Herkunft)
+                $row = array_merge($alt ?? [], ['id' => $alt['id'] ?? crm_id('i')], $row, ['erstellt' => $alt['erstellt'] ?? now(), 'erstelltVon' => $alt['erstelltVon'] ?? $me['name'],
+                        'geaendert' => now(), 'geaendertVon' => $me['name']]);
                 if ($idx === null) $doc['liste'][] = $row; else $doc['liste'][$idx] = $row;
                 crm_schreiben('crm-interessenten', $doc);
                 return ['id' => $row['id'], 'neu' => $idx === null];
@@ -334,6 +337,43 @@ switch ($action) {
             audit('crm', 'CRM: Wiedervorlage für MHD-Ware (' . $n . ($n === 1 ? ' Kunde)' : ' Kunden)'), $d);   // eigener Eintrag mit den Änderungen (Wiedervorlage mit altem Wert)
             $set = array_flip($keys);
             respond(['ok' => true, 'anzahl' => $n, 'kunden' => array_values(array_filter(crm_liste(), function ($e) use ($set) { return isset($set[$e['key']]); }))]);
+        }
+
+        /* ---------- Akquise (module/crm/akquise.php): Pool möglicher Kunden bis zur Übernahme ins CRM ---------- */
+        case 'crm_akquise': {
+            $me = require_perm('crm.sehen');
+            header('Cache-Control: no-store');
+            respond(akq_start($me));
+        }
+        /* Poolsuche – lesend, aber per POST: die Suchwörter (Firmen, Namen) stehen so nicht in der Adresse */
+        case 'crm_akquise_pool': {
+            require_perm('crm.sehen', true);
+            header('Cache-Control: no-store');
+            respond(akq_pool(body()));
+        }
+        case 'crm_akquise_ziehen': {
+            $me = require_perm('crm.bearbeiten', true);
+            respond(akq_ziehen(body()['ids'] ?? null, $me));
+        }
+        case 'crm_akquise_save': {
+            $me = require_perm('crm.bearbeiten', true);
+            respond(akq_speichern(body(), $me));
+        }
+        case 'crm_akquise_stand': {
+            $me = require_perm('crm.bearbeiten', true);
+            respond(akq_stand_setzen(body(), $me));
+        }
+        /* Ins CRM übernehmen: der Kontakt wird Interessent – die Antwort ist sein Eintrag der Kundenliste */
+        case 'crm_akquise_uebernehmen': {
+            $me = require_perm('crm.bearbeiten', true);
+            respond(['ok' => true, 'kunde' => crm_eintrag(akq_uebernehmen(body()['id'] ?? '', $me))]);
+        }
+        /* Liste importieren (Vorschau ohne „uebernehmen“): nur mit crm.master */
+        case 'crm_akquise_import': {
+            $me = require_perm('crm.bearbeiten', true);
+            if (!may($me, 'crm.master')) fail('Listen importieren darf nur, wer das Recht „CRM: Master-Cockpit“ hat.', 403);
+            $b = body();
+            respond(akq_import($b, $me, ($b['uebernehmen'] ?? false) === true));
         }
 
         /* Liste als CSV (Excel) – nur mit eigenem Recht, im Protokoll vermerkt */
