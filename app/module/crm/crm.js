@@ -838,7 +838,8 @@
     // aus der Akquise übernommener Interessent: Website, Hinweis und Herkunft stehen weiter dabei
     const herkunft = k.herkunft ? `${k.website ? dd('Website', netz, true) : ''}${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}
       ${dd('Herkunft', esc(['Akquise', k.herkunft.quelle, k.herkunft.uebernommen ? 'übernommen ' + de(k.herkunft.uebernommen) : ''].filter(Boolean).join(' · ')), true)}
-      ${k.herkunft.hist.length && window.STAFL_CRM_AKQUISE ? dd('Vorher in der Akquise', window.STAFL_CRM_AKQUISE.vorgeschichte(k.herkunft.hist, CK), true) : ''}` : '';
+      ${k.herkunft.hist.length && window.STAFL_CRM_AKQUISE ? dd('Vorher in der Akquise', window.STAFL_CRM_AKQUISE.vorgeschichte(k.herkunft.hist, CK), true) : ''}
+      ${k.herkunft.standorte.length && window.STAFL_CRM_AKQUISE ? dd('Standorte', window.STAFL_CRM_AKQUISE.standorte(k.herkunft.standorte, CK), true) : ''}` : '';
     // Ansprechpartner der Stammdaten stehen als Karte unter „Ansprechpartner“
     return `<dl class="crm-stamm">
       ${dd('Kundennummer', esc(k.nr))}${dd('Kundengruppe', esc(k.gruppe))}${dd('Vertreter', esc(vName(k.vertreter)))}${dd('Vertreter 2', esc(vName(k.vertreter2)))}

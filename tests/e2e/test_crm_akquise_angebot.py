@@ -267,6 +267,8 @@ with sync_playwright() as p:
 
     def text(pg, sel):
         return ' '.join(pg.locator(sel).first.inner_text().split())
+    def inhalt(pg, sel):   # Text auch, wenn er gerade nicht zu sehen ist (Kennzahlen der Akquise: beim Öffnen zugeklappt)
+        return ' '.join(pg.locator(sel).first.text_content().split())
 
     def breit(pg, sel):
         return pg.evaluate(f"(() => {{ const e = document.querySelector('{sel}'); return e.scrollWidth <= e.clientWidth + 1; }})()")
@@ -318,7 +320,7 @@ with sync_playwright() as p:
     pg.wait_for_function("(k) => document.querySelector(`#akq-tabelle tr:has([data-oeffnen=\"${k}\"])`).textContent.includes('Angebot gesendet')", arg=WEIN)
     gesendet_n = sum(1 for x in V.call('crm_akquise')[1]['kontakte'] if x['akquise']['stand'] == 'offen' and x['akquise']['stufe'] == 'angebot')
     check('Liste der Akquise: Stand „Angebot gesendet“, die Kennzahl „Angebot gesendet“ zählt den Kontakt mit', gesendet_n >= 1
-          and text(pg, '.crm-akq-kpis .crm-wert:has-text("Angebot gesendet") b') == str(gesendet_n), text(pg, '.crm-akq-kpis'))
+          and inhalt(pg, '.crm-akq-kpis .crm-wert:has-text("Angebot gesendet") b') == str(gesendet_n), inhalt(pg, '.crm-akq-kpis'))
     # Kein Interesse heißt kein Angebot: abgelegter Kontakt ohne „Senden“, sein Einzelangebot nur zum Ansehen
     pg.click('[data-akq-ansicht="kein"]'); pg.click(f'#akq-tabelle [data-oeffnen="{ABG}"]'); pg.wait_for_selector('#ku-angebote:has-text("Einzelangebot")')
     check('Abgelegter Kontakt: kein „Angebot senden“ in der Leiste, Karte „Angebote“ ohne „Senden“', pg.locator('#dlg-kunde [data-senden]').count() == 0

@@ -113,3 +113,11 @@ schreibend = true
 [aktion.crm_akquise_import]
 oberflaeche = "crm.intern"
 schreibend = true
+
+[aktion.crm_akquise_zusammenfassen]
+oberflaeche = "crm.intern"
+schreibend = true
+
+[aktion.crm_akquise_loeschen]
+oberflaeche = "crm.intern"
+schreibend = true

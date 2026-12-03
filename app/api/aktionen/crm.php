@@ -11,7 +11,8 @@ declare(strict_types=1);
                     Mengen in kg im Cockpit und im Kunden-Pop-up (module/crm/cockpit.php);
                     einzelangebote.sehen / .bearbeiten (wie im Eingabebereich) – Einzelangebote beim Kunden (module/crm/einzelangebot.php).
                     Akquise (crm_akquise*, module/crm/akquise.php): ansehen crm.sehen (eigene Kontakte, mit crm.master alle),
-                    ziehen und bearbeiten crm.bearbeiten, Import einer Liste crm.bearbeiten und crm.master.
+                    ziehen und bearbeiten crm.bearbeiten; Import einer Liste, Zusammenfassen und Löschen im Pool crm.bearbeiten
+                    und crm.master.
    Kundenstammdaten liest das CRM nur (Eigentümer Verwaltung, E-1); geändert werden sie in der Verwaltung – einzige Ausnahme
    Vertreter 2 über die Schnittstelle der Verwaltung (Inhaber 01.12.2026).
    Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). */
@@ -352,9 +353,9 @@ switch ($action) {
         }
         /* Poolsuche – lesend, aber per POST: die Suchwörter (Firmen, Namen) stehen so nicht in der Adresse */
         case 'crm_akquise_pool': {
-            require_perm('crm.sehen', true);
+            $me = require_perm('crm.sehen', true);
             header('Cache-Control: no-store');
-            respond(akq_pool(body()));
+            respond(akq_pool(body(), $me));
         }
         case 'crm_akquise_ziehen': {
             $me = require_perm('crm.bearbeiten', true);
@@ -372,6 +373,14 @@ switch ($action) {
         case 'crm_akquise_uebernehmen': {
             $me = require_perm('crm.bearbeiten', true);
             respond(['ok' => true, 'kunde' => crm_eintrag(akq_uebernehmen(body()['id'] ?? '', $me))]);
+        }
+        /* Pool pflegen (Inhaber 03.12.2026): gewählte Kontakte zu einem zusammenfassen bzw. löschen – nur mit crm.master */
+        case 'crm_akquise_zusammenfassen':
+        case 'crm_akquise_loeschen': {
+            $me = require_perm('crm.bearbeiten', true);
+            if (!may($me, 'crm.master')) fail('Den Pool pflegen darf nur, wer das Recht „CRM: Master-Cockpit“ hat.', 403);
+            $b = body();
+            respond($action === 'crm_akquise_loeschen' ? akq_loeschen($b['ids'] ?? null) : akq_zusammenfassen($b['ids'] ?? null, $b['haupt'] ?? null, $me));
         }
         /* Liste importieren (Vorschau ohne „uebernehmen“): nur mit crm.master */
         case 'crm_akquise_import': {

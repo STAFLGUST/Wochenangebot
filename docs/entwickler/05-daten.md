@@ -644,7 +644,12 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   mitgeschickter Kunde zählt nicht): ein Angebot wechselt das Dokument nie – sonst gingen die Versandadressen in `gesendet`
   mit ins veröffentlichte Dokument. Rückfall auf die Vorversion: sie sieht diese
   Einzelangebote nicht (das Dokument bleibt unberührt liegen) und ändert nichts daran.
-- **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…", "angebot": "…"}]}`.
+- **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…", "angebot": "…",
+  "standorte": [{"firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "hinweis": "…"}]}]}`.
+  `standorte` (optional, seit 03.12.2026): Kontakte des Pools, die `akq_zusammenfassen` in diesem Kontakt zusammengefasst hat
+  (höchstens 200) – ihre eigenen Zeilen gibt es nicht mehr; für Suche und Doppelten-Erkennung zählen sie weiter. Bei der
+  Übernahme ins CRM gehen sie in `crm-kunden[id].akquise.standorte`. Die Vorversion ignoriert das Feld und behält es beim
+  Ändern einer Zeile (`array_merge`) – ihre Übernahme ins CRM nimmt es aber nicht mit, und ihr Import kennt die Standorte nicht.
   `angebot` (optional): Zeitpunkt des ersten Angebots per E-Mail aus „Angebot senden“ (`akq_angebot_vermerken`) – der Kontakt
   steht dann in der Stufe „Angebot gesendet“, auch ohne Notiz im Verlauf.
   Mögliche Kunden vor dem CRM. `stand`: `pool` (niemandem zugeordnet), `offen` (von einem Mitarbeiter gezogen), `kein` (kein
@@ -658,7 +663,9 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   `crm-akquise`. Kundenblatt und Verlauf gehen über den gleichen Schlüssel mit, nichts wird kopiert. Jeder der drei
   Schreibvorgänge ist für sich wiederholbar (in SQLite ohnehin eine Transaktion): nach einem Abbruch holt der zweite Versuch
   nach, was fehlt; bis dahin lehnt `crm_akquise_stand` den Kontakt mit 409 ab. Beim Anlegen von Hand antwortet der Server
-  409 `doppelt`, wenn es die Firma schon gibt (`akq_bekannt`: Akquise, Kunden, Interessenten – Firma ohne Rechtsform + PLZ);
+  409 `doppelt`, wenn es die Firma schon gibt (`akq_treffer`: Kunde oder Interessent bzw. Kontakt der Akquise – gleicher Name + PLZ, gleiche E-Mail,
+  gleiches Telefon, ähnlicher Name bei gleicher PLZ, gleiche Anschrift; nichts davon wird gespeichert, verglichen wird bei jeder Anfrage. Der Import
+  prüft genauso, dazu gegen frühere Zeilen der Datei; gemessen mit 10 000 Kontakten und 5000 Zeilen: Index 17 MB, unter einer halben Sekunde);
   `trotzdem: true` legt sie dennoch an. Solange ein Kontakt in der Akquise ist, steht er in keiner Liste des CRM (`crm_liste`: Kunden, Wiedervorlagen,
   Karte, Cockpit, Auswertung, CSV, Startseite) und seine Notizen zählen dort nicht mit. Höchstens 10 000 Kontakte (`AKQ_MAX`,
   gemessen: 5,6 MB, einmal lesen 50 ms und 34 MB Speicher; die gezogenen Kontakte merkt sich `akq_gezogen` je Anfrage). Geht ein Kontakt zurück in den Pool oder auf „kein Interesse“, leert der Server

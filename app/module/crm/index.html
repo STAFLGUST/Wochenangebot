@@ -160,11 +160,18 @@
       <input type="text" id="akq-pool-plz" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="PLZ beginnt mit …" aria-label="Postleitzahl beginnt mit">
       <select id="akq-pool-quelle" aria-label="Liste"></select>
       <label class="crm-check"><input type="checkbox" id="akq-pool-tel"><span>nur mit Telefonnummer</span></label>
+      <!-- Pool pflegen (nur mit „CRM: Master-Cockpit“): Kontakte finden, die schon Kunde oder Interessent sind -->
+      <label class="crm-check" id="akq-pool-kunde-zeile" hidden><input type="checkbox" id="akq-pool-kunde"><span>schon Kunde</span></label>
+      <button type="button" class="crm-link" id="akq-pool-alle" hidden>Alle auswählen</button>
       <span class="crm-platz"></span><b id="akq-pool-treffer" role="status"></b>
     </div>
     <div class="crm-akq-treffer" id="akq-pool-liste"></div>
   </div>
-  <div class="crm-akq-fuss"><p class="crm-meldung" id="akq-pool-meldung" role="status"></p><p class="crm-klein">Gezogene Kontakte stehen unter „Meine Akquise“ und sind aus dem Pool heraus, bis Sie sie zurückgeben.</p>
+  <div class="crm-akq-fuss"><p class="crm-meldung" id="akq-pool-meldung" role="status"></p>
+    <!-- Pool pflegen (nur mit „CRM: Master-Cockpit“): gewählte Kontakte zu einem zusammenfassen oder löschen -->
+    <div class="crm-akq-pflege" id="akq-pool-pflege" hidden><label id="akq-pool-haupt-zeile">Zusammenfassen – als Kontakt bleibt <select id="akq-pool-haupt"></select></label>
+      <button type="button" class="btn" id="akq-pool-zusammen" data-akq-pflege="zusammenfassen">Zusammenfassen</button><button type="button" class="btn gefahr" id="akq-pool-weg" data-akq-pflege="loeschen">Löschen</button></div>
+    <p class="crm-klein">Gezogene Kontakte stehen unter „Meine Akquise“ und sind aus dem Pool heraus, bis Sie sie zurückgeben.</p>
     <button type="button" class="btn" data-schliessen>Abbrechen</button><button type="button" class="btn primary" id="akq-pool-ziehen" disabled>Ziehen</button></div>
 </dialog>
 
@@ -199,7 +206,7 @@
 <dialog class="crm-dialog" id="dlg-akq-import" aria-labelledby="akq-import-titel">
   <form method="dialog" id="akq-import-form" novalidate>
     <div class="crm-fkopf"><h2 id="akq-import-titel">Liste in den Pool importieren</h2><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-    <p class="crm-klein">Excel-Datei (.xlsx), erstes Tabellenblatt, erste Zeile mit Überschriften. Erkannt werden die Spalten <b>Firma</b> (Pflicht), Straße, PLZ, Ort, Land, Telefon, E-Mail, Ansprechpartner, Bereich, Website und Hinweis. Was schon Kunde, Interessent oder in der Akquise ist, wird übersprungen.</p>
+    <p class="crm-klein">Excel-Datei (.xlsx), erstes Tabellenblatt, erste Zeile mit Überschriften. Erkannt werden die Spalten <b>Firma</b> (Pflicht), Straße, PLZ, Ort, Land, Telefon, E-Mail, Ansprechpartner, Bereich, Website und Hinweis. <b>Dublettenprüfung:</b> Was schon Kunde, Interessent oder in der Akquise ist oder doppelt in der Datei steht, wird übersprungen – erkannt an Name, Telefon, E-Mail und Anschrift. Die Vorschau zeigt vor der Übernahme, wem jede übersprungene Zeile gleicht.</p>
     <label>Datei<input type="file" id="aq-datei" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
     <div class="crm-felder zwei">
       <label>Name der Liste<input type="text" id="aq-quelle" maxlength="80" autocomplete="off" placeholder="z. B. Gastro Nord 12/2026"></label>

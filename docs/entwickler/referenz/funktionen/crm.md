@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 303 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 322 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -24,17 +24,31 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 - `akq_in_arbeit(id)` – Gezogener Kontakt: für ihn gelten Kundenblatt und Verlauf des CRM – null für unbekannte Schlüssel und Kontakte im Pool
 - `akq_eigen(l, me)` – Wer darf Stand und Firmendaten eines gezogenen Kontakts ändern: wer ihn gezogen hat oder crm.master
 - `akq_gezogen_von(me)` – Angaben am Kontakt, sobald ihn jemand zieht oder für sich anlegt (vonVertreter: sein Vertreter für die Übernahme ins CRM)
-- `akq_norm(firma, plz)` – Vergleichsschlüssel gegen doppelte Einträge: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung, dazu die PLZ
-- `akq_bekannt(doc)` – Was es schon gibt (Vergleichsschlüssel → „vorhanden“ in der Akquise bzw. „kunde“ = Kunde der Verwaltung oder Interessent)
+- `akq_worte(firma)` – Wörter eines Firmennamens ohne Rechtsform und Satzzeichen, klein und ohne Umlaute wie die Adressen der Plattform (adressen_klein)
+- `akq_name(firma)` – Name zum Vergleichen: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung
+- `akq_plz(plz)` – PLZ zum Vergleichen: ohne Leerzeichen und führende Nullen (Excel liest „01067“ als 1067) – leer, wenn keine Ziffer darin steht („k.
+- `akq_merkworte(firma)` – Wörter eines Firmennamens, an denen sich ein ähnlicher Name erkennen lässt: ab 3 Zeichen („am“, „e“ zählen nicht), jedes einmal
+- `akq_tel(t)` – Telefonnummer zum Vergleichen: nur Ziffern, ohne +49/0049 und führende Nullen – leer unter 6 Ziffern.
+- `akq_strasse(s)` – Straße zum Vergleichen (adressen_norm_strasse: „Hauptstraße 5“ = „Hauptstr. 5“; „5-7“ bleibt von „57“ verschieden) – leer ohne Hausnummer: die Straße allein …
+- `akq_index(eng)` – Index zum Wiedererkennen einer Adresse (akq_treffer): E-Mail-Adressen und Telefonnummern → Firma, dazu je Name und je PLZ die Adressen.
+- `akq_schluessel(ix, wert, plz)` – Schlüssel einer E-Mail-Adresse oder Telefonnummer im Index: im engen Index mit der PLZ – ohne PLZ zählt sie dort nicht (sonst fielen alle Filialen einer …
+- `akq_index_rein(ix, c, wer, personen, nurName)` – Eine Adresse in den Index: $c mit Firma, Anschrift, Telefon, E-Mail; $personen = weitere Ansprechpartner (Kundenblatt); $wer nennt akq_treffer als Firma.
+- `akq_kunden_index()` – Kunden der Verwaltung, Interessenten des CRM (mit den Ansprechpartnern im Kundenblatt) und die Standorte übernommener Kontakte.
+- `akq_akquise_index(doc)` – Alle Kontakte der Akquise (Pool, gezogen, kein Interesse) samt ihren zusammengefassten Standorten
+- `akq_treffer(x, ix)` – Gibt es diese Adresse im Index schon (Inhaber 03.12.2026: Kunden gehören nicht in den Pool, Dubletten nicht in die Liste)?
 - `akq_pruefen(b, alt)` – Firmendaten prüfen wie die Adresse eines Interessenten (crm_interessent_pruefen, ohne Vertreter), dazu Website, Hinweis, Bereich
 - `akq_verlauf()` – Verlauf je Schlüssel für die Liste: Zahl der Aktivitäten und ob eine davon ein „Angebot“ war – daraus die Stufe (akq_eintrag)
+- `akq_standorte(liste)` – Standorte eines zusammengefassten Kontakts (akq_zusammenfassen) bzw. der Herkunft im Kundenblatt, beim Lesen und Schreiben: aus der gespeicherten Liste (oder …
 - `akq_angebot_vermerken(id)` – Ein Angebot ging per E-Mail an den Kontakt (Angebotslink oder Einzelangebot, „Angebot senden“): er steht ab jetzt in der Stufe „Angebot“ – auch ohne Vermerk …
 - `akq_hist(hist)` – Was vorher in der Akquise war (kein Interesse, zurück im Pool) für die Oberfläche – Tag in Ortszeit
 - `akq_eintrag(l, blaetter, verlauf)` – Ein Kontakt für die Oberfläche – die Zeile eines Interessenten (crm_zeile, art „akquise“), damit das Kunden-Pop-up ihn zeigt.
 - `akq_eintraege(zeilen, blaetter)` – Mehrere Kontakte für die Oberfläche – Kundenblätter und Verlauf dafür einmal gelesen
 - `akq_eintrag_von(id)` – Ein gezogener Kontakt als Eintrag (nach dem Speichern an die Oberfläche zurück) – null, wenn er nicht (mehr) in Arbeit ist
 - `akq_start(me)` – Reiter „Akquise“: die gezogenen Kontakte (eigene; mit crm.master alle), Größe des Pools und Übernahmen dieses Monats (die Herkunft steht im Kundenblatt des …
-- `akq_pool(q)` – Poolsuche nach der Suchregel der Plattform (such_passt) in Firma, Ort, PLZ, Ansprechpartner, Telefon, Hinweis; dazu Bereich, PLZ-Anfang, Liste und „nur mit …
+- `akq_pool(q, me)` – Poolsuche nach der Suchregel der Plattform (such_passt) in Firma, Ort, PLZ, Ansprechpartner, Telefon, Hinweis – bei einem zusammengefassten Kontakt auch in …
+- `akq_im_pool(doc, ids)` – Gewählte Kontakte des Pools für Zusammenfassen und Löschen als Menge ihrer Schlüssel – 409, wenn einer nicht (mehr) im Pool ist (dann ändert sich nichts)
+- `akq_zusammenfassen(ids, haupt, me)` – Kontakte des Pools zusammenfassen (crm.master, prüft die Aktion): $haupt bleibt als Kontakt, die übrigen aus $ids werden seine Standorte (mit ihren eigenen …
+- `akq_loeschen(ids)` – Kontakte aus dem Pool löschen (crm.master, prüft die Aktion) – mit Kundenblatt und Verlauf, falls sie schon in der Akquise waren; nicht umkehrbar (die …
 - `akq_ziehen(ids, me)` – Kontakte aus dem Pool ziehen: nur was noch im Pool ist – inzwischen von jemand anderem gezogene werden genannt, nicht gezogen.
 - `akq_speichern(b, me)` – Kontakt anlegen (gehört gleich dem Anlegenden – oder mit „pool“ in den Pool) oder die Firmendaten eines gezogenen Kontakts ändern (wer ihn gezogen hat oder …
 - `akq_stand_setzen(b, me)` – Ergebnis eines gezogenen Kontakts: „kein“ Interesse (mit Grund), zurück in den „pool“, oder wieder „offen“ (aufnehmen).
@@ -44,6 +58,7 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 
 - `akq_zelle(v)` – Zelle als Text: gesäubert wie jede Eingabe des CRM (crm_text), Zeilenumbrüche und mehrfache Leerzeichen zu einem Leerzeichen
 - `akq_spalten(kopf)` – Kopfzeile → Feld => Spaltennummer
+- `akq_bereich(angabe)` – Bereich einer Zeile: der genaue Name, sonst der Bereich, dessen übliches Wort (AKQ_BEREICH_WORTE) in der Angabe zuerst vorkommt („Eventcatering; Gastronomie“ …
 - `akq_import_zeilen(grid, spalten, standard)` – Raster → Zeilen der Datei, noch ohne Abgleich: [Zeilennummer der Datei, Firmendaten, Bereich]; Leerzeilen entfallen.
 - `akq_import(b, me, uebernehmen)`
 
@@ -170,7 +185,8 @@ _STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: m�
 **Fenster „Aus dem Pool ziehen“**
 
 - `poolMeldung(t)`
-- `poolKnopf()`
+- `poolFuss()` – Fuß des Fensters nach der Auswahl: „Ziehen“ und – mit „Master-Cockpit“, wie der Import – die Pflege des Pools: ab einem gewählten Kontakt löschen, ab zwei …
+- `poolPflegen(kn, aktion)` – Gewählte Kontakte zusammenfassen bzw. löschen – zweiter Klick bestätigt; danach die Liste neu
 - `poolOeffnen()`
 - `poolSuchen()`
 - `poolZeichnen()`
@@ -494,10 +510,12 @@ _CRM · Akquise (Modul crm, Reiter „Akquise“ unter /module/crm/, Inhaber 03.
 - `pool(c, **q)` – ── Poolsuche ──
 - `anmelden(user, pw, ip, breite, thema)`
 - `text(pg, sel)`
+- `inhalt(pg, sel)`
 - `marken(pg, sel)`
 - `schliessen(pg, liste)`
 - `zeilen(pg)`
 - `breit(pg, sel)`
+- `im_pool(firma, plz, ort, tel, **mehr)` – ── Pool pflegen (Inhaber 03.12.2026): Kontakte einer Zentrale zusammenfassen, Kontakte löschen – nur mit crm.master ──
 
 ## `tests/e2e/test_crm_akquise_angebot.py`
 
@@ -509,4 +527,5 @@ _CRM · Angebot an Interessenten und Kontakte der Akquise senden (Inhaber 03.12.
 - `inhalt(m)`
 - `anmelden(user, pw, ip, breite)`
 - `text(pg, sel)`
+- `inhalt(pg, sel)`
 - `breit(pg, sel)`
