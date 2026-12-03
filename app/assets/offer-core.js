@@ -1,6 +1,6 @@
 /* ==========================================================================
    Wochenangebot – gemeinsamer Kern für Frontend und Eingabebereich
-   - Excel-Leser (ohne externe Bibliothek)
+   - Excel-Leser (ohne externe Bibliothek; auch Dateien, die jedes Element mit Kürzel schreiben)
    - Parser der Angebotsliste → editierbares Datenmodell
    - Anreicherung (Merkmale, Teilstück, Merklisten-Schlüssel …)
    - Vergleich zweier Stände, Validierung
@@ -26,6 +26,7 @@
   async function xlsxReadWorkbook(arrayBuffer) {
     const files = await unzip(arrayBuffer, (name) =>
       /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/i.test(name));
+    for (const name in files) files[name] = ohneKuerzel(files[name]);
     const wbXml = files['xl/workbook.xml'];
     if (!wbXml) throw new Error('Die Datei enthält keine Excel-Arbeitsmappe (xl/workbook.xml fehlt).');
 
@@ -49,6 +50,12 @@
     return sheets;
   }
 
+  /* Manche Programme schreiben jedes Element mit Kürzel („<x:sheet>“ statt „<sheet>“) – gültiges Excel. Das Kürzel des
+     Tabellen-Namensraums fällt weg, damit der Leser die Elemente findet; andere Namensräume bleiben unberührt. */
+  function ohneKuerzel(xml) {
+    const k = (xml.match(/\sxmlns:([A-Za-z_][\w.-]*)="http:\/\/(?:schemas\.openxmlformats\.org\/spreadsheetml\/2006|purl\.oclc\.org\/ooxml\/spreadsheetml)\/main"/) || [])[1];
+    return k ? xml.replace(new RegExp('<(/?)' + k.replace(/\./g, '\\.') + ':', 'g'), '<$1') : xml;
+  }
   function attr(s, name) {
     const m = s.match(new RegExp('(?:^|\\s)' + name + '="([^"]*)"'));
     return m ? m[1] : null;

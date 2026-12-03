@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 319 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 322 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -31,9 +31,11 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 - `akq_merkworte(firma)` – Wörter eines Firmennamens, an denen sich ein ähnlicher Name erkennen lässt: ab 3 Zeichen („am“, „e“ zählen nicht), jedes einmal
 - `akq_tel(t)` – Telefonnummer zum Vergleichen: nur Ziffern, ohne +49/0049 und führende Nullen – leer unter 6 Ziffern.
 - `akq_strasse(s)` – Straße zum Vergleichen (adressen_norm_strasse: „Hauptstraße 5“ = „Hauptstr. 5“; „5-7“ bleibt von „57“ verschieden) – leer ohne Hausnummer: die Straße allein …
-- `akq_bekannt(doc)` – Was es in der Akquise schon gibt (Vergleichsschlüssel → „vorhanden“), auch zusammengefasste Standorte.
-- `akq_kunden_index()` – Kunden der Verwaltung, Interessenten des CRM und die Standorte übernommener Kontakte zum Wiedererkennen (akq_als_kunde): E-Mail-Adressen und Telefonnummern …
-- `akq_als_kunde(x, ix)` – Ist diese Adresse schon Kunde oder Interessent (Inhaber 03.12.2026: solche Kontakte gehören nicht in den Pool)?
+- `akq_index(eng)` – Index zum Wiedererkennen einer Adresse (akq_treffer): E-Mail-Adressen und Telefonnummern → Firma, dazu je Name und je PLZ die Adressen.
+- `akq_index_rein(ix, c, wer, personen, nurName)` – Eine Adresse in den Index: $c mit Firma, Anschrift, Telefon, E-Mail; $personen = weitere Ansprechpartner (Kundenblatt); $wer nennt akq_treffer als Firma.
+- `akq_kunden_index()` – Kunden der Verwaltung, Interessenten des CRM (mit den Ansprechpartnern im Kundenblatt) und die Standorte übernommener Kontakte.
+- `akq_akquise_index(doc)` – Alle Kontakte der Akquise (Pool, gezogen, kein Interesse) samt ihren zusammengefassten Standorten
+- `akq_treffer(x, ix)` – Gibt es diese Adresse im Index schon (Inhaber 03.12.2026: Kunden gehören nicht in den Pool, Dubletten nicht in die Liste)?
 - `akq_pruefen(b, alt)` – Firmendaten prüfen wie die Adresse eines Interessenten (crm_interessent_pruefen, ohne Vertreter), dazu Website, Hinweis, Bereich
 - `akq_verlauf()` – Verlauf je Schlüssel für die Liste: Zahl der Aktivitäten und ob eine davon ein „Angebot“ war – daraus die Stufe (akq_eintrag)
 - `akq_standorte(liste)` – Standorte eines zusammengefassten Kontakts (akq_zusammenfassen) bzw. der Herkunft im Kundenblatt, beim Lesen und Schreiben: aus der gespeicherten Liste (oder …
@@ -56,6 +58,7 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 
 - `akq_zelle(v)` – Zelle als Text: gesäubert wie jede Eingabe des CRM (crm_text), Zeilenumbrüche und mehrfache Leerzeichen zu einem Leerzeichen
 - `akq_spalten(kopf)` – Kopfzeile → Feld => Spaltennummer
+- `akq_bereich(angabe)`
 - `akq_import_zeilen(grid, spalten, standard)` – Raster → Zeilen der Datei, noch ohne Abgleich: [Zeilennummer der Datei, Firmendaten, Bereich]; Leerzeilen entfallen.
 - `akq_import(b, me, uebernehmen)`
 

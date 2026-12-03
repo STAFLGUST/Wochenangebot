@@ -834,6 +834,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-akq-vorschau li:first-child { border-top: 0; }
 .crm-akq-vorschau b, .crm-akq-vorschau li > span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-akq-vorschau b { font-weight: 600; }
+.crm-akq-vorschau small { grid-column: 2 / -1; margin-top: -4px; color: var(--crm-muted); font-size: 12.5px; overflow-wrap: anywhere; }   /* wem die Zeile gleicht */
 @media (max-width: 1100px) { .crm-akq-schritte { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) {
   .crm-akq-knoepfe { width: 100%; margin-left: 0; }
@@ -851,6 +852,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
   .crm-akq-fuss .btn { flex: 1 1 auto; justify-content: center; }
   .crm-akq-vorschau li { grid-template-columns: minmax(0, 1fr) auto; }
   .crm-akq-vorschau li > span:first-child, .crm-akq-vorschau li > span:nth-child(3) { display: none; }
+  .crm-akq-vorschau small { grid-column: 1 / -1; }
   .crm .crm-akq-pool .crm-leiste input[type="text"] { width: auto; flex: 1 1 140px; }
 }
 

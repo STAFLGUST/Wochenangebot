@@ -22,6 +22,8 @@ leo (nur sehen), otto (ohne CRM-Recht). Kunde der Verwaltung: 900001 Musterfleis
 import datetime as dt
 import json
 import os
+import re
+import zipfile
 import sys
 
 import openpyxl
@@ -105,7 +107,7 @@ ZEILEN = [
     ['Steakhaus Beispiel', 'Beispielweg 3', '22765', 'Hamburg', '040 5550 200', '', '', 'gastronomie', '', ''],          # Bereich klein geschrieben
     ['Fleischerei Beispiel & Sohn', 'Marktplatz 1', '23552', 'Lübeck', '0451 5550 300', '', 'Herr Beispiel', 'Fleischerei', '', ''],
     ['Catering Muster KG', 'Hafenstr. 8', '24103', 'Kiel', '', 'kontakt@catering-muster.example', '', 'Catering', '', ''],   # ohne Telefon
-    ['Probe Imbiss', 'Testgasse 2', 1067, 'Dresden', '0351 5550 400', '', '', 'Imbiss', '', ''],                           # PLZ als Zahl, Bereich unbekannt
+    ['Probe Imbiss', 'Testgasse 2', 1067, 'Dresden', '0351 5550 400', '', '', 'Raumfahrt', '', ''],                        # PLZ als Zahl, Bereich unbekannt
     ['Grillhaus  Muster', '', '20095', 'Hamburg', '', '', '', '', '', ''],                                                 # doppelt in der Datei (ohne Rechtsform)
     ['Musterfleischerei Nord', '', '20095', 'Hamburg', '', '', '', '', '', ''],                                            # schon Kunde der Verwaltung
     ['', '', '99999', 'Ohnefirma', '', '', '', '', '', ''],                                                               # ohne Firma
@@ -327,6 +329,15 @@ for zeile in ([KOPF] + [['Weinstube Muster', 'Rebenweg 4', 55116, 'Mainz', '0613
                         ['Musterfleischerei Nord GmbH', '', 20095, 'Hamburg', '', '', '', '', '', '']]):
     ws.append(zeile)
 wb.save(XLSX)
+# dieselbe Liste, wie manche Programme sie schreiben: jedes Element mit Kürzel („<x:sheet>“ statt „<sheet>“) – gültiges Excel
+XLSX_KUERZEL = os.path.join(WORK, 'akquise-kuerzel.xlsx')
+with zipfile.ZipFile(XLSX) as ein, zipfile.ZipFile(XLSX_KUERZEL, 'w', zipfile.ZIP_DEFLATED) as aus:
+    for name in ein.namelist():
+        inhalt_ = ein.read(name)
+        if re.match(r'xl/(workbook\.xml|sharedStrings\.xml|worksheets/.+\.xml)$', name):
+            xml_ = inhalt_.decode('utf-8').replace('xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', 'xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"')
+            inhalt_ = re.sub(r'<(/?)(?=[A-Za-z])', r'<\1x:', xml_).encode('utf-8')
+        aus.writestr(name, inhalt_)
 
 with sync_playwright() as p:
     br = p.chromium.launch()
@@ -555,6 +566,13 @@ with sync_playwright() as p:
     pg.click('[data-akq-import]'); pg.wait_for_selector('#dlg-akq-import[open]')
     pg.click('#aq-import-knopf'); pg.wait_for_selector('#akq-import-meldung.fehler')
     check('Import ohne Datei: Hinweis im Fenster', 'Excel-Datei' in text(pg, '#akq-import-meldung'))
+    pg.set_input_files('#aq-datei', XLSX_KUERZEL); pg.wait_for_function("document.querySelector('#aq-quelle').value === 'akquise-kuerzel'")
+    pg.click('#aq-import-knopf'); pg.wait_for_selector('#aq-vorschau .crm-akq-vorschau li')
+    erste = text(pg, '#aq-vorschau .crm-akq-vorschau li:first-child')
+    check('Import liest auch eine Excel-Datei mit Kürzel vor jedem Element; Übersprungenes steht zuerst, mit dem Kunden und dem Grund',
+          text(pg, '#aq-vorschau .crm-akq-zahlen') == '2 neu · übersprungen: 1 schon Kunde oder Interessent' and 'Erkannte Spalten: Firma, Straße, PLZ' in text(pg, '#aq-vorschau')
+          and erste.startswith('Zeile 4 Musterfleischerei Nord GmbH') and erste.endswith('gleicht: Musterfleischerei Nord GmbH – gleicher Name'), (erste, text(pg, '#akq-import-meldung')))
+    pg.fill('#aq-quelle', '')
     pg.set_input_files('#aq-datei', XLSX); pg.wait_for_function("document.querySelector('#aq-quelle').value === 'akquise-liste'")
     pg.fill('#aq-quelle', 'Rhein-Main 01/2027'); pg.click('#aq-import-knopf'); pg.wait_for_selector('#aq-vorschau .crm-akq-vorschau li')
     check('Import-Vorschau: 2 neu, 1 schon Kunde; Knopf nennt die Zahl', text(pg, '#aq-vorschau .crm-akq-zahlen') == '2 neu · übersprungen: 1 schon Kunde oder Interessent'
@@ -728,18 +746,54 @@ with sync_playwright() as p:
               (['Nord', '', '20095', 'Hamburg', '', ''], 'neu', None, None),                                                            # ein gemeinsames Wort allein
               (['Stadtteil Treff', '', '22765', 'Hamburg', '0431 555044', ''], 'kunde', HOF, 'gleiche Telefonnummer'),                  # Interessent des CRM
               (['Beispiel e.K.', '', '24103', 'Kiel', '', ''], 'neu', None, None),                                                      # „e.K.“ zählt nicht als gemeinsame Wörter
-              (['Muellerei Probe', '', '10115', 'Berlin', '', ''], 'vorhanden', None, None),                                            # Umlaut ausgeschrieben: schon in der Akquise
+              (['Muellerei Probe', '', '10115', 'Berlin', '', ''], 'vorhanden', 'Müllerei Probe', 'gleicher Name'),                                            # Umlaut ausgeschrieben: schon in der Akquise
               (['Privat Anders', '', '24103', 'Kiel', '0171 5550 77', 'privat@muster.example'], 'neu', None, None),                     # Mitarbeiter (Gruppe 201): Telefon und E-Mail verraten nichts
               (['Mitarbeiter Muster', '', '22765', 'Hamburg', '', ''], 'kunde', VERDECKT, 'gleicher Name')]                              # … am Namen erkannt, aber nicht genannt
     vor_doc = dokument('crm-akquise')
     st, d = M.call('crm_akquise_import', {'grid': [['Firma', 'Straße', 'PLZ', 'Ort', 'Telefon', 'E-Mail']] + [r[0] for r in reihen], 'quelle': 'Probe Kunden'})
-    woran = [(z['art'], z.get('kunde', {}).get('firma'), z.get('kunde', {}).get('grund')) for z in d['zeilen']]
+    woran = [(z['art'], z.get('gleich', {}).get('firma'), z.get('gleich', {}).get('grund')) for z in d['zeilen']]
     check('Import erkennt Kunden und Interessenten auch an Telefon, E-Mail, ähnlichem Namen und Anschrift (mit Gegenproben) – und nennt in der Vorschau den Kunden',
           st == 200 and woran == [r[1:] for r in reihen] and d['zahlen'] == {'neu': 7, 'doppelt': 0, 'vorhanden': 1, 'kunde': 8, 'fehler': 0} and dokument('crm-akquise') == vor_doc,
           [x for x in zip(woran, reihen) if x[0] != x[1][1:]] or d)
     st, d = V.call('crm_akquise_save', {'firma': 'Nordmusterei', 'plz': '22765', 'ort': 'Hamburg', 'telefon': '040-1234567'})
     check('Neu anlegen: gleiche Telefonnummer wie ein Kunde → 409 „doppelt“ mit Kunde und Grund; „trotzdem“ legt an', st == 409 and d['code'] == 'doppelt'
           and KUNDE in d['error'] and 'gleiche Telefonnummer' in d['error'] and dokument('crm-akquise') == vor_doc, d)
+
+    # ── Dublettenprüfung beim Import (Inhaber 03.12.2026): gegen die Akquise und innerhalb der Datei – wie bei Kunden, aber gleiche
+    #    Telefonnummer oder E-Mail nur bei gleicher PLZ (Filialen mit Zentralnummer bleiben einzeln); Bereiche werden toleranter erkannt ──
+    DKOPF = ['Firma', 'Straße', 'PLZ', 'Ort', 'Telefon', 'E-Mail', 'Bereich']
+    dubl = [(['Grillhaus Probe', 'Hafenstr. 1', '18055', 'Rostock', '0381 5550 10', 'info@grill.example', 'Eventcatering; Gastronomie'], 'neu', None, None),
+            (['Grill Haus Probe GmbH', '', '18055', 'Rostock', '', '', ''], 'doppelt', 'Zeile 2: Grillhaus Probe', 'gleicher Name'),
+            (['Ganz anderer Name', '', '18055', 'Rostock', '+49 381 555010', '', ''], 'doppelt', 'Zeile 2: Grillhaus Probe', 'gleiche Telefonnummer'),
+            (['Filiale Stralsund', '', '18435', 'Stralsund', '0381 5550 10', 'info@grill.example', 'Metzgerei'], 'neu', None, None),   # gleiche Nummer, andere PLZ: bleibt
+            (['Grillhaus Probe Hafen', 'Hafenstraße 1', '18055', 'Rostock', '', '', ''], 'doppelt', 'Zeile 2: Grillhaus Probe', 'ähnlicher Name, gleiche PLZ'),
+            (['Grillhaus Probe Mitte', 'Lange Str. 7', '18055', 'Rostock', '', '', 'Raumfahrt'], 'neu', None, None),                  # ähnlicher Name, aber andere Straße: bleibt
+            (['Mail Doppel', '', '18055', 'Rostock', '', 'INFO@grill.example', ''], 'doppelt', 'Zeile 2: Grillhaus Probe', 'gleiche E-Mail-Adresse'),
+            (['Hafen Imbiss Probe', 'Hafenstr. 1', '18055', 'Rostock', '', '', ''], 'doppelt', 'Zeile 2: Grillhaus Probe', 'gleiche Anschrift'),
+            (['', '', '18055', 'Rostock', '', '', ''], 'fehler', None, None)]
+    DIMP = {'grid': [DKOPF] + [r[0] for r in dubl], 'quelle': 'Probe Dubletten', 'bereich': 'Großhandel'}
+    vor_doc = dokument('crm-akquise')
+    st, d = M.call('crm_akquise_import', DIMP)
+    woran = [(z['art'], z.get('gleich', {}).get('firma'), z.get('gleich', {}).get('grund')) for z in d['zeilen']]
+    check('Dubletten in der Datei: gleicher Name, Telefon, E-Mail (bei gleicher PLZ), ähnlicher Name, Anschrift – die Vorschau nennt Zeile und Grund; Filiale und andere Straße bleiben',
+          st == 200 and woran == [r[1:] for r in dubl] and d['zahlen'] == {'neu': 3, 'doppelt': 5, 'vorhanden': 0, 'kunde': 0, 'fehler': 1} and dokument('crm-akquise') == vor_doc,
+          [x for x in zip(woran, dubl) if x[0] != x[1][1:]] or d)
+    st, d = M.call('crm_akquise_import', {**DIMP, 'uebernehmen': True})
+    neu_ = {x['firma']: x['bereich'] for x in dokument('crm-akquise')['liste'] if x.get('quelle') == 'Probe Dubletten'}
+    check('Übernommen: nur die drei neuen; Bereich aus der Angabe („Eventcatering; Gastronomie“ → Catering, „Metzgerei“ → Fleischerei), Unbekanntes bekommt den gewählten',
+          st == 200 and d['uebernommen'] is True and neu_ == {'Grillhaus Probe': 'Catering', 'Filiale Stralsund': 'Fleischerei', 'Grillhaus Probe Mitte': 'Großhandel'}, neu_)
+    st, d = M.call('crm_akquise_import', DIMP)
+    check('Zweiter Import derselben Liste: alles schon in der Akquise – auch die Zeilen, die nur per Telefon, E-Mail oder Anschrift gleich waren',
+          st == 200 and d['zahlen'] == {'neu': 0, 'doppelt': 0, 'vorhanden': 8, 'kunde': 0, 'fehler': 1}
+          and all(z['gleich']['firma'] in ('Grillhaus Probe', 'Filiale Stralsund', 'Grillhaus Probe Mitte') for z in d['zeilen'] if z['art'] == 'vorhanden'), d)
+    st, d = V.call('crm_akquise_save', {'firma': 'Ganz anderer Name', 'plz': '18055', 'ort': 'Rostock', 'telefon': '0381 555010'})
+    check('Neu anlegen: gleicht einem Kontakt der Akquise → 409 mit dem Grund, ohne dessen Namen (er kann einem Kollegen gehören)', st == 409 and d['code'] == 'doppelt'
+          and 'in der Akquise (gleiche Telefonnummer)' in d['error'] and 'Grillhaus' not in d['error'], d)
+    lang = [[f'Kappe {i}', '', str(30000 + i), 'Hannover', '', '', ''] for i in range(40)]
+    st, d = M.call('crm_akquise_import', {'grid': [DKOPF] + lang + lang[:35], 'quelle': 'Probe lang'})
+    arten = [z['art'] for z in d['zeilen']]
+    check('Vorschau einer langen Liste: alle übersprungenen Zeilen (auch hinter Zeile 30) und die ersten 30 neuen', st == 200 and d['zahlen']['neu'] == 40 and d['zahlen']['doppelt'] == 35
+          and arten.count('neu') == 30 and arten.count('doppelt') == 35 and d['zeilen'][-1]['gleich'] == {'firma': 'Zeile 36: Kappe 34', 'grund': 'gleicher Name'}, (d['zahlen'], len(arten)))
     KA, KB = im_pool('Nordmusterei', '22765', 'Hamburg', '+49 40 1234567'), im_pool('Musterfleischerei Nord Filiale Altona', '20095', 'Hamburg')
     d = pool(M, kunde=True)
     check('Pool „schon Kunde“: nur mit crm.master (sonst 403); nur die Kontakte, die schon Kunde sind, mit Kunde und Grund – ohne den Filter nennt der Pool keine Kunden',
@@ -780,6 +834,17 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelector('#akq-pool-liste .crm-leer')?.textContent === 'Kein Kontakt im Pool ist schon Kunde oder Interessent.'")
     check('Aufgeräumt: kein Kontakt im Pool ist mehr Kunde – die übrigen sind noch da', not {KA, KB} & {x['id'] for x in dokument('crm-akquise')['liste']}
           and pool(M, kunde=True)['treffer'] == 0 and pool(M)['pool'] > 0 and pg.is_hidden('#akq-pool-alle'))
+    # Import am Handy: die Liste von oben noch einmal – alles übersprungen, je Zeile steht, wem sie gleicht
+    pg.click('#dlg-akq-pool .crm-akq-fuss [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-akq-pool').open")
+    pg.click('[data-akq-import]'); pg.wait_for_selector('#dlg-akq-import[open]')
+    pg.set_input_files('#aq-datei', XLSX_KUERZEL); pg.wait_for_function("document.querySelector('#aq-quelle').value === 'akquise-kuerzel'")
+    pg.click('#aq-import-knopf'); pg.wait_for_selector('#aq-vorschau .crm-akq-vorschau li')
+    gleicht = pg.eval_on_selector_all('#aq-vorschau .crm-akq-vorschau small', 'e => e.map((x) => x.textContent)')
+    check('390 px: Vorschau nennt je übersprungener Zeile den gleichen Eintrag und den Grund – lesbar, ohne seitliches Scrollen; nichts zu übernehmen',
+          sorted(gleicht) == ['gleicht: Hofladen Beispiel – gleiche E-Mail-Adresse', 'gleicht: Musterfleischerei Nord GmbH – gleicher Name', 'gleicht: Weinstube Muster – gleiche Telefonnummer']
+          and all(pg.locator('#aq-vorschau .crm-akq-vorschau small').nth(i).is_visible() for i in range(3)) and text(pg, '#aq-import-knopf') == 'Nichts zu übernehmen'
+          and pg.is_disabled('#aq-import-knopf') and breit(pg, "document.querySelector('#dlg-akq-import')"), gleicht)
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_import_390.png'))
     ctx.close()
     br.close()
 

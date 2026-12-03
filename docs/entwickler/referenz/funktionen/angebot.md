@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-62 Dateien, 989 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+62 Dateien, 990 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -1024,13 +1024,14 @@ _Wochenangebot – öffentliches Frontend_
 
 ## `app/assets/offer-core.js`
 
-_Wochenangebot – gemeinsamer Kern für Frontend und Eingabebereich - Excel-Leser (ohne externe Bibliothek) - Parser der Angebotsliste → editierbares Datenmodell - Anreicherung (Merkmale, Teilstück, Merklisten-Schlüssel …_
+_Wochenangebot – gemeinsamer Kern für Frontend und Eingabebereich - Excel-Leser (ohne externe Bibliothek; auch Dateien, die jedes Element mit Kürzel schreiben) - Parser der Angebotsliste → editierbares Datenmodell - …_
 
 **Konstanten**
 
 **Excel lesen**
 
 - `xlsxReadWorkbook(arrayBuffer)`
+- `ohneKuerzel(xml)` – Manche Programme schreiben jedes Element mit Kürzel („<x:sheet>“ statt „<sheet>“) – gültiges Excel.
 - `attr(s, name)`
 - `decodeXml(s)`
 - `textOf(frag)`

@@ -663,8 +663,9 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   `crm-akquise`. Kundenblatt und Verlauf gehen über den gleichen Schlüssel mit, nichts wird kopiert. Jeder der drei
   Schreibvorgänge ist für sich wiederholbar (in SQLite ohnehin eine Transaktion): nach einem Abbruch holt der zweite Versuch
   nach, was fehlt; bis dahin lehnt `crm_akquise_stand` den Kontakt mit 409 ab. Beim Anlegen von Hand antwortet der Server
-  409 `doppelt`, wenn es die Firma schon gibt (`akq_bekannt`: in der Akquise – Firma ohne Rechtsform + PLZ; `akq_als_kunde`: Kunde oder Interessent –
-  dazu gleiche E-Mail, gleiches Telefon, ähnlicher Name bei gleicher PLZ, gleiche Anschrift; nichts davon wird gespeichert, verglichen wird bei jeder Anfrage);
+  409 `doppelt`, wenn es die Firma schon gibt (`akq_treffer`: Kunde oder Interessent bzw. Kontakt der Akquise – gleicher Name + PLZ, gleiche E-Mail,
+  gleiches Telefon, ähnlicher Name bei gleicher PLZ, gleiche Anschrift; nichts davon wird gespeichert, verglichen wird bei jeder Anfrage. Der Import
+  prüft genauso, dazu gegen frühere Zeilen der Datei; gemessen mit 10 000 Kontakten und 5000 Zeilen: Index 17 MB, unter einer halben Sekunde);
   `trotzdem: true` legt sie dennoch an. Solange ein Kontakt in der Akquise ist, steht er in keiner Liste des CRM (`crm_liste`: Kunden, Wiedervorlagen,
   Karte, Cockpit, Auswertung, CSV, Startseite) und seine Notizen zählen dort nicht mit. Höchstens 10 000 Kontakte (`AKQ_MAX`,
   gemessen: 5,6 MB, einmal lesen 50 ms und 34 MB Speicher; die gezogenen Kontakte merkt sich `akq_gezogen` je Anfrage). Geht ein Kontakt zurück in den Pool oder auf „kein Interesse“, leert der Server

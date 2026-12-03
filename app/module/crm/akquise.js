@@ -374,11 +374,12 @@
       return;
     }
     imp.vorschau = r.data;
+    const zeilen = [...r.data.zeilen].sort((x, y) => (x.art === 'neu') - (y.art === 'neu'));   // Übersprungenes zuerst: das will man prüfen
     const teile = [['vorhanden', 'schon in der Akquise'], ['kunde', 'schon Kunde oder Interessent'], ['doppelt', 'doppelt in der Datei'], ['fehler', 'ohne Firma']].filter(([f]) => z[f]).map(([f, t]) => `${zahlDe(z[f])} ${t}`);
     $('#aq-vorschau').innerHTML = `<p class="crm-akq-zahlen"><b>${zahlDe(z.neu)} neu</b>${teile.length ? ' · übersprungen: ' + esc(teile.join(', ')) : ''}</p>
       <p class="crm-klein">Erkannte Spalten: ${esc(r.data.spalten.join(', '))}</p>
-      <ul class="crm-akq-vorschau">${r.data.zeilen.map((x) => { const [t, cls] = IMPORT_ART[x.art]; return `<li><span class="crm-gedaempft">Zeile ${x.zeile}</span><b>${esc(x.firma || '—')}</b><span>${esc(x.kunde ? `${x.kunde.firma} (${x.kunde.grund})` : x.ort)}</span><span class="crm-pille ${cls}">${t}</span></li>`; }).join('')}</ul>
-      ${Object.values(z).reduce((x, y) => x + y, 0) > r.data.zeilen.length ? `<p class="crm-klein">Gezeigt werden die ersten ${r.data.zeilen.length} Zeilen.</p>` : ''}`;
+      <ul class="crm-akq-vorschau">${zeilen.map((x) => { const [t, cls] = IMPORT_ART[x.art]; return `<li><span class="crm-gedaempft">Zeile ${x.zeile}</span><b>${esc(x.firma || '—')}</b><span>${esc(x.ort)}</span><span class="crm-pille ${cls}">${t}</span>${x.gleich ? `<small>gleicht: ${esc(x.gleich.firma)} – ${esc(x.gleich.grund)}</small>` : ''}</li>`; }).join('')}</ul>
+      ${Object.values(z).reduce((x, y) => x + y, 0) > zeilen.length ? '<p class="crm-klein">Gezeigt werden die übersprungenen Zeilen (höchstens 300) und die ersten 30 neuen.</p>' : ''}`;
     kn.textContent = z.neu ? `${zahlDe(z.neu)} ${z.neu === 1 ? 'Kontakt' : 'Kontakte'} übernehmen` : 'Nichts zu übernehmen';
     kn.disabled = !z.neu;
   }
