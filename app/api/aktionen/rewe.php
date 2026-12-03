@@ -57,6 +57,7 @@ switch ($action) {
         case 'rewe_start': {
             $me = rw_require_perm('rewe.sehen');
             header('Cache-Control: no-store');
+            rw_vertreter_abgleich();   // Vertreter folgt der Zuordnung; die Oberfläche lädt nach jeder Zuweisung neu
             $r = rw_rechte($me);
             $stamm = rw_stamm();
             respond(['ok' => true, 'name' => $me['name'], 'ich' => (string)$me['id'], 'heute' => rw_kw_heute(), 'abfrage' => rw_kw_abfrage(), 'abschlussKw' => rw_kw_abschluss(),

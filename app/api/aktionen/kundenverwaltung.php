@@ -43,6 +43,8 @@ switch ($action) {
                 if ($row['gruppe'] !== '' && $row['gruppe'] !== (string)($old['gruppe'] ?? '') && !in_array($row['gruppe'], array_column(kundengruppen_load()['groups'], 'nr'), true)) throw new InvalidArgumentException('Diese Kundengruppe gibt es nicht. Bitte unter Stammdaten → Kundengruppen anlegen.');
                 $vt = array_column(vertreter_load()['groups'], 'nr');
                 foreach (['vertreter', 'vertreter2'] as $f) if ($row[$f] !== '' && $row[$f] !== (string)($old[$f] ?? '') && !in_array($row[$f], $vt, true)) throw new InvalidArgumentException('Diesen Vertreter gibt es nicht. Bitte unter Stammdaten → Vertreter anlegen.');
+                if (!empty($old['vertreterRewe']) && $row['vertreter'] !== (string)($old['vertreter'] ?? ''))
+                    throw new InvalidArgumentException('Der Vertreter dieses REWE-Marktes folgt der Zuordnung im REWE-Tool – bitte dort neu zuweisen.');
                 if ($row['email'] !== '' && filter_var($row['email'], FILTER_VALIDATE_EMAIL) === false) throw new InvalidArgumentException('Die E-Mail-Adresse ist ungültig.');
                 foreach ($d['customers'] as $c) if ($c['id'] !== $row['id'] && $row['nr'] !== '' && ($c['nr'] ?? '') === $row['nr']) throw new InvalidArgumentException("Die Kundennummer {$row['nr']} ist bereits vergeben.");
                 $known = array_merge([OFFER_STD], offer_ids());

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 239 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 240 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/auswertung.php`
 
@@ -39,6 +39,7 @@ _Kundenstammdaten und Kunden-Sitzung_
 - `require_customer_csrf()`
 - `kunde_payload(c)`
 - `kunde_vertreter2_setzen(id, nr)` – Vertreter 2 eines Kunden setzen – Schnittstelle der Verwaltung für die Kundenliste des CRM (Inhaber 01.12.2026).
+- `kunden_vertreter_rewe_abgleichen(soll)` – Vertreter der REWE-Märkte (Inhaber 02.12.2026: „Vertreter folgt der Zuordnung im REWE-Tool“) – Schnittstelle der Verwaltung für das Modul REWE.
 
 **Listen der Stammdaten (Kundengruppen, VK-Gruppen, Vertreter, Versandarten, Lieferanten, Abteilungen)**
 

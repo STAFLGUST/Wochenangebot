@@ -207,6 +207,43 @@ function kunde_vertreter2_setzen(string $id, string $nr): array
     return $c;
 }
 
+/* Vertreter der REWE-Märkte (Inhaber 02.12.2026: „Vertreter folgt der Zuordnung im REWE-Tool“) – Schnittstelle der Verwaltung für
+   das Modul REWE. $soll: Kd.-Nr. (code_key) → Vertreternummer des Zuständigen. Nur Kunden der REWE-Gruppen (KUNDENGRUPPEN_REWE) und
+   nur bekannte Vertreter; „vertreterRewe“ schützt den Wert vor dem WinAB-Import, ohne Soll entfällt es. Liefert die Zahl neuer Vertreter. */
+function kunden_vertreter_rewe_abgleichen(array $soll): int
+{
+    $bekannt = array_flip(array_map('strval', array_column(vertreter_load()['groups'], 'nr')));
+    $rewe = array_flip(array_map('code_key', KUNDENGRUPPEN_REWE));
+    $neu = function (array $c) use ($soll, $bekannt, $rewe): array {
+        $nr = trim((string)($c['nr'] ?? ''));
+        $vt = $nr !== '' && isset($rewe[code_key(trim((string)($c['gruppe'] ?? '')))]) ? (string)($soll[code_key($nr)] ?? '') : '';
+        if ($vt !== '' && isset($bekannt[$vt])) { $c['vertreter'] = $vt; $c['vertreterRewe'] ??= now(); }
+        else unset($c['vertreterRewe']);
+        return $c;
+    };
+    // erst ohne Sperre vergleichen: das REWE-Tool prüft bei jedem Start und soll nicht auf einen laufenden Import warten
+    $offen = false;
+    foreach (customers_load()['customers'] as $c) if ($neu($c) !== $c) { $offen = true; break; }
+    if (!$offen) return 0;
+    $aend = with_lock('kunden', function () use ($neu) {
+        $d = customers_load(); $aend = []; $schreiben = false;
+        foreach ($d['customers'] as $i => $c) {
+            $x = $neu($c);
+            if ($x === $c) continue;
+            $alt = (string)($c['vertreter'] ?? '');
+            if ($alt !== (string)($x['vertreter'] ?? '')) { $x['changed'] = now(); $aend[] = [$x, $alt]; }
+            $d['customers'][$i] = $x; $schreiben = true;
+        }
+        if ($schreiben) { $d['rev'] = (int)$d['rev'] + 1; $d['updatedAt'] = now(); customers_save($d); }
+        return $aend;
+    });
+    if ($aend) audit('customers', 'Vertreter aus der REWE-Zuordnung (' . count($aend) . (count($aend) === 1 ? ' Kunde)' : ' Kunden)'), array_map(function ($x) {
+        [$c, $alt] = $x;
+        return ['k' => "c{$c['id']}|vertreter", 'code' => (string)($c['nr'] ?? ''), 'name' => (string)$c['firma'], 'f' => CUSTOMER_LABELS['vertreter'], 'from' => $alt, 'to' => (string)$c['vertreter']];
+    }, $aend));
+    return count($aend);
+}
+
 /* ---------------- Listen der Stammdaten (Kundengruppen, VK-Gruppen, Vertreter, Versandarten, Lieferanten, Abteilungen) ----------------
    Dokument je Liste (Name wie die Liste): { rev, groups: [{ nr, name, …Felder der Liste }], updatedAt, updatedBy }.
    Kunden verweisen über „gruppe“ auf eine Kundengruppe, über „vertreter“/„vertreter2“ auf Vertreter und über „versandart“

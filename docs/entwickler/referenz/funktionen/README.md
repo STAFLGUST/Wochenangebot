@@ -10,7 +10,7 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Bestand](bestand.md) | `bestand` | 10 | 76 |
 | [Leergut](leergut.md) | `leergut` | 4 | 147 |
 | [CRM](crm.md) | `crm` | 9 | 209 |
-| [REWE](rewe.md) | `rewe` | 5 | 186 |
+| [REWE](rewe.md) | `rewe` | 5 | 187 |
 | [Qualitätssicherung](qs.md) | `qs` | 22 | 496 |
 | [Einkauf](einkauf.md) | `einkauf` | 2 | 6 |
 | [Container-Import](containerimport.md) | `containerimport` | 37 | 393 |
@@ -18,7 +18,7 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Marketing](marketing.md) | `marketing` | 4 | 77 |
 | [Controlling](controlling.md) | `controlling` | 17 | 258 |
 | [Versand](versand.md) | `versand` | 4 | 32 |
-| [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 239 |
+| [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 240 |
 | [Sicherheit](sicherheit.md) | `sicherheit` | 5 | 109 |
 | [Dashboard](dashboard.md) | `dashboard` | 2 | 45 |
 | [Plattformkern](plattform.md) | `plattform` | 129 | 1305 |
