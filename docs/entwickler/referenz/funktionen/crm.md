@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 317 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 319 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -507,6 +507,7 @@ _CRM · Akquise (Modul crm, Reiter „Akquise“ unter /module/crm/, Inhaber 03.
 - `pool(c, **q)` – ── Poolsuche ──
 - `anmelden(user, pw, ip, breite, thema)`
 - `text(pg, sel)`
+- `inhalt(pg, sel)`
 - `marken(pg, sel)`
 - `schliessen(pg, liste)`
 - `zeilen(pg)`
@@ -523,4 +524,5 @@ _CRM · Angebot an Interessenten und Kontakte der Akquise senden (Inhaber 03.12.
 - `inhalt(m)`
 - `anmelden(user, pw, ip, breite)`
 - `text(pg, sel)`
+- `inhalt(pg, sel)`
 - `breit(pg, sel)`

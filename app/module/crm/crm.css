@@ -438,10 +438,10 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ck-vtwahl { flex-direction: row !important; }
 .crm-ck-vtwahl[hidden] { display: none !important; }
 .crm-ck-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-.crm-ck-klappe > summary { width: fit-content; min-height: 32px; margin-bottom: 14px; list-style: none; }   /* Kennzahlen (beim Öffnen zu) */
-.crm-ck-klappe > summary::-webkit-details-marker { display: none; }
-.crm-ck-klappe > summary .i { transform: rotate(-90deg); transition: transform .15s; }
-.crm-ck-klappe[open] > summary .i { transform: rotate(90deg); }
+:is(.crm-ck-klappe, .crm-akq-klappe) > summary { width: fit-content; min-height: 32px; margin-bottom: 14px; list-style: none; }   /* Kennzahlen in Cockpit und Akquise (beim Öffnen zu) */
+:is(.crm-ck-klappe, .crm-akq-klappe) > summary::-webkit-details-marker { display: none; }
+:is(.crm-ck-klappe, .crm-akq-klappe) > summary .i { transform: rotate(-90deg); transition: transform .15s; }
+:is(.crm-ck-klappe, .crm-akq-klappe)[open] > summary .i { transform: rotate(90deg); }
 .crm-ck-d { font-style: normal; font-weight: 650; }
 .crm-ck-d.plus { color: var(--crm-ok); }
 .crm-ck-d.minus { color: var(--crm-fehler); }

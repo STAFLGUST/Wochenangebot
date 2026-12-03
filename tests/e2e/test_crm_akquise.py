@@ -343,6 +343,8 @@ with sync_playwright() as p:
 
     def text(pg, sel):
         return ' '.join(pg.locator(sel).first.inner_text().split())
+    def inhalt(pg, sel):   # Text auch, wenn er gerade nicht zu sehen ist (Kennzahlen der Akquise: beim Öffnen zugeklappt)
+        return ' '.join(pg.locator(sel).first.text_content().split())
 
     def marken(pg, sel):   # Bausteine als Liste (ohne das × der Marken im Fenster)
         return pg.evaluate("(s) => [...document.querySelectorAll(s + ' .crm-bs')].map((e) => e.firstChild.textContent)", sel)
@@ -360,8 +362,15 @@ with sync_playwright() as p:
     ctx, pg = anmelden('vera', 'Editor-Zugang-77', '198.51.100.11')
     check('Reiter „Akquise“ aus der Adresse (#akquise), Zahl am Reiter = heute dran (Landhotel: neu gezogen)',
           pg.get_attribute('#crm-tabs [data-tab="akquise"]', 'aria-selected') == 'true' and text(pg, '#crm-akq-zahl') == '1', text(pg, '#crm-tabs'))
-    werte = [text(pg, f'.crm-akq-kpis .crm-wert:nth-child({i}) b') for i in range(1, 6)]
+    check('Kennzahlen beim Öffnen zugeklappt (wie im Cockpit, Inhaber 03.12.2026)', pg.is_visible('.crm-akq-klappe > summary') and pg.is_hidden('.crm-akq-kpis'))
+    pg.click('.crm-akq-klappe > summary'); pg.wait_for_selector('.crm-akq-kpis', state='visible')
+    werte = [inhalt(pg, f'.crm-akq-kpis .crm-wert:nth-child({i}) b') for i in range(1, 6)]
     check('Zahlen: Pool 4, Meine Akquise 1, in Kontakt 0, Angebot gesendet 0, übernommen 1', werte == ['4', '1', '0', '0', '1'], werte)
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_kennzahlen_1280.png'), animations='disabled')   # Pfeil am Ende seiner Drehung
+    pg.fill('#akq-suche', 'gibtesnicht'); pg.wait_for_function("document.querySelector('#akq-tabelle').textContent.includes('Kein Kontakt passt zu Suche und Auswahl.')")   # Liste neu gezeichnet
+    check('Aufgeklappt bleibt aufgeklappt, wenn die Liste neu gezeichnet wird', pg.is_visible('.crm-akq-kpis'))
+    pg.fill('#akq-suche', ''); pg.wait_for_function("document.querySelectorAll('#akq-tabelle tbody tr:not(.crm-akq-gruppe)').length === 1")
+    pg.click('.crm-akq-klappe > summary'); pg.wait_for_selector('.crm-akq-kpis', state='hidden')
     check('Liste: Abschnitt „Heute dran“ mit dem neu gezogenen Kontakt, Stand „Neu gezogen“, nächster Schritt „Erstkontakt“',
           text(pg, '#akq-tabelle .crm-akq-gruppe th') == 'Heute dran 1' and 'Landhotel Muster' in text(pg, '#akq-tabelle tbody tr:nth-child(2)')
           and 'Neu gezogen' in text(pg, '#akq-tabelle tbody tr:nth-child(2)') and 'Erstkontakt' in text(pg, '#akq-tabelle tbody tr:nth-child(2) td.schritt'), text(pg, '#akq-tabelle'))
@@ -386,7 +395,7 @@ with sync_playwright() as p:
     check('Pool-Fenster: Auswahl bleibt über die Suche hinweg', pg.is_checked(f'[data-akq-wahl="{CATERING}"]'))
     pg.click('#akq-pool-ziehen'); pg.wait_for_function("!document.querySelector('#dlg-akq-pool').open")
     pg.wait_for_function("document.querySelector('#akq-tabelle').textContent.includes('Catering Muster KG')")
-    check('Mehrere ziehen: Fenster zu, Kontakt steht unter „Heute dran“, Zahl am Reiter 2, Pool 3', text(pg, '#crm-akq-zahl') == '2' and text(pg, '.crm-akq-kpis .crm-wert:nth-child(1) b') == '3')
+    check('Mehrere ziehen: Fenster zu, Kontakt steht unter „Heute dran“, Zahl am Reiter 2, Pool 3', text(pg, '#crm-akq-zahl') == '2' and inhalt(pg, '.crm-akq-kpis .crm-wert:nth-child(1) b') == '3')
     pg.click('[data-akq-pool-oeffnen]'); pg.wait_for_selector('#akq-pool-liste .crm-akq-pz')
     pg.click(f'[data-akq-zieh="{BISTRO}"]'); pg.wait_for_selector('#dlg-kunde[open] #akq-leiste')
     check('Einzeln ziehen öffnet den Kontakt: Kopf „Akquise · Bereich“, gezogen von, Leiste mit Stand „Gezogen“',
@@ -453,7 +462,7 @@ with sync_playwright() as p:
           text(pg, '#akq-tabelle tr:has-text("Bistro Beispiel")'))
     check('Liste: Anrufen und E-Mail je Zeile als Link', pg.get_attribute('#akq-tabelle tr:has-text("Landhotel Muster") td.wege a', 'href') == 'tel:04121555060'
           and pg.get_attribute('#akq-tabelle tr:has-text("Bistro Beispiel") td.wege a[href^="mailto:"]', 'href') == 'mailto:bistro@beispiel.example')
-    check('Zahlen folgen: Meine Akquise 3, in Kontakt 1', [text(pg, f'.crm-akq-kpis .crm-wert:nth-child({i}) b') for i in (2, 3)] == ['3', '1'])
+    check('Zahlen folgen: Meine Akquise 3, in Kontakt 1', [inhalt(pg, f'.crm-akq-kpis .crm-wert:nth-child({i}) b') for i in (2, 3)] == ['3', '1'])
     pg.screenshot(path=os.path.join(SH, 'crm_akquise_1280.png'), full_page=True)
 
     # Kein Interesse (mit Grund), Ansicht „Kein Interesse“, wieder aufnehmen
@@ -505,8 +514,8 @@ with sync_playwright() as p:
     pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
     check('Übernommen: Kundenblatt nennt die Herkunft aus der Akquise', 'Herkunft' in text(pg, '.crm-ku-stamm') and 'Akquise · Von Hand angelegt' in text(pg, '.crm-ku-stamm'), text(pg, '.crm-ku-stamm'))
     schliessen(pg, (False, 'Weinlokal Beispiel'))
-    check('Nach der Übernahme: nicht mehr in der Liste, „übernommen“ zählt 2', 'Weinlokal Beispiel' not in text(pg, '#akq-tabelle') and text(pg, '.crm-akq-kpis .crm-wert:nth-child(5) b') == '2',
-          (text(pg, '.crm-akq-kpis'), text(pg, '#akq-tabelle')))
+    check('Nach der Übernahme: nicht mehr in der Liste, „übernommen“ zählt 2', 'Weinlokal Beispiel' not in text(pg, '#akq-tabelle') and inhalt(pg, '.crm-akq-kpis .crm-wert:nth-child(5) b') == '2',
+          (inhalt(pg, '.crm-akq-kpis'), text(pg, '#akq-tabelle')))
     pg.click('#crm-tabs [data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
     pg.click('[data-k-chip="alle"]')
     check('Kundenliste: der übernommene Kontakt steht als Interessent da', 'Weinlokal Beispiel' in text(pg, '#k-tabelle') and pg.locator('#k-tabelle tr:has-text("Weinlokal Beispiel") .crm-pille.info').count() == 1)
@@ -529,7 +538,7 @@ with sync_playwright() as p:
     assert M.call('crm_akquise_stand', {'id': CATERING, 'stand': 'pool'})[0] == 200
     pg.click('[data-akq-kein]'); pg.fill('#akq-grund', 'x'); pg.keyboard.press('Enter')
     pg.wait_for_function("!document.querySelector('#dlg-kunde').open && document.querySelector('#akq-tabelle') && !document.querySelector('#akq-tabelle').textContent.includes('Catering Muster KG')")
-    check('Veralteter Kontakt: Pop-up zu, Liste und Pool neu vom Server (Pool 3)', zeilen(pg) == 2 and text(pg, '.crm-akq-kpis .crm-wert:nth-child(1) b') == '3' and text(pg, '#crm-akq-zahl') == '1', text(pg, '.crm-akq-kpis'))
+    check('Veralteter Kontakt: Pop-up zu, Liste und Pool neu vom Server (Pool 3)', zeilen(pg) == 2 and inhalt(pg, '.crm-akq-kpis .crm-wert:nth-child(1) b') == '3' and text(pg, '#crm-akq-zahl') == '1', inhalt(pg, '.crm-akq-kpis'))
     ctx.close()
 
     # Master: Team, Import einer Excel-Datei
@@ -542,7 +551,7 @@ with sync_playwright() as p:
     check('Pool-Fenster mit der Tastatur: der gewählte Bereich behält den Fokus', pg.evaluate("document.activeElement.dataset.akqPb") == 'Sonstige')
     pg.click('#dlg-akq-pool .crm-akq-fuss [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-akq-pool').open")
     check('Team: Kontakte aller mit dem Namen dessen, der gezogen hat', zeilen(pg) == 4 and 'Tom Tour' in text(pg, '#akq-tabelle tr:has-text("Fleischerei Beispiel")')
-          and text(pg, '.crm-akq-kpis .crm-wert:nth-child(2) span') == 'Team in der Akquise', text(pg, '#akq-tabelle'))
+          and inhalt(pg, '.crm-akq-kpis .crm-wert:nth-child(2) span') == 'Team in der Akquise', text(pg, '#akq-tabelle'))
     pg.click('[data-akq-import]'); pg.wait_for_selector('#dlg-akq-import[open]')
     pg.click('#aq-import-knopf'); pg.wait_for_selector('#akq-import-meldung.fehler')
     check('Import ohne Datei: Hinweis im Fenster', 'Excel-Datei' in text(pg, '#akq-import-meldung'))
@@ -563,7 +572,7 @@ with sync_playwright() as p:
 
     # Nur ansehen: keine Knöpfe zum Ändern
     ctx, pg = anmelden('leo', 'Leserin-Zugang-1', '198.51.100.14')
-    check('Nur ansehen: keine Knöpfe „Aus dem Pool ziehen“, „Neu anlegen“, „Importieren“', pg.locator('[data-akq-pool-oeffnen], [data-akq-neu], [data-akq-import]').count() == 0 and text(pg, '.crm-akq-kpis .crm-wert:nth-child(1) b') == '5')
+    check('Nur ansehen: keine Knöpfe „Aus dem Pool ziehen“, „Neu anlegen“, „Importieren“', pg.locator('[data-akq-pool-oeffnen], [data-akq-neu], [data-akq-import]').count() == 0 and inhalt(pg, '.crm-akq-kpis .crm-wert:nth-child(1) b') == '5')
     ctx.close()
 
     # Dunkel

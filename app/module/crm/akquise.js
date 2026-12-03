@@ -1,7 +1,8 @@
 /* STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026)
    Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen.
    - Liste „Meine Akquise“ (mit crm.master auch „Team“) nach Dringlichkeit: heute dran (Wiedervorlage fällig oder neu gezogen),
-     die nächsten 7 Tage, später; dazu „Kein Interesse“. Zahlen darüber: Pool, gezogen, in Kontakt, Angebot gesendet, übernommen.
+     die nächsten 7 Tage, später; dazu „Kein Interesse“. Zahlen darüber: Pool, gezogen, in Kontakt, Angebot gesendet, übernommen –
+     wie im Cockpit beim Öffnen zugeklappt („Kennzahlen“, Inhaber 03.12.2026).
    - Fenster „Aus dem Pool ziehen“ (#dlg-akq-pool): Suche auf dem Server (crm_akquise_pool, der Pool kann groß sein), Bereiche
      zum Antippen, PLZ-Anfang, Liste, „nur mit Telefon“; einzeln ziehen (öffnet den Kontakt) oder mehrere auf einmal.
    - „Neu anlegen“ / „Firmendaten bearbeiten“ (#dlg-akq-kontakt) und „Importieren“ (#dlg-akq-import: Excel, erstes Tabellenblatt
@@ -25,7 +26,7 @@
   const zahlDe = (n) => Number(n || 0).toLocaleString('de-DE');
   let C = null, esc = null;
   /* d: Antwort von crm_akquise (ich, master, importieren, pool, uebernommen) – die Kontakte selbst hält crm.js */
-  const A = { d: null, laedt: null, fehler: '', ansicht: 'meine', q: '', bereich: '', stufe: '', spaeter: false };
+  const A = { d: null, laedt: null, fehler: '', ansicht: 'meine', q: '', bereich: '', stufe: '', spaeter: false, kpis: false };
   const P = { q: '', bereich: '', plz: '', quelle: '', tel: false, wahl: new Map(), nr: 0, d: null, laeuft: false };   // Fenster „Aus dem Pool ziehen“ (wahl: Schlüssel → gewählte Zeile)
   let imp = null;   // Import: { grid, vorschau }
 
@@ -133,13 +134,13 @@
         ${b ? `<div class="crm-akq-knoepfe">${A.d.importieren ? `<button type="button" class="btn" data-akq-import>${C.icon('upload')}Importieren</button>` : ''}
           <button type="button" class="btn" data-akq-neu>${C.icon('plus')}Neu anlegen</button>
           <button type="button" class="btn primary" data-akq-pool-oeffnen>${C.icon('search')}Aus dem Pool ziehen</button></div>` : ''}</div>
-      <div class="crm-kpis crm-akq-kpis">
+      <details class="crm-akq-klappe"${A.kpis ? ' open' : ''}><summary class="crm-link">${C.icon('back')}Kennzahlen</summary><div class="crm-kpis crm-akq-kpis">
         ${wert('Pool', A.d.pool, 'noch niemandem zugeordnet')}
         ${wert(team ? 'Team in der Akquise' : 'Meine Akquise', basis.length, team ? 'von allen gezogen' : 'von mir gezogen', 'akzent')}
         ${wert('In Kontakt', stufeN('kontakt'), 'mindestens eine Notiz')}
         ${wert('Angebot gesendet', stufeN('angebot'), 'per E-Mail oder Notiz „Angebot“')}
         ${wert('Ins CRM übernommen', ueb, 'im ' + monat)}
-      </div>
+      </div></details>
       <div class="crm-leiste">
         <div class="crm-seg" role="group" aria-label="Ansicht">${seg('meine', 'Meine Akquise', offen.filter(mein).length)}${A.d.master ? seg('team', 'Team', offen.length) : ''}${seg('kein', 'Kein Interesse', kein.length)}</div>
         <label class="crm-suche"><span class="sr-only">Suchen</span>${C.icon('search')}<input type="search" id="akq-suche" value="${esc(A.q)}" placeholder="Firma, Ort, Ansprechpartner, Interesse …"></label>
@@ -422,6 +423,7 @@
     if ((el.id === 'aq-firma' || el.id === 'aq-plz') && $('#dlg-akq-kontakt').dataset.trotzdem) doppeltZurueck();
     if (el.id === 'aq-quelle' && imp && imp.vorschau) impZurueck();
   });
+  document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('crm-akq-klappe')) A.kpis = e.target.open; }, true);   // bleibt beim Neuzeichnen, wie es ist
   document.addEventListener('change', (e) => {
     if (!C) return;
     const el = e.target;
