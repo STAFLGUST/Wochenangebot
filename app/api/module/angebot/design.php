@@ -383,7 +383,7 @@ function design_setzen(array $me, string $oid, $design): array
             $i = preg_match('/^e-([a-f0-9]{10})$/', $oid, $m) ? einzel_find($d, $m[1]) : null;
             if ($i === null) fail('Einzelangebot nicht gefunden.', 404);
             if ($wahl === null) unset($d['list'][$i]['design']); else $d['list'][$i]['design'] = $wahl;
-            store_write('einzelangebote', $d);
+            einzel_save($d);
             return $d['list'][$i];
         });
         $name = 'Einzelangebot ' . $e['nr'];

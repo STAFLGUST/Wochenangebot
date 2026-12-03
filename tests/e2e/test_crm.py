@@ -1535,7 +1535,8 @@ check('Einzelangebote im CRM: ohne Recht „Einzelangebote ansehen“ 403, ohne 
       and KO.call('crm_einzel_liste&key=kaaa111111111')[0] == 403 and KO.call('crm_einzel_save', {'key': 'kaaa111111111', 'positions': []})[0] == 403 and N.call('crm_einzel_liste&key=kaaa111111111')[0] == 401)
 st, d = EA.call('crm_einzel_liste&key=kaaa111111111')
 check('Liste eines Kunden: leer, E-Mail und Portalzugang des Kunden', st == 200 and d['liste'] == [] and d['email'] == 'einkauf@musterfleischerei.example' and d['portal'] is True and d['bearbeiten'] is True, d)
-check('Interessent und unbekannter Kunde: keine Einzelangebote (404)', EA.call('crm_einzel_liste&key=' + INT['key'])[0] == 404 and EA.call('crm_einzel_liste&key=kzzz999999999')[0] == 404)
+check('Interessent: Einzelangebote ohne Kundenzugang (nur per E-Mail, test_crm_akquise_angebot.py); unbekannter Kunde 404', EA.call('crm_einzel_liste&key=kzzz999999999')[0] == 404
+      and (lambda x: x[0] == 200 and x[1]['ohneZugang'] is True and x[1]['liste'] == [])(EA.call('crm_einzel_liste&key=' + INT['key'])) and d['ohneZugang'] is False)
 st, d = EA.call('crm_einzel_artikel')
 roh = json.dumps(d)
 art = {a['code']: a for a in d.get('articles', [])}

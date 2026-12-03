@@ -126,7 +126,7 @@
       <div class="crm-seg crm-senden-format" id="senden-format" role="radiogroup" aria-label="Form des Einzelangebots"><label><input type="radio" name="senden-format" value="liste" checked> Liste in der E-Mail</label><label><input type="radio" name="senden-format" value="pdf"> PDF im Anhang</label></div>
     </fieldset>
     <fieldset class="crm-senden-teil"><legend>An</legend><div id="senden-an"></div>
-      <p class="crm-klein">Nur Adressen dieses Kunden: die allgemeine Adresse aus den Stammdaten und die Ansprechpartner im Kundenblatt. Jeder Empfänger bekommt eine eigene E-Mail mit seiner Anrede.</p>
+      <p class="crm-klein">Nur Adressen dieses Kunden: seine allgemeine Adresse und die Ansprechpartner im Kundenblatt. Jeder Empfänger bekommt eine eigene E-Mail mit seiner Anrede.</p>
     </fieldset>
     <label>Persönliche Nachricht (freiwillig)<textarea id="senden-note" maxlength="1000" rows="3" placeholder="z. B. Wie besprochen das Angebot für die Grillsaison."></textarea></label>
     <label class="crm-check" id="senden-verlauf-zeile"><input type="checkbox" id="senden-verlauf" checked><span>Notiz im Verlauf anlegen („E-Mail · … gesendet an …“)</span></label>
@@ -167,7 +167,7 @@
   <div class="crm-akq-fuss"><p class="crm-meldung" id="akq-pool-meldung" role="status"></p>
     <!-- Pool pflegen (nur mit „CRM: Master-Cockpit“): gewählte Kontakte zu einem zusammenfassen oder löschen -->
     <div class="crm-akq-pflege" id="akq-pool-pflege" hidden><label id="akq-pool-haupt-zeile">Zusammenfassen – als Kontakt bleibt <select id="akq-pool-haupt"></select></label>
-      <button type="button" class="btn" id="akq-pool-zusammen">Zusammenfassen</button><button type="button" class="btn gefahr" id="akq-pool-weg">Löschen</button></div>
+      <button type="button" class="btn" id="akq-pool-zusammen" data-akq-pflege="zusammenfassen">Zusammenfassen</button><button type="button" class="btn gefahr" id="akq-pool-weg" data-akq-pflege="loeschen">Löschen</button></div>
     <p class="crm-klein">Gezogene Kontakte stehen unter „Meine Akquise“ und sind aus dem Pool heraus, bis Sie sie zurückgeben.</p>
     <button type="button" class="btn" data-schliessen>Abbrechen</button><button type="button" class="btn primary" id="akq-pool-ziehen" disabled>Ziehen</button></div>
 </dialog>

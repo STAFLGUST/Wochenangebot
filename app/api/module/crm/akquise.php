@@ -32,7 +32,7 @@ const AKQ_VORSCHAU = 30;       // Zeilen, die die Vorschau des Imports zeigt
 const AKQ_STAND_TEXT = ['pool' => 'zurück in den Pool', 'kein' => 'kein Interesse', 'offen' => 'wieder aufgenommen'];
 const AKQ_ZUSATZ = ['website' => [160, 'Website'], 'hinweis' => [300, 'Hinweis']];   // Firmendaten über die Adresse eines Interessenten hinaus
 const AKQ_STANDORTE_MAX = 200; // Standorte an einem zusammengefassten Kontakt
-const AKQ_STANDORT_FELDER = ['firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email'];
+const AKQ_STANDORT_FELDER = ['firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'hinweis'];
 /* Firmendaten eines Kontakts: Name => [Länge, Bezeichnung] */
 function akq_felder(): array { return array_diff_key(CRM_INTERESSENT_FELDER, ['vertreter' => 0, 'vertreter2' => 0]) + AKQ_ZUSATZ; }
 
@@ -77,9 +77,10 @@ function akq_norm(string $firma, string $plz): string
 function akq_bekannt(array $doc): array
 {
     $da = [];
-    foreach ($doc['liste'] as $l) foreach ([$l, ...akq_standorte($l)] as $x) $da[akq_norm($x['firma'], $x['plz'])] = 'vorhanden';   // auch zusammengefasste Standorte
+    foreach ($doc['liste'] as $l) foreach ([$l, ...akq_standorte($l['standorte'] ?? null)] as $x) $da[akq_norm($x['firma'], $x['plz'])] = 'vorhanden';   // auch zusammengefasste Standorte
     foreach (customers_load()['customers'] as $c) if (is_array($c)) $da[akq_norm((string)($c['firma'] ?? ''), (string)($c['plz'] ?? ''))] = 'kunde';
     foreach (crm_interessenten_doc()['liste'] as $c) $da[akq_norm($c['firma'], $c['plz'])] = 'kunde';
+    foreach (crm_kunden_doc()['eintraege'] as $kb) foreach (akq_standorte($kb['akquise']['standorte'] ?? null) as $x) $da[akq_norm($x['firma'], $x['plz'])] = 'kunde';   // Standorte übernommener Kontakte
     return $da;
 }
 
@@ -104,13 +105,30 @@ function akq_verlauf(): array
     }
     return $v;
 }
-/* Standorte eines zusammengefassten Kontakts (akq_zusammenfassen) bzw. der Herkunft im Kundenblatt: je Standort die Felder
-   AKQ_STANDORT_FELDER als Text */
-function akq_standorte($l): array
+/* Standorte eines zusammengefassten Kontakts (akq_zusammenfassen) bzw. der Herkunft im Kundenblatt, beim Lesen und Schreiben:
+   aus der gespeicherten Liste (oder Kontaktzeilen) je Standort die Felder AKQ_STANDORT_FELDER als Text */
+function akq_standorte($liste): array
 {
     $out = [];
-    foreach (is_array($l['standorte'] ?? null) ? $l['standorte'] : [] as $s) if (is_array($s)) $out[] = array_map(fn($f) => (string)($s[$f] ?? ''), array_combine(AKQ_STANDORT_FELDER, AKQ_STANDORT_FELDER));
+    foreach (is_array($liste) ? $liste : [] as $s) {
+        if (!is_array($s)) continue;
+        $o = [];
+        foreach (AKQ_STANDORT_FELDER as $f) $o[$f] = (string)($s[$f] ?? '');
+        $out[] = $o;
+    }
     return $out;
+}
+/* Ein Angebot ging per E-Mail an den Kontakt (Angebotslink oder Einzelangebot, „Angebot senden“): er steht ab jetzt in der Stufe
+   „Angebot“ – auch ohne Vermerk im Verlauf. false, wenn der Schlüssel kein Kontakt in Arbeit ist */
+function akq_angebot_vermerken(string $id): bool
+{
+    if (($id[0] ?? '') !== 'i') return false;   // Kunde der Verwaltung: die Akquise gar nicht erst lesen
+    return with_lock('crm-kunden', function () use ($id) {
+        $doc = akq_doc(); $i = akq_find($doc, $id);
+        if ($i === null || $doc['liste'][$i]['stand'] === 'pool') return false;
+        if (empty($doc['liste'][$i]['angebot'])) { $doc['liste'][$i]['angebot'] = now(); akq_schreiben($doc); }
+        return true;
+    });
 }
 /* Was vorher in der Akquise war (kein Interesse, zurück im Pool) für die Oberfläche – Tag in Ortszeit */
 function akq_hist($hist): array
@@ -123,9 +141,9 @@ function akq_eintrag(array $l, array $blaetter, array $verlauf): array
 {
     $v = $verlauf[$l['id']] ?? null;
     return crm_zeile($l, 'akquise', true, $blaetter, $v['n'] ?? 0) + ['website' => (string)($l['website'] ?? ''), 'hinweis' => (string)($l['hinweis'] ?? ''),
-        'akquise' => ['stand' => $l['stand'], 'stufe' => !$v ? 'neu' : ($v['angebot'] ? 'angebot' : 'kontakt'), 'bereich' => (string)($l['bereich'] ?? ''), 'quelle' => (string)($l['quelle'] ?? ''),
+        'akquise' => ['stand' => $l['stand'], 'stufe' => !empty($l['angebot']) || !empty($v['angebot']) ? 'angebot' : ($v ? 'kontakt' : 'neu'), 'bereich' => (string)($l['bereich'] ?? ''), 'quelle' => (string)($l['quelle'] ?? ''),
                       'von' => (string)($l['von'] ?? ''), 'vonName' => (string)($l['vonName'] ?? ''), 'gezogenAm' => ortstag((string)($l['gezogen'] ?? '')), 'grund' => (string)($l['grund'] ?? ''),
-                      'hist' => akq_hist(array_slice(is_array($l['hist'] ?? null) ? $l['hist'] : [], -3)), 'standorte' => akq_standorte($l)]];
+                      'hist' => akq_hist(array_slice(is_array($l['hist'] ?? null) ? $l['hist'] : [], -3)), 'standorte' => akq_standorte($l['standorte'] ?? null)]];
 }
 /* Mehrere Kontakte für die Oberfläche – Kundenblätter und Verlauf dafür einmal gelesen */
 function akq_eintraege(array $zeilen, ?array $blaetter = null): array
@@ -176,15 +194,15 @@ function akq_pool(array $q): array
         $qn = (string)($l['quelle'] ?? '');
         if ($qn !== '') $quellen[$qn] = ($quellen[$qn] ?? 0) + 1;
         if ($quelle !== '' && $qn !== $quelle) continue;
-        $orte = akq_standorte($l);
+        $orte = akq_standorte($l['standorte'] ?? null);   // PLZ, Telefon und Suchtext gelten auch für die Standorte
         if ($plz !== '' && !array_filter([$l, ...$orte], fn($x) => str_starts_with((string)$x['plz'], $plz))) continue;
-        if ($tel && trim((string)$l['telefon']) === '') continue;
+        if ($tel && !array_filter([$l, ...$orte], fn($x) => trim((string)$x['telefon']) !== '')) continue;
         $text = [$l['firma'], $l['ort'], $l['plz'], $l['ansprechpartner'], $l['telefon'], $l['hinweis'] ?? ''];
         foreach ($orte as $x) array_push($text, $x['firma'], $x['ort'], $x['plz'], $x['telefon']);
         if (!such_passt($suche, $text)) continue;
         $b = (string)($l['bereich'] ?? 'Nicht zugeordnet');
         $jeBereich[$b] = ($jeBereich[$b] ?? 0) + 1;
-        if ($bereich === '' || $b === $bereich) $treffer[] = $l;
+        if ($bereich === '' || $b === $bereich) $treffer[] = $l + ['standorteZahl' => count($orte)];
     }
     usort($treffer, fn($a, $b) => strnatcasecmp($a['firma'], $b['firma']) ?: strcmp($a['id'], $b['id']));
     ksort($quellen, SORT_NATURAL | SORT_FLAG_CASE);
@@ -192,67 +210,66 @@ function akq_pool(array $q): array
     foreach (array_slice($treffer, 0, AKQ_POOL_ZEILEN) as $l) {
         $hist = akq_hist(array_slice(is_array($l['hist'] ?? null) ? $l['hist'] : [], -1));   // schon einmal in der Akquise gewesen
         $zeilen[] = ['id' => $l['id'], 'firma' => $l['firma'], 'plz' => $l['plz'], 'ort' => $l['ort'], 'telefon' => $l['telefon'], 'bereich' => (string)($l['bereich'] ?? ''),
-                     'quelle' => (string)($l['quelle'] ?? ''), 'vorher' => $hist[0] ?? null, 'standorte' => count(akq_standorte($l))];
+                     'quelle' => (string)($l['quelle'] ?? ''), 'vorher' => $hist[0] ?? null, 'standorteZahl' => $l['standorteZahl']];
     }
     return ['ok' => true, 'pool' => $pool, 'treffer' => count($treffer), 'zeilen' => $zeilen, 'bereiche' => (object)$jeBereich, 'quellen' => (object)$quellen];
 }
 
-/* Gewählte Kontakte des Pools für Zusammenfassen und Löschen: Stellen in der Liste nach Schlüssel – 409, wenn einer nicht
-   (mehr) im Pool ist (dann ändert sich nichts) */
-function akq_im_pool(array $doc, $ids, int $min): array
+/* Gewählte Kontakte des Pools für Zusammenfassen und Löschen als Menge ihrer Schlüssel – 409, wenn einer nicht (mehr) im Pool
+   ist (dann ändert sich nichts) */
+function akq_im_pool(array $doc, $ids): array
 {
-    if (!is_array($ids) || !array_is_list($ids) || count(array_filter($ids, 'is_string')) !== count($ids) || count(array_unique($ids)) < $min) fail($min > 1 ? 'Bitte mindestens zwei Kontakte auswählen.' : 'Bitte mindestens einen Kontakt auswählen.', 422);
+    if (!is_array($ids) || !array_is_list($ids) || !$ids || count(array_filter($ids, 'is_string')) !== count($ids)) fail('Bitte mindestens einen Kontakt auswählen.', 422);
     if (count($ids) > AKQ_ZIEHEN_MAX) fail('Höchstens ' . AKQ_ZIEHEN_MAX . ' Kontakte auf einmal.', 422);
-    $stellen = [];
-    foreach (array_unique($ids) as $id) {
-        $i = akq_find($doc, $id);
-        if ($i === null || $doc['liste'][$i]['stand'] !== 'pool') fail('Ein gewählter Kontakt ist nicht mehr im Pool – bitte die Liste neu laden.', 409);
-        $stellen[$id] = $i;
-    }
-    return $stellen;
+    $ids = array_flip($ids);
+    $da = count(array_filter($doc['liste'], fn($l) => isset($ids[$l['id']]) && $l['stand'] === 'pool'));
+    if ($da !== count($ids)) fail('Ein gewählter Kontakt ist nicht mehr im Pool – bitte die Liste neu laden.', 409);
+    return $ids;
 }
-/* Kontakte des Pools zusammenfassen (crm.master, prüft die Aktion): $b['haupt'] bleibt als Kontakt, die übrigen aus $b['ids']
-   werden seine Standorte (mit ihren eigenen Standorten) und verschwinden aus dem Pool. Ein Kontakt, der schon in der Akquise
-   war (hist), behält Kundenblatt und Verlauf unter seinem Schlüssel – er kann nur der Hauptkontakt sein. */
-function akq_zusammenfassen(array $b, array $me): array
+/* Kontakte des Pools zusammenfassen (crm.master, prüft die Aktion): $haupt bleibt als Kontakt, die übrigen aus $ids werden
+   seine Standorte (mit ihren eigenen Standorten) und verschwinden aus dem Pool. Ein Kontakt, der schon in der Akquise war
+   (hist), behält Kundenblatt und Verlauf unter seinem Schlüssel – er kann nur der Hauptkontakt sein. */
+function akq_zusammenfassen($ids, $haupt, array $me): array
 {
-    $haupt = is_string($b['haupt'] ?? null) ? $b['haupt'] : '';
-    $n = with_lock('crm-kunden', function () use ($b, $haupt, $me) {
+    $n = with_lock('crm-kunden', function () use ($ids, $haupt, $me) {
         $doc = akq_doc();
-        $stellen = akq_im_pool($doc, $b['ids'] ?? null, 2);
-        if (!isset($stellen[$haupt])) fail('Bitte den Hauptkontakt aus der Auswahl wählen.', 422);
-        $orte = akq_standorte($doc['liste'][$stellen[$haupt]]);
-        foreach ($stellen as $id => $i) {
-            if ($id === $haupt) continue;
-            $l = $doc['liste'][$i];
+        $ids = akq_im_pool($doc, $ids);
+        if (count($ids) < 2) fail('Bitte mindestens zwei Kontakte auswählen.', 422);
+        if (!is_string($haupt) || !isset($ids[$haupt])) fail('Bitte den Hauptkontakt aus der Auswahl wählen.', 422);
+        $h = akq_find($doc, $haupt);
+        $orte = akq_standorte($doc['liste'][$h]['standorte'] ?? null);
+        foreach ($doc['liste'] as $l) {
+            if (!isset($ids[$l['id']]) || $l['id'] === $haupt) continue;
             if (!empty($l['hist'])) fail('„' . $l['firma'] . '“ war schon in der Akquise – seine Notizen bleiben nur, wenn er der Hauptkontakt ist.', 422);
-            array_push($orte, $l, ...akq_standorte($l));
+            array_push($orte, $l, ...akq_standorte($l['standorte'] ?? null));
         }
         if (count($orte) > AKQ_STANDORTE_MAX) fail('Höchstens ' . AKQ_STANDORTE_MAX . ' Standorte an einem Kontakt.', 422);
-        $doc['liste'][$stellen[$haupt]] = array_merge($doc['liste'][$stellen[$haupt]], ['standorte' => akq_standorte(['standorte' => $orte]), 'geaendert' => now(), 'geaendertVon' => $me['name']]);
-        $doc['liste'] = array_values(array_diff_key($doc['liste'], array_flip(array_diff_key($stellen, [$haupt => 0]))));
+        $doc['liste'][$h] = array_merge($doc['liste'][$h], ['standorte' => akq_standorte($orte), 'geaendert' => now(), 'geaendertVon' => $me['name']]);
+        $doc['liste'] = array_values(array_filter($doc['liste'], fn($l) => !isset($ids[$l['id']]) || $l['id'] === $haupt));
         akq_schreiben($doc);
-        return count($stellen);
+        return count($ids);
     });
-    audit('crm', 'CRM: Akquise – ' . $n . ' Kontakte im Pool zu einem zusammengefasst');
+    audit('crm', 'CRM: Akquise – ' . $n . ' Kontakte im Pool zu einem zusammengefasst (bleibt: ' . $haupt . ')');
     return ['ok' => true, 'zusammengefasst' => $n];
 }
 /* Kontakte aus dem Pool löschen (crm.master, prüft die Aktion) – mit Kundenblatt und Verlauf, falls sie schon in der Akquise
-   waren; nicht umkehrbar. Ein späterer Import derselben Liste legt sie wieder an. */
-function akq_loeschen($ids, array $me): array
+   waren; nicht umkehrbar (die Schlüssel stehen im Protokoll). Ein späterer Import derselben Liste legt sie wieder an.
+   Kundenblatt und Verlauf zuerst, die Zeile zuletzt: nach einem Abbruch räumt ein zweiter Versuch den Rest auf. */
+function akq_loeschen($ids): array
 {
-    $n = with_lock('crm-kunden', function () use ($ids) {
+    $ids = with_lock('crm-kunden', function () use ($ids) {
         $doc = akq_doc();
-        $stellen = akq_im_pool($doc, $ids, 1);
-        $doc['liste'] = array_values(array_diff_key($doc['liste'], array_flip($stellen)));
-        akq_schreiben($doc);
+        $ids = akq_im_pool($doc, $ids);
         $kb = crm_kunden_doc();
-        if (array_intersect_key($kb['eintraege'], $stellen)) { $kb['eintraege'] = array_diff_key($kb['eintraege'], $stellen); crm_schreiben('crm-kunden', $kb); }
-        $akt = crm_aktivitaeten_doc(); $bleibt = array_values(array_filter($akt['liste'], fn($a) => !isset($stellen[$a['key'] ?? ''])));
+        if (array_intersect_key($kb['eintraege'], $ids)) { $kb['eintraege'] = array_diff_key($kb['eintraege'], $ids); crm_schreiben('crm-kunden', $kb); }
+        $akt = crm_aktivitaeten_doc(); $bleibt = array_values(array_filter($akt['liste'], fn($a) => !isset($ids[$a['key'] ?? ''])));
         if (count($bleibt) !== count($akt['liste'])) { $akt['liste'] = $bleibt; crm_schreiben('crm-aktivitaeten', $akt); }
-        return count($stellen);
+        $doc['liste'] = array_values(array_filter($doc['liste'], fn($l) => !isset($ids[$l['id']])));
+        akq_schreiben($doc);
+        return array_keys($ids);
     });
-    audit('crm', 'CRM: Akquise – ' . $n . ($n === 1 ? ' Kontakt' : ' Kontakte') . ' aus dem Pool gelöscht');
+    $n = count($ids);
+    audit('crm', 'CRM: Akquise – ' . $n . ($n === 1 ? ' Kontakt' : ' Kontakte') . ' aus dem Pool gelöscht (' . implode(', ', $ids) . ')');
     return ['ok' => true, 'geloescht' => $n];
 }
 
@@ -370,7 +387,7 @@ function akq_uebernehmen($id, array $me): string
             $kb['eintraege'][$id] = array_merge($blatt, empty($blatt['segment']) && ($l['bereich'] ?? '') !== '' ? ['segment' => $l['bereich']] : [], [
                 'akquise' => ['quelle' => (string)($l['quelle'] ?? ''), 'gezogen' => (string)($l['gezogen'] ?? ''), 'von' => (string)($l['vonName'] ?? ''), 'vonId' => (string)($l['von'] ?? ''),
                               'uebernommen' => date('Y-m-d'), 'website' => (string)($l['website'] ?? ''), 'hinweis' => (string)($l['hinweis'] ?? ''), 'hist' => is_array($l['hist'] ?? null) ? $l['hist'] : [],
-                              'standorte' => akq_standorte($l)],
+                              'standorte' => akq_standorte($l['standorte'] ?? null)],
                 'geaendert' => now(), 'geaendertVon' => $me['name']]);
             crm_schreiben('crm-kunden', $kb);
         }

@@ -336,7 +336,7 @@ function crm_liste(): array
         $a = $blaetter[$i['id']]['akquise'] ?? null;
         if (is_array($a)) {   // aus der Akquise übernommen (akq_uebernehmen): Website, Hinweis und Herkunft stehen im Kundenblatt
             $row += ['website' => (string)($a['website'] ?? ''), 'hinweis' => (string)($a['hinweis'] ?? ''),
-                     'herkunft' => ['quelle' => (string)($a['quelle'] ?? ''), 'uebernommen' => (string)($a['uebernommen'] ?? ''), 'hist' => akq_hist($a['hist'] ?? []), 'standorte' => akq_standorte($a)]];
+                     'herkunft' => ['quelle' => (string)($a['quelle'] ?? ''), 'uebernommen' => (string)($a['uebernommen'] ?? ''), 'hist' => akq_hist($a['hist'] ?? []), 'standorte' => akq_standorte($a['standorte'] ?? null)]];
         }
         $out[] = $row;
     }
