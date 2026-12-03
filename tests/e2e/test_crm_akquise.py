@@ -1,0 +1,539 @@
+"""CRM · Akquise (Modul crm, Reiter „Akquise“ unter /module/crm/, Inhaber 03.12.2026).
+
+Geprüft: Rechte serverseitig (GR-103: ohne Anmeldung, ohne CRM-Recht, nur ansehen, Import nur mit crm.master, Poolsuche nur
+per POST); Import einer Liste als Raster (Vorschau schreibt nichts; neu / doppelt in der Datei / schon Kunde / ohne Firma;
+PLZ ohne führende Null, unbekannter Bereich → Standard, ungültige E-Mail geleert; zweiter Import überspringt alles; Grenzen);
+Poolsuche (Suchregel der Plattform, Bereich, PLZ-Anfang, Liste, nur mit Telefon; Antwort ohne E-Mail und Hinweis); Ziehen
+(mehrere, schon vergeben, Grenzen); gezogene Kontakte stehen in keiner Liste des CRM und nicht im CSV; Kundenblatt und Verlauf
+des CRM für gezogene Kontakte (Ansprechpartner, Interessen, Notiz → „in Kontakt“, Notiz „Angebot“ → „Angebot gesendet“),
+für Kontakte im Pool nicht; Feld „Interessen“ (Bausteine und Hinweis, Grenzen, gleichzeitiges Bearbeiten, Vorschläge mit
+„Weitere“, auch für Kunden der Verwaltung); von Hand anlegen und Firmendaten ändern (Prüfungen, nur wer gezogen hat oder
+crm.master); Stand (kein Interesse mit Grund, wieder aufnehmen, zurück in den Pool – nächster Schritt entfällt, Verlauf und
+Interessen bleiben für den Nächsten); Übernahme ins CRM (wird Interessent mit gleichem Schlüssel, Vertreter des Mitarbeiters,
+Bereich → Kategorie, Ansprechpartner/Interessen/Verlauf bleiben, wiederholbar, nichts doppelt; spätere Änderung des
+Interessenten behält Website, Hinweis und Herkunft); Stammdaten der Verwaltung unverändert (E-1). Oberfläche: Reiter mit Zahl,
+Liste nach Dringlichkeit, Fenster „Aus dem Pool ziehen“, Kontakt im Kunden-Pop-up (Leiste, Interesse eintragen per Tastatur,
+Notiz, Firmendaten), „Kein Interesse“, Übernahme, „Neu anlegen“, Import einer Excel-Datei; 1280 und 390 px, hell und dunkel.
+Nur synthetische Testdaten.
+
+Nutzer: vera (sehen + bearbeiten, Vertreter 11), tom (sehen + bearbeiten, Vertreter 12), mara (dazu Master und Export),
+leo (nur sehen), otto (ohne CRM-Recht). Kunde der Verwaltung: 900001 Musterfleischerei Nord GmbH (20095 Hamburg).
+"""
+import datetime as dt
+import json
+import os
+import sys
+
+import openpyxl
+from playwright.sync_api import sync_playwright
+
+from kunden_hilfe import Client, B
+from umgebung import SH, WORK, storage_raw, storage_write
+
+PW = 'Sicheres-Passwort-1'
+res = []
+fehler = []
+
+
+def check(n, c, i=''):
+    res.append(bool(c)); print(('PASS ' if c else 'FAIL ') + n + (('  ' + str(i)[:500]) if i else ''))
+
+
+def dokument(name):
+    raw = storage_raw(name)
+    if not raw:
+        return None
+    if raw.startswith('<?php'):
+        raw = raw.split('\n', 1)[1]
+    return json.loads(raw)
+
+
+HEUTE = dt.date.today()
+MORGEN = (HEUTE + dt.timedelta(days=1)).isoformat()
+
+# ── Testdaten: Vertreter und ein Kunde der Verwaltung (für „schon Kunde“ beim Import) ──
+storage_write('vertreter', {'rev': 1, 'groups': [{'nr': '11', 'name': 'Vera Vertrieb', 'kurz': 'VV', 'telefon': '', 'plz': '', 'ort': '', 'land': ''},
+                                                 {'nr': '12', 'name': 'Tom Tour', 'kurz': 'TT', 'telefon': '', 'plz': '', 'ort': '', 'land': ''}]})
+storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleischereien Nord', 'klasse': '', 'kategorie': ''}]})
+storage_write('kunden', {'rev': 3, 'updatedAt': '2026-10-01T08:00:00Z', 'customers': [
+    {'id': 'kaaa111111111', 'nr': '900001', 'gruppe': '5', 'vertreter': '11', 'vertreter2': '', 'firma': 'Musterfleischerei Nord GmbH', 'ansprechpartner': '', 'strasse': 'Musterstr. 10',
+     'plz': '20095', 'ort': 'Hamburg', 'land': '', 'email': '', 'telefon': '040 1234567', 'notiz': '', 'angebote': [], 'active': True, 'login': None, 'mailAngebot': True,
+     'created': '2026-10-01T08:00:00Z', 'changed': '2026-10-01T08:00:00Z'}]})
+kunden_vorher = storage_raw('kunden')
+
+A = Client('198.51.100.2')
+check('Administrator angemeldet', A.call('login', {'username': 'admin', 'password': PW})[0] == 200)
+BEARB = ['crm.sehen', 'crm.bearbeiten']
+for u, n, r, p, extra in (('vera', 'Vera Vertrieb', 'editor', 'Vertrieb-Zugang-11', {'grant': BEARB, 'vertreter': '11'}),
+                          ('tom', 'Tom Tour', 'editor', 'Vertrieb-Zugang-12', {'grant': BEARB, 'vertreter': '12'}),
+                          ('mara', 'Mara Master', 'editor', 'Leitung-Zugang-77', {'grant': BEARB + ['crm.master', 'crm.exportieren']}),
+                          ('leo', 'Leo Leser', 'viewer', 'Leser-Zugang-31', {'grant': ['crm.sehen']}),
+                          ('otto', 'Otto Ohne', 'editor', 'Konto-Passwort-9', {})):
+    st, r_ = A.call('user_save', {'id': '', 'name': n, 'username': u, 'role': r, 'active': True, 'password': p, 'mustChange': False, **extra})
+    assert st == 200, r_
+ids = {u['username']: u['id'] for u in A.call('users')[1]['users']}
+V = Client('198.51.100.11'); V.call('login', {'username': 'vera', 'password': 'Vertrieb-Zugang-11'})
+T = Client('198.51.100.12'); T.call('login', {'username': 'tom', 'password': 'Vertrieb-Zugang-12'})
+M = Client('198.51.100.13'); M.call('login', {'username': 'mara', 'password': 'Leitung-Zugang-77'})
+L = Client('198.51.100.14'); L.call('login', {'username': 'leo', 'password': 'Leser-Zugang-31'})
+O = Client('198.51.100.15'); O.call('login', {'username': 'otto', 'password': 'Konto-Passwort-9'})
+N = Client('198.51.100.16')
+
+# ── Rechte (GR-103) ──
+check('ohne Anmeldung: 401 (ansehen und ziehen)', N.call('crm_akquise')[0] == 401 and N.call('crm_akquise_ziehen', {'ids': ['x']})[0] == 401)
+check('ohne CRM-Recht: 403', O.call('crm_akquise')[0] == 403 and O.call('crm_akquise_pool', {})[0] == 403)
+st, d = L.call('crm_akquise')
+check('crm.sehen: Reiter ok, leer, kein Import, kein Master', st == 200 and d['kontakte'] == [] and d['pool'] == 0 and d['importieren'] is False and d['master'] is False
+      and d['uebernommen'] == {'meine': 0} and d['ich'] == ids['leo'], d)
+for a, b in (('crm_akquise_ziehen', {'ids': ['x']}), ('crm_akquise_save', {'firma': 'Neu GmbH'}), ('crm_akquise_stand', {'id': 'x', 'stand': 'kein'}),
+             ('crm_akquise_uebernehmen', {'id': 'x'}), ('crm_akquise_import', {'grid': [['Firma'], ['X GmbH']], 'quelle': 'x'})):
+    check(f'{a}: nur ansehen → 403', L.call(a, b)[0] == 403)
+check('Poolsuche nur per POST (Suchwörter nie in der Adresse): GET → 405', V.call('crm_akquise_pool&q=grill')[0] == 405)
+
+# ── Import einer Liste (nur mit crm.master) ──
+KOPF = ['Firma', 'Straße', 'PLZ', 'Ort', 'Telefon', 'E-Mail', 'Ansprechpartner', 'Bereich', 'Website', 'Hinweis']
+ZEILEN = [
+    ['Grillhaus Muster GmbH', 'Musterstr. 12', '20095', 'Hamburg', '040 5550 100', 'info@grillhaus-muster.example', 'Karl Koch', 'Gastronomie', 'grillhaus-muster.example', 'Empfehlung'],
+    ['Steakhaus Beispiel', 'Beispielweg 3', '22765', 'Hamburg', '040 5550 200', '', '', 'gastronomie', '', ''],          # Bereich klein geschrieben
+    ['Fleischerei Beispiel & Sohn', 'Marktplatz 1', '23552', 'Lübeck', '0451 5550 300', '', 'Herr Beispiel', 'Fleischerei', '', ''],
+    ['Catering Muster KG', 'Hafenstr. 8', '24103', 'Kiel', '', 'kontakt@catering-muster.example', '', 'Catering', '', ''],   # ohne Telefon
+    ['Probe Imbiss', 'Testgasse 2', 1067, 'Dresden', '0351 5550 400', '', '', 'Imbiss', '', ''],                           # PLZ als Zahl, Bereich unbekannt
+    ['Grillhaus  Muster', '', '20095', 'Hamburg', '', '', '', '', '', ''],                                                 # doppelt in der Datei (ohne Rechtsform)
+    ['Musterfleischerei Nord', '', '20095', 'Hamburg', '', '', '', '', '', ''],                                            # schon Kunde der Verwaltung
+    ['', '', '99999', 'Ohnefirma', '', '', '', '', '', ''],                                                               # ohne Firma
+    [None, None, None, None, None, None, None, None, None, None],                                                          # Leerzeile
+    ['Bistro Beispiel', '', '21335', 'Lüneburg', '04131 5550 50', 'kein-at-zeichen', '', 'Gastronomie', '', ''],           # ungültige E-Mail
+]
+GRID = [KOPF] + ZEILEN
+IMP = {'grid': GRID, 'quelle': 'Gastro Nord 12/2026', 'bereich': 'Sonstige'}
+check('Import: ohne crm.master 403 (bearbeiten genügt nicht)', V.call('crm_akquise_import', IMP)[0] == 403)
+st, d = M.call('crm_akquise_import', IMP)
+check('Import-Vorschau: 6 neu, 1 doppelt, 1 schon Kunde, 1 ohne Firma; Leerzeile zählt nicht', st == 200 and d['uebernommen'] is False
+      and d['zahlen'] == {'neu': 6, 'doppelt': 1, 'vorhanden': 0, 'kunde': 1, 'fehler': 1}, d.get('zahlen'))
+check('Import-Vorschau: erkannte Spalten mit Namen, Zeilen mit Nummer der Datei und Art',
+      d['spalten'] == ['Firma', 'Straße', 'PLZ', 'Ort', 'Telefon', 'E-Mail', 'Ansprechpartner', 'Bereich', 'Website', 'Hinweis']
+      and [(z['zeile'], z['art']) for z in d['zeilen']] == [(2, 'neu'), (3, 'neu'), (4, 'neu'), (5, 'neu'), (6, 'neu'), (7, 'doppelt'), (8, 'kunde'), (9, 'fehler'), (11, 'neu')]
+      and d['zeilen'][4]['ort'] == '01067 Dresden', d.get('zeilen'))
+check('Import-Vorschau schreibt nichts', dokument('crm-akquise') is None and M.call('crm_akquise')[1]['pool'] == 0)
+check('Import: ohne Namen der Liste → 422', M.call('crm_akquise_import', {**IMP, 'quelle': ' '})[0] == 422)
+check('Import: ohne Spalte „Firma“ → 422', M.call('crm_akquise_import', {**IMP, 'grid': [['Ort', 'PLZ'], ['Kiel', '24103']]})[0] == 422)
+check('Import: nur Kopfzeile → 422', M.call('crm_akquise_import', {**IMP, 'grid': [KOPF]})[0] == 422)
+check('Import: mehr als 5000 Zeilen → 422', M.call('crm_akquise_import', {**IMP, 'grid': [['Firma']] + [[f'Firma {i}'] for i in range(5001)]})[0] == 422)
+check('Import: unbekannter Standard-Bereich → 422', M.call('crm_akquise_import', {**IMP, 'bereich': 'Imbissbuden'})[0] == 422)
+st, d = M.call('crm_akquise_import', {**IMP, 'uebernehmen': True})
+check('Import übernommen: 6 Kontakte im Pool', st == 200 and d['uebernommen'] is True and d['zahlen']['neu'] == 6 and M.call('crm_akquise')[1]['pool'] == 6, d.get('zahlen'))
+roh = {x['firma']: x for x in dokument('crm-akquise')['liste']}
+check('Import gespeichert: PLZ mit führender Null, unbekannter Bereich → Standard, Bereich unabhängig von der Schreibweise, ungültige E-Mail geleert',
+      roh['Probe Imbiss']['plz'] == '01067' and roh['Probe Imbiss']['bereich'] == 'Sonstige' and roh['Steakhaus Beispiel']['bereich'] == 'Gastronomie'
+      and roh['Bistro Beispiel']['email'] == '' and roh['Grillhaus Muster GmbH']['email'] == 'info@grillhaus-muster.example', roh['Probe Imbiss'])
+check('Import gespeichert: alle im Pool, Liste und Schlüssel wie ein Interessent („i…“)',
+      all(x['stand'] == 'pool' and x['quelle'] == 'Gastro Nord 12/2026' and x['id'].startswith('i') and x['von'] == '' for x in roh.values()) and len(roh) == 6)
+st, d = M.call('crm_akquise_import', {**IMP, 'uebernehmen': True})
+check('Zweiter Import derselben Datei: alles schon vorhanden, nichts geschrieben', st == 200 and d['uebernommen'] is False
+      and d['zahlen'] == {'neu': 0, 'doppelt': 0, 'vorhanden': 7, 'kunde': 1, 'fehler': 1} and len(dokument('crm-akquise')['liste']) == 6, d.get('zahlen'))
+ID = {x['firma']: x['id'] for x in roh.values()}
+GRILL, STEAK, FLEISCH, CATERING, IMBISS, BISTRO = (ID[f] for f in ('Grillhaus Muster GmbH', 'Steakhaus Beispiel', 'Fleischerei Beispiel & Sohn', 'Catering Muster KG', 'Probe Imbiss', 'Bistro Beispiel'))
+
+# ── Poolsuche ──
+def pool(c=V, **q):
+    st_, d_ = c.call('crm_akquise_pool', q)
+    assert st_ == 200, (st_, d_)
+    return d_
+
+
+d = pool()
+check('Pool: alle 6, nach Firma geordnet, Bereiche und Listen mit Anzahl', d['pool'] == 6 and d['treffer'] == 6
+      and [z['firma'] for z in d['zeilen']] == sorted(ID, key=str.casefold) and d['bereiche'] == {'Gastronomie': 3, 'Fleischerei': 1, 'Catering': 1, 'Sonstige': 1}
+      and d['quellen'] == {'Gastro Nord 12/2026': 6}, (d['bereiche'], d['quellen']))
+check('Pool: Zeilen nur mit dem Nötigen (keine E-Mail, kein Hinweis, kein Ansprechpartner)',
+      set(d['zeilen'][0]) == {'id', 'firma', 'plz', 'ort', 'telefon', 'bereich', 'quelle', 'vorher'} and 'example' not in json.dumps(d), d['zeilen'][0])
+check('Poolsuche: mehrere Wörter über Felder („grill hamburg“), Umlaut ausgeschrieben („luebeck“), Telefon ohne Gliederung',
+      [z['id'] for z in pool(q='grill hamburg')['zeilen']] == [GRILL] and [z['id'] for z in pool(q='luebeck')['zeilen']] == [FLEISCH]
+      and [z['id'] for z in pool(q='04515550300')['zeilen']] == [FLEISCH])
+d = pool(bereich='Gastronomie')
+check('Poolsuche: Bereich – Treffer gefiltert, die Zahlen je Bereich bleiben für die Auswahl', d['treffer'] == 3 and d['bereiche']['Fleischerei'] == 1 and d['pool'] == 6, d['bereiche'])
+check('Poolsuche: PLZ-Anfang und „nur mit Telefon“', pool(plz='2')['treffer'] == 5 and pool(plz='01')['treffer'] == 1 and pool(tel=True)['treffer'] == 5
+      and CATERING not in [z['id'] for z in pool(tel=True)['zeilen']])
+check('Poolsuche: Liste; unbekannte Liste → nichts', pool(quelle='Gastro Nord 12/2026')['treffer'] == 6 and pool(quelle='Andere')['treffer'] == 0)
+check('Poolsuche: unbekannter Bereich → 422', V.call('crm_akquise_pool', {'bereich': 'Imbissbuden'})[0] == 422)
+check('Poolsuche: auch mit „nur ansehen“', pool(L)['treffer'] == 6)
+check('Kontakt im Pool ist kein Kunde des CRM: Verlauf und Kundenblatt 404', V.call('crm_verlauf&key=' + GRILL)[0] == 404
+      and V.call('crm_kunde_save', {'key': GRILL, 'felder': {'praeferenz': 'x'}})[0] == 404 and V.call('crm_aktivitaet', {'key': GRILL, 'art': 'Notiz', 'notiz': 'x'})[0] == 404)
+
+# ── Ziehen ──
+check('Ziehen: leere Auswahl → 422, mehr als 25 → 422', V.call('crm_akquise_ziehen', {'ids': []})[0] == 422 and V.call('crm_akquise_ziehen', {'ids': [f'i{i}' for i in range(26)]})[0] == 422)
+st, d = V.call('crm_akquise_ziehen', {'ids': [GRILL, STEAK, 'iunbekannt']})
+k = {x['key']: x for x in d.get('kontakte', [])}
+check('Ziehen: zwei Kontakte gehören jetzt Vera (unbekannter Schlüssel zählt nicht)', st == 200 and set(k) == {GRILL, STEAK} and d['vergeben'] == []
+      and all(x['art'] == 'akquise' and x['akquise']['stand'] == 'offen' and x['akquise']['stufe'] == 'neu' and x['akquise']['von'] == ids['vera']
+              and x['akquise']['vonName'] == 'Vera Vertrieb' and x['akquise']['gezogenAm'] == HEUTE.isoformat() for x in k.values()), d)
+check('Gezogener Kontakt: Form wie ein CRM-Eintrag (Firmendaten, leeres Kundenblatt, Bereich, Liste)', k[GRILL]['firma'] == 'Grillhaus Muster GmbH' and k[GRILL]['website'] == 'grillhaus-muster.example'
+      and k[GRILL]['hinweis'] == 'Empfehlung' and k[GRILL]['crm']['kontakte'] == [] and k[GRILL]['crm']['interessen'] == [] and k[GRILL]['akquise']['bereich'] == 'Gastronomie'
+      and k[GRILL]['akquise']['quelle'] == 'Gastro Nord 12/2026' and k[GRILL]['nr'] == '' and k[GRILL]['vertreter'] == '', k[GRILL])
+st, d = T.call('crm_akquise_ziehen', {'ids': [STEAK, FLEISCH]})
+check('Ziehen: schon vergebener Kontakt wird genannt, nicht gezogen', st == 200 and [x['key'] for x in d['kontakte']] == [FLEISCH] and d['vergeben'] == ['Steakhaus Beispiel'], d)
+check('Pool danach: 3; gezogene sind nicht mehr auffindbar', pool()['pool'] == 3 and pool(q='steakhaus')['treffer'] == 0)
+check('„Meine Akquise“: Vera 2, Tom 1, nur ansehen 0; Master sieht alle 3',
+      {x['key'] for x in V.call('crm_akquise')[1]['kontakte']} == {GRILL, STEAK} and [x['key'] for x in T.call('crm_akquise')[1]['kontakte']] == [FLEISCH]
+      and L.call('crm_akquise')[1]['kontakte'] == [] and len(M.call('crm_akquise')[1]['kontakte']) == 3 and M.call('crm_akquise')[1]['master'] is True
+      and M.call('crm_akquise')[1]['importieren'] is True and M.call('crm_akquise')[1]['uebernommen'] == {'meine': 0, 'alle': 0})
+st, d = M.call('crm_start')
+check('Kontakte der Akquise stehen in keiner Liste des CRM (Start) und nicht im CSV', st == 200 and [x['key'] for x in d['kunden']] == ['kaaa111111111']
+      and 'Grillhaus' not in M.call('crm_export', {}, raw=True)[2], [x['key'] for x in d.get('kunden', [])])
+
+# ── Gezogener Kontakt: Kundenblatt und Verlauf des CRM ──
+AP = [{'name': 'Karl Koch', 'funktion': 'Küchenchef', 'telefon': '0172 5550123', 'telefon2': '', 'email': 'koch@grillhaus-muster.example', 'notiz': 'entscheidet über die Karte'}]
+st, d = V.call('crm_kunde_save', {'key': GRILL, 'felder': {'kontakte': AP}})
+check('Gezogener Kontakt: Ansprechpartner im Kundenblatt, Antwort bleibt ein Kontakt der Akquise', st == 200 and d['kunde']['art'] == 'akquise' and d['kunde']['crm']['kontakte'] == AP, d)
+INT1 = [{'b': ['Rind', 'Südamerika', 'Kugel'], 't': 'ca. 150 kg pro Woche, frisch'}]
+st, d = V.call('crm_kunde_save', {'key': GRILL, 'felder': {'interessen': INT1}, 'vorher': {'interessen': []}})
+check('Interessen: Bausteine und Hinweis gespeichert', st == 200 and d['kunde']['crm']['interessen'] == INT1, d)
+st, d = V.call('crm_kunde_save', {'key': GRILL, 'felder': {'interessen': INT1 + [{'b': ['Rind', 'rind ', 'Flanksteak', ''], 't': ''}, {'b': [], 't': ''}]}, 'vorher': {'interessen': INT1}})
+INT2 = INT1 + [{'b': ['Rind', 'rind', 'Flanksteak'], 't': ''}]
+check('Interessen: leere Bausteine und leere Einträge entfallen, gleiche Bausteine einmal', st == 200 and d['kunde']['crm']['interessen'] == INT2, d['kunde']['crm']['interessen'] if st == 200 else d)
+st, d = V.call('crm_kunde_save', {'key': GRILL, 'felder': {'interessen': []}, 'vorher': {'interessen': INT1}})
+check('Interessen: gleichzeitiges Bearbeiten → 409 mit der aktuellen Fassung, nichts überschrieben', st == 409 and d['kunde']['crm']['interessen'] == INT2, (st, d))
+for name, wert in (('mehr als 20 Interessen', [{'b': ['Rind'], 't': str(i)} for i in range(21)]), ('mehr als 8 Bausteine', [{'b': [f'B{i}' for i in range(9)], 't': ''}]),
+                   ('Baustein über 40 Zeichen', [{'b': ['x' * 41], 't': ''}]), ('Hinweis über 160 Zeichen', [{'b': [], 't': 'x' * 161}]), ('keine Liste', 'Rind'), ('Baustein keine Liste', [{'b': 'Rind', 't': ''}])):
+    check(f'Interessen: {name} → 422', V.call('crm_kunde_save', {'key': GRILL, 'felder': {'interessen': wert}})[0] == 422)
+bs = V.call('crm_start')[1]['bausteine']
+check('Vorschläge: feste Gruppen und unter „Weitere“ das eigene Stichwort', list(bs) == ['Tierart', 'Herkunft', 'Teilstück', 'Zustand und Besonderes', 'Weitere']
+      and 'Rind' in bs['Tierart'] and 'Südamerika' in bs['Herkunft'] and 'Kugel' in bs['Teilstück'] and bs['Weitere'] == ['Flanksteak'], bs)
+st, d = V.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'interessen': [{'b': ['Schwein', 'Nacken'], 't': ''}]}})
+check('Interessen auch am Kunden der Verwaltung (Kundenblatt)', st == 200 and d['kunde']['art'] == 'kunde' and d['kunde']['crm']['interessen'] == [{'b': ['Schwein', 'Nacken'], 't': ''}])
+st, d = V.call('crm_aktivitaet', {'key': GRILL, 'art': 'Telefonat', 'notiz': 'Küchenchef möchte Kugel aus Südamerika testen.', 'naechster': 'Muster Kugel anbieten', 'faellig': MORGEN})
+check('Notiz am Kontakt: Stufe „in Kontakt“, nächster Schritt und Wiedervorlage im Kundenblatt', st == 200 and d['kunde']['akquise']['stufe'] == 'kontakt'
+      and d['kunde']['crm']['naechsterSchritt'] == 'Muster Kugel anbieten' and d['kunde']['crm']['wiedervorlage'] == MORGEN and d['kunde']['crm']['letzterKontakt'] == HEUTE.isoformat(), d)
+V.call('crm_aktivitaet', {'key': GRILL, 'art': 'Angebot', 'notiz': 'Wochenangebot KW 49 gesendet.'})
+st, d = V.call('crm_aktivitaet', {'key': GRILL, 'art': 'Telefonat', 'notiz': 'Nachgefasst.'})
+check('Notiz „Angebot“: Stufe „Angebot gesendet“ – bleibt auch nach weiteren Notizen', st == 200 and d['kunde']['akquise']['stufe'] == 'angebot')
+check('Verlauf des Kontakts: 3 Einträge', len(V.call('crm_verlauf&key=' + GRILL)[1]['aktivitaeten']) == 3)
+st, d = M.call('crm_start')
+check('Notizen an Kontakten der Akquise zählen im CRM nicht mit (letzte Aktivitäten, Statistik)', d['letzte'] == [] and d['statistik']['gesamt'] == 0, d.get('statistik'))
+
+# ── Von Hand anlegen, Firmendaten ändern ──
+st, d = V.call('crm_akquise_save', {'firma': 'Landhotel Muster', 'plz': '25335', 'ort': 'Elmshorn', 'bereich': 'Gastronomie', 'telefon': '04121 5550 60', 'website': 'landhotel-muster.example'})
+LAND = d['kontakt']['key'] if st == 200 else ''
+check('Neu anlegen: gehört gleich dem Anlegenden', st == 200 and d['pool'] is False and d['kontakt']['akquise']['von'] == ids['vera'] and d['kontakt']['akquise']['quelle'] == 'Von Hand angelegt'
+      and d['kontakt']['akquise']['stand'] == 'offen' and d['kontakt']['akquise']['bereich'] == 'Gastronomie' and LAND.startswith('i'), d)
+st, d = V.call('crm_akquise_save', {'firma': 'Pool-Metzgerei Beispiel', 'plz': '30159', 'ort': 'Hannover', 'pool': True})
+check('Neu anlegen „nur in den Pool“: kein eigener Kontakt, Pool wächst, Bereich „Nicht zugeordnet“', st == 200 and d['pool'] is True and d['kontakt'] is None and pool()['pool'] == 4
+      and pool(q='pool-metzgerei')['zeilen'][0]['bereich'] == 'Nicht zugeordnet', d)
+POOLM = pool(q='pool-metzgerei')['zeilen'][0]['id']
+for name, b in (('Firma zu kurz', {'firma': 'X'}), ('deutsche PLZ vierstellig', {'firma': 'Neu GmbH', 'plz': '2533'}), ('ungültige E-Mail', {'firma': 'Neu GmbH', 'email': 'kein-at'}),
+                ('unbekannter Bereich', {'firma': 'Neu GmbH', 'bereich': 'Imbissbuden'}), ('Firma über 120 Zeichen', {'firma': 'x' * 121})):
+    check(f'Neu anlegen: {name} → 422', V.call('crm_akquise_save', b)[0] == 422)
+st, d = V.call('crm_akquise_save', {'id': GRILL, 'firma': 'Grillhaus Muster GmbH', 'strasse': 'Musterstr. 12', 'plz': '20095', 'ort': 'Hamburg', 'telefon': '040 5550 111',
+                                    'email': 'info@grillhaus-muster.example', 'website': 'grillhaus-muster.example', 'hinweis': 'Kauft bisher beim Großmarkt', 'bereich': 'Gastronomie'})
+check('Firmendaten ändern: gespeichert, Kundenblatt und Stand unberührt', st == 200 and d['kontakt']['telefon'] == '040 5550 111' and d['kontakt']['hinweis'] == 'Kauft bisher beim Großmarkt'
+      and d['kontakt']['crm']['interessen'] == INT2 and d['kontakt']['akquise']['stufe'] == 'angebot' and d['kontakt']['akquise']['von'] == ids['vera'], d)
+check('Firmendaten ändern: Kollege 403, Master 200, Kontakt im Pool 404, unbekannt 404',
+      T.call('crm_akquise_save', {'id': GRILL, 'firma': 'Fremd GmbH'})[0] == 403 and M.call('crm_akquise_save', {'id': STEAK, 'firma': 'Steakhaus Beispiel', 'plz': '22765', 'ort': 'Hamburg', 'bereich': 'Gastronomie'})[0] == 200
+      and V.call('crm_akquise_save', {'id': IMBISS, 'firma': 'Probe Imbiss'})[0] == 404 and V.call('crm_akquise_save', {'id': 'iunbekannt', 'firma': 'Neu GmbH'})[0] == 404)
+
+# ── Stand: kein Interesse, wieder aufnehmen, zurück in den Pool ──
+V.call('crm_aktivitaet', {'key': STEAK, 'art': 'Telefonat', 'notiz': 'Hat einen festen Lieferanten.', 'naechster': 'In einem Jahr nachfragen', 'faellig': MORGEN})
+V.call('crm_kunde_save', {'key': STEAK, 'felder': {'interessen': [{'b': ['Rind', 'USA'], 't': ''}]}})
+check('Stand: Kollege 403, ungültiger Stand 422, Kontakt im Pool 404', T.call('crm_akquise_stand', {'id': STEAK, 'stand': 'kein'})[0] == 403
+      and V.call('crm_akquise_stand', {'id': STEAK, 'stand': 'weg'})[0] == 422 and V.call('crm_akquise_stand', {'id': IMBISS, 'stand': 'kein'})[0] == 404)
+st, d = V.call('crm_akquise_stand', {'id': STEAK, 'stand': 'kein', 'grund': 'fester Lieferant'})
+check('Kein Interesse: Stand und Grund, nächster Schritt und Wiedervorlage entfallen, Interessen bleiben', st == 200 and d['kontakt']['akquise']['stand'] == 'kein'
+      and d['kontakt']['akquise']['grund'] == 'fester Lieferant' and d['kontakt']['crm']['naechsterSchritt'] == '' and d['kontakt']['crm']['wiedervorlage'] == ''
+      and d['kontakt']['crm']['interessen'] == [{'b': ['Rind', 'USA'], 't': ''}] and d['kontakt']['akquise']['hist'][-1]['was'] == 'kein Interesse: fester Lieferant', d)
+check('Kein Interesse: lässt sich nicht ins CRM übernehmen (404)', V.call('crm_akquise_uebernehmen', {'id': STEAK})[0] == 404)
+st, d = V.call('crm_akquise_stand', {'id': STEAK, 'stand': 'offen'})
+check('Wieder aufnehmen: offen, Grund leer', st == 200 and d['kontakt']['akquise']['stand'] == 'offen' and d['kontakt']['akquise']['grund'] == '')
+V.call('crm_akquise_stand', {'id': STEAK, 'stand': 'kein', 'grund': 'fester Lieferant'})
+st, d = V.call('crm_akquise_stand', {'id': STEAK, 'stand': 'pool'})
+z = pool(q='steakhaus')['zeilen']
+check('Zurück in den Pool: kein eigener Kontakt mehr, im Pool mit Hinweis, was war', st == 200 and d['kontakt'] is None and len(z) == 1
+      and z[0]['vorher'] == {'was': 'kein Interesse (fester Lieferant), zurück in den Pool', 'am': HEUTE.isoformat(), 'wer': 'Vera Vertrieb'}, z)
+check('Zurück im Pool: Kundenblatt und Verlauf nicht mehr erreichbar', V.call('crm_verlauf&key=' + STEAK)[0] == 404 and STEAK not in [x['key'] for x in V.call('crm_akquise')[1]['kontakte']])
+st, d = T.call('crm_akquise_ziehen', {'ids': [STEAK]})
+check('Wieder gezogen (Kollege): Verlauf und Interessen sind noch da, was vorher war steht am Kontakt', st == 200 and d['kontakte'][0]['akquise']['von'] == ids['tom']
+      and d['kontakte'][0]['crm']['interessen'] == [{'b': ['Rind', 'USA'], 't': ''}] and d['kontakte'][0]['akquise']['stufe'] == 'kontakt'
+      and [h['was'] for h in d['kontakte'][0]['akquise']['hist']][-1] == 'kein Interesse (fester Lieferant), zurück in den Pool'
+      and len(T.call('crm_verlauf&key=' + STEAK)[1]['aktivitaeten']) == 1, d)
+
+# ── Übernahme ins CRM ──
+check('Übernehmen: Kollege 403, unbekannt 404, Kontakt im Pool 404', T.call('crm_akquise_uebernehmen', {'id': GRILL})[0] == 403
+      and V.call('crm_akquise_uebernehmen', {'id': 'iunbekannt'})[0] == 404 and V.call('crm_akquise_uebernehmen', {'id': IMBISS})[0] == 404)
+st, d = V.call('crm_akquise_uebernehmen', {'id': GRILL})
+ku = d.get('kunde') or {}
+check('Übernehmen: wird Interessent mit gleichem Schlüssel, Vertreter des Mitarbeiters, Bereich als Kategorie', st == 200 and ku['key'] == GRILL and ku['art'] == 'interessent'
+      and ku['vertreter'] == '11' and ku['crm']['segment'] == 'Gastronomie' and ku['crm']['status'] == 'Interessent' and 'akquise' not in ku, ku)
+check('Übernehmen: Ansprechpartner, Interessen, nächster Schritt, Firmendaten, Website, Hinweis und Herkunft sind da', ku['crm']['kontakte'] == AP and ku['crm']['interessen'] == INT2
+      and ku['crm']['naechsterSchritt'] == 'Muster Kugel anbieten' and ku['telefon'] == '040 5550 111' and ku['website'] == 'grillhaus-muster.example'
+      and ku['hinweis'] == 'Kauft bisher beim Großmarkt' and ku['herkunft'] == {'quelle': 'Gastro Nord 12/2026', 'uebernommen': HEUTE.isoformat()} and ku['aktivitaeten'] == 3, ku)
+st, d = V.call('crm_start')
+check('Nach der Übernahme: in der Kundenliste, Notizen zählen jetzt mit, nicht mehr in der Akquise', GRILL in [x['key'] for x in d['kunden']] and d['statistik']['gesamt'] == 3
+      and GRILL not in [x['key'] for x in V.call('crm_akquise')[1]['kontakte']] and len(V.call('crm_verlauf&key=' + GRILL)[1]['aktivitaeten']) == 3, d.get('statistik'))
+check('Übernommen in diesem Monat: Vera 1, Tom 0, Master alle 1', V.call('crm_akquise')[1]['uebernommen'] == {'meine': 1} and T.call('crm_akquise')[1]['uebernommen'] == {'meine': 0}
+      and M.call('crm_akquise')[1]['uebernommen'] == {'meine': 0, 'alle': 1})
+check('Übernehmen zweimal: 404, kein zweiter Interessent', V.call('crm_akquise_uebernehmen', {'id': GRILL})[0] == 404 and len(dokument('crm-interessenten')['liste']) == 1)
+# Abbruch zwischen den beiden Schreibvorgängen nachstellen: der Kontakt steht schon bei den Interessenten und noch in der Akquise
+akq = dokument('crm-akquise')
+akq['liste'].append({**roh['Grillhaus Muster GmbH'], 'stand': 'offen', 'von': ids['vera'], 'vonName': 'Vera Vertrieb', 'gezogen': '2026-12-01T08:00:00Z', 'grund': ''})
+storage_write('crm-akquise', akq)
+st, d = V.call('crm_akquise_uebernehmen', {'id': GRILL})
+check('Übernehmen ist wiederholbar: nach einem Abbruch nur noch aus der Akquise genommen, Interessent nicht doppelt und unverändert', st == 200
+      and len(dokument('crm-interessenten')['liste']) == 1 and d['kunde']['telefon'] == '040 5550 111' and GRILL not in [x['id'] for x in dokument('crm-akquise')['liste']], d)
+st, d = V.call('crm_interessent_save', {'id': GRILL, 'firma': 'Grillhaus Muster GmbH', 'strasse': 'Neue Str. 1', 'plz': '20095', 'ort': 'Hamburg', 'vertreter': '11'})
+check('Interessent später ändern: Website, Hinweis und Herkunft bleiben', st == 200 and d['kunde']['strasse'] == 'Neue Str. 1' and d['kunde']['website'] == 'grillhaus-muster.example'
+      and d['kunde']['herkunft']['quelle'] == 'Gastro Nord 12/2026' and dokument('crm-interessenten')['liste'][0]['akquise']['vonId'] == ids['vera'], d)
+check('Stammdaten der Verwaltung unverändert (E-1)', storage_raw('kunden') == kunden_vorher)
+
+# ── Oberfläche ──
+XLSX = os.path.join(WORK, 'akquise-liste.xlsx')
+wb = openpyxl.Workbook(); ws = wb.active
+for zeile in ([KOPF] + [['Weinstube Muster', 'Rebenweg 4', 55116, 'Mainz', '06131 5550 70', '', 'Frau Muster', 'Gastronomie', '', ''],
+                        ['Hofladen Beispiel', 'Feldweg 9', 31134, 'Hildesheim', '', 'hofladen@beispiel.example', '', 'Einzelhandel', '', 'Regional'],
+                        ['Musterfleischerei Nord GmbH', '', 20095, 'Hamburg', '', '', '', '', '', '']]):
+    ws.append(zeile)
+wb.save(XLSX)
+
+with sync_playwright() as p:
+    br = p.chromium.launch()
+
+    def anmelden(user, pw, ip, breite=1280, thema='light'):
+        ctx = br.new_context(viewport={'width': breite, 'height': 900}, extra_http_headers={'X-Forwarded-For': ip}, locale='de-DE', timezone_id='Europe/Berlin', color_scheme=thema)
+        pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e))); # abgelehnte Anfragen (422 bei der geprüften Fehleingabe) meldet der Browser auch in der Konsole – das sind keine Skriptfehler
+        pg.on('console', lambda m: fehler.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
+        pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
+        pg.fill('#au-user', user); pg.fill('#pw1', pw); pg.click('#auth-submit')
+        pg.wait_for_selector('#screen-auth', state='hidden')
+        pg.goto(B + '/module/crm/#akquise'); pg.wait_for_selector('#akq-tabelle')
+        return ctx, pg
+
+    def text(pg, sel):
+        return ' '.join(pg.locator(sel).first.inner_text().split())
+
+    def marken(pg, sel):   # Bausteine als Liste (ohne das × der Marken im Fenster)
+        return pg.evaluate("(s) => [...document.querySelectorAll(s + ' .crm-bs')].map((e) => e.firstChild.textContent)", sel)
+
+    def schliessen(pg, liste):   # Pop-up schließen und auf die neu gezeichnete Liste warten (gezeichnet wird erst nach dem Schließen)
+        pg.click('#dlg-kunde [data-schliessen]')
+        pg.wait_for_function("(l) => !document.querySelector('#dlg-kunde').open && l[0] === document.querySelector('#akq-tabelle').textContent.includes(l[1])", arg=list(liste))
+
+    def zeilen(pg):
+        return pg.locator('#akq-tabelle tbody tr:not(.crm-akq-gruppe)').count()
+
+    def breit(pg, sel='document.documentElement'):
+        return pg.evaluate(f"(() => {{ const e = {sel}; return e.scrollWidth <= e.clientWidth + 1; }})()")
+
+    ctx, pg = anmelden('vera', 'Vertrieb-Zugang-11', '198.51.100.11')
+    check('Reiter „Akquise“ aus der Adresse (#akquise), Zahl am Reiter = heute dran (Landhotel: neu gezogen)',
+          pg.get_attribute('#crm-tabs [data-tab="akquise"]', 'aria-selected') == 'true' and text(pg, '#crm-akq-zahl') == '1', text(pg, '#crm-tabs'))
+    werte = [text(pg, f'.crm-akq-kpis .crm-wert:nth-child({i}) b') for i in range(1, 6)]
+    check('Zahlen: Pool 4, Meine Akquise 1, in Kontakt 0, Angebot gesendet 0, übernommen 1', werte == ['4', '1', '0', '0', '1'], werte)
+    check('Liste: Abschnitt „Heute dran“ mit dem neu gezogenen Kontakt, Stand „Neu gezogen“, nächster Schritt „Erstkontakt“',
+          text(pg, '#akq-tabelle .crm-akq-gruppe th') == 'Heute dran 1' and 'Landhotel Muster' in text(pg, '#akq-tabelle tbody tr:nth-child(2)')
+          and 'Neu gezogen' in text(pg, '#akq-tabelle tbody tr:nth-child(2)') and 'Erstkontakt' in text(pg, '#akq-tabelle tbody tr:nth-child(2) td.schritt'), text(pg, '#akq-tabelle'))
+    check('Ohne Master: keine Ansicht „Team“, kein „Importieren“', pg.locator('[data-akq-ansicht="team"]').count() == 0 and pg.locator('[data-akq-import]').count() == 0)
+
+    # Aus dem Pool ziehen
+    pg.click('[data-akq-pool-oeffnen]'); pg.wait_for_selector('#akq-pool-liste .crm-akq-pz')
+    check('Pool-Fenster: 4 Kontakte, Bereiche zum Antippen mit Anzahl', pg.locator('#akq-pool-liste .crm-akq-pz').count() == 4 and text(pg, '#akq-pool-sub').startswith('4 mögliche Kunden')
+          and [' '.join(t.split()) for t in pg.locator('#akq-pool-bereiche button').all_inner_texts()] == ['Alle 4', 'Catering 1', 'Gastronomie 1', 'Sonstige 1', 'Nicht zugeordnet 1'],
+          pg.locator('#akq-pool-bereiche button').all_inner_texts())
+    check('Pool-Fenster: früherer Stand steht in der Zeile nicht bei neuen Kontakten; Liste als Nebenangabe', 'Gastro Nord 12/2026' in text(pg, f'.crm-akq-pz:has([data-akq-wahl="{BISTRO}"]) .neben')
+          and pg.locator('#akq-pool-liste .neben.vorher').count() == 0)
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_pool_1280.png'))
+    pg.fill('#akq-pool-q', 'imbiss dresden'); pg.wait_for_function("document.querySelectorAll('#akq-pool-liste .crm-akq-pz').length === 1")
+    check('Pool-Fenster: Suche auf dem Server, Trefferzahl', text(pg, '#akq-pool-treffer') == '1 Treffer' and 'Probe Imbiss' in text(pg, '#akq-pool-liste'))
+    pg.fill('#akq-pool-q', ''); pg.wait_for_function("document.querySelectorAll('#akq-pool-liste .crm-akq-pz').length === 4")
+    pg.click('#akq-pool-bereiche [data-akq-pb="Catering"]'); pg.wait_for_function("document.querySelectorAll('#akq-pool-liste .crm-akq-pz').length === 1")
+    check('Pool-Fenster: Bereich gewählt', pg.get_attribute('#akq-pool-bereiche [data-akq-pb="Catering"]', 'aria-pressed') == 'true' and 'Catering Muster KG' in text(pg, '#akq-pool-liste'))
+    pg.check(f'[data-akq-wahl="{CATERING}"]')
+    check('Pool-Fenster: Auswahl zählt am Knopf', text(pg, '#akq-pool-ziehen') == '1 Kontakt ziehen' and pg.is_enabled('#akq-pool-ziehen'))
+    pg.click('#akq-pool-bereiche [data-akq-pb=""]'); pg.wait_for_function("document.querySelectorAll('#akq-pool-liste .crm-akq-pz').length === 4")
+    check('Pool-Fenster: Auswahl bleibt über die Suche hinweg', pg.is_checked(f'[data-akq-wahl="{CATERING}"]'))
+    pg.click('#akq-pool-ziehen'); pg.wait_for_function("!document.querySelector('#dlg-akq-pool').open")
+    pg.wait_for_function("document.querySelector('#akq-tabelle').textContent.includes('Catering Muster KG')")
+    check('Mehrere ziehen: Fenster zu, Kontakt steht unter „Heute dran“, Zahl am Reiter 2, Pool 3', text(pg, '#crm-akq-zahl') == '2' and text(pg, '.crm-akq-kpis .crm-wert:nth-child(1) b') == '3')
+    pg.click('[data-akq-pool-oeffnen]'); pg.wait_for_selector('#akq-pool-liste .crm-akq-pz')
+    pg.click(f'[data-akq-zieh="{BISTRO}"]'); pg.wait_for_selector('#dlg-kunde[open] #akq-leiste')
+    check('Einzeln ziehen öffnet den Kontakt: Kopf „Akquise · Bereich“, gezogen von, Leiste mit Stand „Gezogen“',
+          pg.text_content('#kunde-kicker') == 'Akquise · Gastronomie' and text(pg, '#kunde-titel') == 'Bistro Beispiel' and 'gezogen von Vera Vertrieb' in text(pg, '#kunde-sub')
+          and 'Gezogen' in text(pg, '#akq-leiste [aria-current="step"]'), (pg.text_content('#kunde-kicker'), text(pg, '#kunde-sub')))
+    check('Kontakt: Reiter Übersicht und Kundenblatt (keine Kennzahlen, keine Angebote), keine Karte „Angebote“',
+          [text(pg, f'#kunde-reiter button:nth-child({i})') for i in range(1, pg.locator('#kunde-reiter button').count() + 1)] == ['Übersicht', 'Kundenblatt'] and pg.locator('#ku-angebote').count() == 0)
+
+    # Interesse eintragen – nur mit der Tastatur
+    pg.click('#ku-interessen [data-interesse="neu"]'); pg.wait_for_selector('#dlg-interesse[open]')
+    check('Fenster „Interesse eintragen“: Bausteine in Gruppen, Entfernen ausgeblendet', pg.locator('#ie-gruppen .crm-ie-gruppe').count() == 5 and pg.is_hidden('#ie-entfernen')
+          and pg.evaluate("document.activeElement.id") == 'ie-wort', pg.locator('#ie-gruppen .crm-ie-gruppe').count())
+    pg.keyboard.type('rind suedamerika ')
+    check('Tippen: bekannte Bausteine werden beim Leerzeichen übernommen (auch „suedamerika“ → Südamerika)', marken(pg, '#ie-chips') == ['Rind', 'Südamerika'] and pg.input_value('#ie-wort') == '', marken(pg, '#ie-chips'))
+    pg.keyboard.type('kug')
+    check('Tippen: Vorschlag „Kugel“ aus „Teilstück“, Enter übernimmt ihn', 'Kugel' in text(pg, '#ie-vorschlag button:first-child') and 'Teilstück' in text(pg, '#ie-vorschlag button:first-child'), text(pg, '#ie-vorschlag'))
+    pg.keyboard.press('Enter')
+    pg.keyboard.type('Flanksteak,Tomahawk')
+    check('Tippen: Komma macht ein eigenes Stichwort; „Flanksteak“ ist schon als Vorschlag bekannt (Weitere)', marken(pg, '#ie-chips') == ['Rind', 'Südamerika', 'Kugel', 'Flanksteak'] and pg.input_value('#ie-wort') == 'Tomahawk', marken(pg, '#ie-chips'))
+    pg.keyboard.press('Enter')
+    check('Antippen: gewählte Bausteine sind in den Gruppen markiert', pg.get_attribute('#ie-gruppen [data-ie-b="Rind"]', 'aria-pressed') == 'true' and pg.get_attribute('#ie-gruppen [data-ie-b="Kalb"]', 'aria-pressed') == 'false')
+    pg.click('#ie-gruppen [data-ie-b="frisch"]'); pg.click('#ie-chips [data-ie-weg="3"]')
+    pg.fill('#ie-hinweis', 'ca. 80 kg pro Woche')
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_interesse_1280.png'))
+    pg.click('#ie-speichern'); pg.wait_for_function("!document.querySelector('#dlg-interesse').open")
+    check('Interesse gespeichert: Karte zeigt Bausteine und Hinweis', marken(pg, '#ku-interessen') == ['Rind', 'Südamerika', 'Kugel', 'Tomahawk', 'frisch'] and 'ca. 80 kg pro Woche' in text(pg, '#ku-interessen'), text(pg, '#ku-interessen'))
+    st, d = V.call('crm_akquise')
+    bistro = next(x for x in d['kontakte'] if x['key'] == BISTRO)
+    check('Interesse steht auf dem Server', bistro['crm']['interessen'] == [{'b': ['Rind', 'Südamerika', 'Kugel', 'Tomahawk', 'frisch'], 't': 'ca. 80 kg pro Woche'}], bistro['crm']['interessen'])
+    pg.click('#ku-interessen [data-interesse="0"]'); pg.wait_for_selector('#dlg-interesse[open]')
+    check('Interesse bearbeiten: Bausteine und Hinweis vorbelegt, „Entfernen“ sichtbar', marken(pg, '#ie-chips')[:2] == ['Rind', 'Südamerika'] and pg.input_value('#ie-hinweis') == 'ca. 80 kg pro Woche' and pg.is_visible('#ie-entfernen'))
+    pg.click('#dlg-interesse button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-interesse').open")
+
+    # Notiz → Stand „In Kontakt“
+    pg.fill('#akt-notiz', 'Erstes Gespräch mit der Inhaberin, will Muster.'); pg.fill('#akt-naechster', 'Muster bringen'); pg.click('.crm-notiz-schnell [data-wv]:first-child')
+    pg.click('#akt-speichern'); pg.wait_for_function("document.querySelector('#akq-leiste [aria-current=step]').textContent.includes('In Kontakt')")
+    check('Notiz gespeichert: Leiste „In Kontakt“, „Gezogen“ erledigt, nächster Schritt in der Karte', pg.locator('#akq-leiste li.fertig').count() == 1 and 'Muster bringen' in text(pg, '#ku-schritt'))
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_kontakt_1280.png'))
+
+    # Kundenblatt: Firmendaten bearbeiten
+    pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
+    check('Kundenblatt des Kontakts: Firmendaten mit Liste, ohne Einordnung/Anrufen/Letzter Auftrag', 'Firmendaten' in text(pg, '.crm-ku-stamm') and 'Gastro Nord 12/2026' in text(pg, '.crm-ku-stamm')
+          and pg.evaluate("[...document.querySelectorAll('#kunde-inhalt [data-blatt]')].map((e) => e.dataset.blatt)") == ['wiedervorlage', 'letzterKontakt', 'praeferenz'])
+    pg.click('[data-akq-bearbeiten]'); pg.wait_for_selector('#dlg-akq-kontakt[open]')
+    check('Firmendaten bearbeiten: vorbelegt, „nur in den Pool“ ausgeblendet', pg.input_value('#aq-firma') == 'Bistro Beispiel' and pg.input_value('#aq-plz') == '21335'
+          and pg.input_value('#aq-bereich') == 'Gastronomie' and pg.is_hidden('#aq-pool-zeile'))
+    pg.fill('#aq-plz', '2133'); pg.click('#aq-speichern'); pg.wait_for_selector('#akq-meldung.fehler')
+    check('Firmendaten: Fehler des Servers steht im Fenster', 'PLZ' in text(pg, '#akq-meldung') or 'Postleitzahl' in text(pg, '#akq-meldung'), text(pg, '#akq-meldung'))
+    pg.fill('#aq-plz', '21335'); pg.fill('#aq-email', 'bistro@beispiel.example'); pg.fill('#aq-website', 'bistro-beispiel.example')
+    pg.click('#aq-speichern'); pg.wait_for_function("!document.querySelector('#dlg-akq-kontakt').open")
+    pg.wait_for_function("document.querySelector('.crm-ku-stamm').textContent.includes('bistro@beispiel.example')")
+    check('Firmendaten gespeichert: Kundenblatt zeigt E-Mail und Website als Link (https)', pg.get_attribute('.crm-ku-stamm a[target="_blank"]', 'href') == 'https://bistro-beispiel.example'
+          and pg.get_attribute('.crm-ku-stamm a[target="_blank"]', 'rel') == 'noopener noreferrer')
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_kundenblatt_1280.png'))
+    schliessen(pg, (True, 'Muster bringen'))
+
+    # Liste nach Dringlichkeit, Wege je Zeile
+    gruppen = [' '.join(t.split()) for t in pg.locator('#akq-tabelle .crm-akq-gruppe th').all_inner_texts()]
+    check('Liste: nach Dringlichkeit – heute dran (neu gezogen), nächste 7 Tage (Wiedervorlage morgen)', gruppen == ['Heute dran 2', 'In den nächsten 7 Tagen 1'] and zeilen(pg) == 3, gruppen)
+    check('Liste: Interesse, Stand und nächster Schritt in der Zeile', 'Rind · Südamerika · Kugel · Tomahawk · frisch' in text(pg, '#akq-tabelle tr:has-text("Bistro Beispiel") td.int')
+          and 'In Kontakt' in text(pg, '#akq-tabelle tr:has-text("Bistro Beispiel")') and text(pg, '#akq-tabelle tr:has-text("Bistro Beispiel") td.schritt') == 'Muster bringen morgen',
+          text(pg, '#akq-tabelle tr:has-text("Bistro Beispiel")'))
+    check('Liste: Anrufen und E-Mail je Zeile als Link', pg.get_attribute('#akq-tabelle tr:has-text("Landhotel Muster") td.wege a', 'href') == 'tel:04121555060'
+          and pg.get_attribute('#akq-tabelle tr:has-text("Bistro Beispiel") td.wege a[href^="mailto:"]', 'href') == 'mailto:bistro@beispiel.example')
+    check('Zahlen folgen: Meine Akquise 3, in Kontakt 1', [text(pg, f'.crm-akq-kpis .crm-wert:nth-child({i}) b') for i in (2, 3)] == ['3', '1'])
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_1280.png'), full_page=True)
+
+    # Kein Interesse (mit Grund), Ansicht „Kein Interesse“, wieder aufnehmen
+    pg.click('#akq-tabelle tr:has-text("Bistro Beispiel") [data-oeffnen]'); pg.wait_for_selector('#akq-leiste')
+    pg.click('[data-akq-kein]'); pg.fill('#akq-grund', 'zu klein'); pg.keyboard.press('Enter')
+    pg.wait_for_selector('#akq-leiste .crm-akq-kein')
+    check('Kein Interesse: Leiste zeigt Grund, „Wieder aufnehmen“ und „Zurück in den Pool“', text(pg, '#akq-leiste .crm-akq-kein') == 'Kein Interesse · zu klein'
+          and pg.locator('#akq-leiste [data-akq-offen]').count() == 1 and pg.locator('#akq-leiste [data-akq-uebernehmen]').count() == 0 and 'Kein nächster Schritt' in text(pg, '#ku-schritt'))
+    schliessen(pg, (False, 'Bistro Beispiel'))
+    check('Liste: abgelegter Kontakt nicht mehr unter „Meine Akquise“', 'Bistro Beispiel' not in text(pg, '#akq-tabelle') and text(pg, '[data-akq-ansicht="kein"]') == 'Kein Interesse · 1')
+    pg.click('[data-akq-ansicht="kein"]')
+    check('Ansicht „Kein Interesse“: Kontakt mit Grund', 'Bistro Beispiel' in text(pg, '#akq-tabelle') and 'zu klein' in text(pg, '#akq-tabelle') and pg.locator('#akq-stufe').count() == 0)
+    pg.click('#akq-tabelle [data-oeffnen]'); pg.wait_for_selector('#akq-leiste [data-akq-offen]')
+    pg.click('[data-akq-offen]'); pg.wait_for_selector('#akq-leiste .crm-akq-schritte')
+    check('Wieder aufnehmen: Leiste zurück, was vorher war steht darunter', 'Vorher in der Akquise: kein Interesse: zu klein' in text(pg, '#akq-leiste'), text(pg, '#akq-leiste'))
+    schliessen(pg, (False, 'Bistro Beispiel'))
+    pg.click('[data-akq-ansicht="meine"]')
+
+    # Liste: „Später“ erst auf Klick, Suche nach Interesse, Bereich
+    gruppen = [' '.join(t.split()) for t in pg.locator('#akq-tabelle .crm-akq-gruppe th').all_inner_texts()]
+    check('Liste: wieder aufgenommen ohne Termin steht unter „Später“ – zugeklappt, solange Dringenderes da ist', gruppen == ['Heute dran 2', 'Später und ohne Termin · 1 anzeigen'] and zeilen(pg) == 2, gruppen)
+    pg.fill('#akq-suche', 'tomahawk'); pg.wait_for_function("document.querySelectorAll('#akq-tabelle tbody tr:not(.crm-akq-gruppe)').length === 1")
+    check('Liste: Suche findet das Interesse (auch unter „Später“), Fokus bleibt im Suchfeld', 'Bistro Beispiel' in text(pg, '#akq-tabelle') and pg.evaluate("document.activeElement.id") == 'akq-suche', text(pg, '#akq-tabelle'))
+    pg.fill('#akq-suche', ''); pg.wait_for_function("document.querySelectorAll('#akq-tabelle tbody tr:not(.crm-akq-gruppe)').length === 2")
+    pg.click('[data-akq-spaeter]')
+    check('Liste: „Später“ aufgeklappt', zeilen(pg) == 3 and 'Später und ohne Termin 1' in text(pg, '#akq-tabelle tbody:last-child .crm-akq-gruppe th'))
+    pg.select_option('#akq-bereich', 'Catering')
+    check('Liste: Bereich gefiltert', zeilen(pg) == 1 and 'Catering Muster KG' in text(pg, '#akq-tabelle'))
+    pg.select_option('#akq-bereich', '')
+
+    # Neu anlegen
+    pg.click('[data-akq-neu]'); pg.wait_for_selector('#dlg-akq-kontakt[open]')
+    check('Neu anlegen: leeres Fenster, „nur in den Pool“ wählbar', pg.input_value('#aq-firma') == '' and pg.is_visible('#aq-pool-zeile') and text(pg, '#akq-kontakt-titel') == 'Neuer Kontakt')
+    pg.fill('#aq-firma', 'Weinlokal Beispiel'); pg.select_option('#aq-bereich', 'Gastronomie'); pg.fill('#aq-plz', '55116'); pg.fill('#aq-ort', 'Mainz'); pg.fill('#aq-ansprechpartner', 'Frau Wein')
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_neu_1280.png'))
+    pg.click('#aq-speichern'); pg.wait_for_selector('#dlg-kunde[open] #akq-leiste')
+    check('Neu angelegt: Kontakt öffnet sich, Ansprechpartner aus den Firmendaten', text(pg, '#kunde-titel') == 'Weinlokal Beispiel' and 'Frau Wein' in text(pg, '.crm-ku-ap'), text(pg, '.crm-ku-ap'))
+
+    # Ins CRM übernehmen (zweiter Klick bestätigt)
+    pg.click('[data-akq-uebernehmen]')
+    check('Übernehmen fragt nach: erster Klick ändert nur den Knopf', text(pg, '[data-akq-uebernehmen]') == 'Jetzt ins CRM übernehmen?' and pg.locator('#akq-leiste').count() == 1)
+    pg.click('[data-akq-uebernehmen]'); pg.wait_for_function("document.querySelector('#kunde-kicker').textContent.startsWith('Interessent')")
+    check('Übernommen: Pop-up zeigt den Interessenten (Kategorie aus dem Bereich, Vertreter des Mitarbeiters), Leiste weg',
+          pg.text_content('#kunde-kicker') == 'Interessent · Gastronomie · Interessent' and 'Vertreter Vera Vertrieb' in text(pg, '#kunde-sub') and pg.locator('#akq-leiste').count() == 0, pg.text_content('#kunde-kicker'))
+    pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
+    check('Übernommen: Kundenblatt nennt die Herkunft aus der Akquise', 'Herkunft' in text(pg, '.crm-ku-stamm') and 'Akquise · Von Hand angelegt' in text(pg, '.crm-ku-stamm'), text(pg, '.crm-ku-stamm'))
+    schliessen(pg, (False, 'Weinlokal Beispiel'))
+    check('Nach der Übernahme: nicht mehr in der Liste, „übernommen“ zählt 2', 'Weinlokal Beispiel' not in text(pg, '#akq-tabelle') and text(pg, '.crm-akq-kpis .crm-wert:nth-child(5) b') == '2',
+          (text(pg, '.crm-akq-kpis'), text(pg, '#akq-tabelle')))
+    pg.click('#crm-tabs [data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
+    pg.click('[data-k-chip="alle"]')
+    check('Kundenliste: der übernommene Kontakt steht als Interessent da', 'Weinlokal Beispiel' in text(pg, '#k-tabelle') and pg.locator('#k-tabelle tr:has-text("Weinlokal Beispiel") .crm-pille.info').count() == 1)
+    pg.fill('#k-suche', 'kugel südamerika'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 1")
+    check('Kundenliste: Suche findet Kunden über ihr Interesse', 'Grillhaus Muster GmbH' in text(pg, '#k-tabelle'), text(pg, '#k-tabelle'))
+    pg.click('#k-tabelle [data-oeffnen]'); pg.wait_for_selector('#ku-interessen')
+    check('Kunden-Pop-up eines Interessenten: Karte „Interessiert sich für“ mit den Daten aus der Akquise', 'Rind Südamerika Kugel' in text(pg, '#ku-interessen') and 'ca. 150 kg pro Woche' in text(pg, '#ku-interessen'))
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
+    ctx.close()
+
+    # Master: Team, Import einer Excel-Datei
+    ctx, pg = anmelden('mara', 'Leitung-Zugang-77', '198.51.100.13')
+    check('Master: Ansicht „Team“ und „Importieren“; eigene Liste leer mit Hinweis auf den Pool', pg.locator('[data-akq-ansicht="team"]').count() == 1 and pg.locator('[data-akq-import]').count() == 1
+          and 'Noch kein Kontakt gezogen' in text(pg, '#akq-tabelle') and pg.is_hidden('#crm-akq-zahl'), text(pg, '#akq-tabelle'))
+    pg.click('[data-akq-ansicht="team"]'); pg.click('[data-akq-spaeter]')
+    check('Team: Kontakte aller mit dem Namen dessen, der gezogen hat', zeilen(pg) == 5 and 'Tom Tour' in text(pg, '#akq-tabelle tr:has-text("Steakhaus Beispiel")')
+          and text(pg, '.crm-akq-kpis .crm-wert:nth-child(2) span') == 'Team in der Akquise', text(pg, '#akq-tabelle'))
+    pg.click('[data-akq-import]'); pg.wait_for_selector('#dlg-akq-import[open]')
+    pg.click('#aq-import-knopf'); pg.wait_for_selector('#akq-import-meldung.fehler')
+    check('Import ohne Datei: Hinweis im Fenster', 'Excel-Datei' in text(pg, '#akq-import-meldung'))
+    pg.set_input_files('#aq-datei', XLSX); pg.wait_for_function("document.querySelector('#aq-quelle').value === 'akquise-liste'")
+    pg.fill('#aq-quelle', 'Rhein-Main 01/2027'); pg.click('#aq-import-knopf'); pg.wait_for_selector('#aq-vorschau .crm-akq-vorschau li')
+    check('Import-Vorschau: 2 neu, 1 schon Kunde; Knopf nennt die Zahl', text(pg, '#aq-vorschau .crm-akq-zahlen') == '2 neu · übersprungen: 1 schon Kunde oder Interessent'
+          and text(pg, '#aq-import-knopf') == '2 Kontakte übernehmen' and pg.locator('#aq-vorschau .crm-akq-vorschau li').count() == 3, text(pg, '#aq-vorschau'))
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_import_1280.png'))
+    pg.fill('#aq-quelle', 'Rhein-Main 02/2027')
+    check('Import: geänderter Name verwirft die Vorschau (erst wieder prüfen)', text(pg, '#aq-import-knopf') == 'Prüfen' and pg.locator('#aq-vorschau li').count() == 0)
+    pg.click('#aq-import-knopf'); pg.wait_for_selector('#aq-vorschau .crm-akq-vorschau li')
+    pg.click('#aq-import-knopf'); pg.wait_for_function("!document.querySelector('#dlg-akq-import').open")
+    pg.wait_for_function("document.querySelector('.crm-akq-kpis .crm-wert:nth-child(1) b').textContent === '4'")
+    neu = {x['firma']: x for x in dokument('crm-akquise')['liste'] if x['quelle'] == 'Rhein-Main 02/2027'}
+    check('Import aus Excel: 2 Kontakte im Pool, PLZ aus der Zahlenzelle, Bereich aus der Spalte', set(neu) == {'Weinstube Muster', 'Hofladen Beispiel'} and neu['Weinstube Muster']['plz'] == '55116'
+          and neu['Hofladen Beispiel']['bereich'] == 'Einzelhandel' and neu['Hofladen Beispiel']['hinweis'] == 'Regional', neu)
+    ctx.close()
+
+    # Nur ansehen: keine Knöpfe zum Ändern
+    ctx, pg = anmelden('leo', 'Leser-Zugang-31', '198.51.100.14')
+    check('Nur ansehen: keine Knöpfe „Aus dem Pool ziehen“, „Neu anlegen“, „Importieren“', pg.locator('[data-akq-pool-oeffnen], [data-akq-neu], [data-akq-import]').count() == 0 and text(pg, '.crm-akq-kpis .crm-wert:nth-child(1) b') == '4')
+    ctx.close()
+
+    # Dunkel
+    ctx, pg = anmelden('vera', 'Vertrieb-Zugang-11', '198.51.100.11', thema='dark')
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_dunkel_1280.png'), full_page=True)
+    pg.click('#akq-tabelle [data-oeffnen] >> nth=0'); pg.wait_for_selector('#akq-leiste')
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_kontakt_dunkel_1280.png'))
+    pg.click('#ku-interessen [data-interesse]'); pg.wait_for_selector('#dlg-interesse[open]')
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_interesse_dunkel_1280.png'))
+    ctx.close()
+
+    # Handy (390 px)
+    ctx, pg = anmelden('vera', 'Vertrieb-Zugang-11', '198.51.100.11', breite=390)
+    check('390 px: Reiter Akquise ohne seitliches Scrollen, Kontakte als Karten', breit(pg) and pg.evaluate("getComputedStyle(document.querySelector('#akq-tabelle thead')).display") == 'none')
+    check('390 px: der gewählte Reiter steht ganz in der Leiste (nicht abgeschnitten)', pg.evaluate("""(() => { const l = document.querySelector('#crm-tabs').getBoundingClientRect(),
+        a = document.querySelector('#crm-tabs [aria-selected="true"]').getBoundingClientRect(); return a.left >= l.left && a.right <= l.right; })()"""))
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_390.png'), full_page=True)
+    pg.click('[data-akq-pool-oeffnen]'); pg.wait_for_selector('#akq-pool-liste .crm-akq-pz')
+    check('390 px: Pool-Fenster ohne seitliches Scrollen', breit(pg, "document.querySelector('#dlg-akq-pool')"))
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_pool_390.png'))
+    pg.click('#dlg-akq-pool .crm-akq-fuss [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-akq-pool').open")
+    pg.click('#akq-tabelle [data-oeffnen] >> nth=0'); pg.wait_for_selector('#akq-leiste')
+    check('390 px: Kontakt im Pop-up ohne seitliches Scrollen', breit(pg, "document.querySelector('#dlg-kunde')") and breit(pg, "document.querySelector('#kunde-inhalt')"))
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_kontakt_390.png'))
+    pg.locator('#ku-interessen').scroll_into_view_if_needed()
+    pg.click('#ku-interessen [data-interesse]'); pg.wait_for_selector('#dlg-interesse[open]')
+    check('390 px: Fenster „Interesse“ ohne seitliches Scrollen', breit(pg, "document.querySelector('#dlg-interesse')"))
+    pg.screenshot(path=os.path.join(SH, 'crm_akquise_interesse_390.png'))
+    ctx.close()
+    br.close()
+
+check('keine JavaScript-Fehler', not fehler, fehler)
+print(f'{sum(res)}/{len(res)} passed')
+sys.exit(0 if all(res) else 1)

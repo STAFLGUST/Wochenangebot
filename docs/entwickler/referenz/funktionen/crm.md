@@ -2,15 +2,39 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 213 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+13 Dateien, 279 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
 _Aktionen: CRM · Vertrieb (Oberfläche crm.intern, Daten und Regeln in app/api/module/crm/crm.php) Rechte (GR-103): crm.sehen – Kunden, Kundenblätter, Wiedervorlagen, Auswertung, Karte ansehen (crm_karte); …_
 
 - `crm_key_param(v)` – Schlüssel aus der Anfrage (Kunden-ID der Verwaltung oder Interessent „i…“)
-- `crm_eintrag(key)` – Ein Eintrag der Liste (nach dem Speichern an die Oberfläche zurück)
+- `crm_eintrag(key)` – Ein Eintrag der Liste (nach dem Speichern an die Oberfläche zurück) – oder ein gezogener Kontakt der Akquise
 - `crm_versand_vermerken(key, me, verlauf, note, was, erg)` – „Angebot senden“: den Versand als E-Mail-Aktivität im Verlauf vermerken – nur auf Wunsch ($verlauf) und mit „CRM bearbeiten“; genannt werden die zugestellten …
+
+## `app/api/module/crm/akquise.php`
+
+_CRM · Akquise (Inhaber 03.12.2026)_
+
+- `akq_doc()`
+- `akq_find(doc, id)`
+- `akq_in_arbeit(id)` – Gezogener Kontakt (Stand offen oder kein Interesse): für ihn gelten Kundenblatt und Verlauf des CRM
+- `akq_eigen(l, me)` – Wer darf den Stand eines gezogenen Kontakts ändern: wer ihn gezogen hat oder crm.master
+- `akq_norm(firma, plz)` – Vergleichsschlüssel gegen doppelte Einträge: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung, dazu die PLZ
+- `akq_pruefen(b, alt)` – Eingaben eines Kontakts prüfen (Anlegen und „Firmendaten bearbeiten“)
+- `akq_stufen()` – Stufe eines gezogenen Kontakts für die Liste: neu gezogen → in Kontakt (eine Aktivität) → Angebot gesendet (Aktivität „Angebot“)
+- `akq_eintrag(l, blaetter, stufen)` – Ein Kontakt für die Oberfläche – dieselbe Form wie ein Eintrag aus crm_liste (art „akquise“), damit das Kunden-Pop-up ihn zeigt
+- `akq_eintrag_von(id)` – Ein gezogener Kontakt als Eintrag (nach dem Speichern an die Oberfläche zurück) – null, wenn er nicht (mehr) in Arbeit ist
+- `akq_start(me)` – Reiter „Akquise“: die gezogenen Kontakte (eigene; mit crm.master alle), Größe des Pools und Übernahmen dieses Monats
+- `akq_pool(q)` – Poolsuche nach der Suchregel der Plattform (such_passt) in Firma, Ort, PLZ, Ansprechpartner, Telefon, Hinweis; dazu Bereich, PLZ-Anfang, Liste und „nur mit …
+- `akq_ziehen(ids, me)` – Kontakte aus dem Pool ziehen: nur was noch im Pool ist – inzwischen von jemand anderem gezogene werden genannt, nicht gezogen
+- `akq_speichern(b, me)` – Kontakt anlegen (gehört gleich dem Anlegenden – oder mit „pool“ in den Pool) oder die Firmendaten eines gezogenen Kontakts ändern (wer ihn gezogen hat oder …
+- `akq_stand_setzen(b, me)` – Ergebnis eines gezogenen Kontakts: „kein“ Interesse (mit Grund), zurück in den „pool“, oder wieder „offen“ (aufnehmen).
+- `akq_uebernehmen(id, me)` – Ins CRM übernehmen: die Zeile wird Interessent (gleicher Schlüssel – Kundenblatt, Interessen, Ansprechpartner und Verlauf bleiben), Vertreter = der des …
+
+**Import einer Liste (Excel, erstes Tabellenblatt als Raster vom Browser)**
+
+- `akq_import(b, me, uebernehmen)`
 
 ## `app/api/module/crm/cockpit.php`
 
@@ -49,9 +73,10 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_gruppe_aus(c)`
 - `crm_stammkunden()` – Kunden der Verwaltung im CRM: Kunden-ID → Kunde, ohne die Gruppen aus CRM_GRUPPEN_AUS (überall im CRM: Liste, Cockpit, Karte, Wiedervorlagen, CSV, Pop-up, …
 - `crm_nr_aus()` – Kundennummern (code_key) der ausgeblendeten Gruppen: ihre Umsätze zählen auch in den Summen des Master-Cockpits nicht
-- `crm_schluessel_gueltig(key)` – Ist der Schlüssel ein Kunde der Verwaltung oder ein Interessent des CRM?
+- `crm_interessent(key)` – Interessent des CRM oder gezogener Kontakt der Akquise (Schlüssel „i…“, akquise.php) – null, wenn es ihn nicht gibt
+- `crm_schluessel_gueltig(key)` – Ist der Schlüssel ein Kunde der Verwaltung, ein Interessent des CRM oder ein gezogener Kontakt der Akquise?
 - `crm_firma_nr(key)`
-- `crm_ist_aktiv(key)` – Aktiv-Stand eines Kunden laut Verwaltung bzw. eines Interessenten – Grundlage des Status, solange im CRM keiner gesetzt ist
+- `crm_ist_aktiv(key)` – Aktiv-Stand eines Kunden laut Verwaltung bzw. eines Interessenten – Grundlage des Status, solange im CRM keiner gesetzt ist (Kontakte der Akquise haben kein …
 
 **Prüfen der Eingaben**
 
@@ -61,12 +86,15 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_text(v, max, was)`
 - `crm_email(v, was)`
 - `crm_kontakte(v)`
+- `crm_interessen(v)` – „Interessiert sich für“: je Eintrag Bausteine (b, z. B. Rind, Südamerika, Kugel) und ein freier Hinweis (t: Menge, Rhythmus)
+- `crm_bausteine()` – Vorschläge für die Bausteine: die feste Grundliste und unter „Weitere“ alles, was schon einmal eingetragen wurde
 - `crm_felder()` – Felder eines Kundenblatts: Name => [Bezeichnung, Prüfung, im Protokoll mit Wert]
 - `crm_standard(status)` – Standardwerte eines Kundenblatts (nichts gespeichert = Standard); „Aktiv in der Wiedervorlage“ folgt dem Status
 - `crm_blatt(e, interessent, aktiv)` – Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006).
 
 **Interessenten**
 
+- `crm_plz_pruefen(plz, land, alt)` – Postleitzahl: nur bei Änderung geprüft (ältere Einträge bleiben speicherbar); Deutschland (Land leer oder „Deutschland“/„DE“) fünfstellig, sonst …
 - `crm_interessent_pruefen(b, alt)`
 
 **Liste für die Oberfläche**
@@ -101,6 +129,51 @@ _CRM · Einzelangebot beim Kunden (Auftrag des Inhabers 01.11.2026): im Kunden-P
 - `crm_einzel_kunde(key)` – Kunde der Verwaltung zum Schlüssel (Interessenten haben keine Einzelangebote)
 - `crm_einzel_von(c, id)` – Einzelangebot dieses Kunden (sonst 404 – auch wenn es einem anderen Kunden gehört)
 - `crm_einzel_artikel(me)` – Artikel für die Suche: Nummer, Name, Fleischart, Wochenpreis, im Angebot, Bestand (nur mit bestand.sehen) – ohne Partien und EK
+
+## `app/module/crm/akquise.js`
+
+_STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen. - Liste „Meine Akquise“ (mit crm.master auch „Team“) nach …_
+
+- `mit(CK)`
+- `laden()`
+- `gruppeVon(k)` – Dringlichkeit eines offenen Kontakts: Wiedervorlage fällig oder noch nie angesprochen → heute
+- `zahl()` – Zahl am Reiter: eigene Kontakte, die heute dran sind
+- `suchText(k)`
+
+**Reiter**
+
+- `zeile(k)`
+- `zeichne(host, CK)`
+- `aufnehmen(k)`
+
+**Leiste über der Übersicht eines Kontakts (Kunden-Pop-up)**
+
+- `leiste(k, CK)`
+- `sicher(kn, frage)` – Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner)
+- `standSetzen(key, stand, grund)`
+- `uebernehmen(key)`
+
+**Fenster „Aus dem Pool ziehen“**
+
+- `poolMeldung(t)`
+- `poolKnopf()`
+- `poolOeffnen()`
+- `poolSuchen()`
+- `poolZeichnen()`
+- `ziehen(ids, oeffnen)`
+
+**Fenster „Neuer Kontakt“ / „Firmendaten bearbeiten“**
+
+- `kontaktDialog(k)`
+- `kontaktSpeichern()`
+
+**Fenster „Liste in den Pool importieren“**
+
+- `impMeldung(t, art)`
+- `impZurueck()`
+- `importDialog()`
+- `dateiLesen(f)`
+- `importieren()`
 
 ## `app/module/crm/cockpit.js`
 
@@ -193,6 +266,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 - `kpi(titel, w, zusatz, cls)`
 - `cockpit()`
+- `akquise()` – Akquise (akquise.js): Pool möglicher Kunden, „Meine Akquise“, Übernahme ins CRM
 
 **Kunden**
 
@@ -333,6 +407,28 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 - `status(s)`
 - `loeschen()`
 
+## `app/module/crm/interessen.js`
+
+_STAFL-Plattform · CRM · „Interessiert sich für“ (Inhaber 03.12.2026) Was einem Kunden, Interessenten oder Kontakt der Akquise wichtig ist – ohne Artikel: ein Interesse besteht aus Bausteinen (z._
+
+- `pillen(k, CK, n)` – Kurzform für Listen (Akquise): die ersten Interessen als Marken, der Rest als Zahl
+
+**Karte der Übersicht**
+
+- `karte(k, CK)`
+- `karteNeu(k)`
+
+**Fenster „Interesse eintragen“**
+
+- `meldung(t)`
+- `oeffnen(i)`
+- `treffer(t)` – Vorschläge zur Eingabe: gleich geschriebene zuerst, dann Wortanfang, dann Wortmitte (Suchregel der Plattform)
+- `vorschlag()`
+- `zeichne()`
+- `nimm(w)` – Baustein übernehmen – in der Schreibweise der Liste, wenn es ihn dort gibt; false, wenn das Interesse voll ist
+- `eingabeLeeren()`
+- `speichern(entfernen)`
+
 ## `app/module/crm/senden.js`
 
 _STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026) Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per E-Mail senden“ …_
@@ -371,3 +467,17 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `summe(kunden, von, bis)`
 - `kennzahlen_auf(pg)`
 - `seite(user, pw, ip, breite, thema, kennzahlen, adresse)`
+
+## `tests/e2e/test_crm_akquise.py`
+
+_CRM · Akquise (Modul crm, Reiter „Akquise“ unter /module/crm/, Inhaber 03.12.2026)._
+
+- `check(n, c, i)`
+- `dokument(name)`
+- `pool(c, **q)` – ── Poolsuche ──
+- `anmelden(user, pw, ip, breite, thema)`
+- `text(pg, sel)`
+- `marken(pg, sel)`
+- `schliessen(pg, liste)`
+- `zeilen(pg)`
+- `breit(pg, sel)`

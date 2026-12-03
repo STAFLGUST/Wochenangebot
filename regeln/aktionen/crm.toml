@@ -84,3 +84,32 @@ schreibend = true
 [aktion.crm_mhd_wiedervorlage]
 oberflaeche = "crm.intern"
 schreibend = true
+
+# Akquise (Inhaber 03.12.2026, module/crm/akquise.php): Pool möglicher Kunden, ziehen, bearbeiten, ins CRM übernehmen, Import
+[aktion.crm_akquise]
+oberflaeche = "crm.intern"
+
+# Poolsuche per POST (wie crm_export): Suchwörter – Firmen, Namen – stehen so in keiner Adresse und keinem Zugriffsprotokoll
+[aktion.crm_akquise_pool]
+oberflaeche = "crm.intern"
+schreibend = true
+
+[aktion.crm_akquise_ziehen]
+oberflaeche = "crm.intern"
+schreibend = true
+
+[aktion.crm_akquise_save]
+oberflaeche = "crm.intern"
+schreibend = true
+
+[aktion.crm_akquise_stand]
+oberflaeche = "crm.intern"
+schreibend = true
+
+[aktion.crm_akquise_uebernehmen]
+oberflaeche = "crm.intern"
+schreibend = true
+
+[aktion.crm_akquise_import]
+oberflaeche = "crm.intern"
+schreibend = true
