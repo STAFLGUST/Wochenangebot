@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 209 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 211 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -250,6 +250,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 - `feld(label, name, k, typ)`
 - `auswahl(label, name, k, liste, leer)`
+- `blattZusatz(el, k)` – Zusatz am gespeicherten Feld neu: Abstand zu heute am Datum, Ja/Nein am Schalter
 - `kontaktKarten(k)` – Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten als eigene Karte (übernehmbar).
 - `kopfMenue(cls, ico, titel, l)` – Knöpfe „Anrufen“ und „E-Mail“ im Kopf des Kunden-Pop-ups: ein Ziel direkt als Link, mehrere als Menü mit Namen. l: [{ href, wer, art, text, knopf }] – knopf …
 - `mailAdressen(k)` – Adressen des Kunden: allgemeine Adresse der Stammdaten, dann jeder Ansprechpartner mit Adresse (Inhaber 02.12.2026); gleiche Adresse einmal, die erste …
@@ -363,6 +364,7 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `suche_eine(q, key)`
 - `zelle()` – Spalte „Kontakt“: jede Nummer steht bei ihrem Besitzer (vorher zwei unabhängige Spalten, Firmennummer neben dem ersten Namen)
 - `je_wert(sel, werte)`
+- `rel_(iso)` – neuer Aufbau (Entwurf „CRM Kundenblatt“, Inhaber 03.12.2026): Vertrieb in Gruppen, Stammdaten rechts, Schalter, Abstand zu heute
 - `vj(d_)`
 - `summe(kunden, von, bis)`
 - `kennzahlen_auf(pg)`

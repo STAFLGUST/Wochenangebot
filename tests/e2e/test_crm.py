@@ -600,6 +600,34 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelector('#blatt-status').classList.contains('fehler')")
     check('zu lange Eingabe: Hinweis, alter Wert steht wieder im Feld', pg.input_value(pf_) == 'lieber nachmittags'
           and dokument('crm-kunden')['eintraege']['kaaa111111111']['praeferenz'] == 'lieber nachmittags', pg.input_value(pf_))
+    # neuer Aufbau (Entwurf „CRM Kundenblatt“, Inhaber 03.12.2026): Vertrieb in Gruppen, Stammdaten rechts, Schalter, Abstand zu heute
+    def rel_(iso):
+        if not iso:
+            return ''
+        t = (dt.date.fromisoformat(iso) - dt.date.today()).days
+        return {0: 'heute', 1: 'morgen', -1: 'gestern'}.get(t, f'in {t} Tagen' if t > 0 else f'vor {-t} Tagen')
+    box_ = lambda s: pg.eval_on_selector(s, 'e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }')   # noqa: E731
+    haupt_, stamm_ = box_('#kunde-inhalt .crm-ku-blatt > .haupt'), box_('#kunde-inhalt .crm-ku-stamm')
+    wv_alt_ = dokument('crm-kunden')['eintraege']['kaaa111111111']['wiedervorlage']
+    rel_feld_ = lambda n: pg.inner_text(f'#kunde-inhalt input[data-blatt="{n}"] + .crm-relativ')   # noqa: E731
+    check('Kundenblatt neu: Vertrieb in Gruppen Einordnung · Anrufen · Termine · Kontakt, Stammdaten rechts daneben mit Hinweis „aktiv“, Datum mit Abstand zu heute',
+          pg.eval_on_selector_all('#kunde-inhalt .crm-vgruppe > h4', 'e => e.map((x) => x.textContent)') == ['Einordnung', 'Anrufen', 'Termine', 'Kontakt']
+          and stamm_[0] >= haupt_[2] and abs(stamm_[1] - haupt_[1]) < 2 and pg.inner_text('#kunde-inhalt .crm-ku-stamm .crm-pille') == 'aktiv'
+          and 'In der Verwaltung' not in pg.inner_text('#kunde-inhalt .crm-stamm') and rel_feld_('wiedervorlage') == rel_(wv_alt_) != '',
+          (haupt_, stamm_, rel_feld_('wiedervorlage'), wv_alt_))
+    in_3_ = (dt.date.today() + dt.timedelta(days=3)).isoformat()
+    pg.fill('#kunde-inhalt input[data-blatt="wiedervorlage"]', in_3_); pg.press('#kunde-inhalt input[data-blatt="wiedervorlage"]', 'Tab')
+    pg.wait_for_function("document.querySelector('#kunde-inhalt input[data-blatt=\"wiedervorlage\"] + .crm-relativ').textContent === 'in 3 Tagen'")
+    check('Wiedervorlage geändert: gespeichert, darunter „in 3 Tagen“', dokument('crm-kunden')['eintraege']['kaaa111111111']['wiedervorlage'] == in_3_)
+    pg.fill('#kunde-inhalt input[data-blatt="wiedervorlage"]', wv_alt_); pg.press('#kunde-inhalt input[data-blatt="wiedervorlage"]', 'Tab')
+    pg.wait_for_function(f"document.querySelector('#kunde-inhalt input[data-blatt=\"wiedervorlage\"] + .crm-relativ').textContent === '{rel_(wv_alt_)}'")
+    sw_ = '#kunde-inhalt input[data-blatt="anrufAktiv"]'
+    sw_text_ = lambda: pg.inner_text('#kunde-inhalt .crm-schalter b')   # noqa: E731
+    check('Schalter „In der Wiedervorlage“ statt Auswahl Ja/Nein', pg.is_checked(sw_) and pg.get_attribute(sw_, 'role') == 'switch' and sw_text_() == 'Ja, anrufen', sw_text_())
+    pg.click('#kunde-inhalt .crm-schalter > span'); pg.wait_for_function("document.querySelector('#kunde-inhalt .crm-schalter b').textContent === 'Nein'")
+    check('Schalter aus: „Aktiv in der Wiedervorlage“ = nein gespeichert', dokument('crm-kunden')['eintraege']['kaaa111111111']['anrufAktiv'] is False and not pg.is_checked(sw_))
+    pg.click('#kunde-inhalt .crm-schalter > span'); pg.wait_for_function("document.querySelector('#kunde-inhalt .crm-schalter b').textContent === 'Ja, anrufen'")
+    check('Schalter wieder an: gespeichert', dokument('crm-kunden')['eintraege']['kaaa111111111']['anrufAktiv'] is True and pg.is_checked(sw_))
     # Ansprechpartner: Karten im Kundenblatt, bearbeitet im Fenster „Ansprechpartner“
     karten = lambda: pg.eval_on_selector_all('#kontakte .crm-kkarte .wer b', 'e => e.map((x) => x.textContent)')   # noqa: E731
     namen = lambda: [k['name'] for k in dokument('crm-kunden')['eintraege']['kaaa111111111'].get('kontakte', [])]   # noqa: E731
@@ -735,7 +763,7 @@ with sync_playwright() as p:
           and pg.input_value('#akt-notiz') == 'Entwurf: Rückfrage Lieferzeit' and 'offen' in pg.get_attribute('#akt-form', 'class'), pg.input_value('#akt-notiz'))
     pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden])')
     pg.screenshot(path=os.path.join(SH, 'crm_kundenblatt_1280.png'), full_page=False)
-    pg.locator('#kunde-inhalt [data-ku-panel="kundenblatt"] .crm-felder').scroll_into_view_if_needed()
+    pg.locator('#kunde-inhalt .crm-vertrieb').scroll_into_view_if_needed()
     pg.screenshot(path=os.path.join(SH, 'crm_kundenblatt_vertrieb_1280.png'), full_page=False)
     pg.click('#dlg-kunde [data-schliessen]')
     pg.wait_for_function("document.querySelector('#crm-toast').textContent.startsWith('Die Notiz ist nicht gespeichert')")
@@ -949,7 +977,10 @@ with sync_playwright() as p:
           pg.evaluate("document.querySelector('#dlg-kunde').scrollWidth <= document.querySelector('#dlg-kunde').clientWidth + 1"))
     pg.screenshot(path=os.path.join(SH, 'crm_kunde_notiz_390.png'), full_page=False)
     pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden])')
-    check('390 px: Kundenblatt passt in die Breite', pg.evaluate("document.querySelector('#dlg-kunde').scrollWidth <= document.querySelector('#dlg-kunde').clientWidth + 1"))
+    check('390 px: Kundenblatt passt in die Breite, Stammdaten unter Vertrieb und Ansprechpartnern, Gruppenname über den Feldern',
+          pg.evaluate("document.querySelector('#dlg-kunde').scrollWidth <= document.querySelector('#dlg-kunde').clientWidth + 1")
+          and pg.evaluate("document.querySelector('#kunde-inhalt .crm-ku-stamm').getBoundingClientRect().top >= document.querySelector('#kunde-inhalt .crm-ku-blatt > .haupt').getBoundingClientRect().bottom")
+          and pg.evaluate("(() => { const g = document.querySelector('#kunde-inhalt .crm-vgruppe'); return g.querySelector('h4').getBoundingClientRect().bottom <= g.querySelector('label').getBoundingClientRect().top; })()"))
     pg.screenshot(path=os.path.join(SH, 'crm_kundenblatt_390.png'), full_page=False)
     pg.locator('#kontakte').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_kontakte_390.png'), full_page=False)
     pg.click('#kunde-aktionen .crm-anrufen summary')
