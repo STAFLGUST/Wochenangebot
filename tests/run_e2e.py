@@ -150,6 +150,7 @@ SUITES['anmeldeseite'] = (8790, 'data-seed', True, {'WA_OIDC': '1', 'WA_OIDC_ISS
 ADRESSEN_TEST = os.path.join(WORK, 'adressen-test.sqlite')
 SUITES['crm'] = (8790, 'data-seed', True, {'WA_ADRESSEN': ADRESSEN_TEST})   # CRM · Vertrieb (app/module/crm/, Oberfläche crm.intern)
 SUITES['crm_akquise'] = (8790, 'data-seed', True)   # CRM · Akquise: Pool, ziehen, Interessen, Übernahme ins CRM, Import
+SUITES['crm_akquise_angebot'] = SUITES['bestellung']   # CRM · Angebot an Interessenten und Kontakte der Akquise senden (Test-Mailserver)
 SUITES['marketing'] = (8790, 'data-seed', True)   # Marketing · Redaktionsplan (app/module/marketing/, Oberfläche marketing.intern)
 SUITES['controlling'] = (8790, 'data-seed', True)   # Controlling · Umsatzstatistik (app/module/controlling/, Oberfläche controlling.intern)
 SUITES['controlling_umsatzdaten'] = (8790, 'data-seed', True)   # Controlling · Umsatzdaten der Warenwirtschaft: Import in Teilen, Umsatzauswertung
@@ -195,6 +196,7 @@ GEWICHT = {
     'anmeldeseite': 5,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'crm': 45,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'crm_akquise': 30,   # geschätzt (Dezember 2026), noch ohne CI-Median
+    'crm_akquise_angebot': 20,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'sicherheit_modul': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'notfall': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'sicherheit_bereitschaft': 45,   # geschätzt (Oktober 2026), noch ohne CI-Median

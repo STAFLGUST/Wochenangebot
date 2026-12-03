@@ -10,6 +10,8 @@
    Drucken / PDF öffnet das Einzelangebot auf der Angebotsseite mit deren Druckdialog (wie für Kunden).
    „Design“ (gespeicherte Einzelangebote, einzelangebote.bearbeiten) öffnet das Fenster „Design“ (app/module/angebot/design.js).
    E-Mail wahlweise mit den Positionen als Liste oder mit dem Angebot als PDF im Anhang (Design der Angebotsansicht).
+   Einzelangebote aus dem CRM für Interessenten und Kontakte der Akquise (03.12.2026) haben statt eines Kunden einen gespeicherten
+   Empfänger ohne Kundenzugang (empfaenger): hier ansehen, ändern und per E-Mail senden – ohne Freigabe im Portal.
    Server: app/api/aktionen/einzelangebote.php
    ========================================================================== */
 (function () {
@@ -174,6 +176,8 @@
     catch (e) { toast(e.message); }
   }
   /* ---------- Kundenauswahl mit Suche ---------- */
+  /* Kunde des offenen Angebots – oder sein gespeicherter Empfänger ohne Kundenzugang */
+  const edKunde = () => (ed.kid && kunden.get(ed.kid)) || ed.empfaenger || null;
   const kLabel = (c) => (c ? c.firma + (c.nr ? ' · ' + c.nr : '') + (c.ort ? ' · ' + c.ort : '') : '');
   /* Treffer: alle Suchwörter in Firma, Nummer, Ort, PLZ, Ansprechpartner, E-Mail, Straße; Nummer genau > Firma beginnt > Wortanfang > enthalten */
   function kundenTreffer(text) {
@@ -215,7 +219,7 @@
   function renderEditor() {
     koerper();
     const ro = !darf();
-    const k = ed.kid ? kunden.get(ed.kid) : null;
+    const k = edKunde();
     host.innerHTML = `
       <div class="ez-top">
         <button type="button" class="btn ghost" id="ez-zurueck">${icon('chev', 'ez-back')}Alle Einzelangebote</button>
@@ -228,14 +232,15 @@
           <label class="fld"><span>Titel <small class="muted">(optional)</small></span><input id="ez-titel" maxlength="120" value="${esc(ed.titel || '')}" placeholder="${esc(k ? 'Angebot für ' + k.firma : 'z. B. Angebot Grillsaison')}"${ro ? ' disabled' : ''}></label>
           <label class="fld"><span>Gültig bis</span><input id="ez-bis" type="date" value="${esc(ed.gueltigBis || '')}"${ro ? ' disabled' : ''}></label>
           <label class="fld span2"><span>Hinweis an den Kunden <small class="muted">(optional, erscheint im Angebot)</small></span><textarea id="ez-hinweis" rows="2" maxlength="1000"${ro ? ' disabled' : ''}>${esc(ed.hinweis || '')}</textarea></label>
-        </div>${k ? `<p class="hint ez-kinfo">${esc([k.ansprechpartner, k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.email].filter(Boolean).join(' · '))}${k.login && k.login.active ? '' : ' · <span class="st-warn">kein Portal-Zugang – Freigabe im Portal sieht der Kunde erst mit Zugang</span>'}</p>` : ''}</div>
+        </div>${k ? `<p class="hint ez-kinfo">${esc([k.ansprechpartner, k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.email].filter(Boolean).join(' · '))}${k === ed.empfaenger ? ' · <span class="st-warn">kein Kunde der Stammdaten (aus dem CRM) – nur per E-Mail, nicht im Portal</span>'
+          : k.login && k.login.active ? '' : ' · <span class="st-warn">kein Portal-Zugang – Freigabe im Portal sieht der Kunde erst mit Zugang</span>'}</p>` : ''}</div>
         <div class="gcard ez-pos">
           <div class="ez-pos-kopf"><h3>Positionen</h3><span class="ez-pos-n" id="ez-pos-n"></span>
             ${ro ? '' : `<span class="sp"></span><button type="button" class="btn ghost" id="ez-frei">${icon('plus', 'sm')}Freie Position</button><button type="button" class="btn primary" id="ez-add">${icon('plus')}Artikel hinzufügen</button>`}</div>
           <div id="ez-pos"></div></div>
         <div class="ez-actions">
           ${ro ? '' : `<button type="button" class="btn primary" id="ez-save">${icon('check')}Speichern</button>`}
-          ${ro || !ed.id ? '' : ed.status === 'freigegeben' ? `<button type="button" class="btn" id="ez-entfreigeben">${icon('undo')}Freigabe beenden</button>` : `<button type="button" class="btn" id="ez-freigeben">${icon('eye')}Im Portal freigeben</button>`}
+          ${ro || !ed.id || k === ed.empfaenger ? '' : ed.status === 'freigegeben' ? `<button type="button" class="btn" id="ez-entfreigeben">${icon('undo')}Freigabe beenden</button>` : `<button type="button" class="btn" id="ez-freigeben">${icon('eye')}Im Portal freigeben</button>`}
           <button type="button" class="btn" id="ez-druck"${ed.positions.length ? '' : ' disabled'}>${icon('print')}Drucken / PDF</button>
           ${ro || !ed.id ? '' : `<button type="button" class="btn" id="ez-design" title="Spalten, Hoch-/Querformat und Texte für Druck und Kundenseite">${icon('design')}Design</button>`}
           ${ro || !ed.id ? '' : `<button type="button" class="btn" id="ez-mail">${icon('mail')}Per E-Mail senden</button>`}
@@ -281,7 +286,7 @@
   const drinSet = () => new Set(ed.positions.map((p) => key(p.code)));
   function pickOeffnen() {
     if (!idx) return;
-    const k = ed.kid ? kunden.get(ed.kid) : null;
+    const k = edKunde();
     W.artikelwahl.oeffnen({
       artikel: idx, meta: idxMeta, zustand: pk,
       titel: 'Artikel hinzufügen', sub: [ed.nr || 'Neues Einzelangebot', k ? k.firma : ''].filter(Boolean).join(' · '),
@@ -347,7 +352,7 @@
   /* ---------- E-Mail ---------- */
   async function mailDialog() {
     if (dirty && !(await speichern())) return;
-    const k = kunden.get(ed.kid) || {};
+    const k = edKunde() || {};
     const fmtR = (v, t, s) => `<label class="radio"><input type="radio" name="format" value="${v}"${mailFormat === v ? ' checked' : ''}><span class="r-t">${t}<span class="r-s">${s}</span></span></label>`;
     $('#einzel-mail-body').innerHTML = `
       <div class="dlg-head"><div><h2 id="em-title">Angebot ${esc(ed.nr)} per E-Mail senden</h2><p>an ${esc(k.firma || '')}${k.email ? ' · ' + esc(k.email) : ''}</p></div>

@@ -57,6 +57,8 @@ function mail_preis_wahl($p): array
 function mail_footer(string $kind): string
 {
     global $CFG;
+    // „kontakt“ (03.12.2026): Empfänger ohne Kundenzugang (Interessent, Kontakt der Akquise) – einzeln von einem Mitarbeiter gesendet
+    if ($kind === 'kontakt') return "Diese E-Mail hat Ihnen {$CFG['company']} persönlich gesendet. Wenn Sie keine weiteren Angebote wünschen, genügt eine kurze Antwort auf diese E-Mail.";
     return $kind === 'angebot'
         ? "Sie erhalten diese E-Mail als Kunde von {$CFG['company']}. Sie können das Wochenangebot per E-Mail jederzeit mit einem Klick abbestellen – Ihr Zugang zum Angebotsportal bleibt davon unberührt."
         : "Diese E-Mail wurde von {$CFG['company']} über das Angebotsportal versendet. Falls Sie keinen Zugang erwartet haben, können Sie sie ignorieren.";
@@ -280,13 +282,14 @@ function mail_tpl_angebot(array $c, string $note, ?array $wk, array $preis = MAI
     foreach ($zeilen as $z) $t .= ($z['block'][0] ?? '') . "{$z['name']}:\n{$z['url']}\n" . ($z['kurz'] ? "Nur Änderungen: {$z['kurz']}\n" : '') . "\n";
     if ($user !== '') $t .= "Anmeldung mit Ihrer Benutzerkennung: $user\nPasswort vergessen? Antworten Sie einfach auf diese E-Mail.\n\n";
     $ab = $abmelden ? abmelde_url($c) : '';
-    $t .= $sig . "\n\n-- \n" . ($abmelden ? mail_footer('angebot') . "\nVom Wochenangebot abmelden: $ab\n" : mail_footer('zugang') . "\n");
+    $fuss = mail_footer(empty($c['ohneZugang']) ? 'zugang' : 'kontakt');   // nur ohne Abmelden
+    $t .= $sig . "\n\n-- \n" . ($abmelden ? mail_footer('angebot') . "\nVom Wochenangebot abmelden: $ab\n" : $fuss . "\n");
     $h = '<p style="margin:0 0 14px;">' . mail_h(mail_greeting($c)) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
         . ($note !== '' ? '<p style="margin:0 0 14px;padding:12px 14px;background:#f7efe9;border-radius:8px;">' . nl2br(mail_h($note)) . '</p>' : '');
     foreach ($zeilen as $z) $h .= ($z['block'][1] ?? '') . mail_button($z['url'], $z['name'] . ' ansehen')
         . ($z['kurz'] ? '<p style="margin:-4px 0 12px;font-size:12.5px;"><a href="' . mail_h($z['kurz']) . '" style="color:#5f574f;">Nur Änderungen ansehen</a></p>' : '');
     if ($user !== '') $h .= '<p style="margin:14px 0 0;font-size:13px;color:#4a443e;">Anmeldung mit Ihrer Benutzerkennung <strong>' . mail_h($user) . '</strong>. Passwort vergessen? Antworten Sie einfach auf diese E-Mail.</p>';
-    if (!$abmelden) return [$subject, $t, mail_layout($subject, $h, $sig, mail_footer('zugang'))];
+    if (!$abmelden) return [$subject, $t, mail_layout($subject, $h, $sig, $fuss)];
     $abBtn = '<p style="max-width:560px;margin:10px auto 0;text-align:center;"><a href="' . mail_h($ab) . '" style="display:inline-block;padding:7px 14px;border:1px solid #cfc6bb;border-radius:8px;color:#5f574f;font-size:12px;text-decoration:none;">Vom Wochenangebot abmelden</a></p>';
     return [$subject, $t, mail_layout($subject, $h, $sig, mail_footer('angebot'), $abBtn)];
 }
@@ -439,12 +442,13 @@ function mail_record(array $entries, ?array $wk = null): void
 {
     global $ME;
     with_lock('kunden', function () use ($entries, $wk) {
-        $d = customers_load();
+        $d = customers_load(); $kunde = false;
         foreach ($d['customers'] as $i => $c) foreach ($entries as $e) if ($e['kid'] === $c['id']) {
             $d['customers'][$i]['mailLast'] = ['typ' => $e['typ'], 't' => now(), 'ok' => $e['ok'], 'to' => $e['to']];
             if ($e['ok'] && $e['typ'] === 'woche' && $wk) $d['customers'][$i]['weekly'] = ['week' => $wk['week'], 'year' => $wk['year'], 't' => now()];
+            $kunde = true;
         }
-        customers_save($d);
+        if ($kunde) customers_save($d);   // Empfänger ohne Kundenzugang (kein Kunde der Stammdaten): nur das Versandprotokoll
     });
     with_lock('mailversand', function () use ($entries, $ME) {
         $l = store_read('mailversand') ?? [];
@@ -478,16 +482,24 @@ function wochenmail_grund(array $c): string
 /* Angebotslink wie kunde_mail „angebot“ an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM
    (Inhaber 02.12.2026). $an: [['email', 'name'], …], vom Aufrufer gegen die Adressen dieses Kunden geprüft (crm_empfaenger);
    Rechte und Bestätigung prüft der Aufrufer. Je Adresse eine E-Mail mit eigener Anrede; 422, wenn der Kunde den Angebotslink
-   nicht bekommen kann (wochenmail_grund – auch nach Abmeldung vom Wochenangebot). Ergebnis je Adresse: email, name, ok, error. */
-function angebotslink_senden(array $cfg, array $c, array $an, string $note): array
+   nicht bekommen kann (wochenmail_grund – auch nach Abmeldung vom Wochenangebot). Ergebnis je Adresse: email, name, ok, error.
+   $oeffentlich (erweitert 03.12.2026): $c ist ein Empfänger ohne Kundenzugang (['id', 'firma', 'ohneZugang' => true, …] – im CRM
+   ein Interessent oder Kontakt der Akquise). Er bekommt den Link zum öffentlichen Wochenangebot – nur solange es öffentlich ist
+   (std_public), nie ein Kundenangebot (GR-002), ohne Benutzerkennung und ohne Abmeldelink. */
+function angebotslink_senden(array $cfg, array $c, array $an, string $note, bool $oeffentlich = false): array
 {
     if (!$an) fail('Bitte mindestens einen Empfänger wählen.', 422);
-    // Grund mit der gewählten Adresse prüfen: eine fehlende Adresse in den Stammdaten ist hier kein Hindernis
-    $g = wochenmail_grund(['email' => (string)$an[0]['email']] + $c);
-    if ($g !== '') fail("Für „{$c['firma']}“ ist das nicht möglich: $g.", 422);
+    if ($oeffentlich) {
+        if (!std_public()) fail('Das Wochenangebot ist nicht öffentlich – ohne Kundenzugang lässt sich der Link nicht öffnen.', 422);
+        $c = ['angebote' => [OFFER_STD], 'gruppe' => '', 'login' => null, 'ohneZugang' => true] + $c;
+    } else {
+        // Grund mit der gewählten Adresse prüfen: eine fehlende Adresse in den Stammdaten ist hier kein Hindernis
+        $g = wochenmail_grund(['email' => (string)$an[0]['email']] + $c);
+        if ($g !== '') fail("Für „{$c['firma']}“ ist das nicht möglich: $g.", 422);
+    }
     $note = mb_substr(trim($note), 0, 1000);
     $wk = mail_week();
-    $stamm = mb_strtolower(trim((string)($c['email'] ?? '')));
+    $stamm = $oeffentlich ? '' : mb_strtolower(trim((string)($c['email'] ?? '')));   // öffentlich: nie die Fassung mit Abmelden des Kunden
     $out = mail_an_adressen($cfg, $c, $an, 'angebot', function (array $cx) use ($note, $wk, $stamm): array {
         if (mb_strtolower($cx['email']) === $stamm) return mail_job_for($cx, 'angebot', $note, $wk);   // wie bisher, mit Abmelden
         [$sub, $txt, $html] = mail_tpl_angebot($cx, $note, $wk, MAIL_PREIS_AUS, false);   // Ansprechpartner: ohne Abmelden des ganzen Kunden

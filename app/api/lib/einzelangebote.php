@@ -6,7 +6,11 @@ declare(strict_types=1);
                     status (entwurf|freigegeben|zurueckgezogen), revision, created(By), changed(By), freigegebenAt, gesendet: [...],
                     design? (gespeichertes Design, module/angebot/design.php – setzt nur design_setzen),
                     designFreigegeben? (Schnappschuss des Layouts für den Kunden – bei Freigabe und beim Speichern eines freigegebenen
-                    Einzelangebots, design_einzel_freigeben; GR-106) }
+                    Einzelangebots, design_einzel_freigeben; GR-106),
+                    empfaenger? (seit 03.12.2026: Empfänger ohne Kundenzugang – { firma, ansprechpartner, plz, ort, email },
+                    Schnappschuss beim Speichern; kid ist dann kein Kunde der Stammdaten, sondern der Schlüssel des Aufrufers,
+                    z. B. Interessent oder Kontakt der Akquise im CRM. Solche Angebote gehen nur per E-Mail, nie ins Portal, ohne
+                    Partien – und sie stehen im internen Dokument „einzelangebote-intern“ ({ list }), siehe einzel_load) }
    partie (optional, seit 13.11.2026): { lot, mhd, kg } – eine eingelagerte Partie des Bestands, die diese Position anbietet.
    Schnappschuss beim Zuordnen (GR-106): danach unverändert gespeichert, spätere Bestandsänderungen ändern das Angebot nicht.
    Freigegebene, gültige Einzelangebote sieht der Kunde im Portal als eigenes Angebot (Kennung „e-<id>“) und kann daraus
@@ -17,11 +21,29 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
 
 const EINZEL_STATUS = ['entwurf', 'freigegeben', 'zurueckgezogen'];
 const EINZEL_MAX_POS = 300;
+const EINZEL_EMPFAENGER = ['firma' => 120, 'ansprechpartner' => 120, 'plz' => 10, 'ort' => 80, 'email' => 160];   // Feld => Länge
 
+/* Alle Einzelangebote. Die für Empfänger ohne Kundenzugang (empfaenger) braucht die Kundenseite nie – „einzelangebote“ geht
+   aber als Kopie zu ihr (ADR-007): sie stehen deshalb im internen Dokument „einzelangebote-intern“ und kommen hier dazu,
+   soweit dieser Server es sieht (wie kunden/kundenstamm). Geschrieben wird nur über einzel_save. */
 function einzel_load(): array
 {
     $d = store_read('einzelangebote');
-    return ['seq' => is_array($d['seq'] ?? null) ? $d['seq'] : [], 'list' => is_array($d['list'] ?? null) ? $d['list'] : []];
+    $list = is_array($d['list'] ?? null) ? $d['list'] : [];
+    $intern = store_sichtbar('einzelangebote-intern') ? store_read('einzelangebote-intern') : null;
+    $da = array_flip(array_column($list, 'id'));   // nach einem Abbruch zwischen beiden Schreibvorgängen gewinnt das veröffentlichte
+    foreach (is_array($intern['list'] ?? null) ? $intern['list'] : [] as $e) if (!isset($da[$e['id']])) $list[] = $e;
+    return ['seq' => is_array($d['seq'] ?? null) ? $d['seq'] : [], 'list' => $list];
+}
+/* Speichern (innerhalb von with_lock('einzelangebote')): Einzelangebote mit Empfänger ohne Kundenzugang ins interne Dokument,
+   alle anderen samt Nummernkreis wie bisher – nie store_write('einzelangebote', …) mit der Liste aus einzel_load */
+function einzel_save(array $d): void
+{
+    $ohne = fn($e) => isset($e['empfaenger']);
+    $intern = array_values(array_filter($d['list'], $ohne));
+    $d['list'] = array_values(array_filter($d['list'], fn($e) => !$ohne($e)));
+    store_write('einzelangebote', $d);
+    if ($intern !== (store_read('einzelangebote-intern')['list'] ?? [])) store_write('einzelangebote-intern', ['list' => $intern]);
 }
 function einzel_find(array $d, string $id): ?int
 {
@@ -39,13 +61,19 @@ function einzel_stand(?string $prev): string
     return gmdate('Y-m-d\TH:i:s', intdiv($t, 1000)) . sprintf('.%03dZ', $t % 1000);
 }
 
-/* Eingaben prüfen (Kopf und Positionen) */
-function einzel_clean(array $b): array
+/* Eingaben prüfen (Kopf und Positionen). $empfaenger: Empfänger ohne Kundenzugang vom Aufrufer (id = kid) statt eines Kunden
+   der Stammdaten – gespeichert wird sein Schnappschuss (EINZEL_EMPFAENGER) */
+function einzel_clean(array $b, ?array $empfaenger = null): array
 {
-    $kid = is_string($b['kid'] ?? null) ? $b['kid'] : '';
-    $c = null;
-    foreach (customers_load()['customers'] as $x) if ($x['id'] === $kid) $c = $x;
-    if (!$c) throw new InvalidArgumentException('Bitte einen Kunden wählen.');
+    $kid = is_string($empfaenger['id'] ?? $b['kid'] ?? null) ? ($empfaenger['id'] ?? $b['kid']) : '';
+    $c = $empfaenger;
+    if ($c === null) foreach (customers_load()['customers'] as $x) if ($x['id'] === $kid) $c = $x;
+    if (!$c || $kid === '') throw new InvalidArgumentException('Bitte einen Kunden wählen.');
+    $snap = null;
+    if ($empfaenger !== null) {
+        foreach (EINZEL_EMPFAENGER as $f => $max) $snap[$f] = s($empfaenger[$f] ?? '', $max) ?? '';
+        if ($snap['firma'] === '') throw new InvalidArgumentException('Der Empfänger braucht einen Firmennamen.');
+    }
     $bis = (string)($b['gueltigBis'] ?? '');
     if ($bis !== '') {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', $bis);
@@ -78,11 +106,13 @@ function einzel_clean(array $b): array
             $lot = is_array($p['partie']) ? s($p['partie']['lot'] ?? null, 20, false) : null;
             if ($lot === null) throw new InvalidArgumentException("Ungültige Partie bei „{$name}“.");
             if ($code === '') throw new InvalidArgumentException("Eine Partie lässt sich nur einer Position mit Artikelnummer zuordnen („{$name}“).");
+            // Charge, MHD und Menge zeigt die Ausnahme von GR-001 nur dem Kunden des Angebots (Inhaber 13.11.2026)
+            if ($snap !== null) throw new InvalidArgumentException("Partien lassen sich nur Kunden der Stammdaten anbieten – „{$name}“ bitte ohne Partie.");
             $row['partie'] = ['lot' => $lot];
         }
         $pos[] = $row;
     }
-    return [$c, ['kid' => $kid, 'titel' => s($b['titel'] ?? '', 120) ?? '', 'gueltigBis' => $bis !== '' ? $bis : null,
+    return [$c, ['kid' => $kid, 'empfaenger' => $snap, 'titel' => s($b['titel'] ?? '', 120) ?? '', 'gueltigBis' => $bis !== '' ? $bis : null,
                  'hinweis' => mb_substr(trim(str_replace("\r", '', preg_replace('/[\x00-\x08\x0b-\x1f]/u', '', (string)($b['hinweis'] ?? '')) ?? '')), 0, 1000),
                  'positions' => $pos]];
 }
@@ -167,10 +197,16 @@ function einzel_summe(array $e): array
     }
     return ['kg' => round($kg, 2), 'summe' => round($sum, 2)];
 }
+/* Kunde eines Einzelangebots: der Kunde der Stammdaten – oder der mitgespeicherte Empfänger ohne Kundenzugang (empfaenger) */
+function einzel_kunde(array $e, ?array $kunden = null): ?array
+{
+    $kunden ??= einzel_kunden_map();
+    return $kunden[$e['kid']] ?? (is_array($e['empfaenger'] ?? null) ? ['id' => $e['kid'], 'ohneZugang' => true] + $e['empfaenger'] : null);
+}
 /* Ansicht für den Eingabebereich (mit Kundenname) */
 function einzel_view(array $e, array $kunden): array
 {
-    $c = $kunden[$e['kid']] ?? null;
+    $c = einzel_kunde($e, $kunden);
     return $e + ['firma' => $c['firma'] ?? '(Kunde gelöscht)', 'kundeNr' => $c['nr'] ?? '', 'email' => $c['email'] ?? '', 'hatZugang' => !empty($c['login']['active']),
                  'sichtbar' => einzel_sichtbar($e), 'summen' => einzel_summe($e)];
 }
@@ -205,11 +241,17 @@ function einzel_holen(string $id): ?array
     $i = einzel_find($d, $id);
     return $i === null ? null : $d['list'][$i];
 }
-/* Anlegen ($b['id'] leer: neue Nummer E-JJJJ-0001) oder ändern (mit revision, sonst 409); Protokoll; Ansicht zurück */
-function einzel_speichern(array $b, array $me): array
+/* Anlegen ($b['id'] leer: neue Nummer E-JJJJ-0001) oder ändern (mit revision, sonst 409); Protokoll; Ansicht zurück.
+   $empfaenger (erweitert 03.12.2026 für das CRM): Empfänger ohne Kundenzugang statt eines Kunden der Stammdaten – ['id' => Schlüssel
+   des Aufrufers, 'firma', 'ansprechpartner', 'plz', 'ort', 'email']; der Aufrufer prüft, dass es ihn gibt.
+   Nie aus dem Browser: die Aktionen des Eingabebereichs übergeben ihn nicht. Wird ein solches Angebot dort bearbeitet (gleiche
+   kid), bleibt sein gespeicherter Empfänger; ein dort gewählter Kunde der Stammdaten ersetzt ihn. */
+function einzel_speichern(array $b, array $me, ?array $empfaenger = null): array
 {
-    [$c, $data] = einzel_clean($b);
     $id = is_string($b['id'] ?? null) ? $b['id'] : '';
+    if ($empfaenger === null && $id !== '' && ($alt = einzel_holen($id)) && is_array($alt['empfaenger'] ?? null) && ($b['kid'] ?? null) === $alt['kid']) $empfaenger = ['id' => $alt['kid']] + $alt['empfaenger'];
+    [$c, $data] = einzel_clean($b, $empfaenger);
+    if ($data['empfaenger'] === null) unset($data['empfaenger']);
     $e = with_lock('einzelangebote', function () use ($id, $b, $data, $me) {
         $d = einzel_load();
         $i = $id === '' ? null : einzel_find($d, $id);
@@ -225,6 +267,7 @@ function einzel_speichern(array $b, array $me): array
             $d['list'][] = $e;
         } else {
             $e = $d['list'][$i];
+            if (!isset($data['empfaenger'])) unset($e['empfaenger']);   // jetzt ein Kunde der Stammdaten
             $e = array_merge($e, $data, ['revision' => (int)$e['revision'] + 1, 'changed' => now(), 'changedBy' => $me['name']]);
             if ($e['status'] === 'freigegeben' && !$e['positions']) fail('Ein im Portal freigegebenes Einzelangebot braucht mindestens eine Position. Bitte zuerst die Freigabe beenden.', 422);
             if ($e['status'] === 'freigegeben') {   // Kunde sieht die Änderung sofort (auch ein inzwischen gespeichertes Design); alte Bestellstände werden abgewiesen
@@ -233,7 +276,7 @@ function einzel_speichern(array $b, array $me): array
             }
             $d['list'][$i] = $e;
         }
-        store_write('einzelangebote', $d);
+        einzel_save($d);
         return $e;
     });
     $mitPartie = count(array_filter($e['positions'], fn($p) => isset($p['partie'])));
@@ -252,6 +295,7 @@ function einzel_status_setzen(array $b, array $me): array
         if ($i === null) fail('Einzelangebot nicht gefunden.', 404);
         $e = $d['list'][$i];
         if (!is_int($b['revision'] ?? null) || $b['revision'] !== (int)$e['revision']) fail('Das Einzelangebot wurde inzwischen geändert. Bitte neu laden.', 409);
+        if ($status === 'freigegeben' && isset($e['empfaenger'])) fail('Dieses Einzelangebot geht an einen Empfänger ohne Kundenzugang – es lässt sich nur per E-Mail senden, nicht im Portal freigeben.', 422);
         if ($status === 'freigegeben' && !$e['positions']) fail('Bitte zuerst Positionen eintragen.', 422);
         if ($status === 'freigegeben' && !einzel_gueltig($e)) fail('Das Angebot ist bereits abgelaufen. Bitte „gültig bis“ anpassen.', 422);
         $e['status'] = $status;
@@ -259,7 +303,7 @@ function einzel_status_setzen(array $b, array $me): array
         $e['changed'] = now(); $e['changedBy'] = $me['name'];
         if ($status === 'freigegeben') { $e['freigegebenAt'] = einzel_stand($e['freigegebenAt'] ?? null); $e = design_einzel_freigeben($e); }
         $d['list'][$i] = $e;
-        store_write('einzelangebote', $d);
+        einzel_save($d);
         return $e;
     });
     $txt = ['freigegeben' => 'im Portal freigegeben', 'entwurf' => 'zurück auf Entwurf gesetzt', 'zurueckgezogen' => 'zurückgezogen'][$status];
@@ -275,7 +319,7 @@ function einzel_entfernen(string $id): void
         if ($i === null) fail('Einzelangebot nicht gefunden.', 404);
         $e = $d['list'][$i];
         array_splice($d['list'], $i, 1);
-        store_write('einzelangebote', $d);
+        einzel_save($d);
         return $e;
     });
     audit('einzelangebot', "Einzelangebot {$e['nr']} gelöscht");
@@ -293,7 +337,7 @@ function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$e
     if (!$e['positions']) fail('Das Einzelangebot hat noch keine Positionen.', 422);
     if (($e['status'] ?? '') === 'zurueckgezogen') fail('Das Einzelangebot ist zurückgezogen und wird nicht mehr versendet.', 422);
     if (!einzel_gueltig($e)) fail('Das Einzelangebot ist abgelaufen. Bitte zuerst „gültig bis“ anpassen.', 422);
-    $c = einzel_kunden_map()[$e['kid']] ?? null;
+    $c = einzel_kunde($e);
     if (!$c) fail('Der Kunde existiert nicht mehr.', 404);
     if (!$an) {
         if (empty($c['email'])) fail("Für „{$c['firma']}“ ist keine E-Mail-Adresse hinterlegt.", 422);
@@ -313,7 +357,7 @@ function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$e
         if ($i === null) return $e;
         foreach ($ergebnisse as $x) $d['list'][$i]['gesendet'][] = ['t' => now(), 'to' => $x['email'], 'by' => $me['name'], 'ok' => $x['ok'], 'format' => $format];
         $d['list'][$i]['gesendet'] = array_slice($d['list'][$i]['gesendet'], -50);
-        store_write('einzelangebote', $d);
+        einzel_save($d);
         return $d['list'][$i];
     });
     foreach ($ergebnisse as $x) audit('mail', "Einzelangebot {$e['nr']} an „{$c['firma']}“ ({$x['email']}) " . ($format === 'pdf' ? 'als PDF ' : '') . ($x['ok'] ? 'versendet' : 'nicht zugestellt: ' . $x['error']));
@@ -323,7 +367,7 @@ function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$e
 /* PDF eines Einzelangebots ausliefern (Vorschau des E-Mail-Anhangs) – beendet die Anfrage */
 function einzel_pdf_senden(array $e): void
 {
-    $pdf = einzel_pdf($e, einzel_kunden_map()[$e['kid']] ?? null);
+    $pdf = einzel_pdf($e, einzel_kunde($e));
     header('Content-Type: application/pdf');
     header('Content-Disposition: inline; filename="' . einzel_pdf_name($e) . '"');
     header('Cache-Control: private, no-store');
@@ -378,7 +422,7 @@ function einzel_model(array $e, bool $entwurf = false): array
     $titel = einzel_titel($e);
     return ['meta' => ['title' => $titel . (!empty($e['gueltigBis']) ? ' – gültig bis ' . date('d.m.Y', strtotime($e['gueltigBis'])) : ''), 'notice' => 'Einzelangebot',
                        'offerId' => 'e-' . $e['id'], 'offerName' => $titel, 'einzel' => true, 'nr' => $e['nr'], 'gueltigBis' => $e['gueltigBis'] ?? null,
-                       'kunde' => einzel_kunden_map()[$e['kid']]['firma'] ?? '', 'hinweis' => (string)($e['hinweis'] ?? '')]   // Hinweis an den Kunden (Bildschirm und Druck)
+                       'kunde' => einzel_kunde($e)['firma'] ?? '', 'hinweis' => (string)($e['hinweis'] ?? '')]   // Hinweis an den Kunden (Bildschirm und Druck)
                      + (($ds = $entwurf ? design_einzel($e) : ($e['designFreigegeben'] ?? null)) && is_array($ds) ? ['design' => $ds] : []),   // nur Layout (module/angebot/design.php)
             'sections' => [], 'groups' => [['id' => $gid, 'name' => $titel, 'section' => '']], 'items' => $items,
             'publishedAt' => (string)($e['freigegebenAt'] ?? $e['changed'] ?? '')];
@@ -615,7 +659,8 @@ function mail_tpl_einzel(array $c, array $e, string $note, string $format = 'lis
     if ($e['hinweis'] !== '') $t .= "\n" . $e['hinweis'] . "\n";
     $t .= "\nPreise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.\n";
     if ($login !== '' && einzel_sichtbar($e)) $t .= "\nIm Angebotsportal (Anmeldung mit Ihrer Benutzerkennung $login):\n$url\n";
-    $t .= "\n" . $sig . "\n\n-- \n" . mail_footer('zugang') . "\n";
+    $fuss = mail_footer(empty($c['ohneZugang']) ? 'zugang' : 'kontakt');
+    $t .= "\n" . $sig . "\n\n-- \n" . $fuss . "\n";
     $td = 'style="padding:7px 6px;border-bottom:1px solid #eee8e1;vertical-align:top;"';
     $tdr = 'style="padding:7px 6px;border-bottom:1px solid #eee8e1;text-align:right;white-space:nowrap;vertical-align:top;"';
     $th = 'style="text-align:left;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#857c72;"';
@@ -638,5 +683,5 @@ function mail_tpl_einzel(array $c, array $e, string $note, string $format = 'lis
     $h .= ($e['hinweis'] !== '' ? '<p style="margin:0 0 14px;">' . nl2br(mail_h($e['hinweis'])) . '</p>' : '')
         . '<p style="margin:0 0 14px;font-size:12.5px;color:#857c72;">Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.</p>';
     if ($login !== '' && einzel_sichtbar($e)) $h .= mail_button($url, 'Angebot im Portal ansehen') . '<p style="margin:8px 0 0;font-size:13px;color:#4a443e;">Anmeldung mit Ihrer Benutzerkennung <strong>' . mail_h($login) . '</strong>.</p>';
-    return [$subject, $t, mail_layout($subject, $h, $sig, mail_footer('zugang'))];
+    return [$subject, $t, mail_layout($subject, $h, $sig, $fuss)];
 }

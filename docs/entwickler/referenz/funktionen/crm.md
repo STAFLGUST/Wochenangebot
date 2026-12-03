@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-13 Dateien, 294 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 303 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -28,6 +28,7 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 - `akq_bekannt(doc)` – Was es schon gibt (Vergleichsschlüssel → „vorhanden“ in der Akquise bzw. „kunde“ = Kunde der Verwaltung oder Interessent)
 - `akq_pruefen(b, alt)` – Firmendaten prüfen wie die Adresse eines Interessenten (crm_interessent_pruefen, ohne Vertreter), dazu Website, Hinweis, Bereich
 - `akq_verlauf()` – Verlauf je Schlüssel für die Liste: Zahl der Aktivitäten und ob eine davon ein „Angebot“ war – daraus die Stufe (akq_eintrag)
+- `akq_angebot_vermerken(id)` – Ein Angebot ging per E-Mail an den Kontakt (Angebotslink oder Einzelangebot, „Angebot senden“): er steht ab jetzt in der Stufe „Angebot“ – auch ohne Vermerk …
 - `akq_hist(hist)` – Was vorher in der Akquise war (kein Interesse, zurück im Pool) für die Oberfläche – Tag in Ortszeit
 - `akq_eintrag(l, blaetter, verlauf)` – Ein Kontakt für die Oberfläche – die Zeile eines Interessenten (crm_zeile, art „akquise“), damit das Kunden-Pop-up ihn zeigt.
 - `akq_eintraege(zeilen, blaetter)` – Mehrere Kontakte für die Oberfläche – Kundenblätter und Verlauf dafür einmal gelesen
@@ -138,7 +139,7 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 _CRM · Einzelangebot beim Kunden (Auftrag des Inhabers 01.11.2026): im Kunden-Pop-up Einzelangebote des Kunden ansehen, anlegen, bearbeiten, im Portal freigeben, als PDF ansehen und per E-Mail senden – wie in der …_
 
 - `crm_einzel_recht(art, write)` – Recht prüfen: einzelangebote.<sehen\|bearbeiten> und CRM ansehen
-- `crm_einzel_kunde(key)` – Kunde der Verwaltung zum Schlüssel (Interessenten haben keine Einzelangebote)
+- `crm_einzel_kunde(key, schreibt)` – Empfänger eines Angebots zum Schlüssel (Einzelangebot und Angebotslink): der Kunde der Verwaltung – oder, ohne Kundenzugang (ohneZugang), ein Interessent …
 - `crm_einzel_von(c, id)` – Einzelangebot dieses Kunden (sonst 404 – auch wenn es einem anderen Kunden gehört)
 - `crm_einzel_artikel(me)` – Artikel für die Suche: Nummer, Name, Fleischart, Wochenpreis, im Angebot, Bestand (nur mit bestand.sehen) – ohne Partien und EK
 
@@ -447,7 +448,8 @@ _STAFL-Plattform · CRM · „Interessiert sich für“ (Inhaber 03.12.2026) Was
 
 _STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026) Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per E-Mail senden“ …_
 
-- `zumSenden(k)` – Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink (Recht „Wochenangebot senden“ mit Zugang „Versand“) und die gültigen …
+- `linkZeile(k)` – Der Angebotslink (Recht „Wochenangebot senden“ mit Zugang „Versand“): beim Kunden der Verwaltung seine Angebote im Portal, sonst das Wochenangebot – solange …
+- `zumSenden(k)` – Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink zuoberst und die gültigen Einzelangebote (senden mit „Einzelangebote …
 
 **Karte „Angebote“ der Übersicht**
 
@@ -495,4 +497,16 @@ _CRM · Akquise (Modul crm, Reiter „Akquise“ unter /module/crm/, Inhaber 03.
 - `marken(pg, sel)`
 - `schliessen(pg, liste)`
 - `zeilen(pg)`
+- `breit(pg, sel)`
+
+## `tests/e2e/test_crm_akquise_angebot.py`
+
+_CRM · Angebot an Interessenten und Kontakte der Akquise senden (Inhaber 03.12.2026)._
+
+- `check(n, c, i)`
+- `dokument(name)`
+- `post(n0, n)`
+- `inhalt(m)`
+- `anmelden(user, pw, ip, breite)`
+- `text(pg, sel)`
 - `breit(pg, sel)`

@@ -3,7 +3,8 @@
    E-Mail senden“ (#dlg-senden in index.html) – auch für „Per E-Mail senden“ im Reiter „Angebote“ (einzelangebot.js). Schickt den
    Angebotslink (crm_angebot_senden) oder ein Einzelangebot (crm_einzel_senden, Liste oder PDF) an gewählte Adressen dieses
    Kunden: die allgemeine Adresse der Stammdaten und Ansprechpartner mit E-Mail – Rechte und Adressen prüft der Server
-   (crm_empfaenger). Bestätigung wie bei jedem Kundenversand: Passwort, auf dem Keycloak-Host erneute Anmeldung; danach öffnet
+   (crm_empfaenger). Interessenten und Kontakte der Akquise (Inhaber 03.12.2026) haben keinen Kundenzugang: oben steht für sie
+   das Wochenangebot als Link zur öffentlichen Angebotsseite, Einzelangebote gehen nur per E-Mail. Bestätigung wie bei jedem Kundenversand: Passwort, auf dem Keycloak-Host erneute Anmeldung; danach öffnet
    die Seite das Fenster mit denselben Angaben wieder (sessionStorage, keine Geheimnisse). Wird von crm.js aufgerufen
    (window.STAFL_CRM_SENDEN) mit dessen Hilfsfunktionen (CK). */
 'use strict';
@@ -13,12 +14,19 @@
   let C = null, offenFuer = '';
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 
-  /* Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink (Recht „Wochenangebot senden“ mit Zugang
-     „Versand“) und die gültigen Einzelangebote (senden mit „Einzelangebote bearbeiten“) */
+  /* Der Angebotslink (Recht „Wochenangebot senden“ mit Zugang „Versand“): beim Kunden der Verwaltung seine Angebote im Portal,
+     sonst das Wochenangebot – solange es öffentlich ist, lässt es sich ohne Kundenzugang öffnen */
+  function linkZeile(k) {
+    const d = C.daten(), kunde = k.art === 'kunde';
+    if (!d.rechte.angebotSenden || !(kunde ? k.angebote.length : d.wochenangebotOeffentlich)) return [];
+    return [{ wahl: 'link', nr: '', zuletzt: '', senden: true, titel: kunde ? k.angebote.join(', ') : 'Wochenangebot',
+      sub: kunde ? 'Angebotslink ins Kundenportal' : 'Link zur öffentlichen Angebotsseite – ohne Anmeldung' }];
+  }
+  /* Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink zuoberst und die gültigen Einzelangebote
+     (senden mit „Einzelangebote bearbeiten“) */
   function zumSenden(k) {
     const r = C.daten().rechte, h = C.heute();
-    const link = k.art === 'kunde' && r.angebotSenden && k.angebote.length
-      ? [{ wahl: 'link', titel: k.angebote.join(', '), nr: '', sub: 'Angebotslink ins Kundenportal', zuletzt: '', senden: true }] : [];
+    const link = linkZeile(k);
     const ez = L.key === k.key ? L.liste.filter((e) => e.status !== 'zurueckgezogen' && e.positionCount > 0 && (!e.gueltigBis || e.gueltigBis >= h)) : [];
     return [...link, ...ez.map((e) => {
       const g = (e.gesendet || []).filter((x) => x.ok).pop();
@@ -27,7 +35,7 @@
         zuletzt: g ? `zuletzt gesendet ${C.deZeit(g.t)} an ${g.to}` : '' };
     })];
   }
-  const mitEinzel = (k) => k.art === 'kunde' && !!C.daten().rechte.einzel;
+  const mitEinzel = () => !!C.daten().rechte.einzel;
   const titel = (a) => C.esc(a.titel) + (a.nr ? ` <span class="nr">${C.esc(a.nr)}</span>` : '');   // die Nummer bricht nie um
 
   /* ---------- Karte „Angebote“ der Übersicht ---------- */
@@ -36,8 +44,8 @@
     const zeilen = [...l.filter((a) => a.wahl === 'link'), ...l.filter((a) => a.wahl !== 'link').slice(0, 3)]   // höchstens 3 Einzelangebote, alle im Reiter
       .map((a) => `<div class="zeile"><div><b>${titel(a)}</b><small>${C.esc(a.sub)}</small>${a.zuletzt ? `<small>${C.esc(a.zuletzt)}</small>` : ''}</div>
         ${a.senden ? `<button type="button" class="btn" data-senden="${C.esc(a.wahl)}">${C.icon('senden')}<span>Senden</span></button>` : ''}</div>`).join('');
-    const leer = mitEinzel(k) && L.key !== k.key ? 'Wird geladen …' : 'Kein gültiges Angebot zum Senden.';
-    return `<div class="crm-ku-teilkopf"><h3>Angebote</h3>${mitEinzel(k) ? '<button type="button" class="crm-link" data-ku-tab="angebote">Alle</button>' : ''}</div>
+    const leer = mitEinzel() && L.key !== k.key ? 'Wird geladen …' : 'Kein gültiges Angebot zum Senden.';
+    return `<div class="crm-ku-teilkopf"><h3>Angebote</h3>${mitEinzel() ? '<button type="button" class="crm-link" data-ku-tab="angebote">Alle</button>' : ''}</div>
       ${zeilen || `<p class="crm-leer">${leer}</p>`}`;
   }
   function karteNeu() {
@@ -47,7 +55,7 @@
   /* Einzelangebote laden – beim Öffnen eines anderen Kunden oder nach einem Versand ($neu) */
   async function laden(key, neu = false) {
     const k = C.kunde(key);
-    if (!k || !mitEinzel(k) || (!neu && L.key === key)) return;
+    if (!k || !mitEinzel() || (!neu && L.key === key)) return;
     const r = await C.api('crm_einzel_liste', null, '&key=' + encodeURIComponent(key));
     if (C.offen() !== key) return;
     Object.assign(L, { key, liste: r.status === 200 && r.data.ok ? r.data.liste : [] });
@@ -125,7 +133,7 @@
     /* Karte der Übersicht (leer ohne Rechte); laden() holt die Einzelangebote des Kunden nach */
     karte(k, c) {
       C = c;
-      return k.art === 'kunde' && ((c.daten().rechte.angebotSenden && k.angebote.length) || c.daten().rechte.einzel)
+      return linkZeile(k).length || mitEinzel()
         ? `<section class="crm-ku-karte crm-ku-angebote" id="ku-angebote">${inhalt(k)}</section>` : '';
     },
     laden(key, c) { C = c; laden(key); },
@@ -137,8 +145,10 @@
       C = c;
       let w = null;
       try { w = JSON.parse(sessionStorage.getItem(MERK) || 'null'); sessionStorage.removeItem(MERK); } catch { /* ohne Speicher */ }
-      const k = w && typeof w.key === 'string' ? c.kunde(w.key) : null;
-      if (!k || !Array.isArray(w.an) || typeof w.wahl !== 'string') return;
+      if (!w || typeof w.key !== 'string' || !Array.isArray(w.an) || typeof w.wahl !== 'string') return;
+      if (!c.kunde(w.key) && window.STAFL_CRM_AKQUISE) await window.STAFL_CRM_AKQUISE.start(c);   // Kontakt der Akquise: seine Liste lädt noch
+      const k = c.kunde(w.key);
+      if (!k) return;
       await c.oeffne(w.key);
       await laden(w.key, true);
       await oeffnen(k, w.wahl, w);

@@ -4,7 +4,10 @@ declare(strict_types=1);
    bearbeiten, im Portal freigeben, als PDF ansehen und per E-Mail senden – wie in der Angebotsübersicht des Eingabebereichs.
    Daten und Regeln gehören dem Angebot (Dokument „einzelangebote“, lib/einzelangebote.php); das CRM ruft nur dessen Funktionen
    auf (regeln/datenverantwortung.toml). Rechte wie im Eingabebereich: einzelangebote.sehen bzw. .bearbeiten, dazu crm.sehen
-   (GR-103). Der Kunde kommt immer aus dem Schlüssel des Pop-ups (nie aus dem Browser); fremde Einzelangebote gibt es hier nicht. */
+   (GR-103). Der Kunde kommt immer aus dem Schlüssel des Pop-ups (nie aus dem Browser); fremde Einzelangebote gibt es hier nicht.
+   Interessenten und gezogene Kontakte der Akquise (Inhaber 03.12.2026) sind Empfänger ohne Kundenzugang: ihr Einzelangebot geht
+   nur per E-Mail (Liste oder PDF), nie ins Portal – das Angebot speichert dazu ihren Schnappschuss (empfaenger) in seinem
+   internen Dokument, das die Kundenseite nicht sieht. */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 /* Recht prüfen: einzelangebote.<sehen|bearbeiten> und CRM ansehen */
@@ -14,13 +17,16 @@ function crm_einzel_recht(string $art, bool $write = false): array
     if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
     return $me;
 }
-/* Kunde der Verwaltung zum Schlüssel (Interessenten haben keine Einzelangebote) */
-function crm_einzel_kunde($key): array
+/* Empfänger eines Angebots zum Schlüssel (Einzelangebot und Angebotslink): der Kunde der Verwaltung – oder, ohne Kundenzugang
+   (ohneZugang), ein Interessent bzw. gezogener Kontakt der Akquise mit den Feldern des Schnappschusses (EINZEL_EMPFAENGER).
+   $schreibt: wer anlegt, ändert oder sendet – bei einem Kontakt der Akquise nur, wer ihn gezogen hat, oder crm.master (akq_eigen) */
+function crm_einzel_kunde($key, ?array $schreibt = null): array
 {
     $k = crm_key_param($key);
     $c = crm_stammkunden()[$k] ?? null;
-    if (!$c) fail('Einzelangebote gibt es nur für Kunden aus den Stammdaten.', 404);
-    return $c;
+    if ($c) return $c;
+    if ($schreibt && ($l = akq_in_arbeit($k))) akq_eigen($l, $schreibt);
+    return ['id' => $k, 'ohneZugang' => true] + array_intersect_key(crm_interessent($k) ?? [], EINZEL_EMPFAENGER);   // crm_key_param: es gibt ihn
 }
 /* Einzelangebot dieses Kunden (sonst 404 – auch wenn es einem anderen Kunden gehört) */
 function crm_einzel_von(array $c, $id): array

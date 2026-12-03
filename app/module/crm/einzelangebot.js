@@ -2,7 +2,8 @@
    Wie in der Angebotsübersicht des Eingabebereichs: Einzelangebote des Kunden ansehen, ein neues anlegen, Positionen über die
    Artikelsuche (Wochenpreis, Bestand) oder frei eintragen, speichern, im Portal freigeben bzw. die Freigabe beenden, als PDF
    ansehen, per E-Mail senden (Fenster „Angebot senden“ in senden.js: gewählte Adressen des Kunden, Liste oder PDF, Bestätigung)
-   und löschen. Daten nur über die Aktionen crm_einzel_* (Rechte einzelangebote.* und crm.sehen prüft der Server; Daten und Regeln
+   und löschen. Interessenten und Kontakte der Akquise haben keinen Kundenzugang (ohneZugang): ihr Einzelangebot geht nur per
+   E-Mail, die Freigabe im Portal entfällt. Daten nur über die Aktionen crm_einzel_* (Rechte einzelangebote.* und crm.sehen prüft der Server; Daten und Regeln
    beim Angebot). Wird von crm.js aufgerufen (window.STAFL_CRM_EINZEL); die geladene Liste geht an die Karte „Angebote“.
    Angebotene Partien (13.11.2026, zuordnen im Eingabebereich) zeigt der Reiter nur an und schickt beim Speichern ihre Nummer
    zurück, damit der Schnappschuss des Servers erhalten bleibt. */
@@ -75,7 +76,8 @@
     const zeilen = d.liste.map((a) => `<li><button type="button" class="crm-ez-zeile" data-ez-oeffnen="${c.esc(a.id)}"><span class="was"><b>${c.esc(a.nr)}${a.titel ? ' · ' + c.esc(a.titel) : ''}</b>
       <small>${[a.gueltigBis ? 'gültig bis ' + c.de(a.gueltigBis) : 'ohne Ablauf', `${a.positionCount} ${a.positionCount === 1 ? 'Position' : 'Positionen'}`, a.summen.summe ? euro(a.summen.summe) : '',
         `geändert ${c.deZeit(a.changed)}${a.changedBy ? ' von ' + a.changedBy : ''}`].filter(Boolean).map(c.esc).join(' · ')}</small></span>${statusPille(a)}</button></li>`).join('');
-    return `<div class="crm-ez-kopf"><div><h3>Einzelangebote</h3><p class="crm-klein">Angebot nur für diesen Kunden – im Kundenportal sichtbar nach der Freigabe${d.portal ? '' : '; der Kunde hat keinen Portalzugang, also per E-Mail oder PDF'}.</p></div>
+    return `<div class="crm-ez-kopf"><div><h3>Einzelangebote</h3><p class="crm-klein">${d.ohneZugang ? 'Angebot nur für diesen Kontakt – ohne Kundenzugang geht es per E-Mail, als Liste oder PDF.'
+          : `Angebot nur für diesen Kunden – im Kundenportal sichtbar nach der Freigabe${d.portal ? '' : '; der Kunde hat keinen Portalzugang, also per E-Mail oder PDF'}.`}</p></div>
         ${darf() ? `<button type="button" class="btn primary" data-ez="neu">${c.icon('plus')}Neues Einzelangebot</button>` : ''}</div>
       ${zeilen ? `<ul class="crm-ez-liste">${zeilen}</ul>` : '<p class="crm-leer">Noch keine Einzelangebote für diesen Kunden.</p>'}`;
   }
@@ -104,7 +106,7 @@
       <div class="crm-felder crm-ez-felder">
         <label>Titel<input type="text" data-k="titel" maxlength="120" value="${c.esc(ed.titel || '')}" placeholder="z. B. Angebot KW 46"${dis}></label>
         <label>Gültig bis<input type="date" data-k="gueltigBis" value="${c.esc(ed.gueltigBis || '')}"${dis}></label>
-        <label class="breit">Hinweis an den Kunden<textarea data-k="hinweis" maxlength="1000" placeholder="erscheint im Portal, in der E-Mail und im PDF"${dis}>${c.esc(ed.hinweis || '')}</textarea></label>
+        <label class="breit">Hinweis an den Kunden<textarea data-k="hinweis" maxlength="1000" placeholder="${E.daten.ohneZugang ? 'erscheint in der E-Mail und im PDF' : 'erscheint im Portal, in der E-Mail und im PDF'}"${dis}>${c.esc(ed.hinweis || '')}</textarea></label>
       </div>
       <div class="crm-tabelle-rahmen crm-ez-rahmen"><table class="crm-tabelle crm-ez-pos crm-ck-karten"><thead><tr><th>Artikel</th><th>Menge kg</th><th>Preis €/kg</th><th>Notiz</th><th></th></tr></thead>
         <tbody>${ed.positions.map(positionZeile).join('') || '<tr><td colspan="5" class="crm-leer">Noch keine Positionen – Artikel unten suchen oder eine freie Position anlegen.</td></tr>'}</tbody></table></div>
@@ -115,7 +117,7 @@
       <p class="crm-meldung" id="ez-meldung" role="status"></p>
       <div class="crm-knoepfe crm-ez-knoepfe">
         ${b ? `<button type="button" class="btn primary" data-ez="speichern">Speichern</button>` : ''}
-        ${b && !neu ? (ed.status === 'freigegeben' ? '<button type="button" class="btn" data-ez-status="entwurf">Freigabe beenden</button>' : '<button type="button" class="btn" data-ez-status="freigegeben">Im Portal freigeben</button>') : ''}
+        ${b && !neu && !E.daten.ohneZugang ? (ed.status === 'freigegeben' ? '<button type="button" class="btn" data-ez-status="entwurf">Freigabe beenden</button>' : '<button type="button" class="btn" data-ez-status="freigegeben">Im Portal freigeben</button>') : ''}
         ${!neu ? `<a class="btn" href="../../api/?action=crm_einzel_pdf&key=${encodeURIComponent(E.key)}&id=${encodeURIComponent(ed.id)}" target="_blank" rel="noopener" data-ez-pdf>PDF ansehen</a>` : ''}
         ${b && !neu ? `<button type="button" class="btn" data-ez="mail"${kannSenden ? '' : ' disabled title="Erst speichern; braucht Positionen"'}>${c.icon('mail')}Per E-Mail senden</button>` : ''}
         <span class="crm-platz"></span>

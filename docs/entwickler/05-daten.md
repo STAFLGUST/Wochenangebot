@@ -629,7 +629,21 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   `{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03", "website": "…", "hinweis": "…", "hist": […]}`),
   nicht in der Zeile des Interessenten: `crm_kunde_save` ändert nur mitgeschickte Felder, auch in der Vorversion – ein Rückfall
   verliert so nichts (GR-006). Die Liste (`crm_liste`) liefert daraus `website`, `hinweis` und `herkunft` (mit `hist`, den früheren Runden in der Akquise).
-- **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
+- **`einzelangebote-intern`** (seit 03.12.2026, `lib/einzelangebote.php`, Eigentümer Angebot): `{"list": [Einzelangebot]}` –
+  Einzelangebote für **Empfänger ohne Kundenzugang** (aus dem CRM: Interessenten und gezogene Kontakte der Akquise). Aufbau wie
+  ein Eintrag in `einzelangebote`, dazu `"empfaenger": {"firma": "…", "ansprechpartner": "…", "plz": "…", "ort": "…", "email": "…"}`
+  (Schnappschuss beim Speichern, GR-106); `kid` ist der Schlüssel des Aufrufers (`i…`), kein Kunde der Stammdaten. Warum ein
+  eigenes Dokument: `einzelangebote` geht als Kopie zur Kundenseite (ADR-007 Stufe 2c), die diese Angebote nie braucht –
+  Kontaktdaten von Nicht-Kunden und der Versandverlauf (`gesendet`) bleiben so intern. `einzel_load()` führt beide Listen
+  zusammen, soweit der Server das interne Dokument sieht (wie `kunden`/`kundenstamm`); geschrieben wird **nur** über
+  `einzel_save()` (unter `with_lock('einzelangebote')`), das die Liste wieder aufteilt – nie `store_write('einzelangebote', …)`
+  mit der Liste aus `einzel_load()`. Der Nummernkreis `seq` steht weiter in `einzelangebote`. Solche Angebote lassen sich nicht
+  im Portal freigeben und tragen keine Partien (422). Wählt der Eingabebereich einen Kunden der Stammdaten, entfällt
+  `empfaenger` und das Angebot wechselt ins veröffentlichte Dokument. Rückfall auf die Vorversion: sie sieht diese
+  Einzelangebote nicht (das Dokument bleibt unberührt liegen) und ändert nichts daran.
+- **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…", "angebot": "…"}]}`.
+  `angebot` (optional): Zeitpunkt des ersten Angebots per E-Mail aus „Angebot senden“ (`akq_angebot_vermerken`) – der Kontakt
+  steht dann in der Stufe „Angebot gesendet“, auch ohne Notiz im Verlauf.
   Mögliche Kunden vor dem CRM. `stand`: `pool` (niemandem zugeordnet), `offen` (von einem Mitarbeiter gezogen), `kein` (kein
   Interesse, mit `grund`). `bereich` ist eine Kategorie aus `CRM_SEGMENTE`, `quelle` der Name der importierten Liste bzw. „Von
   Hand angelegt“, `hist` die letzten 20 Standwechsel. Ein Kontakt hat von Anfang an einen Schlüssel wie ein Interessent (`i…`):

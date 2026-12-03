@@ -31,10 +31,12 @@ function crm_eintrag(string $key): ?array
     return akq_eintrag_von($key);
 }
 /* „Angebot senden“: den Versand als E-Mail-Aktivität im Verlauf vermerken – nur auf Wunsch ($verlauf) und mit „CRM bearbeiten“;
-   genannt werden die zugestellten Adressen, nicht zugestellte gesondert, dazu die persönliche Nachricht */
+   genannt werden die zugestellten Adressen, nicht zugestellte gesondert, dazu die persönliche Nachricht. Ein Kontakt der Akquise
+   wechselt immer in die Stufe „Angebot“ und kommt für die Oberfläche neu zurück (kunde) */
 function crm_versand_vermerken(string $key, array $me, bool $verlauf, string $note, string $was, array $erg): array
 {
-    if (!$verlauf || !may($me, 'crm.bearbeiten')) return [];
+    $akquise = akq_angebot_vermerken($key);
+    if (!$verlauf || !may($me, 'crm.bearbeiten')) return $akquise ? ['kunde' => crm_eintrag($key)] : [];
     $wer = fn($x) => $x['name'] !== '' ? "{$x['name']} ({$x['email']})" : $x['email'];
     $ok = array_filter($erg, fn($x) => $x['ok']);
     $nicht = array_filter($erg, fn($x) => !$x['ok']);
@@ -59,6 +61,7 @@ switch ($action) {
                      'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren'), 'stammdaten' => may($me, 'kunden.bearbeiten')]
                                  + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten'),
                                     'angebotSenden' => may($me, 'wochenangebot.senden') && modul_zugang_frei($me, 'versand')],   // Angebotslink wie im Versand
+                     'wochenangebotOeffentlich' => std_public(),   // nur dann lässt sich sein Link ohne Kundenzugang öffnen (Interessent, Akquise)
                      'kunden' => $kunden, 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
                      'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'bausteine' => crm_bausteine(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
                      'statistik' => ['gesamt' => count($akt), 'jeArt' => $jeArt, 'tage30' => $tage30]]);
@@ -88,13 +91,14 @@ switch ($action) {
             respond(crm_kunde_umsatz($me, crm_key_param($_GET['key'] ?? '')));
         }
 
-        /* Einzelangebote eines Kunden (Kunden-Pop-up, Reiter „Angebote“) – Liste ohne Positionen, dazu E-Mail und Portalzugang des Kunden */
+        /* Einzelangebote eines Kunden (Kunden-Pop-up, Reiter „Angebote“) – Liste ohne Positionen, dazu E-Mail und Portalzugang des Kunden;
+           ohneZugang: Interessent oder Kontakt der Akquise – nur per E-Mail, nie im Portal */
         case 'crm_einzel_liste': {
             $me = crm_einzel_recht('sehen');
             header('Cache-Control: no-store');
             $c = crm_einzel_kunde($_GET['key'] ?? '');
             respond(['ok' => true, 'liste' => einzel_liste((string)$c['id']), 'email' => (string)($c['email'] ?? ''), 'portal' => !empty($c['login']['active']),
-                     'bearbeiten' => may($me, 'einzelangebote.bearbeiten'), 'heute' => date('Y-m-d')]);
+                     'ohneZugang' => !empty($c['ohneZugang']), 'bearbeiten' => may($me, 'einzelangebote.bearbeiten'), 'heute' => date('Y-m-d')]);
         }
         case 'crm_einzel_detail': {
             crm_einzel_recht('sehen');
@@ -115,20 +119,20 @@ switch ($action) {
         case 'crm_einzel_save': {
             $me = crm_einzel_recht('bearbeiten', true);
             $b = body();
-            $c = crm_einzel_kunde($b['key'] ?? '');
+            $c = crm_einzel_kunde($b['key'] ?? '', $me);
             if (is_string($b['id'] ?? null) && $b['id'] !== '') crm_einzel_von($c, $b['id']);
-            respond(['ok' => true, 'angebot' => einzel_speichern(['kid' => (string)$c['id']] + $b, $me)]);
+            respond(['ok' => true, 'angebot' => einzel_speichern(['kid' => (string)$c['id']] + $b, $me, empty($c['ohneZugang']) ? null : $c)]);
         }
         case 'crm_einzel_status': {
             $me = crm_einzel_recht('bearbeiten', true);
             $b = body();
-            crm_einzel_von(crm_einzel_kunde($b['key'] ?? ''), $b['id'] ?? '');
+            crm_einzel_von(crm_einzel_kunde($b['key'] ?? '', $me), $b['id'] ?? '');
             respond(['ok' => true, 'angebot' => einzel_status_setzen($b, $me)]);
         }
         case 'crm_einzel_loeschen': {
-            crm_einzel_recht('bearbeiten', true);
+            $me = crm_einzel_recht('bearbeiten', true);
             $b = body();
-            $e = crm_einzel_von(crm_einzel_kunde($b['key'] ?? ''), $b['id'] ?? '');
+            $e = crm_einzel_von(crm_einzel_kunde($b['key'] ?? '', $me), $b['id'] ?? '');
             einzel_entfernen($e['id']);
             respond(['ok' => true]);
         }
@@ -139,7 +143,7 @@ switch ($action) {
             $me = require_perm_confirmed('einzelangebote.bearbeiten', 'einzel_senden');
             if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
             $b = body();
-            $c = crm_einzel_kunde($b['key'] ?? '');
+            $c = crm_einzel_kunde($b['key'] ?? '', $me);
             $e = crm_einzel_von($c, $b['id'] ?? '');
             $an = array_key_exists('an', $b) ? crm_empfaenger($c, $b['an']) : [];
             $cfg = require_mail();
@@ -150,19 +154,20 @@ switch ($action) {
         }
         /* Angebotslink an gewählte Adressen des Kunden („Angebot senden“, Inhaber 02.12.2026) – dieselbe E-Mail wie kunde_mail
            „angebot“; Rechte wie der Wochenversand (kunden_rundmail, versand_senden): wochenangebot.senden mit Zugang „Versand“,
-           Bestätigung mit dem Schlüssel kunde_mail, dazu CRM ansehen. Bauen und senden: angebotslink_senden des Angebots */
+           Bestätigung mit dem Schlüssel kunde_mail, dazu CRM ansehen. Bauen und senden: angebotslink_senden des Angebots.
+           Interessenten und Kontakte der Akquise (Inhaber 03.12.2026) bekommen den Link zum öffentlichen Wochenangebot */
         case 'crm_angebot_senden': {
             $me = require_perm_confirmed('wochenangebot.senden', 'kunde_mail');
             require_modulzugang('versand', true);
             if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
             $b = body();
-            $c = crm_stammkunden()[crm_key_param($b['key'] ?? '')] ?? null;
-            if (!$c) fail('Angebote gibt es nur für Kunden aus den Stammdaten.', 404);
+            $c = crm_einzel_kunde($b['key'] ?? '', $me);
             $an = crm_empfaenger($c, $b['an'] ?? null);
             $cfg = require_mail();
             $note = mb_substr((string)($b['note'] ?? ''), 0, 1000);
-            $erg = angebotslink_senden($cfg, $c, $an, $note);
-            respond(['ok' => true, 'ergebnisse' => $erg] + crm_versand_vermerken((string)$c['id'], $me, ($b['verlauf'] ?? false) === true, $note, 'Angebotslink', $erg));
+            $erg = angebotslink_senden($cfg, $c, $an, $note, !empty($c['ohneZugang']));
+            respond(['ok' => true, 'ergebnisse' => $erg] + crm_versand_vermerken((string)$c['id'], $me, ($b['verlauf'] ?? false) === true, $note,
+                    empty($c['ohneZugang']) ? 'Angebotslink' : 'Link zum Wochenangebot', $erg));
         }
 
         /* Karte: Koordinaten der Anschriften (Hausnummer bzw. Straße) aus dem Adressverzeichnis auf dem Server; ohne Eintrag
