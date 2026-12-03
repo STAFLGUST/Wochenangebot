@@ -102,7 +102,7 @@ ZEILEN = [
     ['Musterfleischerei Nord', '', '20095', 'Hamburg', '', '', '', '', '', ''],                                            # schon Kunde der Verwaltung
     ['', '', '99999', 'Ohnefirma', '', '', '', '', '', ''],                                                               # ohne Firma
     [None, None, None, None, None, None, None, None, None, None],                                                          # Leerzeile
-    ['Bistro Beispiel', '', '21335', 'Lüneburg', '04131 5550 50', 'kein-at-zeichen', '', 'Gastronomie', '', ''],           # ungültige E-Mail
+    ['Bistro\n Beispiel\x07', '', '21335', 'Lüneburg', '04131 5550 50', 'kein-at-zeichen', '', 'Gastronomie', '', ''],    # ungültige E-Mail, Zeilenumbruch und Steuerzeichen in der Zelle
 ]
 GRID = [KOPF] + ZEILEN
 IMP = {'grid': GRID, 'quelle': 'Gastro Nord 12/2026', 'bereich': 'Sonstige'}
@@ -123,9 +123,9 @@ check('Import: unbekannter Standard-Bereich → 422', M.call('crm_akquise_import
 st, d = M.call('crm_akquise_import', {**IMP, 'uebernehmen': True})
 check('Import übernommen: 6 Kontakte im Pool', st == 200 and d['uebernommen'] is True and d['zahlen']['neu'] == 6 and M.call('crm_akquise')[1]['pool'] == 6, d.get('zahlen'))
 roh = {x['firma']: x for x in dokument('crm-akquise')['liste']}
-check('Import gespeichert: PLZ mit führender Null, unbekannter Bereich → Standard, Bereich unabhängig von der Schreibweise, ungültige E-Mail geleert',
+check('Import gespeichert: PLZ mit führender Null, unbekannter Bereich → Standard, Bereich unabhängig von der Schreibweise, ungültige E-Mail geleert, Zeilenumbruch und Steuerzeichen aus der Zelle entfernt',
       roh['Probe Imbiss']['plz'] == '01067' and roh['Probe Imbiss']['bereich'] == 'Sonstige' and roh['Steakhaus Beispiel']['bereich'] == 'Gastronomie'
-      and roh['Bistro Beispiel']['email'] == '' and roh['Grillhaus Muster GmbH']['email'] == 'info@grillhaus-muster.example', roh['Probe Imbiss'])
+      and roh['Bistro Beispiel']['email'] == '' and 'Bistro Beispiel' in roh and roh['Grillhaus Muster GmbH']['email'] == 'info@grillhaus-muster.example', roh['Probe Imbiss'])
 check('Import gespeichert: alle im Pool, Liste und Schlüssel wie ein Interessent („i…“)',
       all(x['stand'] == 'pool' and x['quelle'] == 'Gastro Nord 12/2026' and x['id'].startswith('i') and x['von'] == '' for x in roh.values()) and len(roh) == 6)
 st, d = M.call('crm_akquise_import', {**IMP, 'uebernehmen': True})

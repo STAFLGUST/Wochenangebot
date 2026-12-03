@@ -290,7 +290,8 @@ function akq_import(array $b, array $me, bool $uebernehmen): array
     $quelle = crm_text($b['quelle'] ?? '', 80, 'Name der Liste');
     if ($quelle === '') fail('Bitte einen Namen für die Liste angeben (z. B. „Gastro Nord 12/2026“).', 422);
     $standard = crm_wahl($b['bereich'] ?? '', CRM_SEGMENTE, 'Bereich') ?: 'Nicht zugeordnet';
-    $zelle = fn($v) => is_scalar($v) ? trim(preg_replace('/\s+/u', ' ', (string)$v) ?? '') : '';
+    // Zelle als Text: Zeilenumbrüche und mehrfache Leerzeichen zu einem Leerzeichen, Steuerzeichen entfernt (wie crm_text)
+    $zelle = fn($v) => is_scalar($v) ? trim(preg_replace(['/\s+/u', '/[\x00-\x1F\x7F]/u'], [' ', ''], (string)$v) ?? '') : '';
     $spalten = [];
     foreach (is_array($grid[0]) ? $grid[0] : [] as $i => $kopf) {
         $k = mb_strtolower($zelle($kopf));
