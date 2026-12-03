@@ -234,8 +234,9 @@
     poolFuss();
   }
   function poolOeffnen() {
-    Object.assign(P, { q: '', bereich: '', plz: '', quelle: '', tel: false, d: null }); P.wahl.clear();
-    $('#akq-pool-q').value = ''; $('#akq-pool-plz').value = ''; $('#akq-pool-tel').checked = false;
+    Object.assign(P, { q: '', bereich: '', plz: '', quelle: '', tel: false, kunde: false, d: null }); P.wahl.clear();
+    $('#akq-pool-q').value = ''; $('#akq-pool-plz').value = ''; $('#akq-pool-tel').checked = $('#akq-pool-kunde').checked = false;
+    $('#akq-pool-kunde-zeile').hidden = !A.d.importieren;   // Pflege des Pools, wie Zusammenfassen und Löschen
     $('#akq-pool-liste').innerHTML = '<p class="crm-leer">Wird geladen …</p>';
     poolMeldung(''); poolFuss();
     $('#dlg-akq-pool').showModal();
@@ -244,7 +245,7 @@
   }
   async function poolSuchen() {
     const nr = ++P.nr;
-    const r = await C.api('crm_akquise_pool', { q: P.q, bereich: P.bereich, plz: P.plz, quelle: P.quelle, tel: P.tel });
+    const r = await C.api('crm_akquise_pool', { q: P.q, bereich: P.bereich, plz: P.plz, quelle: P.quelle, tel: P.tel, kunde: P.kunde });
     if (nr !== P.nr) return;   // eine neuere Suche läuft schon
     if (r.status !== 200) { $('#akq-pool-liste').innerHTML = `<p class="crm-leer">${esc(C.fehlerText(r, 'Die Suche ist fehlgeschlagen'))}</p>`; return; }
     P.d = r.data; A.d.pool = r.data.pool;
@@ -259,13 +260,14 @@
     if (chip) $$('#akq-pool-bereiche [data-akq-pb]').find((x) => x.dataset.akqPb === P.bereich)?.focus();   // Tastatur: der gewählte Bereich behält den Fokus
     $('#akq-pool-quelle').innerHTML = '<option value="">Alle Listen</option>' + Object.entries(d.quellen).map(([n, z]) => `<option value="${esc(n)}"${n === P.quelle ? ' selected' : ''}>${esc(n)} (${zahlDe(z)})</option>`).join('');
     $('#akq-pool-treffer').textContent = `${zahlDe(d.treffer)} Treffer${d.treffer > d.zeilen.length ? ` · die ersten ${d.zeilen.length}` : ''}`;
+    $('#akq-pool-alle').hidden = !P.kunde || !d.zeilen.length;
     $('#akq-pool-liste').innerHTML = d.zeilen.map((z) => {
-      const vorher = z.vorher ? `War schon in der Akquise: ${z.vorher.was} (${C.de(z.vorher.am)})` : z.quelle;
+      const vorher = z.kunde ? `Schon Kunde: ${z.kunde.firma} (${z.kunde.grund})` : z.vorher ? `War schon in der Akquise: ${z.vorher.was} (${C.de(z.vorher.am)})` : z.quelle;
       return `<div class="crm-akq-pz">${b ? `<input type="checkbox" id="pz-${esc(z.id)}" data-akq-wahl="${esc(z.id)}"${P.wahl.has(z.id) ? ' checked' : ''}>` : ''}
         <label for="pz-${esc(z.id)}"><b>${esc(z.firma)}</b><small>${esc([[z.plz, z.ort].filter(Boolean).join(' '), z.bereich !== 'Nicht zugeordnet' ? z.bereich : '', z.telefon, z.standorteZahl ? `${z.standorteZahl} ${z.standorteZahl === 1 ? 'weiterer Standort' : 'weitere Standorte'}` : ''].filter(Boolean).join(' · ') || 'ohne Anschrift')}</small></label>
-        <span class="neben${z.vorher ? ' vorher' : ''}">${esc(vorher)}</span>
+        <span class="neben${z.vorher || z.kunde ? ' vorher' : ''}">${esc(vorher)}</span>
         ${b ? `<button type="button" class="btn" data-akq-zieh="${esc(z.id)}" aria-label="${esc(z.firma)} ziehen">Ziehen</button>` : ''}</div>`;
-    }).join('') || `<p class="crm-leer">${d.pool ? 'Kein Kontakt im Pool passt zu Suche und Auswahl.' : 'Im Pool ist noch kein Kontakt – eine Liste importieren oder Kontakte von Hand anlegen.'}</p>`;
+    }).join('') || `<p class="crm-leer">${P.kunde ? 'Kein Kontakt im Pool ist schon Kunde oder Interessent.' : d.pool ? 'Kein Kontakt im Pool passt zu Suche und Auswahl.' : 'Im Pool ist noch kein Kontakt – eine Liste importieren oder Kontakte von Hand anlegen.'}</p>`;
     if (b) $('#akq-pool-liste').insertAdjacentHTML('beforeend', '<p class="crm-klein crm-akq-nicht-dabei">Nicht dabei? <button type="button" class="crm-link" data-akq-neu>Neu anlegen</button></p>');
   }
   async function ziehen(ids, oeffnen) {
@@ -374,7 +376,7 @@
     const teile = [['vorhanden', 'schon in der Akquise'], ['kunde', 'schon Kunde oder Interessent'], ['doppelt', 'doppelt in der Datei'], ['fehler', 'ohne Firma']].filter(([f]) => z[f]).map(([f, t]) => `${zahlDe(z[f])} ${t}`);
     $('#aq-vorschau').innerHTML = `<p class="crm-akq-zahlen"><b>${zahlDe(z.neu)} neu</b>${teile.length ? ' · übersprungen: ' + esc(teile.join(', ')) : ''}</p>
       <p class="crm-klein">Erkannte Spalten: ${esc(r.data.spalten.join(', '))}</p>
-      <ul class="crm-akq-vorschau">${r.data.zeilen.map((x) => { const [t, cls] = IMPORT_ART[x.art]; return `<li><span class="crm-gedaempft">Zeile ${x.zeile}</span><b>${esc(x.firma || '—')}</b><span>${esc(x.ort)}</span><span class="crm-pille ${cls}">${t}</span></li>`; }).join('')}</ul>
+      <ul class="crm-akq-vorschau">${r.data.zeilen.map((x) => { const [t, cls] = IMPORT_ART[x.art]; return `<li><span class="crm-gedaempft">Zeile ${x.zeile}</span><b>${esc(x.firma || '—')}</b><span>${esc(x.kunde ? `${x.kunde.firma} (${x.kunde.grund})` : x.ort)}</span><span class="crm-pille ${cls}">${t}</span></li>`; }).join('')}</ul>
       ${Object.values(z).reduce((x, y) => x + y, 0) > r.data.zeilen.length ? `<p class="crm-klein">Gezeigt werden die ersten ${r.data.zeilen.length} Zeilen.</p>` : ''}`;
     kn.textContent = z.neu ? `${zahlDe(z.neu)} ${z.neu === 1 ? 'Kontakt' : 'Kontakte'} übernehmen` : 'Nichts zu übernehmen';
     kn.disabled = !z.neu;
@@ -396,6 +398,7 @@
     if (pb) { P.bereich = pb.dataset.akqPb; poolSuchen(); return; }
     const zieh = hat('[data-akq-zieh]');
     if (zieh) { ziehen([zieh.dataset.akqZieh], true); return; }
+    if (hat('#akq-pool-alle')) { for (const z of P.d.zeilen) if (P.wahl.size < ZIEHEN_MAX) P.wahl.set(z.id, z); poolZeichnen(); poolFuss(); return; }
     if (hat('#akq-pool-ziehen')) { ziehen([...P.wahl.keys()], false); return; }
     const pf = hat('[data-akq-pflege]');
     if (pf) { poolPflegen(pf, pf.dataset.akqPflege); return; }
@@ -425,6 +428,7 @@
     if (el.id === 'akq-stufe') { A.stufe = el.value; C.neuZeichnen(); }
     if (el.id === 'akq-pool-quelle') { P.quelle = el.value; poolSuchen(); }
     if (el.id === 'akq-pool-tel') { P.tel = el.checked; poolSuchen(); }
+    if (el.id === 'akq-pool-kunde') { P.kunde = el.checked; P.wahl.clear(); poolFuss(); poolSuchen(); }
     if (el.matches('[data-akq-wahl]')) {
       const id = el.dataset.akqWahl;
       if (el.checked && P.wahl.size >= ZIEHEN_MAX) { el.checked = false; poolMeldung(`Höchstens ${ZIEHEN_MAX} Kontakte auf einmal.`); return; }

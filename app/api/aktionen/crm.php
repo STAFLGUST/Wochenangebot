@@ -353,9 +353,11 @@ switch ($action) {
         }
         /* Poolsuche – lesend, aber per POST: die Suchwörter (Firmen, Namen) stehen so nicht in der Adresse */
         case 'crm_akquise_pool': {
-            require_perm('crm.sehen', true);
+            $me = require_perm('crm.sehen', true);
             header('Cache-Control: no-store');
-            respond(akq_pool(body()));
+            $b = body(); $nurKunden = ($b['kunde'] ?? false) === true;   // „schon Kunde“ nennt Kunden beim Namen: nur zur Pflege des Pools
+            if ($nurKunden && !may($me, 'crm.master')) fail('Den Pool pflegen darf nur, wer das Recht „CRM: Master-Cockpit“ hat.', 403);
+            respond(akq_pool($b, $nurKunden));
         }
         case 'crm_akquise_ziehen': {
             $me = require_perm('crm.bearbeiten', true);

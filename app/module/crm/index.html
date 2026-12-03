@@ -160,6 +160,9 @@
       <input type="text" id="akq-pool-plz" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="PLZ beginnt mit …" aria-label="Postleitzahl beginnt mit">
       <select id="akq-pool-quelle" aria-label="Liste"></select>
       <label class="crm-check"><input type="checkbox" id="akq-pool-tel"><span>nur mit Telefonnummer</span></label>
+      <!-- Pool pflegen (nur mit „CRM: Master-Cockpit“): Kontakte finden, die schon Kunde oder Interessent sind -->
+      <label class="crm-check" id="akq-pool-kunde-zeile" hidden><input type="checkbox" id="akq-pool-kunde"><span>schon Kunde</span></label>
+      <button type="button" class="crm-link" id="akq-pool-alle" hidden>Alle auswählen</button>
       <span class="crm-platz"></span><b id="akq-pool-treffer" role="status"></b>
     </div>
     <div class="crm-akq-treffer" id="akq-pool-liste"></div>

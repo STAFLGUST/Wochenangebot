@@ -820,7 +820,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-akq-pflege { flex-basis: 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--crm-linie); }
 .crm .crm-akq-pflege label { flex: 1 1 260px; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
 .crm-akq-pflege select { flex: 1 1 200px; min-width: 0; }
-.crm-akq-pflege[hidden], .crm-akq-pflege [hidden] { display: none; }
+.crm-akq-pflege[hidden], .crm-akq-pflege [hidden], #akq-pool-kunde-zeile[hidden], #akq-pool-alle[hidden] { display: none; }
 .crm-akq-standorte { margin-top: 8px; font-size: 13.5px; }
 .crm-akq-standorte summary { cursor: pointer; font-weight: 600; }
 .crm-akq-standorte ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
