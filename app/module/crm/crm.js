@@ -877,8 +877,8 @@
   let kuTab = 'uebersicht';
   let verlauf = [];   // Verlauf des offenen Kunden (ladeVerlauf)
   const mitUmsatz = (k) => k.art === 'kunde' && !!k.nr && !!window.STAFL_CRM_COCKPIT;
-  const mitAngeboten = (k) => k.art === 'kunde' && !!S.d.rechte.einzel && !!window.STAFL_CRM_EINZEL;   // Einzelangebote nur für Kunden der Stammdaten
-  const reiterDa = (k, id) => (id !== 'kennzahlen' || mitUmsatz(k)) && (id !== 'angebote' || mitAngeboten(k));
+  const mitAngeboten = () => !!S.d.rechte.einzel && !!window.STAFL_CRM_EINZEL;   // auch Interessenten und Kontakte der Akquise (nur per E-Mail)
+  const reiterDa = (k, id) => (id !== 'kennzahlen' || mitUmsatz(k)) && (id !== 'angebote' || mitAngeboten());
   function kuReiter(k) {
     return KU_REITER.filter(([id]) => reiterDa(k, id))
       .map(([id, name]) => `<button type="button" role="tab" data-ku-tab="${id}" aria-selected="${id === kuTab}">${name}</button>`).join('');

@@ -39,7 +39,7 @@ Agent: `leergut` · hängt ab von `plattform`, `bestand`, `angebot` · Testgrupp
 
 Ansprechpartner, Kundenbeziehungen, Aktivitäten, Vorgänge, Vertriebsinformationen
 
-Agent: `crm` · hängt ab von `plattform`, `verwaltung`, `bestand`, `controlling`, `angebot` · Testgruppen: `crm`, `crm_akquise`
+Agent: `crm` · hängt ab von `plattform`, `verwaltung`, `bestand`, `controlling`, `angebot` · Testgruppen: `crm`, `crm_akquise`, `crm_akquise_angebot`
 
 | Oberfläche | Art | Adresse | Entwicklung | Freigabe |
 | --- | --- | --- | --- | --- |

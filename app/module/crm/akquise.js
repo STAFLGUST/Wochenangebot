@@ -137,7 +137,7 @@
         ${wert('Pool', A.d.pool, 'noch niemandem zugeordnet')}
         ${wert(team ? 'Team in der Akquise' : 'Meine Akquise', basis.length, team ? 'von allen gezogen' : 'von mir gezogen', 'akzent')}
         ${wert('In Kontakt', stufeN('kontakt'), 'mindestens eine Notiz')}
-        ${wert('Angebot gesendet', stufeN('angebot'), 'Notiz „Angebot“ im Verlauf')}
+        ${wert('Angebot gesendet', stufeN('angebot'), 'per E-Mail oder Notiz „Angebot“')}
         ${wert('Ins CRM übernommen', ueb, 'im ' + monat)}
       </div>
       <div class="crm-leiste">
@@ -163,9 +163,11 @@
     const schritte = ['Gezogen', 'In Kontakt', 'Angebot gesendet', 'Ins CRM übernommen'].map((t, j) => `<li class="${j < i ? 'fertig' : ''}"${j === i ? ' aria-current="step"' : ''}>
       <span class="nr" aria-hidden="true">${j < i ? C.icon('haken') : j + 1}</span><span>${t}${j === 0 && a.gezogenAm ? `<small>${C.de(a.gezogenAm)}</small>` : ''}</span></li>`).join('');
     const vorher = a.hist.length ? `<p class="crm-klein">Vorher in der Akquise: ${vorgeschichte(a.hist, CK)}</p>` : '';
+    // öffnet das Fenster „Angebot senden“ (senden.js, data-senden) mit dem Wochenangebot vorgewählt
+    const angebot = window.STAFL_CRM_SENDEN && window.STAFL_CRM_SENDEN.kannLink(k, C) ? `<button type="button" class="btn" data-senden="link">${C.icon('senden')}Angebot senden</button>` : '';
     const knoepfe = !darf ? '' : a.stand === 'kein'
       ? '<button type="button" class="btn primary" data-akq-offen>Wieder aufnehmen</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>'
-      : `<button type="button" class="btn primary" data-akq-uebernehmen>Ins CRM übernehmen</button><button type="button" class="btn" data-akq-kein>Kein Interesse</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>`;
+      : `<button type="button" class="btn primary" data-akq-uebernehmen>Ins CRM übernehmen</button>${angebot}<button type="button" class="btn" data-akq-kein>Kein Interesse</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>`;
     return `<section class="crm-akq-leiste" id="akq-leiste" aria-label="Akquise">
       ${a.stand === 'kein' ? `<p class="crm-akq-kein"><b>Kein Interesse</b>${a.grund ? ' · ' + esc(a.grund) : ''}</p>` : `<ol class="crm-akq-schritte" aria-label="Stand in der Akquise">${schritte}</ol>`}
       ${knoepfe ? `<div class="crm-knoepfe">${knoepfe}</div>` : ''}

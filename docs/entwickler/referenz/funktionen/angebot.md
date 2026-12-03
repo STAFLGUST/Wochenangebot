@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-62 Dateien, 987 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+62 Dateien, 989 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -52,13 +52,14 @@ _Angebote, Kundenpreise, Sonderpreise, Datenmodell, gemeinsames Bearbeiten_
 
 _Einzelangebote: ein Angebot für genau einen Kunden (Angebot bearbeiten → Einzelangebote)._
 
-- `einzel_load()`
+- `einzel_load()` – Alle Einzelangebote.
+- `einzel_save(d)` – Speichern (innerhalb von with_lock('einzelangebote')): Einzelangebote mit Empfänger ohne Kundenzugang ins interne Dokument, alle anderen samt Nummernkreis …
 - `einzel_find(d, id)`
 - `einzel_titel(e)`
 - `einzel_gueltig(e)`
 - `einzel_sichtbar(e)`
 - `einzel_stand(prev)` – Stand der Freigabe (Millisekunden, immer später als der vorige): Bestellwünsche auf einen älteren Stand werden abgewiesen
-- `einzel_clean(b)` – Eingaben prüfen (Kopf und Positionen)
+- `einzel_clean(b, empfaenger)` – Eingaben prüfen (Kopf und Positionen).
 
 **Partien (Entscheidung des Inhabers 13.11.2026, GR-001 Version 2)**
 
@@ -68,6 +69,7 @@ _Einzelangebote: ein Angebot für genau einen Kunden (Angebot bearbeiten → Ein
 - `einzel_partie_teile(p, mitMenge)` – Partieangaben für Kunde, Druck, PDF und E-Mail: „Charge P-0002 · MHD 04.12.2026 · 25,00 kg“
 - `einzel_partie_text(p, mitMenge)`
 - `einzel_summe(e)` – Summen (Positionen mit Menge und Preis; Partie ohne eingetragene Menge zählt mit der ganzen Partie)
+- `einzel_kunde(e, kunden)` – Kunde eines Einzelangebots: der Kunde der Stammdaten – oder der mitgespeicherte Empfänger ohne Kundenzugang (empfaenger)
 - `einzel_view(e, kunden)` – Ansicht für den Eingabebereich (mit Kundenname)
 - `einzel_kunden_map()`
 
@@ -75,7 +77,7 @@ _Einzelangebote: ein Angebot für genau einen Kunden (Angebot bearbeiten → Ein
 
 - `einzel_liste(kid)` – Liste ohne Positionen (mit Anzahl), zuletzt geändert zuerst – alle bzw. nur die eines Kunden ($kid)
 - `einzel_holen(id)` – Ein Einzelangebot (Rohdaten) oder null
-- `einzel_speichern(b, me)` – Anlegen ($b['id'] leer: neue Nummer E-JJJJ-0001) oder ändern (mit revision, sonst 409); Protokoll; Ansicht zurück
+- `einzel_speichern(b, me, empfaenger)` – Anlegen ($b['id'] leer: neue Nummer E-JJJJ-0001) oder ändern (mit revision, sonst 409); Protokoll; Ansicht zurück.
 - `einzel_status_setzen(b, me)` – Status setzen: entwurf, freigegeben (Portal, braucht Positionen und Gültigkeit), zurueckgezogen; Ansicht zurück
 - `einzel_entfernen(id)` – Löschen (mit Protokoll)
 - `einzel_mail(b, me, cfg, an, ergebnisse)` – Per E-Mail an den Kunden ($b: id, note, format liste\|pdf); Versand im Verlauf des Angebots und im Protokoll; Ansicht zurück.
