@@ -382,6 +382,8 @@ st, _ = Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'kontakte'
     {'name': 'Marc Lischick', 'telefon2': '0172 - 630 15 60', 'email': 'm.lischick@beispiel.example'}, {'name': 'Herr Quadt', 'telefon': '6301560'},   # ältere Nummer ohne Vorwahl
     {'name': 'Ida Inhaberin', 'funktion': 'Inhaberin', 'telefon': '01519 / 123 45 67'}]}})
 assert st == 200
+# alte Gesprächsnotiz aus der Zeit, als das Kundenblatt das Feld noch hatte (seit 03.12.2026 nur noch lesend in der Übersicht)
+assert Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'notiz': 'Bedarf: Kalbsrücken'}})[0] == 200
 
 # ── Oberfläche ──
 with sync_playwright() as p:
@@ -584,17 +586,22 @@ with sync_playwright() as p:
     inh = pg.inner_text('#kunde-inhalt')
     check('Kundenblatt: Stammdaten aus der Verwaltung (nur lesend)', '900001' in inh and 'Fleischereien Nord' in inh and 'Vera Vertrieb' in inh and 'Wochenangebot' in inh
           and 'Pflege in der Verwaltung' in inh and pg.locator('#kunde-inhalt .crm-stamm input').count() == 0, inh[:300])
-    pg.fill('#kunde-inhalt input[data-blatt="naechsterSchritt"]', 'Probe liefern'); pg.press('#kunde-inhalt input[data-blatt="naechsterSchritt"]', 'Tab')
+    vertrieb_ = pg.inner_text('#kunde-inhalt [data-ku-panel="kundenblatt"] .crm-felder')
+    gestrichen_ = ['Potenzial', 'Nettoverkaufspreis', 'DB ·', 'Bestellmenge', 'Nächster Schritt', 'Gesprächsnotiz']
+    check('Kundenblatt „Vertrieb“ ohne Potenzial, Nettoverkaufspreis, DB, Ø Bestellmenge, Nächster Schritt und Gesprächsnotiz (Inhaber 03.12.2026)',
+          pg.eval_on_selector_all('#kunde-inhalt [data-blatt]', 'e => e.map((x) => x.dataset.blatt)') == ['segment', 'status', 'rhythmus1', 'rhythmus2', 'anrufStatus', 'anrufAktiv',
+                                                                                                    'letzterKontakt', 'letzterAuftrag', 'wiedervorlage', 'praeferenz']
+          and not [w for w in gestrichen_ if w in vertrieb_] and pg.locator('#kunde-inhalt [data-ku-panel="kundenblatt"] textarea').count() == 0, vertrieb_)
+    pf_ = '#kunde-inhalt input[data-blatt="praeferenz"]'
+    pg.fill(pf_, 'lieber nachmittags'); pg.press(pf_, 'Tab')
     pg.wait_for_function("document.querySelector('#blatt-status').textContent === 'Gespeichert.'")
-    check('Feld beim Verlassen gespeichert', dokument('crm-kunden')['eintraege']['kaaa111111111']['naechsterSchritt'] == 'Probe liefern')
-    pg.fill('#kunde-inhalt input[data-blatt="dbKg"]', 'abc'); pg.press('#kunde-inhalt input[data-blatt="dbKg"]', 'Tab')
+    blatt_ = dokument('crm-kunden')['eintraege']['kaaa111111111']
+    check('Feld beim Verlassen gespeichert; die gestrichenen Werte bleiben gespeichert (GR-006)', blatt_['praeferenz'] == 'lieber nachmittags'
+          and blatt_['potenzialKg'] == 120.5 and blatt_['dbKg'] == 1.25 and blatt_['naechsterSchritt'] == 'Angebot nachfassen' and blatt_['notiz'] == 'Bedarf: Kalbsrücken', blatt_)
+    pg.fill(pf_, 'x' * 121); pg.press(pf_, 'Tab')
     pg.wait_for_function("document.querySelector('#blatt-status').classList.contains('fehler')")
-    check('ungültige Zahl: Hinweis, alter Wert bleibt', pg.input_value('#kunde-inhalt input[data-blatt="dbKg"]') == '1,25' and dokument('crm-kunden')['eintraege']['kaaa111111111']['dbKg'] == 1.25)
-    for ein_, soll_ in (('1.500', 1500), ('120,5', 120.5)):   # deutsche Schreibweise mit Tausenderpunkt: 1.500 kg, nicht 1,5 kg
-        pg.fill('#kunde-inhalt input[data-blatt="potenzialKg"]', ein_); pg.press('#kunde-inhalt input[data-blatt="potenzialKg"]', 'Tab')
-        pg.wait_for_function("['Gespeichert.', 'Nicht gespeichert – bitte Eingabe prüfen.'].includes(document.querySelector('#blatt-status').textContent)")
-        check(f'Potenzial „{ein_}“ im Kundenblatt gespeichert als {soll_} kg', dokument('crm-kunden')['eintraege']['kaaa111111111']['potenzialKg'] == soll_,
-              dokument('crm-kunden')['eintraege']['kaaa111111111']['potenzialKg'])
+    check('zu lange Eingabe: Hinweis, alter Wert steht wieder im Feld', pg.input_value(pf_) == 'lieber nachmittags'
+          and dokument('crm-kunden')['eintraege']['kaaa111111111']['praeferenz'] == 'lieber nachmittags', pg.input_value(pf_))
     # Ansprechpartner: Karten im Kundenblatt, bearbeitet im Fenster „Ansprechpartner“
     karten = lambda: pg.eval_on_selector_all('#kontakte .crm-kkarte .wer b', 'e => e.map((x) => x.textContent)')   # noqa: E731
     namen = lambda: [k['name'] for k in dokument('crm-kunden')['eintraege']['kaaa111111111'].get('kontakte', [])]   # noqa: E731
@@ -694,28 +701,11 @@ with sync_playwright() as p:
     pg.click('[data-kontakt-neu]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open"); pg.keyboard.press('Escape')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
     check('Escape schließt nur das Fenster „Ansprechpartner“, das Kunden-Pop-up bleibt offen', pg.evaluate("document.querySelector('#dlg-kunde').open"))
-    # Gesprächsnotiz von anderer Sitzung geändert: eigener Text bleibt im Feld, die fremde Fassung steht im Hinweis; Übernehmen ist eine bewusste Entscheidung
-    _n = dokument('crm-kunden')['eintraege']['kaaa111111111'].get('notiz', '')
-    st_x, _ = X.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'notiz': 'Bedarf: Kalbsrücken'}, 'vorher': {'notiz': _n}})
-    nz_ = '#kunde-inhalt textarea[data-blatt="notiz"]'
-    pg.wait_for_function("!document.querySelector('#crm-toast').classList.contains('zeigen')")   # Meldung des vorigen Konflikts abwarten
-    pg.fill(nz_, 'Bedarf: Rinderbrust'); pg.press(nz_, 'Tab')
-    pg.wait_for_function("document.querySelector('#blatt-status').textContent.startsWith('Nicht gespeichert')")
-    hinweis_ = pg.evaluate("document.querySelector('#notiz-fremd')?.textContent || ''")
-    check('Gesprächsnotiz inzwischen geändert: eigener Text bleibt im Feld, fremde Fassung mit Namen im Hinweis (keine irreführende Meldung „neue Fassung geladen“), nichts überschrieben', st_x == 200
-          and pg.input_value(nz_) == 'Bedarf: Rinderbrust' and 'Kalbsrücken' in hinweis_ and 'Xena Export' in hinweis_ and 'zeigen' not in pg.get_attribute('#crm-toast', 'class') and dokument('crm-kunden')['eintraege']['kaaa111111111']['notiz'] == 'Bedarf: Kalbsrücken',
-          (st_x, pg.input_value(nz_), hinweis_))
-    if hinweis_:
-        pg.locator('#notiz-fremd').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_notiz_konflikt_1280.png'))
-        pg.set_viewport_size({'width': 390, 'height': 844}); pg.locator('#notiz-fremd').scroll_into_view_if_needed()
-        pg.screenshot(path=os.path.join(SH, 'crm_notiz_konflikt_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
-        pg.click('[data-notiz-behalten]'); pg.wait_for_function("document.querySelector('#blatt-status').textContent === 'Gespeichert.'")
-    check('„Meinen Text speichern“ übernimmt den eigenen Text, Hinweis verschwindet', dokument('crm-kunden')['eintraege']['kaaa111111111']['notiz'] == 'Bedarf: Rinderbrust'
-          and pg.locator('#notiz-fremd').count() == 0, dokument('crm-kunden')['eintraege']['kaaa111111111']['notiz'])
     pg.click('#kunde-aktionen [data-ku-tab="uebersicht"]'); pg.wait_for_selector('#dlg-kunde[open] [data-ku-panel="uebersicht"]:not([hidden]) #verlauf li')
     check('Knopf „+ Notiz“ im Kopf öffnet die Übersicht mit dem Notizfeld; nächster Schritt und Wiedervorlage klappen auf', pg.evaluate("document.activeElement.id") == 'akt-notiz'
           and pg.is_visible('#akt-naechster') and pg.text_content('#kunde-aktionen .btn.primary').strip() == 'Notiz')
-    check('Übersicht: „Bedarf & Absprachen“ (Notiz des Kundenblatts) oben im Verlauf', 'Bedarf: Rinderbrust' in pg.inner_text('#ku-bedarf'), pg.inner_text('#ku-bedarf'))
+    check('Übersicht: alte Gesprächsnotiz als „Bedarf & Absprachen“ oben im Verlauf, nur zum Lesen (kein Sprung ins Kundenblatt)',
+          'Bedarf: Kalbsrücken' in pg.inner_text('#ku-bedarf') and pg.locator('#ku-bedarf button, #ku-bedarf [data-ku-tab]').count() == 0, pg.inner_text('#ku-bedarf'))
     pg.click('[data-akt-art="Besuch"]')
     lang_ = 'Kühlhaus besichtigt.\nBedarf: ' + 'Rinderhüfte, ' * 45 + 'Ende'
     pg.fill('#akt-notiz', lang_); pg.fill('#akt-naechster', 'Preise schicken')
@@ -745,9 +735,10 @@ with sync_playwright() as p:
     pg.wait_for_selector('#verlauf li:not(.crm-leer)')
     check('„Verschieben“: neue Wiedervorlage gespeichert, die angefangene Notiz bleibt im Feld (aufgeklappt)', dokument('crm-kunden')['eintraege']['kaaa111111111']['wiedervorlage'] == wv_alt
           and pg.input_value('#akt-notiz') == 'Entwurf: Rückfrage Lieferzeit' and 'offen' in pg.get_attribute('#akt-form', 'class'), pg.input_value('#akt-notiz'))
-    pg.click('#ku-bedarf [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden])')
-    check('„Bedarf & Absprachen“ bearbeiten führt ins Kundenblatt zum Feld', pg.evaluate("document.activeElement.dataset.blatt") == 'notiz')
+    pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.wait_for_selector('#kunde-inhalt [data-ku-panel="kundenblatt"]:not([hidden])')
     pg.screenshot(path=os.path.join(SH, 'crm_kundenblatt_1280.png'), full_page=False)
+    pg.locator('#kunde-inhalt [data-ku-panel="kundenblatt"] .crm-felder').scroll_into_view_if_needed()
+    pg.screenshot(path=os.path.join(SH, 'crm_kundenblatt_vertrieb_1280.png'), full_page=False)
     pg.click('#dlg-kunde [data-schliessen]')
     pg.wait_for_function("document.querySelector('#crm-toast').textContent.startsWith('Die Notiz ist nicht gespeichert')")
     check('Schließen mit angefangener Notiz: Hinweis, das Pop-up bleibt offen und zeigt die Notiz', pg.evaluate("document.querySelector('#dlg-kunde').open")
@@ -849,6 +840,8 @@ with sync_playwright() as p:
     pg.click('#crm-tabs button[data-tab="auswertung"]'); pg.wait_for_selector('#tab-auswertung .crm-tabelle')
     aw = pg.inner_text('#tab-auswertung')
     check('Auswertung: Vertreter, ohne Vertreter, Aktivitäten nach Art', 'Vera Vertrieb' in aw and 'Ohne Vertreter' in aw and 'Telefonat' in aw and 'Bestellung' in aw, aw[:400])
+    check('Auswertung ohne Potenzial: keine Spalte „DB-Chance“, keine Karte „Wirtschaftliche Auswertung“', 'DB-Chance' not in aw and 'Wirtschaftliche' not in aw and 'Potenzial' not in aw
+          and pg.eval_on_selector_all('#tab-auswertung .crm-tabelle th', 'e => e.map((x) => x.textContent)') == ['Vertreter', 'Kunden', 'davon aktiv', 'Aktivitäten'], aw[:400])
     check('Export-Knopf ohne Exportrecht ausgeblendet', pg.locator('#crm-export').is_hidden())
 
     # Detailkarte: Liefert der Server bzw. ein vorgeschaltetes CDN statt des Abschnitts die ganze Kartendatei (Status 200,

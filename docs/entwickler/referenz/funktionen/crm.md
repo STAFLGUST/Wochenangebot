@@ -187,7 +187,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 - `setzeDaten(d)`
 - `ersetze(k)` – Eintrag nach dem Speichern ersetzen (Server liefert den ganzen Eintrag zurück)
-- `speichereFelder(key, felder, vorher)` – vorher: Stand von Ansprechpartnern bzw. Notiz beim Öffnen – der Server lehnt mit 409 ab, wenn jemand das Feld inzwischen geändert hat; die Basis steht dann …
+- `speichereFelder(key, felder, vorher)` – vorher: Stand der Ansprechpartner beim Öffnen – der Server lehnt mit 409 ab, wenn jemand sie inzwischen geändert hat; die Basis steht dann auf seiner …
 
 **Cockpit (cockpit.js): Mein Cockpit, Master-Cockpit**
 
@@ -248,7 +248,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Kundenblatt**
 
-- `feld(label, name, k, typ, extra)`
+- `feld(label, name, k, typ)`
 - `auswahl(label, name, k, liste, leer)`
 - `kontaktKarten(k)` – Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten als eigene Karte (übernehmbar).
 - `kopfMenue(cls, ico, titel, l)` – Knöpfe „Anrufen“ und „E-Mail“ im Kopf des Kunden-Pop-ups: ein Ziel direkt als Link, mehrere als Menü mit Namen. l: [{ href, wer, art, text, knopf }] – knopf …
