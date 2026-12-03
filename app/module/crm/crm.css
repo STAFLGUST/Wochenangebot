@@ -144,7 +144,7 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-suche { position: relative; flex: 1 1 260px; min-width: 0; max-width: 420px; }
 .crm-suche .i { position: absolute; left: 12px; top: 12px; color: var(--crm-muted); }
 .crm input[type="search"] { padding-left: 38px !important; }
-.crm input[type="date"], .crm input[type="text"], .crm input[type="number"], .crm input[type="search"], .crm input[type="tel"], .crm input[type="email"], .crm select, .crm textarea {
+.crm input[type="date"], .crm input[type="text"], .crm input[type="number"], .crm input[type="search"], .crm input[type="tel"], .crm input[type="email"], .crm select, .crm textarea, .crm-schalter > span {
   height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--crm-linie); background: var(--crm-deckend); color: var(--crm-text);
   font: inherit; font-size: 15px; font-weight: 400; box-sizing: border-box; width: 100%; min-width: 0; }
 .crm textarea { height: auto; min-height: 96px; padding: 10px 12px; resize: vertical; line-height: 1.45; }
@@ -158,7 +158,6 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-tel { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }   /* Telefon 1/2: Vorwahl und Rufnummer */
 .crm-felder.zwei { grid-template-columns: 1fr 1fr; }
 .crm-felder.drei { grid-template-columns: 1fr 1.6fr 1fr; }
-.crm-felder.vier { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .crm-felder .breit { grid-column: 1 / -1; }
 .crm .btn { border-radius: 999px; }
 /* Hauptknopf: gemeinsame Farbe aus app.css (hell Bordeaux, dunkel Rosa mit dunkler Schrift) wie in allen Modulen */
@@ -289,7 +288,8 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-abschnitt-kopf { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .crm-abschnitt-kopf h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--crm-muted); }
 .crm-abschnitt-kopf .crm-klein { margin-left: auto; }
-.crm-stamm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; padding: 14px 16px; border-radius: 18px; background: var(--crm-aus); }
+.crm-stamm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 0; }
+.crm-stamm .weit { grid-column: 1 / -1; }
 .crm-stamm div { min-width: 0; }
 .crm-stamm dt { font-size: 12px; color: var(--crm-muted); font-weight: 600; margin: 0 0 2px; }
 .crm-stamm dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
@@ -372,10 +372,6 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 @media (max-width: 1100px) {
   .crm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .crm-raster { grid-template-columns: 1fr; }
-  .crm-stamm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 760px) {
-  .crm-felder.vier { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 560px) {
   .crm-seite { padding: 16px 16px 40px; gap: 20px; }
@@ -399,9 +395,7 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
   .crm-mehrfach summary { width: 100%; box-sizing: border-box; }
   .crm-suche { flex-basis: 100%; max-width: none; }
   .crm-titel .btn { margin-left: 0; }
-  .crm-felder.zwei, .crm-felder.drei, .crm-felder.vier { grid-template-columns: 1fr; }
-  .crm-stamm { grid-template-columns: 1fr 1fr; padding: 12px 14px; }
-  .crm-stamm .weit { grid-column: 1 / -1; }
+  .crm-felder.zwei, .crm-felder.drei { grid-template-columns: 1fr; }
   .crm-kpis .crm-wert:nth-child(5) { grid-column: 1 / -1; }
   .crm-dkopf { padding: 16px 16px 12px; }
   .crm-dinhalt { padding: 14px 16px 20px; }
@@ -552,7 +546,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ku-verlauf { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .crm-ku-mehr { align-self: flex-start; height: 34px; font-size: 13px; }
 .crm-ku-bedarf { padding: 10px 14px; border-radius: 14px; background: var(--crm-aus); font-size: 14px; }
-.crm-ku-bedarf .kopf { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.crm-ku-bedarf .kopf { font-size: 13px; }
 .crm-ku-bedarf p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .crm-notiz-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .crm-ku-karte .crm-notiz-kopf h3 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--crm-text); }
@@ -600,7 +594,33 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 #senden-angebote:not(:has(input[value^="e:"]:checked)) + .crm-senden-format { display: none; }   /* Form nur beim Einzelangebot */
 .crm-senden-format label { flex-direction: row; align-items: center; gap: 6px; padding: 6px 10px; color: var(--crm-text); font-weight: 500; }
 
-@media (max-width: 860px) {   /* eine Spalte: Notiz, nächster Schritt, Verlauf, zuletzt gekauft, Ansprechpartner */
+/* Kundenblatt (Inhaber 03.12.2026, Entwurf „CRM Kundenblatt“): links Vertrieb in Gruppen und Ansprechpartner, rechts die
+   Stammdaten nur zum Lesen; schmal untereinander, Stammdaten zuletzt */
+.crm-ku-blatt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 20px; align-items: start; }
+.crm-ku-blatt > .haupt { display: flex; flex-direction: column; gap: 20px; min-width: 0; container-type: inline-size; }
+.crm-ku-blatt h3 { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--crm-text); }
+.crm-vertrieb { gap: 14px; padding: 16px 18px 18px; }
+.crm-vertrieb-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+.crm-vgruppe { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; padding-top: 14px; border-top: 1px solid var(--crm-linie); }
+.crm-vgruppe > h4 { margin: 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--crm-muted); }
+/* Felder brechen um, bevor sie abschneiden: Datum ab 150 px (mm/dd/yyyy bzw. TT.MM.JJJJ samt Kalender), „Wann“ ab 210 px */
+.crm-felder.drei-gleich { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.crm-vertrieb .crm-felder.zwei { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.crm-relativ { min-height: 16px; font-size: 12.5px; font-weight: 500; }
+.crm-schalter > span { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.crm-schalter input { appearance: none; width: 38px; height: 22px; margin: 0; padding: 0; border: 0; flex: none; border-radius: 999px; background: var(--crm-aus-hover); position: relative; cursor: pointer; transition: background .15s; }
+.crm-schalter input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: left .15s; }
+.crm-schalter input:checked { background: var(--crm-akzent-ink); }   /* dunkel: helleres Rosa, Kontrast ≥ 3:1 */
+.crm-schalter input:checked::after { left: 19px; }
+.crm-schalter b { font-weight: inherit; }
+.crm-schalter:has(:disabled) > span { color: var(--crm-muted); cursor: default; }   /* ohne „CRM bearbeiten“: Schalter gedimmt wie die übrigen Felder */
+.crm-ku-stamm { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; border-radius: 16px; background: var(--crm-aus); }
+.crm-ku-stamm .crm-abschnitt-kopf { justify-content: space-between; }
+.crm-ku-stamm > .crm-klein { padding-top: 10px; border-top: 1px solid var(--crm-linie); }
+@container (max-width: 560px) { .crm-vgruppe { grid-template-columns: minmax(0, 1fr); } }   /* schmale Spalte: Gruppenname über den Feldern */
+
+@media (max-width: 860px) {   /* eine Spalte – Übersicht: Notiz, nächster Schritt, Verlauf, zuletzt gekauft, Ansprechpartner; Kundenblatt: Vertrieb, Ansprechpartner, Stammdaten */
+  .crm-ku-blatt { display: flex; flex-direction: column; align-items: stretch; }
   .crm-ku-uebersicht { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
   .crm-ku-uebersicht > .haupt, .crm-ku-uebersicht > .seite { display: contents; }
   .crm-notiz, #ku-schritt { order: -1; }   /* nach vorn, alles Weitere in der Reihenfolge des Dokuments */

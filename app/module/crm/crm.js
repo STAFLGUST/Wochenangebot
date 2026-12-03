@@ -2,9 +2,10 @@
    Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei.
    Kunden kommen aus den Stammdaten der Verwaltung (nur lesend, außer Vertreter 2 über die Schnittstelle der Verwaltung);
    das CRM ergänzt je Kunde ein Kundenblatt (Ansprechpartner, Kategorie = Feld segment, Status Aktiv/Interessent/Inaktiv, Wann/Erledigt,
-   Potenzial, nächster Schritt, Notiz), Interessenten und den Aktivitätenverlauf. Phase und Reiter „Pipeline“ entfallen
-   (Inhaber 01.12.2026). Ansprechpartner (Inhaber 02.12.2026): Spalte „Kontakt“ in den Listen, Karten im Kundenblatt,
-   Fenster „Ansprechpartner“, Menüs „Anrufen“ und „E-Mail“; Nummern einheitlich angezeigt (telAnzeige), Mobil an der Vorwahl erkannt.
+   Wiedervorlage, Kontaktpräferenz), Interessenten und den Aktivitätenverlauf; den nächsten Schritt setzt die Notiz der Übersicht.
+   Potenzial, Preise/DB, Bestellmenge, nächster Schritt und Gesprächsnotiz stehen nicht mehr im Kundenblatt (Inhaber 03.12.2026;
+   gespeicherte Werte bleiben, GR-006). Phase und Reiter „Pipeline“ entfallen (Inhaber 01.12.2026).
+   Ansprechpartner (Inhaber 02.12.2026): Spalte „Kontakt“ in den Listen, Karten im Kundenblatt, Fenster „Ansprechpartner“, Menüs „Anrufen“ und „E-Mail“; Nummern einheitlich angezeigt (telAnzeige), Mobil an der Vorwahl erkannt.
    Cockpit (Mein Cockpit, Master-Cockpit, Kachel „MHD-Ware“ mit Recht crm.mhd_ware – der eigene Reiter entfällt, Inhaber
    01.12.2026), im Kunden-Pop-up der Reiter „Kennzahlen“ und die Karte „Zuletzt gekauft“ in cockpit.js; Reiter „Angebote“
    (Einzelangebot beim Kunden, Rechte einzelangebote.*) in einzelangebot.js.
@@ -56,14 +57,10 @@
   const de = (s) => s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '—';
   const F = window.STAFL_FORMAT;   // Zahlen und Einheiten wie auf allen Seiten (app/assets/format.js)
   const deZeit = (s) => { const d = new Date(s); return isNaN(d) ? '' : F.datumZeit(d); };
-  const geld = (n) => (n ? F.euro(n) : '—');   // 0 = kein Wert eingetragen
-  const zahl = (n) => (n ?? '') === '' || n === null ? '' : String(n).replace('.', ',');
   const heute = () => S.d.heute;
   const wochentag = () => (new Date(heute() + 'T12:00:00').getDay() + 6) % 7;   // Mo = 0 … So = 6
   const tageBis = (iso) => { if (!iso) return Infinity; const a = new Date(iso + 'T12:00:00'), b = new Date(heute() + 'T12:00:00'); return Math.round((a - b) / 86400000); };
   const vName = (nr) => { if (!nr) return ''; const v = S.d.vertreter.find((x) => x.nr === nr); return v ? v.name : nr; };
-  const wert = (k) => (k.crm.potenzialKg || 0) * (k.crm.preisKg || 0);
-  const db = (k) => (k.crm.potenzialKg || 0) * (k.crm.dbKg || 0);
   const initialen = (name) => { const t = String(name || '').trim().split(/[\s.\-_]+/).filter(Boolean); return (t.length > 1 ? t[0][0] + t[1][0] : (t[0] || '?').slice(0, 2)).toLocaleUpperCase('de-DE'); };
   const darf = () => !!(S.d && S.d.rechte.bearbeiten);
   /* Vorwahl und Rufnummer einer gespeicherten Nummer: die erste Zifferngruppe mit 0 vor einem Leerzeichen, „/“ oder „-“; die
@@ -207,15 +204,13 @@
     if (i >= 0) S.d.kunden[i] = k; else S.d.kunden.push(k);
     S.byKey.set(k.key, k);
   }
-  /* vorher: Stand von Ansprechpartnern bzw. Notiz beim Öffnen – der Server lehnt mit 409 ab, wenn jemand das Feld inzwischen
-     geändert hat; die Basis steht dann auf seiner Fassung (Liste neu gezeigt; bei der Notiz bleibt der eigene Text im Feld,
-     die fremde Fassung zeigt der Aufrufer im Hinweis) */
+  /* vorher: Stand der Ansprechpartner beim Öffnen – der Server lehnt mit 409 ab, wenn jemand sie inzwischen geändert hat;
+     die Basis steht dann auf seiner Fassung, die Liste wird neu gezeigt */
   async function speichereFelder(key, felder, vorher = null) {
     const r = await api('crm_kunde_save', vorher ? { key, felder, vorher } : { key, felder });
     const neu = (r.status === 200 || r.status === 409) ? r.data.kunde : null;
     if (neu) { ersetze(neu); if (basis.key === key) for (const f of Object.keys(vorher || {})) basis[f] = neu.crm[f]; }
     if (r.status === 409 && neu && vorher && 'kontakte' in vorher) kontakteNeuZeichnen(neu);
-    if (r.status === 409 && vorher && 'notiz' in vorher) return null;   // Notiz: der Aufrufer zeigt die fremde Fassung im Hinweis am Feld
     if (r.status !== 200) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); return null; }
     return neu;
   }
@@ -734,16 +729,16 @@
     const K = S.d.kunden;
     const proV = S.d.vertreter.map((v) => {
       const l = K.filter((k) => k.vertreter === v.nr || k.vertreter2 === v.nr);
-      return { name: v.name, kunden: l.length, aktiv: l.filter((k) => k.crm.status === 'Aktiv').length, akt: l.reduce((n, k) => n + k.aktivitaeten, 0), db: l.filter((k) => k.crm.status === 'Interessent').reduce((n, k) => n + db(k), 0) };
+      return { name: v.name, kunden: l.length, aktiv: l.filter((k) => k.crm.status === 'Aktiv').length, akt: l.reduce((n, k) => n + k.aktivitaeten, 0) };
     });
     const ohne = K.filter((k) => !k.vertreter && !k.vertreter2);
-    if (ohne.length) proV.push({ name: 'Ohne Vertreter', kunden: ohne.length, aktiv: ohne.filter((k) => k.crm.status === 'Aktiv').length, akt: ohne.reduce((n, k) => n + k.aktivitaeten, 0), db: ohne.filter((k) => k.crm.status === 'Interessent').reduce((n, k) => n + db(k), 0) });
+    if (ohne.length) proV.push({ name: 'Ohne Vertreter', kunden: ohne.length, aktiv: ohne.filter((k) => k.crm.status === 'Aktiv').length, akt: ohne.reduce((n, k) => n + k.aktivitaeten, 0) });
     const seg = S.d.segmente.map((s) => [s, K.filter((k) => k.crm.segment === s).length]).filter((x) => x[1]);
     const segMax = Math.max(1, ...seg.map((x) => x[1]));
     const art = Object.entries(S.d.statistik.jeArt).filter((x) => x[1]);
     const artMax = Math.max(1, ...art.map((x) => x[1]));
     $('#tab-auswertung').innerHTML = `
-      <div class="crm-titel"><h1>Auswertung</h1><p>Bestand, Aktivitäten und Chancen je Vertreter und Kategorie.</p></div>
+      <div class="crm-titel"><h1>Auswertung</h1><p>Bestand und Aktivitäten je Vertreter und Kategorie.</p></div>
       <div class="crm-kpis">
         ${kpi('Aktivitäten gesamt', S.d.statistik.gesamt)}
         ${kpi('Letzte 30 Tage', S.d.statistik.tage30)}
@@ -753,8 +748,8 @@
       </div>
       <div class="crm-raster">
         <section class="crm-karte crm-glas"><h3>Bestand nach Vertreter</h3>
-          <div class="crm-tabelle-rahmen" style="max-height:none"><table class="crm-tabelle"><thead><tr><th>Vertreter</th><th>Kunden</th><th>davon aktiv</th><th>Aktivitäten</th><th title="Potenzial × DB/kg der Interessenten">DB-Chance</th></tr></thead>
-          <tbody>${proV.map((v) => `<tr><td>${esc(v.name)}</td><td>${v.kunden}</td><td>${v.aktiv}</td><td>${v.akt}</td><td class="nw">${geld(v.db)}</td></tr>`).join('') || '<tr><td colspan="5" class="crm-leer">Keine Vertreter in den Stammdaten.</td></tr>'}</tbody></table></div>
+          <div class="crm-tabelle-rahmen" style="max-height:none"><table class="crm-tabelle"><thead><tr><th>Vertreter</th><th>Kunden</th><th>davon aktiv</th><th>Aktivitäten</th></tr></thead>
+          <tbody>${proV.map((v) => `<tr><td>${esc(v.name)}</td><td>${v.kunden}</td><td>${v.aktiv}</td><td>${v.akt}</td></tr>`).join('') || '<tr><td colspan="4" class="crm-leer">Keine Vertreter in den Stammdaten.</td></tr>'}</tbody></table></div>
         </section>
         <section class="crm-karte crm-glas"><h3>Kategorien</h3>
           ${seg.map(([s, n]) => `<div class="crm-balken"><span>${esc(s)}</span><div class="spur"><i style="width:${Math.max(3, n / segMax * 100)}%"></i></div><b>${n}</b></div>`).join('')}
@@ -763,23 +758,22 @@
         <section class="crm-karte crm-glas"><h3>Aktivitäten nach Art</h3>
           ${art.length ? art.map(([a, n]) => `<div class="crm-balken"><span>${esc(a)}</span><div class="spur"><i style="width:${Math.max(3, n / artMax * 100)}%"></i></div><b>${n}</b></div>`).join('') : '<p class="crm-leer">Noch keine Aktivitäten protokolliert.</p>'}
         </section>
-        <section class="crm-karte crm-glas"><h3>Wirtschaftliche Auswertung</h3>
-          <p class="crm-klein">Umsatz, Menge und letzter Kauf je Kunde stehen im Cockpit und in den Kennzahlen des Kunden (aus der Umsatzstatistik, je nach Recht). Hier zählt nur das im Kundenblatt eingetragene Potenzial – Umsätze werden nicht geschätzt.</p>
-        </section>
       </div>`;
   }
 
   /* ---------- Kundenblatt ---------- */
   let offenKey = '';
-  let basis = {};   // Ansprechpartner und Notiz, wie sie im offenen Kundenblatt stehen (für die Konfliktprüfung beim Speichern)
-  function feld(label, name, k, typ = 'text', extra = '') {
-    const v = k.crm[name];
-    const wertText = typ === 'number' ? zahl(v) : (v ?? '');
-    return `<label class="${extra}">${esc(label)}<input type="${typ === 'number' ? 'text' : typ}"${typ === 'number' ? ' inputmode="decimal"' : ''} data-blatt="${name}" value="${esc(wertText)}"${darf() ? '' : ' disabled'}></label>`;
+  let basis = {};   // Ansprechpartner, wie sie im offenen Kundenblatt stehen (für die Konfliktprüfung beim Speichern)
+  const relTag = (iso) => { if (!iso) return ''; const t = tageBis(iso); return ({ 0: 'heute', 1: 'morgen', [-1]: 'gestern' })[t] ?? (t > 0 ? `in ${t} Tagen` : `vor ${-t} Tagen`); };
+  const schalterText = (an) => (an ? 'Ja, anrufen' : 'Nein');
+  function feld(label, name, k, typ = 'text') {   // Datum mit Abstand zu heute darunter („in 6 Tagen“)
+    return `<label>${esc(label)}<input type="${typ}" data-blatt="${name}" value="${esc(k.crm[name] ?? '')}"${darf() ? '' : ' disabled'}>${typ === 'date' ? `<small class="crm-relativ" aria-hidden="true">${relTag(k.crm[name])}</small>` : ''}</label>`;
   }
   function auswahl(label, name, k, liste, leer = null) {
     return `<label>${esc(label)}<select data-blatt="${name}"${darf() ? '' : ' disabled'}>${opts(liste, k.crm[name], leer)}</select></label>`;
   }
+  const schalter = (k) => `<label class="crm-schalter">In der Wiedervorlage<span><input type="checkbox" role="switch" data-blatt="anrufAktiv"${k.crm.anrufAktiv ? ' checked' : ''}${darf() ? '' : ' disabled'}><b aria-hidden="true">${schalterText(k.crm.anrufAktiv)}</b></span></label>`;
+  const gruppe = (titel, spalten, ...felder) => `<div class="crm-vgruppe"><h4>${titel}</h4><div class="${['crm-felder', spalten].filter(Boolean).join(' ')}">${felder.join('')}</div></div>`;
   /* Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten
      als eigene Karte (übernehmbar). Bearbeitet wird im Fenster „Ansprechpartner“ (kontaktDialog), nicht in der Karte. */
   function kontaktKarten(k) {
@@ -827,10 +821,34 @@
     const adr = [k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.land].filter(Boolean).map(esc).join('<br>');
     // Ansprechpartner der Stammdaten stehen als Karte unter „Ansprechpartner“
     return `<dl class="crm-stamm">
-      ${dd('Kundennummer', esc(k.nr))}${dd('Kundengruppe', esc(k.gruppe))}${k.art === 'kunde' ? dd('In der Verwaltung', k.stammAktiv ? 'aktiv' : 'inaktiv') : ''}
-      ${dd('Vertreter', esc(vName(k.vertreter)))}${dd('Vertreter 2', esc(vName(k.vertreter2)))}${dd('Angebote', esc(k.angebote.join(', ')))}
-      ${dd('Anschrift', adr)}${dd('Zentrale', k.telefon ? telLink(k.telefon) : '')}${dd('E-Mail', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : '', true)}
+      ${dd('Kundennummer', esc(k.nr))}${dd('Kundengruppe', esc(k.gruppe))}${dd('Vertreter', esc(vName(k.vertreter)))}${dd('Vertreter 2', esc(vName(k.vertreter2)))}
+      ${dd('Anschrift', adr, true)}${dd('Zentrale', k.telefon ? telLink(k.telefon) : '')}${dd('Angebote', esc(k.angebote.join(', ')))}
+      ${dd('E-Mail', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : '', true)}
     </dl>`;
+  }
+  /* Reiter „Kundenblatt“ (Entwurf des Inhabers 03.12.2026): links Vertrieb in Gruppen und die Ansprechpartner, rechts die
+     Stammdaten (aktiv/inaktiv laut Verwaltung) bzw. die Adresse des Interessenten */
+  function kundenblattHtml(k) {
+    const b = darf(), rh = S.d.rhythmen, offen = '— nicht festgelegt —', kunde = k.art === 'kunde';
+    const kopf = kunde ? `<h3>Stammdaten</h3><span class="crm-pille ${k.stammAktiv ? 'ok' : 'warn'}" title="In der Verwaltung"><span class="sr-only">In der Verwaltung </span>${k.stammAktiv ? 'aktiv' : 'inaktiv'}</span>`
+      : `<h3>Adresse des Interessenten</h3>${b ? '<button type="button" class="btn" data-interessent-bearbeiten>Adresse bearbeiten</button>' : ''}`;
+    const fuss = kunde ? `<p class="crm-klein">Pflege in der Verwaltung${S.d.rechte.stammdaten ? ` · <a href="${esc(verwaltungKunden())}" target="_blank" rel="noopener">Kunden öffnen ${icon('extern')}</a>` : ''}</p>` : '';
+    return `<div class="crm-ku-blatt">
+      <div class="haupt">
+        <section class="crm-ku-karte crm-vertrieb">
+          <div class="crm-vertrieb-kopf"><h3>Vertrieb</h3><span class="crm-status" id="blatt-status">${b ? 'Wird beim Verlassen eines Feldes gespeichert.' : 'Nur ansehen – zum Bearbeiten fehlt das Recht „CRM bearbeiten“.'}</span></div>
+          ${gruppe('Einordnung', 'zwei', auswahl('Kategorie', 'segment', k, S.d.segmente), auswahl('Status', 'status', k, S.d.status))}
+          ${gruppe('Anrufen', 'zwei', auswahl('Wann', 'rhythmus1', k, rh, offen), auswahl('Wann 2', 'rhythmus2', k, rh, offen), auswahl('Erledigt', 'anrufStatus', k, S.d.anruf), schalter(k))}
+          ${gruppe('Termine', 'drei-gleich', feld('Wiedervorlage am', 'wiedervorlage', k, 'date'), feld('Letzter Kontakt', 'letzterKontakt', k, 'date'), feld('Letzter Auftrag', 'letzterAuftrag', k, 'date'))}
+          ${gruppe('Kontakt', '', feld('Kontaktpräferenz', 'praeferenz', k))}
+        </section>
+        <section class="crm-abschnitt">
+          <div class="crm-abschnitt-kopf"><h3>Ansprechpartner</h3>${b ? `<button type="button" class="btn" data-kontakt-neu>${icon('plus')}Ansprechpartner</button>` : ''}</div>
+          <div class="crm-kkarten" id="kontakte">${kontaktKarten(k)}</div>
+        </section>
+      </div>
+      <aside class="crm-ku-stamm"><div class="crm-abschnitt-kopf">${kopf}</div>${stammdaten(k)}${fuss}</aside>
+    </div>`;
   }
   /* Kunden-Pop-up mit den Reitern Übersicht (neue Notiz, Verlauf, nächster Schritt, zuletzt gekauft, Ansprechpartner – für jeden
      Kunden), Kennzahlen (Umsätze und Signale, cockpit.js – nur Kunden mit Kundennummer), Kundenblatt (Stammdaten,
@@ -859,44 +877,17 @@
     const entwurf = offenKey === key ? notizEntwurf() : null;   // derselbe Kunde neu gezeichnet (Erledigt, Verschieben …): Notiz behalten
     if (tab) kuTab = tab; else if (offenKey !== key) kuTab = 'uebersicht';
     offenKey = key;
-    basis = { key, kontakte: k.crm.kontakte, notiz: k.crm.notiz };
-    const b = darf();
+    basis = { key, kontakte: k.crm.kontakte };
     $('#kunde-kicker').textContent = [k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), k.crm.segment !== 'Nicht zugeordnet' ? k.crm.segment : '', k.crm.status].filter(Boolean).join(' · ');
     $('#kunde-titel').textContent = k.firma || 'Kunde';
     $('#kunde-sub').textContent = [anschrift(k), vName(k.vertreter) ? 'Vertreter ' + vName(k.vertreter) : 'ohne Vertreter',
       k.crm.geaendert ? `zuletzt geändert ${deZeit(k.crm.geaendert)} von ${k.crm.geaendertVon}` : ''].filter(Boolean).join(' · ');
     kopfAktionen(k);
     $('#kunde-reiter').innerHTML = kuReiter(k);
-    const rh = S.d.rhythmen;
     $('#kunde-inhalt').innerHTML = `
       <div data-ku-panel="uebersicht" class="crm-ku-panel" role="tabpanel" hidden>${uebersichtHtml(k)}</div>
       ${mitUmsatz(k) ? '<div data-ku-panel="kennzahlen" class="crm-ku-panel" role="tabpanel" hidden></div>' : ''}
-      <div data-ku-panel="kundenblatt" class="crm-ku-panel" role="tabpanel" hidden>
-      <section class="crm-abschnitt">
-        <div class="crm-abschnitt-kopf"><h3>${k.art === 'interessent' ? 'Adresse des Interessenten' : 'Stammdaten'}</h3>
-          ${k.art === 'interessent' ? (b ? '<button type="button" class="btn" data-interessent-bearbeiten>Adresse bearbeiten</button>' : '')
-            : `<span class="crm-klein">Pflege in der Verwaltung${S.d.rechte.stammdaten ? ` · <a href="${esc(verwaltungKunden())}" target="_blank" rel="noopener">Kunden öffnen ${icon('extern')}</a>` : ''}</span>`}</div>
-        ${stammdaten(k)}
-      </section>
-      <section class="crm-abschnitt">
-        <div class="crm-abschnitt-kopf"><h3>Ansprechpartner</h3>${b ? `<button type="button" class="btn" data-kontakt-neu>${icon('plus')}Ansprechpartner</button>` : ''}</div>
-        <div class="crm-kkarten" id="kontakte">${kontaktKarten(k)}</div>
-      </section>
-      <section class="crm-abschnitt">
-        <div class="crm-abschnitt-kopf"><h3>Vertrieb</h3><span class="crm-status" id="blatt-status">${b ? 'Änderungen werden beim Verlassen eines Feldes gespeichert.' : 'Nur ansehen – zum Bearbeiten fehlt das Recht „CRM bearbeiten“.'}</span></div>
-        <div class="crm-felder vier">
-          ${auswahl('Kategorie', 'segment', k, S.d.segmente)}${auswahl('Status', 'status', k, S.d.status)}
-          ${auswahl('Wann', 'rhythmus1', k, rh, '— nicht festgelegt —')}${auswahl('Wann 2', 'rhythmus2', k, rh, '— nicht festgelegt —')}
-          ${auswahl('Erledigt', 'anrufStatus', k, S.d.anruf)}
-          <label>Aktiv in der Wiedervorlage<select data-blatt="anrufAktiv"${b ? '' : ' disabled'}><option value="Ja"${k.crm.anrufAktiv ? ' selected' : ''}>Ja</option><option value="Nein"${k.crm.anrufAktiv ? '' : ' selected'}>Nein</option></select></label>
-          ${feld('Letzter Kontakt', 'letzterKontakt', k, 'date')}${feld('Letzter Auftrag', 'letzterAuftrag', k, 'date')}
-          ${feld('Potenzial · kg', 'potenzialKg', k, 'number')}${feld('Nettoverkaufspreis · €/kg', 'preisKg', k, 'number')}${feld('DB · €/kg', 'dbKg', k, 'number')}${feld('Ø Bestellmenge · kg', 'bestellKg', k, 'number')}
-          ${feld('Nächster Schritt', 'naechsterSchritt', k, 'text', 'breit')}
-          ${feld('Wiedervorlage am', 'wiedervorlage', k, 'date')}${feld('Kontaktpräferenz', 'praeferenz', k, 'text')}
-          <label class="breit">Gesprächsnotiz / Bedarf<textarea data-blatt="notiz" maxlength="2000"${b ? '' : ' disabled'}>${esc(k.crm.notiz)}</textarea></label>
-        </div>
-      </section>
-      </div>
+      <div data-ku-panel="kundenblatt" class="crm-ku-panel" role="tabpanel" hidden>${kundenblattHtml(k)}</div>
       <div data-ku-panel="angebote" class="crm-ku-panel" role="tabpanel" hidden></div>`;
     kuTabZeigen(kuTab);
     notizZurueck(entwurf);
@@ -956,8 +947,9 @@
         <div class="crm-notiz-fuss"><p class="crm-meldung" id="akt-meldung" role="status"></p><button type="submit" class="btn primary" id="akt-speichern">Speichern</button></div>
       </div></form>`;
   }
-  /* „Bedarf & Absprachen“ (Feld notiz des Kundenblatts) oben im Verlauf – bearbeitet wird es im Kundenblatt */
-  const bedarfHtml = (k) => (k.crm.notiz ? `<div class="crm-ku-bedarf"><div class="kopf"><b>Bedarf &amp; Absprachen</b>${darf() ? '<button type="button" class="crm-link" data-ku-tab="kundenblatt" data-ku-fokus=\'[data-blatt="notiz"]\'>bearbeiten</button>' : ''}</div><p>${esc(k.crm.notiz)}</p></div>` : '');
+  /* „Bedarf & Absprachen“: alte Gesprächsnotiz (Feld notiz) oben im Verlauf, nur noch lesend – das Feld im Kundenblatt entfällt
+     (Inhaber 03.12.2026) */
+  const bedarfHtml = (k) => (k.crm.notiz ? `<div class="crm-ku-bedarf"><div class="kopf"><b>Bedarf &amp; Absprachen</b></div><p>${esc(k.crm.notiz)}</p></div>` : '');
   function naechsterSchritt(k) {
     const b = darf(), s = k.crm.naechsterSchritt;
     const t = k.crm.wiedervorlage ? tageBis(k.crm.wiedervorlage) : null;
@@ -1096,21 +1088,18 @@
     const el = e.target;
     if (el.id === 'kt-haupt') { delete el.dataset.vorschlag; return; }   // bewusst gewählt: bleibt auch nach einem Konflikt
     if (el.matches('[data-blatt]') && offenKey) {
-      const name = el.dataset.blatt;
-      let v = el.value;
-      if (name === 'anrufAktiv') v = v === 'Ja';
-      if (['potenzialKg', 'preisKg', 'dbKg', 'bestellKg'].includes(name)) v = v.trim() === '' ? null : v.trim();   // deutsche Schreibweise liest der Server (crm_zahl)
+      const name = el.dataset.blatt, schalt = el.type === 'checkbox';   // Schalter: anrufAktiv
       blattStatus('Wird gespeichert …');
-      const basisNotiz = basis.notiz;
-      const k = await speichereFelder(offenKey, { [name]: v }, name === 'notiz' ? { notiz: basisNotiz } : null);
-      if (name === 'notiz') $('#notiz-fremd')?.remove();
-      uebersichtNeu(S.byKey.get(offenKey));   // auch nach einem Konflikt: die Übersicht zeigt den gespeicherten Stand
+      const k = await speichereFelder(offenKey, { [name]: schalt ? el.checked : el.value });
+      uebersichtNeu(S.byKey.get(offenKey));
       if (k) blattStatus('Gespeichert.', 'ok');
-      else if (name === 'notiz' && basis.notiz !== basisNotiz) {
-        // 409: die Basis steht jetzt auf der fremden Fassung; der eigene Text bleibt im Feld, Speichern ist eine bewusste Entscheidung
-        blattStatus('Nicht gespeichert – die Notiz wurde inzwischen geändert.', 'fehler');
-        el.closest('label').insertAdjacentHTML('afterend', `<div class="crm-meldung fehler breit" id="notiz-fremd" role="status">Inzwischen von ${esc(S.byKey.get(offenKey)?.crm.geaendertVon || 'jemand anderem')} gespeichert: ${basis.notiz ? `„${esc(basis.notiz)}“` : '(leer)'}. Ihr Text steht weiter im Feld – ergänzen oder so übernehmen. <button type="button" class="btn" data-notiz-behalten>Meinen Text speichern</button></div>`);
-      } else { blattStatus('Nicht gespeichert – bitte Eingabe prüfen.', 'fehler'); const alt = S.byKey.get(offenKey); if (alt) el.value = name === 'anrufAktiv' ? (alt.crm.anrufAktiv ? 'Ja' : 'Nein') : zahlOderText(alt.crm[name]); }
+      else {
+        blattStatus('Nicht gespeichert – bitte Eingabe prüfen.', 'fehler');
+        const alt = S.byKey.get(offenKey); if (!alt) return;
+        if (schalt) el.checked = !!alt.crm[name]; else el.value = alt.crm[name] ?? '';
+      }
+      const zusatz = el.nextElementSibling;   // <small> unter dem Datum, <b> am Schalter
+      if (zusatz) zusatz.textContent = schalt ? schalterText(el.checked) : relTag(el.value);
       return;
     }
     // Vertreter 2 in der Kundenliste (Kunden der Verwaltung: über deren Schnittstelle)
@@ -1144,7 +1133,6 @@
     if (el.id === 'km-gebiet') { S.karte.gebiet = el.value; if (detail) { detail.entfernen(); detail = null; } karte(); }   // neuer Ausschnitt: das Gebiet
     if (el.id === 'km-gebiete') { S.karte.gebiete = el.checked; gebieteAktualisieren(); }
   });
-  const zahlOderText = (v) => (typeof v === 'number' ? zahl(v) : (v ?? ''));
 
   /* Neue Aktivität in den Daten der Seite (Cockpit „letzte Aktivitäten“, Statistik) */
   function neueAktivitaet(a) {
@@ -1245,7 +1233,6 @@
       if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt
       speichereKontakt(true); return;
     }
-    if (t.closest('[data-notiz-behalten]')) { $('[data-blatt="notiz"]').dispatchEvent(new Event('change', { bubbles: true })); return; }   // ohne Änderung im Feld feuert der Browser kein change
     if (t.id === 'wv-wann-alle') { for (const c of $$('[data-wann]')) c.checked = false; S.wv.wann = []; $('#wv-wann summary').textContent = 'Wann: alle'; wiedervorlagen(true); return; }
     if (t.closest('#wv-neu-sortieren')) { wvReihenfolge(); wiedervorlagen(true); toast('Nach dem nächsten Anruf geordnet.'); return; }
     const treffer = t.closest('[data-km-kunde]');
