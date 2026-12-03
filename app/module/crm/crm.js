@@ -205,7 +205,7 @@
     S.byKey.set(k.key, k);
     if (k.art === 'akquise') return;   // Kontakte der Akquise führt akquise.js – in den Listen des CRM stehen sie nicht
     const i = S.d.kunden.findIndex((x) => x.key === k.key);
-    if (i >= 0) S.d.kunden[i] = k; else S.d.kunden.push(k);
+    if (i >= 0) S.d.kunden[i] = k; else { S.d.kunden.push(k); S.d.kunden.sort((x, y) => x.firma.localeCompare(y.firma, 'de')); }
   }
   /* vorher: Stand der Ansprechpartner beim Öffnen – der Server lehnt mit 409 ab, wenn jemand sie inzwischen geändert hat;
      die Basis steht dann auf seiner Fassung, die Liste wird neu gezeigt */
@@ -223,7 +223,7 @@
   /* Hilfsfunktionen des CRM für cockpit.js (Cockpit, Kennzahlen und „Zuletzt gekauft“ im Kunden-Pop-up), einzelangebot.js, senden.js,
      akquise.js und interessen.js */
   const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
-    anrufNummern, telZiffern, opts, vergessen: (key) => S.byKey.delete(key),   // akquise.js
+    anrufNummern, telZiffern, opts, alle: () => S.byKey.values(), vergessen: (key) => S.byKey.delete(key),   // akquise.js
     daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey,
     mailAdressen, kontaktListe, oeffne, neueAktivitaet,   // senden.js
     senden: (id) => window.STAFL_CRM_SENDEN.oeffnen(offenKey, 'e:' + id, CK),   // „Per E-Mail senden“ im Reiter „Angebote“
@@ -837,7 +837,8 @@
       ${dd('Liste', esc(k.akquise.quelle), true)}${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}</dl>`;
     // aus der Akquise übernommener Interessent: Website, Hinweis und Herkunft stehen weiter dabei
     const herkunft = k.herkunft ? `${k.website ? dd('Website', netz, true) : ''}${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}
-      ${dd('Herkunft', esc(['Akquise', k.herkunft.quelle, k.herkunft.uebernommen ? 'übernommen ' + de(k.herkunft.uebernommen) : ''].filter(Boolean).join(' · ')), true)}` : '';
+      ${dd('Herkunft', esc(['Akquise', k.herkunft.quelle, k.herkunft.uebernommen ? 'übernommen ' + de(k.herkunft.uebernommen) : ''].filter(Boolean).join(' · ')), true)}
+      ${k.herkunft.hist.length && window.STAFL_CRM_AKQUISE ? dd('Vorher in der Akquise', window.STAFL_CRM_AKQUISE.vorgeschichte(k.herkunft.hist, CK), true) : ''}` : '';
     // Ansprechpartner der Stammdaten stehen als Karte unter „Ansprechpartner“
     return `<dl class="crm-stamm">
       ${dd('Kundennummer', esc(k.nr))}${dd('Kundengruppe', esc(k.gruppe))}${dd('Vertreter', esc(vName(k.vertreter)))}${dd('Vertreter 2', esc(vName(k.vertreter2)))}
@@ -1173,7 +1174,7 @@
       $('#akt-speichern').disabled = false;
       if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
       ersetze(r.data.kunde);
-      if (r.data.kunde.art !== 'akquise') neueAktivitaet(r.data.aktivitaet);   // Kontakte der Akquise zählen im Cockpit nicht mit
+      if (r.data.kunde && r.data.kunde.art !== 'akquise') neueAktivitaet(r.data.aktivitaet);   // Kontakte der Akquise zählen im Cockpit nicht mit
       toast('Notiz gespeichert.');
       e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
@@ -1202,7 +1203,6 @@
     const r = await api('crm_interessent_save', b);
     if (r.status !== 200) { const m = $('#interessent-meldung'); m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     ersetze(r.data.kunde);
-    S.d.kunden.sort((x, y) => x.firma.localeCompare(y.firma, 'de'));
     d.close();
     toast(b.id ? 'Interessent gespeichert.' : 'Interessent angelegt.');
     zeichne();

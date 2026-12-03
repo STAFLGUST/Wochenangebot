@@ -105,7 +105,7 @@
       return;
     }
     if (r.status !== 200) { meldung(C.fehlerText(r, 'Speichern fehlgeschlagen')); return; }
-    const g = gruppen();   // eigene Stichwörter gleich als Vorschlag anbieten
+    const g = gruppen();   // eigene Stichwörter gleich als Vorschlag anbieten – bis zum nächsten Laden, dann liefert sie der Server (crm_bausteine)
     for (const w of E.b) if (!alle().some((x) => gleich(x, w))) (g.Weitere = g.Weitere || []).push(w);
     $('#dlg-interesse').close();
     C.toast(entfernen ? 'Interesse entfernt.' : 'Interesse gespeichert.');
@@ -119,9 +119,11 @@
     const weg = t.closest('[data-ie-weg]'), b = t.closest('[data-ie-b]'), n = t.closest('[data-ie-nimm]');
     if (weg) { E.b.splice(Number(weg.dataset.ieWeg), 1); meldung(''); eingabeLeeren(); return; }
     if (b) {
-      const i = E.b.findIndex((x) => gleich(x, b.dataset.ieB));
-      if (i >= 0) { E.b.splice(i, 1); meldung(''); } else if (!nimm(b.dataset.ieB)) return;
-      zeichne(); return;
+      const w = b.dataset.ieB, i = E.b.findIndex((x) => gleich(x, w));
+      if (i >= 0) { E.b.splice(i, 1); meldung(''); } else if (!nimm(w)) return;
+      zeichne();
+      [...document.querySelectorAll('#ie-gruppen [data-ie-b]')].find((x) => x.dataset.ieB === w)?.focus();   // Tastatur: der Knopf behält den Fokus
+      return;
     }
     if (n) { if (nimm(n.dataset.ieNimm)) eingabeLeeren(); return; }
     if (t.closest('#ie-entfernen')) {

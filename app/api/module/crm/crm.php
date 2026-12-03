@@ -273,10 +273,12 @@ function crm_blatt(?array $e, bool $interessent, bool $aktiv): array
 /* ---------- Interessenten ---------- */
 /* Postleitzahl: nur bei Änderung geprüft (ältere Einträge bleiben speicherbar); Deutschland (Land leer oder „Deutschland“/„DE“)
    fünfstellig, sonst Ziffern/Buchstaben/Leerzeichen/Bindestrich mit mindestens einer Ziffer (z. B. „1010“, „SW1A 1AA“) */
+/* Anschrift in Deutschland: Land leer oder eine der üblichen Schreibweisen (PLZ-Prüfung, Karte, Import der Akquise) */
+function crm_land_de(string $land): bool { return in_array(mb_strtolower(trim($land)), ['', 'd', 'de', 'deu', 'deutschland', 'germany'], true); }
 function crm_plz_pruefen(string $plz, string $land, string $alt): void
 {
     if ($plz === '' || $plz === $alt) return;
-    $de = in_array(mb_strtolower($land), ['', 'deutschland', 'de', 'germany'], true);
+    $de = crm_land_de($land);
     if ($de ? !preg_match('/^\d{5}$/', $plz) : !preg_match('/^(?=.*\d)[A-Za-z0-9 \-]{3,10}$/', $plz))
         throw new InvalidArgumentException($de ? 'PLZ: bitte fünf Ziffern angeben.' : 'PLZ: bitte eine gültige Postleitzahl angeben.');
 }
@@ -296,6 +298,14 @@ function crm_interessent_pruefen(array $b, ?array $alt): array
 }
 
 /* ---------- Liste für die Oberfläche ---------- */
+/* Eintrag ohne Stammdaten der Verwaltung – Interessent oder Kontakt der Akquise (akquise.php): eine Form für die Oberfläche */
+function crm_zeile(array $i, string $art, bool $aktiv, array $blaetter, int $aktivitaeten): array
+{
+    $blatt = crm_blatt($blaetter[$i['id']] ?? null, true, $aktiv);
+    $row = ['key' => $i['id'], 'art' => $art, 'nr' => '', 'gruppe' => '', 'gruppeNr' => '', 'aktiv' => $blatt['status'] !== 'Inaktiv', 'stammAktiv' => $aktiv, 'angebote' => []];
+    foreach (CRM_INTERESSENT_FELDER as $f => $_) $row[$f] = (string)($i[$f] ?? '');
+    return $row + ['crm' => $blatt, 'aktivitaeten' => $aktivitaeten];
+}
 /* Kunden der Verwaltung und Interessenten mit Kundenblatt; Angebote nur als Namen (Schnittstelle des Angebots).
    aktiv = Status nicht „Inaktiv“ (Karte, Wiedervorlage, Auswertung); stammAktiv = Aktiv-Stand laut Verwaltung bzw. Interessent */
 function crm_liste(): array
@@ -322,16 +332,12 @@ function crm_liste(): array
                   'stammAktiv' => $stamm, 'angebote' => $namen, 'crm' => $blatt, 'aktivitaeten' => $zahl[$id] ?? 0];
     }
     foreach (crm_interessenten_doc()['liste'] as $i) {
-        $stamm = !empty($i['aktiv']);
-        $blatt = crm_blatt($blaetter[$i['id']] ?? null, true, $stamm);
-        $row = ['key' => $i['id'], 'art' => 'interessent', 'nr' => '', 'gruppe' => '', 'gruppeNr' => '', 'aktiv' => $blatt['status'] !== 'Inaktiv', 'stammAktiv' => $stamm, 'angebote' => []];
-        foreach (CRM_INTERESSENT_FELDER as $f => $_) $row[$f] = (string)($i[$f] ?? '');
-        if (is_array($i['akquise'] ?? null)) {   // aus der Akquise übernommen: Website, Hinweis und Herkunft bleiben am Interessenten
-            $row += ['website' => (string)($i['website'] ?? ''), 'hinweis' => (string)($i['hinweis'] ?? ''),
-                     'herkunft' => ['quelle' => (string)($i['akquise']['quelle'] ?? ''), 'uebernommen' => (string)($i['akquise']['uebernommen'] ?? '')]];
+        $row = crm_zeile($i, 'interessent', !empty($i['aktiv']), $blaetter, $zahl[$i['id']] ?? 0);
+        $a = $blaetter[$i['id']]['akquise'] ?? null;
+        if (is_array($a)) {   // aus der Akquise übernommen (akq_uebernehmen): Website, Hinweis und Herkunft stehen im Kundenblatt
+            $row += ['website' => (string)($a['website'] ?? ''), 'hinweis' => (string)($a['hinweis'] ?? ''),
+                     'herkunft' => ['quelle' => (string)($a['quelle'] ?? ''), 'uebernommen' => (string)($a['uebernommen'] ?? ''), 'hist' => akq_hist($a['hist'] ?? [])]];
         }
-        $row['crm'] = $blatt;
-        $row['aktivitaeten'] = $zahl[$i['id']] ?? 0;
         $out[] = $row;
     }
     usort($out, function ($a, $b) { return strnatcasecmp($a['firma'], $b['firma']) ?: strcmp($a['key'], $b['key']); });
@@ -420,8 +426,7 @@ function crm_karte_punkte(): array
     foreach (crm_interessenten_doc()['liste'] as $i) $alle[(string)$i['id']] = $i;
     $out = [];
     foreach ($alle as $key => $e) {
-        $land = strtolower(trim((string)($e['land'] ?? '')));
-        if ($land !== '' && !in_array($land, ['d', 'de', 'deu', 'deutschland', 'germany'], true)) continue;
+        if (!crm_land_de((string)($e['land'] ?? ''))) continue;
         $strasse = trim((string)($e['strasse'] ?? ''));
         if ($strasse === '') continue;
         $p = adressen_punkt($strasse, (string)($e['plz'] ?? ''), (string)($e['ort'] ?? ''));
@@ -562,7 +567,8 @@ function crm_mhd_artikel(string $code, array $liste): array
     return ['nr' => $code, 'name' => $name ?? 'Artikel ' . $code, 'mhd' => null, 'stufe' => '', 'mhdKg' => null, 'kg' => null];
 }
 /* Alle gültigen Schlüssel (Kunden der Verwaltung und Interessenten) mit [Firma, Kundennummer, aktiv] – einmal gelesen statt
-   je Schlüssel (crm_firma_nr/crm_ist_aktiv lesen bei jedem Aufruf neu) */
+   je Schlüssel (crm_firma_nr/crm_ist_aktiv lesen bei jedem Aufruf neu). Bewusst ohne Kontakte der Akquise: die
+   MHD-Wiedervorlage gilt nur für Kunden und Interessenten. */
 function crm_schluessel_menge(): array
 {
     $o = [];

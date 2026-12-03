@@ -244,9 +244,8 @@ switch ($action) {
                 if ($idx === null && count($doc['liste']) >= CRM_MAX_INTERESSENTEN) fail('Zu viele Interessenten (höchstens ' . CRM_MAX_INTERESSENTEN . ').', 422);
                 $alt = $idx !== null ? $doc['liste'][$idx] : null;
                 $row = crm_interessent_pruefen($b, $alt);
-                // weitere Angaben am Interessenten bleiben (aus der Akquise: Website, Hinweis, Herkunft)
-                $row = array_merge($alt ?? [], ['id' => $alt['id'] ?? crm_id('i')], $row, ['erstellt' => $alt['erstellt'] ?? now(), 'erstelltVon' => $alt['erstelltVon'] ?? $me['name'],
-                        'geaendert' => now(), 'geaendertVon' => $me['name']]);
+                $row = ['id' => $alt['id'] ?? crm_id('i')] + $row + ['erstellt' => $alt['erstellt'] ?? now(), 'erstelltVon' => $alt['erstelltVon'] ?? $me['name'],
+                        'geaendert' => now(), 'geaendertVon' => $me['name']];
                 if ($idx === null) $doc['liste'][] = $row; else $doc['liste'][$idx] = $row;
                 crm_schreiben('crm-interessenten', $doc);
                 return ['id' => $row['id'], 'neu' => $idx === null];

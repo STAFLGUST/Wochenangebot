@@ -625,20 +625,26 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   stehen im CSV-Export, `naechsterSchritt` setzt weiter die Notiz der Übersicht (`crm_aktivitaet`), `notiz` zeigt die Übersicht
   nur noch lesend als „Bedarf & Absprachen“.
 - **`crm-interessenten`**: `{"rev": 2, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "vertreter": "", "vertreter2": "", "aktiv": true, "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
-  Aus der Akquise übernommene Interessenten tragen zusätzlich `website`, `hinweis` und `akquise` (`{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03"}`);
-  `crm_interessent_save` behält diese Felder (nur erweitert, GR-006). Die Liste (`crm_liste`) liefert daraus `website`, `hinweis` und `herkunft`.
-- **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
+  Für aus der Akquise übernommene Interessenten steht die Herkunft im **Kundenblatt** (`crm-kunden[id].akquise`:
+  `{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03", "website": "…", "hinweis": "…", "hist": […]}`),
+  nicht in der Zeile des Interessenten: `crm_kunde_save` ändert nur mitgeschickte Felder, auch in der Vorversion – ein Rückfall
+  verliert so nichts (GR-006). Die Liste (`crm_liste`) liefert daraus `website`, `hinweis` und `herkunft` (mit `hist`, den früheren Runden in der Akquise).
+- **`crm-akquise`** (seit 03.12.2026, `module/crm/akquise.php`): `{"rev": 7, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "website": "…", "hinweis": "…", "bereich": "Gastronomie", "quelle": "Gastro Nord 12/2026", "stand": "offen", "von": "u…", "vonName": "Vera Vertrieb", "vonVertreter": "11", "gezogen": "…", "grund": "", "hist": [{"am": "…", "wer": "…", "was": "kein Interesse: fester Lieferant"}], "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
   Mögliche Kunden vor dem CRM. `stand`: `pool` (niemandem zugeordnet), `offen` (von einem Mitarbeiter gezogen), `kein` (kein
   Interesse, mit `grund`). `bereich` ist eine Kategorie aus `CRM_SEGMENTE`, `quelle` der Name der importierten Liste bzw. „Von
   Hand angelegt“, `hist` die letzten 20 Standwechsel. Ein Kontakt hat von Anfang an einen Schlüssel wie ein Interessent (`i…`):
   gezogene Kontakte nutzen damit `crm-kunden` (Ansprechpartner, Interessen, Wiedervorlage) und `crm-aktivitaeten` unverändert –
   `crm_schluessel_gueltig` kennt sie über `akq_in_arbeit`; für Kontakte im Pool antworten `crm_verlauf`, `crm_kunde_save` und
-  `crm_aktivitaet` 404. „Ins CRM übernehmen“ (`akq_uebernehmen`) verschiebt nur die Zeile nach `crm-interessenten` (Vertreter
-  = der des Mitarbeiters, der gezogen hat; `bereich` wird `segment` im Kundenblatt, wenn dort noch keins steht) – Kundenblatt
-  und Verlauf gehen über den gleichen Schlüssel mit, nichts wird kopiert; wiederholbar, falls zwischen den Schreibvorgängen
-  etwas abbricht. Solange ein Kontakt in der Akquise ist, steht er in keiner Liste des CRM (`crm_liste`: Kunden, Wiedervorlagen,
+  `crm_aktivitaet` 404. „Ins CRM übernehmen“ (`akq_uebernehmen`) legt den Interessenten mit demselben Schlüssel an (Vertreter
+  = `vonVertreter`, der Vertreter des Mitarbeiters beim Ziehen – das CRM liest dafür nie das Dokument `nutzer`), schreibt die
+  Herkunft und, wenn noch keine Kategorie gesetzt ist, `bereich` als `segment` ins Kundenblatt und nimmt die Zeile aus
+  `crm-akquise`. Kundenblatt und Verlauf gehen über den gleichen Schlüssel mit, nichts wird kopiert. Jeder der drei
+  Schreibvorgänge ist für sich wiederholbar (in SQLite ohnehin eine Transaktion): nach einem Abbruch holt der zweite Versuch
+  nach, was fehlt; bis dahin lehnt `crm_akquise_stand` den Kontakt mit 409 ab. Beim Anlegen von Hand antwortet der Server
+  409 `doppelt`, wenn es die Firma schon gibt (`akq_bekannt`: Akquise, Kunden, Interessenten – Firma ohne Rechtsform + PLZ);
+  `trotzdem: true` legt sie dennoch an. Solange ein Kontakt in der Akquise ist, steht er in keiner Liste des CRM (`crm_liste`: Kunden, Wiedervorlagen,
   Karte, Cockpit, Auswertung, CSV, Startseite) und seine Notizen zählen dort nicht mit. Höchstens 10 000 Kontakte (`AKQ_MAX`,
-  gemessen: 5,6 MB, 34 MB Speicher je Anfrage). Geht ein Kontakt zurück in den Pool oder auf „kein Interesse“, leert der Server
+  gemessen: 5,6 MB, einmal lesen 50 ms und 34 MB Speicher; die gezogenen Kontakte merkt sich `akq_gezogen` je Anfrage). Geht ein Kontakt zurück in den Pool oder auf „kein Interesse“, leert der Server
   `naechsterSchritt` und `wiedervorlage` im Kundenblatt; Verlauf, Ansprechpartner und Interessen bleiben für den Nächsten.
 - **Feld `interessen` in `crm-kunden`** (seit 03.12.2026, für Kunden, Interessenten und Kontakte der Akquise): `[{"b": ["Rind", "Südamerika", "Kugel"], "t": "ca. 150 kg pro Woche"}]`
   – „Interessiert sich für“ ohne Artikel: je Eintrag bis zu 8 Bausteine (je 40 Zeichen) und ein freier Hinweis (160 Zeichen),
