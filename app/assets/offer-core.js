@@ -51,9 +51,10 @@
   }
 
   /* Manche Programme schreiben jedes Element mit Kürzel („<x:sheet>“ statt „<sheet>“) – gültiges Excel. Das Kürzel des
-     Tabellen-Namensraums fällt weg, damit der Leser die Elemente findet; andere Namensräume bleiben unberührt. */
+     Tabellen-Namensraums (zweite Adresse: „Strict OOXML“) fällt weg, damit der Leser die Elemente findet; andere Namensräume
+     bleiben unberührt. */
   function ohneKuerzel(xml) {
-    const k = (xml.match(/\sxmlns:([A-Za-z_][\w.-]*)="http:\/\/(?:schemas\.openxmlformats\.org\/spreadsheetml\/2006|purl\.oclc\.org\/ooxml\/spreadsheetml)\/main"/) || [])[1];
+    const k = (xml.match(/\sxmlns:([A-Za-z_][\w.-]*)=["']http:\/\/(?:schemas\.openxmlformats\.org\/spreadsheetml\/2006|purl\.oclc\.org\/ooxml\/spreadsheetml)\/main["']/) || [])[1];
     return k ? xml.replace(new RegExp('<(/?)' + k.replace(/\./g, '\\.') + ':', 'g'), '<$1') : xml;
   }
   function attr(s, name) {

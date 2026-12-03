@@ -379,7 +379,7 @@
     $('#aq-vorschau').innerHTML = `<p class="crm-akq-zahlen"><b>${zahlDe(z.neu)} neu</b>${teile.length ? ' · übersprungen: ' + esc(teile.join(', ')) : ''}</p>
       <p class="crm-klein">Erkannte Spalten: ${esc(r.data.spalten.join(', '))}</p>
       <ul class="crm-akq-vorschau">${zeilen.map((x) => { const [t, cls] = IMPORT_ART[x.art]; return `<li><span class="crm-gedaempft">Zeile ${x.zeile}</span><b>${esc(x.firma || '—')}</b><span>${esc(x.ort)}</span><span class="crm-pille ${cls}">${t}</span>${x.gleich ? `<small>gleicht: ${esc(x.gleich.firma)} – ${esc(x.gleich.grund)}</small>` : ''}</li>`; }).join('')}</ul>
-      ${Object.values(z).reduce((x, y) => x + y, 0) > zeilen.length ? '<p class="crm-klein">Gezeigt werden die übersprungenen Zeilen (höchstens 300) und die ersten 30 neuen.</p>' : ''}`;
+      ${Object.values(z).reduce((x, y) => x + y, 0) > zeilen.length ? '<p class="crm-klein">Gezeigt werden die übersprungenen Zeilen und die ersten neuen.</p>' : ''}`;
     kn.textContent = z.neu ? `${zahlDe(z.neu)} ${z.neu === 1 ? 'Kontakt' : 'Kontakte'} übernehmen` : 'Nichts zu übernehmen';
     kn.disabled = !z.neu;
   }

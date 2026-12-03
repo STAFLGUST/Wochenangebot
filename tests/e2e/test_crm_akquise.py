@@ -742,7 +742,9 @@ with sync_playwright() as p:
               (['Musterfleischerei Nord', '', '', 'Hamburg', '', ''], 'kunde', KUNDE, 'gleicher Name'),                                 # Liste ohne PLZ, gleicher Ort
               (['Musterfleischerei Nord Filiale Altona', '', '20095', 'Hamburg', '', ''], 'kunde', KUNDE, 'ähnlicher Name, gleiche PLZ'),  # alle Wörter des Kunden im Namen
               (['Nord Imbiss', 'Musterstraße 10', '20095', 'Hamburg', '', ''], 'kunde', KUNDE, 'gleiche Anschrift'),                    # … und ein gemeinsames Wort
-              (['Imbiss Sued', 'Musterstraße 10', '20095', 'Hamburg', '', ''], 'neu', None, None),                                      # gleiche Anschrift, anderer Name
+              (['Kiosk Sued', 'Musterstraße 10', '20095', 'Hamburg', '', ''], 'neu', None, None),                                       # gleiche Anschrift, anderer Name
+              (['Musterfleischerei Nord Altona', 'Musterstr. 10a', '20095', 'Hamburg', '', ''], 'kunde', KUNDE, 'ähnlicher Name, gleiche PLZ'),  # „10a“ ist dieselbe Straße
+              (['Nordmusterei', '', '22765', 'Hamburg', '', ''], 'doppelt', 'Zeile 2: Nordmusterei', 'gleicher Name'),                   # die erste Zeile war ein Kunde: bleibt draußen
               (['Nord', '', '20095', 'Hamburg', '', ''], 'neu', None, None),                                                            # ein gemeinsames Wort allein
               (['Stadtteil Treff', '', '22765', 'Hamburg', '0431 555044', ''], 'kunde', HOF, 'gleiche Telefonnummer'),                  # Interessent des CRM
               (['Beispiel e.K.', '', '24103', 'Kiel', '', ''], 'neu', None, None),                                                      # „e.K.“ zählt nicht als gemeinsame Wörter
@@ -753,7 +755,7 @@ with sync_playwright() as p:
     st, d = M.call('crm_akquise_import', {'grid': [['Firma', 'Straße', 'PLZ', 'Ort', 'Telefon', 'E-Mail']] + [r[0] for r in reihen], 'quelle': 'Probe Kunden'})
     woran = [(z['art'], z.get('gleich', {}).get('firma'), z.get('gleich', {}).get('grund')) for z in d['zeilen']]
     check('Import erkennt Kunden und Interessenten auch an Telefon, E-Mail, ähnlichem Namen und Anschrift (mit Gegenproben) – und nennt in der Vorschau den Kunden',
-          st == 200 and woran == [r[1:] for r in reihen] and d['zahlen'] == {'neu': 7, 'doppelt': 0, 'vorhanden': 1, 'kunde': 8, 'fehler': 0} and dokument('crm-akquise') == vor_doc,
+          st == 200 and woran == [r[1:] for r in reihen] and d['zahlen'] == {'neu': 7, 'doppelt': 1, 'vorhanden': 1, 'kunde': 9, 'fehler': 0} and dokument('crm-akquise') == vor_doc,
           [x for x in zip(woran, reihen) if x[0] != x[1][1:]] or d)
     st, d = V.call('crm_akquise_save', {'firma': 'Nordmusterei', 'plz': '22765', 'ort': 'Hamburg', 'telefon': '040-1234567'})
     check('Neu anlegen: gleiche Telefonnummer wie ein Kunde → 409 „doppelt“ mit Kunde und Grund; „trotzdem“ legt an', st == 409 and d['code'] == 'doppelt'
@@ -770,22 +772,29 @@ with sync_playwright() as p:
             (['Grillhaus Probe Mitte', 'Lange Str. 7', '18055', 'Rostock', '', '', 'Raumfahrt'], 'neu', None, None),                  # ähnlicher Name, aber andere Straße: bleibt
             (['Mail Doppel', '', '18055', 'Rostock', '', 'INFO@grill.example', ''], 'doppelt', 'Zeile 2: Grillhaus Probe', 'gleiche E-Mail-Adresse'),
             (['Hafen Imbiss Probe', 'Hafenstr. 1', '18055', 'Rostock', '', '', ''], 'doppelt', 'Zeile 2: Grillhaus Probe', 'gleiche Anschrift'),
+            (['Kette Nord', '', '', 'Rostock', '0381 5550 77', 'kette@beispiel.example', 'Gastro-Großhandel'], 'neu', None, None),
+            (['Kette Sued', '', 'k. A.', 'Wismar', '0381 5550 77', 'kette@beispiel.example', ''], 'neu', None, None),               # gleiche Nummer ohne PLZ: bleibt
+            (['GmbH', '', '18055', 'Rostock', '', '', ''], 'fehler', None, None),                                                    # nur eine Rechtsform
             (['', '', '18055', 'Rostock', '', '', ''], 'fehler', None, None)]
     DIMP = {'grid': [DKOPF] + [r[0] for r in dubl], 'quelle': 'Probe Dubletten', 'bereich': 'Großhandel'}
     vor_doc = dokument('crm-akquise')
     st, d = M.call('crm_akquise_import', DIMP)
     woran = [(z['art'], z.get('gleich', {}).get('firma'), z.get('gleich', {}).get('grund')) for z in d['zeilen']]
     check('Dubletten in der Datei: gleicher Name, Telefon, E-Mail (bei gleicher PLZ), ähnlicher Name, Anschrift – die Vorschau nennt Zeile und Grund; Filiale und andere Straße bleiben',
-          st == 200 and woran == [r[1:] for r in dubl] and d['zahlen'] == {'neu': 3, 'doppelt': 5, 'vorhanden': 0, 'kunde': 0, 'fehler': 1} and dokument('crm-akquise') == vor_doc,
+          st == 200 and woran == [r[1:] for r in dubl] and d['zahlen'] == {'neu': 5, 'doppelt': 5, 'vorhanden': 0, 'kunde': 0, 'fehler': 2} and dokument('crm-akquise') == vor_doc,
           [x for x in zip(woran, dubl) if x[0] != x[1][1:]] or d)
     st, d = M.call('crm_akquise_import', {**DIMP, 'uebernehmen': True})
     neu_ = {x['firma']: x['bereich'] for x in dokument('crm-akquise')['liste'] if x.get('quelle') == 'Probe Dubletten'}
-    check('Übernommen: nur die drei neuen; Bereich aus der Angabe („Eventcatering; Gastronomie“ → Catering, „Metzgerei“ → Fleischerei), Unbekanntes bekommt den gewählten',
-          st == 200 and d['uebernommen'] is True and neu_ == {'Grillhaus Probe': 'Catering', 'Filiale Stralsund': 'Fleischerei', 'Grillhaus Probe Mitte': 'Großhandel'}, neu_)
+    check('Übernommen: nur die fünf neuen; Bereich aus der Angabe („Eventcatering; Gastronomie“ → Catering, „Metzgerei“ → Fleischerei, „Gastro-Großhandel“ → Großhandel), Unbekanntes bekommt den gewählten',
+          st == 200 and d['uebernommen'] is True and neu_ == {'Grillhaus Probe': 'Catering', 'Filiale Stralsund': 'Fleischerei', 'Grillhaus Probe Mitte': 'Großhandel', 'Kette Nord': 'Großhandel', 'Kette Sued': 'Großhandel'}, neu_)
     st, d = M.call('crm_akquise_import', DIMP)
     check('Zweiter Import derselben Liste: alles schon in der Akquise – auch die Zeilen, die nur per Telefon, E-Mail oder Anschrift gleich waren',
-          st == 200 and d['zahlen'] == {'neu': 0, 'doppelt': 0, 'vorhanden': 8, 'kunde': 0, 'fehler': 1}
-          and all(z['gleich']['firma'] in ('Grillhaus Probe', 'Filiale Stralsund', 'Grillhaus Probe Mitte') for z in d['zeilen'] if z['art'] == 'vorhanden'), d)
+          st == 200 and d['zahlen'] == {'neu': 0, 'doppelt': 0, 'vorhanden': 10, 'kunde': 0, 'fehler': 2}
+          and all(z['gleich']['firma'] in neu_ for z in d['zeilen'] if z['art'] == 'vorhanden'), d)
+    st, d = M.call('crm_akquise_import', {'grid': [DKOPF, ['Filiale Greifswald', '', '17489', 'Greifswald', '0381 5550 10', 'info@grill.example', 'Hotel und Restaurant'],
+                                                   ['Kette Nord', '', '', 'Wismar', '', '', '']], 'quelle': 'Probe Filiale'})
+    check('Gegen die Akquise wie in der Datei: gleiche Nummer und E-Mail, aber andere PLZ → neu; gleicher Name ohne PLZ in einem anderen Ort → neu',
+          st == 200 and d['zahlen']['neu'] == 2 and not any('gleich' in z for z in d['zeilen']), d)
     st, d = V.call('crm_akquise_save', {'firma': 'Ganz anderer Name', 'plz': '18055', 'ort': 'Rostock', 'telefon': '0381 555010'})
     check('Neu anlegen: gleicht einem Kontakt der Akquise → 409 mit dem Grund, ohne dessen Namen (er kann einem Kollegen gehören)', st == 409 and d['code'] == 'doppelt'
           and 'in der Akquise (gleiche Telefonnummer)' in d['error'] and 'Grillhaus' not in d['error'], d)

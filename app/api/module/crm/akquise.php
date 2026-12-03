@@ -74,11 +74,15 @@ function akq_worte(string $firma): array
     $f = preg_replace('/\b(gmbh|mbh|co|kg|ohg|ug|ag|eg|ek|gbr|ev)\b|\be\.\s?[kv]\./u', ' ', adressen_klein($firma)) ?? '';
     return preg_split('/[^\p{L}\p{N}]+/u', $f, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 }
-/* Vergleichsschlüssel gegen doppelte Einträge: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung (akq_name), dazu
-   die PLZ ohne Leerzeichen und führende Nullen (akq_plz) */
+/* Name zum Vergleichen: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung */
 function akq_name(string $firma): string { return implode('', akq_worte($firma)); }
-function akq_plz(string $plz): string { return ltrim(preg_replace('/\s+/', '', $plz) ?? '', '0'); }
-function akq_norm(string $firma, string $plz): string { return akq_name($firma) . '|' . akq_plz($plz); }
+/* PLZ zum Vergleichen: ohne Leerzeichen und führende Nullen (Excel liest „01067“ als 1067) – leer, wenn keine Ziffer darin steht
+   („k. A.“ ist keine PLZ, an der sich etwas wiedererkennen ließe) */
+function akq_plz(string $plz): string
+{
+    $plz = ltrim(preg_replace('/\s+/', '', $plz) ?? '', '0');
+    return preg_match('/\d/', $plz) ? $plz : '';
+}
 /* Wörter eines Firmennamens, an denen sich ein ähnlicher Name erkennen lässt: ab 3 Zeichen („am“, „e“ zählen nicht), jedes einmal */
 function akq_merkworte(string $firma): array
 {
@@ -103,6 +107,13 @@ function akq_strasse(string $s): string
    Adressen. $eng: gleiche E-Mail oder Telefonnummer zählt nur bei gleicher PLZ – für Kontakte der Akquise und die Zeilen einer
    Liste, wo Filialen eine Zentralnummer teilen und einzeln bleiben (zusammenfassen kann sie der Master, akq_zusammenfassen) */
 function akq_index(bool $eng): array { return ['eng' => $eng, 'mail' => [], 'tel' => [], 'name' => [], 'plz' => []]; }
+/* Schlüssel einer E-Mail-Adresse oder Telefonnummer im Index: im engen Index mit der PLZ – ohne PLZ zählt sie dort nicht (sonst
+   fielen alle Filialen einer Liste ohne PLZ-Spalte zusammen). Leer heißt: nicht im Index */
+function akq_schluessel(array $ix, string $wert, string $plz): string
+{
+    if ($wert === '' || !$ix['eng']) return $wert;
+    return $plz === '' ? '' : $wert . '|' . $plz;
+}
 /* Eine Adresse in den Index: $c mit Firma, Anschrift, Telefon, E-Mail; $personen = weitere Ansprechpartner (Kundenblatt); $wer
    nennt akq_treffer als Firma. $nurName: nur der Name zählt (Kunden, die das CRM nicht zeigt) */
 function akq_index_rein(array &$ix, array $c, string $wer, array $personen = [], bool $nurName = false): void
@@ -111,12 +122,10 @@ function akq_index_rein(array &$ix, array $c, string $wer, array $personen = [],
     $name = akq_name($firma); $plz = akq_plz((string)($c['plz'] ?? ''));
     if ($name !== '') $ix['name'][$name][] = ['plz' => $plz, 'ort' => adressen_klein(trim((string)($c['ort'] ?? ''))), 'firma' => $wer];
     if ($nurName || $firma === '') return;
-    $bei = $ix['eng'] ? '|' . $plz : '';
     foreach ([$c, ...$personen] as $p) {
         if (!is_array($p)) continue;
-        $mail = mb_strtolower(trim((string)($p['email'] ?? '')));
-        if ($mail !== '') $ix['mail'][$mail . $bei] ??= $wer;
-        foreach (['telefon', 'telefon2'] as $f) if (($t = akq_tel((string)($p[$f] ?? ''))) !== '') $ix['tel'][$t . $bei] ??= $wer;
+        if (($k = akq_schluessel($ix, mb_strtolower(trim((string)($p['email'] ?? ''))), $plz)) !== '') $ix['mail'][$k] ??= $wer;
+        foreach (['telefon', 'telefon2'] as $f) if (($k = akq_schluessel($ix, akq_tel((string)($p[$f] ?? '')), $plz)) !== '') $ix['tel'][$k] ??= $wer;
     }
     if ($plz !== '') $ix['plz'][$plz][] = ['worte' => akq_merkworte($firma), 'strasse' => akq_strasse((string)($c['strasse'] ?? '')), 'firma' => $wer];
 }
@@ -147,25 +156,26 @@ function akq_akquise_index(array $doc): array
    ['firma' => wer, 'grund' => woran erkannt] oder null. Erkannt wird an: gleicher E-Mail-Adresse · gleicher Telefonnummer (beides
    im engen Index nur bei gleicher PLZ) · gleichem Namen (akq_name) bei gleicher PLZ – fehlt eine PLZ, muss der Ort gleich sein ·
    bei gleicher PLZ an einem Namen, dessen Wörter (akq_merkworte, mindestens zwei) alle im anderen stehen („EDEKA Meyer“ = „EDEKA
-   Meyer Frischemarkt“) – außer beide nennen verschiedene Straßen mit Hausnummer –, oder an gleicher Straße mit Hausnummer und
-   einem gemeinsamen Wort ab 4 Buchstaben */
+   Meyer Frischemarkt“) – außer beide nennen verschiedene Straßen („5“ und „5a“ derselben Straße sind keine) –, oder an gleicher
+   Straße mit Hausnummer und einem gemeinsamen Wort ab 4 Buchstaben */
 function akq_treffer(array $x, array $ix): ?array
 {
     $treffer = fn(string $firma, string $grund) => ['firma' => $firma, 'grund' => $grund];
     $firma = (string)($x['firma'] ?? ''); $plz = akq_plz((string)($x['plz'] ?? ''));
-    $bei = $ix['eng'] ? '|' . $plz : '';
-    $mail = mb_strtolower(trim((string)($x['email'] ?? ''))) . $bei;
+    $mail = akq_schluessel($ix, mb_strtolower(trim((string)($x['email'] ?? ''))), $plz);
     if (isset($ix['mail'][$mail])) return $treffer($ix['mail'][$mail], 'gleiche E-Mail-Adresse');
-    $tel = akq_tel((string)($x['telefon'] ?? '')) . $bei;
+    $tel = akq_schluessel($ix, akq_tel((string)($x['telefon'] ?? '')), $plz);
     if (isset($ix['tel'][$tel])) return $treffer($ix['tel'][$tel], 'gleiche Telefonnummer');
     $ort = adressen_klein(trim((string)($x['ort'] ?? '')));
     foreach ($ix['name'][akq_name($firma)] ?? [] as $k) {
-        if ($k['plz'] === $plz || (($k['plz'] === '' || $plz === '') && $ort !== '' && $k['ort'] === $ort)) return $treffer($k['firma'], 'gleicher Name');
+        $ohnePlz = ($k['plz'] === '' || $plz === '') && $k['ort'] === $ort && ($ort !== '' || $k['plz'] === $plz);   // dann entscheidet der Ort
+        if (($plz !== '' && $k['plz'] === $plz) || $ohnePlz) return $treffer($k['firma'], 'gleicher Name');
     }
     $worte = akq_merkworte($firma); $strasse = akq_strasse((string)($x['strasse'] ?? ''));
+    $ohneNr = fn(string $s) => preg_replace('/\d.*$/', '', $s);
     foreach ($ix['plz'][$plz] ?? [] as $k) {
         $beide = array_intersect($worte, $k['worte']);
-        $andereStrasse = $strasse !== '' && $k['strasse'] !== '' && $strasse !== $k['strasse'];
+        $andereStrasse = $strasse !== '' && $k['strasse'] !== '' && $ohneNr($strasse) !== $ohneNr($k['strasse']);
         if (!$andereStrasse && count($beide) >= 2 && count($beide) === min(count($worte), count($k['worte']))) return $treffer($k['firma'], 'ähnlicher Name, gleiche PLZ');
         if ($strasse !== '' && $strasse === $k['strasse'] && array_filter($beide, fn($b) => mb_strlen($b) >= 4)) return $treffer($k['firma'], 'gleiche Anschrift');
     }
@@ -411,7 +421,8 @@ function akq_speichern(array $b, array $me): array
         $row = akq_pruefen($b, $alt);
         if ($alt === null) {
             if (($b['trotzdem'] ?? false) !== true) {
-                $kunde = akq_treffer($row, akq_kunden_index()); $da = $kunde ? null : akq_treffer($row, akq_akquise_index($doc));
+                $kunde = akq_treffer($row, akq_kunden_index());
+                $da = $kunde ? null : akq_treffer($row, akq_akquise_index($doc));
                 // den Kunden nennt die Meldung (ihn sieht jeder im CRM), einen Kontakt der Akquise nicht: er kann einem Kollegen gehören
                 $wo = $kunde ? 'als Kunden oder Interessenten im CRM: ' . $kunde['firma'] . ' (' . $kunde['grund'] . ')' : ($da ? 'in der Akquise (' . $da['grund'] . ')' : null);
                 if ($wo !== null) respond(['ok' => false, 'code' => 'doppelt', 'error' => '„' . $row['firma'] . '“ gibt es schon ' . $wo . '.'], 409);
@@ -530,18 +541,20 @@ function akq_spalten(array $kopf): array
     }
     return $spalten;
 }
-/* Bereich einer Zeile: der genaue Name, sonst der Bereich, dessen übliches Wort in der Angabe zuerst vorkommt („Eventcatering;
-   Gastronomie“ → Catering, „Metzgerei“ → Fleischerei) – '' wenn nichts passt */
-const AKQ_BEREICH_WORTE = ['Fleischerei' => 'fleischer|metzger|schlachter', 'Einzelhandel' => 'einzelhandel|supermarkt|lebensmittelhandel', 'Cash & Carry' => 'cash|c ?[&+] ?c|abholmarkt',
+const AKQ_BEREICH_WORTE = ['Fleischerei' => 'fleischer|metzger|schlachter', 'Einzelhandel' => 'einzelhandel|supermarkt|lebensmittelhandel', 'Cash & Carry' => '\\bcash\\b|c ?[&+] ?c|abholmarkt',
     'Catering' => 'catering|kantine|gemeinschaftsverpflegung|grosskueche', 'Gastronomie' => 'gastro|restaurant|hotel|imbiss', 'Großhandel' => 'grosshandel|grosshaendler',
-    'Industrie' => 'industrie|herstell|produktion|verarbeit', 'Sonstige' => 'sonstig'];
+    'Industrie' => 'industrie|herstell|verarbeit', 'Sonstige' => 'sonstig'];
+/* Bereich einer Zeile: der genaue Name, sonst der Bereich, dessen übliches Wort (AKQ_BEREICH_WORTE) in der Angabe zuerst vorkommt
+   („Eventcatering; Gastronomie“ → Catering, „Metzgerei“ → Fleischerei); Großhandel geht vor („Gastro-Großhandel“) – '' wenn nichts passt */
 function akq_bereich(string $angabe): string
 {
     $klein = adressen_klein($angabe);
-    foreach (CRM_SEGMENTE as $s) if (adressen_klein($s) === $klein) return $s;
     $bereich = ''; $vorn = PHP_INT_MAX;
-    foreach (AKQ_BEREICH_WORTE as $s => $worte) {
-        if (preg_match('/' . $worte . '/', $klein, $m, PREG_OFFSET_CAPTURE) && $m[0][1] < $vorn) [$bereich, $vorn] = [$s, $m[0][1]];
+    foreach (CRM_SEGMENTE as $s) {
+        if (adressen_klein($s) === $klein) return $s;
+        if (!isset(AKQ_BEREICH_WORTE[$s]) || !preg_match('/' . AKQ_BEREICH_WORTE[$s] . '/', $klein, $m, PREG_OFFSET_CAPTURE)) continue;
+        $pos = $s === 'Großhandel' ? -1 : $m[0][1];
+        if ($pos < $vorn) [$bereich, $vorn] = [$s, $pos];
     }
     return $bereich;
 }
@@ -577,17 +590,18 @@ function akq_import(array $b, array $me, bool $uebernehmen): array
         $doc = akq_doc();
         $index = ['kunde' => akq_kunden_index(), 'vorhanden' => akq_akquise_index($doc), 'doppelt' => akq_index(true)];   // in dieser Reihenfolge geprüft
         $zahlen = ['neu' => 0, 'doppelt' => 0, 'vorhanden' => 0, 'kunde' => 0, 'fehler' => 0];
-        $vorschau = []; $neu = []; $weg = 0;
+        $vorschau = []; $neu = [];
         foreach ($zeilen as [$nr, $row, $bereich]) {
             $art = 'fehler'; $gleich = null;
-            if (mb_strlen($row['firma']) >= 2) {
+            if (mb_strlen($row['firma']) >= 2 && akq_name($row['firma']) !== '') {   // „GmbH“ allein ist keine Firma
                 $art = 'neu';
                 foreach ($index as $a => $ix) if ($gleich = akq_treffer($row, $ix)) { $art = $a; break; }
-                if ($art === 'neu') akq_index_rein($index['doppelt'], $row, 'Zeile ' . $nr . ': ' . $row['firma']);
+                // auch übersprungene Zeilen: steht derselbe Kunde zweimal in der Liste und wurde nur einmal erkannt, bleibt er trotzdem draußen
+                akq_index_rein($index['doppelt'], $row, 'Zeile ' . $nr . ': ' . $row['firma']);
             }
-            // gezeigt werden alle übersprungenen Zeilen (bis AKQ_VORSCHAU_WEG) und die ersten neuen
             $zahlen[$art]++;
-            if ($art === 'neu' ? $zahlen['neu'] <= AKQ_VORSCHAU : ++$weg <= AKQ_VORSCHAU_WEG)
+            // gezeigt werden alle übersprungenen Zeilen (bis AKQ_VORSCHAU_WEG) und die ersten neuen
+            if ($art === 'neu' ? $zahlen['neu'] <= AKQ_VORSCHAU : array_sum($zahlen) - $zahlen['neu'] <= AKQ_VORSCHAU_WEG)
                 $vorschau[] = ['zeile' => $nr, 'art' => $art, 'firma' => $row['firma'], 'ort' => trim($row['plz'] . ' ' . $row['ort'])] + ($gleich ? ['gleich' => $gleich] : []);
             if ($art === 'neu') $neu[] = ['id' => crm_id('i')] + $row + ['bereich' => $bereich, 'quelle' => $quelle, 'stand' => 'pool', 'von' => '', 'vonName' => '', 'gezogen' => '', 'grund' => '', 'hist' => [],
                                           'erstellt' => now(), 'erstelltVon' => $me['name'], 'geaendert' => now(), 'geaendertVon' => $me['name']];

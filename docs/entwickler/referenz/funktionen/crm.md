@@ -25,13 +25,13 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 - `akq_eigen(l, me)` – Wer darf Stand und Firmendaten eines gezogenen Kontakts ändern: wer ihn gezogen hat oder crm.master
 - `akq_gezogen_von(me)` – Angaben am Kontakt, sobald ihn jemand zieht oder für sich anlegt (vonVertreter: sein Vertreter für die Übernahme ins CRM)
 - `akq_worte(firma)` – Wörter eines Firmennamens ohne Rechtsform und Satzzeichen, klein und ohne Umlaute wie die Adressen der Plattform (adressen_klein)
-- `akq_name(firma)` – Vergleichsschlüssel gegen doppelte Einträge: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung (akq_name), dazu die PLZ ohne Leerzeichen und …
-- `akq_plz(plz)`
-- `akq_norm(firma, plz)`
+- `akq_name(firma)` – Name zum Vergleichen: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung
+- `akq_plz(plz)` – PLZ zum Vergleichen: ohne Leerzeichen und führende Nullen (Excel liest „01067“ als 1067) – leer, wenn keine Ziffer darin steht („k.
 - `akq_merkworte(firma)` – Wörter eines Firmennamens, an denen sich ein ähnlicher Name erkennen lässt: ab 3 Zeichen („am“, „e“ zählen nicht), jedes einmal
 - `akq_tel(t)` – Telefonnummer zum Vergleichen: nur Ziffern, ohne +49/0049 und führende Nullen – leer unter 6 Ziffern.
 - `akq_strasse(s)` – Straße zum Vergleichen (adressen_norm_strasse: „Hauptstraße 5“ = „Hauptstr. 5“; „5-7“ bleibt von „57“ verschieden) – leer ohne Hausnummer: die Straße allein …
 - `akq_index(eng)` – Index zum Wiedererkennen einer Adresse (akq_treffer): E-Mail-Adressen und Telefonnummern → Firma, dazu je Name und je PLZ die Adressen.
+- `akq_schluessel(ix, wert, plz)` – Schlüssel einer E-Mail-Adresse oder Telefonnummer im Index: im engen Index mit der PLZ – ohne PLZ zählt sie dort nicht (sonst fielen alle Filialen einer …
 - `akq_index_rein(ix, c, wer, personen, nurName)` – Eine Adresse in den Index: $c mit Firma, Anschrift, Telefon, E-Mail; $personen = weitere Ansprechpartner (Kundenblatt); $wer nennt akq_treffer als Firma.
 - `akq_kunden_index()` – Kunden der Verwaltung, Interessenten des CRM (mit den Ansprechpartnern im Kundenblatt) und die Standorte übernommener Kontakte.
 - `akq_akquise_index(doc)` – Alle Kontakte der Akquise (Pool, gezogen, kein Interesse) samt ihren zusammengefassten Standorten
@@ -58,7 +58,7 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 
 - `akq_zelle(v)` – Zelle als Text: gesäubert wie jede Eingabe des CRM (crm_text), Zeilenumbrüche und mehrfache Leerzeichen zu einem Leerzeichen
 - `akq_spalten(kopf)` – Kopfzeile → Feld => Spaltennummer
-- `akq_bereich(angabe)`
+- `akq_bereich(angabe)` – Bereich einer Zeile: der genaue Name, sonst der Bereich, dessen übliches Wort (AKQ_BEREICH_WORTE) in der Angabe zuerst vorkommt („Eventcatering; Gastronomie“ …
 - `akq_import_zeilen(grid, spalten, standard)` – Raster → Zeilen der Datei, noch ohne Abgleich: [Zeilennummer der Datei, Firmendaten, Bereich]; Leerzeilen entfallen.
 - `akq_import(b, me, uebernehmen)`
 
