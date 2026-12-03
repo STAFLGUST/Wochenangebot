@@ -58,6 +58,10 @@ storage_write('kundengruppen', {'rev': 1, 'groups': [{'nr': '5', 'name': 'Fleisc
 storage_write('kunden', {'rev': 3, 'updatedAt': '2026-10-01T08:00:00Z', 'customers': [
     {'id': 'kaaa111111111', 'nr': '900001', 'gruppe': '5', 'vertreter': '11', 'vertreter2': '', 'firma': 'Musterfleischerei Nord GmbH', 'ansprechpartner': '', 'strasse': 'Musterstr. 10',
      'plz': '20095', 'ort': 'Hamburg', 'land': '', 'email': '', 'telefon': '040 1234567', 'notiz': '', 'angebote': [], 'active': True, 'login': None, 'mailAngebot': True,
+     'created': '2026-10-01T08:00:00Z', 'changed': '2026-10-01T08:00:00Z'},
+    # Gruppe 201 (Mitarbeiter): zeigt das CRM nicht – die Akquise erkennt ihn nur am Namen und nennt ihn nicht
+    {'id': 'kbbb222222222', 'nr': '900002', 'gruppe': '201', 'vertreter': '', 'vertreter2': '', 'firma': 'Mitarbeiter Muster', 'ansprechpartner': '', 'strasse': 'Privatweg 3',
+     'plz': '22765', 'ort': 'Hamburg', 'land': '', 'email': 'privat@muster.example', 'telefon': '0171 5550 77', 'notiz': '', 'angebote': [], 'active': True, 'login': None, 'mailAngebot': False,
      'created': '2026-10-01T08:00:00Z', 'changed': '2026-10-01T08:00:00Z'}]})
 kunden_vorher = storage_raw('kunden')
 
@@ -696,24 +700,34 @@ with sync_playwright() as p:
     # ── „Schon Kunde“ (Inhaber 03.12.2026): Kunden und Interessenten kommen nicht in den Pool – erkannt auch an Telefon, E-Mail,
     #    ähnlichem Namen und Anschrift; was schon im Pool ist, findet (und löscht) der Master ──
     KUNDE = 'Musterfleischerei Nord GmbH'   # Kunde der Verwaltung: Musterstr. 10, 20095 Hamburg, 040 1234567
-    assert M.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'kontakte': [{'name': 'Frau Einkauf', 'email': 'Einkauf@muster.example', 'telefon2': '0171 5550 9'}]}})[0] == 200
-    reihen = [['Nordmusterei', '', '22765', 'Hamburg', '+49 40 1234567', ''],             # Telefon, anders geschrieben
-              ['Ganz Anders KG', '', '24103', 'Kiel', '', 'einkauf@MUSTER.example'],     # E-Mail eines Ansprechpartners im Kundenblatt
-              ['Mobil Imbiss', '', '24103', 'Kiel', '0171/55509', ''],                    # Telefon 2 eines Ansprechpartners
-              ['Musterfleischerei Nord', '', '', 'Kiel', '', ''],                         # gleicher Name ohne PLZ, aber anderer Ort: neu
-              ['Musterfleischerei Nord', '', '', 'Hamburg', '', ''],                      # gleicher Name, Liste ohne PLZ
-              ['Musterfleischerei Nord Filiale Altona', '', '20095', 'Hamburg', '', ''],  # alle Wörter des Kunden im Namen, gleiche PLZ
-              ['Nord Imbiss', 'Musterstraße 10', '20095', 'Hamburg', '', ''],             # gleiche Anschrift und ein gemeinsames Wort
-              ['Imbiss Sued', 'Musterstraße 10', '20095', 'Hamburg', '', ''],             # gleiche Anschrift, anderer Name: neu
-              ['Nord', '', '20095', 'Hamburg', '', '']]                                   # ein gemeinsames Wort allein genügt nicht: neu
+    assert M.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'kontakte': [{'name': 'Frau Einkauf', 'email': 'Einkauf@muster.example', 'telefon2': '0171 5550 9'},
+                                                                                   {'name': 'Zentrale', 'telefon': '12345'}]}})[0] == 200
+    st, d = V.call('crm_interessent_save', {'firma': 'Hofladen Beispiel e.K.', 'plz': '24103', 'ort': 'Kiel', 'telefon': '0431 5550 44', 'vertreter': '11'})
+    assert st == 200, d
+    im_pool('Müllerei Probe', '10115', 'Berlin')
+    HOF, VERDECKT = 'Hofladen Beispiel e.K.', 'Kunde der Verwaltung, nicht im CRM'
+    reihen = [(['Nordmusterei', '', '22765', 'Hamburg', '+49 40 1234567', ''], 'kunde', KUNDE, 'gleiche Telefonnummer'),                # anders geschrieben
+              (['Ganz Anders KG', '', '24103', 'Kiel', '', 'einkauf@MUSTER.example'], 'kunde', KUNDE, 'gleiche E-Mail-Adresse'),       # Ansprechpartner im Kundenblatt
+              (['Mobil Imbiss', '', '24103', 'Kiel', '0171/55509', ''], 'kunde', KUNDE, 'gleiche Telefonnummer'),                       # Telefon 2 eines Ansprechpartners
+              (['Kurzwahl Imbiss', '', '24103', 'Kiel', '12345', ''], 'neu', None, None),                                               # unter 6 Ziffern zählt eine Nummer nicht
+              (['Wiener Imbiss', '', '24103', 'Kiel', '+43 40 1234567', ''], 'neu', None, None),                                        # andere Landesvorwahl
+              (['Musterfleischerei Nord', '', '', '', '', ''], 'neu', None, None),                                                      # gleicher Name ohne PLZ und Ort genügt nicht
+              (['Musterfleischerei Nord', '', '', 'Hamburg', '', ''], 'kunde', KUNDE, 'gleicher Name'),                                 # Liste ohne PLZ, gleicher Ort
+              (['Musterfleischerei Nord Filiale Altona', '', '20095', 'Hamburg', '', ''], 'kunde', KUNDE, 'ähnlicher Name, gleiche PLZ'),  # alle Wörter des Kunden im Namen
+              (['Nord Imbiss', 'Musterstraße 10', '20095', 'Hamburg', '', ''], 'kunde', KUNDE, 'gleiche Anschrift'),                    # … und ein gemeinsames Wort
+              (['Imbiss Sued', 'Musterstraße 10', '20095', 'Hamburg', '', ''], 'neu', None, None),                                      # gleiche Anschrift, anderer Name
+              (['Nord', '', '20095', 'Hamburg', '', ''], 'neu', None, None),                                                            # ein gemeinsames Wort allein
+              (['Stadtteil Treff', '', '22765', 'Hamburg', '0431 555044', ''], 'kunde', HOF, 'gleiche Telefonnummer'),                  # Interessent des CRM
+              (['Beispiel e.K.', '', '24103', 'Kiel', '', ''], 'neu', None, None),                                                      # „e.K.“ zählt nicht als gemeinsame Wörter
+              (['Muellerei Probe', '', '10115', 'Berlin', '', ''], 'vorhanden', None, None),                                            # Umlaut ausgeschrieben: schon in der Akquise
+              (['Privat Anders', '', '24103', 'Kiel', '0171 5550 77', 'privat@muster.example'], 'neu', None, None),                     # Mitarbeiter (Gruppe 201): Telefon und E-Mail verraten nichts
+              (['Mitarbeiter Muster', '', '22765', 'Hamburg', '', ''], 'kunde', VERDECKT, 'gleicher Name')]                              # … am Namen erkannt, aber nicht genannt
     vor_doc = dokument('crm-akquise')
-    st, d = M.call('crm_akquise_import', {'grid': [['Firma', 'Straße', 'PLZ', 'Ort', 'Telefon', 'E-Mail']] + reihen, 'quelle': 'Probe Kunden'})
-    woran = [(z['art'], z.get('kunde', {}).get('grund')) for z in d['zeilen']]
-    check('Import erkennt Kunden auch an Telefon, E-Mail, ähnlichem Namen und Anschrift – und nennt in der Vorschau den Kunden', st == 200 and woran == [
-        ('kunde', 'gleiche Telefonnummer'), ('kunde', 'gleiche E-Mail-Adresse'), ('kunde', 'gleiche Telefonnummer'), ('neu', None), ('kunde', 'gleicher Name'),
-        ('kunde', 'ähnlicher Name, gleiche PLZ'), ('kunde', 'gleiche Anschrift'), ('neu', None), ('neu', None)]
-          and all(z['kunde']['firma'] == KUNDE for z in d['zeilen'] if z['art'] == 'kunde') and d['zahlen'] == {'neu': 3, 'doppelt': 0, 'vorhanden': 0, 'kunde': 6, 'fehler': 0}
-          and dokument('crm-akquise') == vor_doc, d)
+    st, d = M.call('crm_akquise_import', {'grid': [['Firma', 'Straße', 'PLZ', 'Ort', 'Telefon', 'E-Mail']] + [r[0] for r in reihen], 'quelle': 'Probe Kunden'})
+    woran = [(z['art'], z.get('kunde', {}).get('firma'), z.get('kunde', {}).get('grund')) for z in d['zeilen']]
+    check('Import erkennt Kunden und Interessenten auch an Telefon, E-Mail, ähnlichem Namen und Anschrift (mit Gegenproben) – und nennt in der Vorschau den Kunden',
+          st == 200 and woran == [r[1:] for r in reihen] and d['zahlen'] == {'neu': 7, 'doppelt': 0, 'vorhanden': 1, 'kunde': 8, 'fehler': 0} and dokument('crm-akquise') == vor_doc,
+          [x for x in zip(woran, reihen) if x[0] != x[1][1:]] or d)
     st, d = V.call('crm_akquise_save', {'firma': 'Nordmusterei', 'plz': '22765', 'ort': 'Hamburg', 'telefon': '040-1234567'})
     check('Neu anlegen: gleiche Telefonnummer wie ein Kunde → 409 „doppelt“ mit Kunde und Grund; „trotzdem“ legt an', st == 409 and d['code'] == 'doppelt'
           and KUNDE in d['error'] and 'gleiche Telefonnummer' in d['error'] and dokument('crm-akquise') == vor_doc, d)

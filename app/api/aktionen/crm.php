@@ -355,9 +355,7 @@ switch ($action) {
         case 'crm_akquise_pool': {
             $me = require_perm('crm.sehen', true);
             header('Cache-Control: no-store');
-            $b = body(); $nurKunden = ($b['kunde'] ?? false) === true;   // „schon Kunde“ nennt Kunden beim Namen: nur zur Pflege des Pools
-            if ($nurKunden && !may($me, 'crm.master')) fail('Den Pool pflegen darf nur, wer das Recht „CRM: Master-Cockpit“ hat.', 403);
-            respond(akq_pool($b, $nurKunden));
+            respond(akq_pool(body(), $me));
         }
         case 'crm_akquise_ziehen': {
             $me = require_perm('crm.bearbeiten', true);

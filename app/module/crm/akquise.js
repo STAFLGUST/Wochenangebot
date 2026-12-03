@@ -398,7 +398,8 @@
     if (pb) { P.bereich = pb.dataset.akqPb; poolSuchen(); return; }
     const zieh = hat('[data-akq-zieh]');
     if (zieh) { ziehen([zieh.dataset.akqZieh], true); return; }
-    if (hat('#akq-pool-alle')) { for (const z of P.d.zeilen) if (P.wahl.size < ZIEHEN_MAX) P.wahl.set(z.id, z); poolZeichnen(); poolFuss(); return; }
+    if (hat('#akq-pool-alle')) { for (const z of P.d.zeilen) if (P.wahl.size < ZIEHEN_MAX) P.wahl.set(z.id, z);
+      poolMeldung(P.d.zeilen.some((z) => !P.wahl.has(z.id)) ? `Höchstens ${ZIEHEN_MAX} Kontakte auf einmal.` : ''); poolZeichnen(); poolFuss(); return; }
     if (hat('#akq-pool-ziehen')) { ziehen([...P.wahl.keys()], false); return; }
     const pf = hat('[data-akq-pflege]');
     if (pf) { poolPflegen(pf, pf.dataset.akqPflege); return; }
@@ -428,7 +429,7 @@
     if (el.id === 'akq-stufe') { A.stufe = el.value; C.neuZeichnen(); }
     if (el.id === 'akq-pool-quelle') { P.quelle = el.value; poolSuchen(); }
     if (el.id === 'akq-pool-tel') { P.tel = el.checked; poolSuchen(); }
-    if (el.id === 'akq-pool-kunde') { P.kunde = el.checked; P.wahl.clear(); poolFuss(); poolSuchen(); }
+    if (el.id === 'akq-pool-kunde') { P.kunde = el.checked; P.wahl.clear(); $('#akq-pool-alle').hidden = true; poolFuss(); poolSuchen(); }   // „Alle auswählen“ erst wieder mit der neuen Liste
     if (el.matches('[data-akq-wahl]')) {
       const id = el.dataset.akqWahl;
       if (el.checked && P.wahl.size >= ZIEHEN_MAX) { el.checked = false; poolMeldung(`Höchstens ${ZIEHEN_MAX} Kontakte auf einmal.`); return; }
