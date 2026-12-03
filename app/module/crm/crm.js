@@ -767,7 +767,7 @@
   const relTag = (iso) => { if (!iso) return ''; const t = tageBis(iso); return ({ 0: 'heute', 1: 'morgen', [-1]: 'gestern' })[t] ?? (t > 0 ? `in ${t} Tagen` : `vor ${-t} Tagen`); };
   const schalterText = (an) => (an ? 'Ja, anrufen' : 'Nein');
   function feld(label, name, k, typ = 'text') {   // Datum mit Abstand zu heute darunter („in 6 Tagen“)
-    return `<label>${esc(label)}<input type="${typ}" data-blatt="${name}" value="${esc(k.crm[name] ?? '')}"${darf() ? '' : ' disabled'}>${typ === 'date' ? `<small class="crm-relativ">${relTag(k.crm[name])}</small>` : ''}</label>`;
+    return `<label>${esc(label)}<input type="${typ}" data-blatt="${name}" value="${esc(k.crm[name] ?? '')}"${darf() ? '' : ' disabled'}>${typ === 'date' ? `<small class="crm-relativ" aria-hidden="true">${relTag(k.crm[name])}</small>` : ''}</label>`;
   }
   function auswahl(label, name, k, liste, leer = null) {
     return `<label>${esc(label)}<select data-blatt="${name}"${darf() ? '' : ' disabled'}>${opts(liste, k.crm[name], leer)}</select></label>`;
@@ -830,7 +830,7 @@
      Stammdaten (aktiv/inaktiv laut Verwaltung) bzw. die Adresse des Interessenten */
   function kundenblattHtml(k) {
     const b = darf(), rh = S.d.rhythmen, offen = '— nicht festgelegt —', kunde = k.art === 'kunde';
-    const kopf = kunde ? `<h3>Stammdaten</h3><span class="crm-pille ${k.stammAktiv ? 'ok' : 'warn'}" title="In der Verwaltung">${k.stammAktiv ? 'aktiv' : 'inaktiv'}</span>`
+    const kopf = kunde ? `<h3>Stammdaten</h3><span class="crm-pille ${k.stammAktiv ? 'ok' : 'warn'}" title="In der Verwaltung"><span class="sr-only">In der Verwaltung </span>${k.stammAktiv ? 'aktiv' : 'inaktiv'}</span>`
       : `<h3>Adresse des Interessenten</h3>${b ? '<button type="button" class="btn" data-interessent-bearbeiten>Adresse bearbeiten</button>' : ''}`;
     const fuss = kunde ? `<p class="crm-klein">Pflege in der Verwaltung${S.d.rechte.stammdaten ? ` · <a href="${esc(verwaltungKunden())}" target="_blank" rel="noopener">Kunden öffnen ${icon('extern')}</a>` : ''}</p>` : '';
     return `<div class="crm-ku-blatt">

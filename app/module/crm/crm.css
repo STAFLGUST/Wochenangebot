@@ -601,14 +601,16 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ku-blatt h3 { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--crm-text); }
 .crm-vertrieb { gap: 14px; padding: 16px 18px 18px; }
 .crm-vertrieb-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
-.crm-vgruppe { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 16px; padding-top: 14px; border-top: 1px solid var(--crm-linie); }
+.crm-vgruppe { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; padding-top: 14px; border-top: 1px solid var(--crm-linie); }
 .crm-vgruppe > h4 { margin: 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--crm-muted); }
-.crm-felder.drei-gleich { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Felder brechen um, bevor sie abschneiden: Datum ab 150 px (mm/dd/yyyy bzw. TT.MM.JJJJ samt Kalender), „Wann“ ab 210 px */
+.crm-felder.drei-gleich { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.crm-vertrieb .crm-felder.zwei { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .crm-relativ { min-height: 16px; font-size: 12.5px; font-weight: 500; }
 .crm-schalter > span { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .crm-schalter input { appearance: none; width: 38px; height: 22px; margin: 0; padding: 0; border: 0; flex: none; border-radius: 999px; background: var(--crm-aus-hover); position: relative; cursor: pointer; transition: background .15s; }
 .crm-schalter input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: left .15s; }
-.crm-schalter input:checked { background: var(--crm-akzent); }
+.crm-schalter input:checked { background: var(--crm-akzent-ink); }   /* dunkel: helleres Rosa, Kontrast ≥ 3:1 */
 .crm-schalter input:checked::after { left: 19px; }
 .crm-schalter b { font-weight: inherit; }
 .crm-schalter:has(:disabled) > span { color: var(--crm-muted); cursor: default; }   /* ohne „CRM bearbeiten“: Schalter gedimmt wie die übrigen Felder */
@@ -616,7 +618,6 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ku-stamm .crm-abschnitt-kopf { justify-content: space-between; }
 .crm-ku-stamm > .crm-klein { padding-top: 10px; border-top: 1px solid var(--crm-linie); }
 @container (max-width: 560px) { .crm-vgruppe { grid-template-columns: minmax(0, 1fr); } }   /* schmale Spalte: Gruppenname über den Feldern */
-@container (max-width: 520px) { .crm-felder.drei-gleich { grid-template-columns: minmax(0, 1fr); } }
 
 @media (max-width: 860px) {   /* eine Spalte – Übersicht: Notiz, nächster Schritt, Verlauf, zuletzt gekauft, Ansprechpartner; Kundenblatt: Vertrieb, Ansprechpartner, Stammdaten */
   .crm-ku-blatt { display: flex; flex-direction: column; align-items: stretch; }

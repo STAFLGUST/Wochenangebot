@@ -438,7 +438,9 @@ with sync_playwright() as p:
     def popup_schliessen():
         pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
     kundenblatt_oeffnen('keee555555555')
-    check('Kundenblatt eines in der Verwaltung inaktiven Kunden: Hinweis „inaktiv“ neben „Stammdaten“', pg.inner_text('#kunde-inhalt .crm-ku-stamm .crm-pille') == 'inaktiv')
+    pille_ = pg.text_content('#kunde-inhalt .crm-ku-stamm .crm-pille')
+    check('Kundenblatt eines in der Verwaltung inaktiven Kunden: Hinweis „inaktiv“ neben „Stammdaten“ (für Bildschirmleser „In der Verwaltung inaktiv“)',
+          pille_ == 'In der Verwaltung inaktiv' and pg.inner_text('#kunde-inhalt .crm-ku-stamm .crm-pille .sr-only') != '', pille_)
     popup_schliessen()
     pg.select_option('#k-status', 'Interessent'); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length === 2")
     check('Filter Status „Nur Interessenten“ (ohne den inaktiven)', 'Neukunde Grillhaus' in pg.inner_text('#k-tabelle') and 'Ruhender Interessent' not in pg.inner_text('#k-tabelle'))
@@ -628,9 +630,9 @@ with sync_playwright() as p:
     check('Kundenblatt neu: Vertrieb in den Gruppen Einordnung · Anrufen · Termine · Kontakt', gruppen_ == ['Einordnung', 'Anrufen', 'Termine', 'Kontakt'], gruppen_)
     box_ = lambda s: pg.eval_on_selector(s, 'e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }')   # noqa: E731
     haupt_, stamm_ = box_('#kunde-inhalt .crm-ku-blatt > .haupt'), box_('#kunde-inhalt .crm-ku-stamm')
-    hinweis_ = pg.inner_text('#kunde-inhalt .crm-ku-stamm .crm-pille')
+    hinweis_ = pg.text_content('#kunde-inhalt .crm-ku-stamm .crm-pille')
     check('1280 px: Stammdaten rechts neben Vertrieb, Hinweis „aktiv“ statt Feld „In der Verwaltung“', stamm_[0] >= haupt_[2] and abs(stamm_[1] - haupt_[1]) < 2
-          and hinweis_ == 'aktiv' and 'In der Verwaltung' not in pg.inner_text('#kunde-inhalt .crm-stamm'), (haupt_, stamm_, hinweis_))
+          and hinweis_ == 'In der Verwaltung aktiv' and 'In der Verwaltung' not in pg.inner_text('#kunde-inhalt .crm-stamm'), (haupt_, stamm_, hinweis_))
     wv_alt_ = dokument('crm-kunden')['eintraege']['kaaa111111111']['wiedervorlage']
     rel_feld_ = lambda n: pg.inner_text(f'#kunde-inhalt input[data-blatt="{n}"] + .crm-relativ')   # noqa: E731
     check('Datum mit Abstand zu heute darunter', rel_feld_('wiedervorlage') == rel_(wv_alt_) != '', (rel_feld_('wiedervorlage'), wv_alt_))
@@ -647,6 +649,12 @@ with sync_playwright() as p:
     check('Schalter aus: „Aktiv in der Wiedervorlage“ = nein gespeichert', dokument('crm-kunden')['eintraege']['kaaa111111111']['anrufAktiv'] is False and not pg.is_checked(sw_))
     pg.click('#kunde-inhalt .crm-schalter > span'); pg.wait_for_function("document.querySelector('#kunde-inhalt .crm-schalter b').textContent === 'Ja, anrufen'")
     check('Schalter wieder an: gespeichert', dokument('crm-kunden')['eintraege']['kaaa111111111']['anrufAktiv'] is True and pg.is_checked(sw_))
+    ablehnen_ = lambda u: 'action=crm_kunde_save' in u   # noqa: E731
+    pg.route(ablehnen_, lambda r_: r_.fulfill(status=422, content_type='application/json', body='{"ok": false, "error": "Test: abgelehnt"}'))
+    pg.click('#kunde-inhalt .crm-schalter > span'); pg.wait_for_function("document.querySelector('#blatt-status').classList.contains('fehler')")
+    check('Schalter: Speichern abgelehnt → Hinweis, Schalter und Text wieder „Ja, anrufen“, nichts gespeichert', pg.is_checked(sw_) and sw_text_() == 'Ja, anrufen'
+          and dokument('crm-kunden')['eintraege']['kaaa111111111']['anrufAktiv'] is True, sw_text_())
+    pg.unroute(ablehnen_)
     # Ansprechpartner: Karten im Kundenblatt, bearbeitet im Fenster „Ansprechpartner“
     karten = lambda: pg.eval_on_selector_all('#kontakte .crm-kkarte .wer b', 'e => e.map((x) => x.textContent)')   # noqa: E731
     namen = lambda: [k['name'] for k in dokument('crm-kunden')['eintraege']['kaaa111111111'].get('kontakte', [])]   # noqa: E731
