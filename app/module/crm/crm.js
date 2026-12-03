@@ -946,7 +946,7 @@
           <ul class="crm-verlauf" id="verlauf"><li class="crm-leer">Verlauf wird geladen …</li></ul>
           <button type="button" class="btn crm-ku-mehr" id="verlauf-mehr" hidden></button>
         </section></div>
-      <div class="seite">${naechsterSchritt(k)}${window.STAFL_CRM_INTERESSEN ? window.STAFL_CRM_INTERESSEN.karte(k, CK) : ''}${window.STAFL_CRM_SENDEN ? window.STAFL_CRM_SENDEN.karte(k, CK) : ''}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}${ansprechpartner(k)}</div>
+      <div class="seite">${ansprechpartner(k)}${naechsterSchritt(k)}${window.STAFL_CRM_INTERESSEN ? window.STAFL_CRM_INTERESSEN.karte(k, CK) : ''}${window.STAFL_CRM_SENDEN ? window.STAFL_CRM_SENDEN.karte(k, CK) : ''}${mitUmsatz(k) ? '<section class="crm-ku-karte crm-ku-gekauft" id="ku-gekauft"></section>' : ''}</div>
     </div>`;
   }
   /* Wiedervorlage schnell: morgen, nächster Freitag (heute Freitag: in einer Woche), in 1 oder 2 Wochen – Datum steht am Knopf */
@@ -982,11 +982,14 @@
   }
   /* Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale;
      Nummern als Link, keine runden Knöpfe (Inhaber 02.12.2026) */
+  /* Karte „Ansprechpartner“ – in der rechten Spalte immer zuoberst (Inhaber 03.12.2026); je Person die Nummern und darunter die
+     E-Mail, bei der Zentrale die allgemeine Adresse */
   function ansprechpartner(k) {
-    const wege = (p) => { const n = nummern(p); return n.length ? n.map((x) => (x.art === 'Mobil' ? '<small>Mobil</small> ' : '') + telLink(x.nr)).join(' · ') : p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''; };
-    const zeile = (name, zusatz, w, notiz = '') => `<div class="ap"><b>${esc(name)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}${w ? `<span>${w}</span>` : ''}${notiz ? `<small class="crm-kk-notiz">${esc(notiz)}</small>` : ''}</div>`;
-    const html = kontaktListe(k).slice(0, 3).map((p) => zeile(p.name || 'Ohne Namen', [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · '), wege(p), p.notiz)).join('')
-      + (k.telefon ? zeile('Zentrale', '', telLink(k.telefon)) : '');
+    const wege = (p) => nummern(p).map((x) => (x.art === 'Mobil' ? '<small>Mobil</small> ' : '') + telLink(x.nr)).join(' · ');
+    const zeile = (name, zusatz, w, mail, notiz = '') => `<div class="ap"><b>${esc(name)}</b>${zusatz ? `<small>${esc(zusatz)}</small>` : ''}${w ? `<span>${w}</span>` : ''}${
+      mail ? `<span><a href="mailto:${esc(mail)}">${esc(mail)}</a></span>` : ''}${notiz ? `<small class="crm-kk-notiz">${esc(notiz)}</small>` : ''}</div>`;
+    const html = kontaktListe(k).slice(0, 3).map((p) => zeile(p.name || 'Ohne Namen', [p.funktion, p.haupt ? 'Hauptansprechpartner' : ''].filter(Boolean).join(' · '), wege(p), p.email, p.notiz)).join('')
+      + (k.telefon || k.email ? zeile('Zentrale', '', k.telefon ? telLink(k.telefon) : '', k.email) : '');
     return `<section class="crm-ku-karte crm-ku-ap"><h3>Ansprechpartner</h3>${html || '<p class="crm-leer">Keine Ansprechpartner hinterlegt.</p>'}
       ${k.crm.praeferenz ? `<small class="crm-klein">${esc(k.crm.praeferenz)}</small>` : ''}<button type="button" class="crm-link" data-ku-tab="kundenblatt">Alle im Kundenblatt</button></section>`;
   }

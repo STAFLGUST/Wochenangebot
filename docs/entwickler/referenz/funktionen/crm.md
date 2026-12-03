@@ -355,7 +355,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 - `schnellWv()` – Wiedervorlage schnell: morgen, nächster Freitag (heute Freitag: in einer Woche), in 1 oder 2 Wochen – Datum steht am Knopf
 - `notizForm(k)`
 - `naechsterSchritt(k)`
-- `ansprechpartner(k)` – Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale; Nummern als Link, keine runden Knöpfe …
+- `ansprechpartner(k)` – Karte „Ansprechpartner“ – in der rechten Spalte immer zuoberst (Inhaber 03.12.2026); je Person die Nummern und darunter die E-Mail, bei der Zentrale die …
 - `uebersichtNeu(k)` – Übersicht nach Änderungen im Kundenblatt: Karten aus k.crm neu – die angefangene Notiz bleibt stehen
 - `kontakteNeuZeichnen(k)` – Nach dem Speichern von Ansprechpartnern: Karten, Menüs „Anrufen“ und „E-Mail“, Übersicht und die Liste dahinter neu zeigen
 

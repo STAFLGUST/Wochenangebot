@@ -1400,6 +1400,11 @@ with sync_playwright() as p:
     check('UI Übersicht: keine Statistik (Kacheln, Balken) – die steht im Reiter „Kennzahlen“', pg.locator('[data-ku-panel="uebersicht"] .crm-ku-kpis, [data-ku-panel="uebersicht"] .crm-ku-saeule').count() == 0
           and 'Verlauf' not in [t.strip() for t in pg.eval_on_selector_all('#kunde-reiter [data-ku-tab]', 'b => b.map((x) => x.textContent)')])
     check('UI Übersicht ohne Rechte zum Senden (nur „CRM ansehen“): keine Karte „Angebote“', pg.locator('#ku-angebote').count() == 0)
+    ap_ = pg.evaluate("""[...document.querySelectorAll('#kunde-inhalt .crm-ku-ap .ap')].map((z) => [z.querySelector('b').textContent, ...[...z.querySelectorAll('a')].map((a) => a.getAttribute('href'))])""")
+    check('UI Übersicht: Karte „Ansprechpartner“ steht rechts ganz oben; je Ansprechpartner die Nummer und darunter die E-Mail, bei der Zentrale die allgemeine Adresse',
+          pg.evaluate("document.querySelector('.crm-ku-uebersicht > .seite').firstElementChild.classList.contains('crm-ku-ap')")
+          and ap_[:2] == [['Fritz Fahrer', 'mailto:fritz@musterfleischerei.example'], ['Dora Disponentin', 'tel:01765556677']]
+          and ap_[-1] == ['Zentrale', 'tel:0401234567', 'mailto:einkauf@musterfleischerei.example'], ap_)
     pg.screenshot(path=os.path.join(SH, 'crm_kunde_uebersicht_1280.png'), full_page=False)
     pg.click('#ku-gekauft [data-ku-tab="kennzahlen"]'); pg.wait_for_selector('#dlg-kunde[open] [data-ku-panel="kennzahlen"]:not([hidden]) .crm-ku-kpis')
     ue = pg.inner_text('[data-ku-panel="kennzahlen"]')
@@ -1506,8 +1511,8 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_mein_cockpit_390.png'), full_page=True)
     pg.click('#tab-cockpit .crm-ck-top button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open] #ku-gekauft .crm-ku-takt')
     check('390 px: Pop-up passt in die Breite', pg.evaluate("document.querySelector('#dlg-kunde').scrollWidth <= document.querySelector('#dlg-kunde').clientWidth + 1"))
-    folge_ = pg.evaluate("['#akt-form', '#ku-schritt', '.crm-ku-verlauf', '#ku-gekauft', '.crm-ku-ap'].map((s) => document.querySelector(s)).filter(Boolean).map((e) => Math.round(e.getBoundingClientRect().top))")
-    check('390 px: Übersicht in einer Spalte – nächster Schritt, Verlauf, zuletzt gekauft, Ansprechpartner (ohne „CRM bearbeiten“ keine Notiz)', len(folge_) == 4 and folge_ == sorted(folge_), folge_)
+    folge_ = pg.evaluate("['#akt-form', '.crm-ku-ap', '#ku-schritt', '.crm-ku-verlauf', '#ku-gekauft'].map((s) => document.querySelector(s)).filter(Boolean).map((e) => Math.round(e.getBoundingClientRect().top))")
+    check('390 px: Übersicht in einer Spalte – Ansprechpartner, nächster Schritt, Verlauf, zuletzt gekauft (ohne „CRM bearbeiten“ keine Notiz)', len(folge_) == 4 and folge_ == sorted(folge_), folge_)
     pg.screenshot(path=os.path.join(SH, 'crm_kunde_uebersicht_390.png'), full_page=False)
     pg.click('#dlg-kunde [data-schliessen]')
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
