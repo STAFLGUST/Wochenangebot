@@ -504,41 +504,25 @@ function einzel_artikel(bool $mitBestand, bool $mitEk = false): array
 }
 
 /* ---------- PDF im Design der Angebotsansicht (A4 quer, drei Spalten) ---------- */
-/* Wie die Druckliste der Angebotsseite: Logo und Titel, Blöcke mit Kopfzeile „€/kg“, Zebrastreifen, Seitenzahlen, am
-   Seitenfuß die Fußzeile des Briefbogens (Einstellung „Fußzeile im Druck“).
+/* Wie die Druckliste der Angebotsseite: Logo und Titel, ein Block mit Kopfzeile „€/kg“, Zebrastreifen, Seitenzahlen, am
+   Seitenfuß die Fußzeile des Briefbogens (Einstellung „Fußzeile im Druck“). Den Satz teilt es mit dem Wochenangebot als PDF
+   (angebot_pdf_satz in module/angebot/pdf.php, seit 04.12.2026).
    Nur Positionen, Preise, Mengen und Hinweise; bei angebotenen Partien deren Charge, MHD und Menge (Schnappschuss, GR-001
    Ausnahme) – nie der Bestand, weitere Partien oder Einkaufspreise (GR-001, GR-008). */
 function einzel_pdf(array $e, ?array $c): string
 {
     global $CFG;
-    require_once __DIR__ . '/pdf.php';
-    $pdf = new Pdf();
-    $W = $pdf->w; $H = $pdf->h;
-    $ML = 28.35; $MT = 25.5; $MB = 34; $GAP = 16; $K = 3;
-    $colW = ($W - 2 * $ML - ($K - 1) * $GAP) / $K;
-    $wCode = 38; $wPrice = 52; $wName = $colW - $wCode - $wPrice - 8;
-    $LH = 10.4; $FS = 8.6;
+    require_once dirname(__DIR__) . '/module/angebot/pdf.php';
     $titel = einzel_titel($e);
     $bis = !empty($e['gueltigBis']) ? date('d.m.Y', strtotime($e['gueltigBis'])) : '';
     $firma = $c['firma'] ?? '';
     $stand = date('d.m.Y', strtotime((string)($e['freigegebenAt'] ?? $e['changed'] ?? 'now')) ?: time());   // wie die Angebotsseite: Stand des Angebots, nicht Druckdatum
-    // Text auf eine Breite kürzen (mit „…“) – lange Titel, Firmen oder Artikelnummern laufen sonst über Spalten und Seitenrand
-    $fit = function (string $t, float $size, float $max, bool $bold = false): string {
-        if (Pdf::width($t, $size, $bold) <= $max) return $t;
-        while ($t !== '' && Pdf::width($t . '…', $size, $bold) > $max) $t = mb_substr($t, 0, -1);
-        return rtrim($t) . '…';
-    };
-
-    // Bausteine: Kopf eines Blocks, Zeilen, Abschlusstexte
-    $rows = [];
-    foreach ($e['positions'] as $i => $p) {
-        $name = $p['name'] . ($p['notiz'] !== '' ? ' – ' . $p['notiz'] : '');
-        $lines = Pdf::wrap($name, $FS, $wName);
-        $eigen = Pdf::width($p['code'], $FS) > $wCode - 6;   // lange (freie) Artikelnummer: eigene Zeile über der Bezeichnung statt Überlappung
+    $zeilen = [];
+    foreach ($e['positions'] as $p) {
         // Zeile unter der Bezeichnung: angebotene Partie (Charge, MHD, Menge) bzw. nur die Menge
-        $sub = isset($p['partie']) ? Pdf::wrap(einzel_partie_text($p), 7.4, $colW - $wCode - 4) : ($p['qty'] !== null ? ['Menge ' . de_qty($p['qty']) . ' kg'] : []);
-        $h = 4.6 + (count($lines) + ($eigen ? 1 : 0)) * $LH + count($sub) * 9;
-        $rows[] = ['t' => 'row', 'p' => $p, 'lines' => $lines, 'sub' => $sub, 'h' => $h, 'z' => $i % 2 === 0, 'eigen' => $eigen];
+        $sub = isset($p['partie']) ? [einzel_partie_text($p)] : ($p['qty'] !== null ? ['Menge ' . de_qty($p['qty']) . ' kg'] : []);
+        $zeilen[] = ['code' => $p['code'], 'name' => $p['name'] . ($p['notiz'] !== '' ? ' – ' . $p['notiz'] : ''), 'sub' => $sub,
+                     'preis' => $p['price'] !== null ? de_num((float)$p['price']) : null];
     }
     $tail = [];
     $su = einzel_summe($e);
@@ -546,93 +530,15 @@ function einzel_pdf(array $e, ?array $c): string
     if (($e['hinweis'] ?? '') !== '') foreach (explode("\n", $e['hinweis']) as $l) $tail[] = [$l, false];
     $tail[] = ['Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.', false];
     foreach (fracht_hinweis() as $l) $tail[] = [$l, false];
-    $tailLines = [];
-    foreach ($tail as [$t, $b]) foreach (Pdf::wrap($t, 8, $colW, $b) as $l) $tailLines[] = [$l, $b];
-    $tailH = 10 + count($tailLines) * 10.5;
-
-    // Spalten füllen: Seite 1 mit Kopf, kurze Angebote nicht künstlich auf drei Spalten verteilen
-    $headH = 58;
-    $top = fn(int $page) => $MT + ($page === 0 ? $headH : 0);
-    $total = array_sum(array_column($rows, 'h'));
-    $ziel = max(170, $total / $K + 30);
-    // Fußzeile des Briefbogens (module/angebot/druck.php) wie im Druck der Angebotsseite: auf jeder Seite oder nur auf der
-    // letzten – der Platz dafür wird freigehalten ($fussAuf sagt, welche Seiten sie tragen)
-    require_once dirname(__DIR__) . '/module/angebot/druck.php';
-    $fuss = druck_fuss();
-    $fussH = druck_fuss_pdf_hoehe($fuss, $W - 2 * $ML);
-    $setzen = function (int $seiten) use ($rows, $tailH, $K, $top, $H, $MB, $ziel, $fuss, $fussH): array {
-        $bottom = fn(int $page) => $H - $MB - ($fussH > 0 && ($fuss['modus'] === 'jede' || $page >= $seiten - 1) ? $fussH + 6 : 0);
-        $pages = [[[]]]; $pg = 0; $col = 0; $y = $top(0) + 18;
-        $neueSpalte = function () use (&$pages, &$pg, &$col, &$y, $K, $top) {
-            $col++;
-            if ($col >= $K) { $pages[] = [[]]; $pg++; $col = 0; } else $pages[$pg][$col] = [];
-            $y = $top($pg) + 18;   // Platz für den Blockkopf
-        };
-        foreach ($rows as $r) {
-            if ($pages[$pg][$col] && $y + $r['h'] > ($pg === 0 && count($pages) === 1 ? min($bottom(0), $top(0) + 18 + $ziel) : $bottom($pg))) $neueSpalte();
-            $pages[$pg][$col][] = $r + ['y' => $y];
-            $y += $r['h'];
-        }
-        if ($y + $tailH > $bottom($pg)) $neueSpalte();
-        $pages[$pg][$col][] = ['t' => 'tail', 'y' => $y + 8];
-        return $pages;
-    };
-    // „nur letzte Seite“: welche Seite die letzte ist, steht erst nach dem Satz fest – Seitenzahl annehmen und prüfen.
-    // Passt alles nur ohne Fußzeile auf eine Seite weniger, gilt der vorige Versuch (dessen letzte Seite hält den Platz frei).
-    $pages = null;
-    for ($n = 1; $n <= 200; $n++) {
-        $versuch = $setzen($n);
-        if (count($versuch) < $n && $pages !== null) break;
-        $pages = $versuch;
-        if (count($versuch) === $n) break;
-    }
-
-    $n = count($pages);
-    foreach ($pages as $pi => $cols) {
-        if ($pi > 0) $pdf->addPage();
-        if ($pi === 0) {
-            $lh = $pdf->jpeg(__DIR__ . '/druck-logo.jpg', $ML, $MT, 135);
-            $tx = $ML + 135 + 16;
-            $pdf->text($tx, $MT + 19, $fit($titel, 15, $W - $ML - $tx, true), 15, true);
-            $sub = 'Angebot ' . $e['nr'] . ($firma !== '' ? ' für ' . $firma : '') . ($bis !== '' ? ' · gültig bis ' . $bis : '') . ' · Stand ' . $stand . ' · Preise in € je kg';
-            $pdf->text($tx, $MT + 34, $fit($sub, 8.6, $W - $ML - $tx), 8.6, false, '#555555');
-            $pdf->line($ML, $MT + max($lh, 40) + 8, $W - $ML, $MT + max($lh, 40) + 8, 1.4, '#8c1d2c');
-        }
-        foreach ($cols as $ci => $items) {
-            if (!$items) continue;
-            $x = $ML + $ci * ($colW + $GAP);
-            $hasRows = (bool)array_filter($items, fn($i) => $i['t'] === 'row');
-            if ($hasRows) {
-                $hy = $top($pi) + 11;
-                $cont = $pi > 0 || $ci > 0;
-                $pdf->text($x + 3, $hy, $fit($titel, 9.2, $colW - 60 - ($cont ? Pdf::width(' (Forts.)', 9.2, true) : 0), true) . ($cont ? ' (Forts.)' : ''), 9.2, true);
-                $pdf->text($x + $colW - 4, $hy, '€/kg', 8, true, '#111111', 'r');
-                $pdf->line($x, $hy + 4.5, $x + $colW, $hy + 4.5, 1.1);
-            }
-            foreach ($items as $it) {
-                if ($it['t'] === 'tail') {
-                    $ty = $it['y'];
-                    foreach ($tailLines as [$l, $b]) { $ty += 10.5; $pdf->text($x + 3, $ty, $l, 8, $b, $b ? '#111111' : '#444444'); }
-                    continue;
-                }
-                $p = $it['p']; $ry = $it['y'];
-                if ($it['z']) $pdf->rect($x, $ry, $colW, $it['h'], '#f1f1ee');
-                $by = $ry + 3 + $LH - 2.2;
-                $pdf->text($x + 3, $by, $it['eigen'] ? $fit($p['code'], $FS, $colW - $wPrice - 8) : $p['code'], $FS);
-                if ($it['eigen']) $by += $LH;
-                foreach ($it['lines'] as $li => $l) $pdf->text($x + $wCode, $by + $li * $LH, $l, $FS);
-                foreach ($it['sub'] as $si => $sl) $pdf->text($x + $wCode, $by + count($it['lines']) * $LH - 1 + $si * 9, $sl, 7.4, false, '#555555');
-                if ($p['price'] !== null) $pdf->text($x + $colW - 4, $by, de_num((float)$p['price']), $FS + .2, true, '#111111', 'r');
-                else $pdf->text($x + $colW - 4, $by, 'auf Anfrage', 7.4, false, '#666666', 'r');
-            }
-        }
-        if ($fussH > 0 && ($fuss['modus'] === 'jede' || $pi === $n - 1)) druck_fuss_pdf($pdf, $fuss, $ML, $H - $MB - $fussH + 8, $W - 2 * $ML);
-        $fy = $H - 16;
-        $kopfNr = str_contains($titel, (string)$e['nr']) ? $titel : 'Angebot ' . $e['nr'] . ' · ' . $titel;   // Nummer nur einmal
-        $pdf->text($ML, $fy, $fit(($CFG['company'] ?? '') . ' · ' . $kopfNr . ' · Preise in € je kg', 7, $W - 2 * $ML - 70), 7, false, '#777777');
-        $pdf->text($W - $ML, $fy, 'Seite ' . ($pi + 1) . ' von ' . $n, 7, false, '#777777', 'r');
-    }
-    return $pdf->output('Angebot ' . $e['nr'] . ' – ' . $titel);
+    $kopfNr = str_contains($titel, (string)$e['nr']) ? $titel : 'Angebot ' . $e['nr'] . ' · ' . $titel;   // Nummer nur einmal
+    return angebot_pdf_satz([
+        'titel' => $titel,
+        'unter' => 'Angebot ' . $e['nr'] . ($firma !== '' ? ' für ' . $firma : '') . ($bis !== '' ? ' · gültig bis ' . $bis : '') . ' · Stand ' . $stand . ' · Preise in € je kg',
+        'bloecke' => [['titel' => $titel, 'zeilen' => $zeilen]],
+        'schluss' => $tail,
+        'fuss' => ($CFG['company'] ?? '') . ' · ' . $kopfNr . ' · Preise in € je kg',
+        'doktitel' => 'Angebot ' . $e['nr'] . ' – ' . $titel,
+    ]);
 }
 function plural_de(int $n, string $eins, string $viele): string { return $n . ' ' . ($n === 1 ? $eins : $viele); }
 function einzel_pdf_name(array $e): string { return 'Angebot_' . preg_replace('/[^A-Za-z0-9-]/', '', $e['nr']) . '.pdf'; }

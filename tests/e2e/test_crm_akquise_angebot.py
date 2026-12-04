@@ -297,6 +297,8 @@ with sync_playwright() as p:
           and 'Link zur öffentlichen Angebotsseite' in text(pg, '#senden-angebote') and pg.eval_on_selector_all('#senden-an input', 'x => x.map((i) => [i.value, i.checked])') == [['post@weinstube-muster.example', True]]
           and pg.is_hidden('#senden-format'), (wahl, text(pg, '#senden-an')))
     pg.fill('#senden-note', 'Unser Angebot dieser Woche.')
+    check('… Form „PDF im Anhang“ vorgewählt (Inhaber 04.12.2026); hier als Link gesendet', pg.is_checked('#senden-format-w input[value="pdf"]'))
+    pg.check('#senden-format-w input[value="link"]')
     pg.screenshot(path=os.path.join(SH, 'crm_akquise_angebot_senden_1280.png'))
     n0 = len(smtp.messages)
     pg.click('#senden-knopf'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Angebotslink an Frau Wein gesendet.'")

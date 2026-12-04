@@ -1,10 +1,11 @@
 /* STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026)
    Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per
-   E-Mail senden“ (#dlg-senden in index.html) – auch für „Per E-Mail senden“ im Reiter „Angebote“ (einzelangebot.js). Schickt den
-   Angebotslink (crm_angebot_senden) oder ein Einzelangebot (crm_einzel_senden, Liste oder PDF) an gewählte Adressen dieses
+   E-Mail senden“ (#dlg-senden in index.html) – auch für „Per E-Mail senden“ im Reiter „Angebote“ (einzelangebot.js). Schickt das
+   Wochenangebot (crm_angebot_senden – seit 04.12.2026 vorgewählt als PDF im Anhang, wahlweise als Link; Vorschau
+   crm_angebot_pdf) oder ein Einzelangebot (crm_einzel_senden, Liste oder PDF) an gewählte Adressen dieses
    Kunden: die allgemeine Adresse der Stammdaten und Ansprechpartner mit E-Mail – Rechte und Adressen prüft der Server
    (crm_empfaenger). Interessenten und Kontakte der Akquise (Inhaber 03.12.2026) haben keinen Kundenzugang: oben steht für sie
-   das Wochenangebot als Link zur öffentlichen Angebotsseite, Einzelangebote gehen nur per E-Mail. Bestätigung wie bei jedem Kundenversand: Passwort, auf dem Keycloak-Host erneute Anmeldung; danach öffnet
+   das öffentliche Wochenangebot (PDF oder Link zur Angebotsseite), Einzelangebote gehen nur per E-Mail. Bestätigung wie bei jedem Kundenversand: Passwort, auf dem Keycloak-Host erneute Anmeldung; danach öffnet
    die Seite das Fenster mit denselben Angaben wieder (sessionStorage, keine Geheimnisse). Wird von crm.js aufgerufen
    (window.STAFL_CRM_SENDEN) mit dessen Hilfsfunktionen (CK). */
 'use strict';
@@ -22,7 +23,7 @@
     const d = C.daten(), kunde = k.art === 'kunde';
     if (abgelegt(k) || !d.rechte.angebotSenden || !(kunde ? k.angebote.length : d.wochenangebotOeffentlich)) return [];
     return [{ wahl: 'link', nr: '', zuletzt: '', senden: true, titel: kunde ? k.angebote.join(', ') : 'Wochenangebot',
-      sub: kunde ? 'Angebotslink ins Kundenportal' : 'Link zur öffentlichen Angebotsseite – ohne Anmeldung' }];
+      sub: kunde ? 'PDF im Anhang oder Angebotslink ins Kundenportal' : 'PDF oder Link zur öffentlichen Angebotsseite – ohne Anmeldung' }];
   }
   /* Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink zuoberst und die gültigen Einzelangebote
      (senden mit „Einzelangebote bearbeiten“) */
@@ -79,7 +80,10 @@
     $('#senden-an').innerHTML = (adr.map((x) => `<label class="crm-senden-an"><input type="checkbox" value="${C.esc(x.mail)}"${an.has(x.mail) ? ' checked' : ''}><span><span><b>${C.esc(x.wer)}</b>${x.art ? ` <small>${C.esc(x.art)}</small>` : ''}</span><small>${C.esc(x.mail)}</small></span></label>`).join('')
       + ohne.map((p) => `<div class="crm-senden-an aus"><input type="checkbox" disabled aria-label="${C.esc(p.name || 'Ansprechpartner')}: keine E-Mail-Adresse"><span><span><b>${C.esc(p.name || 'Ohne Namen')}</b> <small>keine E-Mail-Adresse – im Kundenblatt ergänzen</small></span></span></div>`).join(''))
       || '<p class="crm-leer">Für diesen Kunden ist keine E-Mail-Adresse hinterlegt – bitte im Kundenblatt beim Ansprechpartner ergänzen.</p>';
-    for (const x of $$('[name="senden-format"]')) x.checked = x.value === ((vorher && vorher.format) || 'liste');
+    const fmt = vorher && typeof vorher.format === 'string' ? vorher.format : '';   // Form beim Zurückkommen von der Bestätigung
+    for (const x of $$('[name="senden-format"]')) x.checked = x.value === (['liste', 'pdf'].includes(fmt) && w.startsWith('e:') ? fmt : 'liste');
+    for (const x of $$('[name="senden-format-w"]')) x.checked = x.value === (fmt === 'link' && w === 'link' ? 'link' : 'pdf');   // Wochenangebot: PDF vorgewählt
+    $('#senden-pdf').href = '../../api/?action=crm_angebot_pdf&key=' + encodeURIComponent(k.key);
     $('#senden-note').value = vorher ? String(vorher.note || '') : '';
     $('#senden-verlauf-zeile').hidden = !C.darf(); $('#senden-verlauf').checked = vorher ? !!vorher.verlauf : true;
     $('#senden-pw-zeile').hidden = true; $('#senden-pw').value = '';
@@ -89,10 +93,11 @@
   async function senden() {
     const knopf = $('#senden-knopf');
     const w = { key: offenFuer, wahl: ($('[name="senden-angebot"]:checked') || {}).value || '', an: $$('#senden-an input:checked').map((x) => x.value),
-      note: $('#senden-note').value, verlauf: C.darf() && $('#senden-verlauf').checked, format: ($('[name="senden-format"]:checked') || {}).value || 'liste' };
+      note: $('#senden-note').value, verlauf: C.darf() && $('#senden-verlauf').checked, format: '' };
     if (!w.wahl) { meldung('Bitte ein Angebot wählen.'); return; }
     if (!w.an.length) { meldung('Bitte mindestens einen Empfänger wählen.'); return; }
     const einzel = w.wahl.startsWith('e:');
+    w.format = einzel ? ($('[name="senden-format"]:checked') || {}).value || 'liste' : ($('[name="senden-format-w"]:checked') || {}).value || 'pdf';
     knopf.disabled = true;
     try {
       if (!$('#senden-pw-zeile').hidden) {
@@ -100,7 +105,7 @@
         if (pr.status !== 200) { meldung(C.fehlerText(pr, 'Passwort nicht bestätigt')); $('#senden-pw').value = ''; $('#senden-pw').focus(); return; }
       }
       const r = await C.api(einzel ? 'crm_einzel_senden' : 'crm_angebot_senden',
-        { key: w.key, an: w.an, note: w.note, verlauf: w.verlauf, ...(einzel ? { id: w.wahl.slice(2), format: w.format } : {}) });
+        { key: w.key, an: w.an, note: w.note, verlauf: w.verlauf, format: w.format, ...(einzel ? { id: w.wahl.slice(2) } : {}) });
       if (r.status === 403 && r.data.code === 'reauth_required' && typeof r.data.anmelden === 'string' && r.data.anmelden.startsWith('/oidc/')) {
         try { sessionStorage.setItem(MERK, JSON.stringify(w)); } catch { /* ohne Speicher: danach erneut auswählen */ }
         location.assign(r.data.anmelden + encodeURIComponent(location.href));
@@ -114,7 +119,7 @@
       $('#dlg-senden').close();
       const erg = r.data.ergebnisse || [], wer = (x) => x.name || x.email, nicht = erg.filter((x) => !x.ok);
       C.toast(nicht.length ? `Gesendet an ${erg.filter((x) => x.ok).map(wer).join(', ')} – nicht zugestellt an ${nicht.map(wer).join(', ')}.`
-        : `${einzel ? 'Einzelangebot' : 'Angebotslink'} an ${erg.map(wer).join(', ')} gesendet.`, nicht.length > 0);
+        : `${einzel ? 'Einzelangebot' : w.format === 'pdf' ? 'Wochenangebot als PDF' : 'Angebotslink'} an ${erg.map(wer).join(', ')} gesendet.`, nicht.length > 0);
       if (r.data.kunde) C.ersetze(r.data.kunde);
       if (r.data.aktivitaet) C.neueAktivitaet(r.data.aktivitaet);
       if (C.offen() === w.key) {
