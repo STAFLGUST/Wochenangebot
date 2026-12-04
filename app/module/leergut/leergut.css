@@ -30,7 +30,7 @@ body.lg :focus-visible{outline:none;box-shadow:var(--lg-focus)}
 .lg-main{flex:1;min-width:0}
 .lg-symbole{position:absolute;width:0;height:0;overflow:hidden}
 .lg .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.lg input[type="checkbox"]{accent-color:var(--lg-accent);width:17px;height:17px;margin:0}
+.lg input[type="checkbox"]{accent-color:var(--r-feld-akzent);width:17px;height:17px;margin:0}
 
 /* Kopf */
 .lg-kopf{position:sticky;top:12px;z-index:5;display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:999px;background:var(--lg-kopf)}
@@ -77,9 +77,15 @@ body.lg :focus-visible{outline:none;box-shadow:var(--lg-focus)}
 .lg-leerzeile{padding:14px 6px;color:var(--lg-muted);font-size:13px;text-align:center}
 
 /* Eingaben */
-.lg-eingabe{height:38px;min-width:0;padding:0 10px;border:1px solid var(--lg-border);border-radius:10px;background:var(--lg-card);color:var(--lg-text);font:inherit;font-size:13px}
+.lg-eingabe{height:38px;min-width:0;padding:0 10px;border:1px solid var(--r-feld-rand);border-radius:10px;background:var(--r-feld);color:var(--lg-text);font:inherit;font-size:13px}
 textarea.lg-eingabe{height:auto;padding:8px 10px;resize:vertical;line-height:1.4}
 .lg-eingabe[aria-invalid="true"]{border-color:var(--lg-rot);box-shadow:0 0 0 2px var(--lg-rot-soft)}
+/* Feldfarben (Inhaber 04.12.2026): Eingaben grün, Suchfelder gold, gesperrte Felder neutral; Fokus in Feldfarbe statt im Modulrot
+   (ein als fehlerhaft markiertes Feld behält Rot) */
+.lg-eingabe[type="search"]{background:var(--r-suche);border-color:var(--r-suche-rand)}
+.lg-eingabe:where(:disabled,[readonly]){background:var(--r-flaeche-2);border-color:var(--r-linie-2)}
+body.lg .lg-eingabe:not([aria-invalid="true"],[readonly]):focus-visible{border-color:var(--r-feld-rand-aktiv);box-shadow:var(--r-feld-fokus)}
+body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-visible{border-color:var(--r-suche-rand-aktiv);box-shadow:var(--r-suche-fokus)}
 .lg-filterzeile{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lg-filterzeile select.lg-eingabe{min-width:150px}
 .lg-feld-inline{color:var(--lg-muted);font-size:12px;font-weight:650}

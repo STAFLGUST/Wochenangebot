@@ -70,6 +70,8 @@ body.sic {
 .sic .i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .sic .i.gross { width: 30px; height: 30px; stroke-width: 1.7; }
 .sic :focus-visible { outline: none; box-shadow: var(--sic-fokus); }
+/* Eingabefelder und Auswahllisten: Fokus grün statt im Modulrot (Feldfarben, Inhaber 04.12.2026); Suchfelder siehe .sic-suche, .geo-suche */
+.sic :is(input:not([type=checkbox], [type=radio], [type=file], [type=search]), select, textarea):focus-visible { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
 .sic-kopf { position: sticky; top: 16px; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 10px 12px; border-radius: 999px; background: var(--sic-kopf-glas); }
 .sic-kopf .stafl-zurueck { margin-right: -4px; }
 .sic-marke { display: flex; align-items: center; }
@@ -237,9 +239,13 @@ td.sic-pfad { overflow-wrap: normal; }   /* in der Tabelle Dateinamen am Stück 
 .sic-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sic-muted); }
 .sic-livepunkt { width: 8px; height: 8px; border-radius: 50%; background: var(--sic-ok-hell); animation: sic-puls-gruen 2s ease-in-out infinite; }
 @keyframes sic-puls-gruen { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-.sic-suche { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--sic-aus); flex: 1; min-width: 180px; max-width: 360px; }
+/* Feldfarben (Inhaber 04.12.2026): Suche gold (die Hülle trägt Fläche, Rand und Fokus, das Feld darin bleibt durchsichtig),
+   Auswahlliste grün */
+.sic-suche { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--r-suche-rand); border-radius: 999px; background: var(--r-suche); flex: 1; min-width: 180px; max-width: 360px; }
+.sic-suche:focus-within { border-color: var(--r-suche-rand-aktiv); box-shadow: var(--r-suche-fokus); }
 .sic-suche input { align-self: stretch; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; outline: none; width: 100%; }
-.sic-wahl select { height: 36px; border-radius: 999px; border: 0; padding: 0 12px; background: var(--sic-aus); color: inherit; font: inherit; font-size: 14px; }
+.sic-suche input:focus-visible { box-shadow: none; }
+.sic-wahl select { height: 36px; border-radius: 999px; border: 1px solid var(--r-feld-rand); padding: 0 12px; background: var(--r-feld); color: inherit; font: inherit; font-size: 14px; }
 .ev-leiste { justify-content: space-between; }
 
 /* ── Ereignisliste (Lagebild) ── */
@@ -316,14 +322,15 @@ td.sic-pfad { overflow-wrap: normal; }   /* in der Tabelle Dateinamen am Stück 
 .sic-feld > span:first-child { font-weight: 500; }
 .sic-feld small { font-weight: 400; color: var(--sic-muted); font-size: 12.5px; }
 .sic-feld input:not([type=checkbox]):not([type=radio]), .sic-feld select, .sic-feld textarea, .sic-dinhalt input[type=number], .sic-dinhalt select, .sic-inline select {
-  box-sizing: border-box; min-height: 38px; padding: 7px 11px; border-radius: 11px; border: 1px solid var(--sic-linie); background: var(--sic-bg); color: inherit; font: inherit; font-size: 14px; font-weight: 400; }
+  box-sizing: border-box; min-height: 38px; padding: 7px 11px; border-radius: 11px; border: 1px solid var(--r-feld-rand); background: var(--r-feld); color: inherit; font: inherit; font-size: 14px; font-weight: 400; }
+.sic .sic-feld input[type=file], .sic .sic-feld :is(input, select, textarea):disabled { border-color: var(--r-linie-2); background: var(--r-flaeche-2); }   /* Dateiwahl und gesperrte Felder neutral */
 .sic-feld textarea { resize: vertical; }
 .sic-dinhalt input[type=number] { width: 84px; }
 .sic-feld.wort input { font-family: var(--mono); font-size: 18px; letter-spacing: .14em; text-transform: uppercase; text-align: center; }
 .sic-felder.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .sic-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-weight: 400; }
 .sic-check { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; font-weight: 400; cursor: pointer; line-height: 1.4; }
-.sic-check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--sic-modul); flex: none; }
+.sic-check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--r-feld-akzent); flex: none; }
 .sic-check.fest { cursor: default; color: var(--sic-muted); }
 .sic-check.fest .i { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
 .sic-optionen { border: 1px solid var(--sic-linie); border-radius: 14px; padding: 10px 14px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -353,7 +360,8 @@ td.sic-pfad { overflow-wrap: normal; }   /* in der Tabelle Dateinamen am Stück 
 .geo-gk.voll { background: var(--sic-modul); border-color: var(--sic-modul); color: #fff; }
 .geo-gk.voll .geo-gzahl { color: rgba(255, 255, 255, .85); }
 .geo-ghinweis { margin: 0; font-size: 12px; }
-.geo-suche #geo-q { width: 100%; box-sizing: border-box; min-height: 38px; padding: 7px 11px; border-radius: 11px; border: 1px solid var(--sic-linie); background: var(--sic-bg); color: inherit; font: inherit; }
+.geo-suche #geo-q { width: 100%; box-sizing: border-box; min-height: 38px; padding: 7px 11px; border-radius: 11px; border: 1px solid var(--r-suche-rand); background: var(--r-suche); color: inherit; font: inherit; }
+.geo-suche #geo-q:focus-visible { border-color: var(--r-suche-rand-aktiv); box-shadow: var(--r-suche-fokus); }
 /* Liste nach Kontinenten: Überschrift bleibt beim Blättern stehen */
 .geo-list { max-height: 300px; overflow: auto; margin-top: 6px; border: 1px solid var(--sic-linie); border-radius: 12px; }
 .geo-abschnitt + .geo-abschnitt { border-top: 1px solid var(--sic-linie); }
@@ -363,7 +371,7 @@ td.sic-pfad { overflow-wrap: normal; }   /* in der Tabelle Dateinamen am Stück 
 .geo-aliste { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 8px; padding: 2px 6px 8px; }
 .geo-opt { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; font-size: 13.5px; cursor: pointer; min-width: 0; }
 .geo-opt:hover { background: var(--sic-aus); }
-.geo-opt input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--sic-modul); }
+.geo-opt input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--r-feld-akzent); }
 .geo-opt .geo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .geo-opt .sub { margin-left: auto; font-family: var(--mono); font-size: 11.5px; }
 .geo-list > .sic-leer { padding: 14px; }
@@ -410,8 +418,8 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
 .lf-ed-knoepfe { display: flex; flex-direction: column; gap: 4px; }
 .lf-ed-zeile:first-child [data-d="hoch"] { visibility: hidden; }
 .lf-ed-kontakt { display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr auto; gap: 6px; align-items: center; }
-.lf-ed-zeile input, .lf-ed-zeile textarea, .lf-ed-kontakt input { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--sic-linie);
-  background: var(--sic-bg); color: inherit; font: inherit; font-size: 14px; }
+.lf-ed-zeile input, .lf-ed-zeile textarea, .lf-ed-kontakt input { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--r-feld-rand);
+  background: var(--r-feld); color: inherit; font: inherit; font-size: 14px; }
 .lf-ed-zeile textarea { resize: vertical; font-size: 13.5px; }
 .lf-ed-zeile .lf-ed-titel { font-weight: 600; }
 .sic-wirkungen.uebung .i { background: var(--sic-ok-bg); color: var(--sic-ok); }

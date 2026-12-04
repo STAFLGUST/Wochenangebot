@@ -100,14 +100,14 @@ body.vs .dlg-foot { border-top: 1px solid var(--r-linie); align-items: center; }
 .vs-empf ul { list-style: none; margin: 0; padding: 0; max-height: 236px; overflow: auto; }
 .vs-empf li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13.5px; }
 .vs-empf li + li { border-top: 1px solid var(--r-linie); }
-.vs-empf input { width: 16px; height: 16px; margin: 0; accent-color: var(--r-akzent); flex: none; }
+.vs-empf input { width: 16px; height: 16px; margin: 0; accent-color: var(--r-feld-akzent); flex: none; }
 .vs-empf .vs-wer { flex: 1; min-width: 0; }
 .vs-empf .vs-wer span { display: block; font-size: 12.5px; color: var(--r-leise); overflow-wrap: anywhere; }
 .vs-empf .vs-rechts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; flex: 0 1 auto; max-width: 60%; }
 .vs-check { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
 .vs-feld { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; font-size: 13.5px; font-weight: 600; }
 .vs-feld small { font-weight: 400; color: var(--r-leise); }
-.vs-feld textarea { box-sizing: border-box; width: 100%; min-height: 64px; padding: 9px 11px; border: 1px solid var(--r-linie-2); border-radius: 10px; background: var(--r-flaeche); color: var(--r-text); font: inherit; font-weight: 400; resize: vertical; }
+.vs-feld textarea { box-sizing: border-box; width: 100%; min-height: 64px; padding: 9px 11px; border: 1px solid var(--r-feld-rand); border-radius: 10px; background: var(--r-feld); color: var(--r-text); font: inherit; font-weight: 400; resize: vertical; }
 .vs-mail { margin-top: 16px; border: 1px solid var(--r-linie); border-radius: 12px; overflow: hidden; font-size: 13.5px; }
 .vs-mail dl { margin: 0; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; background: var(--r-flaeche-2); border-bottom: 1px solid var(--r-linie); }
 .vs-mail dt { color: var(--r-leise); } .vs-mail dd { margin: 0; overflow-wrap: anywhere; }
@@ -168,7 +168,10 @@ details.vs-aus ul { margin: 6px 0 0; padding-left: 18px; color: var(--r-text-2);
 .vs-meldung[hidden] { display: none; }
 .vs-erg { flex: none; font-size: 12.5px; font-weight: 600; }
 .vs-erg.ok { color: var(--r-ok); } .vs-erg.bad { color: var(--r-rot); } .vs-erg.warn { color: var(--r-warn); }
-.vs-feld input { box-sizing: border-box; width: 100%; height: 40px; padding: 0 11px; border: 1px solid var(--r-linie-2); border-radius: 10px; background: var(--r-flaeche); color: var(--r-text); font: inherit; font-weight: 400; }
+.vs-feld input { box-sizing: border-box; width: 100%; height: 40px; padding: 0 11px; border: 1px solid var(--r-feld-rand); border-radius: 10px; background: var(--r-feld); color: var(--r-text); font: inherit; font-weight: 400; }
+/* Feldfarben (Inhaber 04.12.2026): Fokus grün statt im Rahmenrot; gesperrt (während des Versands) neutral */
+.vs-feld :is(input, textarea):focus-visible { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
+.vs-feld :is(input, textarea):disabled { background: var(--r-flaeche-2); border-color: var(--r-linie-2); }
 .vs-mail iframe { display: block; width: 100%; height: 320px; border: 0; background: #fff; }
 .vs-artikel { margin: 0 0 14px; }
 .vs-knopf[aria-busy="true"] { opacity: .7; cursor: progress; }
@@ -180,7 +183,7 @@ a.vs-knopf.nur-symbol { flex: none; }
 .vs-zusatz { margin: 16px 0 0; padding: 10px 12px 12px; border: 1px solid var(--r-linie); border-radius: 12px; }
 .vs-zusatz legend { padding: 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--r-leise); }
 .vs-zusatz-zeile { align-items: flex-start; font-size: 13.5px; }
-.vs-zusatz-zeile input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--r-akzent); flex: none; }
+.vs-zusatz-zeile input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--r-feld-akzent); flex: none; }
 .vs-zusatz-zeile small { display: block; margin-top: 2px; font-weight: 400; color: var(--r-leise); }
 .vs-zusatz-zeile input:disabled + span { color: var(--r-leise); cursor: default; }
 .vs-zusatz-unter { display: grid; gap: 10px; margin: 10px 0 0 26px; }

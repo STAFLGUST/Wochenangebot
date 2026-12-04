@@ -876,6 +876,15 @@ Glas; Modulfarben nur an den Symbolen.
 - **Farben** nur als `--r-*` auf `:root` (Grund, Leiste, Flächen, Text, Linien, Akzent, Zustände, Klebeband, Modulfarben
   `--r-m-<symbol>`), hell und dunkel doppelt definiert wie oben. Diese Werte sind die Grundlage für spätere Farbkonzepte
   je Nutzer (Stufe 2): ein Farbkonzept überschreibt nur sie.
+- **Feldfarben** (Inhaber 04.12.2026): Hellgrün heißt „hier kann man etwas ändern“ – Eingabefelder, Auswahllisten,
+  Textbereiche und Auswahl-Aufklapper in `--r-feld` mit Rand `--r-feld-rand`, im Fokus `--r-feld-rand-aktiv` und
+  `--r-feld-fokus`; Häkchen, Auswahlkreise und Schalter „an“ in `--r-feld-akzent` (Grün des Logos `#005221`). Suchfelder
+  sind hellgold (`--r-suche`, `--r-suche-rand`, `--r-suche-fokus`; Gold `#aaa274` aufgehellt). Rot (`--r-akzent`) bleibt
+  den Hauptknöpfen und Warnungen vorbehalten. Gesperrte und nur lesbare Felder bleiben neutral (`--r-flaeche-2`),
+  aufgeklappte Listen (`option`) weiß, Statusfelder behalten ihre Statusfarbe. `rahmen.css` enthält Grundregeln mit
+  Gewicht 0 (`:where(body.r) …`) und den Feld-Fokus; Module setzen dieselben Werte in ihren eigenen Feldregeln. Nur am
+  Bildschirm (Druck neutral); die Kundenseite (ohne Rahmen) ist nicht betroffen – gemeinsame Regeln in `app.css` nutzen
+  die Werte nur mit Rückfallwert (`var(--r-feld, var(--surface))`).
 
 ### „Liquid Glass“
 

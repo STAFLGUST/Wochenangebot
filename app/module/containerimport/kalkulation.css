@@ -20,11 +20,12 @@
 .kk-tab { border-collapse: collapse; font-size: 13.5px; }
 .kk-tab th { padding: 6px 8px; text-align: left; font-size: 11px; font-weight: 600; color: var(--r-leise); background: var(--r-flaeche-2); border-bottom: 1px solid var(--r-linie); white-space: nowrap; }
 .kk-tab td { padding: 5px 8px; border-top: 1px solid var(--r-linie); vertical-align: top; }
-.kk-tab input, .kk-tab select { box-sizing: border-box; width: 92px; height: 34px; padding: 0 8px; border: 1px solid var(--r-linie-2); border-radius: 8px; background: var(--r-flaeche); color: var(--r-text); font: inherit; font-size: 14px; }
+.kk-tab input, .kk-tab select { box-sizing: border-box; width: 92px; height: 34px; padding: 0 8px; border: 1px solid var(--r-feld-rand); border-radius: 8px; background: var(--r-feld); color: var(--r-text); font: inherit; font-size: 14px; }
+.kk-tab :is(input:not([type=checkbox]), select):focus-visible { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }   /* Feldfarben (Inhaber 04.12.2026) */
 .kk-tab select { width: auto; max-width: 190px; }
 .kk-tab input.breit { width: 190px; } .kk-tab input.mittel { width: 112px; } .kk-tab input.kurz { width: 52px; text-transform: uppercase; }
-.kk-tab input[type=checkbox] { width: 18px; height: 18px; margin-top: 8px; accent-color: var(--r-akzent); }
-.kk-tab input:disabled, .kk-tab select:disabled { background: var(--r-flaeche-2); color: var(--r-text); opacity: 1; }
+.kk-tab input[type=checkbox] { width: 18px; height: 18px; margin-top: 8px; accent-color: var(--r-feld-akzent); }
+.kk-tab input:disabled, .kk-tab select:disabled { background: var(--r-flaeche-2); border-color: var(--r-linie-2); color: var(--r-text); opacity: 1; }
 .kk-anders { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
 .kk-anders i { font-style: normal; font-size: 12px; color: var(--r-leise); }
 .kk-anders input { width: 70px; } .kk-anders input.breit { width: 190px; }

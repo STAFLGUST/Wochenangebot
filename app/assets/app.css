@@ -206,12 +206,12 @@ mark:where(:not(#print-root, #print-root *)) { background: var(--mark); color: i
 .search { position: relative; max-width: 620px; width: 100%; justify-self: center; }
 .search svg.i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search input {
-  width: 100%; height: 40px; padding: 0 76px 0 40px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--surface-2); box-shadow: none; font-size: 14px; outline: none;
+  width: 100%; height: 40px; padding: 0 76px 0 40px; border-radius: 10px; border: 1px solid var(--r-suche-rand, var(--line));
+  background: var(--r-suche, var(--surface-2)); box-shadow: none; font-size: 14px; outline: none;
   transition: border-color .15s, box-shadow .15s;
 }
 .search input::placeholder { color: var(--muted); }
-.search input:focus { border-color: var(--accent-line); box-shadow: var(--focus); }
+.search input:focus { border-color: var(--r-suche-rand-aktiv, var(--accent-line)); box-shadow: var(--r-suche-fokus, var(--focus)); }   /* Suchfelder hellgold (rahmen.css), Kundenseite wie bisher */
 .search input::-webkit-search-cancel-button { display: none; }
 .search-aux { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; }
 .search-clear { width: 28px; height: 28px; border: 0; background: transparent; border-radius: 8px; color: var(--muted); display: grid; place-items: center; }
@@ -365,8 +365,8 @@ kbd { font: 600 11px var(--font); color: var(--muted); border: 1px solid var(--l
 .tabs button[aria-selected="true"] .count { background: var(--accent); color: var(--accent-ink); }
 .toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .select { position: relative; display: inline-flex; }
-.select select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 34px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-sm); font-weight: 500; outline: none; max-width: 230px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
-.select select:focus-visible { box-shadow: var(--focus); }
+.select select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 34px 0 12px; border: 1px solid var(--r-feld-rand, var(--line)); border-radius: 10px; background: var(--r-feld, var(--surface)); box-shadow: var(--shadow-sm); font-weight: 500; outline: none; max-width: 230px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.select select:focus-visible { border-color: var(--r-feld-rand-aktiv, var(--line)); box-shadow: var(--r-feld-fokus, var(--focus)); }   /* Auswahllisten hellgrün (rahmen.css), Kundenseite wie bisher */
 .select svg.i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 2px; box-shadow: var(--shadow-sm); }
 .seg button { height: 30px; width: 34px; border: 0; background: transparent; border-radius: 7px; display: grid; place-items: center; color: var(--muted); }
@@ -548,17 +548,17 @@ dialog.sheet .dlg { height: 100%; max-height: 100dvh; }
 .choice legend { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; padding: 0; }
 .radio { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: border-color .12s, background .12s; }
 .radio:hover { border-color: var(--line-strong); }
-.radio:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.radio:has(input:checked) { border-color: var(--r-feld-akzent, var(--accent)); background: var(--r-feld, var(--accent-soft)); }   /* gewählt in Feldfarbe (rahmen.css), Kundenseite wie bisher */
 .radio:has(input:disabled) { opacity: .5; cursor: not-allowed; }
-html { accent-color: var(--accent); }   /* Häkchen, Auswahlknöpfe, Regler überall in der Akzentfarbe */
+html { accent-color: var(--r-feld-akzent, var(--accent)); }   /* Häkchen, Auswahlknöpfe, Regler überall in der Feldfarbe (rahmen.css), sonst in der Akzentfarbe */
 /* Lange Platzhalter (und Werte) in einzeiligen Feldern enden sichtbar mit „…“ statt mitten im Wort – auf jeder Seite */
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { text-overflow: ellipsis; }
-.radio input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.radio input { accent-color: var(--r-feld-akzent, var(--accent)); width: 16px; height: 16px; margin: 0; }
 .radio .r-t { flex: 1; font-weight: 550; }
 .radio .r-s { display: block; font-size: 12.5px; color: var(--muted); font-weight: 400; }
 .radio .n { font-variant-numeric: tabular-nums; color: var(--text-2); font-weight: 600; }
 .check { display: flex; align-items: center; gap: 10px; font-size: 13.5px; cursor: pointer; }
-.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.check input { accent-color: var(--r-feld-akzent, var(--accent)); width: 16px; height: 16px; margin: 0; }
 /* Fingerbedienung: Kästchen 20 px in einer mindestens 36 px hohen Zeile (die ganze Zeile schaltet) */
 @media (pointer: coarse) {
   .check { min-height: 36px; }
