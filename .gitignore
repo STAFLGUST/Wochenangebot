@@ -19,3 +19,6 @@ deploy/.sichern-release.sh
 deploy/.dateien_sichern-release.py
 # Prüfliste der Dateiprüfung: entsteht beim Einspielen aus dem freigegebenen Commit (deploy/bereitstellen.py)
 app/api/lib/integritaet-liste.php
+# Lokale Einstellungen von Editor und Claude Code – nie ins Repository
+.vscode/
+.claude/settings.local.json
