@@ -9,6 +9,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
 | `.env.example` | plattform | – |
+| `.gitattributes` | plattform | – |
 | `.gitignore` | plattform | – |
 | `.gitleaks.toml` | plattform | Secret-Scan (gitleaks) |
 | `AGENTS.md` | plattform | Arbeitsregeln für Entwickler und KI-Agenten |
