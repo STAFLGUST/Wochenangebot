@@ -617,7 +617,22 @@
   const K_FELDER = ['firma', 'nr', 'gruppe', 'vertreter', 'vertreter2', 'versandart', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'email', 'telefon', 'notiz'];
   // Was das Formular zeigt und schickt – Vergleich nach einem 409 (die Revision gilt für die ganze Kundenliste)
   const kStand = (c) => JSON.stringify(c ? [K_FELDER.map((k) => c[k] || ''), c.active, c.mailAngebot, c.angeboteDirekt || c.angebote, c.login && [c.login.username, c.login.active, c.login.hasPassword]] : null);
-  const offerChip = (id, perGruppe) => `<span class="k-chip${id === OSTD ? ' std' : ''}${perGruppe ? ' grp' : ''}"${perGruppe ? ` title="${id === OSTD ? 'automatisch: Kundengruppe ohne eigenes Angebot' : 'über die Kundengruppe freigeschaltet'}"` : ''}>${esc(offerShort(id))}</span>`;
+  const offerChip = (id, perGruppe) => `<span class="k-chip${id === OSTD ? ' std' : ''}${perGruppe ? ' grp' : ''}"${perGruppe ? ` title="${id === OSTD ? 'automatisch: Kundengruppe ohne eigenes Angebot, kein Angebot angehakt' : 'über die Kundengruppe freigeschaltet'}"` : ''}>${esc(offerShort(id))}</span>`;
+  const viaGruppeHTML = (o) => ` <small class="k-viagr">${icon('users', 'sm')}${o === OSTD ? 'automatisch' : 'über Kundengruppe'}</small>`;
+  /* Hinweis am Angebot im Kunden-Dialog nach dem Stand der Eingabe – wie customer_offers_gruppe (lib/kunden.php): das Angebot der
+     gewählten Kundengruppe („über Kundengruppe“); hat sie keines, „automatisch“ das Wochenangebot, aber nur, solange kein Angebot
+     angehakt ist (Inhaber 04.12.2026). Gruppe unverändert: Stand des Servers, sonst die Zuordnung der Angebote (Stammdaten → Angebote). */
+  function kundeViaGruppe() {
+    const c = editKid ? kunden.find((x) => x.id === editKid) : null;
+    const g = ($('#kunde-body [name="gruppe"]') || {}).value || '';
+    const eigen = !g ? [] : c && g === (c.gruppe || '') ? (c.angeboteGruppe || []).filter((o) => o !== OSTD) : W.offers.filter((o) => (o.gruppen || []).includes(g)).map((o) => o.id);
+    const via = eigen.length ? eigen : g && !$$('#kunde-body [name="angebot"]:checked').length ? [OSTD] : [];
+    for (const x of $$('#kunde-body [name="angebot"]')) {
+      const s = x.parentElement.querySelector('.k-viagr');
+      if (via.includes(x.value) && !s) x.parentElement.insertAdjacentHTML('beforeend', viaGruppeHTML(x.value));
+      else if (!via.includes(x.value) && s) s.remove();
+    }
+  }
   const K_MAX = 500;   // Zeilen in der Kundenliste (Suche/Filter grenzt ein)
   function kVertreterOpts() {
     const n = new Map(); let ohne = 0;
@@ -757,8 +772,8 @@
         ${kundenCrm ? kundeVertrieb(c) : ''}
         ${c && c.wawi ? kundeWawi(c.wawi) : ''}
         <fieldset class="k-set"><legend>Freigeschaltete Angebote</legend>
-          <div class="k-offers-pick">${[OSTD, ...W.offers.map((o) => o.id)].map((o) => `<label class="check"><input type="checkbox" name="angebot" value="${esc(o)}"${has(o) ? ' checked' : ''}> ${esc(offerName(o))}${o === OSTD && W.stdPublic ? ' <small class="muted">(ohnehin öffentlich)</small>' : ''}${perGruppe(o) ? ` <small class="k-viagr">${icon('users', 'sm')}${o === OSTD ? 'automatisch' : 'über Kundengruppe'}</small>` : ''}</label>`).join('')}</div>
-          <p class="hint">Der Kunde sieht nach der Anmeldung diese Angebote und zusätzlich das Angebot seiner Kundengruppe (Stammdaten → Angebote); hat die Gruppe kein eigenes Angebot, automatisch das Wochenangebot. Ist mehr als eines freigeschaltet, kann er zwischen ihnen wechseln.</p>
+          <div class="k-offers-pick">${[OSTD, ...W.offers.map((o) => o.id)].map((o) => `<label class="check"><input type="checkbox" name="angebot" value="${esc(o)}"${has(o) ? ' checked' : ''}> ${esc(offerName(o))}${o === OSTD && W.stdPublic ? ' <small class="muted">(ohnehin öffentlich)</small>' : ''}${perGruppe(o) ? viaGruppeHTML(o) : ''}</label>`).join('')}</div>
+          <p class="hint">Der Kunde sieht nach der Anmeldung diese Angebote und zusätzlich das Angebot seiner Kundengruppe (Stammdaten → Angebote). Hat die Gruppe kein eigenes Angebot und ist hier keines angehakt, bekommt er automatisch das Wochenangebot. Ist mehr als eines freigeschaltet, kann er zwischen ihnen wechseln.</p>
         </fieldset>
         ${c ? `<fieldset class="k-set"><legend>E-Mail an den Kunden</legend>
           <div class="k-mailact">
@@ -837,6 +852,7 @@
       <p class="hint">Aus dem Kundendaten-Export der Warenwirtschaft (Stammdaten → Kunden → CSV importieren); hier nur zur Ansicht, geändert wird in der Warenwirtschaft.</p></details>`;
   }
   $('#kunde-body').addEventListener('change', (e) => {
+    if (e.target.name === 'angebot' || e.target.name === 'gruppe') { kundeViaGruppe(); return; }
     if (e.target.name === 'pwmode') { for (const el of $$('#kunde-body .k-pwfld')) el.hidden = e.target.value !== 'manual'; return; }
     if (e.target.name === 'hasLogin') {
       $('#kunde-body .k-login').hidden = !e.target.checked;

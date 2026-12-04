@@ -104,7 +104,31 @@ ids = lambda cl: [o['id'] for o in cl.call('kunde_status')[1]['kunde']['angebote
 # ---------- Angebote ↔ Kundengruppen ----------
 o = A.call('offers')[1]
 check('Angebote ohne Kundengruppen (Ausgangslage)', all('gruppen' not in x for x in o['offers']) and 'stdGruppen' not in o)
-check('Ausgangslage: Gruppe ohne Angebot bekommt das Wochenangebot, Kunde ohne Gruppe nicht', ids(K5) == ['std'] and ids(K7) == ['std', 'bela'], (ids(K5), ids(K7)))
+check('Ausgangslage: Gruppe ohne Angebot und nichts angehakt → Wochenangebot automatisch', ids(K5) == ['std'], ids(K5))
+# Automatisches Wochenangebot nur ohne direkte Freischaltung (Inhaber 04.12.2026): wer ein anderes Angebot anhakt und das
+# Wochenangebot nicht, will es nicht – Gruppe 7 hat hier noch kein eigenes Angebot, K7 hat „bela“ direkt
+kl = {c['id']: c for c in A.call('kunden')[1]['customers']}
+check('Gruppe ohne Angebot, direkt ein anderes Angebot: kein automatisches Wochenangebot (Kundenseite, Kundenliste)',
+      ids(K7) == ['bela'] and kl[k7['id']]['angebote'] == ['bela'] and kl[k7['id']]['angeboteDirekt'] == ['bela'] and kl[k7['id']]['angeboteGruppe'] == [],
+      (ids(K7), {k: kl[k7['id']][k] for k in ('angebote', 'angeboteDirekt', 'angeboteGruppe')}))
+
+
+def k5_angebote(liste):
+    """Direkt freigeschaltete Angebote von K5 setzen (kunde_save ändert nur mitgeschickte Felder)"""
+    st_, r_ = A.call('kunde_save', {'id': k5['id'], 'rev': A.call('kunden')[1]['rev'], 'angebote': liste})
+    assert st_ == 200, r_
+
+
+k5_angebote(['bela'])
+check('Gruppe ohne Angebot, nur ein anderes angehakt: nur dieses', ids(K5) == ['bela'], ids(K5))
+k5_angebote(['std', 'bela'])
+check('Wochenangebot zusätzlich angehakt: beide', ids(K5) == ['std', 'bela'], ids(K5))
+em = A.call('versand_empfaenger&art=woche')[1]
+zeile = {z['id']: z for z in em.get('empfaenger', []) + em.get('ausgeschlossen', [])}
+check('Versand des Wochenangebots: Empfänger mit denselben wirksamen Angeboten', zeile[k5['id']]['angebote'] == ['std', 'bela'] and zeile[k7['id']]['angebote'] == ['bela'],
+      {k: zeile.get(k, {}).get('angebote') for k in (k5['id'], k7['id'])})
+k5_angebote([])
+check('Haken wieder entfernt: Wochenangebot wieder automatisch', ids(K5) == ['std'] and next(c for c in A.call('kunden')[1]['customers'] if c['id'] == k5['id'])['angeboteGruppe'] == ['std'], ids(K5))
 offers = [{**x} for x in o['offers']]
 edeka = next(x for x in offers if x['id'] == 'edeka')
 check('Leser darf Angebote nicht ändern', L.call('offers_save', {'rev': o['rev'], 'offers': offers})[0] == 403)
@@ -122,7 +146,7 @@ st, r = E.call('offers_save', {'rev': o['rev'], 'offers': offers, 'stdGruppen': 
 check('Bearbeiter ordnet Kundengruppen zu (doppelte entfallen, Wochenangebot nicht zuordenbar)', st == 200 and next(x for x in r['offers'] if x['id'] == 'edeka')['gruppen'] == ['5'] and 'stdGruppen' not in r and 'stdGruppen' not in doc('angebote'), r)
 check('Kunde der Gruppe sieht das Angebot ohne eigene Freischaltung', ids(K5) == ['edeka'] and K5.call('offer&angebot=edeka')[0] == 200, ids(K5))
 check('Gruppe mit Angebot: kein automatisches Wochenangebot mehr', 'std' not in ids(K5))
-check('Kunde anderer Gruppe nicht', 'edeka' not in ids(K7) and K7.call('offer&angebot=edeka')[0] == 403 and ids(K7) == ['std', 'bela'], ids(K7))
+check('Kunde anderer Gruppe nicht', 'edeka' not in ids(K7) and K7.call('offer&angebot=edeka')[0] == 403 and ids(K7) == ['bela'], ids(K7))
 kl = {c['id']: c for c in A.call('kunden')[1]['customers']}
 check('Kundenliste: wirksam, direkt und über Gruppe getrennt', kl[k5['id']]['angebote'] == ['edeka'] and kl[k5['id']]['angeboteDirekt'] == [] and kl[k5['id']]['angeboteGruppe'] == ['edeka']
       and kl[k7['id']]['angeboteDirekt'] == ['bela'], {k: kl[k5['id']][k] for k in ('angebote', 'angeboteDirekt', 'angeboteGruppe')})
@@ -298,6 +322,32 @@ with sync_playwright() as p:
     g7 = '#of-gruppen-body .ofg-list li:has(input[value="7"])'
     check('Gruppenauswahl: Gruppe eines anderen Angebots gesperrt', a.locator(g7 + ' input').is_disabled() and 'bei „Wochenangebot Bela“' in a.inner_text(g7), a.inner_text(g7))
     a.click('#of-gruppen-body [data-close]')
+    std_kunden = sum('std' in c['angebote'] for c in A.call('kunden')[1]['customers'])
+    check('Angebote: Kundenzahl des Wochenangebots wie auf dem Server (ohne Kunden mit anderem angehakten Angebot)',
+          a.inner_text('#view-angebote tr.of-std td[data-l="Kunden"]') == str(std_kunden), (a.inner_text('#view-angebote tr.of-std td[data-l="Kunden"]'), std_kunden))
+
+    # ---------- Kunden-Dialog: „automatisch“ am Wochenangebot folgt der Eingabe (Inhaber 04.12.2026) ----------
+    # Gruppe 1 hat hier noch kein eigenes Angebot (das legt erst der Preisimport unten an), Gruppe 5 hat Edeka
+    a.click('#vt-kunden'); a.wait_for_selector('#k-list tr[data-kid]')
+    a.click('#k-list tr[data-kid]:has-text("Kantine Gruppe Fünf")'); a.wait_for_selector('#dlg-kunde[open]')
+    via = lambda: a.eval_on_selector_all('#kunde-body .k-offers-pick label:has(.k-viagr)', 'ls => ls.map((l) => [l.querySelector("input").value, l.querySelector(".k-viagr").textContent.trim()])')   # noqa: E731
+    check('Kunden-Dialog: Angebot der Gruppe gekennzeichnet, kein „automatisch“', via() == [['edeka', 'über Kundengruppe']], via())
+    a.select_option('#kunde-body [name="gruppe"]', '1')
+    check('andere Gruppe ohne eigenes Angebot, nichts angehakt: Wochenangebot „automatisch“', via() == [['std', 'automatisch']], via())
+    a.check('#kunde-body [name="angebot"][value="bela"]')
+    check('anderes Angebot angehakt: „automatisch“ verschwindet sofort', via() == [], via())
+    a.locator('#kunde-body .k-offers-pick').scroll_into_view_if_needed()
+    a.screenshot(path=SH + '/kunde-angebote-ohne-automatik.png')
+    a.uncheck('#kunde-body [name="angebot"][value="bela"]')
+    check('Haken wieder entfernt: „automatisch“ erscheint wieder', via() == [['std', 'automatisch']], via())
+    a.check('#kunde-body [name="angebot"][value="std"]')
+    check('Wochenangebot selbst angehakt: direkt freigeschaltet, ohne „automatisch“', via() == [], via())
+    a.select_option('#kunde-body [name="gruppe"]', '5')
+    check('zurück zur eigenen Gruppe: Angebot der Gruppe wieder gekennzeichnet', via() == [['edeka', 'über Kundengruppe']], via())
+    hinweis = a.inner_text('#kunde-body .k-offers-pick + .hint')
+    check('Erklärtext nennt die Regel', 'kein eigenes Angebot und ist hier keines angehakt' in hinweis, hinweis)
+    a.click('#kunde-body [data-close]')
+    check('Dialog ohne Speichern geschlossen: Freischaltung unverändert', next(c for c in doc('kunden')['customers'] if c['id'] == k5['id'])['angebote'] == [])
 
     # ---------- Artikelpreise: nur noch über Verwaltung → Import (Auftrag des Inhabers 04.11.2026) ----------
     check('Angebote: kein Knopf „Preise importieren“ mehr, Verweis auf Verwaltung → Import', a.locator('#view-angebote [data-ofa="preise"]').count() == 0
