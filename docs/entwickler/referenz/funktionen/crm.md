@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 324 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 328 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -217,6 +217,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 
 - `imBereich(k, d)`
 - `heuteDran(liste, d)` – Heute dran: fällige Wiedervorlagen (überfällige zuerst), Bestellpausen (Signal des Servers), Anrufe laut Rhythmus
+- `schonKontakt(bereich, dran)` – „Heute schon Kontakt“: alle Kunden der Ansicht mit Kontakt von heute, der jüngste zuerst – dazu der wichtigste Grund, aus dem sie heute noch dran sind (dran …
 
 **Laden**
 
@@ -231,6 +232,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 - `wenigerText(s)`
 - `wegText(s)`
 - `heuteZeile(h)`
+- `kontaktZeile(x)` – Zeile unter „Heute schon Kontakt“: Grund (sonst „Kontakt“), Kunde, was heute war und von wem, rechts Haken mit Uhrzeit
 - `signalZeile(s)`
 - `balken(reihe)` – Zwölf Monatsbalken (Umsatz, sonst Menge); der laufende Monat (bis zum Stand) heller
 - `aktivitaeten(liste, titel)`
@@ -242,6 +244,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 **Cockpit zeichnen**
 
 - `rendern()`
+- `heuteKarte(heute, schon, d)` – Kachel „Heute dran“: oben, wer noch offen ist (Wiedervorlagen, Bestellpausen, Anrufe), darunter „Heute schon Kontakt“ – je Liste die ersten Zeilen, der Rest …
 - `mhdKarte(d)` – Kachel „MHD-Ware“: Kunden der Ansicht (dringendstes MHD zuerst, Reihenfolge vom Server) mit ihren Artikeln kurz vor Ablauf
 - `mhdWiedervorlage(knopf)` – Wiedervorlage für heute: je Artikel des Kunden „MHD-Ware anbieten: …“ (Text und MHD bildet der Server)
 - `wertEuro(s)` – Wirtschaftliches Gewicht eines Signals in Cent (Master: Sortierung „Auffällige Kunden“)
@@ -286,6 +289,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 **Reiter**
 
 - `zeigeTab(tab)`
+- `amOrt(neu)` – Neu zeichnen, ohne dass die Liste springt (Inhaber 04.12.2026): Bildlauf der Seite und der Tabellen im offenen Reiter bleibt – für alles, was die Liste …
 - `zeichne()`
 
 **Daten**

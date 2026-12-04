@@ -93,6 +93,7 @@ body.crm .crm-kopf .brand-logo { height: 28px; width: auto; }
 .crm-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--r-text-2);
   font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .crm-tabs button[aria-selected="true"] { background: var(--r-flaeche); color: var(--r-text); box-shadow: var(--r-schatten-aktiv); }
+.crm-tabs button[hidden] { display: none; }   /* Reiter „Wiedervorlagen“ vorerst ausgeblendet (Inhaber 04.12.2026) */
 .crm-zahl { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--crm-akzent); color: #fff; font-size: 12px; line-height: 20px; text-align: center; box-sizing: border-box; }
 .crm-zahl[hidden] { display: none; }
 
@@ -478,6 +479,20 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ck-wv { flex: none; height: 30px; font-size: 13px; }
 .crm-ck-mehr { margin-top: 10px; height: 32px; font-size: 13px; }
 .crm-ck-gruppe h4 { margin: 12px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--crm-muted); }
+/* „Heute dran“ (Inhaber 04.12.2026): unten abgesetzt „Heute schon Kontakt“ – Kunde gedämpft, rechts Haken mit Uhrzeit */
+.crm-ck-schon { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--crm-linie); }
+.crm-ck-schon h4 { margin: 0 0 2px; display: flex; align-items: center; gap: 8px; }
+.crm-ck-liste li.kontakt .crm-firma { color: var(--crm-muted); }
+.crm-ck-liste .wann.ok { display: inline-flex; align-items: center; gap: 4px; color: var(--crm-ok); }
+.crm-ck-liste .wann .i { width: 15px; height: 15px; }
+.crm-ck-art.kontakt { background: var(--crm-aus); color: var(--crm-muted); }
+/* Top-Kunden immer zugeklappt (Inhaber 04.12.2026): der Titel ist die Klappe, Pfeil rechts wie bei den Kennzahlen */
+.crm-ck-topklappe > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; cursor: pointer; list-style: none; }
+.crm-ck-topklappe > summary::-webkit-details-marker { display: none; }
+.crm-ck-topklappe > summary .i { color: var(--crm-muted); transform: rotate(-90deg); transition: transform .15s; }
+.crm-ck-topklappe[open] > summary { margin-bottom: 8px; }
+.crm-ck-topklappe[open] > summary .i { transform: rotate(90deg); }
+.crm-ck-topklappe > .crm-klein { margin: 0 0 6px; }
 .crm-ck-tabelle { display: flex; flex-direction: column; font-size: 14px; }
 .crm-ck-zeile { display: grid; grid-template-columns: var(--ck-spalten); gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--crm-linie); }
 .crm-ck-zeile.kopf { border-top: 0; padding-top: 2px; font-size: 11.5px; font-weight: 650; color: var(--crm-muted); text-transform: uppercase; letter-spacing: .04em; }

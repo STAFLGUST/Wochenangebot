@@ -438,7 +438,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `crm.css` | crm | STAFL-Plattform · CRM · Vertrieb – Gestaltung wie Dashboard und HR („Liquid Glass“): heller Grund mit weichen Farbflächen, Glasflächen für Kopf, Karten und Tabellen. |
 | `crm.js` | crm | STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei. |
 | `einzelangebot.js` | crm | STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „Angebote“; Auftrag des Inhabers 01.11.2026) Wie in der Angebotsübersicht des Eingabebereichs |
-| `index.html` | crm | Seite „STAFL-Plattform · CRM · Vertrieb“ |
+| `index.html` | crm | Reiter „Wiedervorlagen“ vorerst ausgeblendet (Inhaber 04.12.2026): fällige Wiedervorlagen stehen im Cockpit unter „Heute dran“ |
 | `interessen.js` | crm | STAFL-Plattform · CRM · „Interessiert sich für“ (Inhaber 03.12.2026) Was einem Kunden, Interessenten oder Kontakt der Akquise wichtig ist – ohne Artikel: ein Interesse besteht aus Bausteinen (z. |
 | `senden.js` | crm | STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026) Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per E-Mail senden“ … |
 

@@ -1,5 +1,7 @@
 /* STAFL-Plattform · CRM · Vertrieb
-   Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei.
+   Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei. Der Reiter
+   „Wiedervorlagen“ ist vorerst ausgeblendet (Inhaber 04.12.2026; die Ansicht bleibt im Code, die Adresse „#wiedervorlagen“
+   öffnet das Cockpit mit „Heute dran“).
    Kunden kommen aus den Stammdaten der Verwaltung (nur lesend, außer Vertreter 2 über die Schnittstelle der Verwaltung);
    das CRM ergänzt je Kunde ein Kundenblatt (Ansprechpartner, Kategorie = Feld segment, Status Aktiv/Interessent/Inaktiv, Wann/Erledigt,
    Wiedervorlage, Kontaktpräferenz), Interessenten und den Aktivitätenverlauf; den nächsten Schritt setzt die Notiz der Übersicht.
@@ -13,6 +15,7 @@
    (Inhaber 02.12.2026). Adresse „#<reiter>“ wählt den Reiter, „#kunden/neu“ öffnet zusätzlich „Neuer Interessent“ (Schnellaktion
    der Startseite des Dashboards), die alte Adresse „#mhd“ das Cockpit mit der Kachel „MHD-Ware“. „Neuer Interessent“ legt seit
    04.12.2026 (Inhaber) einen Kontakt der Akquise an (akquise.js); das alte Fenster #dlg-interessent ändert nur noch die Adresse.
+   Nach dem Schließen des Kunden-Pop-ups bleibt die Liste, wo sie war (Inhaber 04.12.2026): Bildlauf der Seite und der Tabellen.
    Kein Inline-Skript (Content-Security-Policy), keine fremden Kartendienste: Detailkarte mit Straßen und Gebäuden vom
    eigenen Server (../../assets/detailkarte.js, OpenStreetMap), sonst zeichnet die Seite selbst (Umrisse
    ../../assets/karte.json); PLZ-Mittelpunkte plz.json, Nielsen-Gebiete nielsen.json (werkzeuge/nielsen_gebiete.py). */
@@ -188,6 +191,15 @@
     zeichne();
   }
   $('#crm-tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) zeigeTab(b.dataset.tab); });
+  /* Neu zeichnen, ohne dass die Liste springt (Inhaber 04.12.2026): Bildlauf der Seite und der Tabellen im offenen Reiter
+     bleibt – für alles, was die Liste hinter dem Kunden-Pop-up neu zeichnet (Schließen, Ansprechpartner, Adresse). Filter
+     und Reiterwechsel zeichnen ohne amOrt und beginnen oben. */
+  function amOrt(neu) {
+    const panel = $('#tab-' + S.tab), y = scrollY, lauf = $$('.crm-tabelle-rahmen', panel).map((el) => el.scrollTop);
+    neu();
+    $$('.crm-tabelle-rahmen', panel).forEach((el, i) => { if (lauf[i]) el.scrollTop = lauf[i]; });
+    if (scrollY !== y) scrollTo(scrollX, y);
+  }
   function zeichne() {
     const n = faellig().length;
     $('#crm-faellig').hidden = !n; $('#crm-faellig').textContent = n || '';
@@ -1011,7 +1023,7 @@
   /* Nach dem Speichern von Ansprechpartnern: Karten, Menüs „Anrufen“ und „E-Mail“, Übersicht und die Liste dahinter neu zeigen */
   function kontakteNeuZeichnen(k) {
     if (offenKey === k.key && $('#kontakte')) { $('#kontakte').innerHTML = kontaktKarten(k); kopfAktionen(k); uebersichtNeu(k); }
-    if (S.tab === 'kunden') kunden(); else if (S.tab === 'wiedervorlagen') wiedervorlagen(true);
+    amOrt(() => { if (S.tab === 'kunden') kunden(); else if (S.tab === 'wiedervorlagen') wiedervorlagen(true); });
   }
 
   /* ---------- Fenster „Ansprechpartner“ (anlegen, ändern, entfernen, Hauptansprechpartner) ----------
@@ -1170,6 +1182,8 @@
   /* Neue Aktivität in den Daten der Seite (Cockpit „letzte Aktivitäten“, Statistik) */
   function neueAktivitaet(a) {
     S.d.letzte.unshift(a); S.d.letzte = S.d.letzte.slice(0, 30);
+    // Cockpit „Heute schon Kontakt“: wie crm_start – reine Notizen zählen nicht
+    if (a.art !== 'Notiz') { S.d.heuteKontakt = S.d.heuteKontakt || {}; S.d.heuteKontakt[a.key] = { art: a.art, at: a.at, von: a.von }; }
     S.d.statistik.gesamt++; S.d.statistik.tage30++; S.d.statistik.jeArt[a.art] = (S.d.statistik.jeArt[a.art] || 0) + 1;
   }
 
@@ -1223,7 +1237,7 @@
     ersetze(r.data.kunde);
     d.close();
     toast(b.id ? 'Interessent gespeichert.' : 'Interessent angelegt.');
-    zeichne();
+    amOrt(zeichne);
     oeffne(r.data.kunde.key);
   }
 
@@ -1321,7 +1335,18 @@
   }
   $('#dlg-kunde').addEventListener('cancel', (e) => { if (!kuSchliessenOk()) e.preventDefault(); });
   // Nach dem Schließen des Kundenblatts die aktuelle Ansicht mit den neuen Werten zeichnen
-  $('#dlg-kunde').addEventListener('close', () => { offenKey = ''; zeichne(); });
+  /* Pop-up zu: die Liste dahinter neu zeichnen, ohne dass sie springt (amOrt). Der Browser hat den Fokus beim Schließen schon
+     auf den Knopf gesetzt, der das Pop-up geöffnet hat – das Neuzeichnen ersetzt ihn, darum bekommt der neue Knopf an derselben
+     Stelle den Fokus (Tastatur), ohne die Liste zu verschieben */
+  $('#dlg-kunde').addEventListener('close', () => {
+    const key = offenKey, panel = $('#tab-' + S.tab);
+    offenKey = '';
+    const knoepfe = () => (key ? $$(`[data-oeffnen="${CSS.escape(key)}"]`, panel) : []);
+    const welcher = knoepfe().indexOf(document.activeElement);
+    amOrt(zeichne);
+    const b = welcher >= 0 && knoepfe()[welcher];
+    if (b) b.focus({ preventScroll: true });
+  });
   addEventListener('resize', () => { if (S.tab === 'karte' && vb) { vb = seitenVerhaeltnis(vb); kartenAusschnitt(); } });
 
   async function exportieren() {
@@ -1360,7 +1385,8 @@
     setzeDaten(r.data);
     S.kunden.mein = !!r.data.ich;   // Verkäufer: Kundenliste zuerst mit seinen Kunden (Vertreter oder Vertreter 2; Auswahl „Alle“ daneben)
     $('#crm-login').hidden = true; $('#crm-app').hidden = false;
-    const [h, aktion] = location.hash.slice(1).split('/'), tab = h === 'mhd' ? 'cockpit' : h;
+    // alte Adressen: „#mhd“ (Kachel im Cockpit) und „#wiedervorlagen“ (Reiter vorerst ausgeblendet, Inhaber 04.12.2026)
+    const [h, aktion] = location.hash.slice(1).split('/'), tab = h === 'mhd' || h === 'wiedervorlagen' ? 'cockpit' : h;
     zeigeTab($(`#crm-tabs button[data-tab="${CSS.escape(tab)}"]:not([hidden])`) ? tab : 'kunden');
     signaleLaden();
     if (window.STAFL_CRM_AKQUISE) window.STAFL_CRM_AKQUISE.start(CK);   // Zahl „heute dran“ am Reiter
