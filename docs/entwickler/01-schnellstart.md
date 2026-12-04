@@ -50,8 +50,8 @@ Eingabebereich. Wie sich die Oberflächen je Host unterscheiden: [02 Architektur
 - **Zeilenenden:** `.gitattributes` checkt Textdateien auch bei `core.autocrlf=true` mit LF aus. Sonst liest die App
   ihre Daten-Dateien nicht („Eingabebereich nicht erreichbar“), und die Prüfsummen der Fremdbibliotheken passen nicht.
   Eine Arbeitskopie, die vor dem 04.12.2026 ausgecheckt wurde, stellt man einmal um. Das geht nur bei sauberem Stand
-  (`git status` zeigt keine Änderungen), denn der Befehl überschreibt die Dateien der Arbeitskopie:
-  `git checkout-index --force --all`.
+  (`git status` zeigt keine Änderungen), denn der Befehl schreibt alle Dateien der Arbeitskopie neu:
+  `git rm -r -q --cached . && git reset -q --hard`. Nicht versionierte Dateien wie `.vscode/` bleiben erhalten.
 - **Geht:** `werkzeuge/lokal.py` (Speicher Dateien), `regeln.py`, `doku.py`, `asset_versionen.py`, `integritaet.py`,
   Bildschirmfotos mit Playwright.
 - **Geht nicht:** `--sqlite` und die E2E-Suite (`tests/run_e2e.py`). Sie brauchen Linux: Prozessgruppen in
