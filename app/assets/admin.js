@@ -2295,9 +2295,11 @@
   const kgName = (nr) => (ofKg.find((g) => g.nr === nr) || {}).name || '';
   /* Kundengruppe → Angebot (Stand der Eingabe); jede Gruppe gehört zu höchstens einem Angebot */
   const ofGruppeBei = (nr, ausser) => offerEdit.find((o, i) => i !== ausser && (o.gruppen || []).includes(nr));
+  /* Wochenangebot: direkt angehakt oder automatisch (Gruppe ohne eigenes Angebot und kein Angebot direkt freigeschaltet –
+     wie customer_offers_gruppe in lib/kunden.php, Inhaber 04.12.2026) */
   function ofKundenZahl(id, gruppen) {
     if (!ofKunden) return null;
-    if (id === OSTD) return ofKunden.filter((c) => (c.angeboteDirekt || c.angebote || []).includes(OSTD) || (c.gruppe && !ofGruppeBei(c.gruppe, -1))).length;
+    if (id === OSTD) return ofKunden.filter((c) => (c.angeboteDirekt || c.angebote || []).includes(OSTD) || (c.gruppe && !ofGruppeBei(c.gruppe, -1) && !(c.angeboteDirekt || []).length)).length;
     return ofKunden.filter((c) => (c.angeboteDirekt || c.angebote || []).includes(id) || (c.gruppe && gruppen.includes(c.gruppe))).length;
   }
   function ofChips(gruppen, key) {
@@ -2310,7 +2312,7 @@
     const admin = may('angebote.loeschen'), edit = may('angebote.verwalten');
     const kz = (id, gr) => { const n = ofKundenZahl(id, gr); return n === null ? '<span class="muted">—</span>' : fmtInt.format(n); };
     host.innerHTML = `
-      <div class="st-info"><div><strong>Angebote</strong><span class="sub">Jedes Angebot hat seine eigene Artikelliste: unter „Angebot bearbeiten“ das Angebot wählen und Artikel hinzufügen oder entfernen – andere Angebote bleiben unverändert. Angebote mit „Folgt dem Wochenangebot“ (bisherige Einstellung) zeigen dagegen alle Artikel des Wochenangebots. Kundenangebote sind nur nach Anmeldung sichtbar, nie auf der öffentlichen Seite. Jede Kundengruppe lässt sich genau einem Angebot zuordnen; ihre Kunden sehen dieses Angebot automatisch. Kundengruppen ohne eigenes Angebot bekommen automatisch das Wochenangebot. Beim Kunden direkt freigeschaltete Angebote kommen jeweils hinzu; Kunden ohne Kundengruppe sehen nur diese.</span></div>
+      <div class="st-info"><div><strong>Angebote</strong><span class="sub">Jedes Angebot hat seine eigene Artikelliste: unter „Angebot bearbeiten“ das Angebot wählen und Artikel hinzufügen oder entfernen – andere Angebote bleiben unverändert. Angebote mit „Folgt dem Wochenangebot“ (bisherige Einstellung) zeigen dagegen alle Artikel des Wochenangebots. Kundenangebote sind nur nach Anmeldung sichtbar, nie auf der öffentlichen Seite. Jede Kundengruppe lässt sich genau einem Angebot zuordnen; ihre Kunden sehen dieses Angebot automatisch. Kundengruppen ohne eigenes Angebot bekommen automatisch das Wochenangebot – aber nur Kunden, bei denen kein Angebot direkt angehakt ist. Beim Kunden direkt freigeschaltete Angebote kommen jeweils hinzu; Kunden ohne Kundengruppe sehen nur diese.</span></div>
         <span class="ms-state${ofDirty ? ' saving' : ''}" id="of-state">${ofDirty ? 'Nicht gespeichert' : ''}</span></div>
       <div class="gcard of-card"><table class="etab oftab"><thead><tr><th>Angebot</th><th>Kundengruppen</th><th class="of-fb">Artikelliste</th><th class="num-s">Artikel</th><th class="num-s">Kunden</th><th class="act"></th></tr></thead><tbody>
         <tr class="of-std" data-ofk="std"><td><strong>Wochenangebot</strong><div class="sub">Standard · ${offerEdit.stdPublic ? 'öffentlich ohne Anmeldung' : 'nur für angemeldete Kunden'}</div>
