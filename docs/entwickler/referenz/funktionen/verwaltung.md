@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 240 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 242 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/auswertung.php`
 
@@ -219,6 +219,7 @@ _Wochenangebot – Eingabebereich, Verwaltung Mitarbeiter, Bestellungen, Kunden,
 
 **Kunden (Administrator)**
 
+- `kundeViaGruppe()` – Hinweis am Angebot im Kunden-Dialog nach dem Stand der Eingabe – wie customer_offers_gruppe (lib/kunden.php): das Angebot der gewählten Kundengruppe („über …
 - `kVertreterOpts()`
 - `kStatusOpts()`
 - `kGruppenOpts()`
@@ -400,6 +401,8 @@ _Stammdaten → Angebote mit Kundengruppen (Freischaltung über die Gruppe), Imp
 
 **Angebote ↔ Kundengruppen**
 
+- `k5_angebote(liste)` – Direkt freigeschaltete Angebote von K5 setzen (kunde_save ändert nur mitgeschickte Felder)
+
 **Kundenimport: Schnittstelle**
 
 **Kundenimport: alle Spalten (Daten der Warenwirtschaft) und Aktiv-Regel (18 Monate)**
@@ -410,6 +413,8 @@ _Stammdaten → Angebote mit Kundengruppen (Freischaltung über die Gruppe), Imp
 **Stammdaten → Angebote**
 
 **Kundengruppe nur einmal zuordenbar**
+
+**Kunden-Dialog: „automatisch“ am Wochenangebot folgt der Eingabe (Inhaber 04.12.2026)**
 
 **Artikelpreise: nur noch über Verwaltung → Import (Auftrag des Inhabers 04.11.2026)**
 

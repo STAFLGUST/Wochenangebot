@@ -64,14 +64,16 @@ function customer_offers_direct(array $c): array
     return array_values(array_filter($c['angebote'] ?? [], function ($o) use ($known) { return in_array($o, $known, true); }));
 }
 /* Über die Kundengruppe: das Angebot, dem die Gruppe zugeordnet ist (Stammdaten → Angebote). Hat die Gruppe kein
-   Angebot, gilt automatisch das Wochenangebot. Kunden ohne Gruppe sehen nur ihre direkten Freischaltungen. */
+   Angebot, gilt automatisch das Wochenangebot – aber nur, solange beim Kunden kein Angebot direkt freigeschaltet ist
+   (Inhaber 04.12.2026: wer ein anderes Angebot anhakt und das Wochenangebot nicht, will es nicht; mit Haken sieht er beide).
+   Kunden ohne Gruppe sehen nur ihre direkten Freischaltungen. Sonderangebote ändern daran nichts. */
 function customer_offers_gruppe(array $c): array
 {
     $g = (string)($c['gruppe'] ?? '');
     if ($g === '') return [];
     $out = [];
     foreach (offers_load()['offers'] as $o) if (!sonder_ist($o) && in_array($g, $o['gruppen'] ?? [], true)) $out[] = $o['id'];
-    return $out ?: [OFFER_STD];
+    return $out ?: (customer_offers_direct($c) ? [] : [OFFER_STD]);
 }
 /* Wirksame Angebote: direkt + Kundengruppe + heute gültige, veröffentlichte Sonderangebote der Kundengruppe (sonder_fuer_kunde,
    Schnittstelle des Moduls Angebot – erweitert 13.11.2026). Reihenfolge wie in der Angebotsverwaltung. */

@@ -631,7 +631,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `openOffers()`
 - `ofReset()`
 - `renderOffersView()`
-- `ofKundenZahl(id, gruppen)`
+- `ofKundenZahl(id, gruppen)` – Wochenangebot: direkt angehakt oder automatisch (Gruppe ohne eigenes Angebot und kein Angebot direkt freigeschaltet – wie customer_offers_gruppe in …
 - `ofChips(gruppen, key)`
 - `renderOffersBody(err)`
 - `ofArtikel(id, fallback)` – Artikel eines Angebots mit der (noch nicht gespeicherten) Regel aus der Eingabe

@@ -577,7 +577,7 @@ Kunden sind eine eigene, externe Nutzergruppe (Dokument `kunden`, Zugang im Feld
   `current_customer()` und `require_customer_csrf()`.
 - **Freigeschaltete Angebote:** `customer_offers()` = direkt beim Kunden (`customer_offers_direct`, nur bekannte
   Angebote, nie Sonderangebote) + über die Kundengruppe (`customer_offers_gruppe`; ohne zugeordnetes Angebot das
-  Wochenangebot) + heute gültige, veröffentlichte Sonderangebote der Kundengruppe (`sonder_fuer_kunde`, Modul Angebot). Die Aktion
+  Wochenangebot – nur, wenn beim Kunden kein Angebot direkt freigeschaltet ist, Inhaber 04.12.2026) + heute gültige, veröffentlichte Sonderangebote der Kundengruppe (`sonder_fuer_kunde`, Modul Angebot). Die Aktion
   `offer` liefert ein nicht öffentliches Angebot nur, wenn es darin steht, und Einzelangebote nur dem eigenen Kunden
   (`$e['kid'] === $k['id']`). Preise löst nur der Server auf (`offer_resolve`, GR-002, GR-005); Bestellpreise rechnet
   nur der Server (GR-004).
