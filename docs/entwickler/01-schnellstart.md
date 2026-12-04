@@ -42,6 +42,21 @@ Lokal fehlt die zentrale Anmeldung über Keycloak (sie läuft nur in der CI-Test
 [07 Tests](07-tests.md)); deshalb gibt es lokal einen Bereich-Host nicht, und alle Ansichten erscheinen in einem
 Eingabebereich. Wie sich die Oberflächen je Host unterscheiden: [02 Architektur](02-architektur.md).
 
+### Unter Windows (ohne WSL)
+
+- **Werkzeuge:** z. B. `winget install PHP.PHP.NTS.8.3 Python.Python.3.12 GitHub.cli`. Im PHP-Ordner `php.ini` aus
+  `php.ini-development` anlegen, darin `extension_dir = "ext"` und die Erweiterungen aus der Tabelle oben einschalten.
+  Statt `python3` heißt der Befehl `python` (`python3` ist unter Windows nur ein Platzhalter des Stores).
+- **Zeilenenden:** `.gitattributes` checkt Textdateien auch bei `core.autocrlf=true` mit LF aus. Sonst liest die App
+  ihre Daten-Dateien nicht („Eingabebereich nicht erreichbar“), und die Prüfsummen der Fremdbibliotheken passen nicht.
+  Eine Arbeitskopie, die vor dem 04.12.2026 ausgecheckt wurde, stellt man einmal um. Das geht nur bei sauberem Stand
+  (`git status` zeigt keine Änderungen), denn der Befehl überschreibt die Dateien der Arbeitskopie:
+  `git checkout-index --force --all`.
+- **Geht:** `werkzeuge/lokal.py` (Speicher Dateien), `regeln.py`, `doku.py`, `asset_versionen.py`, `integritaet.py`,
+  Bildschirmfotos mit Playwright.
+- **Geht nicht:** `--sqlite` und die E2E-Suite (`tests/run_e2e.py`). Sie brauchen Linux: Prozessgruppen in
+  `tests/run_e2e.py` und POSIX-Dateifunktionen in `deploy/datenbank.py`. Unter Windows laufen sie über WSL oder in der CI.
+
 ## Erster Test
 
 ```bash

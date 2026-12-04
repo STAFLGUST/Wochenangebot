@@ -131,9 +131,10 @@ def schreiben(pfad: Path, inhalt: bytes, modus: int = 0o644) -> None:
     try:
         # Zwischendatei nie über einen untergeschobenen Verweis schreiben (wie write_nofollow() in deploy/datenbank.py);
         # os.replace ersetzt danach auch einen Verweis unter dem Zielnamen, statt ihm zu folgen.
+        # O_NOFOLLOW fehlt nur unter Windows (lokaler Start mit werkzeuge/lokal.py); auf dem Server ist es immer gesetzt.
         if os.path.lexists(tmp):
             os.unlink(tmp)
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, modus), 'wb') as f:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), modus), 'wb') as f:
             f.write(inhalt)
         os.chmod(tmp, modus)
         os.replace(tmp, pfad)

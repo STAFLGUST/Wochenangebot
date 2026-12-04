@@ -153,7 +153,7 @@ def pruefungen_im_code(wurzel: Path) -> dict:
             # „angemeldet“ nur, wenn nichts Genaueres gefunden wurde
             if len(gefunden) > 1 and "angemeldet" in gefunden:
                 gefunden.remove("angemeldet")
-            out.setdefault(m.group(1), (str(d.relative_to(wurzel)), gefunden))
+            out.setdefault(m.group(1), (d.relative_to(wurzel).as_posix(), gefunden))
     # Aktionen ohne eigenen case-Block (z. B. Bestellungen in orders.php): Datei, in der der Name vorkommt
     weitere = dateien + sorted(p for p in (wurzel / "app/api/lib").glob("*.php") if not p.name.endswith("-liste.php"))
     texte = {d: d.read_text(encoding="utf-8") for d in weitere if d.is_file()}
@@ -161,7 +161,7 @@ def pruefungen_im_code(wurzel: Path) -> dict:
         if name not in out:
             for d, text in texte.items():
                 if f"'{name}'" in text:
-                    out[name] = (str(d.relative_to(wurzel)), ["siehe Datei"])
+                    out[name] = (d.relative_to(wurzel).as_posix(), ["siehe Datei"])
                     break
     return out
 
@@ -532,7 +532,7 @@ def main(argv=None) -> int:
     befehl = (argv or sys.argv[1:] or ["pruefen"])[0]
     rw = rg.laden()
     soll = alle(rw)
-    alt = sorted(str(p.relative_to(WURZEL)) for p in (WURZEL / ZIEL / "funktionen").glob("*.md") if str(p.relative_to(WURZEL)) not in soll)
+    alt = sorted(p.relative_to(WURZEL).as_posix() for p in (WURZEL / ZIEL / "funktionen").glob("*.md") if p.relative_to(WURZEL).as_posix() not in soll)
     if befehl == "erzeugen":
         for pfad, inhalt in soll.items():
             ziel = WURZEL / pfad

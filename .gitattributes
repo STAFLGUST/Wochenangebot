@@ -1,0 +1,19 @@
+# Zeilenenden: Server, CI und Tests laufen unter Linux – Textdateien sind im Repository LF und werden auch unter Windows
+# (core.autocrlf=true) mit LF ausgecheckt. Sonst liest die App Daten-Dateien `<?php … ?>` + Zeilenumbruch nicht,
+# Shell-Skripte brechen ab und die Prüfsummen in app/assets/vendor/HERKUNFT.toml passen nicht. Unter Linux und macOS
+# ändert sich nichts. Bestehende Windows-Arbeitskopie einmal umstellen: docs/entwickler/01-schnellstart.md.
+* text=auto eol=lf
+
+# Testdateien, die im Repository absichtlich CRLF haben (wie aus Excel/WinAB): byteweise, ohne Umwandlung.
+tests/fixtures/angebote/artikelpreise.csv -text
+tests/fixtures/bestand/bestand.csv -text
+tests/fixtures/containerimport/geodatenkatalog/ForestCover_TreeExtent_GeosEUDR_Thuenen_v1.0.tsv -text
+tests/fixtures/kunden/kundendaten.csv -text
+tests/fixtures/kunden/kundenstamm-komplett.csv -text
+tests/fixtures/kunden/vertreter.csv -text
+tests/fixtures/kundengruppen/kundengruppen-neu.csv -text
+tests/fixtures/kundengruppen/kundengruppen.csv -text
+tests/fixtures/lieferanten/lieferanten.csv -text
+tests/fixtures/lieferanten/versandarten.csv -text
+tests/fixtures/stammdaten/artikelstammdaten.csv -text
+tests/fixtures/stammdaten/vkgruppen.csv -text

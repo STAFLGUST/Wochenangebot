@@ -49,7 +49,8 @@ def main(argv=None) -> int:
     shutil.copytree(REPO / "tests" / "fixtures" / ("data-seed-clean" if a.leer else "data-seed"), daten)
     h = subprocess.run(["php", "-r", "echo password_hash($argv[1], PASSWORD_DEFAULT);", a.passwort],
                        capture_output=True, text=True, check=True).stdout
-    (daten / "admin.php").write_text(GUARD + json.dumps({"hash": h, "created": "2026-10-01T00:00:00Z"}), encoding="utf-8")
+    # Bytes statt Text: unter Windows würde write_text CRLF schreiben, die App liest den Datensatz dann nicht
+    (daten / "admin.php").write_bytes((GUARD + json.dumps({"hash": h, "created": "2026-10-01T00:00:00Z"})).encode("utf-8"))
     if a.sqlite:
         subprocess.run([sys.executable, str(REPO / "deploy" / "datenbank.py"), "migrate", str(daten), "--offline"], check=True)
     sitzungen = WORK / "sitzungen"
