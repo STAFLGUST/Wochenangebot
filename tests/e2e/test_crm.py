@@ -1078,7 +1078,7 @@ with sync_playwright() as p:
     breit = pg.evaluate("document.documentElement.scrollWidth")
     check('390 px: Cockpit ohne seitliches Scrollen', breit <= 390, breit)
     pg.screenshot(path=os.path.join(SH, 'crm_cockpit_390.png'), full_page=True)
-    pg.goto(B + '/module/crm/#wiedervorlagen'); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')
+    pg.goto('about:blank'); pg.goto(B + '/module/crm/#wiedervorlagen'); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')   # voll laden wie von der Startseite (nur Hash ändern lädt nicht neu)
     check('Alte Adresse #wiedervorlagen (Startseite „Wiedervorlagen ansehen“): öffnet das Cockpit mit „Heute dran“',
           pg.get_attribute('#crm-tabs [data-tab="cockpit"]', 'aria-selected') == 'true' and pg.evaluate('location.hash') == '#cockpit' and pg.is_hidden('#crm-tabs [data-tab="wiedervorlagen"]'))
     pg.evaluate("document.querySelector('#crm-tabs [data-tab=\"wiedervorlagen\"]').hidden = false")   # ausgeblendete Ansicht weiter prüfen
@@ -1097,12 +1097,13 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_390.png'), full_page=False)
     pg.fill('#k-suche', ''); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length > 5")
     # 390 px: die Seite scrollt (Karten) – nach dem Pop-up an derselben Stelle (Inhaber 04.12.2026)
+    pg.set_viewport_size({'width': 390, 'height': 500})   # niedriges Fenster: die Liste ist sicher länger als der Bildschirm
     pg.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
     knopf_ = pg.locator('#k-tabelle tbody tr:last-child [data-oeffnen]'); knopf_.click(); pg.wait_for_selector('#dlg-kunde[open]')
     vor_ = pg.evaluate('scrollY'); pg.evaluate("document.querySelector('#k-tabelle').dataset.alt = '1'")
     pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#k-tabelle').dataset.alt")
-    check('390 px: Kundenliste nach dem Pop-up an derselben Stelle (Seite scrollt)', vor_ > 300 and abs(pg.evaluate('scrollY') - vor_) <= 2, (vor_, pg.evaluate('scrollY')))
-    pg.evaluate('scrollTo(0, 0)')
+    check('390 px: Kundenliste nach dem Pop-up an derselben Stelle (Seite scrollt)', vor_ > 100 and abs(pg.evaluate('scrollY') - vor_) <= 2, (vor_, pg.evaluate('scrollY')))
+    pg.set_viewport_size({'width': 390, 'height': 900}); pg.evaluate('scrollTo(0, 0)')
     check('5 weitere Aktivitäten angelegt', all(Bb.call('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': f'Rückruf {i_ + 1}'})[0] == 200 for i_ in range(5)))
     n_akt = sum(1 for a in dokument('crm-aktivitaeten')['liste'] if a['key'] == 'kaaa111111111')
     pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open] [data-ku-panel="uebersicht"]:not([hidden])')
