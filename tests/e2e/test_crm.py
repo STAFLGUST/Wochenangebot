@@ -139,7 +139,7 @@ for a, b in (('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': '
     check(f'{a}: nur ansehen → 403', V.call(a, b)[0] == 403)
 check('crm_export: ohne Exportrecht 403 (bearbeiten genügt nicht)', Bb.call('crm_export', {})[0] == 403)
 check('Website: nur ansehen → 403, nichts gespeichert', V.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'website': 'www.beispiel.example'}})[0] == 403
-      and 'website' not in dokument('crm-kunden')['eintraege'].get('kaaa111111111', {}))
+      and 'website' not in (dokument('crm-kunden') or {'eintraege': {}})['eintraege'].get('kaaa111111111', {}))   # Dokument entsteht erst mit dem ersten Speichern
 
 # ── Genaue Lage der Anschriften (crm_karte, Adressverzeichnis lib/adressen.php; Testadressen tests/fixtures/karte/adressen.json) ──
 check('crm_karte: ohne CRM-Recht 403, ohne Anmeldung 401', O.call('crm_karte')[0] == 403 and N.call('crm_karte')[0] == 401)
