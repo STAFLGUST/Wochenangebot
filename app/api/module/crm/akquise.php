@@ -476,8 +476,8 @@ function akq_stand_setzen(array $b, array $me): array
 /* Ins CRM übernehmen: der Kontakt wird Interessent mit demselben Schlüssel – Kundenblatt, Interessen, Ansprechpartner und
    Verlauf bleiben damit. Vertreter = der des Mitarbeiters, der den Kontakt gezogen hat. Was der Interessent nicht kennt
    (Website, Hinweis, Liste, wer wann gezogen hat, frühere Runden), steht danach als „akquise“ in seinem Kundenblatt: dort
-   behält es auch die Vorversion (crm_kunde_save ändert nur mitgeschickte Felder, GR-006). Der Bereich wird die Kategorie, wenn
-   noch keine gesetzt ist. Drei Schreibvorgänge, jeder für sich wiederholbar: nach einem Abbruch holt ein zweiter Versuch nach,
+   behält es auch die Vorversion (crm_kunde_save ändert nur mitgeschickte Felder, GR-006). Der Bereich wird die Kategorie, die
+   Website das Feld „Website“ des Kundenblatts, wenn dort noch nichts steht. Drei Schreibvorgänge, jeder für sich wiederholbar: nach einem Abbruch holt ein zweiter Versuch nach,
    was fehlt, und legt nichts doppelt an. */
 function akq_uebernehmen($id, array $me): string
 {
@@ -499,7 +499,8 @@ function akq_uebernehmen($id, array $me): string
         }
         $kb = crm_kunden_doc(); $blatt = $kb['eintraege'][$id] ?? [];
         if (!is_array($blatt['akquise'] ?? null)) {
-            $kb['eintraege'][$id] = array_merge($blatt, empty($blatt['segment']) && ($l['bereich'] ?? '') !== '' ? ['segment' => $l['bereich']] : [], [
+            $kb['eintraege'][$id] = array_merge($blatt, empty($blatt['segment']) && ($l['bereich'] ?? '') !== '' ? ['segment' => $l['bereich']] : [],
+                empty($blatt['website']) && ($l['website'] ?? '') !== '' ? ['website' => (string)$l['website']] : [], [
                 'akquise' => ['quelle' => (string)($l['quelle'] ?? ''), 'gezogen' => (string)($l['gezogen'] ?? ''), 'von' => (string)($l['vonName'] ?? ''), 'vonId' => (string)($l['von'] ?? ''),
                               'uebernommen' => date('Y-m-d'), 'website' => (string)($l['website'] ?? ''), 'hinweis' => (string)($l['hinweis'] ?? ''), 'hist' => is_array($l['hist'] ?? null) ? $l['hist'] : [],
                               'standorte' => akq_standorte($l['standorte'] ?? null)],

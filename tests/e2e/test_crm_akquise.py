@@ -293,6 +293,8 @@ blatt = dokument('crm-kunden')['eintraege'][GRILL]
 check('Übernehmen: Website, Hinweis und Herkunft stehen im Kundenblatt (dort behält sie auch die Vorversion), nicht in der Zeile des Interessenten',
       blatt['akquise']['vonId'] == ids['vera'] and blatt['akquise']['website'] == 'grillhaus-muster.example' and blatt['akquise']['quelle'] == 'Gastro Nord 12/2026'
       and not {'akquise', 'website', 'hinweis'} & set(dokument('crm-interessenten')['liste'][0]), blatt.get('akquise'))
+check('Übernehmen: die Website wird das Feld „Website“ des Kundenblatts (Inhaber 04.12.2026)', blatt.get('website') == 'grillhaus-muster.example'
+      and ku['crm']['website'] == 'grillhaus-muster.example', (blatt.get('website'), ku['crm'].get('website')))
 st, d = V.call('crm_start')
 check('Nach der Übernahme: in der Kundenliste, Notizen zählen jetzt mit, nicht mehr in der Akquise', GRILL in [x['key'] for x in d['kunden']] and d['statistik']['gesamt'] == 3
       and GRILL not in [x['key'] for x in V.call('crm_akquise')[1]['kontakte']] and len(V.call('crm_verlauf&key=' + GRILL)[1]['aktivitaeten']) == 3, d.get('statistik'))
@@ -315,6 +317,16 @@ check('Übernehmen ist wiederholbar: der zweite Versuch holt Herkunft und Katego
 st, d = V.call('crm_interessent_save', {'id': GRILL, 'firma': 'Grillhaus Muster GmbH', 'strasse': 'Neue Str. 1', 'plz': '20095', 'ort': 'Hamburg', 'vertreter': '11'})
 check('Interessent später ändern: Website, Hinweis und Herkunft bleiben', st == 200 and d['kunde']['strasse'] == 'Neue Str. 1' and d['kunde']['website'] == 'grillhaus-muster.example'
       and d['kunde']['herkunft']['quelle'] == 'Gastro Nord 12/2026', d)
+# vor dem Feld „Website“ übernommen (Kundenblatt ohne den Schlüssel): die Website der Akquise gilt, bis im Kundenblatt eine eingetragen oder gelöscht wird
+kb = dokument('crm-kunden'); del kb['eintraege'][GRILL]['website']; storage_write('crm-kunden', kb)
+web = lambda: next(x for x in V.call('crm_start')[1]['kunden'] if x['key'] == GRILL)['crm']['website']   # noqa: E731
+check('Website: ältere Übernahme ohne das Feld zeigt die Website der Akquise', web() == 'grillhaus-muster.example')
+V.call('crm_kunde_save', {'key': GRILL, 'felder': {'website': 'https://grillhaus-muster.example/karte'}})
+check('Website: im Kundenblatt eingetragen gilt sie, die der Akquise bleibt als Herkunft', web() == 'https://grillhaus-muster.example/karte'
+      and dokument('crm-kunden')['eintraege'][GRILL]['akquise']['website'] == 'grillhaus-muster.example')
+V.call('crm_kunde_save', {'key': GRILL, 'felder': {'website': ''}})
+check('Website: gelöscht bleibt sie leer (die der Akquise kommt nicht zurück)', web() == '')
+V.call('crm_kunde_save', {'key': GRILL, 'felder': {'website': 'grillhaus-muster.example'}})
 st, d = M.call('crm_akquise_uebernehmen', {'id': STEAK})
 check('Übernehmen durch den Master: Vertreter dessen, der gezogen hat (Tom), und die Vorgeschichte geht mit ins CRM', st == 200 and d['kunde']['vertreter'] == '12'
       and [h['was'] for h in d['kunde']['herkunft']['hist']] == ['kein Interesse: fester Lieferant', 'wieder aufgenommen', 'kein Interesse: fester Lieferant', 'kein Interesse (fester Lieferant), zurück in den Pool']

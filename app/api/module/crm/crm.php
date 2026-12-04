@@ -226,6 +226,16 @@ function crm_bausteine(): array
     return CRM_BAUSTEINE + ($weitere ? ['Weitere' => array_slice(array_values($weitere), 0, 200)] : []);
 }
 
+/* Website im Kundenblatt: eine Adresse wie www.firma.de oder https://firma.de/shop – ohne Leerzeichen, mit Punkt im Namen, nur
+   http(s). Die Oberfläche verlinkt sie (ohne Schema mit https://), daher keine anderen Schemata wie javascript: */
+function crm_website($v): string
+{
+    $t = crm_text($v, 160, 'Website');
+    if ($t !== '' && !preg_match('~^(https?://)?[^\s/?#:@]+\.[^\s/?#:@]{2,}(:\d{1,5})?([/?#]\S*)?$~iu', $t))
+        throw new InvalidArgumentException('Website: bitte eine Adresse wie www.firma.de angeben.');
+    return $t;
+}
+
 /* Felder eines Kundenblatts: Name => [Bezeichnung, Prüfung, im Protokoll mit Wert] */
 function crm_felder(): array
 {
@@ -247,6 +257,7 @@ function crm_felder(): array
         'naechsterSchritt' => ['Nächster Schritt', function ($v) { return crm_text($v, 160, 'Nächster Schritt'); }, false],
         'wiedervorlage' => ['Wiedervorlage am', function ($v) { return crm_datum($v, 'Wiedervorlage'); }, true],
         'praeferenz' => ['Kontaktpräferenz', function ($v) { return crm_text($v, 120, 'Kontaktpräferenz'); }, false],
+        'website' => ['Website', 'crm_website', false],   // Inhaber 04.12.2026: Website auch bei Kunden der Verwaltung und Interessenten
         'notiz' => ['Gesprächsnotiz / Bedarf', function ($v) { return crm_text($v, 2000, 'Notiz'); }, false],
     ];
 }
@@ -255,7 +266,7 @@ function crm_standard(string $status): array
 {
     return ['segment' => 'Nicht zugeordnet', 'status' => $status, 'kontakte' => [], 'interessen' => [], 'rhythmus1' => '', 'rhythmus2' => '',
             'anrufStatus' => 'Offen', 'anrufAktiv' => $status !== 'Inaktiv', 'potenzialKg' => null, 'preisKg' => null, 'dbKg' => null, 'bestellKg' => null,
-            'letzterAuftrag' => '', 'letzterKontakt' => '', 'naechsterSchritt' => '', 'wiedervorlage' => '', 'praeferenz' => '', 'notiz' => ''];
+            'letzterAuftrag' => '', 'letzterKontakt' => '', 'naechsterSchritt' => '', 'wiedervorlage' => '', 'praeferenz' => '', 'notiz' => '', 'website' => ''];
 }
 /* Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006).
    $aktiv: Aktiv-Stand laut Verwaltung bzw. Interessent – bestimmt den Status, solange im CRM keiner gesetzt ist */
@@ -337,6 +348,8 @@ function crm_liste(): array
         if (is_array($a)) {   // aus der Akquise übernommen (akq_uebernehmen): Website, Hinweis und Herkunft stehen im Kundenblatt
             $row += ['website' => (string)($a['website'] ?? ''), 'hinweis' => (string)($a['hinweis'] ?? ''),
                      'herkunft' => ['quelle' => (string)($a['quelle'] ?? ''), 'uebernommen' => (string)($a['uebernommen'] ?? ''), 'hist' => akq_hist($a['hist'] ?? []), 'standorte' => akq_standorte($a['standorte'] ?? null)]];
+            // vor dem Feld „Website“ übernommen: die Website der Akquise gilt, bis im Kundenblatt eine eingetragen (oder gelöscht) wird
+            if (!array_key_exists('website', $blaetter[$i['id']]) && is_string($a['website'] ?? null)) $row['crm']['website'] = $a['website'];
         }
         $out[] = $row;
     }
@@ -510,7 +523,7 @@ function crm_csv(array $liste, array $vertreter): string
     $vn = []; foreach ($vertreter as $v) $vn[$v['nr']] = $v['name'];
     $kopf = ['Art', 'Kundennummer', 'Firma', 'Status', 'Vertreter', 'Vertreter 2', 'Kundengruppe', 'Kategorie', 'Straße', 'PLZ', 'Ort', 'Land', 'Telefon', 'E-Mail',
              'Ansprechpartner', 'Weitere Ansprechpartner', 'Wann', 'Wann 2', 'Erledigt', 'Nächster Schritt', 'Wiedervorlage', 'Letzter Kontakt', 'Letzter Auftrag',
-             'Potenzial kg', 'Netto €/kg', 'DB €/kg', 'Ø Bestellmenge kg', 'Kontaktpräferenz', 'Notiz'];
+             'Potenzial kg', 'Netto €/kg', 'DB €/kg', 'Ø Bestellmenge kg', 'Kontaktpräferenz', 'Notiz', 'Website'];   // neue Spalten nur hinten anfügen
     $zelle = function ($v) {
         $s = is_float($v) ? str_replace('.', ',', (string)$v) : (string)$v;
         if ($s !== '' && strpbrk($s[0], "=+-@\t\r") !== false) $s = "'" . $s;   // keine Formeln in Excel (CSV-Injection), auch nach Tabulator
@@ -524,7 +537,7 @@ function crm_csv(array $liste, array $vertreter): string
             $vn[$k['vertreter']] ?? $k['vertreter'], $vn[$k['vertreter2']] ?? $k['vertreter2'], $k['gruppe'], $c['segment'], $k['strasse'], $k['plz'], $k['ort'],
             $k['land'], $k['telefon'], $k['email'], $k['ansprechpartner'], $weitere, $c['rhythmus1'], $c['rhythmus2'], $c['anrufStatus'], $c['naechsterSchritt'],
             $c['wiedervorlage'], $c['letzterKontakt'], $c['letzterAuftrag'], $c['potenzialKg'] ?? '', $c['preisKg'] ?? '', $c['dbKg'] ?? '', $c['bestellKg'] ?? '',
-            $c['praeferenz'], $c['notiz']]));
+            $c['praeferenz'], $c['notiz'], $c['website']]));
     }
     return "\xEF\xBB\xBF" . implode("\r\n", $zeilen) . "\r\n";
 }

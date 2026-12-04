@@ -5,7 +5,8 @@
      wie im Cockpit beim Öffnen zugeklappt („Kennzahlen“, Inhaber 03.12.2026).
    - Fenster „Aus dem Pool ziehen“ (#dlg-akq-pool): Suche auf dem Server (crm_akquise_pool, der Pool kann groß sein), Bereiche
      zum Antippen, PLZ-Anfang, Liste, „nur mit Telefon“; einzeln ziehen (öffnet den Kontakt) oder mehrere auf einmal.
-   - „Neu anlegen“ / „Firmendaten bearbeiten“ (#dlg-akq-kontakt) und „Importieren“ (#dlg-akq-import: Excel, erstes Tabellenblatt
+   - „Neu anlegen“ / „Firmendaten bearbeiten“ (#dlg-akq-kontakt; dasselbe Fenster als „Neuer Interessent“ über den Knopf
+     „Interessent“ der Kundenliste, crm.js neuerInteressent) und „Importieren“ (#dlg-akq-import: Excel, erstes Tabellenblatt
      als Raster an den Server – Spalten erkennen und Doppelte prüfen macht nur der Server; erst Vorschau, dann übernehmen).
    - Ein gezogener Kontakt öffnet sich im Kunden-Pop-up von crm.js (art „akquise“): Notizen, Wiedervorlage, Ansprechpartner
      und Interessen wie bei jedem Kunden. Diese Datei liefert dafür die Leiste über der Übersicht (Stand, „Ins CRM übernehmen“,
@@ -293,11 +294,15 @@
     if (oeffnen && neu[0]) C.oeffne(neu[0].key);
   }
 
-  /* ---------- Fenster „Neuer Kontakt“ / „Firmendaten bearbeiten“ ---------- */
-  function kontaktDialog(k = null) {
+  /* ---------- Fenster „Neuer Kontakt“ / „Firmendaten bearbeiten“ ----------
+     ausKunden: geöffnet mit dem Knopf „Interessent“ der Kundenliste bzw. „#kunden/neu“ (Inhaber 04.12.2026) – Titel „Neuer
+     Interessent“ mit Hinweis, dass der Kontakt in die Akquise kommt; nach dem Speichern wechselt die Seite zum Reiter „Akquise“ */
+  function kontaktDialog(k = null, ausKunden = false) {
     const d = $('#dlg-akq-kontakt');
     d.dataset.id = k ? k.key : '';
-    $('#akq-kontakt-titel').textContent = k ? 'Firmendaten bearbeiten' : 'Neuer Kontakt';
+    d.dataset.herkunft = !k && ausKunden ? 'kunden' : '';
+    $('#akq-kontakt-titel').textContent = k ? 'Firmendaten bearbeiten' : ausKunden ? 'Neuer Interessent' : 'Neuer Kontakt';
+    $('#aq-kunden-hinweis').hidden = !d.dataset.herkunft;
     for (const f of FELDER) $('#aq-' + f).value = k ? k[f] : '';
     $('#aq-bereich').innerHTML = C.opts(C.daten().segmente, k ? k.akquise.bereich : 'Nicht zugeordnet', null);
     $('#aq-pool-zeile').hidden = !!k; $('#aq-pool').checked = false;
@@ -326,11 +331,12 @@
     }
     if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = C.fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     d.close();
-    if (r.data.pool) { A.d.pool++; C.toast('Kontakt in den Pool gelegt.'); neuZeichnen(); return; }
+    if (r.data.pool) { if (A.d) A.d.pool++; C.toast('Kontakt in den Pool gelegt.'); neuZeichnen(); return; }
     C.ersetze(r.data.kontakt);
     C.toast(id ? 'Firmendaten gespeichert.' : 'Kontakt angelegt.');
     if (!id) A.ansicht = 'meine';
-    neuZeichnen();
+    if (!id && d.dataset.herkunft === 'kunden') { zahl(); C.zeigeTab('akquise'); }   // aus der Kundenliste: zeigen, wo der Kontakt jetzt steht
+    else neuZeichnen();
     C.oeffne(r.data.kontakt.key, id ? 'kundenblatt' : undefined);
   }
 
@@ -448,5 +454,5 @@
     if (e.target.id === 'akq-import-form') { e.preventDefault(); importieren(); }
   });
 
-  window.STAFL_CRM_AKQUISE = { start: (CK) => { mit(CK); return laden(); }, zeichne, leiste, vorgeschichte, standorte };
+  window.STAFL_CRM_AKQUISE = { start: (CK) => { mit(CK); return laden(); }, neu: (CK) => { mit(CK); kontaktDialog(null, true); }, zeichne, leiste, vorgeschichte, standorte };
 })();
