@@ -609,7 +609,7 @@ pfade = [
   "app/assets/theme.js", "app/assets/format.js", "app/assets/suche.js", "app/assets/rahmen.css", "app/assets/rahmen.js", "app/assets/admin.css", "app/assets/admin-rollen.js", "app/assets/admin-rollen-vorschau.js", "app/assets/vendor/**",
   "app/assets/detailkarte.js", "app/assets/karte/**",
   "app/assets/fonts/**", "app/assets/icons/**", "app/assets/logo-*",
-  "Caddyfile", "docker-compose.yml", ".env.example", ".gitignore", ".gitleaks.toml", ".github/**",
+  "Caddyfile", "docker-compose.yml", ".env.example", ".gitattributes", ".gitignore", ".gitleaks.toml", ".github/**",
   "deploy/**", "werkzeuge/**", "regeln/**", "docs/**", "AGENTS.md", "CLAUDE.md", "LIESMICH.md",
   "tests/**",
 ]
