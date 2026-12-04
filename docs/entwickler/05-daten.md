@@ -682,7 +682,9 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   und unter „Weitere“ alles, was schon einmal eingetragen wurde (`crm_bausteine`, in `crm_start`). Der Browser schickt die
   ganze Liste mit `vorher` (409 bei gleichzeitigem Bearbeiten, wie bei den Ansprechpartnern). Nicht im CSV, nicht im Protokoll.
 - **`crm-aktivitaeten`**: `{"rev": 40, "updatedAt": "…", "liste": [{"id": "a…", "key": "k…", "art": "Telefonat", "notiz": "…", "naechster": "…", "faellig": "…", "at": "…", "von": "…", "vonId": "u…", "firma": "Testfirma GmbH", "nr": "10001"}]}`.
-  `firma` und `nr` sind Schnappschüsse (GR-106); höchstens 50 000 Einträge, die ältesten fallen weg.
+  `firma` und `nr` sind Schnappschüsse (GR-106); höchstens 50 000 Einträge, die ältesten fallen weg. `crm_start` liefert daraus
+  zusätzlich `heuteKontakt` (`{"k…": {"art": "Telefonat", "at": "…", "von": "…"}}`, ohne Notiztext): je Kunde die neueste Aktivität
+  seit Mitternacht (Europe/Berlin) außer reinen Notizen – für „Heute schon Kontakt“ im Cockpit; nichts davon wird gespeichert.
 
 ### Marketing (`module/marketing/marketing.php`)
 

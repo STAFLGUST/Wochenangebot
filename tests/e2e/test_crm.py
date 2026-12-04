@@ -21,7 +21,10 @@ Cockpit (crm_cockpit) und Übersicht im Kunden-Pop-up (crm_kunde_umsatz): Mein C
 Master-Cockpit (crm.master: Vergleich, Ansicht je Vertreter, ohne Vertreter, Umsatz ohne Stammsatz), Summen gegen die Testzeilen,
 Signale (Bestellpause = Regel der Umsatzstatistik, kauft weniger, Artikel weg, neu), Rechte € und kg einzeln (nichts davon in der
 Antwort), nie EK/DB/Spanne; Oberfläche (Umschalter, Vertreter-Auswahl, Pop-up-Reiter, Kundenliste „Meine Kunden · Alle · Mit
-Signal“, Handy-Karten, dunkel). Einzelangebot beim Kunden (crm_einzel_*): Rechte (einzelangebote.sehen/bearbeiten und crm.sehen),
+Signal“, Handy-Karten, dunkel). Verkäufer-Cockpit seit 04.12.2026 (Inhaber): „Heute dran“ oben offen, darunter „Heute schon Kontakt“
+(crm_start.heuteKontakt: Aktivität seit Mitternacht Berlin, Notiz zählt nicht, neueste zuerst, sofort nach dem Eintragen), keine Karte
+„Signale“ (MHD-Ware rechts oben), Top-Kunden zugeklappt; Reiter „Wiedervorlagen“ ausgeblendet (#wiedervorlagen → Cockpit);
+Kundenliste bleibt nach dem Pop-up an derselben Stelle (Tabelle scrollt am Desktop, Seite bei 390 px). Einzelangebot beim Kunden (crm_einzel_*): Rechte (einzelangebote.sehen/bearbeiten und crm.sehen),
 Kunde aus dem Pop-up, fremde Angebote 404, gleiche Prüfungen und Protokoll wie im Eingabebereich, Freigabe, PDF, Löschen, Bestätigung
 beim Versand; Oberfläche (Reiter „Angebote“, Artikelsuche, Summe, Speichern, Freigabe, Warnung beim Schließen, 1280/390 px).
 Nur synthetische Testdaten.
@@ -134,6 +137,7 @@ check('crm.sehen: Start ok, ohne Bearbeiten/Export; Umsätze in € und Mengen i
       and d['rechte'] == {'bearbeiten': False, 'exportieren': False, 'stammdaten': False, 'euro': True, 'kg': True, 'master': False, 'einzel': False, 'einzelBearbeiten': False,
                          'angebotSenden': False}
       and d['ich'] == '', d.get('rechte'))
+check('Heute schon Kontakt: ohne Aktivitäten ein leeres Objekt (kein Array)', d.get('heuteKontakt') == {}, d.get('heuteKontakt'))
 for a, b in (('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': 'Catering'}}), ('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': 'x'}),
              ('crm_interessent_save', {'firma': 'Neu GmbH'}), ('crm_export', {})):
     check(f'{a}: nur ansehen → 403', V.call(a, b)[0] == 403)
@@ -278,11 +282,25 @@ check('Aktivität gespeichert: letzter Kontakt heute, nächster Schritt mit Wied
       and r['kunde']['crm']['naechsterSchritt'] == 'Muster schicken' and r['kunde']['crm']['wiedervorlage'] == HEUTE and r['aktivitaet']['von'] == 'Bert Bearbeiter', r)
 st, r = X.call('crm_aktivitaet', {'key': 'kbbb222222222', 'art': 'Bestellung', 'notiz': '240 kg Hüfte'})
 akt_ = dokument('crm-aktivitaeten')
+# „Heute schon Kontakt“ (Inhaber 04.12.2026): Grenze ist Mitternacht Ortszeit des Servers (Europe/Berlin), nicht UTC
+from zoneinfo import ZoneInfo
+mitternacht_ = dt.datetime.combine(dt.date.fromisoformat(Bb.call('crm_start')[1]['heute']), dt.time(0, 0), ZoneInfo('Europe/Berlin')).astimezone(dt.timezone.utc)
+utc_ = lambda d: d.strftime('%Y-%m-%dT%H:%M:%SZ')   # noqa: E731
+jetzt_ = utc_(dt.datetime.now(dt.timezone.utc))
+probe_ = lambda id_, key, art, at: {'id': id_, 'key': key, 'art': art, 'notiz': 'Probe', 'at': at, 'von': 'Test', 'firma': '', 'nr': ''}   # noqa: E731
 storage_write('crm-aktivitaeten', {**akt_, 'liste': akt_['liste'] + [{'id': 'aREWE1', 'key': 'khhh888888888', 'art': 'Telefonat', 'notiz': 'aus der Zeit vor dem Ausblenden',
-                                                                  'at': '2026-12-01T10:00:00Z', 'von': 'Test', 'firma': 'REWE Markt Beispiel', 'nr': '900008'}]})
+                                                                  'at': jetzt_, 'von': 'Test', 'firma': 'REWE Markt Beispiel', 'nr': '900008'},
+                                                                 probe_('aHK1', 'kccc333333333', 'Telefonat', utc_(mitternacht_ - dt.timedelta(minutes=1))),
+                                                                 probe_('aHK2', 'kddd444444444', 'Besuch', utc_(mitternacht_ + dt.timedelta(minutes=1))),
+                                                                 probe_('aHK3', 'kfff666666666', 'Notiz', jetzt_)]})
 d_ = Bb.call('crm_start')[1]
 check('Aktivitäten ausgeblendeter Kunden (REWE-Gruppe) nicht unter „Letzte Aktivitäten“ und nicht in der Statistik', 'aREWE1' not in [a['id'] for a in d_['letzte']]
-      and d_['statistik']['gesamt'] == len(akt_['liste']), d_['statistik'])
+      and d_['statistik']['gesamt'] == len(akt_['liste']) + 3, d_['statistik'])
+hk_ = d_.get('heuteKontakt')
+check('Heute schon Kontakt: je Kunde der letzte Kontakt von heute – Art, Zeit, wer, ohne Notiztext (Bestellung nach Telefonat)',
+      isinstance(hk_, dict) and hk_.get('kbbb222222222') == {'art': 'Bestellung', 'at': r['aktivitaet']['at'], 'von': r['aktivitaet']['von']}, hk_)
+check('Heute schon Kontakt: ab Mitternacht Ortszeit (00:01 ja, 23:59 gestern nein), reine Notiz nein, ausgeblendete Kunden nein',
+      'kddd444444444' in hk_ and 'kccc333333333' not in hk_ and 'kfff666666666' not in hk_ and 'khhh888888888' not in hk_, sorted(hk_))
 storage_write('crm-aktivitaeten', akt_)
 check('Bestellung setzt „Letzter Auftrag“, nächster Schritt bleibt', st == 200 and r['kunde']['crm']['letzterAuftrag'] == HEUTE and r['kunde']['crm']['naechsterSchritt'] == 'Muster schicken', r)
 check('Aktivität ohne Ergebnis und nächsten Schritt → 422', Bb.call('crm_aktivitaet', {'key': 'kbbb222222222', 'art': 'Notiz'})[0] == 422)
@@ -426,7 +444,25 @@ with sync_playwright() as p:
     kp = pg.inner_text('#tab-cockpit')
     check('Cockpit ohne zugeordneten Vertreter: Hinweis, Kennzahlen, Heute dran (Wiedervorlagen), letzte Aktivität, keine Umsätze', 'Aktive Kunden' in kp
           and 'Angebot nachfassen' in kp and 'Muster schicken' in kp and 'Erstgespräch vor Ort' in kp and 'kein Vertreter zugeordnet' in kp and '€' not in kp, kp[:500])
-    check('Reiter Wiedervorlagen mit Zahl der fälligen', pg.text_content('#crm-faellig').strip() == '2', pg.text_content('#crm-faellig'))
+    check('Reiter „Wiedervorlagen“ ausgeblendet (Inhaber 04.12.2026) – fällige Wiedervorlagen stehen unter „Heute dran“', pg.is_hidden('#crm-tabs [data-tab="wiedervorlagen"]')
+          and pg.locator('#tab-cockpit [data-gehe="wiedervorlagen"]').count() == 0)
+    # Heute dran (Inhaber 04.12.2026): offen oben, „Heute schon Kontakt“ unten – Beispiel Catering hatte heute Telefonat und Bestellung
+    offen_ = lambda: pg.locator('#tab-cockpit .crm-ck-heute > ul .crm-firma').all_inner_texts()   # noqa: E731
+    schon_ = lambda: pg.locator('#tab-cockpit .crm-ck-schon .crm-firma').all_inner_texts()   # noqa: E731
+    cat_ = pg.locator('#tab-cockpit .crm-ck-schon li').filter(has_text='Beispiel Catering KG')
+    check('Heute dran: Kunde ohne Kontakt oben, Kunde mit Kontakt von heute unten unter „Heute schon Kontakt“ (Zahl oben = offene)',
+          'Musterfleischerei Nord GmbH' in offen_() and 'Beispiel Catering KG' in schon_() and 'Beispiel Catering KG' not in offen_()
+          and pg.inner_text('#tab-cockpit .crm-ck-heute h3 .crm-pille') == str(len(offen_())) and 'heute schon kontakt' in pg.inner_text('.crm-ck-schon h4').lower(), (offen_(), schon_()))
+    check('… Zeile mit Grund (Wiedervorlage), letztem Kontakt (Bestellung um … Uhr, von wem), nächstem Schritt, Haken mit Uhrzeit',
+          'WIEDERVORLAGE' in cat_.locator('.crm-ck-art').inner_text().upper() and re.search(r'Bestellung um \d\d:\d\d Uhr · von \S', cat_.inner_text())
+          and 'Muster schicken' in cat_.inner_text() and cat_.locator('.wann.ok svg').count() == 1, cat_.inner_text())
+    pg.click('#tab-cockpit .crm-ck-heute > ul button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open] #akt-form')
+    pg.fill('#akt-notiz', 'Angerufen, Angebot kommt'); pg.click('#akt-speichern')
+    pg.wait_for_function("document.querySelector('#crm-toast').textContent.includes('Notiz gespeichert')")
+    pg.click('#dlg-kunde [data-schliessen]')
+    pg.wait_for_function("(document.querySelector('#tab-cockpit .crm-ck-schon .crm-firma') || {}).textContent === 'Musterfleischerei Nord GmbH'")
+    check('Telefonat im Pop-up: Kunde steht sofort unten (jüngster Kontakt zuerst), oben nicht mehr', 'Musterfleischerei Nord GmbH' not in offen_()
+          and 'Telefonat um ' in pg.locator('#tab-cockpit .crm-ck-schon li').first.inner_text(), (offen_(), schon_()))
     # gekürzte Zeilen (eine Zeile mit „…“) tragen den vollen Text im Tooltip – Regel „kein abgeschnittener Text“ (Gruppe einheit)
     akt = pg.evaluate("""() => [...document.querySelectorAll('#tab-cockpit section')].filter((s) => /Aktivit/.test((s.querySelector('h3') || {}).textContent || ''))
       .flatMap((s) => [...s.querySelectorAll('.crm-zeilen small')]).map((e) => [e.textContent.trim(), e.title])""")
@@ -829,7 +865,23 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_kunde_uebersicht_neu_1280.png'))
     pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
 
-    # Wiedervorlagen
+    # Kundenliste bleibt nach dem Pop-up stehen (Inhaber 04.12.2026): niedriges Fenster, damit die Tabelle selbst scrollt
+    pg.set_viewport_size({'width': 1280, 'height': 520})
+    pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
+    pg.click('[data-k-chip="alle"]'); pg.fill('#k-suche', ''); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length > 5")
+    pg.evaluate("(() => { const r = document.querySelector('#tab-kunden .crm-tabelle-rahmen'); r.scrollTop = r.scrollHeight; })()")
+    knopf_ = pg.locator('#k-tabelle tbody tr:last-child [data-oeffnen]'); name_ = knopf_.inner_text()
+    knopf_.click(); pg.wait_for_selector('#dlg-kunde[open]')
+    vor_ = pg.evaluate("document.querySelector('#tab-kunden .crm-tabelle-rahmen').scrollTop")
+    pg.evaluate("document.querySelector('#k-tabelle').dataset.alt = '1'")   # erkennt das Neuzeichnen nach dem Schließen
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#k-tabelle').dataset.alt")
+    nach_ = pg.evaluate("document.querySelector('#tab-kunden .crm-tabelle-rahmen').scrollTop")
+    check('Kundenliste: nach dem Schließen des Pop-ups an derselben Stelle (Tabelle scrollt), Fokus wieder auf dem Kunden',
+          vor_ > 50 and abs(nach_ - vor_) <= 2 and pg.evaluate("document.activeElement.textContent") == name_, (vor_, nach_, name_))
+    pg.set_viewport_size({'width': 1280, 'height': 900})
+
+    # Wiedervorlagen – Reiter vorerst ausgeblendet (Inhaber 04.12.2026); die Ansicht bleibt im Code und wird weiter geprüft
+    pg.evaluate("document.querySelector('#crm-tabs [data-tab=\"wiedervorlagen\"]').hidden = false")
     pg.click('#crm-tabs button[data-tab="wiedervorlagen"]'); pg.wait_for_selector('#wv-tabelle')
     pg.select_option('#wv-tabelle select[data-feld="rhythmus1"][data-key="kbbb222222222"]', 'Montag - wöchentlich')
     pg.wait_for_function("document.querySelector('#crm-toast').classList.contains('zeigen')")
@@ -1026,6 +1078,10 @@ with sync_playwright() as p:
     breit = pg.evaluate("document.documentElement.scrollWidth")
     check('390 px: Cockpit ohne seitliches Scrollen', breit <= 390, breit)
     pg.screenshot(path=os.path.join(SH, 'crm_cockpit_390.png'), full_page=True)
+    pg.goto(B + '/module/crm/#wiedervorlagen'); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')
+    check('Alte Adresse #wiedervorlagen (Startseite „Wiedervorlagen ansehen“): öffnet das Cockpit mit „Heute dran“',
+          pg.get_attribute('#crm-tabs [data-tab="cockpit"]', 'aria-selected') == 'true' and pg.evaluate('location.hash') == '#cockpit' and pg.is_hidden('#crm-tabs [data-tab="wiedervorlagen"]'))
+    pg.evaluate("document.querySelector('#crm-tabs [data-tab=\"wiedervorlagen\"]').hidden = false")   # ausgeblendete Ansicht weiter prüfen
     pg.click('#crm-tabs button[data-tab="wiedervorlagen"]'); pg.wait_for_selector('#wv-tabelle')
     check('390 px: Wiedervorlagen ohne seitliches Scrollen der Seite', pg.evaluate("document.documentElement.scrollWidth") <= 390)
     check('390 px: Wiedervorlagen als Karten – nichts abgeschnitten oder innen seitlich verschoben', pg.is_hidden('#wv-tabelle thead')
@@ -1040,6 +1096,13 @@ with sync_playwright() as p:
           and pg.evaluate("document.querySelector('#k-tabelle').scrollWidth <= document.querySelector('#k-tabelle').parentElement.clientWidth + 1"))
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_390.png'), full_page=False)
     pg.fill('#k-suche', ''); pg.wait_for_function("document.querySelectorAll('#k-tabelle tbody tr').length > 5")
+    # 390 px: die Seite scrollt (Karten) – nach dem Pop-up an derselben Stelle (Inhaber 04.12.2026)
+    pg.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
+    knopf_ = pg.locator('#k-tabelle tbody tr:last-child [data-oeffnen]'); knopf_.click(); pg.wait_for_selector('#dlg-kunde[open]')
+    vor_ = pg.evaluate('scrollY'); pg.evaluate("document.querySelector('#k-tabelle').dataset.alt = '1'")
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#k-tabelle').dataset.alt")
+    check('390 px: Kundenliste nach dem Pop-up an derselben Stelle (Seite scrollt)', vor_ > 300 and abs(pg.evaluate('scrollY') - vor_) <= 2, (vor_, pg.evaluate('scrollY')))
+    pg.evaluate('scrollTo(0, 0)')
     check('5 weitere Aktivitäten angelegt', all(Bb.call('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': f'Rückruf {i_ + 1}'})[0] == 200 for i_ in range(5)))
     n_akt = sum(1 for a in dokument('crm-aktivitaeten')['liste'] if a['key'] == 'kaaa111111111')
     pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open] [data-ku-panel="uebersicht"]:not([hidden])')
@@ -1163,6 +1226,7 @@ check('Wiedervorlage: bestehender Schritt bleibt dahinter, frühere Wiedervorlag
 akt = lambda key: [a_ for a_ in dokument('crm-aktivitaeten')['liste'] if a_['key'] == key and a_['notiz'] == soll]   # noqa: E731
 check('Wiedervorlage: Notiz im Verlauf mit Schnappschuss (Firma, Nummer), letzter Kontakt unverändert', len(akt('kccc333333333')) == 1 and akt('kccc333333333')[0]['art'] == 'Notiz'
       and akt('kccc333333333')[0]['nr'] == '900003' and akt('kccc333333333')[0]['firma'] == 'Probe Markt Ost' and not blatt['kccc333333333'].get('letzterKontakt'), akt('kccc333333333'))
+check('… die Notiz der Wiedervorlage ist kein Kontakt: Kunde nicht unter „Heute schon Kontakt“', 'kccc333333333' not in MAX.call('crm_start')[1]['heuteKontakt'])
 MAX.call('crm_mhd_wiedervorlage', WV)
 blatt = dokument('crm-kunden')['eintraege']
 check('Wiedervorlage erneut: Schritt und Notiz nicht doppelt', blatt['kfff666666666']['naechsterSchritt'] == soll + ' · Rückruf' and blatt['kccc333333333']['naechsterSchritt'] == soll
@@ -1198,13 +1262,14 @@ with sync_playwright() as p:
               and 'vorbei' in zeilen_.nth(0).locator('.crm-mhd-marke').get_attribute('class') and 'Musterfleischerei Nord GmbH' in zeilen_.nth(1).inner_text()
               and 'rot' in zeilen_.nth(1).locator('.crm-mhd-marke').get_attribute('class') and '<b>fett</b>' in pg.text_content('.crm-ck-mhdkarte')
               and '€' not in pg.text_content('.crm-ck-mhdkarte') and pg.locator('[data-ck-mhd-alle]').count() == 0, pg.text_content('.crm-ck-mhdkarte')[:300])
-        check(f'{breite}px: Kachel steht in der linken Spalte direkt unter „Heute dran“',
-              'crm-ck-mhdkarte' in pg.get_attribute('#tab-cockpit .crm-ck-spalte >> nth=0 >> section >> nth=1', 'class'))
+        check(f'{breite}px: Kachel steht rechts oben – dort, wo früher „Signale“ stand (Inhaber 04.12.2026)',
+              'crm-ck-mhdkarte' in pg.get_attribute('#tab-cockpit .crm-ck-spalte >> nth=1 >> section >> nth=0', 'class')
+              and 'crm-ck-heute' in pg.get_attribute('#tab-cockpit .crm-ck-spalte >> nth=0 >> section >> nth=0', 'class'))
         if breite == 1280:
             lage = pg.evaluate("""(() => { const sp = document.querySelectorAll('#tab-cockpit .crm-ck-spalte'), h = sp[0].children[0].getBoundingClientRect(),
-                m = sp[0].children[1].getBoundingClientRect(), r = sp[1].children[0].getBoundingClientRect();
-                return { luecke: Math.round(m.top - h.bottom), nebeneinander: r.left > h.right, hoeher: r.height > h.height }; })()""")
-            check('1280px: zwei Spalten, Kachel rückt direkt unter die vorige (Abstand 20 px, keine Lücke)', lage['luecke'] == 20 and lage['nebeneinander'], lage)
+                r = sp[1].children[0].getBoundingClientRect(), m = sp[1].children[1].getBoundingClientRect();
+                return { luecke: Math.round(m.top - r.bottom), nebeneinander: r.left > h.right, oben: Math.round(r.top - h.top) }; })()""")
+            check('1280px: zwei Spalten, MHD-Ware oben rechts neben „Heute dran“, nächste Kachel direkt darunter (Abstand 20 px)', lage['luecke'] == 20 and lage['nebeneinander'] and lage['oben'] == 0, lage)
             pg.screenshot(path=os.path.join(SH, 'crm_cockpit_mhd_1280.png'), full_page=True)
             pg.click('[data-ck-mhd-wv="kccc333333333"]')
             pg.wait_for_function("document.querySelector('#crm-toast').textContent.includes('Wiedervorlage für heute angelegt')")
@@ -1433,10 +1498,17 @@ with sync_playwright() as p:
     tl = t.lower()   # Überschriften und Kennzeichen erscheinen in Großbuchstaben (CSS)
     check('UI Mein Cockpit: Titel, Vertreter, Umsatz und Menge des Monats mit Vorjahr, Signale', 'Mein Cockpit' in t and 'vertreter 11' in tl and 'vera vertrieb' in tl
           and f'Umsatz {["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"][E.month - 1]}' in t and 'zum Vorjahr' in t, t[:600])
-    check('UI Heute dran: Bestellpause, ohne Telefon-Knopf in den Cockpit-Listen (Inhaber 02.12.2026)', 'BESTELLPAUSE' in t.upper() and 'seit 35 Tagen nichts' in t
-          and pg.locator('#tab-cockpit .crm-ck-liste li.h').count() >= 1 and pg.locator('#tab-cockpit .crm-ck-liste a[href^="tel:"]').count() == 0)
-    check('UI Signale: kauft weniger, nicht mehr gekauft', 'kauft weniger' in tl and 'Probe Markt Ost' in t and '−50,0 %' in t and 'artikel nicht mehr gekauft' in tl and 'seit 10 Wochen nicht mehr' in t, t[:900])
-    check('UI Top-Kunden mit 12-Monats-Balken', pg.locator('#tab-cockpit .crm-ck-top .crm-ck-zeile:not(.kopf)').count() == 3 and pg.locator('#tab-cockpit .crm-ck-balken').first.locator('i').count() == 12)
+    check('UI Heute dran: Beispiel Catering (heute Telefonat und Bestellung) unter „Heute schon Kontakt“, ohne Telefon-Knopf in den Cockpit-Listen (Inhaber 02.12.2026)',
+          'Beispiel Catering KG' in pg.inner_text('#tab-cockpit .crm-ck-schon') and 'Beispiel Catering KG' not in pg.evaluate("[...document.querySelectorAll('#tab-cockpit .crm-ck-heute > .crm-ck-liste')].map((x) => x.textContent).join(' ')")
+          and pg.locator('#tab-cockpit .crm-ck-liste li.h').count() >= 1 and pg.locator('#tab-cockpit .crm-ck-liste a[href^="tel:"]').count() == 0, pg.inner_text('#tab-cockpit .crm-ck-heute'))
+    h3_ = [x.strip().lower() for x in pg.eval_on_selector_all('#tab-cockpit h3', 'h => h.map((x) => x.textContent)')]
+    check('UI Verkäufer-Cockpit: keine Karte „Signale“ mehr, „MHD-Ware“ rechts oben (Inhaber 04.12.2026)', not any(x.startswith('signale') for x in h3_) and 'kauft weniger' not in tl
+          and 'crm-ck-mhdkarte' in pg.get_attribute('#tab-cockpit .crm-ck-spalte >> nth=1 >> section >> nth=0', 'class'), h3_)
+    check('UI Top-Kunden: zugeklappt (Inhaber 04.12.2026), Zahl in der Überschrift, aufgeklappt mit 12-Monats-Balken',
+          pg.locator('#tab-cockpit .crm-ck-topklappe[open]').count() == 0 and pg.is_hidden('#tab-cockpit .crm-ck-top .crm-ck-balken >> nth=0')
+          and re.search(r'top-kunden\s*3', pg.inner_text('#tab-cockpit .crm-ck-topklappe > summary').lower()) is not None)
+    pg.click('#tab-cockpit .crm-ck-topklappe > summary'); pg.wait_for_selector('#tab-cockpit .crm-ck-topklappe[open] .crm-ck-balken')
+    check('UI Top-Kunden aufgeklappt: 3 Kunden mit 12-Monats-Balken', pg.locator('#tab-cockpit .crm-ck-top .crm-ck-zeile:not(.kopf)').count() == 3 and pg.locator('#tab-cockpit .crm-ck-balken').first.locator('i').count() == 12)
     check('UI ohne Master: kein Umschalter', pg.locator('[data-ck-wahl]').count() == 0)
     pg.screenshot(path=os.path.join(SH, 'crm_mein_cockpit_1280.png'), full_page=True)
     pg.click('#tab-cockpit .crm-ck-top button[data-oeffnen="kaaa111111111"]')
@@ -1543,10 +1615,10 @@ with sync_playwright() as p:
 
     ctx, pg = seite('vn', 'Weg-Kennwort-42', '198.51.100.34')
     t = pg.inner_text('#tab-cockpit')
-    t = pg.inner_text('#tab-cockpit .crm-ck-kpis') + ' '.join(pg.locator('#tab-cockpit .crm-ck-spalte > section:first-child').all_inner_texts())   # Heute dran und Signale, ohne Notizen der Aktivitäten (frei getippt)
-    check('UI ohne € und kg: Kennzahlen, Heute dran und Signale ohne Beträge und Mengen', '€' not in t and not re.search(r'\d\s?(kg|t)\b', t) and 'kauft weniger' in t.lower(),
-          [t[max(0, m_.start() - 40):m_.end() + 10] for m_ in re.finditer(r'€|\d\s?(kg|t)\b', t)][:5])
-    pg.click('#tab-cockpit button[data-oeffnen="kccc333333333"]'); pg.wait_for_selector('#dlg-kunde[open] #ku-gekauft .crm-ku-takt')
+    t = pg.inner_text('#tab-cockpit .crm-ck-kpis') + pg.inner_text('#tab-cockpit .crm-ck-heute')   # Kennzahlen und Heute dran, ohne Notizen der Aktivitäten (frei getippt)
+    check('UI ohne € und kg: Kennzahlen und Heute dran ohne Beträge und Mengen', '€' not in t and not re.search(r'\d\s?(kg|t)\b', t) and 'heute dran' in t.lower() and 'heute schon kontakt' in t.lower(),
+          [t[max(0, m_.start() - 40):m_.end() + 10] for m_ in re.finditer(r'€|\d\s?(kg|t)\b', t)][:5] or t[:400])
+    pg.locator('#tab-cockpit button[data-oeffnen="kccc333333333"]:visible').first.click(); pg.wait_for_selector('#dlg-kunde[open] #ku-gekauft .crm-ku-takt')
     pg.click('#kunde-reiter [data-ku-tab="kennzahlen"]'); pg.wait_for_selector('[data-ku-panel="kennzahlen"]:not([hidden]) .crm-ku-kpis')
     ue = pg.inner_text('[data-ku-panel="kennzahlen"]') + pg.inner_text('#ku-gekauft')
     check('UI Pop-up ohne € und kg: keine Zahlen, Hinweis', '€' not in ue and 'ausgeblendet' in ue and 'top-artikel' in ue.lower(), ue[:400])
@@ -1558,6 +1630,8 @@ with sync_playwright() as p:
     bw = pg.evaluate('document.documentElement.scrollWidth')
     check('390 px dunkel: Mein Cockpit ohne seitliches Scrollen', bw <= 390, bw)
     pg.screenshot(path=os.path.join(SH, 'crm_mein_cockpit_390.png'), full_page=True)
+    pg.click('#tab-cockpit .crm-ck-topklappe > summary'); pg.wait_for_selector('#tab-cockpit .crm-ck-topklappe[open]')
+    check('390 px: Top-Kunden aufgeklappt ohne seitliches Scrollen', pg.evaluate('document.documentElement.scrollWidth') <= 390)
     pg.click('#tab-cockpit .crm-ck-top button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#dlg-kunde[open] #ku-gekauft .crm-ku-takt')
     check('390 px: Pop-up passt in die Breite', pg.evaluate("document.querySelector('#dlg-kunde').scrollWidth <= document.querySelector('#dlg-kunde').clientWidth + 1"))
     folge_ = pg.evaluate("['#akt-form', '.crm-ku-ap', '#ku-schritt', '.crm-ku-verlauf', '#ku-gekauft'].map((s) => document.querySelector(s)).filter(Boolean).map((e) => Math.round(e.getBoundingClientRect().top))")

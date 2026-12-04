@@ -58,6 +58,15 @@ switch ($action) {
             usort($akt, function ($a, $b) { return strcmp($b['at'], $a['at']); });
             $jeArt = array_fill_keys(CRM_ARTEN, 0); $tage30 = 0; $seit = gmdate('Y-m-d\TH:i:s\Z', time() - 30 * 86400);
             foreach ($akt as $a) { if (isset($jeArt[$a['art']])) $jeArt[$a['art']]++; if ($a['at'] >= $seit) $tage30++; }
+            // „Heute schon Kontakt“ im Cockpit (Inhaber 04.12.2026): je Kunde der letzte Kontakt von heute (Ortszeit) – Art,
+            // Zeitpunkt und wer, ohne den Text. Reine Notizen zählen nicht (auch nicht die der MHD-Wiedervorlage).
+            // $akt ist absteigend sortiert, darum reicht der Lauf bis zur ersten älteren Aktivität.
+            $heuteAb = gmdate('Y-m-d\TH:i:s\Z', (int)strtotime('today')); $heuteKontakt = [];
+            foreach ($akt as $a) {
+                if ($a['at'] < $heuteAb) break;
+                if (($a['art'] ?? '') === 'Notiz') continue;
+                $heuteKontakt[$a['key']] ??= ['art' => $a['art'], 'at' => $a['at'], 'von' => (string)($a['von'] ?? '')];
+            }
             respond(['ok' => true, 'heute' => date('Y-m-d'), 'name' => $me['name'], 'ich' => (string)($me['vertreter'] ?? ''),
                      'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren'), 'stammdaten' => may($me, 'kunden.bearbeiten')]
                                  + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten'),
@@ -65,6 +74,7 @@ switch ($action) {
                      'wochenangebotOeffentlich' => std_public(),   // nur dann lässt sich sein Link ohne Kundenzugang öffnen (Interessent, Akquise)
                      'kunden' => $kunden, 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
                      'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'bausteine' => crm_bausteine(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
+                     'heuteKontakt' => (object)$heuteKontakt,
                      'statistik' => ['gesamt' => count($akt), 'jeArt' => $jeArt, 'tage30' => $tage30]]);
         }
 
