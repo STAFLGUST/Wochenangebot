@@ -1503,8 +1503,9 @@ with sync_playwright() as p:
           'Beispiel Catering KG' in pg.inner_text('#tab-cockpit .crm-ck-schon') and 'Beispiel Catering KG' not in pg.evaluate("[...document.querySelectorAll('#tab-cockpit .crm-ck-heute > .crm-ck-liste')].map((x) => x.textContent).join(' ')")
           and pg.locator('#tab-cockpit .crm-ck-liste li.h').count() >= 1 and pg.locator('#tab-cockpit .crm-ck-liste a[href^="tel:"]').count() == 0, pg.inner_text('#tab-cockpit .crm-ck-heute'))
     h3_ = [x.strip().lower() for x in pg.eval_on_selector_all('#tab-cockpit h3', 'h => h.map((x) => x.textContent)')]
-    check('UI Verkäufer-Cockpit: keine Karte „Signale“ mehr, „MHD-Ware“ rechts oben (Inhaber 04.12.2026)', not any(x.startswith('signale') for x in h3_) and 'kauft weniger' not in tl
-          and 'crm-ck-mhdkarte' in pg.get_attribute('#tab-cockpit .crm-ck-spalte >> nth=1 >> section >> nth=0', 'class'), h3_)
+    check('UI Verkäufer-Cockpit: keine Karte „Signale“ mehr (Inhaber 04.12.2026) – ohne Recht MHD-Ware steht rechts oben gleich die Aktivitäten-Karte',
+          not any(x.startswith('signale') for x in h3_) and 'kauft weniger' not in tl and pg.locator('#tab-cockpit .crm-ck-mhdkarte').count() == 0
+          and 'aktivitäten' in pg.inner_text('#tab-cockpit .crm-ck-spalte >> nth=1 >> section >> nth=0').lower(), h3_)
     check('UI Top-Kunden: zugeklappt (Inhaber 04.12.2026), Zahl in der Überschrift, aufgeklappt mit 12-Monats-Balken',
           pg.locator('#tab-cockpit .crm-ck-topklappe[open]').count() == 0 and pg.is_hidden('#tab-cockpit .crm-ck-top .crm-ck-balken >> nth=0')
           and re.search(r'top-kunden\s*3', pg.inner_text('#tab-cockpit .crm-ck-topklappe > summary').lower()) is not None)
