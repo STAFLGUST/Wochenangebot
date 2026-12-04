@@ -98,6 +98,11 @@ schreibend = true
 oberflaeche = "crm.intern"
 schreibend = true
 
+# An einen Verkäufer geben (Inhaber 04.12.2026, nur crm.master): Kontakte werden Interessenten des Vertreters
+[aktion.crm_akquise_zuweisen]
+oberflaeche = "crm.intern"
+schreibend = true
+
 [aktion.crm_akquise_save]
 oberflaeche = "crm.intern"
 schreibend = true

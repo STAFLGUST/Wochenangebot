@@ -19,8 +19,8 @@ nach der Übernahme ins CRM bleiben die Einzelangebote am Interessenten. Oberfl�
 Karte „Angebote“, Fenster mit vorgewähltem Wochenangebot, Versand mit Wechsel der Stufe, Reiter „Angebote“ ohne Freigabe im
 Portal, Fortsetzen nach der Bestätigung (neu geladene Seite), Eingabebereich; 1280 und 390 px. Nur synthetische Testdaten; es werden keine echten E-Mails versendet.
 
-Nutzer: vera und tom (CRM bearbeiten, Einzelangebote bearbeiten, Wochenangebot senden mit Zugang „Versand“), mara (dazu
-crm.master), leo (CRM und Einzelangebote nur ansehen).
+Nutzer: vera und tom (CRM bearbeiten, Einzelangebote bearbeiten, Wochenangebot senden mit Zugang „Versand“; vera dazu crm.master –
+die Akquise nutzt seit 04.12.2026 nur, wer es hat), mara (dazu crm.master), leo (CRM und Einzelangebote nur ansehen).
 """
 import datetime as dt
 import json
@@ -74,7 +74,7 @@ kunden_vorher = storage_raw('kunden')
 A = Client('198.51.100.2')
 check('Administrator angemeldet', A.call('login', {'username': 'admin', 'password': PW})[0] == 200)
 SENDEN = ['crm.sehen', 'crm.bearbeiten', 'einzelangebote.bearbeiten', 'kunden.sehen', 'wochenangebot.senden', 'versand.zugang']
-for u, n, r, p, grant in (('vera', 'Vera Vertrieb', 'viewer', 'Editor-Zugang-77', SENDEN), ('tom', 'Tom Tour', 'viewer', 'Bearbeiter-Zugang-1', SENDEN),
+for u, n, r, p, grant in (('vera', 'Vera Vertrieb', 'viewer', 'Editor-Zugang-77', SENDEN + ['crm.master']), ('tom', 'Tom Tour', 'viewer', 'Bearbeiter-Zugang-1', SENDEN),
                           ('mara', 'Mara Master', 'viewer', 'Merk-Kennwort-31', SENDEN + ['crm.master']), ('leo', 'Leo Leser', 'viewer', 'Leserin-Zugang-1', ['crm.sehen', 'einzelangebote.sehen'])):
     st, r_ = A.call('user_save', {'id': '', 'name': n, 'username': u, 'role': r, 'active': True, 'password': p, 'mustChange': False, 'grant': grant, 'vertreter': '11' if u == 'vera' else ''})
     assert st == 200, r_

@@ -10,6 +10,9 @@
    bleiben in der Kundenliste und im Kunden-Pop-up). Master: links Heute dran, MHD-Ware, Aktivitäten; rechts auffällige Kunden.
    „Heute dran“ (Inhaber 04.12.2026): oben, wer noch offen ist; unten „Heute schon Kontakt“ – Kunden der Ansicht mit einem
    Kontakt von heute (Telefonat, Besuch, E-Mail, Muster, Angebot, Bestellung; reine Notizen zählen nicht), der jüngste zuerst.
+   Akquise und Bestellpausen (Inhaber 04.12.2026): Interessenten, die die Geschäftsführung aus der Akquise zugewiesen hat
+   (crm_akquise_zuweisen), stehen mit „Akquise“ unter „Heute dran“, solange sie Interessent sind und ihre Wiedervorlage fällig
+   ist (oder sie keine haben und noch nie angesprochen wurden); Bestellpausen stehen in einer eigenen, zugeklappten Gruppe darunter.
    Kachel „MHD-Ware“ (statt des eigenen Reiters, Recht crm.mhd_ware – ohne das Recht liefert
    der Server keine Daten): je Kunde die Artikel kurz vor Ablauf, die er in 3 Monaten gekauft hat, in den Farben der MHD-Liste;
    „Wiedervorlage“ legt für heute je Artikel „MHD-Ware anbieten: …“ an (crm_mhd_wiedervorlage, zusätzlich CRM bearbeiten).
@@ -37,13 +40,13 @@
   const monatName = (m) => (m ? MONATE[+m.slice(5, 7) - 1] : '');
   const tagMonat = (d) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : '');
 
-  const K = { d: null, wahl: null, kpis: false, top: false, laedt: 0, laeuft: false, fehler: '', host: null, c: null, ku: new Map(), mhdAlle: false, mhdWv: new Set(),
+  const K = { d: null, wahl: null, kpis: false, top: false, pausen: false, laedt: 0, laeuft: false, fehler: '', host: null, c: null, ku: new Map(), mhdAlle: false, mhdWv: new Set(),
     alle: new Set() };   // alle: Listen von „Heute dran“, die ganz aufgeklappt sind ('offen', 'kontakt')
   const MERK_VT = 'crm.cockpit.vertreter';   // localStorage: nur Bequemlichkeit, fehlt er, gilt der Standard des Servers
   const gemerkt = () => { try { return localStorage.getItem(MERK_VT); } catch { return null; } };
   const merken = (v) => { try { localStorage.setItem(MERK_VT, v); } catch { /* ohne Speicher */ } };
   const MHD_ANFANG = 8;   // so viele Kunden zeigt die Kachel „MHD-Ware“, der Rest auf Klick
-  const HEUTE_ANFANG = { offen: 10, kontakt: 5 };   // so viele Zeilen zeigt „Heute dran“ je Liste, der Rest auf Klick
+  const HEUTE_ANFANG = { offen: 10, pause: 10, kontakt: 5 };   // so viele Zeilen zeigt „Heute dran“ je Liste, der Rest auf Klick
   const MHD_FARBE = { abgelaufen: 'vorbei', '0-4': 'rot', '5-7': 'orange', '8-14': 'gelb' };   // wie die MHD-Liste des Bestands
 
   /* ---------- Bereich der Ansicht (für Wiedervorlagen und Aktivitäten aus crm_start) ---------- */
@@ -52,15 +55,20 @@
     if (d.ansicht === 'ohne_vertreter') return !k.vertreter && !k.vertreter2;
     return k.vertreter === d.vertreter || k.vertreter2 === d.vertreter;
   }
-  /* Heute dran: fällige Wiedervorlagen (überfällige zuerst), Bestellpausen (Signal des Servers), Anrufe laut Rhythmus */
+  /* von der Geschäftsführung aus der Akquise zugewiesen (Herkunft mit „zugewiesen“), solange noch Interessent – im Cockpit „Akquise“ */
+  const ausAkquise = (k) => k.art === 'interessent' && !!(k.herkunft && k.herkunft.zugewiesen) && k.crm.status === 'Interessent';
+  /* Heute dran: fällige Wiedervorlagen (überfällige zuerst), Interessenten aus der Akquise, Anrufe laut Rhythmus, Bestellpausen
+     (Signal des Servers; die Kachel zeigt sie in einer eigenen Gruppe) */
   function heuteDran(liste, d) {
     const c = K.c, l = [];
     for (const k of liste) {
-      if (k.crm.naechsterSchritt && k.crm.wiedervorlage && c.tageBis(k.crm.wiedervorlage) <= 0) l.push({ art: 'wv', k, t: c.tageBis(k.crm.wiedervorlage) });
+      const akq = ausAkquise(k), t = k.crm.wiedervorlage ? c.tageBis(k.crm.wiedervorlage) : null;
+      if (t !== null && t <= 0 && (k.crm.naechsterSchritt || akq)) l.push({ art: akq ? 'akq' : 'wv', k, t });
+      else if (akq && !k.crm.wiedervorlage && !k.crm.letzterKontakt && !k.aktivitaeten) l.push({ art: 'akq', k, t: 0 });   // noch nie angesprochen
       else if (c.heuteAnrufen(k) && k.crm.anrufStatus !== 'Erledigt') l.push({ art: 'anruf', k });
     }
     for (const s of (d ? d.signale : [])) if (s.art === 'pause' && c.kunde(s.key)) l.push({ art: 'pause', k: c.kunde(s.key), s });
-    const rang = { wv: 0, pause: 1, anruf: 2 };
+    const rang = { wv: 0, akq: 1, anruf: 2, pause: 3 };
     return l.sort((a, b) => rang[a.art] - rang[b.art] || (a.t ?? 0) - (b.t ?? 0) || a.k.firma.localeCompare(b.k.firma, 'de'));
   }
   /* Kontakt von heute: {art, at, von} aus crm_start (heuteKontakt), nach dem Speichern einer Aktivität von crm.js ergänzt */
@@ -111,7 +119,7 @@
     return `<div class="crm-wert crm-glas ${cls}"><span>${c.esc(titel)}</span><b title="${c.esc(wert)}">${c.esc(wert)}</b>${da(x) || sub
       ? `<small>${da(x) ? `<em class="crm-ck-d ${richtung(x)}">${c.esc(prozent(x))}</em> ` : ''}${c.esc(sub)}</small>` : ''}</div>`;
   }
-  const pille = (art) => ({ wv: '<span class="crm-ck-art wv">Wiedervorlage</span>', anruf: '<span class="crm-ck-art anruf">Anruf</span>',
+  const pille = (art) => ({ wv: '<span class="crm-ck-art wv">Wiedervorlage</span>', akq: '<span class="crm-ck-art akq">Akquise</span>', anruf: '<span class="crm-ck-art anruf">Anruf</span>',
     pause: '<span class="crm-ck-art pause">Bestellpause</span>', weniger: '<span class="crm-ck-art weniger">Kauft weniger</span>',
     weg: '<span class="crm-ck-art weg">Artikel weg</span>', neu: '<span class="crm-ck-art neu">Neu</span>' })[art] || '';
   function pauseText(s) {
@@ -129,6 +137,11 @@
     const c = K.c, k = h.k;
     let text = '', wann = '', cls = '';
     if (h.art === 'wv') { text = k.crm.naechsterSchritt; wann = h.t < 0 ? `überfällig ${plural(-h.t, 'Tag', 'Tage')}` : 'heute'; cls = h.t < 0 ? 'ueber' : ''; }
+    if (h.art === 'akq') {   // Interessent aus der Akquise: nächster Schritt, sonst „noch nicht angesprochen“; dazu, wer ihn zugewiesen hat
+      const zu = k.herkunft.zugewiesen;
+      text = [k.crm.naechsterSchritt || 'noch nicht angesprochen', zu && zu.von ? `zugewiesen von ${zu.von}` : ''].filter(Boolean).join(' · ');
+      wann = h.t < 0 ? `überfällig ${plural(-h.t, 'Tag', 'Tage')}` : 'heute'; cls = h.t < 0 ? 'ueber' : '';
+    }
     if (h.art === 'anruf') { text = `Rhythmus: ${[k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean).join(' und ')}${k.crm.letzterKontakt ? ` · letzter Kontakt ${c.de(k.crm.letzterKontakt)}` : ''}`; wann = 'heute'; }
     if (h.art === 'pause') { text = pauseText(h.s); wann = `seit ${tagMonat(h.s.letzter)}`; cls = 'warn'; }
     return `<li class="h">${pille(h.art)}<div class="was">${c.firmaKnopf(k)}<small>${c.esc(text)}</small></div><span class="wann ${cls}">${c.esc(wann)}</span></li>`;
@@ -137,7 +150,7 @@
   function kontaktZeile(x) {
     const c = K.c, k = x.k, a = x.a;
     const zeit = new Date(a.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    const text = [`${a.art} um ${zeit} Uhr`, a.von ? `von ${a.von}` : '', x.h && x.h.art === 'wv' ? k.crm.naechsterSchritt : ''].filter(Boolean).join(' · ');
+    const text = [`${a.art} um ${zeit} Uhr`, a.von ? `von ${a.von}` : '', x.h && (x.h.art === 'wv' || x.h.art === 'akq') ? k.crm.naechsterSchritt : ''].filter(Boolean).join(' · ');
     return `<li class="h kontakt">${x.h ? pille(x.h.art) : '<span class="crm-ck-art kontakt">Kontakt</span>'}<div class="was">${c.firmaKnopf(k)}<small title="${c.esc(text)}">${c.esc(text)}</small></div>`
       + `<span class="wann ok" title="heute Kontakt">${c.icon('haken')}${c.esc(zeit)}</span></li>`;
   }
@@ -196,6 +209,7 @@
     const bereich = D.kunden.filter((k) => imBereich(k, d));
     const dran = heuteDran(bereich, d);
     const heute = dran.filter((h) => !kontaktHeute(h.k));   // noch offen – wer heute schon Kontakt hatte, steht unten
+    const offen = heute.filter((h) => h.art !== 'pause'), pausen = heute.filter((h) => h.art === 'pause');   // Bestellpausen: eigene Gruppe
     const schon = schonKontakt(bereich, dran);
     const z = d.kennzahlen, r = d.rechte, master = d.ansicht === 'master';
     const anzahl = d.signaleGesamt || {};
@@ -205,7 +219,7 @@
     else if (!d.stand) html += '<p class="crm-ck-hinweis crm-glas">Noch keine Umsatzdaten importiert – Umsätze, Mengen und Signale erscheinen nach dem Import der Kundenumsatztabelle (Verwaltung → Import).</p>';
     // Kennzahlen
     const k = [];
-    const wv = heute.filter((h) => h.art === 'wv'), ueber = wv.filter((h) => h.t < 0).length;
+    const wv = heute.filter((h) => h.art === 'wv'), ueber = heute.filter((h) => (h.art === 'wv' || h.art === 'akq') && h.t < 0).length;
     if (d.ansicht === 'ohne') k.push(kachel('Aktive Kunden', NF0.format(bereich.filter((x) => x.crm.status === 'Aktiv' && x.art === 'kunde').length), `${bereich.filter((x) => x.art === 'interessent').length} Interessenten`));
     else k.push(kachel(master ? 'Aktive Kunden' : d.ansicht === 'vertreter' && d.vertreter === d.ich ? 'Meine Kunden' : 'Kunden', NF0.format(z.kunden),
       d.stand ? `${NF0.format(z.mitKauf)} mit Kauf in 12 Monaten${z.neu ? ` · ${z.neu} neu` : ''}` : 'aktiv'));
@@ -214,10 +228,10 @@
       if (da(z.monat.menge)) k.push(kachel(`Menge ${monatName(d.monat)}`, kg(z.monat.menge), 'zum Vorjahr', veraend(z.monat.menge, z.vjMonat.menge)));
       if (!master && da(z.jahr.umsatz)) k.push(kachel(`Umsatz ${d.stand.slice(0, 4)}`, euro(z.jahr.umsatz), 'zum Vorjahr', veraend(z.jahr.umsatz, z.vjJahr.umsatz)));
     }
-    const nPause = heute.filter((h) => h.art === 'pause').length, nAnruf = heute.filter((h) => h.art === 'anruf').length;
-    const teile = [[wv.length, 'Wiedervorlage', 'Wiedervorlagen'], [nAnruf, 'Anruf', 'Anrufe'], [nPause, 'Bestellpause', 'Bestellpausen']].filter((x) => x[0]).map((x) => plural(...x));
+    const nAkq = heute.filter((h) => h.art === 'akq').length, nAnruf = heute.filter((h) => h.art === 'anruf').length;
+    const teile = [[wv.length, 'Wiedervorlage', 'Wiedervorlagen'], [nAkq, 'Akquise', 'Akquise'], [nAnruf, 'Anruf', 'Anrufe'], [pausen.length, 'Bestellpause', 'Bestellpausen']].filter((x) => x[0]).map((x) => plural(...x));
     if (schon.length) teile.push(`${NF0.format(schon.length)} schon Kontakt`);
-    k.push(kachel('Heute dran', NF0.format(heute.length), master ? `${ueber} überfällig` : teile.join(' · ') || 'nichts fällig', null, ueber ? 'warn' : ''));
+    k.push(kachel('Heute dran', NF0.format(offen.length), master ? `${ueber} überfällig` : teile.join(' · ') || 'nichts fällig', null, ueber ? 'warn' : ''));
     if (master && d.stand) {   // Verkäufer-Ansicht ohne Kachel „Signale“ (Inhaber 04.12.2026) – Bestellpausen zählen unter „Heute dran“
       const p = d.signale.filter((s) => s.art === 'pause'), w = d.signale.filter((s) => s.art === 'weniger');
       k.push(kachel('Bestellpausen', NF0.format(anzahl.pause || 0), r.euro && p.length ? `üblich ${euro(p.reduce((a, s) => a + s.umsatzMonat, 0))} je Monat` : 'Stammkunden'));
@@ -226,7 +240,7 @@
     html += `<details class="crm-ck-klappe"${K.kpis ? ' open' : ''}><summary class="crm-link">${c.icon('back')}Kennzahlen</summary><div class="crm-kpis crm-ck-kpis">${k.join('')}</div></details>`;
 
     if (master) html += vergleich(d);
-    const heuteHtml = heuteKarte(heute, schon, d);
+    const heuteHtml = heuteKarte(offen, pausen, schon);
     let rechts = '';
     if (master) {
       const auff = d.signale.filter((s) => s.art !== 'neu').slice();
@@ -250,18 +264,20 @@
     html += `<div class="crm-ck-raster"><div class="crm-ck-spalte">${links.join('')}</div><div class="crm-ck-spalte">${rechtsSp.join('')}</div></div>`;
     K.host.innerHTML = html;
   }
-  /* Kachel „Heute dran“: oben, wer noch offen ist (Wiedervorlagen, Bestellpausen, Anrufe), darunter „Heute schon Kontakt“ –
-     je Liste die ersten Zeilen, der Rest auf Klick (der Reiter „Wiedervorlagen“ ist ausgeblendet, Inhaber 04.12.2026) */
-  function heuteKarte(heute, schon, d) {
+  /* Kachel „Heute dran“: oben, wer noch offen ist (Wiedervorlagen, Akquise, Anrufe), darunter die Gruppe „Bestellpausen“
+     (zugeklappt, bleibt beim Neuzeichnen auf/zu) und „Heute schon Kontakt“ – je Liste die ersten Zeilen, der Rest auf Klick
+     (der Reiter „Wiedervorlagen“ ist ausgeblendet, Inhaber 04.12.2026). Die Zahl im Kopf zählt nur die offenen ohne Pausen. */
+  function heuteKarte(heute, pausen, schon) {
     const liste = (art, l, zeile) => {
       const n = HEUTE_ANFANG[art], alle = K.alle.has(art);
       return `<ul class="crm-zeilen crm-ck-liste">${(alle ? l : l.slice(0, n)).map(zeile).join('')}</ul>`
         + (l.length > n ? `<button type="button" class="btn crm-ck-mehr" data-ck-heute="${art}">${alle ? 'Weniger anzeigen' : `Alle ${NF0.format(l.length)} anzeigen`}</button>` : '');
     };
-    const leer = schon.length ? 'Für heute ist niemand mehr offen.' : 'Für heute steht nichts an.';
+    const leer = schon.length ? 'Für heute ist niemand mehr offen.' : pausen.length ? 'Außer den Bestellpausen steht heute nichts an.' : 'Für heute steht nichts an.';
     return `<section class="crm-karte crm-glas crm-ck-heute"><div class="crm-karte-kopf"><h3>Heute dran <span class="crm-pille">${NF0.format(heute.length)}</span></h3></div>
-      <p class="crm-klein">Wiedervorlagen, Anrufe nach Rhythmus${d.stand ? ' und Bestellpausen' : ''}</p>
+      <p class="crm-klein">Wiedervorlagen, Akquise und Anrufe nach Rhythmus${pausen.length ? ' · Bestellpausen darunter' : ''}</p>
       ${heute.length ? liste('offen', heute, heuteZeile) : `<p class="crm-leer">${leer}</p>`}
+      ${pausen.length ? `<details class="crm-ck-gruppe crm-ck-pausen"${K.pausen ? ' open' : ''}><summary><h4>Bestellpausen <span class="crm-pille warn">${NF0.format(pausen.length)}</span></h4>${K.c.icon('back')}</summary>${liste('pause', pausen, heuteZeile)}</details>` : ''}
       ${schon.length ? `<div class="crm-ck-gruppe crm-ck-schon"><h4>Heute schon Kontakt <span class="crm-pille ok">${NF0.format(schon.length)}</span></h4>${liste('kontakt', schon, kontaktZeile)}</div>` : ''}</section>`;
   }
   /* Kachel „MHD-Ware“: Kunden der Ansicht (dringendstes MHD zuerst, Reihenfolge vom Server) mit ihren Artikeln kurz vor Ablauf */
@@ -373,6 +389,7 @@
     const cl = e.target.classList;
     if (cl && cl.contains('crm-ck-klappe')) K.kpis = e.target.open;
     if (cl && cl.contains('crm-ck-topklappe')) K.top = e.target.open;
+    if (cl && cl.contains('crm-ck-pausen')) K.pausen = e.target.open;
   }, true);
 
   /* ================= Kunden-Pop-up: „Zuletzt gekauft“ (Übersicht) und Reiter „Kennzahlen“ – ein Abruf für beide ================= */
