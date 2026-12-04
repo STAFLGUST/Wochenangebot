@@ -14,15 +14,21 @@
 .form-err:empty { display: none; }
 
 /* Formularfelder */
+/* Feldfarben (Inhaber 04.12.2026, Werte --r-* aus rahmen.css): Felder, in denen man etwas ändern kann, hellgrün; Suchfelder
+   (auch die Kundensuche im Einzelangebot) hellgold; gesperrte und nur lesbare Felder neutral. Die Werte stehen am Feld selbst –
+   so gilt das unabhängig von der Gewichtung der Feldregeln. Rot bleibt den wichtigen Knöpfen; Druck neutral (@media print). */
+body.adm { --eingabe: var(--r-feld); --eingabe-rand: var(--r-feld-rand); --eingabe-rand-aktiv: var(--r-feld-rand-aktiv); --eingabe-fokus: var(--r-feld-fokus); --eingabe-akzent: var(--r-feld-akzent); }
+body.adm :is(input[type="search"], .ez-kbox input) { --eingabe: var(--r-suche); --eingabe-rand: var(--r-suche-rand); --eingabe-rand-aktiv: var(--r-suche-rand-aktiv); --eingabe-fokus: var(--r-suche-fokus); }
+body.adm :is(input, select, textarea):is(:disabled, [readonly]) { --eingabe: var(--r-flaeche-2); --eingabe-rand: var(--r-linie-2); }
 .fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .fld > span { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .fld > span small { font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 500; }   /* Zusatz im Feldnamen gut lesbar (nicht 83 % von 11,5 px) */
 .fld input, .fld select, .st-pop :is(input:not([type=checkbox]):not([type=radio]), select), .st-falle :is(input:not([type=checkbox]):not([type=radio]), select), #vk-sort {
-  height: 38px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface);
+  height: 38px; border: 1px solid var(--eingabe-rand); border-radius: 10px; padding: 0 12px; background: var(--eingabe);
   outline: none; width: 100%; font-variant-numeric: tabular-nums; appearance: none; -webkit-appearance: none;
 }
 .fld select, .st-pop select, .st-falle select, #vk-sort { padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right 11px center; background-size: 12px 12px; background-repeat: no-repeat; }   /* dasselbe Winkelzeichen wie in den Tabellen-Auswahlfeldern */
-.fld input:focus, .fld select:focus, .st-pop :is(input, select):focus, .st-falle :is(input, select):focus, #vk-sort:focus { border-color: var(--accent-line); box-shadow: var(--focus); }
+.fld input:focus, .fld select:focus, .st-pop :is(input, select):focus, .st-falle :is(input, select):focus, #vk-sort:focus { border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus); }
 .fld.sm { width: 120px; }
 .fld.grow { flex: 1 1 260px; }
 .form-grid { display: grid; gap: 14px; }
@@ -77,8 +83,8 @@ body.adm .topbar .stafl-zurueck { margin-right: 4px; }
   width: 100%; height: 32px; border: 1px solid transparent; border-radius: 7px; padding: 0 8px; background: transparent;
   outline: none; color: var(--text); font: inherit; transition: border-color .12s, background .12s;
 }
-.in:hover { border-color: var(--line); }
-.in:focus { border-color: var(--accent-line); background: var(--surface); box-shadow: var(--focus); }
+.in:hover { border-color: var(--eingabe-rand); }
+.in:focus { border-color: var(--eingabe-rand-aktiv); background: var(--eingabe); box-shadow: var(--eingabe-fokus); }   /* randlos wie Text, beim Bearbeiten als Feld */
 select.in { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 6px; }
 .in.mono { font-family: var(--mono); font-size: 12.5px; }
 .in.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -116,8 +122,8 @@ select.in { appearance: none; -webkit-appearance: none; cursor: pointer; padding
 /* Detaildialog */
 .altlist { display: flex; flex-direction: column; gap: 8px; }
 .altrow { display: grid; grid-template-columns: 1fr 120px 36px; gap: 8px; align-items: center; }
-.altrow input { height: 36px; border: 1px solid var(--line); border-radius: 9px; padding: 0 10px; background: var(--surface); outline: none; }
-.altrow input:focus { border-color: var(--accent-line); box-shadow: var(--focus); }
+.altrow input { height: 36px; border: 1px solid var(--eingabe-rand); border-radius: 9px; padding: 0 10px; background: var(--eingabe); outline: none; }
+.altrow input:focus { border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus); }
 .dlg-foot .left { display: flex; gap: 6px; flex-wrap: wrap; margin-right: auto; }
 
 /* Listen in Dialogen */
@@ -198,7 +204,7 @@ body.in-einzel.ez-editor #btn-ez-druck, body.in-einzel.ez-editor.ez-darf.ez-gesp
 .item-hist .ih-txt { flex: 1; font-size: 13px; color: var(--text-2); min-width: 160px; }
 
 .hitab td { padding: 6px 8px; }
-.hitab .in.num { width: 76px; border-color: var(--line); }
+.hitab .in.num { width: 76px; border-color: var(--eingabe-rand); background: var(--eingabe); }
 .hitab .hi-file { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Alte Angebote hochladen am Handy: Datei über die ganze Breite, darunter KW, Jahr, Artikel und Status – ohne seitliches Scrollen */
 @media (max-width: 560px) {
@@ -290,9 +296,9 @@ body.ro .meta-card input:disabled, body.ro #item-body input:disabled, body.ro #i
 .role-legend dt { min-width: 110px; } .role-legend dd { margin: 0; }
 .role-pick { display: grid; gap: 6px; }
 .role-opt { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-.role-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.role-opt:has(input:checked) { border-color: var(--eingabe-akzent); background: var(--eingabe); }   /* gewählte Auswahl in Feldfarbe */
 .role-opt:has(input:disabled) { cursor: default; opacity: .7; }
-.role-opt input, .fld .role-opt input { width: 16px; height: 16px; min-width: 0; padding: 0; margin: 3px 0 0; border: 0; box-shadow: none; background: none; flex: none; appearance: auto; -webkit-appearance: radio; accent-color: var(--accent); }
+.role-opt input, .fld .role-opt input { width: 16px; height: 16px; min-width: 0; padding: 0; margin: 3px 0 0; border: 0; box-shadow: none; background: none; flex: none; appearance: auto; -webkit-appearance: radio; accent-color: var(--eingabe-akzent); }
 .role-opt span { display: grid; gap: 1px; } .role-opt small { color: var(--text-2); font-size: 12.5px; }
 .pw-row { display: flex; gap: 8px; } .pw-row input { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); }
 #user-body .check { font-size: 14px; }
@@ -528,7 +534,7 @@ body.adm .st-pop { background: var(--glas-fenster, var(--surface)); border-color
 .st-fart label, .st-fgruppen label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; cursor: pointer; font-size: 13.5px; }
 .st-fart label { border-bottom: 1px solid var(--line); }
 .st-fart label:last-child { border-bottom: 0; }
-.st-fart label:has(input:checked), .st-fgruppen label:has(input:checked) { background: var(--accent-soft); }
+.st-fart label:has(input:checked), .st-fgruppen label:has(input:checked) { background: var(--eingabe); }   /* angehakte Zeile in Feldfarbe */
 .st-fart input, .st-fgruppen input { margin: 0; flex: none; }
 .st-fart .hint { margin: 0; padding: 12px; }
 .st-fnr { width: 56px; flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -719,8 +725,8 @@ a.btn#btn-site, .oh-act a.btn, a.btn#k-rund, a.btn#pv-versand { text-decoration:
 .pk-item.sel { border-color: var(--accent-line); }
 .pk-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .pk-name { width: 100%; min-width: 0; font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 3px 6px; margin-left: -7px; }
-.pk-name:hover { border-color: var(--line); }
-.pk-name:focus { outline: none; border-color: var(--accent-line); box-shadow: var(--focus); background: var(--surface); }
+.pk-name:hover { border-color: var(--eingabe-rand); }
+.pk-name:focus { outline: none; border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus); background: var(--eingabe); }
 .pk-main .sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .pk-del { flex: none; }
 .pk-form { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -744,9 +750,9 @@ a.btn#btn-site, .oh-act a.btn, a.btn#k-rund, a.btn#pv-versand { text-decoration:
 .sec-rows .span2 { grid-column: 1 / -1; }
 .sec-rows small { color: var(--muted); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .sec-rows select, .sec-rows textarea { width: 100%; }
-.sec-rows textarea { font-family: var(--mono); font-size: 13px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: var(--surface); color: var(--text); resize: vertical; }
+.sec-rows textarea { font-family: var(--mono); font-size: 13px; border: 1px solid var(--eingabe-rand); border-radius: 9px; padding: 8px 10px; background: var(--eingabe); color: var(--text); resize: vertical; }
 .sec-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
-.sec-inline input[type="number"] { width: 64px; height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; text-align: right; background: var(--surface); color: var(--text); }
+.sec-inline input[type="number"] { width: 64px; height: 32px; border: 1px solid var(--eingabe-rand); border-radius: 8px; padding: 0 6px; text-align: right; background: var(--eingabe); color: var(--text); }
 .sec-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }   /* umbrechen statt links aus dem Bild zu ragen (Handy) */
 .sectab td { padding: 7px 8px; font-size: 13px; vertical-align: middle; }
 .sectab .nm { font-weight: 600; }
@@ -761,11 +767,11 @@ a.btn#btn-site, .oh-act a.btn, a.btn#k-rund, a.btn#pv-versand { text-decoration:
 .sec-block { overflow-x: auto; }
 @media (max-width: 560px) { .sectab th:nth-child(5), .sectab td:nth-child(5) { display: none; } .sectab td { padding: 6px 5px; } .sec-block { padding: 12px; } }
 .sec-rows .check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
-.sec-rows .check input[type="checkbox"] { -webkit-appearance: checkbox; appearance: auto; width: 16px; height: 16px; min-width: 16px; padding: 0; margin: 0; border: 0; box-shadow: none; background: none; accent-color: var(--accent); flex: none; }
+.sec-rows .check input[type="checkbox"] { -webkit-appearance: checkbox; appearance: auto; width: 16px; height: 16px; min-width: 16px; padding: 0; margin: 0; border: 0; box-shadow: none; background: none; accent-color: var(--eingabe-akzent); flex: none; }
 .sec-rows .fld > .check { margin-bottom: 6px; }
 /* Ländersperre */
 .geo-box { border-top: 1px solid var(--line); padding-top: 14px; }
-.sec-rows .check input[type="radio"], .geo-opt input[type="checkbox"] { -webkit-appearance: auto; appearance: auto; width: 16px; height: 16px; min-width: 16px; padding: 0; margin: 0; border: 0; box-shadow: none; background: none; accent-color: var(--accent); flex: none; }
+.sec-rows .check input[type="radio"], .geo-opt input[type="checkbox"] { -webkit-appearance: auto; appearance: auto; width: 16px; height: 16px; min-width: 16px; padding: 0; margin: 0; border: 0; box-shadow: none; background: none; accent-color: var(--eingabe-akzent); flex: none; }
 .geo-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 .geo-radio { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .geo-scope { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text); max-width: 100%; min-width: 0; white-space: nowrap; text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -781,7 +787,7 @@ a.btn#btn-site, .oh-act a.btn, a.btn#k-rund, a.btn#pv-versand { text-decoration:
 .geo-chip .sub, .geo-opt .sub { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .geo-chip button { border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; padding: 0; }
 .geo-chip button:hover { background: rgba(127,127,127,.18); color: var(--text); }
-.sec-rows .geo-search input[type="search"] { width: 100%; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--surface); color: var(--text); font-size: 13.5px; margin-bottom: 6px; }
+.sec-rows .geo-search input[type="search"] { width: 100%; height: 34px; border: 1px solid var(--eingabe-rand); border-radius: 8px; padding: 0 10px; background: var(--eingabe); color: var(--text); font-size: 13.5px; margin-bottom: 6px; }   /* Suchfeld: --eingabe ist hier hellgold */
 .geo-list { max-height: 210px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 10px; }
 .geo-opt { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; padding: 4px 2px; cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); min-width: 0; }
 .geo-opt > span:first-of-type { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }   /* lange Ländernamen umbrechen statt abschneiden */
@@ -896,11 +902,11 @@ body:not(.in-hist) .view-bar { display: none; }
 .e-nmrow { position: relative; }
 .etab .e-nm { font-weight: 600; height: 28px; }
 .e-attr { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; padding: 0 2px 3px 6px; }
-.e-attr .in.chip { width: auto; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 20px; color: var(--text-2); background: var(--surface-3); border-color: transparent; field-sizing: content; min-width: 3ch; }
+.e-attr .in.chip { width: auto; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 20px; color: var(--text-2); background: var(--eingabe); border-color: transparent; field-sizing: content; min-width: 3ch; }   /* Merkmale sind Felder: hellgrün */
 .e-attr select.in.chip { padding-right: 8px; }
 .e-attr input.in.chip { max-width: 150px; }
-.e-attr .in.chip:hover { border-color: var(--line-strong); }
-.e-attr .in.chip:focus { background: var(--surface); color: var(--text); }
+.e-attr .in.chip:hover { border-color: var(--eingabe-rand-aktiv); }
+.e-attr .in.chip:focus { background: var(--eingabe); color: var(--text); }
 .e-auch { font-size: 11.5px; color: var(--muted); padding-left: 4px; white-space: nowrap; }
 .etab .e-act { width: 72px; white-space: nowrap; }
 .etab .e-act .ibtn { width: 30px; height: 30px; }
@@ -922,7 +928,7 @@ body.ro .e-rm, body.ro #btn-add-art, body.ro .oh-act [data-ob="copy"], body.ro .
 .mhd-card .np-badge { background: var(--sale, #c2410c); }
 /* Fenster „Artikel hinzufügen“: Preis je markiertem Artikel, Zielgruppe im Fuß */
 .ezp-tab .ezp-pr { width: 116px; }
-.ezp-tab .ezp-pin { height: 34px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; }
+.ezp-tab .ezp-pin { height: 34px; border: 1px solid var(--eingabe-rand); background: var(--eingabe); border-radius: 10px; }
 .ezp-eta { display: block; font-size: 11.5px; color: var(--muted); }
 .ezp-anz { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .ezp-ziele { display: inline-flex; flex-wrap: wrap; gap: 4px; }
@@ -1000,8 +1006,8 @@ body.ro .vtog { display: none; }
 @media (max-width: 700px) { .oftab th:nth-child(3), .oftab td:nth-child(3) { display: none; } }
 
 /* ---------- Kunden ---------- */
-.fld textarea { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface); color: var(--text); font: inherit; resize: vertical; outline: none; }
-.fld textarea:focus { border-color: var(--accent-line); box-shadow: var(--focus); }
+.fld textarea { border: 1px solid var(--eingabe-rand); border-radius: 10px; padding: 8px 12px; background: var(--eingabe); color: var(--text); font: inherit; resize: vertical; outline: none; }
+.fld textarea:focus { border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus); }
 .k-chip { display: inline-block; font-size: 12px; line-height: 1.5; padding: 1px 8px; margin: 1px 0; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; }
 .k-chip.std { border-color: var(--accent-line); background: var(--accent-soft); color: var(--text); }
 .ktab .k-offers { max-width: 340px; }
@@ -1054,8 +1060,8 @@ body.ro .vtog { display: none; }
 .nt-what strong { display: block; font-size: 14px; }
 .nt-what small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
 .nt-sw, .nt-fix { flex: none; display: inline-flex; align-items: center; gap: 6px; min-width: 52px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.nt-sw input { -webkit-appearance: checkbox; appearance: auto; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-.nt-sw input:checked + span, .nt-fix.on { color: var(--accent); }
+.nt-sw input { -webkit-appearance: checkbox; appearance: auto; width: 18px; height: 18px; margin: 0; accent-color: var(--eingabe-akzent); }
+.nt-sw input:checked + span, .nt-fix.on { color: var(--eingabe-akzent); }   /* „an“ in der Farbe des Häkchens */
 .nt-fix { padding-top: 1px; }
 @media (max-width: 860px) { .nt-row { grid-template-columns: 1fr; align-items: stretch; } .nt-row .btn { justify-self: start; } }
 
@@ -1076,7 +1082,7 @@ body.ro .vtog { display: none; }
 
 /* Bestellverwaltung */
 .ord-filter .search { flex: 1 1 260px; max-width: 420px; }
-.ord-filter select.in { width: auto; min-width: 160px; height: 40px; border: 1px solid var(--line); background-color: var(--surface); }   /* so hoch wie die Suche daneben */
+.ord-filter select.in { width: auto; min-width: 160px; height: 40px; border: 1px solid var(--eingabe-rand); background-color: var(--eingabe); }   /* so hoch wie die Suche daneben */
 .ordtab tr[data-order-nr] { cursor: pointer; }
 .ordtab tr[data-order-nr]:hover td { background: var(--surface-2); }
 .ordtab td { padding: 9px 10px; vertical-align: top; }
@@ -1128,7 +1134,7 @@ body.ro .sale-tag { cursor: default; }
 .sptab td, .sptab th { padding: 6px 8px; vertical-align: middle; }
 .sptab .sp-norm { white-space: nowrap; color: var(--text-2); }
 .sptab .sp-own { width: 120px; }
-.sptab .in { width: 100%; border: 1px solid var(--line); background: var(--surface); }
+.sptab .in { width: 100%; border: 1px solid var(--eingabe-rand); background: var(--eingabe); }
 .sp-base { max-width: 260px; }
 @media (max-width: 700px) { .etab .vtog.sale { display: none; } .sptab .sp-norm { display: none; } }
 
@@ -1155,12 +1161,12 @@ body.ro .sale-tag { cursor: default; }
 .ektab .ek-short { font-weight: 650; color: var(--accent); }
 .ektab .ek-code { font-family: var(--mono); font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
 .ektab .ek-sel { width: 36px; }
-.ektab .ek-sel input { width: 17px; height: 17px; accent-color: var(--accent); }
+.ektab .ek-sel input { width: 17px; height: 17px; accent-color: var(--eingabe-akzent); }
 .ektab .ek-termin { white-space: nowrap; }
 .ektab td { vertical-align: top; }
 .ek-new { display: inline-block; font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 7px; }
 .ek-empty { padding: 22px 20px; } .ek-empty p { margin: 0; }
-.ek-send textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: var(--surface); color: var(--text); resize: vertical; }
+.ek-send textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; border: 1px solid var(--eingabe-rand); border-radius: 9px; padding: 8px 10px; background: var(--eingabe); color: var(--text); resize: vertical; }
 .ek-send .hint, .ek-send .st-warn { margin: 0 0 12px; }
 @media (max-width: 640px) {
   .ek-kpis strong { font-size: 19px; } .ek-head { padding: 14px; }
@@ -1206,7 +1212,7 @@ body.ro .sale-tag { cursor: default; }
 .cftab td .lv { margin-top: 4px; }
 .cftab tr.cf-bad td { background: rgba(220, 38, 38, .05); }
 .dg-export { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-.dg-export .fld select { height: 38px; border: 1px solid var(--line); border-radius: 9px; padding: 0 10px; background: var(--surface); color: var(--text); }
+.dg-export .fld select { height: 38px; border: 1px solid var(--eingabe-rand); border-radius: 9px; padding: 0 10px; background: var(--eingabe); color: var(--text); }
 @media (max-width: 960px) { .sec-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .cftab th:nth-child(4), .cftab td:nth-child(4) { display: none; } .sec-nav { position: static; } }
 @media (max-width: 860px) { .cftab th:nth-child(3), .cftab td:nth-child(3) { display: table-cell; } }
@@ -1356,10 +1362,10 @@ body.ro .sale-tag { cursor: default; }
 .rl-sw { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
 .rl-sw input { flex: none; appearance: none; -webkit-appearance: none; position: relative; width: 40px; height: 24px; margin: 0; border: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background .15s; }
 .rl-sw input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
-.rl-sw input:checked { background: var(--c-fresh); }
-.rl-abschn.sens .rl-sw input:checked { background: var(--accent); }
+.rl-sw input:checked { background: var(--eingabe-akzent); }
+.rl-abschn.sens .rl-sw input:checked { background: var(--accent); }   /* sensible Rechte: bewusst rot (Warnung) */
 .rl-sw input:checked::after { transform: translateX(16px); }
-.rl-sw input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rl-sw input:focus-visible { outline: 2px solid var(--eingabe-akzent); outline-offset: 2px; }
 .rl-sw input:disabled { cursor: default; opacity: .6; }
 .rl-r-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13.5px; line-height: 1.4; }
 .rl-r-t > span { font-weight: 500; }
@@ -1522,7 +1528,7 @@ body.ro .sale-tag { cursor: default; }
 .ur-box > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; padding: 4px 0; }
 .ur-box .hint { margin: 6px 0 8px; }
 .urtab td { padding: 6px 4px; font-size: 13px; vertical-align: middle; }
-.urtab select { height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.urtab select { height: 32px; border: 1px solid var(--eingabe-rand); border-radius: 8px; padding: 0 8px; background: var(--eingabe); color: var(--text); font: inherit; font-size: 13px; }
 @media (max-width: 560px) { .urtab select { max-width: 132px; } }
 
 /* Auswertung: Karte der Kunden-Anmeldungen */
@@ -1612,10 +1618,10 @@ body.ro .sale-tag { cursor: default; }
 .ezpos td { padding: 6px 6px; }
 .ezpos .ez-code { width: 76px; font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
 .ezpos .ez-name input { width: 100%; box-sizing: border-box; border: 1px solid transparent; border-radius: 8px; padding: 5px 8px; background: transparent; }
-.ezpos .ez-name input:hover { border-color: var(--line); }
-.ezpos .ez-name input:focus, .ezpos .ez-in-num:focus { border-color: var(--accent-line); box-shadow: var(--focus); outline: none; background: var(--surface); }
+.ezpos .ez-name input:hover { border-color: var(--eingabe-rand); }
+.ezpos .ez-name input:focus, .ezpos .ez-in-num:focus { border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus); outline: none; background: var(--eingabe); }
 .ezpos .ez-in-notiz { font-size: 12.5px; color: var(--text-2); }
-.ezpos .ez-in-num { width: 86px; text-align: right; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--surface); font-variant-numeric: tabular-nums; }
+.ezpos .ez-in-num { width: 86px; text-align: right; border: 1px solid var(--eingabe-rand); border-radius: 8px; padding: 5px 8px; background: var(--eingabe); font-variant-numeric: tabular-nums; }
 .ezpos .ez-in-num.invalid { border-color: var(--accent); background: var(--accent-soft); }
 .ezpos .ez-b { width: 96px; text-align: right; white-space: nowrap; }
 .ezpos td.ez-b { font-size: 13px; }
@@ -1626,9 +1632,9 @@ body.ro .sale-tag { cursor: default; }
 .ezpos .ez-partie { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 0 8px; font-size: 12.5px; color: var(--text-2); }
 .ezpos .ez-partie label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .ezpos .ez-partie label > span { font-size: 11.5px; font-weight: 600; color: var(--muted); }
-.ezpos .ez-partie select { min-width: 0; max-width: 100%; height: 30px; border: 1px solid var(--line); border-radius: 8px; padding: 0 26px 0 8px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center / 12px 12px;
+.ezpos .ez-partie select { min-width: 0; max-width: 100%; height: 30px; border: 1px solid var(--eingabe-rand); border-radius: 8px; padding: 0 26px 0 8px; background: var(--eingabe) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center / 12px 12px;
   color: var(--text); font-size: 12.5px; font-variant-numeric: tabular-nums; appearance: none; -webkit-appearance: none; text-overflow: ellipsis; }   /* Winkelzeichen wie die übrigen Auswahlfelder */
-.ezpos .ez-partie select:focus { border-color: var(--accent-line); box-shadow: var(--focus); outline: none; }
+.ezpos .ez-partie select:focus { border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus); outline: none; }
 .ezpos .ez-partie .btn.sm { height: 28px; padding: 0 8px; font-size: 12px; }
 .ezpos .ez-partie-h { color: var(--muted); font-size: 12px; }
 .ezpos .ez-partie-t { font-variant-numeric: tabular-nums; }
@@ -1738,7 +1744,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 .ezp-tab > thead > tr > th:first-child, .ezp-tab > tbody > tr > td:first-child { padding-left: 20px; }
 .ezp-tab > thead > tr > th:last-child, .ezp-tab > tbody > tr > td:last-child { padding-right: 16px; }
 .ezp-tab .ezp-c { width: 22px; }
-.ezp-tab .ezp-c input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; vertical-align: middle; }
+.ezp-tab .ezp-c input { width: 18px; height: 18px; accent-color: var(--eingabe-akzent); margin: 0; vertical-align: middle; }
 .ezp-tab .ezp-i { width: 32px; text-align: right; }
 .ezp-tab .ezp-nr { width: 64px; font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
 .ezp-tab .ezp-n > span:first-child { font-weight: 600; }
@@ -1771,7 +1777,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   .ezp-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .ezp-nav { display: none; }
   .ezp-grp-m { display: flex; flex-direction: column; gap: 4px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
-  .ezp-grp-m select { height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+  .ezp-grp-m select { height: 40px; border: 1px solid var(--eingabe-rand); border-radius: 10px; padding: 0 10px; background: var(--eingabe); color: var(--text); font: inherit; font-size: 14px; }
   .ezp-tab .ezp-m { display: none; }
   .ezp-lkopf { padding: 12px 16px; flex-wrap: wrap; }
   .ezp-tab > thead > tr > th:first-child, .ezp-tab > tbody > tr > td:first-child { padding-left: 14px; }
@@ -1804,11 +1810,11 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 .k-pwopt { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); cursor: pointer; transition: border-color .15s, background .15s; }
 .k-pwopt:hover { border-color: var(--line-strong); }
 .k-pwopt input { position: absolute; opacity: 0; pointer-events: none; }
-.k-pwopt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-.k-pwopt:has(input:focus-visible) { box-shadow: var(--focus); }
+.k-pwopt:has(input:checked) { border-color: var(--eingabe-akzent); background: var(--eingabe); box-shadow: inset 0 0 0 1px var(--eingabe-akzent); }   /* gewählte Auswahl in Feldfarbe */
+.k-pwopt:has(input:focus-visible) { box-shadow: var(--eingabe-fokus); }
 .k-pwopt.off { opacity: .55; cursor: not-allowed; }
 .k-pwic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }
-.k-pwopt:has(input:checked) .k-pwic { background: var(--accent); color: #fff; }
+.k-pwopt:has(input:checked) .k-pwic { background: var(--eingabe-akzent); color: var(--r-flaeche, #fff); }   /* Fläche als Schrift: hell auf Dunkelgrün, dunkel auf Hellgrün (dunkles Design) */
 .k-pwtx { display: grid; gap: 3px; min-width: 0; }
 .k-pwtx strong { font-size: 14px; }
 .k-pwtx small { font-size: 12.5px; line-height: 1.4; color: var(--text-2); }
@@ -1906,7 +1912,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   .oftab td.num-s { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 13px; }
   .oftab td.num-s[data-l]::before { content: attr(data-l); color: var(--muted); }
   .oftab tr.of-std td[data-l="Eigene Preise"] { display: none; }
-  .oftab td .in { border-color: var(--line); background-color: var(--surface); }   /* ohne Hover ist sonst nicht erkennbar, dass das Feld editierbar ist */
+  .oftab td .in { border-color: var(--eingabe-rand); background-color: var(--eingabe); }   /* ohne Hover ist sonst nicht erkennbar, dass das Feld editierbar ist */
   .oftab td.of-fb::before { content: "Artikel ohne eigenen Preis"; display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
   .oftab td.of-fb select.in { padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
   .of-chip { max-width: 100%; }
@@ -1916,6 +1922,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
    Tabellen in voller Breite statt mit Scrollbereich (vorher kam ein leeres Blatt heraus) */
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
+  body.adm { --r-feld: var(--surface); --r-feld-rand: var(--line); --r-suche: var(--surface-2); --r-suche-rand: var(--line); --r-feld-akzent: var(--accent); }   /* Feldfarben nur am Bildschirm: Druck neutral */
   body.adm > :where(:not(#screen-editor)) { display: none !important; }   /* :where – damit ein offenes Fenster (unten) gewinnt */
   body.adm #screen-editor[hidden] { display: none !important; }
   .adm .topbar { position: static !important; border-bottom: .6pt solid #999; background: #fff !important; backdrop-filter: none; }
@@ -2021,7 +2028,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
     --aus: rgba(28, 26, 25, .07);                /* Knopf- und Segmentgrund */
     --zeile: rgba(28, 26, 25, .035);             /* Zeile unter dem Mauszeiger */
     --linie: rgba(28, 26, 25, .08);
-    --feld: rgba(255, 255, 255, .78);
+    --feld: rgba(255, 255, 255, .78);            /* Knöpfe (Felder: --eingabe, oben) */
     --feld-rand: rgba(28, 26, 25, .13);
     --primaer: linear-gradient(180deg, #a3202f, #7f1824);
     --primaer-schatten: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 18px rgba(140, 29, 44, .35);
@@ -2167,7 +2174,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   body.adm .btn.sm { border-radius: 999px; }
   body.adm .ibtn { border-radius: 10px; }
   body.adm :is(.btn, .ibtn, .stafl-zurueck):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  body.adm :is(.in, .search input, .fld input, .fld select, .fld textarea, select):focus-visible { outline: 2px solid var(--accent-line, var(--accent)); outline-offset: 0; }
+  body.adm :is(.in, .search input, .fld input, .fld select, .fld textarea, select):focus-visible { outline: 2px solid var(--eingabe-rand-aktiv); outline-offset: 0; }
   body.adm .ibtn:hover { background: var(--aus); }
 
   /* Seitenleiste: Glaskarte mit 44 px hohen Einträgen */
@@ -2207,25 +2214,30 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   body.adm .etab tbody tr:hover td, body.adm .utab tbody tr:hover, body.adm .ltab tr.has-d:hover, body.adm .ordtab tr[data-order-nr]:hover td,
   body.adm .aw-tab tr[data-aw-pt]:hover td, body.adm .ezp-tab tr.ezp-z:hover > td { background: var(--zeile); }
   body.adm .stab tr.wg-gap td { background: transparent; }
-  body.adm .in:hover { border-color: var(--feld-rand); }
-  body.adm .in:focus { background: var(--surface); }
+  body.adm .in:hover { border-color: var(--eingabe-rand); }
+  body.adm .in:focus { background: var(--eingabe); }
   /* Preisfelder: sichtbare Felder mit 10 px Rundung */
   body.adm .etab .e-price .in.num, body.adm .etab .e-var .in.num {
-    border-radius: 10px; border-color: var(--feld-rand); background: var(--feld); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06);
+    border-radius: 10px; border-color: var(--eingabe-rand); background: var(--eingabe); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06);
   }
   body.adm .etab tr.is-price .e-price .in { background: var(--accent-soft); }
   body.adm .etab .e-price .in.num.invalid { border-color: var(--accent); background: var(--accent-soft); }
   body.adm .etab .e-price .in.num:disabled { box-shadow: none; }
   body.adm .gfoot { padding: 8px 12px 12px; }
 
-  /* Suchfelder, Eingaben */
-  body.adm .search input { height: 42px; border-radius: 14px; border: 1px solid var(--feld-rand); background: var(--feld); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .04); }
+  /* Suchfelder (--eingabe ist dort hellgold), Eingaben (hellgrün); im Fokus bleibt die Feldfarbe, der Rand wird kräftiger */
+  body.adm .search input { height: 42px; border-radius: 14px; border: 1px solid var(--eingabe-rand); background: var(--eingabe); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .04); }
   body.adm .fld input, body.adm .fld select, body.adm .fld textarea, body.adm .sec-rows textarea, body.adm .ek-send textarea, body.adm .sec-inline input[type="number"],
   body.adm .urtab select, body.adm .dg-export .fld select, body.adm .ord-filter select.in, body.adm .altrow input, body.adm .ezpos .ez-in-num,
   body.adm .st-pop :is(input:not([type=checkbox]):not([type=radio]), select), body.adm .st-falle :is(input:not([type=checkbox]):not([type=radio]), select), body.adm #vk-sort {
-    border-color: var(--feld-rand); background-color: var(--feld); border-radius: 12px;
+    border-color: var(--eingabe-rand); background-color: var(--eingabe); border-radius: 12px;
   }
-  body.adm .fld input:focus, body.adm .fld select:focus, body.adm .fld textarea:focus { background-color: var(--surface); }
+  body.adm .search input:focus, body.adm .fld input:not([type=checkbox]):not([type=radio]):focus, body.adm .fld select:focus, body.adm .fld textarea:focus, body.adm .sec-rows textarea:focus, body.adm .ek-send textarea:focus,
+  body.adm .sec-inline input[type="number"]:focus, body.adm .urtab select:focus, body.adm .dg-export .fld select:focus, body.adm .ord-filter select.in:focus, body.adm .altrow input:focus,
+  body.adm .ezpos .ez-in-num:focus, body.adm .st-pop :is(input:not([type=checkbox]):not([type=radio]), select):focus,
+  body.adm .st-falle :is(input:not([type=checkbox]):not([type=radio]), select):focus, body.adm #vk-sort:focus {
+    border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus);
+  }
   body.adm .fld > span { color: var(--muted); }
 
   /* Werkzeugleiste unter der Kopfzeile: klebende Glasleiste */
@@ -2367,7 +2379,7 @@ dialog.modal.pv { width: min(1480px, calc(100vw - 32px)); height: calc(100dvh - 
 .pv-head .pv-t { flex: 1 1 260px; min-width: 0; }
 .pv-head .pv-t p { margin: 2px 0 0; }
 .pv-tab { text-decoration: none; }
-.pv-sel select { height: 38px; max-width: 340px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+.pv-sel select { height: 38px; max-width: 340px; border: 1px solid var(--eingabe-rand); border-radius: 12px; padding: 0 12px; background: var(--eingabe); color: var(--text); font: inherit; font-size: 14px; }
 .pv-dev button { width: auto; gap: 6px; padding: 0 12px; display: inline-flex; align-items: center; font: inherit; font-size: 13px; font-weight: 600; }
 .pv-main { flex: 1; min-height: 0; display: flex; background: var(--surface-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pv-stage { position: relative; flex: 1; min-width: 0; display: flex; justify-content: center; }
@@ -2434,8 +2446,8 @@ dialog.modal.pv { width: min(1480px, calc(100vw - 32px)); height: calc(100dvh - 
 .wb-a { min-width: 0; display: flex; flex-direction: column; }
 .wb-a b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-a small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wb-liste .wb-hin { height: 32px; font-size: 13px; border: 1px solid var(--werb-line); border-radius: 9px; background: var(--surface); padding: 0 10px; }
-.wb-liste .wb-hin:focus { border-color: var(--accent-line); box-shadow: var(--focus); }
+.wb-liste .wb-hin { height: 32px; font-size: 13px; border: 1px solid var(--eingabe-rand); border-radius: 9px; background: var(--eingabe); padding: 0 10px; }
+.wb-liste .wb-hin:focus { border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus); }
 .wb-liste .wb-hin:disabled { background: transparent; }
 .wb-btns { display: inline-flex; gap: 2px; }
 @media (max-width: 640px) {
@@ -2501,9 +2513,9 @@ dialog.modal.pv { width: min(1480px, calc(100vw - 32px)); height: calc(100dvh - 
   body.adm.r .auth-intro { margin-top: -4px; text-align: center; font-size: 14px; color: var(--r-text-2); }
   body.adm.r .auth-card .fld { gap: 6px; }
   body.adm.r .auth-card .fld > span { font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--r-text); }
-  body.adm.r .auth-card .fld input { height: 42px; border-radius: 10px; border-color: var(--r-linie-2); background-color: var(--r-flaeche); font-size: 16px; }
-  body.adm.r .auth-card .fld input:hover { border-color: var(--r-zart); }
-  body.adm.r .auth-card .fld input:focus { border-color: var(--r-akzent); box-shadow: var(--r-fokus); }
+  body.adm.r .auth-card .fld input { height: 42px; border-radius: 10px; border-color: var(--eingabe-rand); background-color: var(--eingabe); font-size: 16px; }   /* Felder hellgrün wie überall */
+  body.adm.r .auth-card .fld input:hover { border-color: var(--eingabe-rand-aktiv); }
+  body.adm.r .auth-card .fld input:focus { border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus); }
   body.adm.r .auth-card .btn { height: 42px; border-radius: 10px; font-size: 15px; box-shadow: none; }
   body.adm.r .auth-card .btn.primary { background: var(--r-akzent); color: var(--r-akzent-ink); border: 0; }
   body.adm.r .auth-card .btn.primary:hover:not(:disabled) { background: var(--r-akzent-hover); }

@@ -48,11 +48,12 @@
 .ds-fremd em { display: block; font-size: 12px; color: var(--muted); }
 .ds-ab-kopf { display: flex; align-items: center; gap: 6px; }
 .ds-art { flex: none; min-width: 58px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-.ds-titel, .ds-ab textarea, .ds-ab select, #ds-name { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
+.ds-titel, .ds-ab textarea, .ds-ab select, #ds-name { min-width: 0; border: 1px solid var(--r-feld-rand); border-radius: 8px; background: var(--r-feld); color: var(--text); font: inherit; font-size: 13.5px; }   /* Felder hellgrün (rahmen.css) */
 .ds-titel { flex: 1 1 auto; height: 36px; padding: 0 10px; }
 .ds-ab textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; padding: 8px 10px; resize: vertical; }
 .ds-ab select { height: 36px; max-width: 100%; padding: 0 8px; }
-.ds-titel:focus, .ds-ab textarea:focus, .ds-ab select:focus { outline: none; border-color: var(--accent-line); box-shadow: var(--focus); }
+.ds-titel:focus, .ds-ab textarea:focus, .ds-ab select:focus { outline: none; border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
+#ds-name:focus { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
 .ds-btns { flex: none; display: inline-flex; gap: 2px; }
 #dlg-design .ds-btns .ibtn { width: 36px; height: 36px; }
 .ds-ab-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }

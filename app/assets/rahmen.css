@@ -39,6 +39,17 @@
   --r-rot-flaeche: #a3192c; --r-rot-ink: #ffffff;   /* gefüllte Zahl „überfällig“ */
   --r-bald-a: #ead9a8; --r-bald-b: #f3e7c2; --r-bald-text: #5a4a1e;   /* Klebeband „Bald“ */
   --r-schleier: rgba(29, 27, 26, .32);
+  /* Feldfarben (Inhaber 04.12.2026): Hellgrün = Felder, in denen man etwas ändern kann (Eingaben, Auswahllisten, Häkchen);
+     helles Gold = Suchfelder; Rot (--r-akzent) bleibt den wichtigen Knöpfen vorbehalten. Nicht änderbare Felder bleiben neutral. */
+  --r-feld: #e9f2ec;             /* Grün aus dem Logo (#005221), aufgehellt */
+  --r-feld-rand: rgba(0, 82, 33, .3);
+  --r-feld-rand-aktiv: rgba(0, 82, 33, .65);
+  --r-feld-fokus: 0 0 0 3px rgba(0, 82, 33, .22);
+  --r-feld-akzent: #005221;      /* Häkchen, Auswahlkreise, Schalter „an“ */
+  --r-suche: #efe8cf;            /* Gold #aaa274, aufgehellt */
+  --r-suche-rand: rgba(170, 162, 116, .75);
+  --r-suche-rand-aktiv: #8f8656;
+  --r-suche-fokus: 0 0 0 3px rgba(170, 162, 116, .38);
   /* Modulfarben je Registersymbol (icon) – neue Module erhalten ohne Änderung das neutrale Grau */
   --r-m-tag: #9b2335; --r-m-boxes: #2f6b45; --r-m-crate: #7a5a45; --r-m-users: #2e5e9e; --r-m-store: #b8323f;
   --r-m-shield-check: #1f6f6a; --r-m-truck: #8a6420; --r-m-container: #2a6f8a; --r-m-calendar: #7a3e9d;
@@ -60,6 +71,8 @@
     --r-rot: #f3a0aa; --r-rot-bg: rgba(243, 160, 170, .14); --r-rot-flaeche: #f3a0aa; --r-rot-ink: #2a1014;
     --r-neutral: #c9c3bd; --r-neutral-bg: rgba(255, 255, 255, .08);
     --r-bald-a: #4a4128; --r-bald-b: #3a3322; --r-bald-text: #e6d6a8; --r-schleier: rgba(0, 0, 0, .55);
+    --r-feld: rgba(111, 208, 156, .1); --r-feld-rand: rgba(111, 208, 156, .3); --r-feld-rand-aktiv: rgba(111, 208, 156, .7); --r-feld-fokus: 0 0 0 3px rgba(111, 208, 156, .3); --r-feld-akzent: #6fd09c;
+    --r-suche: rgba(200, 190, 140, .14); --r-suche-rand: rgba(200, 190, 140, .42); --r-suche-rand-aktiv: rgba(220, 210, 160, .8); --r-suche-fokus: 0 0 0 3px rgba(200, 190, 140, .32);
     --r-m-tag: #e07b8a; --r-m-boxes: #74c08f; --r-m-crate: #c4a185; --r-m-users: #82aee6; --r-m-store: #ec8590;
     --r-m-shield-check: #6cc4bd; --r-m-truck: #d6b06a; --r-m-container: #7cc0dc; --r-m-calendar: #c393e0;
     --r-m-megaphone: #f0956c; --r-m-chart: #a6c77a; --r-m-upload: #b9b2ac; --r-m-settings: #b9b2ac; --r-m-shield-lock: #b9b2ac; --r-m-send: #f0a3ae;
@@ -77,6 +90,8 @@
     --r-rot: #f3a0aa; --r-rot-bg: rgba(243, 160, 170, .14); --r-rot-flaeche: #f3a0aa; --r-rot-ink: #2a1014;
     --r-neutral: #c9c3bd; --r-neutral-bg: rgba(255, 255, 255, .08);
     --r-bald-a: #4a4128; --r-bald-b: #3a3322; --r-bald-text: #e6d6a8; --r-schleier: rgba(0, 0, 0, .55);
+    --r-feld: rgba(111, 208, 156, .1); --r-feld-rand: rgba(111, 208, 156, .3); --r-feld-rand-aktiv: rgba(111, 208, 156, .7); --r-feld-fokus: 0 0 0 3px rgba(111, 208, 156, .3); --r-feld-akzent: #6fd09c;
+    --r-suche: rgba(200, 190, 140, .14); --r-suche-rand: rgba(200, 190, 140, .42); --r-suche-rand-aktiv: rgba(220, 210, 160, .8); --r-suche-fokus: 0 0 0 3px rgba(200, 190, 140, .32);
     --r-m-tag: #e07b8a; --r-m-boxes: #74c08f; --r-m-crate: #c4a185; --r-m-users: #82aee6; --r-m-store: #ec8590;
     --r-m-shield-check: #6cc4bd; --r-m-truck: #d6b06a; --r-m-container: #7cc0dc; --r-m-calendar: #c393e0;
     --r-m-megaphone: #f0956c; --r-m-chart: #a6c77a; --r-m-upload: #b9b2ac; --r-m-settings: #b9b2ac; --r-m-shield-lock: #b9b2ac; --r-m-send: #f0a3ae;
@@ -106,6 +121,9 @@
 /* ── Seite ── */
 body.r { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--r-grund); color: var(--r-text); font-family: var(--font); }
 .r :focus-visible { outline: none; box-shadow: var(--r-fokus); }
+/* Felder: grüner Fokus, Suchfelder goldener (gleiche Gewichtung wie die Zeile darüber, gezielte Modulregeln gehen vor) */
+.r :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]), select, textarea):focus-visible { box-shadow: var(--r-feld-fokus); }
+.r :where(input[type="search"]):focus-visible { box-shadow: var(--r-suche-fokus); }
 .r-app { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
 .r-app.r-bereit { grid-template-columns: var(--r-breite) minmax(0, 1fr); }
 .r-app.r-fest { --r-breite: var(--r-breite-offen); }
@@ -158,9 +176,9 @@ a.r-eintrag[aria-current="page"] { background: var(--r-aktiv); box-shadow: var(-
 .r-abmelden { flex: none; width: 34px; height: 34px; border: 0; border-radius: 9px; display: grid; place-items: center; background: transparent; color: var(--r-text-2); cursor: pointer; }
 .r-abmelden:hover { background: var(--r-hover); color: var(--r-text); }
 /* Suchfeld oben in der Leiste (öffnet die Suche, Strg K) und Zahlen offener Punkte (nur Dashboard) */
-.r-suche { display: flex; align-items: center; gap: 8px; min-height: 34px; margin: 0; padding: 0 8px; border: 1px solid var(--r-linie-2); border-radius: 9px;
-  background: var(--r-flaeche); color: var(--r-leise); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.r-suche:hover { color: var(--r-text); border-color: var(--r-zart); }
+.r-suche { display: flex; align-items: center; gap: 8px; min-height: 34px; margin: 0; padding: 0 8px; border: 1px solid var(--r-suche-rand); border-radius: 9px;
+  background: var(--r-suche); color: var(--r-leise); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.r-suche:hover { color: var(--r-text); border-color: var(--r-suche-rand-aktiv); }
 .r-suche .r-text { flex: 1; }
 .r-taste { flex: none; padding: 1px 5px; border: 1px solid var(--r-linie-2); border-radius: 5px; font: inherit; font-size: 10.5px; font-weight: 500; color: var(--r-leise); background: var(--r-grund); }
 .r-zahl { flex: none; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: inline-grid; place-items: center;
@@ -223,7 +241,7 @@ body.r dialog::backdrop { background: var(--r-schleier); -webkit-backdrop-filter
 .r-palette { box-sizing: border-box; width: min(560px, calc(100vw - 32px)); max-height: min(520px, calc(100dvh - 120px)); margin: 12vh auto auto; padding: 0;
   border: 1px solid var(--r-linie-2); border-radius: 16px; background: var(--r-flaeche); color: var(--r-text); box-shadow: var(--r-schatten-menue); font-family: var(--font); }
 .r-palette[open] { display: flex; flex-direction: column; }
-.r-palette-feld { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--r-linie); color: var(--r-leise); }
+.r-palette-feld { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--r-suche-rand); background: var(--r-suche); color: var(--r-leise); }
 .r-palette-feld .r-i { width: 18px; height: 18px; }
 .r-palette-feld input { flex: 1; min-width: 0; height: 32px; border: 0; outline: 0; background: transparent; color: var(--r-text); font: inherit; font-size: 16px; }
 .r-palette-feld input:focus-visible { box-shadow: none; }
@@ -297,6 +315,7 @@ body[data-rahmen] .r-seitenkopf .r-unterzeile { margin: 0; }
 }
 @media print {
   .r-app.r-bereit { grid-template-columns: minmax(0, 1fr); }
+  :root { --r-feld: #ffffff; --r-feld-rand: rgba(29, 27, 26, .2); --r-suche: #ffffff; --r-suche-rand: rgba(29, 27, 26, .2); }   /* Feldfarben nur am Bildschirm */
   .r-leiste, .r-mobilkopf, .r-schleier { display: none !important; }
 }
 
@@ -308,3 +327,12 @@ body[data-rahmen] .r-seitenkopf .r-unterzeile { margin: 0; }
   body.r :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=button]):not([type=submit]):not([type=reset]), select, textarea) { font-size: 16px !important; }
   body.r .btn.sm { height: 36px; }
 }
+
+/* Feldfarben als Grundregel (Spezifität 0): gilt für Felder ohne eigene Gestaltung; Module setzen dieselben Werte (--r-feld,
+   --r-suche) in ihren eigenen Regeln. Nicht änderbare Felder (gesperrt, nur lesen) bleiben neutral, aufgeklappte Listen weiß. */
+:where(body.r) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="hidden"], [type="image"]), select, textarea) {
+  background-color: var(--r-feld); border-color: var(--r-feld-rand); }
+:where(body.r) :where(input[type="search"]) { background-color: var(--r-suche); border-color: var(--r-suche-rand); }
+:where(body.r) :where(input:disabled, input[readonly], select:disabled, textarea:disabled, textarea[readonly]) { background-color: var(--r-flaeche-2); border-color: var(--r-linie-2); }
+:where(body.r) :where(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--r-feld-akzent); }
+:where(body.r) :where(option, optgroup) { background-color: var(--r-flaeche); color: var(--r-text); }

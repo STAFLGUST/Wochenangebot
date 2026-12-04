@@ -31,7 +31,7 @@ body.qm :focus-visible{outline:none;box-shadow:var(--qm-focus)}
 .qm-main{flex:1;min-width:0}
 .qm-symbole{position:absolute;width:0;height:0;overflow:hidden}
 .qm .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.qm input[type="checkbox"]{accent-color:var(--qm-accent);width:17px;height:17px;margin:0}
+.qm input[type="checkbox"]{accent-color:var(--r-feld-akzent);width:17px;height:17px;margin:0}   /* Häkchen in der Feldfarbe (Grün, 04.12.2026) */
 
 /* Kopf */
 .qm-kopf{position:sticky;top:12px;z-index:5;display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:999px;background:var(--qm-kopf)}
@@ -78,8 +78,13 @@ body.qm :focus-visible{outline:none;box-shadow:var(--qm-focus)}
 .qm-leerzeile{padding:14px 6px;color:var(--qm-muted);font-size:13px;text-align:center}
 
 /* Eingaben */
-.qm-eingabe{height:38px;min-width:0;padding:0 10px;border:1px solid var(--qm-border);border-radius:10px;background:var(--qm-card);color:var(--qm-text);font:inherit;font-size:13px}
+.qm-eingabe{height:38px;min-width:0;padding:0 10px;border:1px solid var(--r-feld-rand);border-radius:10px;background:var(--r-feld);color:var(--qm-text);font:inherit;font-size:13px}
 textarea.qm-eingabe{height:auto;padding:8px 10px;resize:vertical;line-height:1.4}
+/* Feldfarben (rahmen.css, Inhaber 04.12.2026): Eingaben hellgrün, Suchfelder hellgold, gesperrt/nur lesen neutral */
+.qm-eingabe:is([type="search"],.qm-suche){background:var(--r-suche);border-color:var(--r-suche-rand)}
+.qm-eingabe:is(:disabled,[readonly]){background:var(--r-flaeche-2);border-color:var(--r-linie-2)}
+body.qm .qm-eingabe:not([aria-invalid="true"]):focus-visible{border-color:var(--r-feld-rand-aktiv);box-shadow:var(--r-feld-fokus)}
+body.qm .qm-eingabe:is([type="search"],.qm-suche):not([aria-invalid="true"]):focus-visible{border-color:var(--r-suche-rand-aktiv);box-shadow:var(--r-suche-fokus)}
 .qm-eingabe[aria-invalid="true"]{border-color:var(--qm-rot);box-shadow:0 0 0 2px var(--qm-rot-soft)}
 .qm-filterzeile{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .qm-filterzeile select.qm-eingabe{min-width:150px}

@@ -136,11 +136,17 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 .mkt-suche .i { position: absolute; left: 12px; top: 12px; color: var(--mkt-muted); }
 .mkt input[type="search"] { padding-left: 38px !important; }
 .mkt input[type="date"], .mkt input[type="time"], .mkt input[type="url"], .mkt input[type="text"], .mkt input[type="number"], .mkt input[type="search"], .mkt input[type="tel"], .mkt input[type="email"], .mkt select, .mkt textarea {
-  height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--mkt-linie); background: var(--mkt-deckend); color: var(--mkt-text);
+  height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--r-feld-rand); background: var(--r-feld); color: var(--mkt-text);
   font: inherit; font-size: 15px; font-weight: 400; box-sizing: border-box; width: 100%; min-width: 0; }
 .mkt textarea { height: auto; min-height: 96px; padding: 10px 12px; resize: vertical; line-height: 1.45; }
 .mkt-leiste select { width: auto; min-width: 150px; max-width: 220px; }
-.mkt input:disabled, .mkt select:disabled, .mkt textarea:disabled { opacity: .75; cursor: default; }
+/* Feldfarben (rahmen.css, Inhaber 04.12.2026): änderbare Felder hellgrün, Suchfelder hellgold, Fokus in der Feldfarbe */
+.mkt input[type="search"] { background: var(--r-suche); border-color: var(--r-suche-rand); }
+.mkt :is(input[type="date"], input[type="time"], input[type="url"], input[type="text"], input[type="number"], input[type="tel"], input[type="email"], select, textarea):focus-visible {
+  border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
+.mkt input[type="search"]:focus-visible { border-color: var(--r-suche-rand-aktiv); box-shadow: var(--r-suche-fokus); }
+/* gesperrt (ohne Bearbeitungsrecht): neutral statt Feldfarbe */
+.mkt input:disabled, .mkt select:disabled, .mkt textarea:disabled { opacity: .75; cursor: default; background: var(--r-flaeche-2); border-color: var(--r-linie-2); }
 .mkt label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--mkt-muted); min-width: 0; }
 .mkt label.mkt-check-z { flex-direction: row; align-items: center; gap: 8px; color: var(--mkt-text); font-weight: 500; font-size: 14px; }
 .mkt label.mkt-check-z { min-height: 36px; }   /* Tippfläche: die ganze Zeile schaltet das Kästchen */
@@ -161,10 +167,10 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 
 /* Mehrfachauswahl „Wann“ */
 .mkt-mehrfach { position: relative; }
-.mkt-mehrfach summary { list-style: none; height: 42px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--mkt-linie);
-  background: var(--mkt-deckend); cursor: pointer; font-size: 15px; white-space: nowrap; }
+.mkt-mehrfach summary { list-style: none; height: 42px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--r-feld-rand);
+  background: var(--r-feld); cursor: pointer; font-size: 15px; white-space: nowrap; }
 .mkt-mehrfach summary::-webkit-details-marker { display: none; }
-.mkt-mehrfach[open] summary { box-shadow: var(--mkt-fokus); }
+.mkt-mehrfach[open] summary, .mkt-mehrfach summary:focus-visible { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
 .mkt-mehrfach .optionen { position: absolute; z-index: 20; top: 48px; left: 0; width: 300px; max-height: 360px; overflow: auto; padding: 8px; border-radius: 16px;
   border: 1px solid var(--mkt-rand); background: var(--mkt-deckend); box-shadow: 0 20px 50px rgba(0, 0, 0, .18); }
 .mkt-mehrfach .optionen label { flex-direction: row; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; color: var(--mkt-text); font-weight: 500; font-size: 14px; cursor: pointer; }
@@ -440,8 +446,8 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 .mkt-kanalwahl input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .mkt-kanalwahl span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--mkt-linie); background: var(--mkt-deckend);
   color: var(--mkt-text); font-weight: 500; font-size: 13.5px; }
-.mkt-kanalwahl input:checked + span { background: var(--mkt-akzent); border-color: var(--mkt-akzent); color: #fff; }
-.mkt-kanalwahl input:focus-visible + span { box-shadow: var(--mkt-fokus); }
+.mkt-kanalwahl input:checked + span { background: var(--r-feld-akzent); border-color: var(--r-feld-akzent); color: var(--r-flaeche); }   /* gewählt: Feldakzent (Grün), Schrift in der Kartenfläche – hell weiß, dunkel dunkel */
+.mkt-kanalwahl input:focus-visible + span { box-shadow: var(--r-feld-fokus); }
 .mkt-kanalwahl input:disabled + span { opacity: .75; cursor: default; }
 .mkt-hinweis { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--mkt-info-bg); color: var(--mkt-info); font-size: 13px; line-height: 1.45; }
 .mkt-stufen { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
@@ -499,9 +505,9 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 @media (pointer: coarse), (max-width: 760px) { .mkt-zieh-hinweis { display: none; } }
 @media (max-width: 560px) { .mkt #bt-titel { font-size: 17px; } }
 
-/* Feinschliff (Durchsicht 25.10.2026): Kopfzeile beim Scrollen deckend, Häkchen und Auswahlpunkte in der Markenfarbe */
+/* Feinschliff (Durchsicht 25.10.2026): Kopfzeile beim Scrollen deckend; Häkchen und Auswahlpunkte in der Feldfarbe (Grün, 04.12.2026) */
 .mkt-kopf.mkt-glas { background: var(--mkt-kopf-glas); }
-.mkt input[type="checkbox"], .mkt input[type="radio"] { accent-color: var(--mkt-akzent); }
+.mkt input[type="checkbox"], .mkt input[type="radio"] { accent-color: var(--r-feld-akzent); }
 /* Einstellungen am Handy: Name über die ganze Breite, darunter Farbe bzw. Zeichen/Hashtags, aktiv und Entfernen –
    die Spaltentitel stehen über der zweiten Zeile (Formate bleiben einzeilig) */
 @media (max-width: 560px) {

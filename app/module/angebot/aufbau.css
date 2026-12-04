@@ -59,10 +59,10 @@
 .abf-an { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; font-size: 13.5px; line-height: 1.35; }
 .abf-nr { flex: none; min-width: 44px; font-family: var(--mono); font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .abf-ab { min-width: 0; overflow-wrap: anywhere; }
-.abf-zu { flex: none; width: 150px; min-width: 0; max-width: 100%; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
-  color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
-.abf-zu:hover { border-color: var(--line-strong); }
-.abf-zu:focus-visible { outline: none; border-color: var(--abf); box-shadow: var(--focus); }
+.abf-zu { flex: none; width: 150px; min-width: 0; max-width: 100%; height: 32px; padding: 0 6px; border: 1px solid var(--r-feld-rand); border-radius: 8px; background: var(--r-feld);
+  color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }   /* Auswahlliste hellgrün (Feldfarben aus rahmen.css) */
+.abf-zu:hover { border-color: var(--r-feld-rand-aktiv); }
+.abf-zu:focus-visible { outline: none; border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
 .abf-werkzeug { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
 .abf-g.abf-ziel > .abf-gk { background: var(--abf-bg-2); box-shadow: inset 0 0 0 2px var(--abf); border-radius: 10px; }
 .abf-a.zieht { border-radius: 8px; }

@@ -38,5 +38,5 @@
 .gsec.gsec-ohne { color: var(--c-aged); }
 .g-vk.g-kat-ohne { color: var(--c-aged); white-space: normal; }
 .ghead .g-sub .g-vksel { flex: 0 1 380px; }
-/* Auswahlfelder sichtbar als Auswahl (die Editor-Felder „.in“ sind sonst randlos) */
-.ak-add select, select.ak-zu { appearance: auto; border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; padding: 0 8px; background: var(--surface); color: var(--text); }
+/* Auswahlfelder sichtbar als Auswahl (die Editor-Felder „.in“ sind sonst randlos), hellgrün wie alle Felder (rahmen.css) */
+.ak-add select, select.ak-zu { appearance: auto; border: 1px solid var(--r-feld-rand); border-radius: 8px; padding: 0 8px; background: var(--r-feld); color: var(--text); }

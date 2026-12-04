@@ -53,11 +53,15 @@ a.ci-knopf { text-decoration: none; }
 .ci-tab td.ci-fest { white-space: nowrap; }
 .ci-tab .ci-unter.ci-t-meldung { color: var(--r-ok); font-weight: 600; white-space: normal; }   /* in der festen Zelle (nowrap) umbrechen: sonst am Handy breiter als der Bildschirm */
 .ci-suchzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-.ci-suchzeile input, .ci-suchzeile select { box-sizing: border-box; width: min(100%, 420px); height: 40px; padding: 0 12px; border: 1px solid var(--r-linie-2); border-radius: 10px; background: var(--r-flaeche); color: var(--r-text); font: inherit; font-size: 16px; }
+.ci-suchzeile input, .ci-suchzeile select { box-sizing: border-box; width: min(100%, 420px); height: 40px; padding: 0 12px; border: 1px solid var(--r-feld-rand); border-radius: 10px; background: var(--r-feld); color: var(--r-text); font: inherit; font-size: 16px; }
+/* Feldfarben (Inhaber 04.12.2026): Suchfeld gold, Auswahlliste grün; Fokus in derselben Farbe statt im Rahmenrot */
+.ci-suchzeile input[type="search"] { background: var(--r-suche); border-color: var(--r-suche-rand); }
+.ci-suchzeile select:focus-visible { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
+.ci-suchzeile input[type="search"]:focus-visible { border-color: var(--r-suche-rand-aktiv); box-shadow: var(--r-suche-fokus); }
 .ci-legende { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; color: var(--r-text-2); }
 .ci-legende .ci-ampel { margin: 0 2px 0 8px; }
 .ci-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--r-text-2); cursor: pointer; }
-.ci-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--r-akzent); }
+.ci-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--r-feld-akzent); }
 .ci-archivwahl, .dlg-body > .ci-check { min-height: 36px; }
 .ci-leer { margin: 0; padding: 16px; font-size: 14px; color: var(--r-leise); list-style: none; }
 
@@ -107,10 +111,11 @@ body.ci .dlg-foot { border-top: 1px solid var(--r-linie); align-items: center; }
 .ci-feld.breit { grid-column: 1 / -1; }
 .ci-feld.ci-unten { justify-content: flex-end; }
 .ci-feld small { font-weight: 400; color: var(--r-leise); }
-.ci-feld input, .ci-feld select, .ci-feld textarea { box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--r-linie-2); border-radius: 10px; background: var(--r-flaeche); color: var(--r-text);
+.ci-feld input, .ci-feld select, .ci-feld textarea { box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--r-feld-rand); border-radius: 10px; background: var(--r-feld); color: var(--r-text);
   font: inherit; font-size: 16px; font-weight: 400; }
 .ci-feld textarea { resize: vertical; }
-.ci-feld :disabled { background: var(--r-flaeche-2); color: var(--r-text-2); opacity: 1; }
+.ci-feld :is(input, select, textarea):focus-visible { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
+.ci-feld :disabled { background: var(--r-flaeche-2); border-color: var(--r-linie-2); color: var(--r-text-2); opacity: 1; }   /* gesperrt: neutral, nicht grün */
 .ci-feld output { display: flex; align-items: center; min-height: 40px; font-weight: 400; font-size: 15px; font-variant-numeric: tabular-nums; }
 .dlg-body > .ci-feld { margin-top: 14px; }
 .ci-zweispaltig { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
@@ -130,7 +135,7 @@ body.ci .dlg-foot { border-top: 1px solid var(--r-linie); align-items: center; }
 .ci-wahl { max-height: 248px; overflow: auto; }
 .ci-wahl li { align-items: center; justify-content: space-between; }
 .ci-wahl label { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
-.ci-wahl input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--r-akzent); }
+.ci-wahl input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--r-feld-akzent); }
 .ci-wahl .ci-befund.fehler { color: var(--r-rot); }
 .ci-rechts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; flex: 0 1 auto; max-width: 46%; }
 .ci-vorschlag { display: flex; gap: 10px; margin: 0 0 10px; padding: 11px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; background: var(--r-warn-bg); color: var(--r-text); }

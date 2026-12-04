@@ -179,8 +179,11 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--hr-muted); }
 .hr label.hr-check { flex-direction: row; align-items: center; gap: 8px; color: var(--hr-text); font-weight: 500; font-size: 14px; }
 .hr input[type="date"], .hr input[type="text"], .hr input[type="number"], .hr select {
-  height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--hr-linie); background: var(--hr-deckend); color: var(--hr-text);
+  height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--r-feld-rand); background: var(--r-feld); color: var(--hr-text);
   font: inherit; font-size: 15px; font-weight: 400; box-sizing: border-box; width: 100%; min-width: 0; }
+/* Feldfarben (rahmen.css, Inhaber 04.12.2026): änderbare Felder hellgrün mit grünem Fokus; gesperrte Felder neutral */
+.hr :is(input[type="date"], input[type="text"], input[type="number"], select, textarea):focus-visible { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
+.hr :is(input, select, textarea):disabled, .hr :is(input, textarea)[readonly] { background: var(--r-flaeche-2); border-color: var(--r-linie-2); }
 .hr input[type="file"] { font: inherit; font-size: 14px; color: var(--hr-text); }
 .hr-felder { display: grid; gap: 12px; }
 .hr-felder.zwei { grid-template-columns: 1fr 1fr; }
@@ -219,7 +222,7 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr-art.A { background: var(--hr-a-bg); color: var(--hr-a); }
 .hr-pille.offen { background: var(--hr-warn-bg); color: var(--hr-warn); }
 .hr-pille.erledigt { background: var(--hr-ok-bg); color: var(--hr-ok); }
-.hr textarea { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--hr-linie); background: var(--hr-deckend); color: var(--hr-text);
+.hr textarea { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--r-feld-rand); background: var(--r-feld); color: var(--hr-text);
   font: inherit; font-size: 15px; font-weight: 400; box-sizing: border-box; width: 100%; min-width: 0; resize: vertical; }
 
 /* ── Mein Jahr: Mini-Kalender mit allen eigenen Abwesenheiten (Farben wie die Kürzel) ── */
@@ -447,9 +450,9 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 /* Handy: im Kopf nur das Bildzeichen des Logos wie im Eingabebereich (app.css) – Platz für Zurück, Modulname und Knöpfe */
 @media (max-width: 480px) { body.hr .hr-kopf .brand-logo { width: 30px; height: 28px; object-fit: cover; object-position: left center; } }
 
-/* Feinschliff (Durchsicht 25.10.2026): Kopfzeile beim Scrollen deckend, Häkchen und Auswahlpunkte in der Markenfarbe */
+/* Feinschliff (Durchsicht 25.10.2026): Kopfzeile beim Scrollen deckend; Häkchen und Auswahlpunkte in der Feldfarbe (Grün, 04.12.2026) */
 .hr-kopf.hr-glas { background: var(--hr-kopf-glas); }
-.hr input[type="checkbox"], .hr input[type="radio"] { accent-color: var(--hr-akzent); }
+.hr input[type="checkbox"], .hr input[type="radio"] { accent-color: var(--r-feld-akzent); }
 .hr a.btn { text-decoration: none; }   /* Knöpfe als Verweis ohne Unterstreichung */
 
 /* ── Gleittage-Konto (02.11.2026): Streifen unter dem Urlaubskonto, Umschalter Urlaub/Gleittag im Antrag, Spalte und Dialog
@@ -569,7 +572,7 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr label.hr-schalter { flex-direction: row; align-items: center; gap: 10px; color: var(--hr-text); font-size: 14px; font-weight: 600; cursor: pointer; }
 .hr-schalter input { flex: none; appearance: none; -webkit-appearance: none; position: relative; width: 40px; height: 24px; margin: 0; border: 0; border-radius: 999px; background: var(--hr-aus-hover); cursor: pointer; transition: background .15s; }
 .hr-schalter input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
-.hr-schalter input:checked { background: var(--hr-akzent); }
+.hr-schalter input:checked { background: var(--r-feld-akzent); }
 .hr-schalter input:checked::after { transform: translateX(16px); }
 .hr-schalter input:focus-visible { outline: none; box-shadow: var(--hr-fokus); }
 @media (prefers-reduced-motion: reduce) { .hr-schalter input, .hr-schalter input::after { transition: none; } }

@@ -41,7 +41,8 @@
 .hr-antraege-kopf .sec-h { margin: 0; }
 .hr-antraege-karte .form-err:empty { display: none; }
 .hr-zr { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: 8px; align-items: center; margin-bottom: 6px; }
-.hr-zr input { height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; min-width: 0; }
+.hr-zr input { height: 38px; padding: 0 10px; border: 1px solid var(--r-feld-rand); border-radius: var(--r-sm); background: var(--r-feld); color: var(--text); font: inherit; min-width: 0; }   /* Felder hellgrün (rahmen.css) */
+.hr-zr input:focus { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
 .utab td.num, .utab th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) {
   .utab .u-abt, .utab .u-urlaub { display: none; }

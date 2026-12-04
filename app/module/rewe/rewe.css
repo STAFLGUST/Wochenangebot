@@ -30,7 +30,7 @@ body.rw :focus-visible{outline:none;box-shadow:var(--rw-focus)}
 .rw-main{flex:1;min-width:0}
 .rw-symbole{position:absolute;width:0;height:0;overflow:hidden}
 .rw .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.rw input[type="checkbox"]{accent-color:var(--rw-accent);width:17px;height:17px;margin:0}
+.rw input[type="checkbox"]{accent-color:var(--r-feld-akzent);width:17px;height:17px;margin:0}
 
 /* Kopf */
 .rw-kopf{position:sticky;top:12px;z-index:5;display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:999px;background:var(--rw-kopf)}
@@ -78,9 +78,15 @@ body.rw :focus-visible{outline:none;box-shadow:var(--rw-focus)}
 .rw-leerzeile{padding:14px 6px;color:var(--rw-muted);font-size:13px;text-align:center}
 
 /* Eingaben */
-.rw-eingabe{height:38px;min-width:0;padding:0 10px;border:1px solid var(--rw-border);border-radius:10px;background:var(--rw-card);color:var(--rw-text);font:inherit;font-size:13px}
+.rw-eingabe{height:38px;min-width:0;padding:0 10px;border:1px solid var(--r-feld-rand);border-radius:10px;background:var(--r-feld);color:var(--rw-text);font:inherit;font-size:13px}
 textarea.rw-eingabe{height:auto;padding:8px 10px;resize:vertical;line-height:1.4}
 .rw-eingabe[aria-invalid="true"]{border-color:var(--rw-rot);box-shadow:0 0 0 2px var(--rw-rot-soft)}
+/* Feldfarben (Inhaber 04.12.2026): Eingaben grün, Suchfelder gold, gesperrte Felder neutral; Fokus in Feldfarbe statt im Modulrot
+   (ein als fehlerhaft markiertes Feld behält Rot). Die Mengenzahl im Stepper bleibt randlos wie Text, nur ihr Fokus ist grün. */
+.rw-eingabe[type="search"]{background:var(--r-suche);border-color:var(--r-suche-rand)}
+.rw-eingabe:where(:disabled,[readonly]){background:var(--r-flaeche-2);border-color:var(--r-linie-2)}
+body.rw :is(.rw-eingabe,.rw-mzahl):not([aria-invalid="true"],[readonly]):focus-visible{border-color:var(--r-feld-rand-aktiv);box-shadow:var(--r-feld-fokus)}
+body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-visible{border-color:var(--r-suche-rand-aktiv);box-shadow:var(--r-suche-fokus)}
 .rw-filterzeile{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rw-filterzeile select.rw-eingabe{min-width:150px}
 .rw-feld-inline{color:var(--rw-muted);font-size:12px;font-weight:650}
@@ -428,7 +434,7 @@ button.rw-zw:hover .rw-z.frei,button.rw-zw:focus-visible .rw-z{border-color:var(
 .rw-stepper button{width:38px;height:38px;border-radius:10px;border:1px solid var(--rw-border);background:var(--rw-bg);color:var(--rw-text);font:inherit;font-size:19px;font-weight:700;cursor:pointer;line-height:1}
 .rw-stepper button:disabled{opacity:.5;cursor:default}
 .rw-mzahl{width:42px;height:38px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--rw-text);font:inherit;font-size:19px;font-weight:750;text-align:center;font-variant-numeric:tabular-nums}
-.rw-mzahl:focus{background:var(--rw-chip)}
+.rw-mzahl:focus{background:var(--r-feld)}
 .rw-azeile{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
 .rw-azeile .rw-notizfeld{flex:1 1 220px}
 .rw-dauerbox{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;padding:6px 10px;border-radius:12px;border:1px dashed var(--rw-green);background:var(--rw-green-soft)}
@@ -450,7 +456,7 @@ button.rw-zw:hover .rw-z.frei,button.rw-zw:focus-visible .rw-z{border-color:var(
 .rw-markttabelle input[type="checkbox"]{width:19px;height:19px}
 .rw-bulk{position:sticky;top:78px;z-index:3;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:10px;border-radius:16px;background:var(--rw-text);color:var(--rw-bg)}
 .rw-bulk label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:650}
-.rw-bulk .rw-eingabe{height:34px}
+.rw-bulk .rw-eingabe{height:34px;background:linear-gradient(var(--r-feld),var(--r-feld)) var(--rw-card)}   /* Grün auf deckendem Grund: die Leiste ist im dunklen Design hell */
 .rw-bulk b{font-size:14px}
 .rw-bulk .btn{margin-left:auto}
 
@@ -561,7 +567,7 @@ textarea.rw-khinweis{min-height:180px;background:var(--rw-gelb-soft);border-colo
 .rw-kreiter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
 .rw-kreiter button[aria-selected="true"]{background:var(--rw-card);box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .rw-kneu{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--rw-border);background:var(--rw-card)}
-.rw-kneu textarea.rw-eingabe{border:0;padding:4px 2px;font-size:14px}
+.rw-kneu textarea.rw-eingabe{font-size:14px}   /* neue Notiz: grünes Feld mit Rand wie alle Eingaben (vorher randlos, Feldfarben 04.12.2026) */
 .rw-kneu-fuss{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .rw-kneu-fuss .rw-seg button{height:32px;font-size:12.5px}
 .rw-kwv{display:flex;flex-direction:column;gap:3px;color:var(--rw-muted);font-size:11px;font-weight:650}
