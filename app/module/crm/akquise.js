@@ -1,12 +1,18 @@
 /* STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026)
-   Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen.
+   Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen. Seit 04.12.2026 (Inhaber)
+   das Werkzeug der Geschäftsführung: Reiter nur mit „CRM: Master-Cockpit“ (crm.js blendet ihn sonst aus, der Server prüft
+   jede Aktion). Sie gibt Kontakte an Verkäufer („An Verkäufer geben“ im Pool-Fenster und in der Leiste eines Kontakts,
+   crm_akquise_zuweisen): die werden sofort Interessenten des Vertreters mit Wiedervorlage heute – im Cockpit des Verkäufers
+   unter „Heute dran“ mit dem Kennzeichen „Akquise“ (cockpit.js).
    - Liste „Meine Akquise“ (mit crm.master auch „Team“) nach Dringlichkeit: heute dran (Wiedervorlage fällig oder neu gezogen),
      die nächsten 7 Tage, später; dazu „Kein Interesse“. Zahlen darüber: Pool, gezogen, in Kontakt, Angebot gesendet, übernommen –
      wie im Cockpit beim Öffnen zugeklappt („Kennzahlen“, Inhaber 03.12.2026).
-   - Fenster „Aus dem Pool ziehen“ (#dlg-akq-pool): Suche auf dem Server (crm_akquise_pool, der Pool kann groß sein), Bereiche
-     zum Antippen, PLZ-Anfang, Liste, „nur mit Telefon“; einzeln ziehen (öffnet den Kontakt) oder mehrere auf einmal.
+   - Fenster „Aus dem Pool“ (#dlg-akq-pool): Suche auf dem Server (crm_akquise_pool, der Pool kann groß sein), Bereiche
+     zum Antippen, PLZ-Anfang, Liste, „nur mit Telefon“; gewählte Kontakte einem Verkäufer zuweisen oder selbst ziehen –
+     einzeln (öffnet den Kontakt) oder mehrere auf einmal.
    - „Neu anlegen“ / „Firmendaten bearbeiten“ (#dlg-akq-kontakt; dasselbe Fenster als „Neuer Interessent“ über den Knopf
-     „Interessent“ der Kundenliste, crm.js neuerInteressent) und „Importieren“ (#dlg-akq-import: Excel, erstes Tabellenblatt
+     „Interessent“ der Kundenliste, crm.js neuerInteressent – für jeden mit „CRM bearbeiten“: legt den Interessenten mit
+     Vertreter direkt im CRM an, crm_akquise_save mit „crm“) und „Importieren“ (#dlg-akq-import: Excel, erstes Tabellenblatt
      als Raster an den Server – Spalten erkennen und Doppelte prüfen macht nur der Server; erst Vorschau, dann übernehmen).
    - Ein gezogener Kontakt öffnet sich im Kunden-Pop-up von crm.js (art „akquise“): Notizen, Wiedervorlage, Ansprechpartner
      und Interessen wie bei jedem Kunden. Diese Datei liefert dafür die Leiste über der Übersicht (Stand, „Ins CRM übernehmen“,
@@ -28,10 +34,13 @@
   let C = null, esc = null;
   /* d: Antwort von crm_akquise (ich, master, importieren, pool, uebernommen) – die Kontakte selbst hält crm.js */
   const A = { d: null, laedt: null, fehler: '', ansicht: 'meine', q: '', bereich: '', stufe: '', spaeter: false, kpis: false };
-  const P = { q: '', bereich: '', plz: '', quelle: '', tel: false, wahl: new Map(), nr: 0, d: null, laeuft: false };   // Fenster „Aus dem Pool ziehen“ (wahl: Schlüssel → gewählte Zeile)
+  const P = { q: '', bereich: '', plz: '', quelle: '', tel: false, wahl: new Map(), nr: 0, d: null, laeuft: false, vt: '' };   // Fenster „Aus dem Pool“ (wahl: Schlüssel → gewählte Zeile, vt: Verkäufer)
   let imp = null;   // Import: { grid, vorschau }
 
   function mit(CK) { C = CK; esc = CK.esc; }
+  /* Auswahl der Verkäufer (Vertreter der Verwaltung) */
+  const vertreterOpts = (wahl, leer) => `<option value="">${esc(leer)}</option>` + C.daten().vertreter.map((v) => `<option value="${esc(v.nr)}"${v.nr === wahl ? ' selected' : ''}>${esc(v.nr + ' – ' + v.name)}</option>`).join('');
+  const vertreterName = (nr) => (C.daten().vertreter.find((v) => v.nr === nr) || { name: nr }).name;
   const kontakte = () => [...C.alle()].filter((k) => k.art === 'akquise');
   function laden() {
     A.laedt = A.laedt || C.api('crm_akquise').then((r) => {
@@ -131,10 +140,10 @@
       : A.d.pool ? `Noch kein Kontakt gezogen – im Pool warten ${zahlDe(A.d.pool)}.` : 'Der Pool ist leer – eine Liste importieren oder einen Kontakt von Hand anlegen.';
     const fokus = document.activeElement && document.activeElement.id === 'akq-suche' ? document.activeElement.selectionStart : null;
     host.innerHTML = `
-      <div class="crm-titel"><h1>Akquise</h1><p>Mögliche Kunden gewinnen: aus dem Pool ziehen, bearbeiten, ins CRM übernehmen.</p>
+      <div class="crm-titel"><h1>Akquise</h1><p>Mögliche Kunden gewinnen: aus dem Pool an Verkäufer geben oder selbst ziehen, bearbeiten, ins CRM übernehmen.</p>
         ${b ? `<div class="crm-akq-knoepfe">${A.d.importieren ? `<button type="button" class="btn" data-akq-import>${C.icon('upload')}Importieren</button>` : ''}
           <button type="button" class="btn" data-akq-neu>${C.icon('plus')}Neu anlegen</button>
-          <button type="button" class="btn primary" data-akq-pool-oeffnen>${C.icon('search')}Aus dem Pool ziehen</button></div>` : ''}</div>
+          <button type="button" class="btn primary" data-akq-pool-oeffnen>${C.icon('search')}Aus dem Pool</button></div>` : ''}</div>
       <details class="crm-akq-klappe"${A.kpis ? ' open' : ''}><summary class="crm-link">${C.icon('back')}Kennzahlen</summary><div class="crm-kpis crm-akq-kpis">
         ${wert('Pool', A.d.pool, 'noch niemandem zugeordnet')}
         ${wert(team ? 'Team in der Akquise' : 'Meine Akquise', basis.length, team ? 'von allen gezogen' : 'von mir gezogen', 'akzent')}
@@ -175,9 +184,12 @@
     const knoepfe = !darf ? '' : a.stand === 'kein'
       ? '<button type="button" class="btn primary" data-akq-offen>Wieder aufnehmen</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>'
       : `<button type="button" class="btn primary" data-akq-uebernehmen>Ins CRM übernehmen</button>${angebot}<button type="button" class="btn" data-akq-kein>Kein Interesse</button><button type="button" class="btn" data-akq-zurueck>Zurück in den Pool</button>`;
+    // An Verkäufer geben (Inhaber 04.12.2026): wird Interessent des gewählten Vertreters, mit Wiedervorlage heute
+    const geben = darf ? `<div class="crm-akq-zuweisen"><label>An Verkäufer geben<select id="akq-an">${vertreterOpts(P.vt, '— Verkäufer wählen —')}</select></label>
+      <button type="button" class="btn" data-akq-an>Zuweisen</button></div>` : '';
     return `<section class="crm-akq-leiste" id="akq-leiste" aria-label="Akquise">
       ${a.stand === 'kein' ? `<p class="crm-akq-kein"><b>Kein Interesse</b>${a.grund ? ' · ' + esc(a.grund) : ''}</p>` : `<ol class="crm-akq-schritte" aria-label="Stand in der Akquise">${schritte}</ol>`}
-      ${knoepfe ? `<div class="crm-knoepfe">${knoepfe}</div>` : ''}
+      ${knoepfe ? `<div class="crm-knoepfe">${knoepfe}</div>` : ''}${geben}
       <div class="crm-akq-grund" hidden><label>Grund (freiwillig)<input type="text" id="akq-grund" maxlength="160" autocomplete="off" placeholder="z. B. fester Lieferant, zu klein, kein Bedarf"></label><button type="button" class="btn primary" data-akq-kein-ok>Ablegen</button></div>
       ${a.stand === 'offen' && darf ? '<p class="crm-klein">„Ins CRM übernehmen“ macht aus dem Kontakt einen Interessenten unter „Kunden“ – Notizen, Ansprechpartner und Interessen bleiben.</p>' : ''}${vorher}${standorte(a.standorte, CK)}
     </section>`;
@@ -209,14 +221,36 @@
     C.toast('Ins CRM übernommen – steht jetzt als Interessent unter „Kunden“.');
     C.oeffne(key);
   }
+  /* An Verkäufer geben: die Kontakte werden Interessenten des Vertreters (Antwort: ihre Einträge der Kundenliste) – aus dem
+     Pool-Fenster (mehrere) oder aus der Leiste eines Kontakts (einer, danach als Interessent geöffnet) */
+  async function zuweisen(ids, vt, ausLeiste) {
+    if (!vt) { (ausLeiste ? (t) => C.toast(t, true) : poolMeldung)('Bitte zuerst den Verkäufer wählen.'); return; }
+    if (P.laeuft) return;
+    P.laeuft = true; if (!ausLeiste) poolMeldung('');
+    const r = await C.api('crm_akquise_zuweisen', { ids, vertreter: vt });
+    P.laeuft = false;
+    if (r.status === 409 && !ausLeiste) { poolMeldung(C.fehlerText(r, 'Ein Kontakt ist nicht mehr im Pool.')); P.wahl.clear(); poolSuchen(); poolFuss(); return; }
+    if (r.status === 409 || r.status === 404) { veraltet(); return; }
+    if (r.status !== 200) { const t = C.fehlerText(r, 'Zuweisen fehlgeschlagen'); if (ausLeiste) C.toast(t, true); else poolMeldung(t); return; }
+    P.vt = vt;
+    const n = r.data.kunden.length, ausPool = ids.filter((id) => P.wahl.has(id)).length;
+    r.data.kunden.forEach(C.ersetze);   // jetzt Interessenten: stehen in der Kundenliste und im Cockpit des Verkäufers
+    if (A.d) { A.d.pool = Math.max(0, A.d.pool - ausPool); if ('alle' in A.d.uebernommen) A.d.uebernommen.alle += n; }
+    for (const id of ids) P.wahl.delete(id);
+    C.toast(`${n === 1 ? 'Kontakt' : n + ' Kontakte'} an ${vertreterName(vt)} gegeben – im Cockpit unter „Heute dran“.`);
+    if (ausLeiste) { C.oeffne(ids[0]); return; }
+    $('#dlg-akq-pool').close();
+    neuZeichnen();
+  }
 
-  /* ---------- Fenster „Aus dem Pool ziehen“ ---------- */
+  /* ---------- Fenster „Aus dem Pool“ (zuweisen oder ziehen) ---------- */
   function poolMeldung(t) { const m = $('#akq-pool-meldung'); m.textContent = t; m.className = 'crm-meldung' + (t ? ' fehler' : ''); }
   /* Fuß des Fensters nach der Auswahl: „Ziehen“ und – mit „Master-Cockpit“, wie der Import – die Pflege des Pools: ab einem
      gewählten Kontakt löschen, ab zwei zusammenfassen */
   function poolFuss() {
-    const n = P.wahl.size, kn = $('#akq-pool-ziehen');
+    const n = P.wahl.size, kn = $('#akq-pool-ziehen'), zu = $('#akq-pool-zuweisen');
     kn.disabled = !n; kn.textContent = n ? `${n} ${n === 1 ? 'Kontakt' : 'Kontakte'} ziehen` : 'Ziehen';
+    zu.disabled = !n || !P.vt; zu.textContent = n ? `${n} ${n === 1 ? 'Kontakt' : 'Kontakte'} zuweisen` : 'Zuweisen';
     $('#akq-pool-pflege').hidden = !n || !A.d.importieren;
     $('#akq-pool-haupt-zeile').hidden = $('#akq-pool-zusammen').hidden = n < 2;
     const haupt = $('#akq-pool-haupt').value;
@@ -239,6 +273,7 @@
     Object.assign(P, { q: '', bereich: '', plz: '', quelle: '', tel: false, kunde: false, d: null }); P.wahl.clear();
     $('#akq-pool-q').value = ''; $('#akq-pool-plz').value = ''; $('#akq-pool-tel').checked = $('#akq-pool-kunde').checked = false;
     $('#akq-pool-kunde-zeile').hidden = !A.d.importieren;   // Pflege des Pools, wie Zusammenfassen und Löschen
+    $('#akq-pool-vertreter').innerHTML = vertreterOpts(P.vt, '— Verkäufer wählen —');
     $('#akq-pool-liste').innerHTML = '<p class="crm-leer">Wird geladen …</p>';
     poolMeldung(''); poolFuss();
     $('#dlg-akq-pool').showModal();
@@ -295,8 +330,8 @@
   }
 
   /* ---------- Fenster „Neuer Kontakt“ / „Firmendaten bearbeiten“ ----------
-     ausKunden: geöffnet mit dem Knopf „Interessent“ der Kundenliste bzw. „#kunden/neu“ (Inhaber 04.12.2026) – Titel „Neuer
-     Interessent“ mit Hinweis, dass der Kontakt in die Akquise kommt; nach dem Speichern wechselt die Seite zum Reiter „Akquise“ */
+     ausKunden: geöffnet mit dem Knopf „Interessent“ der Kundenliste bzw. „#kunden/neu“ – Titel „Neuer Interessent“ mit der
+     Wahl des Vertreters (Vorgabe: der eigene); seit 04.12.2026 (Inhaber) kommt er direkt als Interessent ins CRM und öffnet sich */
   function kontaktDialog(k = null, ausKunden = false) {
     const d = $('#dlg-akq-kontakt');
     d.dataset.id = k ? k.key : '';
@@ -305,7 +340,9 @@
     $('#aq-kunden-hinweis').hidden = !d.dataset.herkunft;
     for (const f of FELDER) $('#aq-' + f).value = k ? k[f] : '';
     $('#aq-bereich').innerHTML = C.opts(C.daten().segmente, k ? k.akquise.bereich : 'Nicht zugeordnet', null);
-    $('#aq-pool-zeile').hidden = !!k; $('#aq-pool').checked = false;
+    $('#aq-pool-zeile').hidden = !!k || !!d.dataset.herkunft; $('#aq-pool').checked = false;
+    $('#aq-vertreter-zeile').hidden = !d.dataset.herkunft;
+    if (d.dataset.herkunft) $('#aq-vertreter').innerHTML = vertreterOpts(C.daten().ich || '', '— kein Vertreter —');
     doppeltZurueck();
     if ($('#dlg-akq-pool').open) $('#dlg-akq-pool').close();
     d.showModal();
@@ -319,7 +356,8 @@
   }
   async function kontaktSpeichern() {
     const d = $('#dlg-akq-kontakt'), id = d.dataset.id || '', m = $('#akq-meldung');
-    const b = { id, bereich: $('#aq-bereich').value, pool: !id && $('#aq-pool').checked, trotzdem: !!d.dataset.trotzdem };
+    const insCrm = !id && d.dataset.herkunft === 'kunden';
+    const b = { id, bereich: $('#aq-bereich').value, pool: !id && !insCrm && $('#aq-pool').checked, trotzdem: !!d.dataset.trotzdem, ...(insCrm ? { crm: true, vertreter: $('#aq-vertreter').value } : {}) };
     for (const f of FELDER) b[f] = $('#aq-' + f).value;
     $('#aq-speichern').disabled = true;
     const r = await C.api('crm_akquise_save', b);
@@ -331,12 +369,18 @@
     }
     if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = C.fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     d.close();
+    if (insCrm) {   // gleich Interessent im CRM: steht in der Kundenliste, öffnet sich
+      C.ersetze(r.data.kunde);
+      C.toast('Interessent angelegt.');
+      C.neuZeichnen();
+      C.oeffne(r.data.kunde.key);
+      return;
+    }
     if (r.data.pool) { if (A.d) A.d.pool++; C.toast('Kontakt in den Pool gelegt.'); neuZeichnen(); return; }
     C.ersetze(r.data.kontakt);
     C.toast(id ? 'Firmendaten gespeichert.' : 'Kontakt angelegt.');
     if (!id) A.ansicht = 'meine';
-    if (!id && d.dataset.herkunft === 'kunden') { zahl(); C.zeigeTab('akquise'); }   // aus der Kundenliste: zeigen, wo der Kontakt jetzt steht
-    else neuZeichnen();
+    neuZeichnen();
     C.oeffne(r.data.kontakt.key, id ? 'kundenblatt' : undefined);
   }
 
@@ -409,6 +453,7 @@
     if (hat('#akq-pool-alle')) { for (const z of P.d.zeilen) if (P.wahl.size < ZIEHEN_MAX) P.wahl.set(z.id, z);
       poolMeldung(P.d.zeilen.some((z) => !P.wahl.has(z.id)) ? `Höchstens ${ZIEHEN_MAX} Kontakte auf einmal.` : ''); poolZeichnen(); poolFuss(); return; }
     if (hat('#akq-pool-ziehen')) { ziehen([...P.wahl.keys()], false); return; }
+    if (hat('#akq-pool-zuweisen')) { zuweisen([...P.wahl.keys()], P.vt, false); return; }
     const pf = hat('[data-akq-pflege]');
     if (pf) { poolPflegen(pf, pf.dataset.akqPflege); return; }
     const key = C.offen();
@@ -420,6 +465,7 @@
     if (zur) { if (sicher(zur, 'Wirklich zurück in den Pool?')) standSetzen(key, 'pool'); return; }
     const ueb = hat('[data-akq-uebernehmen]');
     if (ueb && sicher(ueb, 'Jetzt ins CRM übernehmen?')) uebernehmen(key);
+    if (hat('[data-akq-an]')) zuweisen([key], $('#akq-an').value, true);
   });
   let listenZeit = 0, poolZeit = 0;
   document.addEventListener('input', (e) => {
@@ -438,6 +484,7 @@
     if (el.id === 'akq-stufe') { A.stufe = el.value; C.neuZeichnen(); }
     if (el.id === 'akq-pool-quelle') { P.quelle = el.value; poolSuchen(); }
     if (el.id === 'akq-pool-tel') { P.tel = el.checked; poolSuchen(); }
+    if (el.id === 'akq-pool-vertreter') { P.vt = el.value; poolMeldung(''); poolFuss(); }
     if (el.id === 'akq-pool-kunde') { P.kunde = el.checked; P.wahl.clear(); $('#akq-pool-alle').hidden = true; poolFuss(); poolSuchen(); }   // „Alle auswählen“ erst wieder mit der neuen Liste
     if (el.matches('[data-akq-wahl]')) {
       const id = el.dataset.akqWahl;

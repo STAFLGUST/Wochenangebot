@@ -346,8 +346,10 @@ function crm_liste(): array
         $row = crm_zeile($i, 'interessent', !empty($i['aktiv']), $blaetter, $zahl[$i['id']] ?? 0);
         $a = $blaetter[$i['id']]['akquise'] ?? null;
         if (is_array($a)) {   // aus der Akquise übernommen (akq_uebernehmen): Website, Hinweis und Herkunft stehen im Kundenblatt
+            // zugewiesen: von der Geschäftsführung an einen Verkäufer gegeben (akq_zuweisen, Inhaber 04.12.2026) – wer und wann
+            $zu = is_array($a['zugewiesen'] ?? null) ? ['von' => (string)($a['zugewiesen']['von'] ?? ''), 'am' => ortstag((string)($a['zugewiesen']['am'] ?? ''))] : null;
             $row += ['website' => (string)($a['website'] ?? ''), 'hinweis' => (string)($a['hinweis'] ?? ''),
-                     'herkunft' => ['quelle' => (string)($a['quelle'] ?? ''), 'uebernommen' => (string)($a['uebernommen'] ?? ''), 'hist' => akq_hist($a['hist'] ?? []), 'standorte' => akq_standorte($a['standorte'] ?? null)]];
+                     'herkunft' => ['quelle' => (string)($a['quelle'] ?? ''), 'uebernommen' => (string)($a['uebernommen'] ?? ''), 'hist' => akq_hist($a['hist'] ?? []), 'standorte' => akq_standorte($a['standorte'] ?? null), 'zugewiesen' => $zu]];
             // vor dem Feld „Website“ übernommen: die Website der Akquise gilt, bis im Kundenblatt eine eingetragen (oder gelöscht) wird
             if (!array_key_exists('website', $blaetter[$i['id']]) && is_string($a['website'] ?? null)) $row['crm']['website'] = $a['website'];
         }

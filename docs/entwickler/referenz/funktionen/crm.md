@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 328 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 334 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -22,6 +22,8 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 - `akq_find(doc, id)`
 - `akq_gezogen()` – Gezogene Kontakte (Stand offen oder kein Interesse) nach Schlüssel – je Anfrage einmal gelesen: die Schlüsselprüfungen des CRM fragen für eine Notiz …
 - `akq_in_arbeit(id)` – Gezogener Kontakt: für ihn gelten Kundenblatt und Verlauf des CRM – null für unbekannte Schlüssel und Kontakte im Pool
+- `akq_master(me)` – Die Akquise (Reiter, Pool, Ziehen, Zuweisen, Stand, Firmendaten, Import) nur mit crm.master (Inhaber 04.12.2026)
+- `akq_doppelt(row, doc)` – Gibt es die Firma schon (akq_treffer gegen Kunden und Akquise)?
 - `akq_eigen(l, me)` – Wer darf Stand und Firmendaten eines gezogenen Kontakts ändern: wer ihn gezogen hat oder crm.master
 - `akq_gezogen_von(me)` – Angaben am Kontakt, sobald ihn jemand zieht oder für sich anlegt (vonVertreter: sein Vertreter für die Übernahme ins CRM)
 - `akq_worte(firma)` – Wörter eines Firmennamens ohne Rechtsform und Satzzeichen, klein und ohne Umlaute wie die Adressen der Plattform (adressen_klein)
@@ -52,7 +54,9 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 - `akq_ziehen(ids, me)` – Kontakte aus dem Pool ziehen: nur was noch im Pool ist – inzwischen von jemand anderem gezogene werden genannt, nicht gezogen.
 - `akq_speichern(b, me)` – Kontakt anlegen (gehört gleich dem Anlegenden – oder mit „pool“ in den Pool) oder die Firmendaten eines gezogenen Kontakts ändern (wer ihn gezogen hat oder …
 - `akq_stand_setzen(b, me)` – Ergebnis eines gezogenen Kontakts: „kein“ Interesse (mit Grund), zurück in den „pool“, oder wieder „offen“ (aufnehmen).
-- `akq_uebernehmen(id, me)` – Ins CRM übernehmen: der Kontakt wird Interessent mit demselben Schlüssel – Kundenblatt, Interessen, Ansprechpartner und Verlauf bleiben damit.
+- `akq_ins_crm(zeilen, me, vertreter, zuweisung)`
+- `akq_uebernehmen(id, me)` – Ins CRM übernehmen: der gezogene Kontakt wird Interessent des Vertreters, der ihn gezogen hat (akq_ins_crm)
+- `akq_zuweisen(ids, vertreter, me)` – An einen Verkäufer geben (Inhaber 04.12.2026; Recht crm.master, prüft die Aktion): gewählte Kontakte aus dem Pool oder der Akquise (gezogen, auch „kein …
 
 **Import einer Liste (Excel, erstes Tabellenblatt als Raster vom Browser)**
 
@@ -161,7 +165,7 @@ _CRM · Einzelangebot beim Kunden (Auftrag des Inhabers 01.11.2026): im Kunden-P
 
 ## `app/module/crm/akquise.js`
 
-_STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen. - Liste „Meine Akquise“ (mit crm.master auch „Team“) nach …_
+_STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen._
 
 - `mit(CK)`
 - `laden()`
@@ -182,8 +186,9 @@ _STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: m�
 - `sicher(kn, frage)` – Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner)
 - `standSetzen(key, stand, grund)`
 - `uebernehmen(key)`
+- `zuweisen(ids, vt, ausLeiste)` – An Verkäufer geben: die Kontakte werden Interessenten des Vertreters (Antwort: ihre Einträge der Kundenliste) – aus dem Pool-Fenster (mehrere) oder aus der …
 
-**Fenster „Aus dem Pool ziehen“**
+**Fenster „Aus dem Pool“ (zuweisen oder ziehen)**
 
 - `poolMeldung(t)`
 - `poolFuss()` – Fuß des Fensters nach der Auswahl: „Ziehen“ und – mit „Master-Cockpit“, wie der Import – die Pflege des Pools: ab einem gewählten Kontakt löschen, ab zwei …
@@ -216,7 +221,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 **Bereich der Ansicht (für Wiedervorlagen und Aktivitäten aus crm_start)**
 
 - `imBereich(k, d)`
-- `heuteDran(liste, d)` – Heute dran: fällige Wiedervorlagen (überfällige zuerst), Bestellpausen (Signal des Servers), Anrufe laut Rhythmus
+- `heuteDran(liste, d)` – Heute dran: fällige Wiedervorlagen (überfällige zuerst), Interessenten aus der Akquise, Anrufe laut Rhythmus, Bestellpausen (Signal des Servers; die Kachel …
 - `schonKontakt(bereich, dran)` – „Heute schon Kontakt“: alle Kunden der Ansicht mit Kontakt von heute, der jüngste zuerst – dazu der wichtigste Grund, aus dem sie heute noch dran sind (dran …
 
 **Laden**
@@ -244,7 +249,7 @@ _STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026)_
 **Cockpit zeichnen**
 
 - `rendern()`
-- `heuteKarte(heute, schon, d)` – Kachel „Heute dran“: oben, wer noch offen ist (Wiedervorlagen, Bestellpausen, Anrufe), darunter „Heute schon Kontakt“ – je Liste die ersten Zeilen, der Rest …
+- `heuteKarte(heute, pausen, schon)` – Kachel „Heute dran“: oben, wer noch offen ist (Wiedervorlagen, Akquise, Anrufe), darunter die Gruppe „Bestellpausen“ (zugeklappt, bleibt beim Neuzeichnen …
 - `mhdKarte(d)` – Kachel „MHD-Ware“: Kunden der Ansicht (dringendstes MHD zuerst, Reihenfolge vom Server) mit ihren Artikeln kurz vor Ablauf
 - `mhdWiedervorlage(knopf)` – Wiedervorlage für heute: je Artikel des Kunden „MHD-Ware anbieten: …“ (Text und MHD bildet der Server)
 - `wertEuro(s)` – Wirtschaftliches Gewicht eines Signals in Cent (Master: Sortierung „Auffällige Kunden“)
@@ -396,7 +401,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Interessent**
 
-- `neuerInteressent()` – Knopf „Interessent“ und Schnellaktion „#kunden/neu“ (Inhaber 04.12.2026): neue Firmen beginnen in der Akquise – Fenster „Neuer Kontakt“ von akquise.js; ins …
+- `neuerInteressent()` – Knopf „Interessent“ und Schnellaktion „#kunden/neu“ (Inhaber 04.12.2026): Fenster „Neuer Interessent“ von akquise.js – der Interessent steht danach in der …
 - `interessentDialog(k)`
 - `speichereInteressent()`
 
@@ -514,7 +519,7 @@ _CRM · Akquise (Modul crm, Reiter „Akquise“ unter /module/crm/, Inhaber 03.
 - `dokument(name)`
 - `pool_roh(c, **q)`
 - `pool(c, **q)` – ── Poolsuche ──
-- `anmelden(user, pw, ip, breite, thema)`
+- `anmelden(user, pw, ip, breite, thema, warte)`
 - `text(pg, sel)`
 - `inhalt(pg, sel)`
 - `marken(pg, sel)`
@@ -522,6 +527,7 @@ _CRM · Akquise (Modul crm, Reiter „Akquise“ unter /module/crm/, Inhaber 03.
 - `zeilen(pg)`
 - `breit(pg, sel)`
 - `im_pool(firma, plz, ort, tel, **mehr)` – ── Pool pflegen (Inhaber 03.12.2026): Kontakte einer Zentrale zusammenfassen, Kontakte löschen – nur mit crm.master ──
+- `mit_pause(route)` – Cockpit des Verkäufers: „Akquise“ unter „Heute dran“, Bestellpausen als eigene, zugeklappte Gruppe (Signal eingesetzt – die Regel der Bestellpause prüft …
 
 ## `tests/e2e/test_crm_akquise_angebot.py`
 
