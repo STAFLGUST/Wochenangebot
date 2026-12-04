@@ -884,7 +884,10 @@ Glas; Modulfarben nur an den Symbolen.
   aufgeklappte Listen (`option`) weiß, Statusfelder behalten ihre Statusfarbe. `rahmen.css` enthält Grundregeln mit
   Gewicht 0 (`:where(body.r) …`) und den Feld-Fokus; Module setzen dieselben Werte in ihren eigenen Feldregeln. Nur am
   Bildschirm (Druck neutral); die Kundenseite (ohne Rahmen) ist nicht betroffen – gemeinsame Regeln in `app.css` nutzen
-  die Werte nur mit Rückfallwert (`var(--r-feld, var(--surface))`).
+  die Werte nur mit Rückfallwert (`var(--r-feld, var(--surface))`). Die Anmeldeseite (Keycloak,
+  `deploy/anmeldung/theme/stafl/login/resources/css/stafl.css`) übernimmt `--r-feld*` mit denselben Werten (hell und
+  dunkel, geprüft von `tests/oidc/test_oidc.py`): Eingabefelder hellgrün, Häkchen und gewählte Kachel grün, „Anmelden“
+  bleibt Bordeaux, Fehler rot, das nur lesbare Benutzerfeld neutral.
 
 ### „Liquid Glass“
 

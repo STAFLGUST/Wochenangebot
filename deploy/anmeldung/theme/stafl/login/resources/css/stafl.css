@@ -2,6 +2,8 @@
    Anmeldeseite angepasst 10.11.2026): ruhiger Grund, eine weiße Karte mit feiner Linie und kaum Schatten, kein Glas und
    keine Farbflächen, Akzent Bordeaux, Schrift Geist. Aufbau wie die Seite „Abgemeldet“ des Dashboards (.db-login): Logo und
    Titel oben in der Karte, darunter das Formular, unter der Karte die Fußzeile der Plattform.
+   Feldfarben wie im Rahmen (Inhaber 04.12.2026): Eingabefelder hellgrün, Häkchen und Auswahl grün, Rot nur für den
+   Hauptknopf und Fehler (docs/entwickler/06-oberflaechen.md).
    Die Farben heißen und lauten wie die --r-* in app/assets/rahmen.css (hell und dunkel); tests/oidc/test_oidc.py prüft,
    dass sie übereinstimmen. Liegt über css/styles.css und PatternFly 5 aus keycloak.v2. */
 
@@ -33,7 +35,13 @@
   --r-warn: #7a4a00; --r-warn-bg: #fbefd9;
   --r-neutral: #5f5a56; --r-neutral-bg: rgba(29, 27, 26, .06);
   --r-rot: #a3192c; --r-rot-bg: #fbe9eb;
-  --font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  /* Feldfarben (Inhaber 04.12.2026): hellgrün = Feld zum Ausfüllen, Rot bleibt dem Hauptknopf vorbehalten */
+  --r-feld: #e9f2ec;
+  --r-feld-rand: rgba(0, 82, 33, .3);
+  --r-feld-rand-aktiv: rgba(0, 82, 33, .65);
+  --r-feld-fokus: 0 0 0 3px rgba(0, 82, 33, .22);
+  --r-feld-akzent: #005221;
+  --font:"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "Geist Mono", "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
   color-scheme: light;
 }
@@ -47,6 +55,7 @@
     --r-ok: #7fd3a0; --r-ok-bg: rgba(127, 211, 160, .12); --r-warn: #f1c27d; --r-warn-bg: rgba(241, 194, 125, .13);
     --r-rot: #f3a0aa; --r-rot-bg: rgba(243, 160, 170, .14);
     --r-neutral: #c9c3bd; --r-neutral-bg: rgba(255, 255, 255, .08);
+    --r-feld: rgba(111, 208, 156, .1); --r-feld-rand: rgba(111, 208, 156, .3); --r-feld-rand-aktiv: rgba(111, 208, 156, .7); --r-feld-fokus: 0 0 0 3px rgba(111, 208, 156, .3); --r-feld-akzent: #6fd09c;
     color-scheme: dark;
   }
 }
@@ -149,19 +158,20 @@ html.login-pf, .login-pf body {
 .login-pf .pf-v5-c-form__group-label { padding-bottom: 6px; }
 .login-pf .pf-v5-c-form__label, .login-pf .pf-v5-c-form__label-text { font-size: 13.5px; font-weight: 600; color: var(--r-text); }
 .login-pf .pf-v5-c-form__label-required { color: var(--r-akzent-text); }
+/* Felder hellgrün wie im Rahmen (--r-feld*); gesperrte Felder bleiben neutral, Fehler bleiben rot */
 .login-pf .pf-v5-c-form-control {
-  --pf-v5-c-form-control--BackgroundColor: var(--r-flaeche);
+  --pf-v5-c-form-control--BackgroundColor: var(--r-feld);
   --pf-v5-c-form-control--FontSize: 16px;      /* 16 px: iOS vergrößert die Seite beim Tippen nicht */
   --pf-v5-c-form-control--PaddingTop: 9px; --pf-v5-c-form-control--PaddingBottom: 9px;
   --pf-v5-c-form-control--PaddingLeft: 12px; --pf-v5-c-form-control--PaddingRight: 12px;
   min-height: 42px; border-radius: 10px;
-  background: var(--r-flaeche); color: var(--r-text);
-  box-shadow: inset 0 0 0 1px var(--r-linie-2);
+  background: var(--r-feld); color: var(--r-text);
+  box-shadow: inset 0 0 0 1px var(--r-feld-rand);
   transition: box-shadow .15s;
 }
 .login-pf .pf-v5-c-form-control::before, .login-pf .pf-v5-c-form-control::after { border: 0 !important; }
-.login-pf .pf-v5-c-form-control:hover { box-shadow: inset 0 0 0 1px var(--r-zart); }
-.login-pf .pf-v5-c-form-control:focus-within { box-shadow: inset 0 0 0 1px var(--r-akzent), var(--r-fokus); }
+.login-pf .pf-v5-c-form-control:hover { box-shadow: inset 0 0 0 1px var(--r-feld-rand-aktiv); }
+.login-pf .pf-v5-c-form-control:focus-within { box-shadow: inset 0 0 0 1px var(--r-feld-rand-aktiv), var(--r-feld-fokus); }
 .login-pf .pf-v5-c-form-control.pf-m-error { box-shadow: inset 0 0 0 1px var(--r-rot); }
 .login-pf .pf-v5-c-form-control.pf-m-error:focus-within { box-shadow: inset 0 0 0 1px var(--r-rot), var(--r-fokus); }
 .login-pf .pf-v5-c-form-control.pf-m-readonly { background: var(--r-flaeche-2); box-shadow: inset 0 0 0 1px var(--r-linie); }
@@ -246,12 +256,12 @@ html.login-pf, .login-pf body {
 .login-pf .pf-v5-c-tile { border-radius: 10px; background: var(--r-flaeche); border: 0; box-shadow: inset 0 0 0 1px var(--r-linie-2); color: var(--r-text); }
 .login-pf .pf-v5-c-tile::before, .login-pf .pf-v5-c-tile::after { border: 0; border-radius: 10px; }
 .login-pf .pf-v5-c-tile:hover { background: var(--r-flaeche-2); }
-.login-pf .pf-v5-c-tile.pf-m-selected { box-shadow: inset 0 0 0 2px var(--r-akzent); }
+.login-pf .pf-v5-c-tile.pf-m-selected { box-shadow: inset 0 0 0 2px var(--r-feld-akzent); }
 .login-pf .pf-v5-c-data-list { background: none; border: 0; }
 .login-pf .pf-v5-c-data-list__item { background: var(--r-flaeche); border-radius: 10px; margin-bottom: 8px; border: 0; box-shadow: inset 0 0 0 1px var(--r-linie-2); }
 .login-pf .pf-v5-c-data-list__item:hover { background: var(--r-flaeche-2); }
 .login-pf .pf-v5-c-check__label { color: var(--r-text-2); font-size: 14px; }
-.login-pf .pf-v5-c-check__input { accent-color: var(--r-akzent); }
+.login-pf .pf-v5-c-check__input { accent-color: var(--r-feld-akzent); }
 
 /* ── Bewegung ── */
 @media (prefers-reduced-motion: reduce) {
