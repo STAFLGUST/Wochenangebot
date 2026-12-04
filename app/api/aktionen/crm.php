@@ -167,19 +167,40 @@ switch ($action) {
         /* Angebotslink an gewählte Adressen des Kunden („Angebot senden“, Inhaber 02.12.2026) – dieselbe E-Mail wie kunde_mail
            „angebot“; Rechte wie der Wochenversand (kunden_rundmail, versand_senden): wochenangebot.senden mit Zugang „Versand“,
            Bestätigung mit dem Schlüssel kunde_mail, dazu CRM ansehen. Bauen und senden: angebotslink_senden des Angebots.
-           Interessenten und Kontakte der Akquise (Inhaber 03.12.2026) bekommen den Link zum öffentlichen Wochenangebot */
+           Interessenten und Kontakte der Akquise (Inhaber 03.12.2026) bekommen den Link zum öffentlichen Wochenangebot.
+           format „pdf“ (Inhaber 04.12.2026, im Fenster vorgewählt): die Angebote des Kunden als PDF im Anhang statt des Links
+           (angebot_pdf_mail des Angebots); ohne Angabe der Link wie bisher (ältere Fenster) */
         case 'crm_angebot_senden': {
             $me = require_perm_confirmed('wochenangebot.senden', 'kunde_mail');
             require_modulzugang('versand', true);
             if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
             $b = body();
+            $format = $b['format'] ?? 'link';
+            if (!in_array($format, ['link', 'pdf'], true)) fail('Unbekanntes Format.', 422);
             $c = crm_angebot_fuer($b['key'] ?? '', $me);
             $an = crm_empfaenger($c, $b['an'] ?? null);
             $cfg = require_mail();
             $note = mb_substr((string)($b['note'] ?? ''), 0, 1000);
-            $erg = angebotslink_senden($cfg, $c, $an, $note);
+            $erg = $format === 'pdf' ? angebot_pdf_mail($cfg, $c, $an, $note) : angebotslink_senden($cfg, $c, $an, $note);
             respond(['ok' => true, 'ergebnisse' => $erg] + crm_versand_vermerken((string)$c['id'], $me, ($b['verlauf'] ?? false) === true, $note,
-                    empty($c['ohneZugang']) ? 'Angebotslink' : 'Link zum Wochenangebot', $erg));
+                    $format === 'pdf' ? 'Wochenangebot als PDF' : (empty($c['ohneZugang']) ? 'Angebotslink' : 'Link zum Wochenangebot'), $erg));
+        }
+        /* Vorschau des PDF-Anhangs („PDF ansehen“ im Fenster „Angebot senden“): dieselben Rechte wie das Senden, ohne Bestätigung –
+           es geht nichts hinaus. Gleicher Inhalt wie der Anhang (angebot_pdf_kunde), bei mehreren Angeboten das gewählte (nr, ab 0) */
+        case 'crm_angebot_pdf': {
+            $me = require_perm('wochenangebot.senden');
+            require_modulzugang('versand');
+            if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
+            require_once dirname(__DIR__) . '/module/angebot/pdf.php';
+            $l = angebot_pdf_kunde(crm_angebot_fuer($_GET['key'] ?? ''));
+            $x = $l[max(0, (int)($_GET['nr'] ?? 0))] ?? $l[0];
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="' . $x['name'] . '"');
+            header('Cache-Control: private, no-store');
+            header('X-Content-Type-Options: nosniff');
+            header('Content-Length: ' . strlen($x['data']));
+            echo $x['data'];
+            exit;
         }
 
         /* Karte: Koordinaten der Anschriften (Hausnummer bzw. Straße) aus dem Adressverzeichnis auf dem Server; ohne Eintrag

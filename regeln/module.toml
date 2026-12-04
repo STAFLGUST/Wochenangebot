@@ -67,6 +67,7 @@ pfade_geplant = ["app/api/module/angebot/**", "app/module/angebot/**"]
 hinweise = [
   "Kunden-Frontend angebot-stafl.de ist produktiv und besonders schützenswert (Regeln GR-001 bis GR-005).",
   "app/assets/admin.js ist der gemeinsame Eingabebereich aller heutigen Fachfunktionen (Hotspot): nur kleine, klar abgegrenzte Änderungen.",
+  "Angebot als PDF (app/api/module/angebot/pdf.php): ein Satz (angebot_pdf_satz) für das Einzelangebot und das Wochen- bzw. Kundenangebot eines Kunden. Schnittstelle für andere Module: angebot_pdf_kunde($c) – je freigeschaltetem Angebot des Kunden ein PDF aus offer_resolve, ohne Kundenzugang nur das öffentliche Wochenangebot; gesendet mit angebot_pdf_mail (lib/kundenmail.php). Nutzer: CRM „Angebot senden“ (Inhaber 04.12.2026).",
 ]
 
   [[modul.oberflaeche]]
@@ -168,6 +169,7 @@ pfade_geplant = []
 hinweise = [
   "Kundenstammdaten (Nummer, Name, Anschrift, Telefon, E-Mail, Gruppe, Vertreter, Portalzugang) gehören der Verwaltung (E-1, entschieden 21.10.2026); das CRM liest sie nur über deren Funktionen (customers_load, vertreter_load, kundengruppen_load). Einzige Änderung (Inhaber 01.12.2026): Vertreter 2 aus der Kundenliste über kunde_vertreter2_setzen der Verwaltung (Recht kunden.bearbeiten; der WinAB-Import überschreibt einen von Hand gesetzten Vertreter 2 nicht).",
   "Umgekehrt (Inhaber 01.12.2026): Segment, Wann und Wann 2 lassen sich auch im Kunden-Dialog der Verwaltung pflegen – gespeichert im Kundenblatt des CRM, die Verwaltung nutzt dafür nur crm_vertrieb_auswahl/crm_vertrieb_pruefen/crm_vertrieb_setzen (Rechte crm.sehen/crm.bearbeiten).",
+  "Wochenangebot als PDF (Inhaber 04.12.2026): „Angebot senden“ schickt das Wochenangebot vorgewählt als PDF im Anhang (crm_angebot_senden mit format „pdf“, wahlweise weiter als Link), Vorschau crm_angebot_pdf – Inhalt nur über angebot_pdf_kunde/angebot_pdf_mail des Angebots, gleiche Rechte, Bestätigung und Grenzen wie der Link.",
   "CRM pflegt eigene Kundenblätter (crm-kunden: Ansprechpartner mit zwei Telefonnummern, Segment, Status Aktiv/Interessent/Inaktiv – ohne Eintrag nach dem Aktiv-Stand der Verwaltung –, Anruf-Rhythmus, Potenzial, Wiedervorlage, Notiz), Interessenten ohne Kundennummer (crm-interessenten) und den Aktivitätenverlauf (crm-aktivitaeten, Schnappschuss von Firma und Kundennummer, GR-106). Phase und Reiter „Pipeline“ entfallen (Inhaber 01.12.2026).",
   "Vorlage: Vertriebs-CRM-Musterdatei (Oktober 2026) – Cockpit, Kunden, Karte, Wiedervorlagen, Auswertung. Echte Daten der Musterdatei gehören nicht ins Repository (GR-007).",
   "Rechte crm.sehen, crm.bearbeiten, crm.exportieren ohne Standardrollen (Kontaktdaten): Administratoren vergeben sie unter Verwaltung → Rollen und Rechte; der Modulzugang crm.zugang allein zeigt keine Kundendaten.",

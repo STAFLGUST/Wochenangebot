@@ -510,6 +510,57 @@ function angebotslink_senden(array $cfg, array $c, array $an, string $note): arr
     if (!array_filter($out, fn($x) => $x['ok'])) fail('Die E-Mail konnte nicht zugestellt werden: ' . ($out[0]['error'] ?: 'unbekannter Fehler'), 502);
     return $out;
 }
+/* Wochenangebot als PDF (Inhaber 04.12.2026: „Angebot senden“ im CRM schickt das PDF statt des Links): kurze E-Mail mit
+   persönlicher Nachricht, die Angebote des Kunden als PDF im Anhang (angebot_pdf_kunde, module/angebot/pdf.php), ohne Link.
+   Abmelden wie beim Angebotslink nur in der E-Mail an die Adresse des Kunden ($abmelden), nie an einen Ansprechpartner (gälte
+   für den ganzen Kunden) und nie ohne Kundenzugang. [Betreff, Text, HTML] */
+function mail_tpl_angebot_pdf(array $c, string $note, array $anhaenge, ?array $wk, bool $abmelden = false): array
+{
+    global $CFG;
+    $subject = ($wk ? "Wochenangebot KW {$wk['week']}/{$wk['year']}" : 'Ihr Angebot') . ' – ' . $CFG['company'];
+    $namen = array_column($anhaenge, 'titel');
+    $was = count($namen) === 1 ? 'unser ' . $namen[0] : 'unsere Angebote';
+    $intro = 'anbei erhalten Sie ' . $was . ($wk ? " für KW {$wk['week']} ({$wk['from']} – {$wk['to']})" : '') . ' als PDF.';
+    $sig = mail_settings()['signature'];
+    $ab = $abmelden ? abmelde_url($c) : '';
+    $fuss = $abmelden ? mail_footer('angebot') : mail_footer(empty($c['ohneZugang']) ? 'zugang' : 'kontakt');
+    $liste = implode(', ', array_column($anhaenge, 'name'));
+    $t = mail_greeting($c) . "\n\n" . $intro . "\n\n" . ($note !== '' ? $note . "\n\n" : '') . 'Anhang: ' . $liste . "\n\n"
+       . "Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.\n\n" . $sig . "\n\n-- \n" . $fuss . "\n"
+       . ($abmelden ? "Vom Wochenangebot abmelden: $ab\n" : '');
+    $h = '<p style="margin:0 0 14px;">' . mail_h(mail_greeting($c)) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
+        . ($note !== '' ? '<p style="margin:0 0 14px;padding:12px 14px;background:#f7efe9;border-radius:8px;">' . nl2br(mail_h($note)) . '</p>' : '')
+        . '<p style="margin:0 0 14px;padding:10px 14px;border:1px solid #e6e0d8;border-radius:8px;">Anhang: <strong>' . mail_h($liste) . '</strong></p>'
+        . '<p style="margin:0 0 14px;font-size:12.5px;color:#857c72;">Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.</p>';
+    if (!$abmelden) return [$subject, $t, mail_layout($subject, $h, $sig, $fuss)];
+    $abBtn = '<p style="max-width:560px;margin:10px auto 0;text-align:center;"><a href="' . mail_h($ab) . '" style="display:inline-block;padding:7px 14px;border:1px solid #cfc6bb;border-radius:8px;color:#5f574f;font-size:12px;text-decoration:none;">Vom Wochenangebot abmelden</a></p>';
+    return [$subject, $t, mail_layout($subject, $h, $sig, $fuss, $abBtn)];
+}
+/* Wochenangebot als PDF an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM (Inhaber 04.12.2026),
+   Gegenstück zu angebotslink_senden mit denselben Regeln: $an vom Aufrufer gegen die Adressen dieses Kunden geprüft, Rechte und
+   Bestätigung prüft der Aufrufer, je Adresse eine E-Mail mit eigener Anrede. Anhänge: angebot_pdf_kunde (Grund 422, wenn der
+   Kunde es nicht bekommen kann; ohne Kundenzugang nur das öffentliche Wochenangebot). Ergebnis je Adresse: email, name, ok, error. */
+function angebot_pdf_mail(array $cfg, array $c, array $an, string $note): array
+{
+    if (!$an) fail('Bitte mindestens einen Empfänger wählen.', 422);
+    require_once dirname(__DIR__) . '/module/angebot/pdf.php';
+    $anhaenge = angebot_pdf_kunde($c);
+    $note = mb_substr(trim($note), 0, 1000);
+    $wk = mail_week();
+    $dateien = array_map(fn($x) => array_intersect_key($x, ['name' => 1, 'type' => 1, 'data' => 1]), $anhaenge);
+    $stamm = empty($c['ohneZugang']) ? mb_strtolower(trim((string)($c['email'] ?? ''))) : '';   // Adresse des Kunden: mit Abmelden wie beim Link
+    $out = mail_an_adressen($cfg, $c, $an, 'angebot', function (array $cx) use ($note, $wk, $anhaenge, $dateien, $stamm): array {
+        $ab = $stamm !== '' && mb_strtolower($cx['email']) === $stamm;
+        [$sub, $txt, $html] = mail_tpl_angebot_pdf($cx, $note, $anhaenge, $wk, $ab);
+        $job = ['to' => $cx['email'], 'name' => $cx['ansprechpartner'] ?: $cx['firma'], 'subject' => $sub, 'text' => $txt, 'html' => $html, 'anhaenge' => $dateien];
+        if ($ab) $job['headers'] = ['List-Unsubscribe' => '<' . mail_base_url() . '/api/?action=abmelden1&t=' . rawurlencode(abmelde_token($cx['id'])) . '>',
+                                    'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click'];
+        return $job;
+    });
+    foreach ($out as $x) audit('mail', "Wochenangebot als PDF an „{$c['firma']}“ ({$x['email']}) " . ($x['ok'] ? 'gesendet' : 'nicht zugestellt: ' . $x['error']));
+    if (!array_filter($out, fn($x) => $x['ok'])) fail('Die E-Mail konnte nicht zugestellt werden: ' . ($out[0]['error'] ?: 'unbekannter Fehler'), 502);
+    return $out;
+}
 /* Eine E-Mail je Adresse desselben Kunden senden und im Versandprotokoll vermerken (Angebotslink, Einzelangebot). $job baut den
    Auftrag für $cx = der Kunde mit E-Mail und Ansprechpartner der Adresse (Anrede je Empfänger). Ergebnis je Adresse in derselben
    Reihenfolge: email, name, ok, error. Zugestellte zuletzt vermerkt, damit „letzte E-Mail“ beim Kunden einen Erfolg zeigt. */

@@ -125,6 +125,8 @@
     <div class="crm-fkopf"><div><h2 id="senden-titel">Angebot per E-Mail senden</h2><p class="crm-klein" id="senden-kunde"></p></div><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <fieldset class="crm-senden-teil"><legend>Angebot</legend><div class="crm-senden-liste" id="senden-angebote"></div>
       <div class="crm-seg crm-senden-format" id="senden-format" role="radiogroup" aria-label="Form des Einzelangebots"><label><input type="radio" name="senden-format" value="liste" checked> Liste in der E-Mail</label><label><input type="radio" name="senden-format" value="pdf"> PDF im Anhang</label></div>
+      <!-- Wochenangebot (Inhaber 04.12.2026): als PDF im Anhang (vorgewählt) oder als Link -->
+      <div class="crm-seg crm-senden-format crm-senden-format-w" id="senden-format-w" role="radiogroup" aria-label="Form des Wochenangebots"><label><input type="radio" name="senden-format-w" value="pdf" checked> PDF im Anhang</label><label><input type="radio" name="senden-format-w" value="link"> Link</label><a class="crm-link" id="senden-pdf" href="#" target="_blank" rel="noopener">PDF ansehen</a></div>
     </fieldset>
     <fieldset class="crm-senden-teil"><legend>An</legend><div id="senden-an"></div>
       <p class="crm-klein">Nur Adressen dieses Kunden: seine allgemeine Adresse und die Ansprechpartner im Kundenblatt. Jeder Empfänger bekommt eine eigene E-Mail mit seiner Anrede.</p>
