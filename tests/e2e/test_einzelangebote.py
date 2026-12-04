@@ -451,6 +451,7 @@ check('Wochenangebot nicht öffentlich: ohne Kundenzugang auch kein PDF (422 mit
 offs_ = A.call('offers')[1]
 assert A.call('offers_save', {'rev': offs_['rev'], 'offers': offs_['offers'], 'stdPublic': True})[0] == 200
 storage_write('angebot', pub_vorher)
+assert A.call('kunde_delete', {'id': kid4, 'rev': A.call('kunden')[1]['rev']})[0] == 200   # die Kundenauswahl weiter unten zählt die Kunden
 
 # ---------- Zurückziehen, Ablauf, Löschen ----------
 st, r = E.call('einzel_status', {'id': e1['id'], 'revision': e1['revision'], 'status': 'zurueckgezogen'})
