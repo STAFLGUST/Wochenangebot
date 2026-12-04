@@ -430,11 +430,11 @@ with sync_playwright() as pw:
     check('Suchfeld der Leiste öffnet die Suche; Schließen gibt den Fokus zurück', pg.evaluate("document.activeElement.id") == 'r-suche')
 
     # ── Schnellaktionen mit Fenster: „<reiter>/neu“ öffnet im Modul gleich das Fenster zum Anlegen ──
-    pg.click('#db-aktionen-liste a[href$="#kunden/neu"]'); pg.wait_for_selector('#dlg-interessent[open]')
-    check('„Interessent anlegen“: CRM öffnet „Neuer Interessent“, Adresse auf den Reiter gekürzt (Neuladen öffnet nicht erneut)',
-          pg.text_content('#interessent-titel') == 'Neuer Interessent' and pg.evaluate('location.hash') == '#kunden'
+    pg.click('#db-aktionen-liste a[href$="#kunden/neu"]'); pg.wait_for_selector('#dlg-akq-kontakt[open]')
+    check('„Interessent anlegen“: CRM öffnet „Neuer Interessent“ (seit 04.12.2026 das Fenster der Akquise), Adresse auf den Reiter gekürzt (Neuladen öffnet nicht erneut)',
+          pg.text_content('#akq-kontakt-titel') == 'Neuer Interessent' and pg.evaluate('location.hash') == '#kunden'
           and pg.get_attribute('#crm-tabs button[data-tab="kunden"]', 'aria-selected') == 'true', pg.evaluate('location.hash'))
-    pg.keyboard.press('Escape'); pg.wait_for_selector('#dlg-interessent', state='hidden')
+    pg.keyboard.press('Escape'); pg.wait_for_selector('#dlg-akq-kontakt', state='hidden')
     pg.goto(B + '/module/marketing/#kalender/neu'); pg.wait_for_selector('#dlg-beitrag[open]')
     check('„Beitrag anlegen“: Marketing öffnet einen neuen Beitrag im Redaktionsplan', pg.evaluate('location.hash') == '#kalender' and pg.input_value('#bt-titel') == '')
     pg.goto(B + '/dashboard/'); bereit(pg)

@@ -138,6 +138,8 @@ for a, b in (('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': '
              ('crm_interessent_save', {'firma': 'Neu GmbH'}), ('crm_export', {})):
     check(f'{a}: nur ansehen → 403', V.call(a, b)[0] == 403)
 check('crm_export: ohne Exportrecht 403 (bearbeiten genügt nicht)', Bb.call('crm_export', {})[0] == 403)
+check('Website: nur ansehen → 403, nichts gespeichert', V.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'website': 'www.beispiel.example'}})[0] == 403
+      and 'website' not in (dokument('crm-kunden') or {'eintraege': {}})['eintraege'].get('kaaa111111111', {}))   # Dokument entsteht erst mit dem ersten Speichern
 
 # ── Genaue Lage der Anschriften (crm_karte, Adressverzeichnis lib/adressen.php; Testadressen tests/fixtures/karte/adressen.json) ──
 check('crm_karte: ohne CRM-Recht 403, ohne Anmeldung 401', O.call('crm_karte')[0] == 403 and N.call('crm_karte')[0] == 401)
@@ -186,6 +188,17 @@ X.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'anrufStatus': 'Noc
 Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'praeferenz': 'vormittags anrufen'}})
 c = dokument('crm-kunden')['eintraege']['kaaa111111111']
 check('gleichzeitiges Bearbeiten verschiedener Felder überschreibt nichts', c['anrufStatus'] == 'Nochmal' and c['praeferenz'] == 'vormittags anrufen' and c['segment'] == 'Fleischerei', c)
+# Website im Kundenblatt (Inhaber 04.12.2026): Adresse ohne Leerzeichen mit Punkt im Namen, nur http(s) oder ohne Schema, höchstens 160 Zeichen
+st, r = Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'website': ' www.musterfleischerei.example '}})
+check('Website im Kundenblatt gespeichert (Leerraum entfernt), andere Felder bleiben', st == 200 and r['kunde']['crm']['website'] == 'www.musterfleischerei.example'
+      and r['kunde']['crm']['praeferenz'] == 'vormittags anrufen', (st, r))
+for name_, w_ in (('javascript:', 'javascript:alert(1)'), ('ohne Punkt', 'musterfleischerei'), ('mit Leerzeichen', 'muster fleischerei.example'),
+                  ('anderes Schema', 'ftp://musterfleischerei.example'), ('E-Mail statt Adresse', 'info@musterfleischerei.example'), ('zu lang', 'www.' + 'x' * 150 + '.example')):
+    check(f'Website {name_} → 422, alter Wert bleibt', Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'website': w_}})[0] == 422
+          and dokument('crm-kunden')['eintraege']['kaaa111111111']['website'] == 'www.musterfleischerei.example')
+for w_ in ('https://musterfleischerei.example/shop?x=1', 'http://Müller-Fleisch.example:8080', ''):
+    check(f'Website „{w_}“ erlaubt', Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'website': w_}})[0] == 200
+          and dokument('crm-kunden')['eintraege']['kbbb222222222'].get('website', '') == w_)
 st, r = Bb.call('crm_kunde_save', {'key': 'kbbb222222222', 'felder': {'kontakte': [{'name': 'Clara Koch', 'funktion': 'Küchenchefin', 'telefon': '0431 1111', 'telefon2': '0170 2222', 'email': 'c.koch@beispiel.example',
                                                                                     'notiz': ' leicht reizbar\nvormittags besser '},
                                                                                    {'name': '', 'funktion': '', 'telefon': '', 'email': ''}]}})
@@ -341,6 +354,8 @@ check('CSV: Kundenblatt-Werte (Segment, Wann, Komma-Zahlen, weitere Ansprechpart
       and '"120,5"' in z for z in zeilen) and any('Clara Koch, Küchenchefin' in z for z in zeilen))
 check('CSV: Spalte Status statt Aktiv und Phase', '"Status"' in zeilen[0] and '"Phase"' not in zeilen[0] and '"Aktiv"' not in zeilen[0]
       and any('"Ruhender Handel"' in z and '"Inaktiv"' in z for z in zeilen), zeilen[0])
+check('CSV: Spalte „Website“ hinten angefügt (bestehende Spalten behalten ihre Stelle)', zeilen[0].endswith('"Kontaktpräferenz";"Notiz";"Website"')
+      and any('"Musterfleischerei Nord GmbH"' in z and z.endswith(';"www.musterfleischerei.example"') for z in zeilen), zeilen[0])
 check('CSV: keine Formeln (Zelle beginnt nicht mit =, auch nicht nach Tabulator)', any('"\'=HYPERLINK' in z for z in zeilen) and not any(';"=' in z or ';"\t' in z for z in zeilen))
 X.call('crm_export', {})
 
@@ -606,8 +621,8 @@ with sync_playwright() as p:
     check('Kundenblatt: Stammdaten aus der Verwaltung (nur lesend)', '900001' in inh and 'Fleischereien Nord' in inh and 'Vera Vertrieb' in inh and 'Wochenangebot' in inh
           and 'Pflege in der Verwaltung' in inh and pg.locator('#kunde-inhalt .crm-stamm input').count() == 0, inh[:300])
     blatt_felder_ = pg.eval_on_selector_all('#kunde-inhalt [data-blatt]', 'e => e.map((x) => x.dataset.blatt)')
-    check('Kundenblatt „Vertrieb“ ohne Potenzial, Nettoverkaufspreis, DB, Ø Bestellmenge, Nächster Schritt und Gesprächsnotiz (Inhaber 03.12.2026), die übrigen zehn Felder bleiben',
-          sorted(blatt_felder_) == sorted(['segment', 'status', 'rhythmus1', 'rhythmus2', 'anrufStatus', 'anrufAktiv', 'letzterKontakt', 'letzterAuftrag', 'wiedervorlage', 'praeferenz']),
+    check('Kundenblatt „Vertrieb“ ohne Potenzial, Nettoverkaufspreis, DB, Ø Bestellmenge, Nächster Schritt und Gesprächsnotiz (Inhaber 03.12.2026), die übrigen zehn Felder bleiben, dazu „Website“ (04.12.2026)',
+          sorted(blatt_felder_) == sorted(['segment', 'status', 'rhythmus1', 'rhythmus2', 'anrufStatus', 'anrufAktiv', 'letzterKontakt', 'letzterAuftrag', 'wiedervorlage', 'praeferenz', 'website']),
           blatt_felder_)
     pf_ = '#kunde-inhalt input[data-blatt="praeferenz"]'
     pg.fill(pf_, 'lieber nachmittags'); pg.press(pf_, 'Tab')
@@ -619,6 +634,20 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelector('#blatt-status').classList.contains('fehler')")
     check('zu lange Eingabe: Hinweis, alter Wert steht wieder im Feld', pg.input_value(pf_) == 'lieber nachmittags'
           and dokument('crm-kunden')['eintraege']['kaaa111111111']['praeferenz'] == 'lieber nachmittags', pg.input_value(pf_))
+    # Website (Inhaber 04.12.2026): Feld unter „Kontakt“, rechts in den Stammdaten als Link
+    web_, link_sel_ = '#kunde-inhalt input[data-blatt="website"]', '#kunde-inhalt .crm-stamm a[target="_blank"]'
+    link_ = lambda: pg.get_attribute(link_sel_, 'href') if pg.locator(link_sel_).count() == 1 else None   # noqa: E731
+    check('Website: Feld unter „Kontakt“ vorbelegt, in den Stammdaten als Link (ohne Schema mit https://)', pg.input_value(web_) == 'www.musterfleischerei.example'
+          and pg.get_attribute(web_, 'inputmode') == 'url' and link_() == 'https://www.musterfleischerei.example'
+          and pg.locator('#kunde-inhalt .crm-vgruppe:has(h4:text-is("Kontakt")) [data-blatt="website"]').count() == 1, (pg.input_value(web_), link_()))
+    pg.fill(web_, 'https://musterfleischerei.example/shop'); pg.press(web_, 'Tab')
+    pg.wait_for_function("document.querySelector('#blatt-status').textContent === 'Gespeichert.' && document.querySelector('#kunde-inhalt .crm-stamm a[target=\"_blank\"]').getAttribute('href') === 'https://musterfleischerei.example/shop'")
+    check('Website geändert: gespeichert, der Link in den Stammdaten folgt sofort (öffnet ohne Verweis auf das CRM)',
+          dokument('crm-kunden')['eintraege']['kaaa111111111']['website'] == 'https://musterfleischerei.example/shop' and pg.get_attribute(link_sel_, 'rel') == 'noopener noreferrer')
+    pg.fill(web_, 'javascript:alert(1)'); pg.press(web_, 'Tab')
+    pg.wait_for_function("document.querySelector('#blatt-status').classList.contains('fehler')")
+    check('Website ungültig (javascript:): Hinweis, alter Wert steht wieder im Feld, Link unverändert', pg.input_value(web_) == 'https://musterfleischerei.example/shop'
+          and link_() == 'https://musterfleischerei.example/shop' and dokument('crm-kunden')['eintraege']['kaaa111111111']['website'] == 'https://musterfleischerei.example/shop', pg.input_value(web_))
     # neuer Aufbau (Entwurf „CRM Kundenblatt“, Inhaber 03.12.2026): Vertrieb in Gruppen, Stammdaten rechts, Schalter, Abstand zu heute
     def rel_(iso):
         """Abstand eines Datums zu heute wie relTag in crm.js („heute“, „in 3 Tagen“, „vor 5 Tagen“)"""
@@ -896,6 +925,26 @@ with sync_playwright() as p:
     check('Auswertung ohne Potenzial: keine Spalte „DB-Chance“, keine Karte „Wirtschaftliche Auswertung“', 'DB-Chance' not in aw and 'Wirtschaftliche' not in aw and 'Potenzial' not in aw, aw[:400])
     pg.screenshot(path=os.path.join(SH, 'crm_auswertung_1280.png'), full_page=False)
     check('Export-Knopf ohne Exportrecht ausgeblendet', pg.locator('#crm-export').is_hidden())
+
+    # Knopf „Interessent“ der Kundenliste (Inhaber 04.12.2026): neue Firmen beginnen in der Akquise (Fenster „Neuer Kontakt“ von akquise.js)
+    pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
+    pg.click('[data-neu-interessent]'); pg.wait_for_selector('#dlg-akq-kontakt[open]')
+    check('Knopf „Interessent“: Fenster der Akquise „Neuer Interessent“ mit Hinweis, leer, „nur in den Pool“ wählbar, altes Fenster bleibt zu',
+          pg.text_content('#akq-kontakt-titel') == 'Neuer Interessent' and pg.is_visible('#aq-kunden-hinweis') and 'Akquise' in pg.text_content('#aq-kunden-hinweis')
+          and pg.input_value('#aq-firma') == '' and pg.is_visible('#aq-pool-zeile') and not pg.evaluate("document.querySelector('#dlg-interessent').open"))
+    pg.fill('#aq-firma', 'Weinkontor Lindenhof'); pg.fill('#aq-plz', '23552'); pg.fill('#aq-ort', 'Lübeck'); pg.fill('#aq-website', 'weinkontor-lindenhof.example')
+    pg.screenshot(path=os.path.join(SH, 'crm_kunden_neuer_interessent_1280.png'))
+    pg.click('#aq-speichern'); pg.wait_for_selector('#dlg-kunde[open] #akq-leiste')
+    neu_akq_ = [x for x in dokument('crm-akquise')['liste'] if x['firma'] == 'Weinkontor Lindenhof']
+    check('Knopf „Interessent“: Kontakt in der Akquise des Anlegenden, Seite zeigt den Reiter „Akquise“, der Kontakt ist geöffnet',
+          len(neu_akq_) == 1 and neu_akq_[0]['stand'] == 'offen' and neu_akq_[0]['website'] == 'weinkontor-lindenhof.example' and pg.text_content('#kunde-titel') == 'Weinkontor Lindenhof'
+          and pg.get_attribute('#crm-tabs button[data-tab="akquise"]', 'aria-selected') == 'true' and pg.evaluate('location.hash') == '#akquise'
+          and 'Weinkontor Lindenhof' not in [x['firma'] for x in dokument('crm-interessenten')['liste']], neu_akq_)
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
+    pg.click('[data-akq-neu]'); pg.wait_for_selector('#dlg-akq-kontakt[open]')
+    check('„Neu anlegen“ in der Akquise: wieder „Neuer Kontakt“ ohne den Hinweis', pg.text_content('#akq-kontakt-titel') == 'Neuer Kontakt' and pg.is_hidden('#aq-kunden-hinweis'))
+    pg.click('#dlg-akq-kontakt [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-akq-kontakt').open")
+    akq_ = dokument('crm-akquise'); akq_['liste'] = [x for x in akq_['liste'] if x['firma'] != 'Weinkontor Lindenhof']; storage_write('crm-akquise', akq_)   # weitere Prüfungen ohne den Kontakt
 
     # Detailkarte: Liefert der Server bzw. ein vorgeschaltetes CDN statt des Abschnitts die ganze Kartendatei (Status 200,
     # so am 04.11.2026 über bunny), bleibt die Übersichtskarte und der Abruf wird sofort abgebrochen – sonst liefe ein

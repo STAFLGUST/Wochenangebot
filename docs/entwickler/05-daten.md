@@ -624,6 +624,12 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   nicht mehr. Die Felder bleiben im Datenformat und in `crm_felder` (GR-006; ältere Fenster und der Rückfall speichern weiter),
   stehen im CSV-Export, `naechsterSchritt` setzt weiter die Notiz der Übersicht (`crm_aktivitaet`), `notiz` zeigt die Übersicht
   nur noch lesend als „Bedarf & Absprachen“.
+  `website` (seit 04.12.2026, Inhaber; fehlt bei älteren Einträgen = leer): Website der Firma, im Kundenblatt unter „Kontakt“
+  für Kunden und Interessenten, rechts in den Stammdaten als Link (ohne Schema mit `https://`). `crm_website` lässt nur eine
+  Adresse ohne Leerzeichen mit Punkt im Namen zu, mit `http://`/`https://` oder ohne Schema (also nie `javascript:`), bis
+  160 Zeichen; im Protokoll ohne Wert, im CSV-Export als letzte Spalte „Website“. Für Interessenten, die vor dem Feld aus der
+  Akquise übernommen wurden (Blatt ohne den Schlüssel `website`), liefert `crm_liste` die Website aus `akquise.website`, bis im
+  Kundenblatt eine eingetragen oder gelöscht wird; `akq_uebernehmen` schreibt sie seitdem gleich ins Feld.
 - **`crm-interessenten`**: `{"rev": 2, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "vertreter": "", "vertreter2": "", "aktiv": true, "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
   Für aus der Akquise übernommene Interessenten steht die Herkunft im **Kundenblatt** (`crm-kunden[id].akquise`:
   `{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03", "website": "…", "hinweis": "…", "hist": […]}`),
@@ -659,7 +665,7 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   `crm_schluessel_gueltig` kennt sie über `akq_in_arbeit`; für Kontakte im Pool antworten `crm_verlauf`, `crm_kunde_save` und
   `crm_aktivitaet` 404. „Ins CRM übernehmen“ (`akq_uebernehmen`) legt den Interessenten mit demselben Schlüssel an (Vertreter
   = `vonVertreter`, der Vertreter des Mitarbeiters beim Ziehen – das CRM liest dafür nie das Dokument `nutzer`), schreibt die
-  Herkunft und, wenn noch keine Kategorie gesetzt ist, `bereich` als `segment` ins Kundenblatt und nimmt die Zeile aus
+  Herkunft und, wenn noch keine Kategorie bzw. Website gesetzt ist, `bereich` als `segment` und die Website als `website` ins Kundenblatt und nimmt die Zeile aus
   `crm-akquise`. Kundenblatt und Verlauf gehen über den gleichen Schlüssel mit, nichts wird kopiert. Jeder der drei
   Schreibvorgänge ist für sich wiederholbar (in SQLite ohnehin eine Transaktion): nach einem Abbruch holt der zweite Versuch
   nach, was fehlt; bis dahin lehnt `crm_akquise_stand` den Kontakt mit 409 ab. Beim Anlegen von Hand antwortet der Server

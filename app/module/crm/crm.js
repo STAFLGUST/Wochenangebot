@@ -11,7 +11,8 @@
    (Einzelangebot beim Kunden, Rechte einzelangebote.*) in einzelangebot.js.
    Alle Rechte prüft der Server bei jeder Aktion (GR-103) – ausgeblendete Knöpfe sind nur Anzeige. Das CRM öffnet mit „Kunden“
    (Inhaber 02.12.2026). Adresse „#<reiter>“ wählt den Reiter, „#kunden/neu“ öffnet zusätzlich „Neuer Interessent“ (Schnellaktion
-   der Startseite des Dashboards), die alte Adresse „#mhd“ das Cockpit mit der Kachel „MHD-Ware“.
+   der Startseite des Dashboards), die alte Adresse „#mhd“ das Cockpit mit der Kachel „MHD-Ware“. „Neuer Interessent“ legt seit
+   04.12.2026 (Inhaber) einen Kontakt der Akquise an (akquise.js); das alte Fenster #dlg-interessent ändert nur noch die Adresse.
    Kein Inline-Skript (Content-Security-Policy), keine fremden Kartendienste: Detailkarte mit Straßen und Gebäuden vom
    eigenen Server (../../assets/detailkarte.js, OpenStreetMap), sonst zeichnet die Seite selbst (Umrisse
    ../../assets/karte.json); PLZ-Mittelpunkte plz.json, Nielsen-Gebiete nielsen.json (werkzeuge/nielsen_gebiete.py). */
@@ -224,7 +225,7 @@
      akquise.js und interessen.js */
   const CK = { api, esc, icon, toast, fehlerText, de, deZeit, vName, firmaKnopf, tageBis, heuteAnrufen, darf, ersetze, neuZeichnen: () => zeichne(),
     anrufNummern, telZiffern, opts, alle: () => S.byKey.values(), vergessen: (key) => S.byKey.delete(key),   // akquise.js
-    daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey,
+    daten: () => S.d, kunde: (key) => S.byKey.get(key), heute: () => S.d.heute, offen: () => offenKey, zeigeTab,
     mailAdressen, kontaktListe, oeffne, neueAktivitaet,   // senden.js
     senden: (id) => window.STAFL_CRM_SENDEN.oeffnen(offenKey, 'e:' + id, CK),   // „Per E-Mail senden“ im Reiter „Angebote“
     einzelListe: (key, l) => { if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.liste(key, l); },
@@ -776,8 +777,8 @@
   let basis = {};   // Ansprechpartner, wie sie im offenen Kundenblatt stehen (für die Konfliktprüfung beim Speichern)
   const relTag = (iso) => { if (!iso) return ''; const t = tageBis(iso); return ({ 0: 'heute', 1: 'morgen', [-1]: 'gestern' })[t] ?? (t > 0 ? `in ${t} Tagen` : `vor ${-t} Tagen`); };
   const schalterText = (an) => (an ? 'Ja, anrufen' : 'Nein');
-  function feld(label, name, k, typ = 'text') {   // Datum mit Abstand zu heute darunter („in 6 Tagen“)
-    return `<label>${esc(label)}<input type="${typ}" data-blatt="${name}" value="${esc(k.crm[name] ?? '')}"${darf() ? '' : ' disabled'}>${typ === 'date' ? `<small class="crm-relativ" aria-hidden="true">${relTag(k.crm[name])}</small>` : ''}</label>`;
+  function feld(label, name, k, typ = 'text', attr = '') {   // Datum mit Abstand zu heute darunter („in 6 Tagen“); attr: feste Zusatzattribute
+    return `<label>${esc(label)}<input type="${typ}" data-blatt="${name}" value="${esc(k.crm[name] ?? '')}"${attr}${darf() ? '' : ' disabled'}>${typ === 'date' ? `<small class="crm-relativ" aria-hidden="true">${relTag(k.crm[name])}</small>` : ''}</label>`;
   }
   function auswahl(label, name, k, liste, leer = null) {
     return `<label>${esc(label)}<select data-blatt="${name}"${darf() ? '' : ' disabled'}>${opts(liste, k.crm[name], leer)}</select></label>`;
@@ -829,14 +830,18 @@
   function stammdaten(k) {
     const dd = (t, v, weit = false) => `<div${weit ? ' class="weit"' : ''}><dt>${esc(t)}</dt><dd>${v || '<span class="crm-gedaempft">—</span>'}</dd></div>`;
     const adr = [k.strasse, [k.plz, k.ort].filter(Boolean).join(' '), k.land].filter(Boolean).map(esc).join('<br>');
-    const netz = k.website ? `<a href="${esc(/^https?:\/\//i.test(k.website) ? k.website : 'https://' + k.website)}" target="_blank" rel="noopener noreferrer">${esc(k.website)}</a>` : '';
+    // Website als Link: ohne Schema mit https:// (der Server lässt nur http(s) bzw. Adressen ohne Schema zu)
+    const netz = (w) => w ? `<a href="${esc(/^https?:\/\//i.test(w) ? w : 'https://' + w)}" target="_blank" rel="noopener noreferrer">${esc(w)}</a>` : '';
     const kontakt = `${dd('Anschrift', adr, true)}${dd('Zentrale', k.telefon ? telLink(k.telefon) : '')}`;
     const mail = dd('E-Mail', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : '', true);
     // Kontakt der Akquise: Firmendaten statt Stammdaten (noch ohne Kundennummer, Vertreter und Angebot)
-    if (k.art === 'akquise') return `<dl class="crm-stamm">${kontakt}${dd('Bereich', esc(k.akquise.bereich))}${mail}${dd('Website', netz, true)}
+    if (k.art === 'akquise') return `<dl class="crm-stamm">${kontakt}${dd('Bereich', esc(k.akquise.bereich))}${mail}${dd('Website', netz(k.website), true)}
       ${dd('Liste', esc(k.akquise.quelle), true)}${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}</dl>`;
-    // aus der Akquise übernommener Interessent: Website, Hinweis und Herkunft stehen weiter dabei
-    const herkunft = k.herkunft ? `${k.website ? dd('Website', netz, true) : ''}${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}
+    // Website aus dem Kundenblatt (Feld „Website“ unter Vertrieb → Kontakt, Inhaber 04.12.2026); bei aus der Akquise übernommenen
+    // Interessenten ohne eigenen Eintrag liefert der Server die Website der Akquise
+    const web = k.crm.website ? dd('Website', netz(k.crm.website), true) : '';
+    // aus der Akquise übernommener Interessent: Hinweis und Herkunft stehen weiter dabei
+    const herkunft = k.herkunft ? `${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}
       ${dd('Herkunft', esc(['Akquise', k.herkunft.quelle, k.herkunft.uebernommen ? 'übernommen ' + de(k.herkunft.uebernommen) : ''].filter(Boolean).join(' · ')), true)}
       ${k.herkunft.hist.length && window.STAFL_CRM_AKQUISE ? dd('Vorher in der Akquise', window.STAFL_CRM_AKQUISE.vorgeschichte(k.herkunft.hist, CK), true) : ''}
       ${k.herkunft.standorte.length && window.STAFL_CRM_AKQUISE ? dd('Standorte', window.STAFL_CRM_AKQUISE.standorte(k.herkunft.standorte, CK), true) : ''}` : '';
@@ -844,7 +849,7 @@
     return `<dl class="crm-stamm">
       ${dd('Kundennummer', esc(k.nr))}${dd('Kundengruppe', esc(k.gruppe))}${dd('Vertreter', esc(vName(k.vertreter)))}${dd('Vertreter 2', esc(vName(k.vertreter2)))}
       ${kontakt}${dd('Angebote', esc(k.angebote.join(', ')))}
-      ${mail}${herkunft}
+      ${mail}${web}${herkunft}
     </dl>`;
   }
   /* Reiter „Kundenblatt“ (Entwurf des Inhabers 03.12.2026): links Vertrieb in Gruppen und die Ansprechpartner, rechts die
@@ -861,7 +866,8 @@
           ${akq ? '' : gruppe('Einordnung', 'zwei', auswahl('Kategorie', 'segment', k, S.d.segmente), auswahl('Status', 'status', k, S.d.status))
             + gruppe('Anrufen', 'zwei', auswahl('Wann', 'rhythmus1', k, rh, offen), auswahl('Wann 2', 'rhythmus2', k, rh, offen), auswahl('Erledigt', 'anrufStatus', k, S.d.anruf), schalter(k))}
           ${gruppe('Termine', 'drei-gleich', feld('Wiedervorlage am', 'wiedervorlage', k, 'date'), feld('Letzter Kontakt', 'letzterKontakt', k, 'date'), akq ? '' : feld('Letzter Auftrag', 'letzterAuftrag', k, 'date'))}
-          ${gruppe('Kontakt', '', feld('Kontaktpräferenz', 'praeferenz', k))}
+          ${akq ? gruppe('Kontakt', '', feld('Kontaktpräferenz', 'praeferenz', k))
+            : gruppe('Kontakt', 'zwei', feld('Kontaktpräferenz', 'praeferenz', k), feld('Website', 'website', k, 'text', ' inputmode="url" maxlength="160" autocomplete="off" placeholder="z. B. www.beispiel.de"'))}
         </section>
         <section class="crm-abschnitt">
           <div class="crm-abschnitt-kopf"><h3>Ansprechpartner</h3>${b ? `<button type="button" class="btn" data-kontakt-neu>${icon('plus')}Ansprechpartner</button>` : ''}</div>
@@ -1117,6 +1123,8 @@
       blattStatus('Wird gespeichert …');
       const k = await speichereFelder(offenKey, { [name]: schalt ? el.checked : el.value });
       uebersichtNeu(S.byKey.get(offenKey));
+      const stamm = name === 'website' && k && $('#kunde-inhalt .crm-stamm');   // Website steht verlinkt in den Stammdaten rechts
+      if (stamm) stamm.outerHTML = stammdaten(k);
       if (k) blattStatus('Gespeichert.', 'ok');
       else {
         blattStatus('Nicht gespeichert – bitte Eingabe prüfen.', 'fehler');
@@ -1189,7 +1197,13 @@
   });
 
   /* ---------- Interessent ---------- */
-  const INT_FELDER = ['firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'vertreter', 'vertreter2'];
+  /* Knopf „Interessent“ und Schnellaktion „#kunden/neu“ (Inhaber 04.12.2026): neue Firmen beginnen in der Akquise – Fenster
+     „Neuer Kontakt“ von akquise.js; ins CRM kommt der Kontakt mit „Ins CRM übernehmen“. Ohne akquise.js das alte Fenster. */
+  function neuerInteressent() {
+    if (window.STAFL_CRM_AKQUISE) window.STAFL_CRM_AKQUISE.neu(CK);
+    else interessentDialog();
+  }
+  const INT_FELDER =['firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'vertreter', 'vertreter2'];
   function interessentDialog(k = null) {
     const d = $('#dlg-interessent');
     d.dataset.id = k ? k.key : '';
@@ -1243,7 +1257,7 @@
       kunden(); return;
     }
     const g = t.closest('[data-gehe]'); if (g) { if (g.dataset.termin) { S.wv.termin = g.dataset.termin; S.wv.n = SEITE; } zeigeTab(g.dataset.gehe); return; }
-    if (t.closest('[data-neu-interessent]')) { interessentDialog(); return; }
+    if (t.closest('[data-neu-interessent]')) { neuerInteressent(); return; }
     if (t.closest('[data-interessent-bearbeiten]')) { interessentDialog(S.byKey.get(offenKey)); return; }
     const mehr = t.closest('[data-mehr]'); if (mehr) { if (mehr.dataset.mehr === 'kunden') { S.kunden.n += SEITE; kunden(); } else { S.wv.n += SEITE; wiedervorlagen(true); } return; }
     if (t.closest('[data-schliessen]')) { if (t.closest('#dlg-kunde') && !kuSchliessenOk()) return; t.closest('dialog').close(); return; }
@@ -1352,7 +1366,7 @@
     if (window.STAFL_CRM_AKQUISE) window.STAFL_CRM_AKQUISE.start(CK);   // Zahl „heute dran“ am Reiter
     // Schnellaktion der Startseite („…/#kunden/neu“): Fenster „Neuer Interessent“ gleich öffnen – nur mit Recht zum
     // Bearbeiten (Anzeige; beim Speichern prüft der Server). zeigeTab hat die Adresse schon auf „#kunden“ gekürzt.
-    if (aktion === 'neu' && darf()) interessentDialog();
+    if (aktion === 'neu' && darf()) neuerInteressent();
     // Zurück von der Bestätigung bei Keycloak („Angebot senden“): Kunden-Pop-up und Fenster mit denselben Angaben wieder öffnen
     if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.fortsetzen(CK).catch(() => toast('Das Fenster „Angebot senden“ ließ sich nicht wieder öffnen.', true));
   }

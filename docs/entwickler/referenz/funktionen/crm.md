@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 322 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 324 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -114,6 +114,7 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_kontakte(v)`
 - `crm_interessen(v)` – „Interessiert sich für“: je Eintrag Bausteine (b, z. B. Rind, Südamerika, Kugel) und ein freier Hinweis (t: Menge, Rhythmus)
 - `crm_bausteine()` – Vorschläge für die Bausteine: die feste Grundliste und unter „Weitere“ alles, was schon einmal eingetragen wurde
+- `crm_website(v)` – Website im Kundenblatt: eine Adresse wie www.firma.de oder https://firma.de/shop – ohne Leerzeichen, mit Punkt im Namen, nur http(s).
 - `crm_felder()` – Felder eines Kundenblatts: Name => [Bezeichnung, Prüfung, im Protokoll mit Wert]
 - `crm_standard(status)` – Standardwerte eines Kundenblatts (nichts gespeichert = Standard); „Aktiv in der Wiedervorlage“ folgt dem Status
 - `crm_blatt(e, interessent, aktiv)` – Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006).
@@ -194,7 +195,7 @@ _STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: m�
 
 **Fenster „Neuer Kontakt“ / „Firmendaten bearbeiten“**
 
-- `kontaktDialog(k)`
+- `kontaktDialog(k, ausKunden)`
 - `doppeltZurueck()` – Hinweis „gibt es schon“ zurücknehmen (Fenster geöffnet, Firma oder PLZ geändert): der Server prüft beim Speichern neu
 - `kontaktSpeichern()`
 
@@ -353,7 +354,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Kundenblatt**
 
-- `feld(label, name, k, typ)`
+- `feld(label, name, k, typ, attr)`
 - `auswahl(label, name, k, liste, leer)`
 - `kontaktKarten(k)` – Ansprechpartner im Kundenblatt als Karten: nur was hinterlegt ist, Nummern mit Art und anklickbar; Namen aus den Stammdaten als eigene Karte (übernehmbar).
 - `kopfMenue(cls, ico, titel, l)` – Knöpfe „Anrufen“ und „E-Mail“ im Kopf des Kunden-Pop-ups: ein Ziel direkt als Link, mehrere als Menü mit Namen. l: [{ href, wer, art, text, knopf }] – knopf …
@@ -391,6 +392,7 @@ _STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhyth
 
 **Interessent**
 
+- `neuerInteressent()` – Knopf „Interessent“ und Schnellaktion „#kunden/neu“ (Inhaber 04.12.2026): neue Firmen beginnen in der Akquise – Fenster „Neuer Kontakt“ von akquise.js; ins …
 - `interessentDialog(k)`
 - `speichereInteressent()`
 
