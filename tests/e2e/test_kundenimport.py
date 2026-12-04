@@ -348,6 +348,7 @@ with sync_playwright() as p:
     check('Erklärtext nennt die Regel', 'kein eigenes Angebot und ist hier keines angehakt' in hinweis, hinweis)
     a.click('#kunde-body [data-close]')
     check('Dialog ohne Speichern geschlossen: Freischaltung unverändert', next(c for c in doc('kunden')['customers'] if c['id'] == k5['id'])['angebote'] == [])
+    a.click('#vt-angebote'); a.wait_for_selector('#view-angebote:not([hidden]) #of-preise-link')   # weiter in Stammdaten → Angebote
 
     # ---------- Artikelpreise: nur noch über Verwaltung → Import (Auftrag des Inhabers 04.11.2026) ----------
     check('Angebote: kein Knopf „Preise importieren“ mehr, Verweis auf Verwaltung → Import', a.locator('#view-angebote [data-ofa="preise"]').count() == 0
