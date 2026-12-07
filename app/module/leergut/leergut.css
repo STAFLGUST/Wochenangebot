@@ -38,7 +38,6 @@ body.lg :focus-visible{outline:none;box-shadow:var(--lg-focus)}
 .lg-modul{display:inline-flex;align-items:center;gap:8px;padding-left:14px;border-left:1px solid var(--lg-line);font-weight:650;white-space:nowrap}
 .lg-modul .i{color:var(--lg-green)}
 .lg-aktionen{margin-left:auto;display:flex;align-items:center;gap:8px}
-.lg-rund{width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--lg-chip);color:var(--lg-text);cursor:pointer}
 .lg-user{display:flex;align-items:center;gap:8px;padding:0 12px 0 4px;height:40px;border-radius:99px;background:var(--lg-chip);font-size:13px}
 .lg-initialen{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#8c1d2c;color:#fff;font-weight:700}
 .lg-user-name{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -252,7 +251,7 @@ body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .lg-modul{padding-left:8px;font-size:13px}
   .lg-user{padding:0;background:transparent}
   .lg-user-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .lg-initialen,.lg-rund{width:38px;height:38px}
+  .lg-initialen{width:38px;height:38px}
   .lg-leiste{margin:14px 0 10px}
   .lg-tabs button{padding:0 12px}
   .lg-schnell{width:100%;display:grid;grid-template-columns:1fr 1fr}
@@ -342,8 +341,6 @@ body.lg.r .lg-kopf { position: static; padding: 0; border: 0; border-radius: 0; 
 body.lg.r :is(.lg-marke, .lg-user) { display: none; }
 body.lg.r .lg-modul { padding-left: 0; border-left: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
 body.lg.r .lg-modul .i { width: 22px; height: 22px; }
-body.lg.r .lg-rund { background: var(--r-flaeche); border: 1px solid var(--r-linie-2); color: var(--r-text); }
-body.lg.r .lg-rund:hover { background: var(--r-flaeche-2); }
 @media (max-width: 900px) {
   body.lg.r .lg-seite { padding: 16px 16px 32px; }
   body.lg.r .lg-modul { font-size: 18px; }

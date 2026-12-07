@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-17 Dateien, 259 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+17 Dateien, 258 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/module/controlling/arbeitszeit.php`
 
@@ -269,10 +269,6 @@ _STAFL-Plattform · Controlling – Grundgerüst der Seite_
 - `toast(text, fehlerhaft)`
 - `fehler(text)`
 - `zeigeAnmeldung()`
-
-**Hell/Dunkel**
-
-- `themaKnopf()`
 
 **Bereiche**
 

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-63 Dateien, 1004 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+63 Dateien, 1002 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -988,11 +988,6 @@ _Wochenangebot – öffentliches Frontend_
 **Toast**
 
 - `toast(msg, ms)`
-
-**Design (hell/dunkel)**
-
-- `effectiveTheme()`
-- `updateThemeBtn()`
 
 **Mobile Filter**
 

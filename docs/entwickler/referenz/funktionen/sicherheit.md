@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 109 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+5 Dateien, 108 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/sicherheit.php`
 
@@ -145,10 +145,6 @@ _STAFL-Plattform · Sicherheit (Modul sicherheit, Oberfläche sicherheit.intern;
 - `eingabeDialog(modus, werte, hinweis)` – Wartung des Eingabebereichs (modul_wartung_save, immer mit Bestätigung): starten bzw. planen, ändern, beenden
 - `modulDialog(ziel, werte, hinweis)` – Freigabe und Tester eines Bereichs (modul_freigabe_save, modul_tester_save – getrennt gespeichert, je mit Bestätigung)
 - `diagnose(k, knopf)`
-
-**Hell/Dunkel**
-
-- `themaKnopf()`
 
 **Start**
 

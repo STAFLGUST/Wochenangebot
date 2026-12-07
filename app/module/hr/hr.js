@@ -81,20 +81,6 @@
   if (ECHT) $('#hr-zurueck').href = 'https://dashboard-stafl.de/';
   for (const a of $$('[data-verwaltung-link]')) a.href = (ECHT ? 'https://verwaltung.dashboard-stafl.de/admin/' : '../../admin/') + '#' + a.dataset.verwaltungLink;
 
-  const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
-    || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.addEventListener('stafl-theme', themaKnopf);   // Wechsel von außen (Fenster „Design wählen“, theme.js)
-  function themaKnopf() {
-    const d = dunkel();
-    $('#hr-theme').innerHTML = icon(d ? 'sun' : 'moon');
-    $('#hr-theme').setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  }
-  $('#hr-theme').addEventListener('click', () => {
-    const neu = dunkel() ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', neu);
-    try { localStorage.setItem('wochenangebot.theme', JSON.stringify(neu)); } catch { /* ohne Speicher */ }
-    themaKnopf();
-  });
 
   /* ---------- Reiter ---------- */
   function zeigeTab(tab) {
@@ -1387,7 +1373,7 @@
     if (st.status === 403 && st.data.error) { fehler(st.data.error); return; }
     if (st.status !== 200 || !st.data.loggedIn) { zeigeAnmeldung(); return; }
     csrf = st.data.csrf || '';
-    if (window.STAFL_THEME) { window.STAFL_THEME.konto(st.data.user, csrf, API); themaKnopf(); }   // Hell/Dunkel am Konto (theme.js)
+    if (window.STAFL_THEME) window.STAFL_THEME.konto(st.data.user, csrf, API);   // Hell/Dunkel am Konto (theme.js)
     const name = st.data.user ? (st.data.user.name || st.data.user.username || '') : '';
     $('#hr-user').hidden = false; $('#hr-user-name').textContent = name; $('#hr-initialen').textContent = initialen(name);
     if (!(await ladeStart())) return;
@@ -1397,6 +1383,5 @@
     zeigeTab(knopf && !knopf.hidden ? tab : 'mein');
     verfallHinweis();
   }
-  themaKnopf();
   laden().catch(() => fehler('Keine Verbindung zum Server.'));
 })();

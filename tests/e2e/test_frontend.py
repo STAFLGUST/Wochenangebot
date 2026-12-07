@@ -170,11 +170,14 @@ with sync_playwright() as p:
     pg.keyboard.press('/'); check('"/" focuses search', pg.evaluate('document.activeElement.id') == 'q')
     pg.keyboard.press('Escape')
 
-    # dark mode
-    pg.click('#btn-theme'); check('dark mode on', pg.evaluate('document.documentElement.dataset.theme') == 'dark')
-    pg.screenshot(path=f'{OUT}/dark.png')
-    pg.reload(); pg.wait_for_selector('tr.row'); check('dark persisted', pg.evaluate('document.documentElement.dataset.theme') == 'dark')
-    pg.click('#btn-theme')
+    # Kundenseite: nur das Standard-Design (Inhaber 07.12.2026) – kein Hell/Dunkel-Knopf, hell auch bei dunklem Gerät und
+    # bei einer früher in diesem Browser gespeicherten Wahl (auch der eines Mitarbeiters auf demselben Host)
+    hell = pg.evaluate('getComputedStyle(document.body).backgroundColor')
+    pg.evaluate("localStorage.setItem('wochenangebot.theme', JSON.stringify('dark')); localStorage.setItem('stafl.design', JSON.stringify('cyber'))")
+    pg.emulate_media(color_scheme='dark'); pg.reload(); pg.wait_for_selector('tr.row')
+    lage = pg.evaluate("[document.documentElement.dataset.theme, document.documentElement.dataset.design || '', getComputedStyle(document.body).backgroundColor, !!document.querySelector('#btn-theme')]")
+    check('Kundenseite bleibt im Standard-Design: hell, kein Design, kein Hell/Dunkel-Knopf', lage == ['light', '', hell, False], lage)
+    pg.emulate_media(color_scheme='light'); pg.evaluate("localStorage.removeItem('wochenangebot.theme'); localStorage.removeItem('stafl.design')")
 
     # Preise mit mehr als 2 Nachkommastellen (gespeichert bis 4): CSV und Preisfilter wie die Anzeige auf Cent
     VIER = {'10601': 12.3456, '10823': 4.2549, '10701': 1.005}   # 1,005: toFixed allein ergäbe 1,00, der Server rundet auf 1,01

@@ -291,13 +291,13 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `detailkarte.js` | plattform | STAFL-Plattform – Detailkarte (Straßen, Gebäude, Ortsnamen) vom eigenen Server Gemeinsame Kartenkomponente für die CRM-Karte und die Auswertung der Verwaltung. |
 | `format.js` | plattform | Zahlen, Beträge, Mengen, Prozente und Datum – EIN Format für alle Seiten der Plattform (Auftrag des Inhabers 02.11.2026 |
 | `frontend.js` | angebot | Wochenangebot – öffentliches Frontend |
-| `legal.css` | angebot | Gestaltung der Rechtsseiten (Kontakt, Impressum, Datenschutz): eigenes kleines Stylesheet ohne app.css, hell/dunkel nach Systemeinstellung. |
+| `legal.css` | angebot | Gestaltung der Rechtsseiten (Kontakt, Impressum, Datenschutz): eigenes kleines Stylesheet ohne app.css. |
 | `offer-core.js` | angebot | Wochenangebot – gemeinsamer Kern für Frontend und Eingabebereich - Excel-Leser (ohne externe Bibliothek; auch Dateien, die jedes Element mit Kürzel schreiben) - Parser der Angebotsliste → editierbares Datenmodell - … |
 | `rahmen.css` | plattform | STAFL-Plattform · Gemeinsamer Rahmen (Gestaltung „C2“, Entwurf vom Inhaber freigegeben 06.11.2026) Feste Seitenleiste mit allen Anwendungen (rahmen.js zeichnet sie aus dem Modulregister), ruhige Flächen mit feinen … |
 | `rahmen.js` | plattform | STAFL-Plattform · Gemeinsamer Rahmen |
 | `stock-core.js` | bestand | Bestand – Einlesen der WinAB-Bestandsliste („Partieliste … verfügbar“) Liest die CSV-Ausgabe (Semikolon, Windows-1252 oder UTF-8; Spalten „Art. |
 | `suche.js` | plattform | Textsuche – EINE Regel für alle Suchfelder der Plattform (Prüfung der Suchfunktionen, Auftrag des Inhabers 10.11.2026). |
-| `theme.js` | plattform | Hell/Dunkel-Einstellung vor dem ersten Zeichnen anwenden (ohne Inline-Skript, wegen Content-Security-Policy) |
+| `theme.js` | plattform | Erscheinungsbild vor dem ersten Zeichnen anwenden (Design, Hell/Dunkel, einfache Darstellung – ohne Inline-Skript, wegen Content-Security-Policy) und gemeinsames Verhalten aller Seiten |
 | `webapp.js` | angebot | Web-App: Offline-Speicher (sw.js) anmelden und Hinweis „Als App auf den Home-Bildschirm“. |
 
 ## `app/assets/karte/schrift/Noto Sans Italic/`
@@ -816,6 +816,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `auth_helpers.py` | plattform | HTTP-Client und Zeitsteuerung ausschließlich für isolierte Testdaten/Sitzungen. |
 | `containerimport_hilfe.py` | containerimport | Gemeinsame Hilfen für die Testgruppen des Moduls Container-Import (containerimport_*) |
 | `druck_fingerabdruck.py` | plattform | Fingerabdruck des Angebotsdrucks (Inhaber 26.11.2026 |
+| `kontrast.js` | plattform | Kontrastmessung für die Tests (Gruppe designs) |
 | `kunden_hilfe.py` | plattform | HTTP-Client mit eigener Sitzung für API-Tests (IP über X-Forwarded-For, wie hinter dem eigenen Proxy). |
 | `order_setup.py` | angebot | Gemeinsame Vorbereitung der Bestell-Testgruppen |
 | `qs_hilfe.py` | plattform | Gemeinsame Hilfen der Tests zur Dokumentenablage des QM-Systems (test_qs_eingang.py, test_qs_import.py) |

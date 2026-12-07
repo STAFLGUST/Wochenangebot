@@ -1739,21 +1739,6 @@
 
   const LADEN = { lage: lageTab, notfall: notfallTab, firewall: firewallTab, sitzungen: sitzungenTab, datei: () => dateiTab(false), ereignisse: ereignisseTab, einstellungen: einstellungenTab, konten: kontenTab, system: systemTab };
 
-  /* ---------- Hell/Dunkel ---------- */
-  document.addEventListener('stafl-theme', themaKnopf);   // Wechsel von außen (Fenster „Design wählen“, theme.js)
-  function themaKnopf() {
-    const b = $('#sic-theme');
-    const dunkel = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-    b.innerHTML = icon(dunkel ? 'sun' : 'moon');
-    b.setAttribute('aria-label', dunkel ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  }
-  $('#sic-theme').addEventListener('click', () => {
-    const dunkel = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-    const neu = dunkel ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', neu);   // theme.js merkt die Wahl am Konto (Beobachter)
-    try { localStorage.setItem('wochenangebot.theme', JSON.stringify(neu)); } catch { /* ohne Speicher */ }
-    themaKnopf();
-  });
 
   /* ---------- Start ---------- */
   async function start() {
@@ -1765,7 +1750,7 @@
     }
     if (!st.loggedIn) { zeigeAnmeldung(); return; }
     S.csrf = st.csrf || ''; S.me = st.user;
-    if (window.STAFL_THEME) { window.STAFL_THEME.konto(st.user, S.csrf, API); themaKnopf(); }
+    if (window.STAFL_THEME) window.STAFL_THEME.konto(st.user, S.csrf, API);
     const name = st.user ? (st.user.name || st.user.username || '') : '';
     $('#sic-user').hidden = false; $('#sic-user-name').textContent = name; $('#sic-initialen').textContent = initialen(name);
     try { await lageLaden(); } catch (e) {
@@ -1776,7 +1761,6 @@
     $('#sic-login').hidden = true; $('#sic-app').hidden = false;
     zeigeTab(location.hash.slice(1));
   }
-  themaKnopf();
   /* Uhr im Kopf (Leitstand): Wochentag, Datum, Uhrzeit – nur Anzeige */
   const uhrKopf = () => { const d = new Date(); $('#sic-uhr').textContent = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' · ' + d.toLocaleTimeString('de-DE'); };
   uhrKopf(); setInterval(uhrKopf, 1000);

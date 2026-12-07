@@ -515,7 +515,11 @@ with sync_playwright() as pw:
                 weg = pg.evaluate(ABGESCHNITTEN)
                 check(f'{name} {tag}: kein abgeschnittener Text', not weg, weg)
                 check(f'{name} {tag}: kein waagerechtes Scrollen', pg.evaluate('document.documentElement.scrollWidth') <= breite)
-                if dunkel:
+                if dunkel and name == 'kundenseite':   # Kundenseite: nur das Standard-Design, auch bei dunklem Gerät (Inhaber 07.12.2026)
+                    lg = pg.evaluate(LOGO)
+                    check(f'{name} {tag}: bleibt hell, Logo unverändert', lg and all('invert' not in x['filter'] for x in lg)
+                          and pg.evaluate("getComputedStyle(document.body).colorScheme") == 'light', lg)
+                elif dunkel:
                     lg = pg.evaluate(LOGO)
                     check(f'{name} {tag}: Logo weiß ohne helle Fläche', lg and all(x['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') and 'invert' in x['filter'] for x in lg), lg)
             ctx.close()
@@ -523,8 +527,8 @@ with sync_playwright() as pw:
     ctx, pg = neue_seite(1280, False)
     pg.goto(B + '/dashboard/'); pg.wait_for_selector('#db-grid .db-tile')
     with pg.expect_response(lambda r: 'action=theme_save' in r.url) as antwort:
-        pg.click('#db-theme')
-    check('Dashboard: Wechsel auf dunkel wird am Konto gespeichert', antwort.value.status == 200 and A.call('status')[1]['user'].get('theme') == 'dark', antwort.value.status)
+        pg.evaluate("STAFL_THEME.design('nacht')")
+    check('Dashboard: Design „Nacht“ wird am Konto gespeichert', antwort.value.status == 200 and A.call('status')[1]['user'].get('theme') == 'dark', antwort.value.status)
     ctx.close()
     ctx, pg = neue_seite(1280, False)   # frischer Browser, Gerät hell
     pg.wait_for_function("() => document.documentElement.dataset.theme === 'dark'")
@@ -532,14 +536,14 @@ with sync_playwright() as pw:
     pg.evaluate('localStorage.clear()')
     pg.goto(B + '/module/hr/'); pg.wait_for_selector('#hr-app:not([hidden])')
     pg.wait_for_function("() => document.documentElement.dataset.theme === 'dark'")
-    check('HR übernimmt Dunkel vom Konto (ohne gespeicherte Wahl im Browser)', pg.get_attribute('#hr-theme', 'aria-label') == 'Helles Design einschalten')
+    check('HR übernimmt Dunkel vom Konto (ohne gespeicherte Wahl im Browser)', pg.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(18, 16, 17)')
     with pg.expect_response(lambda r: 'action=theme_save' in r.url) as antwort:
-        pg.click('#hr-theme')
-    check('HR: Wechsel auf hell am Konto gespeichert', antwort.value.status == 200 and A.call('status')[1]['user'].get('theme') == 'light')
+        pg.evaluate("STAFL_THEME.design('standard')")
+    check('HR: Design „Standard“ am Konto gespeichert', antwort.value.status == 200 and A.call('status')[1]['user'].get('theme') == 'light')
     pg.evaluate('localStorage.clear()')
     pg.goto(B + '/module/crm/'); pg.wait_for_selector('#crm-app:not([hidden])')
     pg.wait_for_function("() => document.documentElement.dataset.theme === 'light'")
-    check('CRM übernimmt Hell vom Konto', pg.get_attribute('#crm-theme', 'aria-label') == 'Dunkles Design einschalten')
+    check('CRM übernimmt Hell vom Konto', pg.evaluate("getComputedStyle(document.body).colorScheme") == 'light')
     ctx.close()
     # Einfache Darstellung (Remote-Desktop, 02.11.2026)
     OHNE_GLAS = "() => [...document.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.backdropFilter && s.backdropFilter !== 'none'; }).length"

@@ -178,7 +178,8 @@ auf Modulseiten am Handy (≤ 480 px) nur das Bildzeichen. **Zurück-Knopf** `.s
 **Waagerecht scrollende Leisten** (Reiter am Handy, Schnellauswahl der Kundenseite) tragen `.stafl-streifen`: Text läuft am
 Rand weich aus, solange in diese Richtung noch etwas folgt. **Hell/Dunkel am Konto** (`theme.js`, Aktion `theme_save`,
 Feld `theme` am Mitarbeiter): jeder Host hat eigenen Browser-Speicher (GR-108), daher übernimmt jede Seite nach dem Status
-die Wahl des Kontos (`STAFL_THEME.konto(user, csrf, api)`), und jeder Wechsel über den Knopf der Seite wird am Konto gespeichert.
+die Wahl des Kontos (`STAFL_THEME.konto(user, csrf, api)`). Gewechselt wird nur im Fenster „Design wählen“ („Standard“ = hell, „Nacht“ = dunkel);
+einen eigenen Hell/Dunkel-Knopf hat keine Seite mehr, und die Seiten für Kunden sind fest hell (Inhaber 07.12.2026).
 **Einfache Darstellung** (02.11.2026, für Remote-Desktop/VM ohne Grafikkarte): `theme.js` setzt vor dem ersten Zeichnen
 `data-darstellung="einfach"` an `<html>` – nach der Wahl am Konto (Feld `darstellung`: `einfach` | `effekte` | leer =
 automatisch; Status `user.darstellung`, `theme_save {darstellung}`) oder automatisch, wenn „Transparenz reduzieren“ an ist
@@ -208,7 +209,7 @@ offener Punkt und Eintrag sind nur Anzeige, gesperrt wird serverseitig (GR-102, 
 zentrale Anmeldung – `deploy/anmeldung/docker-compose.anmeldung.yml` bindet den Ordner ein, Apache stellt ihn per
 `Alias /dashboard` auf den Keycloak-Hosts bereit (`dashboard-stafl.de/` → `/dashboard/`, produktiv seit der
 Inbetriebnahme der Anmeldung). Der Testlauf blendet den Ordner nur in den Gruppen mit Eintrag in `ZUSATZ`
-(`tests/run_e2e.py`) unter `/dashboard/` ein, `werkzeuge/lokal.py` ebenso. Hell/Dunkel mit demselben Speicherschlüssel wie die Angebotsseite.
+(`tests/run_e2e.py`) unter `/dashboard/` ein, `werkzeuge/lokal.py` ebenso.
 Gestaltung „C2“ (Entwurf vom Inhaber freigegeben 06.11.2026) im gemeinsamen Rahmen `app/assets/rahmen.css` und
 `app/assets/rahmen.js` (Plattformkern, gemeinsam für alle Mitarbeiterseiten – Eingabebereich und Modulseiten binden ihn mit
 `data-rahmen` am `body` ein und behalten Aufbau, Reiter und Abläufe; Einzelheiten `docs/entwickler/06-oberflaechen.md`):
@@ -224,7 +225,7 @@ schließt mit Escape oder Kreuz, nicht per Klick daneben).
 Fingerbedienung im Rahmen (`rahmen.css`, `pointer: coarse`, seit 10.11.2026): Eingabefelder mindestens 16 px Schrift (kein
 Hineinzoomen am iPhone), `.btn.sm` 36 px hoch; kleine Bedienelemente der Module vergrößern die Modul-Stylesheets.
 **Startseite** (Entwurf „C2“, Ausbau 06.11.2026): Begrüßung nach Tageszeit mit Vornamen, Datum und „9 offene Punkte, 3 davon
-überfällig“; Knöpfe „Einfache Darstellung“ (Bildschirm, rot = an) und Hell/Dunkel (die Suche steht in der Seitenleiste;
+überfällig“; Knopf „Einfache Darstellung“ (Bildschirm, rot = an; die Suche steht in der Seitenleiste;
 der frühere Blitz-Knopf entfiel am 10.11.2026). Darunter
 gelbe Hinweise zu geplanten und laufenden Wartungen der eigenen Anwendungen (aus `module_status`, je Gerät schließbar),
 **Favoriten** (kompakte Kacheln, Standard die ersten vier Anwendungen; „Bearbeiten“ wählt bis zu acht, gespeichert am Konto

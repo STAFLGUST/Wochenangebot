@@ -306,10 +306,9 @@ with sync_playwright() as p:
     check('Vorlage „Notfall“ öffnet „Notfall auslösen“ (Schritt 1)', 'Notfall auslösen' in pg.inner_text('#sic-dlg') and 'Schritt 1 von 2' in pg.inner_text('#sic-dlg'))
     dialog_zu(pg)
     # dunkel
-    pg.click('#sic-theme'); pg.wait_for_function("document.documentElement.getAttribute('data-theme') === 'dark'")
+    pg.evaluate("document.documentElement.setAttribute('data-theme', 'dark')")
     tab(pg, 'lage'); pg.wait_for_selector('#sic-gesamt strong')
     pg.screenshot(path=f'{SH}/sicherheit_lagebild_dunkel_1440.png', full_page=True)
-    pg.click('#sic-theme')
     ctx.close()
 
     # Handy 390 px

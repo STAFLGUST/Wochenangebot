@@ -775,13 +775,6 @@
     zeichnen();
     return true;
   }
-  const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
-    || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-  function themaKnopf() {
-    const d = dunkel(), b = $('#ci-theme');
-    b.innerHTML = icon(d ? 'sun' : 'moon');
-    b.setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  }
 
   document.addEventListener('click', (e) => {
     const t = e.target;
@@ -840,8 +833,6 @@
   $('#betrieb-inhalt').addEventListener('submit', (e) => { e.preventDefault(); betriebSpeichern(); });
   $('#abschluss-inhalt').addEventListener('submit', (e) => { e.preventDefault(); abschlussSenden(); });
   $('#lesen-inhalt').addEventListener('submit', (e) => { e.preventDefault(); lesenUebernehmen(); });
-  $('#ci-theme').addEventListener('click', () => { document.documentElement.setAttribute('data-theme', dunkel() ? 'light' : 'dark'); themaKnopf(); });
-  document.addEventListener('stafl-theme', themaKnopf);
 
   /* Brücke für weitere Dateien des Moduls (schlachthoefe.js, tracking.js, dokumente.js, visec.js): dieselben Hilfen und derselbe Zustand, keine zweite Kopie.
      Eine Datei trägt ihre Ansicht in sichten oder ihren Reiter in reiter ein und hängt ihre eigenen Ereignisse an (docs/entwickler/06-oberflaechen.md). */
@@ -850,12 +841,11 @@
 
   /* ---------- Start (nach dem Laden aller Dateien des Moduls) ---------- */
   document.addEventListener('DOMContentLoaded', async () => {
-    themaKnopf();
     const st = await api('status');
     if (st.status !== 200) { fehler(fehlerText(st, 'Der Container-Import ist gerade nicht erreichbar')); return; }
     if (!st.data.loggedIn) { zeigeAnmeldung(); return; }
     S.csrf = st.data.csrf || '';
-    if (window.STAFL_THEME) { window.STAFL_THEME.konto(st.data.user, S.csrf, API); themaKnopf(); }
+    if (window.STAFL_THEME) window.STAFL_THEME.konto(st.data.user, S.csrf, API);
     await laden(false);
   });
 })();

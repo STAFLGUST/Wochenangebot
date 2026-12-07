@@ -15,7 +15,7 @@ body.vs { line-height: 1.45; }
 .vs-knopf:disabled, .vs-knopf[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .vs-knopf .r-i { width: 16px; height: 16px; }
 .vs-zahl { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; font-size: 12px; font-weight: 600;
-  font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, .22); }
+  font-variant-numeric: tabular-nums; background: rgba(0, 0, 0, .2); }   /* dunkler als der Knopf: die Zahl bleibt in jedem Design lesbar (aufgehellt war sie es nicht) */
 .vs-link { padding: 0; border: 0; background: none; color: var(--r-akzent-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
 .vs-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (pointer: coarse) { .vs-link { padding-block: var(--r-tipp-polster); margin-block: calc(-1 * var(--r-tipp-polster)); } .vs-zusatz .vs-zusatz-zeile input { width: 20px; height: 20px; } }   /* Tippfläche am Handy ≥ 36 px (vorher 19 px), Zeile bleibt gleich hoch */

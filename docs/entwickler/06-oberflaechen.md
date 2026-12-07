@@ -706,7 +706,7 @@ Alle drei Seiten haben denselben Aufbau – eine eigenständige IIFE ohne `windo
 
 1. **Rahmen und Kopf:** alle Seiten im gemeinsamen Rahmen „C2“ (Seitenleiste links, siehe
    [6.5 Rahmen „C2“](#rahmen-c2-seitenleiste)). Dashboard: Seitenkopf mit Begrüßung. HR und CRM (wie alle Modulseiten):
-   Kopf `hr-kopf` bzw. `crm-kopf` mit „Start“, Modulname und Knöpfen der Seite (Hell/Dunkel `#…-theme`); Logo und
+   Kopf `hr-kopf` bzw. `crm-kopf` mit „Start“, Modulname und Knöpfen der Seite; Logo und
    Nutzer-Chip stehen noch im HTML, werden im Rahmen aber ausgeblendet (Name und Abmelden in der Seitenleiste).
 2. **Eigene `api()`**, die nicht wirft, sondern `{ status, data, json }` liefert:
    ```js
@@ -773,10 +773,13 @@ Knöpfe ohne Recht sind gesperrt und sagen im `title`, was fehlt – Anzeige, ni
 
 **Hell/Dunkel:** `app/assets/theme.js` setzt vor dem ersten Zeichnen `data-theme` aus `localStorage`
 `wochenangebot.theme` (ohne Inline-Skript). Weil jeder Host eigenen Browser-Speicher hat (GR-108), steht die Wahl am
-**Konto**: `window.STAFL_THEME = { konto(user, csrf, api), setzen(wert) }`. Jede Seite ruft nach dem Status
+**Konto**: `window.STAFL_THEME = { konto(user, csrf, api), design(id), … }`. Jede Seite ruft nach dem Status
 `STAFL_THEME.konto(st.data.user, csrf, API)` (Eingabebereich am Anfang von `openEditor`) – das übernimmt `user.theme`
-(`'light'` | `'dark'` | `''` = wie das Gerät). Ein `MutationObserver` auf `data-theme` speichert jeden Wechsel über den
-Knopf der Seite mit (Aktion `theme_save`, Feld `theme` am Mitarbeiter); die Knöpfe ändern nur `data-theme`.
+(`'light'` | `'dark'` | `''` = wie das Gerät) und `user.design`. Gewechselt wird nur im Fenster „Design wählen“
+(`STAFL_THEME.design`, Aktion `theme_save`); **keine Seite hat einen eigenen Hell/Dunkel-Knopf und kein Skript außer
+`theme.js` setzt `data-theme`** (Inhaber 07.12.2026, geprüft von der Testgruppe `designs`). Seiten für Kunden tragen
+`<html data-theme="light">` fest im HTML: Dort gibt es nur das Standard-Design, `theme.js` übernimmt dann weder die
+gespeicherte Wahl noch ein Design aus dem Browser.
 
 **Gemeinsame Bausteine** (alle in `app.css`, geprüft von der Testgruppe `einheit`):
 
@@ -799,7 +802,7 @@ Knopf der Seite mit (Aktion `theme_save`, Feld `theme` am Mitarbeiter); die Knö
 | `app/assets/rahmen.css` | Seiten im Rahmen „C2“ (bisher Dashboard und Abmeldeseite) | Farben `--r-*` auf `:root` (hell, dunkel), Seitenleiste, Kopfzeile am Handy, Bausteine `.r-seite`, `.r-seitenkopf`, `.r-rund`, `.r-karte` |
 | `dashboard/dashboard.css` | Dashboard, Abmeldeseite | nur Startseite: Anmeldehinweis, Begrüßung, kompakte Kacheln; Farben aus `rahmen.css` |
 | `app/module/hr/hr.css`, `app/module/crm/crm.css` | Modulseiten | eigene Tokens `--hr-*` bzw. `--crm-*` (CRM mit den Grundwerten von HR) |
-| `app/assets/legal.css` | Rechtsseiten | eigenständig, ohne `app.css`, hell/dunkel nach Systemeinstellung |
+| `app/assets/legal.css` | Rechtsseiten | eigenständig, ohne `app.css`; die Seiten sind fest hell (`data-theme="light"`) |
 
 Darstellungskorrekturen der Kundenseite am Ende von `app.css` greifen nur unter `body:not(.adm):not(.db)` – neue Seiten
 mit eigener `body`-Klasse prüfen, ob sie davon betroffen sind (HR/CRM tragen `body.hr`/`body.crm`).
@@ -881,7 +884,13 @@ Glas; Modulfarben nur an den Symbolen.
   `<html data-design="…">` und dazu `data-theme` passend zu ihrer Helligkeit (`theme.js`, vor dem ersten Zeichnen aus
   `localStorage` `stafl.design`, nach der Anmeldung vom Konto: `STAFL_THEME.konto`). Gewählt wird im Fenster „Design
   wählen“ (Knopf im Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
-  theme}` am eigenen Konto. Der Hell/Dunkel-Knopf einer Seite führt aus einem Design zurück zu Standard bzw. Nacht.
+  theme}` am eigenen Konto. Hell und Dunkel gibt es nur als „Standard“ bzw. „Nacht“ – ohne eigenen Knopf.
+  **Lesbarkeit ist geprüft:** Die Testgruppe `designs` misst auf jeder Seite, in jedem Reiter und in jedem Design die
+  Schriftfarbe gegen die Fläche dahinter (`tests/e2e/kontrast.js`, mindestens 4,5:1, große Schrift 3:1; auch Feldwerte und
+  Platzhalter, auf Verläufen die ungünstigste Farbe). Neue Farben eines Moduls müssen in hell und dunkel und auf getönten
+  Flächen (Kontor, Reconquista) bestehen: Statusfarben als Schrift brauchen Reserve (auf Weiß rund 6:1 statt knapp 4,5:1),
+  und weiße Schrift auf einer Farbe, die im Dunkeln hell wird, fällt durch (dann die Kartenfarbe als Schriftfarbe nehmen).
+  Platzhalter setzt `app.css` für alle Felder aus der Schriftfarbe des Felds – Module brauchen keine eigene Regel.
   Ein Design ändert drei Dinge, nie Aufbau oder Abläufe:
   1. **Farben**: die `--r-*`; daraus leitet `designs.css` die Grundfarben aus `app.css` (`--bg`, `--text`, `--accent` …)
      und Akzent, Nebentext und Fokus der Module ab (`--crm-akzent`, `--qm-accent` …). Ein Modul braucht dafür keine

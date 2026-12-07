@@ -908,7 +908,7 @@ _Textsuche – EINE Regel für alle Suchfelder der Plattform (Prüfung der Suchf
 
 ## `app/assets/theme.js`
 
-_Hell/Dunkel-Einstellung vor dem ersten Zeichnen anwenden (ohne Inline-Skript, wegen Content-Security-Policy)_
+_Erscheinungsbild vor dem ersten Zeichnen anwenden (Design, Hell/Dunkel, einfache Darstellung – ohne Inline-Skript, wegen Content-Security-Policy) und gemeinsames Verhalten aller Seiten_
 
 - `lesen(k)`
 - `schreiben(k, v)`
@@ -922,7 +922,6 @@ _Hell/Dunkel-Einstellung vor dem ersten Zeichnen anwenden (ohne Inline-Skript, w
 - `frei(d)` – Gespeichert: Seiten, deren Fenster nach erfolgreichem Speichern offen bleibt, melden das (STAFL_FENSTER.gespeichert); Abschicken allein zählt nicht – schlägt …
 - `oben()`
 - `start()`
-- `lokal(wert)`
 - `setzen(wert)`
 - `merken(felder)` – felder: { theme } und/oder { design } – ein Aufruf, damit Helligkeit und Design am Konto nie auseinanderlaufen
 - `designSetzen(id)`
@@ -1425,6 +1424,7 @@ _Testgruppe designs: Designs je Nutzer (Inhaber 07.12.2026) – Wahl am Konto (t
 - `check(n, c, i)`
 - `lies(pfad)`
 - `waehlen(pg, d)`
+- `messen(s)`
 
 ## `tests/e2e/test_einheit.py`
 

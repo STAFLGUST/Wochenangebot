@@ -78,8 +78,8 @@ with sync_playwright() as pw:
     bg = k.evaluate("getComputedStyle(document.body).backgroundColor")
     import re as _re
     rgb = [int(x) for x in _re.findall(r'\d+', bg)[:3]]
-    check('dark mode uses dark ground', len(rgb) == 3 and max(rgb) < 30, bg)
-    check('Liquid Glass dunkel: Kopf und Liste als Glas', 'blur' in k.evaluate("getComputedStyle(document.querySelector('#topbar')).backdropFilter")
+    check('Kundenseite bleibt bei dunklem Gerät hell (nur das Standard-Design, Inhaber 07.12.2026)', len(rgb) == 3 and min(rgb) > 230, bg)
+    check('Liquid Glass bei dunklem Gerät: Kopf und Liste als Glas', 'blur' in k.evaluate("getComputedStyle(document.querySelector('#topbar')).backdropFilter")
           and 'blur' in k.evaluate("getComputedStyle(document.querySelector('.al')).backdropFilter"))
     k.screenshot(path=SH + '/design-dunkel.png')
 
