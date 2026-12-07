@@ -20,7 +20,7 @@ body.sic {
   --sic-aus-hover: rgba(27, 26, 25, .1);
   --sic-modul: #8c1d2c;
   --sic-fokus: 0 0 0 3px rgba(140, 29, 44, .38);
-  --sic-ok: #17683a; --sic-ok-bg: rgba(31, 122, 69, .12); --sic-ok-hell: #23a05c;
+  --sic-ok: #125631; --sic-ok-bg: rgba(31, 122, 69, .12); --sic-ok-hell: #23a05c;
   --sic-warn: #7a4900; --sic-warn-bg: rgba(226, 165, 74, .2); --sic-warn-hell: #e09b2d;
   --sic-bad: #a3192d; --sic-bad-bg: rgba(196, 30, 52, .1); --sic-bad-hell: #d6304a;
   --sic-info: #1f5f9a; --sic-info-bg: rgba(47, 111, 176, .12); --sic-info-hell: #4f8fd0;
@@ -466,7 +466,7 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
 .sic-konsole .sic-bkopf { margin-bottom: 0; }
 .sic-konsole .sic-bkopf .sic-pille { margin-left: auto; }
 .ko-ausloesen { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 74px; padding: 0 18px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .2);
-  background: linear-gradient(180deg, #e2304a, #a3192d); color: #fff; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 14px 36px rgba(226, 48, 74, .3), inset 0 1px 0 rgba(255, 255, 255, .25); }
+  background: linear-gradient(180deg, #c41e34, #8c1424); color: #fff; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 14px 36px rgba(226, 48, 74, .3), inset 0 1px 0 rgba(255, 255, 255, .25); }
 .ko-ausloesen:hover { filter: brightness(1.06); }
 .ko-ausloesen strong { display: block; font-size: 18px; }
 .ko-ausloesen span span, .ko-ausloesen > span:last-child > span { display: block; font-size: 12.5px; color: rgba(255, 255, 255, .85); }

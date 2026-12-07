@@ -8,14 +8,14 @@
    jeder Aktion (GR-102, GR-103). Kein Inline-Skript (Content-Security-Policy); fremde Texte nur maskiert.
    Einmal nach der Anmeldung in Firefox am Computer: Dialog „Dashboard als Startseite?“ (startseiteFragen, Inhaber 11.11.2026).
    Knöpfe oben rechts: einfache Darstellung für Remote-Desktop (Bildschirm; rot = an; Wahl am Konto, sonst automatisch
-   erkannt, theme.js) und Hell/Dunkel. Die Suche (Strg K) steht in der Seitenleiste des Rahmens, kein eigener Knopf hier. */
+   erkannt, theme.js). Die Suche (Strg K) steht in der Seitenleiste des Rahmens, kein eigener Knopf hier. */
 'use strict';
 (() => {
   const API = '../api/';
   const R = window.STAFL_RAHMEN;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const icon = (n) => `<svg class="r-i" aria-hidden="true"><use href="#i-${n}"/></svg>`;   // Symbole dieser Seite (Hell/Dunkel …)
+  const icon = (n) => `<svg class="r-i" aria-hidden="true"><use href="#i-${n}"/></svg>`;   // Symbole dieser Seite
   const ENTWICKLUNG = { geplant: 'Geplant', in_entwicklung: 'In Entwicklung', in_pruefung: 'In Prüfung', fertig: 'Nicht freigegeben' };
   const FAV_MAX = 8, FAV_STANDARD = 4, JE_GRUPPE = 3;   // „Heute für Sie“: je Gruppe drei Punkte, alle auf Wunsch
   const S = { module: [], alle: {}, heute: null, favoriten: null, alleZeigen: false, wahl: null };

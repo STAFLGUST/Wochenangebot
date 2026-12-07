@@ -886,8 +886,11 @@ Glas; Modulfarben nur an den Symbolen.
   wählen“ (Knopf im Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
   theme}` am eigenen Konto. Hell und Dunkel gibt es nur als „Standard“ bzw. „Nacht“ – ohne eigenen Knopf.
   **Lesbarkeit ist geprüft:** Die Testgruppe `designs` misst auf jeder Seite, in jedem Reiter und in jedem Design die
-  Schriftfarbe gegen die Fläche dahinter (`tests/e2e/kontrast.js`, mindestens 4,5:1, große Schrift 3:1). Neue Farben
-  eines Moduls müssen in hell und dunkel bestehen – weiße Schrift auf einer Farbe, die im Dunkeln hell wird, fällt durch.
+  Schriftfarbe gegen die Fläche dahinter (`tests/e2e/kontrast.js`, mindestens 4,5:1, große Schrift 3:1; auch Feldwerte und
+  Platzhalter, auf Verläufen die ungünstigste Farbe). Neue Farben eines Moduls müssen in hell und dunkel und auf getönten
+  Flächen (Kontor, Reconquista) bestehen: Statusfarben als Schrift brauchen Reserve (auf Weiß rund 6:1 statt knapp 4,5:1),
+  und weiße Schrift auf einer Farbe, die im Dunkeln hell wird, fällt durch (dann die Kartenfarbe als Schriftfarbe nehmen).
+  Platzhalter setzt `app.css` für alle Felder aus der Schriftfarbe des Felds – Module brauchen keine eigene Regel.
   Ein Design ändert drei Dinge, nie Aufbau oder Abläufe:
   1. **Farben**: die `--r-*`; daraus leitet `designs.css` die Grundfarben aus `app.css` (`--bg`, `--text`, `--accent` …)
      und Akzent, Nebentext und Fokus der Module ab (`--crm-akzent`, `--qm-accent` …). Ein Modul braucht dafür keine

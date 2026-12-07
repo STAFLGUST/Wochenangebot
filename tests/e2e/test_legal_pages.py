@@ -25,7 +25,7 @@ with sync_playwright() as p:
         check(f'back link on one line {width}', zeilen == 1 and page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
     dctx=browser.new_context(java_script_enabled=False, color_scheme='dark', viewport={'width':390,'height':900})
     dp=dctx.new_page(); dp.goto(BASE + '/datenschutz/')
-    check('dark system setting: dark legal page', dp.evaluate('getComputedStyle(document.body).backgroundColor') == 'rgb(23, 25, 28)')
+    check('dark system setting: legal page stays light (nur das Standard-Design, Inhaber 07.12.2026)', dp.evaluate('getComputedStyle(document.body).backgroundColor') == 'rgb(246, 245, 242)')
     dp.screenshot(path=SH + '/rechtliches-dunkel-390.png'); dctx.close()
     page.goto(BASE + '/')
     page.get_by_role('navigation',name='Kontakt und Rechtliches').get_by_role('link',name='Impressum').click()

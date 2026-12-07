@@ -32,10 +32,10 @@ body.hr {
   --hr-zeile-hover: rgba(140, 29, 44, .06);     /* Zeile unter dem Mauszeiger */
   --hr-heute: rgba(140, 29, 44, .10);           /* Spalte „heute“ (Heute-Säule: Tönung, Kanten in --hr-akzent-ink) */
   --hr-monat: rgba(28, 26, 25, .28);            /* Monatswechsel in „± 2 Wochen“ – neutral, Bordeaux bedeutet nur „heute“ */
-  --hr-u: #2f6fb0; --hr-u-bg: rgba(47, 111, 176, .14);
-  --hr-k: #a8323f; --hr-k-bg: rgba(168, 50, 63, .13);
-  --hr-g: #8a5a00; --hr-g-bg: rgba(226, 165, 74, .26);
-  --hr-x: #6b6560; --hr-x-bg: rgba(28, 26, 25, .06);
+  --hr-u: #25588b; --hr-u-bg: rgba(47, 111, 176, .14);
+  --hr-k: #992d39; --hr-k-bg: rgba(168, 50, 63, .13);
+  --hr-g: #794f00; --hr-g-bg: rgba(226, 165, 74, .26);
+  --hr-x: #5e5954; --hr-x-bg: rgba(28, 26, 25, .06);
   --hr-f: #6d28d9; --hr-f-bg: rgba(109, 40, 217, .13);   /* unentschuldigtes Fehlen */
   --hr-a: #6a4a7a; --hr-a-bg: rgba(142, 79, 160, .16);
   margin: 0; min-height: 100vh; min-height: 100dvh;
@@ -299,7 +299,7 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr-plan tr.abt th.rest { box-shadow: none; }
 .hr-plan .we { background: var(--hr-wochenende); }
 .hr-plan .ft { background: var(--hr-feiertag); }
-.hr-plan thead th.ft small { color: var(--hr-text); }
+.hr-plan thead th.ft small, .hr-plan thead th.sl small { color: var(--hr-text); }   /* Nebentext wäre auf Gelb bzw. Streifen zu schwach */
 .hr-plan .sl { background: var(--hr-schliess); }
 .hr-plan .fe { background: var(--hr-ferien); }
 .hr-plan thead th.sp { box-shadow: inset 0 -3px 0 var(--hr-sperre); }

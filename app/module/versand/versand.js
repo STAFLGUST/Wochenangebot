@@ -73,8 +73,6 @@
   const ART_KURZ = { preis: ['Preis', 'Preise'], neu: ['neu', 'neu'], entfernt: ['entfernt', 'entfernt'], bearbeitet: ['bearbeitet', 'bearbeitet'], angebotspreis: ['Angebotspreis', 'Angebotspreise'],
     sichtbar: ['ein-/ausgeblendet', 'ein-/ausgeblendet'], empfehlung: ['Empfehlung', 'Empfehlungen'], werbung: ['Werbung', 'Werbung'], kopf: ['Kopfdaten', 'Kopfdaten'], aufbau: ['Aufbau', 'Aufbau'], design: ['Design', 'Designs'] };
 
-  /* ---------- Darstellung ---------- */
-
   /* ---------- Seite ---------- */
   function schritt(o) {
     const fakten = o.fakten.filter((f) => f[1]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('');

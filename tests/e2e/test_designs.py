@@ -7,7 +7,7 @@ import os
 import re
 import sys
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
 
 from kunden_hilfe import Client, B
 from umgebung import SH, storage_raw, storage_write
@@ -89,9 +89,10 @@ LAGE = """() => { const r = document.documentElement, c = (el, p) => getComputed
 KONTO = "(w) => fetch((location.pathname.includes('/module/') ? '../../' : '../') + 'api/?action=status', {cache: 'no-store'}).then(r => r.json()).then(d => d.user.design === w.d && (w.t === null || d.user.theme === w.t))"
 
 
-# Übergänge und Schriften fertig (Endlos-Animationen wie Ladekreisel werden nie fertig – nicht abwarten)
-SEITEN = ['/dashboard/', '/admin/'] + [f'/module/{m}/' for m in sorted(os.listdir(os.path.join(WURZEL, 'app/module'))) if os.path.exists(os.path.join(WURZEL, 'app/module', m, 'index.html'))]
+SEITEN = ['/' + p.removeprefix('app/').removesuffix('index.html') for p in seiten if p.endswith('/index.html')]   # jede Seite mit dem Rahmen
 KONTRAST = lies('tests/e2e/kontrast.js')
+OHNE_HOECHSTENS = 0   # Arten von Text auf einem Bild, die kontrast.js nicht messen kann (Verläufe misst es mit)
+# Übergänge und Schriften fertig (Endlos-Animationen wie Ladekreisel werden nie fertig – nicht abwarten)
 RUHIG = "Promise.all(document.getAnimations().filter((a) => !a.effect || a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => document.fonts.ready).then(() => true)"
 
 
@@ -140,8 +141,10 @@ with sync_playwright() as p:
 
     # Bildschirmfotos: Startseite in jedem Design
     pg.click('#r-design [data-design-zu]'); pg.wait_for_selector('#r-design', state='hidden')
+    gesetzt = {}   # Attribute, die theme.js je Design setzt – Maßstab für das Umstellen ohne Neuladen weiter unten
     for d in php:
         pg.evaluate("(d) => window.STAFL_THEME.design(d)", d); pg.mouse.move(900, 700)
+        gesetzt[d] = pg.evaluate("[document.documentElement.getAttribute('data-design') || '', document.documentElement.getAttribute('data-theme')]")
         pg.wait_for_function(KONTO, arg={'d': d, 't': None})   # je Wahl abwarten: Speicheraufrufe kommen sonst in beliebiger Reihenfolge an
         pg.wait_for_function("!document.querySelector('.r-app').classList.contains('r-auf')")
         pg.evaluate(RUHIG); pg.screenshot(path=SH + f'/designs-{d}.png')
@@ -206,33 +209,49 @@ with sync_playwright() as p:
     A.call('theme_save', {'design': 'hamburg', 'theme': 'light'})
     UMSTELLEN = """(d) => { const r = document.documentElement, e = STAFL_THEME.designs.find((x) => x.id === d);
       if (d === 'standard' || d === 'nacht') r.removeAttribute('data-design'); else r.setAttribute('data-design', d);
-      r.setAttribute('data-theme', e.dunkel ? 'dark' : 'light'); }"""
+      r.setAttribute('data-theme', e.dunkel ? 'dark' : 'light'); return [r.getAttribute('data-design') || '', r.getAttribute('data-theme')]; }"""
     alle = [d['id'] for d in pg.evaluate('STAFL_THEME.designs')]
-    schwach, verloren, reiter_gesamt = {}, [], 0
+    schwach, ohne, verloren, ausgelassen, abweichend, reiter_gesamt = {}, set(), [], [], [], 0
+
+    def messen(s):
+        for d in alle:
+            if pg.evaluate(UMSTELLEN, d) != gesetzt.get(d, ['', 'dark' if d == 'nacht' else 'light']): abweichend.append(d)
+            m = pg.evaluate(KONTRAST)
+            ohne.update(f"{s} {a}" for a in m['ohne'])
+            for f in m['funde']:
+                schwach.setdefault(f"{s} {f['art']} [{d}]", (f['k'], f['farbe'], f['grund'], f['text']))
+
     for s in SEITEN:
+        # wie ein anderer Host (eigener Browser-Speicher je Subdomain): nichts gemerkt – das Design kommt allein vom Konto
+        pg.evaluate("localStorage.removeItem('stafl.design'); localStorage.removeItem('wochenangebot.theme')")
         pg.goto(B + s)
         try:
-            pg.wait_for_function("document.documentElement.getAttribute('data-design') === 'hamburg' && !!document.querySelector('.r-leiste a')", timeout=8000)
-        except Exception:
+            pg.wait_for_function("document.documentElement.getAttribute('data-design') === 'hamburg' && document.documentElement.getAttribute('data-theme') === 'light' && !!document.querySelector('.r-leiste a')", timeout=8000)
+        except PlaywrightTimeout:
             verloren.append(s); continue
         pg.add_style_tag(content='*, *::before, *::after { transition: none !important; animation: none !important; }')
-        pg.evaluate('document.fonts.ready.then(() => true)')
-        reiter = pg.locator('[role="tab"]:visible')
-        for i in range(-1, reiter.count()):
-            if i >= 0:
-                try: reiter.nth(i).click(timeout=2000)
-                except Exception: continue
+        pg.evaluate(RUHIG); messen(s)
+        reiter, i = pg.locator('[role="tab"]:visible'), 0
+        while i < min(reiter.count(), 40):   # die Zahl ändert sich mit der Ansicht (Unterreiter kommen und gehen) – je Klick neu zählen
+            try:
+                reiter.nth(i).click(timeout=2000)
                 reiter_gesamt += 1
-            for d in alle:
-                pg.evaluate(UMSTELLEN, d)
-                for f in pg.evaluate(KONTRAST):
-                    schwach.setdefault(f"{s} {f['art']} [{d}]", (f['k'], f['farbe'], f['grund'], f['text']))
-        if s == '/module/hr/':
-            for d in ('kontor', 'reconquista'):   # angehobene Schrifthöhe: nichts ragt hinaus
-                pg.evaluate(UMSTELLEN, d)
-                check(f'HR in „{d}“: kein waagerechtes Scrollen', pg.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))
-    check('das gewählte Design gilt auf jeder Seite (Startseite, Eingabebereich, alle Module)', not verloren, verloren)
-    check(f'jeder Text in jedem Design lesbar ({len(SEITEN)} Seiten, {reiter_gesamt} Reiter, {len(alle)} Designs)', reiter_gesamt >= 40 and not schwach, list(schwach.items())[:8])
+                pg.evaluate(RUHIG); messen(s)
+            except PlaywrightTimeout:
+                ausgelassen.append(f'{s} Reiter {i}')
+            i += 1
+    check('das gewählte Design gilt auf jeder Seite, auch ohne gemerkte Wahl im Browser (Startseite, Eingabebereich, alle Module)', not verloren, verloren)
+    check('Umstellen im Test setzt dieselben Attribute wie STAFL_THEME.design', not abweichend, sorted(set(abweichend)))
+    check(f'jeder Reiter ließ sich öffnen ({reiter_gesamt} Reiter auf {len(SEITEN)} Seiten)', reiter_gesamt >= 40 and not ausgelassen, ausgelassen)
+    check(f'jeder Text in jedem Design lesbar ({len(SEITEN)} Seiten, {reiter_gesamt} Reiter, {len(alle)} Designs)', not schwach, list(schwach.items())[:60])
+    print('nicht messbar (Fläche ist Verlauf oder Bild):', len(ohne), sorted(ohne)[:40])
+    with open(SH + '/designs-kontrast.json', 'w', encoding='utf-8') as f:   # alle Funde zum Nachlesen (in der CI als Artefakt)
+        json.dump({'schwach': schwach, 'ohne': sorted(ohne)}, f, ensure_ascii=False, indent=1)
+    check('nur wenige Stellen sind nicht messbar (Text auf Verlauf oder Bild)', len(ohne) <= OHNE_HOECHSTENS, len(ohne))
+    pg.goto(B + '/module/hr/'); pg.wait_for_selector('#hr-app:not([hidden])')
+    for d in ('kontor', 'reconquista'):   # angehobene Schrifthöhe: nichts ragt hinaus
+        pg.evaluate(UMSTELLEN, d); pg.evaluate(RUHIG)
+        check(f'HR in „{d}“: kein waagerechtes Scrollen', pg.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))
 
     # ── Handy; am Konto steht zum hellen Design „dunkel“ (z. B. über die Schnittstelle gesetzt): die Helligkeit des Designs gilt ──
     ctx.close()

@@ -1,4 +1,5 @@
-/* Hell/Dunkel-Einstellung vor dem ersten Zeichnen anwenden (ohne Inline-Skript, wegen Content-Security-Policy) */
+/* Erscheinungsbild vor dem ersten Zeichnen anwenden (Design, Hell/Dunkel, einfache Darstellung – ohne Inline-Skript, wegen
+   Content-Security-Policy) und gemeinsames Verhalten aller Seiten: Fenster, Hinweise, Aufklappmenüs, scrollende Leisten */
 
 /* Einfache Darstellung (Auftrag des Inhabers 02.11.2026): für Remote-Desktop (RDP) und virtuelle Maschinen ohne Grafikkarte.
    Dort zeichnet der Browser mit dem Prozessor – Unschärfe (backdrop-filter, „Glas“), weiche Farbflächen und Bewegungen kosten
@@ -53,11 +54,6 @@
     setzen: function (einfach) { wahl = !!einfach === automatisch() ? '' : (einfach ? 'einfach' : 'effekte'); schreiben(K_WAHL, wahl); anwenden(); return wahl; },
   };
 })();
-/* Seiten für Kunden (Angebotsseite, Rechtstexte) tragen data-theme="light" fest im HTML: dort gibt es nur das Standard-Design
-   (Inhaber 07.12.2026) – die Wahl eines Mitarbeiters aus demselben Browser gilt dort nicht. */
-var STAFL_FEST = document.documentElement.hasAttribute('data-theme');
-try { var t = !STAFL_FEST && localStorage.getItem('wochenangebot.theme'); if (t) { t = JSON.parse(t); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } } catch (e) { /* ignorieren */ }
-
 /* Designs je Nutzer (Inhaber 07.12.2026, Gestaltung in designs.css): Kennung, Name, Kurzbeschreibung, dunkel?
    „standard“ und „nacht“ sind der bisherige helle und dunkle Stand (kein data-design, nur data-theme); alle anderen setzen
    <html data-design="…"> und dazu data-theme passend zu ihrer Helligkeit. Gleiche Kennungen: KONTO_DESIGNS (lib/sitzung.php)
@@ -76,7 +72,17 @@ var STAFL_DESIGNS = [
 ];
 function staflEintrag(id) { for (var i = 0; i < STAFL_DESIGNS.length; i++) if (STAFL_DESIGNS[i].id === id) return STAFL_DESIGNS[i]; return null; }
 function staflDesign(id) { var d = staflEintrag(id); return d && d.id !== 'standard' && d.id !== 'nacht' ? d : null; }   // nur Designs mit eigenem data-design
-try { if (!STAFL_FEST && staflDesign(JSON.parse(localStorage.getItem('stafl.design') || 'null'))) document.documentElement.setAttribute('data-design', JSON.parse(localStorage.getItem('stafl.design'))); } catch (e) { /* ignorieren */ }
+/* Vor dem ersten Zeichnen aus diesem Browser. Seiten für Kunden (Angebotsseite, Rechtstexte) tragen data-theme="light" fest
+   im HTML: Dort gibt es nur das Standard-Design (Inhaber 07.12.2026) – die Wahl eines Mitarbeiters aus demselben Browser gilt
+   dort nicht. Eine Seite mit festem data-theme übernimmt also weder Hell/Dunkel noch ein Design. */
+(function () {
+  if (document.documentElement.hasAttribute('data-theme')) return;
+  try {
+    var t = JSON.parse(localStorage.getItem('wochenangebot.theme') || 'null'), d = JSON.parse(localStorage.getItem('stafl.design') || 'null');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+    if (staflDesign(d)) document.documentElement.setAttribute('data-design', d);
+  } catch (e) { /* ignorieren */ }
+})();
 
 /* Fenster (<dialog>) auf allen Seiten gleich (Vorgabe des Inhabers 02.11.2026): Ein Klick neben das Fenster schließt es nie –
    geschlossen wird mit Escape, dem Schließen-Knopf oder den Knöpfen des Fensters. Läuft als Erstes (Erfassungsphase am
@@ -258,10 +264,9 @@ document.addEventListener('toggle', function (e) {
    wählen“ (STAFL_THEME.design); einen eigenen Hell/Dunkel-Knopf hat keine Seite mehr. */
 (function () {
   var root = document.documentElement, ziel = null;
-  function lokal(wert) { try { if (wert) localStorage.setItem('wochenangebot.theme', JSON.stringify(wert)); else localStorage.removeItem('wochenangebot.theme'); } catch (e) { /* ohne Speicher */ } }
   function setzen(wert) {
     if (wert === 'dark' || wert === 'light') root.setAttribute('data-theme', wert); else root.removeAttribute('data-theme');
-    lokal(wert);
+    try { if (wert) localStorage.setItem('wochenangebot.theme', JSON.stringify(wert)); else localStorage.removeItem('wochenangebot.theme'); } catch (e) { /* ohne Speicher */ }
   }
   /* felder: { theme } und/oder { design } – ein Aufruf, damit Helligkeit und Design am Konto nie auseinanderlaufen */
   function merken(felder) {
@@ -305,12 +310,7 @@ document.addEventListener('toggle', function (e) {
     darstellung: function (einfach) {
       if (!window.STAFL_DARSTELLUNG) return '';
       var w = window.STAFL_DARSTELLUNG.setzen(einfach);
-      if (ziel && ziel.csrf) {
-        try {
-          fetch(ziel.api + '?action=theme_save', { method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': ziel.csrf }, body: JSON.stringify({ darstellung: w }) }).catch(function () { /* bleibt in diesem Browser */ });
-        } catch (e) { /* ignorieren */ }
-      }
+      merken({ darstellung: w });
       return w;
     },
   };

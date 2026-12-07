@@ -417,7 +417,7 @@ with sync_playwright() as pw:
     pg.keyboard.press('Escape'); pg.wait_for_selector('#r-palette', state='hidden')
     check('Escape schließt die Suche', pg.locator('#r-palette[open]').count() == 0)
     check('kein Blitz-Knopf mehr im Kopf der Startseite (Suche steht in der Seitenleiste)', pg.locator('#db-schnell').count() == 0
-          and pg.locator('.r-seitenkopf .r-aktionen .r-rund').count() == 2)
+          and pg.locator('.r-seitenkopf .r-aktionen .r-rund').count() == 1)   # nur „Einfache Darstellung“ – Hell/Dunkel gibt es nur noch als Design
     pg.click('#r-suche'); pg.wait_for_selector('#r-palette[open]')
     pg.keyboard.type('rew'); pg.keyboard.press('ArrowDown')
     sel = pg.evaluate("[...document.querySelectorAll('#r-palette [role=\"option\"]')].map(o => [o.textContent.trim(), o.getAttribute('aria-selected')])")
@@ -592,8 +592,7 @@ with sync_playwright() as pw:
     except Exception:
         pass
     check('390 px: nach dem Schließen der Suche Fokus auf dem Menüknopf (Menü ist zu)', pg.evaluate("document.activeElement.id") == 'r-menue', pg.evaluate("document.activeElement.id"))
-    sichtbar = pg.evaluate("document.querySelector('#db-darstellung').getBoundingClientRect().width > 0 && !document.querySelector('#db-theme')")
-    check('390 px: einfache Darstellung erreichbar, kein Hell/Dunkel-Knopf mehr (nur noch Designs)', sichtbar)
+    check('390 px: einfache Darstellung erreichbar', pg.evaluate("document.querySelector('#db-darstellung').getBoundingClientRect().width > 0"))
     spalten = pg.evaluate("getComputedStyle(document.querySelector('#db-grid')).gridTemplateColumns.split(' ').length")
     check('390 px: zwei Kachelspalten', spalten == 2, spalten)
     senkrecht = pg.evaluate("[...document.querySelectorAll('#db-grid .db-tile')].every(t => getComputedStyle(t).flexDirection === 'column')")

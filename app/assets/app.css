@@ -210,6 +210,9 @@ mark:where(:not(#print-root, #print-root *)) { background: var(--mark); color: i
   background: var(--r-suche, var(--surface-2)); box-shadow: none; font-size: 14px; outline: none;
   transition: border-color .15s, box-shadow .15s;
 }
+/* Platzhalter überall aus der Schriftfarbe des Felds (70 %) – die Vorgabe des Browsers (mittelgrau) und der Nebentext sind im
+   Dunkeln und auf getönten Feldern zu schwach; so stimmt der Kontrast in jedem Design von selbst */
+::placeholder { color: color-mix(in srgb, currentColor 70%, transparent); opacity: 1; }
 .search input::placeholder { color: var(--muted); }
 .search input:focus { border-color: var(--r-suche-rand-aktiv, var(--accent-line)); box-shadow: var(--r-suche-fokus, var(--focus)); }   /* Suchfelder hellgold (rahmen.css), Kundenseite wie bisher */
 .search input::-webkit-search-cancel-button { display: none; }
@@ -787,7 +790,7 @@ body.has-orderbar { padding-bottom: 76px; }
 @media (max-width: 1200px) { body.can-order .grid .c-cond { display: none; } body.can-order .c-price:where(:not(#print-root, #print-root *)) { width: 120px; } }
 .d-qty { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 12.5px; color: var(--muted); }
 .wartung-banner .banner-inner { background: #fff4e0; border-color: #f0c27a; color: #6b4300; }
-body.in-wartung .actions .btn:not(#btn-theme) { display: none; }
+body.in-wartung .actions .btn { display: none; }
 @media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wartung-banner .banner-inner { background: rgba(224,144,31,.14); border-color: rgba(224,144,31,.4); color: #f3c98a; } }
 @media screen { :root[data-theme="dark"] .wartung-banner .banner-inner { background: rgba(224,144,31,.14); border-color: rgba(224,144,31,.4); color: #f3c98a; } }
 body.in-wartung .topbar .search { visibility: hidden; }
