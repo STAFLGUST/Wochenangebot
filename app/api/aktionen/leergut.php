@@ -31,6 +31,17 @@ function lg_partner_name(array $stamm, string $id): string
     return $id;
 }
 
+/* CSV (UTF-8 mit BOM, für Excel) als Download senden und beenden */
+function lg_csv_senden(string $csv, string $dateiname): void
+{
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $dateiname . '"');
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    echo $csv;
+    exit;
+}
+
 switch ($action) {
         /* Start: Stammdaten, Konten mit Salden, Abstimmungen mit Fristen, Abschreibungen, Inventur, eigene Rechte */
         case 'leergut_start': {
@@ -74,31 +85,32 @@ switch ($action) {
             respond(['ok' => true, 'bilanz' => lg_bilanz($tag, lg_stamm(), lg_doc('leergut-bewegungen')['liste'], lg_doc('leergut-abstimmungen')['liste'], lg_doc('leergut-inventur')['liste'])]);
         }
 
-        /* Bilanz zum Stichtag oder „Leergut bei Kunden“ (Abholliste, liste = kunden) als CSV (Excel), im Protokoll vermerkt */
+        /* Bilanz zum Stichtag, „Leergut bei Kunden“ (Abholliste, liste = kunden) oder Tagesabgleich eines WinAB-Kontos (liste = tagesabgleich, braucht verwalten) als CSV (Excel), im Protokoll vermerkt */
         case 'leergut_export': {
             require_perm('leergut.sehen', true);
             $b = body();
             $stamm = lg_stamm();
-            if (lg_wahl($b['liste'] ?? 'bilanz', ['bilanz', 'kunden'], 'Liste') === 'kunden') {
+            $liste = lg_wahl($b['liste'] ?? 'bilanz', ['bilanz', 'kunden', 'tagesabgleich'], 'Liste');
+            if ($liste === 'tagesabgleich') {
+                // gleiche Eingaben und gleiche Berechnung wie die Vorschau des Kontoauszugs; schreibt nichts
+                require_perm('leergut.verwalten', true);
+                $k = lg_konto_pruefen($b, $stamm);
+                if ($k['fehler']) respond(['ok' => false, 'error' => 'Die Datei enthält Fehler.', 'fehler' => $k['fehler']], 422);
+                if ($k['modus'] !== 'vergleich') fail('Der Tagesabgleich gilt nur für Konten mit WinAB-Nummer.', 422);
+                $ta = lg_tagesabgleich($k, lg_nach_partner(lg_doc('leergut-bewegungen')['liste'])[(string)$k['partner']['id']] ?? []);
+                audit('leergut', 'Leergut: Tagesabgleich ' . $k['partner']['name'] . ' als CSV heruntergeladen (' . $ta['tageAbweichend'] . ' abweichende Tage)');
+                lg_csv_senden(lg_csv_tagesabgleich($ta, $stamm), 'Leergut-Tagesabgleich_' . date('Y-m-d') . '.csv');
+            }
+            if ($liste === 'kunden') {
                 $heute = date('Y-m-d');
                 $zeilen = lg_kunden_leergut($stamm, lg_doc('leergut-bewegungen')['liste'], $heute);
                 audit('leergut', 'Leergut: Leergut bei Kunden als CSV heruntergeladen (' . count($zeilen) . ' Kunden)');
-                header('Content-Type: text/csv; charset=utf-8');
-                header('Content-Disposition: attachment; filename="Leergut-Kunden_' . $heute . '.csv"');
-                header('Cache-Control: private, no-store');
-                header('X-Content-Type-Options: nosniff');
-                echo lg_csv_kunden($zeilen, $stamm);
-                exit;
+                lg_csv_senden(lg_csv_kunden($zeilen, $stamm), 'Leergut-Kunden_' . $heute . '.csv');
             }
             $tag = lg_datum($b['stichtag'] ?? date('Y-m-d'), 'Stichtag');
             $bil = lg_bilanz($tag, $stamm, lg_doc('leergut-bewegungen')['liste'], lg_doc('leergut-abstimmungen')['liste'], lg_doc('leergut-inventur')['liste']);
             audit('leergut', 'Leergut: Bilanz zum ' . $tag . ' als CSV heruntergeladen (' . count($bil['zeilen']) . ' Konten)');
-            header('Content-Type: text/csv; charset=utf-8');
-            header('Content-Disposition: attachment; filename="Leergut-Bilanz_' . $tag . '.csv"');
-            header('Cache-Control: private, no-store');
-            header('X-Content-Type-Options: nosniff');
-            echo lg_csv_bilanz($bil, $stamm);
-            exit;
+            lg_csv_senden(lg_csv_bilanz($bil, $stamm), 'Leergut-Bilanz_' . $tag . '.csv');
         }
 
         /* Bewegung buchen (immer neu; Ändern = stornieren und neu buchen) */
@@ -319,13 +331,16 @@ switch ($action) {
             respond(['ok' => true] + $erg);
         }
 
-        /* Kontoauszug aus Excel (Browser liest die Datei): nur neue Tage und Monatsstände ergänzen; vorschau schreibt nichts */
+        /* Kontoauszug aus Excel (Browser liest die Datei): Konto ohne WinAB-Nummer – neue Tage und Monatsstände ergänzen; mit WinAB-Nummer –
+           nur Monatsstände, Tage nur im Tagesabgleich (modus „vergleich“, nie eine Buchung); vorschau schreibt nichts */
         case 'leergut_konto_import': {
             $me = require_perm('leergut.verwalten', true);
             $b = body();
             $vorschau = !empty($b['vorschau']);
             $erg = with_lock('leergut-bewegungen', function () use ($b, $me, $vorschau) {
                 $k = lg_konto_pruefen($b, lg_stamm());
+                // die Vorschau zeigte einen anderen Modus (Konto inzwischen geändert): nichts buchen, was sie nicht gezeigt hat
+                if (!$vorschau && isset($b['modus']) && $b['modus'] !== $k['modus']) fail('Das Konto wurde inzwischen geändert – bitte die Datei neu einlesen.', 409);
                 if ($k['fehler']) return ['fehler' => $k['fehler']];
                 $doc = lg_doc('leergut-bewegungen'); $abst = lg_doc('leergut-abstimmungen');
                 $e = lg_konto_abgleich($k, $doc['liste'], $abst['liste'], $me);
@@ -343,7 +358,9 @@ switch ($action) {
             }
             if (!$vorschau) {
                 $z = $erg['zahlen'];
-                audit('leergut', 'Leergut: Kontoauszug (Excel) abgeglichen – ' . $erg['partner'] . ', ' . $z['neu'] . ' neue Tage, ' . $z['gleich'] . ' schon gebucht, ' . $z['abweichend']
+                if ($erg['modus'] === 'vergleich') audit('leergut', 'Leergut: Kontoauszug (Excel) verglichen – ' . $erg['partner'] . ', ' . $z['abstimmungenNeu'] . ' neue Abstimmungen, '
+                    . $erg['tagesabgleich']['tageAbweichend'] . ' abweichende Tage (keine Tagesbuchungen)');
+                else audit('leergut', 'Leergut: Kontoauszug (Excel) abgeglichen – ' . $erg['partner'] . ', ' . $z['neu'] . ' neue Tage, ' . $z['gleich'] . ' schon gebucht, ' . $z['abweichend']
                     . ' abweichend (nicht gebucht), ' . $z['abstimmungenNeu'] . ' neue Abstimmungen');
             }
             respond(['ok' => true] + $erg);
