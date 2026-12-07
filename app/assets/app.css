@@ -212,7 +212,7 @@ mark:where(:not(#print-root, #print-root *)) { background: var(--mark); color: i
 }
 /* Platzhalter überall aus der Schriftfarbe des Felds (70 %) – die Vorgabe des Browsers (mittelgrau) und der Nebentext sind im
    Dunkeln und auf getönten Feldern zu schwach; so stimmt der Kontrast in jedem Design von selbst */
-::placeholder { color: color-mix(in srgb, currentColor 70%, transparent); opacity: 1; }
+@media screen { ::placeholder { color: color-mix(in srgb, currentColor 70%, transparent); opacity: 1; } }   /* nur Bildschirm: Druckregeln stehen allein in angebot-druck.css */
 .search input::placeholder { color: var(--muted); }
 .search input:focus { border-color: var(--r-suche-rand-aktiv, var(--accent-line)); box-shadow: var(--r-suche-fokus, var(--focus)); }   /* Suchfelder hellgold (rahmen.css), Kundenseite wie bisher */
 .search input::-webkit-search-cancel-button { display: none; }
