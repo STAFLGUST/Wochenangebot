@@ -545,11 +545,16 @@ function angebot_veroeffentlichen(?array $modell, $revision): array
             $hid = history_id($h['week'], $h['year']);
             // Eine aus dem Preisverlauf entfernte Woche bleibt entfernt: wieder aufnehmen darf sie nur, wer
             // preisverlauf.bearbeiten hat – sonst hebt das Veröffentlichen eine Entscheidung des Preisverlaufs auf (GR-103).
+            // Prüfen und Schreiben unter der Sperre der Grabsteine (wie history_delete): sonst hebt ein gleichzeitiges Entfernen
+            // zwischen Lesen und Schreiben die Löschung auf (Sicherheitsaudit run-4)
             $u = current_user();
-            if (!in_array($hid, store_read('historie_geloescht') ?? [], true) || ($u && may($u, 'preisverlauf.bearbeiten'))) {
+            $darf = $u && may($u, 'preisverlauf.bearbeiten');
+            with_lock('historie_geloescht', function () use ($hid, $h, $darf) {
+                $del = store_read('historie_geloescht') ?? [];
+                if (in_array($hid, $del, true) && !$darf) return;
                 store_write('historie/' . $hid, $h);
-                history_undelete($hid);
-            }
+                if (in_array($hid, $del, true)) store_write('historie_geloescht', array_values(array_diff($del, [$hid])));
+            });
         }
         $d = $prev ? changes_between($prev, $model) : [];
         $dn = design_geaendert($prev, $model);
