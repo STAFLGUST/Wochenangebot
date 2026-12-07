@@ -1821,5 +1821,15 @@ with sync_playwright() as p:
     br.close()
 
 check('keine JavaScript-Fehler', not fehler, fehler)
+
+# Protokoll (Sicherheitsaudit run-4): Vorgänge des CRM tragen Kundenzahlen – ohne „CRM ansehen“ und ohne „Kunden ansehen“ nur als Vorgang
+st, r_ = A.call('user_save', {'id': '', 'name': 'Lotte Protokoll', 'username': 'lotte', 'role': 'viewer', 'active': True, 'password': 'Leser-Zugang-56',
+                              'mustChange': False, 'grant': ['protokoll.sehen']})
+LO = Client('198.51.100.23'); LO.call('login', {'username': 'lotte', 'password': 'Leser-Zugang-56'})
+st, r = LO.call('log'); crm_e = [e for e in r.get('entries', []) if e.get('a') == 'crm']
+st2, r2 = A.call('log'); crm_a = [e for e in r2.get('entries', []) if e.get('a') == 'crm']
+check('Protokoll ohne CRM- und Kundenrecht: CRM-Vorgänge maskiert (ohne Details), mit Recht vollständig', st == 200 and crm_e
+      and all(e.get('masked') and e['s'] == 'Vorgang im CRM' and 'd' not in e for e in crm_e)
+      and any('d' in e for e in crm_a) and not any(e.get('masked') for e in crm_a), (st, crm_e[:2]))
 print(f'{sum(res)}/{len(res)} passed')
 sys.exit(0 if all(res) else 1)
