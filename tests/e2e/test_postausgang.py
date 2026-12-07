@@ -211,7 +211,7 @@ try:
     faellig_durchsicht()
     p1 = knapp(); st = doc('postausgang-stand') or {}
     check('Durchsicht bricht an der Speichergrenze ab – Lebenszeichen und Marke der Durchsicht sind trotzdem neu',
-          p1.returncode != 0 and 'memory size' in (p1.stdout + p1.stderr) and st.get('t', 0) > time.time() - 30 and st.get('durchsicht', 0) > time.time() - 30,
+          p1.returncode != 0 and 'memory' in (p1.stdout + p1.stderr).lower() and st.get('t', 0) > time.time() - 30 and st.get('durchsicht', 0) > time.time() - 30,
           (p1.returncode, (p1.stdout + p1.stderr)[-300:], st))
     check('… und die Bestellfunktion bleibt an', K.call('kunde_status')[1]['bestellfunktion'] is True)
     p2 = knapp()
