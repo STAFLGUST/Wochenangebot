@@ -104,6 +104,8 @@ with sync_playwright() as p:
           and lagen['cyber']['schrift'] == 'Chakra Petch' and lagen['hamburg']['kopf'] == 'Barlow Semi Condensed' and lagen['hafen']['schrift'] == 'IBM Plex Sans'
           and lagen['tafel']['kopf'] == 'Caveat' and lagen['reconquista']['kopf'] == 'Cinzel' and lagen['kontrast']['schrift'] == 'Atkinson Hyperlegible'
           and lagen['duester']['kopf'] == 'Space Grotesk', lagen)
+    vor = pg.evaluate("(d) => { window.STAFL_THEME.design(d); return getComputedStyle(document.querySelector('.r-initialen'), '::before').borderTopLeftRadius; }", 'kontor')
+    check('eckige Designs: auch Zierelemente (::before) ohne Rundung', vor == '0px', vor)
     check('eigene Formen: eckig, rund, schief', lagen['kontor']['kachel'] == '0px' and lagen['kontrast']['kachel'] == '0px' and lagen['duester']['kachel'] == '20px'
           and lagen['hafen']['kachel'] == '18px' and lagen['tafel']['kachel'].startswith('255px') and lagen['hamburg']['kachel'] == '4px', lagen)
     geladen = pg.evaluate("Promise.all(['600 16px \"Source Serif 4\"', '400 16px \"Chakra Petch\"', '700 16px Caveat', '700 16px Cinzel', '400 16px \"Atkinson Hyperlegible\"'].map((f) => document.fonts.load(f).then((r) => r.length)))")
@@ -156,16 +158,16 @@ with sync_playwright() as p:
     waehlen(pg, 'standard'); pg.wait_for_function(KONTO, arg={'d': '', 't': 'light'})
     pg.keyboard.press('Escape'); pg.wait_for_selector('#r-design', state='hidden')
 
-    # ── Handy ──
+    # ── Handy; am Konto steht zum hellen Design „dunkel“ (z. B. über die Schnittstelle gesetzt): die Helligkeit des Designs gilt ──
     ctx.close()
-    A.call('theme_save', {'design': 'hamburg', 'theme': 'light'})
+    A.call('theme_save', {'design': 'hamburg', 'theme': 'dark'})
     ctx = br.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, color_scheme='light', extra_http_headers={'X-Forwarded-For': '198.51.100.2'}, locale='de-DE')
     pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
     pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
     pg.fill('#au-user', 'admin'); pg.fill('#pw1', PW); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
     pg.goto(B + '/dashboard/'); pg.wait_for_selector('#db-grid .db-tile[data-modul]')
     lg = pg.evaluate(LAGE)
-    check('390 px: Design vom Konto übernommen, kein waagerechtes Scrollen', lg['design'] == 'hamburg' and lg['breit'] <= 390, lg)
+    check('390 px: Design vom Konto übernommen (hell, wie das Design), kein waagerechtes Scrollen', lg['design'] == 'hamburg' and lg['thema'] == 'light' and lg['breit'] <= 390, lg)
     pg.screenshot(path=SH + '/designs-hamburg-mobil.png')
     pg.click('#r-menue'); pg.wait_for_selector('#r-design-knopf', state='visible'); pg.click('#r-design-knopf'); pg.wait_for_selector('#r-design[open]')
     check('390 px: Fenster passt, Wahl antippbar (≥ 44 px)', pg.evaluate("document.documentElement.scrollWidth") <= 390

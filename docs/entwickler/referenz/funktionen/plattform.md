@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-130 Dateien, 1316 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+131 Dateien, 1323 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -884,6 +884,7 @@ _STAFL-Plattform · Gemeinsamer Rahmen_
 - `eintrag(m, alle, host, aktiv)`
 - `gruppe(titel, liste)`
 - `menue(auf, fokus)`
+- `designFenster()` – Fenster „Design wählen“ (Inhaber 07.12.2026): Vorschau je Design, ein Klick stellt um und speichert am Konto (theme.js: STAFL_THEME.design).
 - `aufklappen(auf, sofort)`
 - `feststellen(fest, merken)`
 - `leisteBinden(nav)` – Ereignisse einmal je Leiste (zeichnen() kann mehrfach laufen)
@@ -914,6 +915,7 @@ _Hell/Dunkel-Einstellung vor dem ersten Zeichnen anwenden (ohne Inline-Skript, w
 - `softwareGrafik()` – Zeichnet der Browser ohne Grafikkarte?
 - `automatisch()`
 - `anwenden()`
+- `staflDesign(id)`
 - `zaehlt(d, t)`
 - `zeigen()`
 - `frei(d)` – Gespeichert: Seiten, deren Fenster nach erfolgreichem Speichern offen bleibt, melden das (STAFL_FENSTER.gespeichert); Abschicken allein zählt nicht – schlägt …
@@ -921,7 +923,9 @@ _Hell/Dunkel-Einstellung vor dem ersten Zeichnen anwenden (ohne Inline-Skript, w
 - `start()`
 - `lokal(wert)`
 - `setzen(wert)`
-- `merken(wert)`
+- `merken(felder)` – felder: { theme } und/oder { design } – ein Aufruf, damit Helligkeit und Design am Konto nie auseinanderlaufen
+- `designSetzen(id)`
+- `dunkel()`
 - `pruefen(el)`
 - `anmelden()`
 - `start()`
@@ -1412,6 +1416,14 @@ _Testgruppe datentrennung (ADR-007 Stufe 2): getrennte Daten wie im Betrieb._
 
 - `roh(ordner, name)`
 - `aussen_schreiben(name, wert)`
+
+## `tests/e2e/test_designs.py`
+
+_Testgruppe designs: Designs je Nutzer (Inhaber 07.12.2026) – Wahl am Konto (theme_save, Feld design), Fenster „Design wählen“ in der Seitenleiste, Wirkung auf Startseite und Modul (Farben, Schrift, Form), …_
+
+- `check(n, c, i)`
+- `lies(pfad)`
+- `waehlen(pg, d)`
 
 ## `tests/e2e/test_einheit.py`
 

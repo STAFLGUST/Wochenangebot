@@ -291,7 +291,8 @@ document.addEventListener('toggle', function (e) {
     konto: function (user, csrf, api) {
       if (!user) return;
       var wert = user.theme === 'dark' || user.theme === 'light' ? user.theme : '';
-      var design = staflDesign(user.design) ? user.design : '';
+      var dk = staflDesign(user.design), design = dk ? dk.id : '';
+      if (dk) wert = dk.dunkel ? 'dark' : 'light';   // ein Design hat genau eine Helligkeit – sie gilt, auch wenn am Konto etwas anderes steht
       ziel = { csrf: csrf || '', api: api || '../api/', theme: wert, design: design };
       if (window.STAFL_DARSTELLUNG) window.STAFL_DARSTELLUNG.konto(user.darstellung);   // einfache Darstellung am Konto
       if (design !== (root.getAttribute('data-design') || '')) designSetzen(design);   // Design am Konto gilt (auch „keins“)

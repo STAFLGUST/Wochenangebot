@@ -165,7 +165,9 @@
 
 /* ── 3. Formen ── */
 /* Eckige Designs: keine Rundung, nirgends (auch Marken, Schalter und Zähler) */
-:root:is([data-design="kontor"], [data-design="cyber"], [data-design="reconquista"], [data-design="kontrast"]) body.r :is(*, *::before, *::after) { border-radius: 0 !important; }
+:root:is([data-design="kontor"], [data-design="cyber"], [data-design="reconquista"], [data-design="kontrast"]) body.r *,
+:root:is([data-design="kontor"], [data-design="cyber"], [data-design="reconquista"], [data-design="kontrast"]) body.r *::before,
+:root:is([data-design="kontor"], [data-design="cyber"], [data-design="reconquista"], [data-design="kontrast"]) body.r *::after { border-radius: 0 !important; }
 /* Tabellenköpfe in Versalien */
 :root:is([data-design="kontor"], [data-design="cyber"], [data-design="hafen"], [data-design="reconquista"]) body.r th { text-transform: uppercase; letter-spacing: .06em; }
 /* Felder mit eigener Rundung (düster, Hafen, Kreidetafel) */
