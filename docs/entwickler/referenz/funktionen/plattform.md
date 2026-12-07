@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-129 Dateien, 1307 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+129 Dateien, 1310 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -552,6 +552,7 @@ _Postausgang von innen (ADR-007, Zielarchitektur Kundenseite Regel 4)_
 - `postausgang_stand()` – Stand des Dienstes: Lebenszeichen und ob ein Postfach eingerichtet ist (die Kundenseite kann das selbst nicht prüfen)
 - `postausgang_versand_bereit()`
 - `postausgang_lauf(jetzt)` – Ein Durchgang des Dienstes: fällige Aufträge abarbeiten, Lebenszeichen schreiben, gelegentlich alle Vorgänge prüfen.
+- `postausgang_durchsicht(r)` – Durchsicht: Vorgänge mit offenen Versandaufträgen ohne Auftrag in der Liste (z. B. Abbruch zwischen Speichern und Ablegen).
 - `postausgang_ausfuehren(a)`
 - `postausgang_ereignisse(items)` – Ereignisse der Kundenseite: nur Sicherheitsereignisse (Anmeldesperre, Datenleck …), Texte gekürzt – Empfänger bestimmen die internen Einstellungen …
 - `postausgang_hinweis(a)` – Abmeldehinweis: Kunde aus den internen Stammdaten (nur die Kennung kommt aus dem Auftrag); nur wenn die Änderung dort auch gespeichert ist.
@@ -869,6 +870,7 @@ _Zahlen, Beträge, Mengen, Prozente und Datum – EIN Format für alle Seiten de
 - `alsDatum(d)`
 - `datum(d)`
 - `datumZeit(d)`
+- `csvText(v)` – CSV-Text: was Excel als Formel liest (=, +, @, Tab, „-“ außer einer reinen Zahl wie „-12,5“), beginnt mit einem Apostroph (CSV-Injection) – Anführungszeichen …
 - `kw(woche, jahr)`
 
 ## `app/assets/rahmen.js`
@@ -1615,6 +1617,14 @@ _Testgruppe postausgang_
 **Postfach gestört: erneute Versuche, Kopie erst nach der Team-Mail**
 
 - `unklar(data)`
+
+**Durchsicht: Vorgang mit offenem Auftrag, aber ohne Eintrag in der Warteschlange**
+
+**Anzeigename in Adresskopfzeilen (Sicherheitsaudit run-4): ein Kundenname wie „a@x, Rest“ wird nie zur zweiten Adresse**
+
+**Durchsicht bricht ab (Sicherheitsaudit run-4): der Dienst setzt sich nicht fest, die Bestellfunktion bleibt an**
+
+- `faellig_durchsicht()` – Speichergrenze = gemessener Bedarf eines vollen Durchgangs + 8 MB, „bestellungen“ um rund 30 MB aufgebläht: die Durchsicht endet mit einem nicht abfangbaren …
 
 ## `tests/e2e/test_protokoll.py`
 

@@ -95,15 +95,22 @@ function postausgang_lauf(?int $jetzt = null): array
             error_log('[postausgang] ' . ($a['art'] ?? '?') . ': ' . $e->getMessage());
         }
     }
-    // Lebenszeichen (höchstens einmal je Minute) und ob überhaupt ein Postfach eingerichtet ist – mit der Marke der Durchsicht VOR der
-    // Durchsicht geschrieben: bricht sie ab (Speichergrenze ist nicht abfangbar), startet der nächste Durchgang sie nicht sofort neu,
-    // und das Portal nimmt weiter Bestellwünsche an (Sicherheitsaudit run-4: sonst setzte ein zu großes Dokument den Dienst fest)
+    // Lebenszeichen (höchstens einmal je Minute) und ob überhaupt ein Postfach eingerichtet ist – mit der Marke der Durchsicht vor
+    // der Durchsicht geschrieben: ihr Abbruch an der Speichergrenze ist nicht abfangbar und darf Lebenszeichen und Marke nicht verhindern.
+    // „durchsichtLaeuft“ bleibt bei einem Abbruch stehen – die nächste Durchsicht meldet das einmal.
     $stand = postausgang_stand();
     $durchsicht = (int)($stand['durchsicht'] ?? 0) <= $jetzt - POSTAUSGANG_DURCHSICHT;
+    $abbruch = $durchsicht && isset($stand['durchsichtLaeuft']) && empty($stand['abbruchGemeldet']);
     $versand = mail_cfg() !== null;
     if ($durchsicht || (int)($stand['t'] ?? 0) <= $jetzt - 60 || ($stand['versand'] ?? null) !== $versand) {
-        $stand = ['t' => $jetzt, 'versand' => $versand, 'intern' => mail_account('intern') !== null] + ($durchsicht ? ['durchsicht' => $jetzt] : []) + $stand;
+        $stand = ['t' => $jetzt, 'versand' => $versand, 'intern' => mail_account('intern') !== null]
+            + ($durchsicht ? ['durchsicht' => $jetzt, 'durchsichtLaeuft' => $jetzt] : []) + ($abbruch ? ['abbruchGemeldet' => true] : []) + $stand;
         with_lock('postausgang-stand', function () use ($stand) { store_write('postausgang-stand', $stand); });
+    }
+    if ($abbruch) {
+        error_log('[postausgang] Die letzte Durchsicht ist abgebrochen – offene Bestell-Mails werden nicht nachgesendet.');
+        audit('security', 'Postausgang: Die Durchsicht der Bestellwünsche ist abgebrochen (z. B. Speichergrenze) – offene Bestell-Mails werden nicht nachgesendet.', [],
+              ['username' => 'postausgang', 'name' => 'Postausgang', 'role' => 'system']);
     }
     // Kopien veröffentlichter Dokumente (ab Trennstufe 3, ADR-007 Stufe 2c): eine fremde Änderung im gemeinsamen Ordner wird aus dem
     // internen Stand wiederhergestellt und als Sicherheitsereignis gemeldet
@@ -119,18 +126,28 @@ function postausgang_lauf(?int $jetzt = null): array
     // Durchsicht vollständig – falls eine Änderung den Auszug nicht neu geschrieben hat (z. B. Abbruch dazwischen)
     try { artikelauszug_aktualisieren($durchsicht); }
     catch (Throwable $e) { store_rollback(); error_log('[postausgang] Artikelauszug: ' . $e->getMessage()); }
-    // Durchsicht zuletzt (liest alle Vorgänge, der teuerste Schritt): Vorgänge mit offenen Versandaufträgen ohne Auftrag in der Liste
-    // (z. B. Abbruch zwischen Speichern und Ablegen)
-    if ($durchsicht) {
-        $offen = array_column(array_filter(postausgang_liste(), fn($a) => ($a['art'] ?? '') === 'bestellung'), 'nr');
-        foreach (store_read('bestellungen') ?? [] as $o) {
-            if (!is_array($o) || in_array($o['nr'] ?? '', $offen, true)) continue;
-            if (!array_filter($o['outbox'] ?? [], fn($j) => ($j['state'] ?? '') === 'queued')) continue;
-            try { order_outbox_send((string)$o['nr'], null, null, 'Postausgang'); $r['erledigt']++; }
-            catch (Throwable $e) { store_rollback(); $r['fehler']++; error_log('[postausgang] Durchsicht ' . $o['nr'] . ': ' . $e->getMessage()); }
-        }
-    }
+    if ($durchsicht) postausgang_durchsicht($r);   // zuletzt: liest alle Vorgänge, der teuerste Schritt
     return $r;
+}
+/* Durchsicht: Vorgänge mit offenen Versandaufträgen ohne Auftrag in der Liste (z. B. Abbruch zwischen Speichern und Ablegen).
+   Erst danach fällt „durchsichtLaeuft“ weg. */
+function postausgang_durchsicht(array &$r): void
+{
+    try {
+        $offen = array_column(array_filter(postausgang_liste(), fn($a) => ($a['art'] ?? '') === 'bestellung'), 'nr');
+        $vorgaenge = store_read('bestellungen') ?? [];
+    } catch (Throwable $e) { store_rollback(); error_log('[postausgang] Durchsicht: ' . $e->getMessage()); return; }
+    foreach ($vorgaenge as $o) {
+        if (!is_array($o) || in_array($o['nr'] ?? '', $offen, true)) continue;
+        if (!array_filter($o['outbox'] ?? [], fn($j) => ($j['state'] ?? '') === 'queued')) continue;
+        try { order_outbox_send((string)$o['nr'], null, null, 'Postausgang'); $r['erledigt']++; }
+        catch (Throwable $e) { store_rollback(); $r['fehler']++; error_log('[postausgang] Durchsicht ' . $o['nr'] . ': ' . $e->getMessage()); }
+    }
+    with_lock('postausgang-stand', function () {
+        $s = postausgang_stand();
+        unset($s['durchsichtLaeuft'], $s['abbruchGemeldet']);
+        store_write('postausgang-stand', $s);
+    });
 }
 /* Einen Auftrag ausführen. Rückgabe: null = erledigt, false = endgültig fehlgeschlagen, int = erneut versuchen in Sekunden.
    Aufträge stammen von der Kundenseite und gelten als unzuverlässig (ADR-007 Stufe 2b): Empfänger und Kundendaten kommen nie aus

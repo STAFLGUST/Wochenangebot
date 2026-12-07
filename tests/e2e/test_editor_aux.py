@@ -51,10 +51,13 @@ with sync_playwright() as p:
         if it['code'] == '10601' and pr['status'] == 'value': pr['value'] = round(pr['value'] - 0.4, 2)
         hist.append({'code': it['code'], 'name': it['name'], 'group': gn[it['groupId']], 'category': it['category'], 'price': pr})
     r = post(a, 'history_import', {'week': 42, 'year': 2026, 'source': 'test', 'items': hist}); check('history KW42 stored', r[0] == 200, r[0])
-    # Gesamtgrenze der Partien (Sicherheitsaudit run-4): 61 Artikel × 500 Partien > 30 000 → abgewiesen, nichts gespeichert
+    # Gesamtgrenze der Partien: 61 Artikel × 500 Partien > 30 000 → abgewiesen, nichts gespeichert
     viel = [{'code': f'9{i:04d}', 'name': 'Probe', 'kg': 10, 'lots': [{'lot': str(j), 'kg': 1} for j in range(500)]} for i in range(61)]
     r = post(a, 'stock_import', {'date': '2026-10-15', 'source': 'zu-viel.xls', 'articles': viel, 'incoming': []})
     check('Bestandsliste über 30.000 Partien: 422 mit Hinweis', r[0] == 422 and 'Zu viele Partien' in json.dumps(r[1], ensure_ascii=False), r)
+    # erwartete Zugänge zählen mit: 59 × 500 Partien + 600 Zugänge > 30 000
+    r = post(a, 'stock_import', {'date': '2026-10-15', 'source': 'zu-viel.xls', 'articles': viel[:59], 'incoming': ZUGANG_10601 * 600})
+    check('Partien und Zugänge zusammen über 30.000: 422', r[0] == 422 and 'Zu viele Partien' in json.dumps(r[1], ensure_ascii=False), r)
     r = post(a, 'stock_import', {'date': '2026-10-16', 'source': 'Bestand_16.10.26.XLS', 'articles': articles, 'incoming': ZUGANG_10601}); check('stock stored', r[0] == 200, r[1] if r[0] != 200 else '')
     a.reload(); a.wait_for_selector('tr[data-id]')
     a.wait_for_function("document.querySelector('#groups:not(.no-stock):not(.no-prev)') && document.querySelector('#mhd-panel:not([hidden])')", timeout=10000)

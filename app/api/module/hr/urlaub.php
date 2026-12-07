@@ -233,8 +233,7 @@ function hr_abteilung_aufloesen(array $p, array $liste): array
     if (!$liste) return $p;
     $a = null;
     if (($p['abteilungNr'] ?? null) !== null) {
-        // gespeicherte Nummer: nur sie zählt – fehlt sie in den Stammdaten, bleibt es bei den gespeicherten Angaben. Kein Rückfall auf
-        // den Namen: sonst verschöbe eine Änderung der Stammdaten (Recht stammdaten.bearbeiten) die Abteilungsgrenze (Sicherheitsaudit run-4)
+        // kein Rückfall auf den Namen: sonst verschöbe eine Änderung der Stammdaten (Recht stammdaten.bearbeiten) die Abteilungsgrenze
         foreach ($liste as $x) if ($x['nr'] === $p['abteilungNr']) { $a = $x; break; }
     } else {
         $a = abteilung_nach_name($liste, (string)$p['abteilung']);

@@ -475,17 +475,16 @@ function ablage_zip_pfad(string $teil): string
 }
 function ablage_zip_senden(string $dateiname, array $eintraege): void
 {
-    // Rechenzeit begrenzt (Sicherheitsaudit run-4: vorher unbegrenzt). Unter Linux zählt nur die Rechenzeit, nicht das Warten
-    // auf Platte und Leitung – ein großer Export zu einem langsamen Empfänger läuft also weiter
+    // Unter Linux zählt nur die Rechenzeit, nicht das Warten auf Platte und Leitung – ein großer Export zu einem langsamen
+    // Empfänger läuft also weiter
     @set_time_limit(300);
     $fehlend = []; $liste = []; $gesehen = []; $zuletzt = [];
     // gleiche Pfade unterscheiden (Windows: ohne Groß-/Kleinschreibung); die zuletzt vergebene Nummer je Pfad merken, statt sie
-    // jedes Mal von vorn zu suchen – sonst rechnet der Export bei vielen gleichen Namen quadratisch (Sicherheitsaudit run-4)
+    // jedes Mal von vorn zu suchen – sonst rechnet der Export bei vielen gleichen Namen quadratisch
     $eindeutig = function (string $basis) use (&$gesehen, &$zuletzt): string {
         $k = mb_strtolower($basis); $n = $zuletzt[$k] ?? 1; $pfad = $basis;
         $punkt = strrpos($basis, '.'); $schnitt = strrpos($basis, '/');
-        $mit = fn(int $n) => ($punkt !== false && $punkt > (int)$schnitt) ? substr($basis, 0, $punkt) . " ($n)" . substr($basis, $punkt) : "$basis ($n)";
-        if ($n > 1) $pfad = $mit($n);
+        $mit = fn(int $i) => ($punkt !== false && $punkt > (int)$schnitt) ? substr($basis, 0, $punkt) . " ($i)" . substr($basis, $punkt) : "$basis ($i)";
         while (isset($gesehen[mb_strtolower($pfad)])) $pfad = $mit(++$n);
         $gesehen[mb_strtolower($pfad)] = true; $zuletzt[$k] = $n;
         return $pfad;

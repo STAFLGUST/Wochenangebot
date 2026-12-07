@@ -80,10 +80,9 @@
     return liste.map((z) => ({ ...z, klein: rang === 'spanne' ? (k.wert(z.werte) === null || z.werte.umsatzEk < schwelle) : false }))
       .sort((a, b) => (a.klein - b.klein) || vergleich(a, b) || (b.werte.umsatz - a.werte.umsatz) || a.name.localeCompare(b.name, 'de'));
   }
-  /* CSV mit Semikolon und BOM (Excel), Zahlen deutsch ohne Tausenderpunkt; Texte, die Excel als Formel lesen würde
-     (=, +, @, Tab, „-“ – außer einer reinen Zahl; Audit run-4: „-1+…“ ging vorher durch), beginnen mit einem Apostroph (CSV-Injection) – negative Zahlen bleiben Zahlen */
+  /* CSV mit Semikolon und BOM (Excel), Zahlen deutsch ohne Tausenderpunkt, Texte mit Formelschutz (F.csvText) */
   const zahl = (v, d) => (v === null || v === undefined ? '' : NF(d).format(v).replace(/\./g, ''));
-  const zelle = (x) => { let s = String(x ?? '').replace(/[\r\n]+/g, ' '); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d[\d.,]*$/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+  const zelle = (x) => `"${F.csvText(String(x ?? '').replace(/[\r\n]+/g, ' ')).replace(/"/g, '""')}"`;
   function csvLaden(datei, zeilen) {
     const text = '\ufeff' + zeilen.map((r) => r.map(zelle).join(';')).join('\r\n') + '\r\n';
     const a = document.createElement('a');

@@ -115,14 +115,15 @@ const LOG_KUNDENDATEN_TEXT = ['customers' => 'Kundendaten geändert', 'kunde_log
    Vorgangsart aus LOG_KUNDENDATEN) nur den Vorgang – ohne Detailliste (dort stehen z. B. auch Mailserver und Postfach-Benutzer),
    ohne IP und ohne Benutzername/Name des Kundenzugangs. Ohne Recht „HR verwalten“ ebenso die Vorgänge der Urlaubsverwaltung
    (aus Name und Zeitraum ließe sich auf Krankheit schließen), ohne „CRM ansehen“ und ohne „Kunden ansehen“ die Vorgänge des CRM
-   (Kundenblätter tragen Umsatz und Deckungsbeitrag je Kunde, Sicherheitsaudit run-4). Jeder Leser derselben Daten setzt damit dieselbe Bedingung
+   (Kundenblätter tragen Umsatz und Deckungsbeitrag je Kunde). Jeder Leser derselben Daten setzt damit dieselbe Bedingung
    serverseitig durch (GR-103). */
 function protokoll_maskieren(array $entries, array $me): array
 {
     $kunden = may($me, 'kunden.sehen');
     $hr = may($me, 'hr.verwalten');
-    $crm = $kunden || may($me, 'crm.sehen');
-    if ($kunden && $hr) return $entries;
+    // Vorgangsarten, die dieser Leser nur als Vorgang sieht
+    $nur = array_filter(['crm' => $kunden || may($me, 'crm.sehen') ? null : 'Vorgang im CRM', 'hr' => $hr ? null : 'Vorgang der Urlaubsverwaltung']);
+    if ($kunden && !$nur) return $entries;
     foreach ($entries as &$e) {
         if (!$kunden && ((($e['r'] ?? '') === 'kunde') || in_array($e['a'] ?? '', LOG_KUNDENDATEN, true))) {
             $e['s'] = LOG_KUNDENDATEN_TEXT[$e['a'] ?? ''] ?? 'Vorgang mit Kundendaten';
@@ -131,13 +132,8 @@ function protokoll_maskieren(array $entries, array $me): array
             if (($e['r'] ?? '') === 'kunde') { $e['u'] = 'kunde'; $e['n'] = 'Kunde'; }
             $e['masked'] = true;
         }
-        if (!$crm && ($e['a'] ?? '') === 'crm') {
-            $e['s'] = 'Vorgang im CRM';
-            unset($e['d']);
-            $e['masked'] = true;
-        }
-        if (!$hr && ($e['a'] ?? '') === 'hr') {
-            $e['s'] = 'Vorgang der Urlaubsverwaltung';
+        if (isset($nur[$e['a'] ?? ''])) {
+            $e['s'] = $nur[$e['a']];
             unset($e['d']);
             $e['masked'] = true;
         }

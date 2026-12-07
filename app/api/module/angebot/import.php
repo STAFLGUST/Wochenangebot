@@ -359,8 +359,7 @@ function preisverlauf_woche_speichern(int $week, int $year, $items, string $sour
     $items = clean_history_items($items);
     $id = history_id($week, $year);
     $replaced = store_read('historie/' . $id) !== null;
-    store_write('historie/' . $id, ['week' => $week, 'year' => $year, 'origin' => 'Import', 'source' => mb_substr($source, 0, 200), 'savedAt' => now(), 'items' => $items]);
-    history_undelete($id);
+    history_schreiben($id, ['week' => $week, 'year' => $year, 'origin' => 'Import', 'source' => mb_substr($source, 0, 200), 'savedAt' => now(), 'items' => $items], true);
     audit('history', 'Preisverlauf: KW ' . $week . '/' . $year . ($replaced ? ' ersetzt' : ' hochgeladen') . ' – ' . (mb_substr($source, 0, 120) ?: 'ohne Dateiname') . ', ' . count($items) . ' Artikel');
     return ['id' => $id, 'replaced' => $replaced, 'items' => count($items)];
 }

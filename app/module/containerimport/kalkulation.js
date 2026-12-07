@@ -235,13 +235,11 @@
   }
 
   /* ---------- CSV und Druck ---------- */
-  /* CSV mit Semikolon und BOM (Excel): Zahlen deutsch ohne Tausenderpunkt; Texte, die Excel als Formel lesen würde (=, +, @,
-     Tab, „-“ – außer einer reinen Zahl wie „-12,5“; Audit run-4: „-1+…“ ging vorher durch), beginnen mit einem Apostroph (CSV-Injection, wie controlling/umsatz-auswertung.js) */
+  /* CSV mit Semikolon und BOM (Excel): Zahlen deutsch ohne Tausenderpunkt, Texte mit Formelschutz (F.csvText) */
   const csvZelle = (x) => {
     if (x === null || x === undefined) return '';
     if (typeof x === 'number') return x.toLocaleString('de-DE', { useGrouping: false, maximumFractionDigits: 6 });
-    let t = String(x).replace(/[\r\n]+/g, ' ');
-    if (/^[=+\-@\t\r]/.test(t) && !/^-?\d[\d.,]*$/.test(t)) t = "'" + t;
+    const t = F.csvText(String(x).replace(/[\r\n]+/g, ' '));
     return `"${t.replace(/"/g, '""')}"`;
   };
   function csv() {

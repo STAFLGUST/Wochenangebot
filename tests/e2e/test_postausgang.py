@@ -4,7 +4,7 @@ Hilfsport die Mitarbeiterseite (Postfach, Schlüssel in WA_GEHEIM_DIR). Der Dien
 postausgang mit den Zugangsdaten der Mitarbeiterseite. Geprüft: Bestellwunsch, Wiederholung bei Ausfall, Benachrichtigungen,
 Abmeldehinweis, Überlauf der Warteschlange (POSTAUSGANG_MAX: Sicherheitsmeldungen weichen zuletzt),
 Bestellfunktion nur mit Lebenszeichen des Dienstes, keine Geheimnisse in den Aufträgen."""
-import base64, email.header, hashlib, hmac, http.cookiejar, json, os, shutil, subprocess, sys, time, urllib.error, urllib.request
+import base64, email.header, email.utils, hashlib, hmac, http.cookiejar, json, os, shutil, subprocess, sys, time, urllib.error, urllib.request
 from kunden_hilfe import Client
 from smtp_test import TestSmtp
 from umgebung import AUX_PORT, BASE, SH, SMTP_PORT, WORK, storage_raw, storage_write, until
@@ -184,7 +184,6 @@ try:
     check('Durchsicht findet liegengebliebene Versandaufträge', [j['state'] for j in A.call('bestellung&nr=' + nr4)[1]['order']['outbox']] == ['sent', 'sent'])
 
     # ---------- Anzeigename in Adresskopfzeilen (Sicherheitsaudit run-4): ein Kundenname wie „a@x, Rest“ wird nie zur zweiten Adresse ----------
-    import email.utils
     kopf = subprocess.run(['php', '-r', 'define("WA_API", true); require $argv[1]; foreach (array_slice($argv, 2) as $n) echo mail_addr("kunde@example.org", $n), "\\n";',
                            os.path.join(APP, 'api', 'mail.php'), 'angreifer@example.net, Rest', 'Kantine "Nord" <x@example.net>', 'Müller & Söhne', 'Kantine Nord'],
                           capture_output=True, text=True).stdout.splitlines()
@@ -194,13 +193,22 @@ try:
           and str(email.header.make_header(email.header.decode_header(kopf[0].rsplit(' <', 1)[0]))) == 'angreifer@example.net, Rest', kopf)
 
     # ---------- Durchsicht bricht ab (Sicherheitsaudit run-4): der Dienst setzt sich nicht fest, die Bestellfunktion bleibt an ----------
-    # Speichergrenze knapp über dem Bedarf des übrigen Durchgangs, „bestellungen“ aufgebläht: die Durchsicht endet mit einem nicht
-    # abfangbaren Speicherabbruch – wie im Betrieb bei einem großen Dokument
-    echt = storage_raw('bestellungen')
-    alle = doc('bestellungen'); muster = alle[-1]
-    storage_write('bestellungen', alle + [{**muster, 'nr': f'AUF-{i:05d}', 'notiz': 'x' * 2000} for i in range(3000)])
-    st = doc('postausgang-stand'); st['durchsicht'] = 0; st['t'] = int(time.time()) - 3600; storage_write('postausgang-stand', st)
-    knapp = lambda: subprocess.run(['php', '-d', 'memory_limit=24M', os.path.join(APP, 'api', 'postausgang.php')], env=INNEN, capture_output=True, text=True, timeout=60)
+    # Speichergrenze = gemessener Bedarf eines vollen Durchgangs + 8 MB, „bestellungen“ um rund 30 MB aufgebläht: die Durchsicht endet
+    # mit einem nicht abfangbaren Speicherabbruch – wie im Betrieb bei einem großen Dokument (gemessen statt geraten: unabhängig von
+    # PHP-Version, Erweiterungen und Speicherart)
+    def faellig_durchsicht():
+        st = doc('postausgang-stand'); st['durchsicht'] = 0; st['t'] = int(time.time()) - 3600; storage_write('postausgang-stand', st)
+    spitze_php = os.path.join(WORK, 'spitze-' + str(AUX_PORT) + '.php')
+    with open(spitze_php, 'w') as f:
+        f.write('<?php register_shutdown_function(function () { fwrite(STDERR, "SPITZE=" . memory_get_peak_usage(true) . "\\n"); });\n')
+    lauf = lambda grenze: subprocess.run(['php', '-d', 'memory_limit=' + grenze, '-d', 'auto_prepend_file=' + spitze_php, os.path.join(APP, 'api', 'postausgang.php')],
+                                         env=INNEN, capture_output=True, text=True, timeout=120)
+    faellig_durchsicht(); p0 = lauf('256M')
+    spitze = int(next(z.split('=')[1] for z in p0.stderr.splitlines() if z.startswith('SPITZE=')))
+    knapp = lambda: lauf(str(spitze + 8 * 1024 * 1024))
+    echt = doc('bestellungen'); muster = echt[-1]
+    storage_write('bestellungen', echt + [{**muster, 'nr': f'AUF-{i:05d}', 'notiz': 'x' * 10000} for i in range(3000)])
+    faellig_durchsicht()
     p1 = knapp(); st = doc('postausgang-stand') or {}
     check('Durchsicht bricht an der Speichergrenze ab – Lebenszeichen und Marke der Durchsicht sind trotzdem neu',
           p1.returncode != 0 and 'memory size' in (p1.stdout + p1.stderr) and st.get('t', 0) > time.time() - 30 and st.get('durchsicht', 0) > time.time() - 30,
@@ -208,7 +216,13 @@ try:
     check('… und die Bestellfunktion bleibt an', K.call('kunde_status')[1]['bestellfunktion'] is True)
     p2 = knapp()
     check('nächster Durchgang startet die Durchsicht nicht sofort neu und läuft durch', p2.returncode == 0, (p2.stdout + p2.stderr)[-300:])
-    storage_write('bestellungen', json.loads(echt.split('?>\n', 1)[-1]))
+    meldung = 'Postausgang: Die Durchsicht der Bestellwünsche ist abgebrochen'
+    faellig_durchsicht(); knapp(); faellig_durchsicht(); knapp()
+    log = json.dumps(A.call('log')[1], ensure_ascii=False)
+    check('abgebrochene Durchsicht: genau einmal als Sicherheitsereignis gemeldet', log.count(meldung) == 1, log.count(meldung))
+    storage_write('bestellungen', echt)
+    faellig_durchsicht(); dienst(); st = doc('postausgang-stand') or {}
+    check('gelungene Durchsicht: Abbruchmarke und Meldevermerk entfernt', 'durchsichtLaeuft' not in st and 'abbruchGemeldet' not in st, st)
 
     # ---------- Oberfläche: Quittung im Kundenportal (Desktop und 390 px) ----------
     from playwright.sync_api import sync_playwright

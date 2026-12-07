@@ -1206,8 +1206,7 @@ function renderStaticTitle() {
 
 /* ---------- CSV ---------- */
 function csvCell(v) {
-  let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d[\d.,]*$/.test(s)) s = "'" + s;
+  const s = window.STAFL_FORMAT.csvText(v);
   return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function exportCSV(list, suffix) {

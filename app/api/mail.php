@@ -181,7 +181,7 @@ function mail_addr(string $email, string $name = ''): string
     if ($name === '') return '<' . $email . '>';
     $n = mail_clean_header($name);
     // alles außer einfachen Zeichen immer kodiert – auch reines ASCII: „a@x.de, Rest“ stünde sonst als zweite Adresse in der
-    // Kopfzeile (Sicherheitsaudit run-4)
+    // Kopfzeile
     $n = preg_match('/^[A-Za-z0-9 .\'-]*$/', $n) ? '"' . $n . '"' : '=?UTF-8?B?' . base64_encode($n) . '?=';
     return $n . ' <' . $email . '>';
 }

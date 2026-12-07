@@ -12,7 +12,7 @@
    - Minus als echtes Minuszeichen (−), zwischen Zahl und Einheit ein Leerzeichen (wie bisher auf den meisten Seiten).
    - Fehlender Wert: „—“. Null ist ein Wert (0,00 €, 0 kg).
    - Datum 02.11.2026, mit Uhrzeit 02.11.2026, 14:05; Kalenderwoche KW 45/2026.
-   CSV-Dateien bleiben maschinenlesbar (ohne Tausenderpunkt und Einheit) und nutzen diese Datei nicht. */
+   CSV-Dateien bleiben maschinenlesbar (ohne Tausenderpunkt und Einheit) und nutzen die Formate nicht – nur csvText. */
 (function () {
   var NB = ' ', MINUS = '−', LEER = '—';
   var cache = {};
@@ -91,7 +91,10 @@
     if (!DZF) DZF = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
     return DZF.format(t);
   }
+  /* CSV-Text: was Excel als Formel liest (=, +, @, Tab, „-“ außer einer reinen Zahl wie „-12,5“), beginnt mit einem Apostroph
+     (CSV-Injection) – Anführungszeichen und Trennzeichen regelt jede Seite selbst */
+  function csvText(v) { var s = String(v == null ? '' : v); return /^[=+\-@\t\r]/.test(s) && !/^-?\d[\d.,]*$/.test(s) ? "'" + s : s; }
   function kw(woche, jahr) { return woche ? 'KW' + NB + woche + (jahr ? '/' + jahr : '') : LEER; }
   window.STAFL_FORMAT = { LEER: LEER, zahl: zahl, euro: euro, euroKachel: euroKachel, euroKg: euroKg, kg: kg, kgSumme: kgSumme,
-    prozent: prozent, veraenderung: veraenderung, pp: pp, differenz: differenz, datum: datum, datumZeit: datumZeit, kw: kw, glatt: glatt };
+    prozent: prozent, veraenderung: veraenderung, pp: pp, differenz: differenz, datum: datum, datumZeit: datumZeit, kw: kw, glatt: glatt, csvText: csvText };
 })();

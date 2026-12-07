@@ -212,10 +212,12 @@ function probe_ausloesen(array $me): array
 }
 /* Probealarm für die Auslieferung: ohne „Sicherheit ansehen“ (nur „Notfall auslösen“) die Prüfpunkte nur mit Titel und Stufe –
    ihr Text nennt Administratoren ohne zweiten Faktor, die Empfänger der Sicherheitsmeldungen und die eigene IP, Angaben des Rechts
-   sicherheit.sehen (Sicherheitsaudit run-4). Gespeichert bleibt alles. */
+   sicherheit.sehen; ebenso der Fehlertext des Mailservers. Gespeichert bleibt alles. */
 function probe_sicht(?array $p, bool $sehen): ?array
 {
     if ($p === null || $sehen) return $p;
+    $f = (string)($p['mail']['fehler'] ?? '');
+    if ($f !== '' && !in_array($f, ['Postfach nicht eingerichtet', 'keine Empfänger eingetragen'], true)) $p['mail']['fehler'] = 'Versand fehlgeschlagen';
     $p['punkte'] = array_map(fn($x) => ['k' => $x['k'] ?? '', 'stufe' => $x['stufe'] ?? '', 'titel' => $x['titel'] ?? '', 'text' => '', 'hinweis' => ''], (array)($p['punkte'] ?? []));
     return $p;
 }
