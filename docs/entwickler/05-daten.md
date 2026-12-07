@@ -126,6 +126,7 @@ unter Sperre als Nutzer „admin“ ins Dokument `nutzer` und löscht `admin`.
 Hell/Dunkel: optionales Feld `theme` (`'light'` | `'dark'`; fehlt = wie das Gerät) am Mitarbeiter, gesetzt über die
 Aktion `theme_save` (nur der eigene Datensatz), ausgeliefert im Status (`user.theme`); jede Seite übernimmt es mit
 `STAFL_THEME.konto` (`app/assets/theme.js`), der Browser merkt es sich zusätzlich unter `wochenangebot.theme`.
+Gesetzt wird es nur noch zusammen mit dem Design (Fenster „Design wählen“: „Standard“ = hell, „Nacht“ = dunkel).
 Design des Kontos: optionales Feld `design` (eine Kennung aus `KONTO_DESIGNS`, `lib/sitzung.php`; fehlt = Standard bzw.
 Nacht), Status `user.design`; ein unbekannter Wert gilt als Standard und bleibt gespeichert (Rückfall, GR-006).
 Über dieselbe Aktion: `darstellung` (`'einfach'` | `'effekte'`; fehlt = automatisch) und `leiste` (`'fest'`; fehlt =
