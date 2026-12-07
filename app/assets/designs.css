@@ -1,0 +1,237 @@
+/* STAFL-Plattform · Designs je Nutzer (Stufe 2 des Rahmens „C2“, Inhaber 07.12.2026)
+   Jeder Mitarbeiter wählt sein Design am eigenen Konto (Fenster „Design wählen“ in der Seitenleiste, rahmen.js; gespeichert
+   mit theme_save als user.design, vor dem ersten Zeichnen gesetzt von theme.js): <html data-design="…">. Ohne Attribut gilt
+   der Standard (hell) bzw. „Nacht“ (dunkel, data-theme) – beide stehen unverändert in rahmen.css und app.css.
+
+   Ein Design ist hier dreierlei, jeweils nur für Mitarbeiterseiten (diese Datei laden nur Seiten mit dem Rahmen):
+     1. Farben: die --r-* des Rahmens. Die Grundfarben aus app.css (--bg, --text …) und die Akzent-, Nebentext- und
+        Fokusfarben der Module leiten sich daraus ab (Abschnitt „Ableitungen“), damit kein Modul eigene Regeln braucht.
+        Dunkle Designs setzen zusätzlich data-theme="dark" (theme.js) – Zustandsfarben der Module kommen von dort.
+     2. Schrift: --font (Fließtext) und --d-kopf (Überschriften h1–h3). Dateien in fonts/ (HERKUNFT-Designschriften.toml).
+     3. Form: Ecken, Linien und Knöpfe der gemeinsamen Bausteine (.btn, .r-karte, Kacheln der Startseite, Fenster, Felder).
+   Aufbau, Reiter und Abläufe ändert kein Design. Alles steht in @media screen: Der Druck bleibt in jedem Design gleich
+   (Vorgabe 26.11.2026). Die Kundenseite und die Anmeldeseite kennen keine Designs.
+   Neues Design: Kennung in theme.js (STAFL_DESIGNS) und lib/sitzung.php (KONTO_DESIGNS), hier ein Farbblock mit denselben zwei
+   Selektoren (Seite und Vorschau im Fenster) – die Testgruppe „designs“ prüft, dass alle drei Stellen übereinstimmen. */
+
+@font-face { font-family: "Source Serif 4"; font-weight: 200 900; font-display: swap; src: url("fonts/source-serif-4-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Sans 3"; font-weight: 200 900; font-display: swap; src: url("fonts/source-sans-3-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 300 700; font-display: swap; src: url("fonts/space-grotesk-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Caveat"; font-weight: 400 700; font-display: swap; src: url("fonts/caveat-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cinzel"; font-weight: 400 900; font-display: swap; src: url("fonts/cinzel-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 100 700; font-display: swap; src: url("fonts/ibm-plex-sans-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 100 450; font-display: swap; src: url("fonts/chakra-petch-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 451 550; font-display: swap; src: url("fonts/chakra-petch-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 551 900; font-display: swap; src: url("fonts/chakra-petch-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 100 450; font-display: swap; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 451 550; font-display: swap; src: url("fonts/barlow-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 551 900; font-display: swap; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-style: italic; font-weight: 100 900; font-display: swap; src: url("fonts/barlow-semi-condensed-latin-700-italic.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 100 550; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 551 900; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 100 450; font-display: swap; src: url("fonts/alegreya-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 451 550; font-display: swap; src: url("fonts/alegreya-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 551 900; font-display: swap; src: url("fonts/alegreya-sans-latin-700-normal.woff2") format("woff2"); }
+
+@media screen {
+
+/* ── 1. Farben und Schrift je Design (Seite und Vorschau im Fenster „Design wählen“) ──
+   --d-akz / --d-akz-ink: Akzent, der als Textfarbe UND als Fläche lesbar ist (für die Grundfarben aus app.css);
+   --d-akz-weiss: Akzentfläche, auf der weiße Schrift lesbar bleibt (Zähler und Kürzel der Module).
+   Grundwerte zuerst (gleiche Gewichtung wie die Blöcke darunter, also gewinnt das Design): helle Designs nehmen den
+   Akzent des Rahmens; die Vorschau erbt keine Schriftauszeichnung vom gerade gewählten Design. */
+:root[data-design], [data-design-vorschau] { --d-akz: var(--r-akzent-text); --d-akz-hover: var(--r-akzent-hover); --d-akz-ink: var(--r-akzent-ink); --d-akz-weiss: var(--r-akzent); }
+[data-design-vorschau] { --d-kopf-stil: normal; --d-kopf-gross: none; --d-kopf-weite: 0; --d-kopf-xhoehe: none; }
+:root[data-design="kontor"], [data-design-vorschau="kontor"] {
+  --r-grund: #f3eee3; --r-leiste: #e9e2d2; --r-flaeche: #fbf8f0; --r-flaeche-2: #f4eede;
+  --r-text: #1f2a22; --r-text-2: #454b40; --r-leise: #555a4e; --r-zart: #8d9082;
+  --r-linie: rgba(31, 42, 34, .16); --r-linie-2: rgba(31, 42, 34, .34); --r-aktiv: #fbf8f0; --r-hover: rgba(31, 42, 34, .06);
+  --r-akzent: #0f4a2a; --r-akzent-hover: #0a3620; --r-akzent-ink: #f8f1dc; --r-akzent-text: #0f4a2a;
+  --r-fokus: 0 0 0 3px rgba(15, 74, 42, .34); --r-schatten: none; --r-schatten-aktiv: inset 0 -2px 0 #9a8338;
+  --font: "Source Sans 3", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: "Source Serif 4", Georgia, serif;
+}
+:root[data-design="cyber"], [data-design-vorschau="cyber"] {
+  --r-grund: #070b14; --r-leiste: #0a101d; --r-flaeche: #0d1524; --r-flaeche-2: #111b2e;
+  --r-text: #e3eefa; --r-text-2: #b9c9dc; --r-leise: #8ea2bd; --r-zart: #5d7089;
+  --r-linie: rgba(0, 229, 255, .16); --r-linie-2: rgba(0, 229, 255, .32); --r-aktiv: rgba(0, 229, 255, .12); --r-hover: rgba(0, 229, 255, .07);
+  --r-akzent: #00e5ff; --r-akzent-hover: #6ff0ff; --r-akzent-ink: #03131a; --r-akzent-text: #5cecff;
+  --r-fokus: 0 0 0 3px rgba(0, 229, 255, .5); --r-schatten: none; --r-schatten-aktiv: inset 3px 0 0 #ff3df0;
+  --d-akz: #5cecff; --d-akz-hover: #9af4ff; --d-akz-ink: #03131a; --d-akz-weiss: #0a6f80;
+  --font: "Chakra Petch", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: var(--font); --d-kopf-gross: uppercase; --d-kopf-weite: .05em;
+}
+:root[data-design="duester"], [data-design-vorschau="duester"] {
+  --r-grund: #0c0b0b; --r-leiste: #121010; --r-flaeche: #171514; --r-flaeche-2: #1d1a19;
+  --r-text: #ece6e0; --r-text-2: #c9c1ba; --r-leise: #a59c95; --r-zart: #6d6661;
+  --r-linie: rgba(255, 255, 255, .05); --r-linie-2: rgba(255, 255, 255, .1); --r-aktiv: #231d1b; --r-hover: rgba(255, 255, 255, .05);
+  --r-akzent: #b5382a; --r-akzent-hover: #c9483a; --r-akzent-ink: #ffffff; --r-akzent-text: #f08f7d;
+  --r-fokus: 0 0 0 3px rgba(240, 143, 125, .5); --r-schatten: none; --r-schatten-aktiv: none;
+  --d-akz: #f08f7d; --d-akz-hover: #f5a999; --d-akz-ink: #1a0b08; --d-akz-weiss: #b5382a;
+  --d-kopf: "Space Grotesk", -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+:root[data-design="hamburg"], [data-design-vorschau="hamburg"] {
+  --r-grund: #f3f5f8; --r-leiste: #0b0d11; --r-flaeche: #ffffff; --r-flaeche-2: #eef3fa;
+  --r-text: #0b0d11; --r-text-2: #333c4a; --r-leise: #4b5667; --r-zart: #98a2b3;
+  --r-linie: rgba(11, 13, 17, .1); --r-linie-2: rgba(11, 13, 17, .2); --r-aktiv: #ffffff; --r-hover: rgba(11, 13, 17, .05);
+  --r-akzent: #0a4d9c; --r-akzent-hover: #083c7a; --r-akzent-ink: #ffffff; --r-akzent-text: #0a4d9c;
+  --r-fokus: 0 0 0 3px rgba(10, 77, 156, .38); --r-schatten: 0 1px 2px rgba(11, 13, 17, .06); --r-schatten-aktiv: none;
+  --font: "Barlow", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: "Barlow Semi Condensed", "Barlow", sans-serif;
+  --d-kopf-stil: italic; --d-kopf-gross: uppercase; --d-kopf-weite: .02em;
+}
+:root[data-design="hafen"], [data-design-vorschau="hafen"] {
+  --r-grund: #edf1f2; --r-leiste: #dde6e8; --r-flaeche: #ffffff; --r-flaeche-2: #f3f7f7;
+  --r-text: #13262c; --r-text-2: #2f454c; --r-leise: #4a5e64; --r-zart: #8fa0a5;
+  --r-linie: rgba(19, 38, 44, .1); --r-linie-2: rgba(19, 38, 44, .18); --r-aktiv: #ffffff; --r-hover: rgba(19, 38, 44, .06);
+  --r-akzent: #0e6470; --r-akzent-hover: #0a4f59; --r-akzent-ink: #ffffff; --r-akzent-text: #0e6470;
+  --r-fokus: 0 0 0 3px rgba(14, 100, 112, .36); --r-schatten: 0 1px 2px rgba(19, 38, 44, .05); --r-schatten-aktiv: 0 1px 2px rgba(19, 38, 44, .1);
+  --font: "IBM Plex Sans", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: var(--font);
+}
+:root[data-design="tafel"], [data-design-vorschau="tafel"] {
+  --r-grund: #15201b; --r-leiste: #101915; --r-flaeche: #1b2923; --r-flaeche-2: #20302a;
+  --r-text: #f0f1e8; --r-text-2: #cfd6c9; --r-leise: #aab9ac; --r-zart: #6f8174;
+  --r-linie: rgba(240, 241, 232, .16); --r-linie-2: rgba(240, 241, 232, .34); --r-aktiv: #22342b; --r-hover: rgba(240, 241, 232, .06);
+  --r-akzent: #f2d16b; --r-akzent-hover: #f7dd8d; --r-akzent-ink: #1a2217; --r-akzent-text: #f2d16b;
+  --r-fokus: 0 0 0 3px rgba(242, 209, 107, .5); --r-schatten: none; --r-schatten-aktiv: none;
+  --d-akz: #f2d16b; --d-akz-hover: #f7dd8d; --d-akz-ink: #1a2217; --d-akz-weiss: #7a5f10;
+  --d-kopf: "Caveat", "Segoe Print", cursive; --d-kopf-xhoehe: .5;
+}
+:root[data-design="reconquista"], [data-design-vorschau="reconquista"] {
+  --r-grund: #efe4cc; --r-leiste: #4f0f14; --r-flaeche: #f8f0dc; --r-flaeche-2: #efe2c4;
+  --r-text: #2a1c12; --r-text-2: #45331f; --r-leise: #5e4a36; --r-zart: #9c8866;
+  --r-linie: rgba(163, 122, 34, .45); --r-linie-2: #a37a22; --r-aktiv: #f8f0dc; --r-hover: rgba(42, 28, 18, .07);
+  --r-akzent: #8a1220; --r-akzent-hover: #6d0d18; --r-akzent-ink: #f8ecd0; --r-akzent-text: #8a1220;
+  --r-fokus: 0 0 0 3px rgba(138, 18, 32, .38); --r-schatten: none; --r-schatten-aktiv: none;
+  --font: "Alegreya Sans", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: "Cinzel", Georgia, serif; --d-kopf-weite: .03em;
+}
+:root[data-design="kontrast"], [data-design-vorschau="kontrast"] {
+  --r-grund: #ffffff; --r-leiste: #ffffff; --r-flaeche: #ffffff; --r-flaeche-2: #f0f0f0;
+  --r-text: #000000; --r-text-2: #1a1a1a; --r-leise: #262626; --r-zart: #595959;
+  --r-linie: #000000; --r-linie-2: #000000; --r-aktiv: #ffffff; --r-hover: #e6e6e6;
+  --r-akzent: #000000; --r-akzent-hover: #2b2b2b; --r-akzent-ink: #ffffff; --r-akzent-text: #00309c;
+  --r-fokus: 0 0 0 3px rgba(0, 48, 156, .8); --r-schatten: none; --r-schatten-aktiv: inset 0 0 0 2px #000000;
+  --d-akz: #00309c; --d-akz-hover: #002270; --d-akz-ink: #ffffff; --d-akz-weiss: #000000;
+  --font: "Atkinson Hyperlegible", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: var(--font);
+}
+/* Vorschau von Standard und Nacht im Fenster: Werte wie rahmen.css (hell bzw. dunkel) */
+[data-design-vorschau="standard"] { --r-grund: #f6f4f1; --r-leiste: #eeebe7; --r-flaeche: #ffffff; --r-text: #1d1b1a; --r-linie-2: rgba(29, 27, 26, .12); --r-akzent: #8c1d2c;
+  --font: "Geist", system-ui, sans-serif; --d-kopf: var(--font); }
+[data-design-vorschau="nacht"] { --r-grund: #121011; --r-leiste: #1b1a19; --r-flaeche: #201f1d; --r-text: #f2efec; --r-linie-2: rgba(255, 255, 255, .13); --r-akzent: #b23a4b;
+  --font: "Geist", system-ui, sans-serif; --d-kopf: var(--font); }
+
+/* Dunkle Seitenleiste in einem hellen Design: Schrift, Linien und Symbolfarben nur innerhalb der Leiste umbelegen
+   (Symbolfarben wie der Dunkel-Block in rahmen.css – bei Änderungen dort mitziehen) */
+:root[data-design="hamburg"] .r-leiste, :root[data-design="reconquista"] .r-leiste {
+  --r-m-tag: #e07b8a; --r-m-boxes: #74c08f; --r-m-crate: #c4a185; --r-m-users: #82aee6; --r-m-store: #ec8590;
+  --r-m-shield-check: #6cc4bd; --r-m-truck: #d6b06a; --r-m-container: #7cc0dc; --r-m-calendar: #c393e0;
+  --r-m-megaphone: #f0956c; --r-m-chart: #a6c77a; --r-m-upload: #b9b2ac; --r-m-settings: #b9b2ac; --r-m-shield-lock: #b9b2ac; --r-m-send: #f0a3ae;
+  --r-m-start: #ffffff; --r-m-sonst: #b9b2ac;
+  --r-rot: #f3a0aa; --r-rot-bg: rgba(243, 160, 170, .16); --r-rot-flaeche: #f3a0aa; --r-rot-ink: #2a1014; --r-neutral: #d5dbe5; --r-neutral-bg: rgba(255, 255, 255, .1);
+}
+:root:is([data-design="hamburg"], [data-design="reconquista"]) .r-leiste img[src*="logo-standard-fleisch"] { filter: brightness(0) invert(1); }   /* weißes Logo wie im Nachtmodus (app.css) */
+:root[data-design="hamburg"] .r-leiste {
+  --r-text: #ffffff; --r-text-2: #d5dbe5; --r-leise: #aab4c3; --r-zart: #6f7989; --r-linie: rgba(255, 255, 255, .14); --r-linie-2: rgba(255, 255, 255, .22);
+  --r-hover: rgba(255, 255, 255, .09); --r-aktiv: #0a4d9c; --r-akzent-text: #8fc0ff; --r-flaeche: #171b22; --r-flaeche-2: #1f242d;
+}
+:root[data-design="reconquista"] .r-leiste {
+  --r-text: #f3e6c8; --r-text-2: #e3d2ac; --r-leise: #d1b98c; --r-zart: #a8895c; --r-linie: rgba(243, 230, 200, .18); --r-linie-2: rgba(243, 230, 200, .3);
+  --r-hover: rgba(243, 230, 200, .1); --r-aktiv: rgba(0, 0, 0, .3); --r-schatten-aktiv: inset 0 -2px 0 #d7a93f; --r-akzent-text: #e9c46a;
+  --r-akzent: #b8892a; --r-akzent-ink: #2a1305; --r-flaeche: #611319; --r-flaeche-2: #6d171e;
+}
+
+/* ── 2. Ableitungen (für jedes Design gleich) ── */
+/* Felder und Suche: im Standard grün bzw. golden getönt – im Design neutral in dessen Farben. Auch am body und in der
+   Leiste gesetzt: Eine Variable wird dort aufgelöst, wo sie steht – sonst bliebe in einer umbelegten Leiste (Hamburg,
+   Reconquista) das helle Suchfeld der Seite stehen, und body.adm (admin.css) setzte seine eigenen Werte darüber. */
+:root[data-design], :root[data-design]:not(#_) body, :root[data-design]:not(#_) .r-leiste {
+  --r-feld: var(--r-flaeche-2); --r-feld-rand: var(--r-linie-2); --r-feld-rand-aktiv: var(--r-akzent-text); --r-feld-fokus: var(--r-fokus); --r-feld-akzent: var(--d-akz);
+  --r-suche: var(--r-flaeche-2); --r-suche-rand: var(--r-linie-2); --r-suche-rand-aktiv: var(--r-akzent-text); --r-suche-fokus: var(--r-fokus);
+}
+/* Grundfarben aus app.css (Eingabebereich, Fenster, Knöpfe). Am body mit hoher Gewichtung, weil body.adm (admin.css)
+   dieselben Namen für hell und dunkel selbst setzt – sonst bliebe der Eingabebereich in den Farben von Standard bzw. Nacht. */
+:root[data-design], :root[data-design]:not(#_) body {
+  --bg: var(--r-grund); --surface: var(--r-flaeche); --surface-2: var(--r-flaeche-2); --surface-3: color-mix(in srgb, var(--r-flaeche-2) 88%, var(--r-text));
+  --line: var(--r-linie-2); --line-strong: color-mix(in srgb, var(--r-text) 34%, var(--r-flaeche));
+  --text: var(--r-text); --text-2: var(--r-text-2); --muted: var(--r-leise);
+  --accent: var(--d-akz); --accent-hover: var(--d-akz-hover); --accent-ink: var(--d-akz-ink);
+  --accent-soft: color-mix(in srgb, var(--d-akz) 12%, var(--r-flaeche)); --accent-line: color-mix(in srgb, var(--d-akz) 36%, var(--r-flaeche));
+  --ink: var(--r-text); --ink-text: var(--r-grund); --focus: var(--r-fokus); --header-bg: var(--r-grund);
+}
+/* Akzent, Nebentext und Fokus der Module. :not(#_) hebt die Gewichtung über jede Modulregel (auch „:root body.qm.r“) –
+   sonst bliebe dort das Bordeaux des Standards stehen. */
+:root[data-design]:not(#_) body {
+  --crm-akzent: var(--d-akz-weiss); --hr-akzent: var(--d-akz-weiss); --mkt-akzent: var(--d-akz-weiss);
+  --crm-akzent-ink: var(--r-akzent-text); --hr-akzent-ink: var(--r-akzent-text); --mkt-akzent-ink: var(--r-akzent-text);
+  --qm-accent: var(--r-akzent-text); --lg-accent: var(--r-akzent-text); --rw-accent: var(--r-akzent-text); --ctl-accent: var(--r-akzent-text);
+  --crm-fokus: var(--r-fokus); --hr-fokus: var(--r-fokus); --mkt-fokus: var(--r-fokus); --sic-fokus: var(--r-fokus);
+  --qm-focus: var(--r-fokus); --lg-focus: var(--r-fokus); --rw-focus: var(--r-fokus); --ctl-focus: var(--r-fokus);
+  --crm-muted: var(--r-leise); --hr-muted: var(--r-leise); --mkt-muted: var(--r-leise); --sic-muted: var(--r-leise);
+  --qm-muted: var(--r-leise); --lg-muted: var(--r-leise); --rw-muted: var(--r-leise); --ctl-muted: var(--r-leise);
+}
+/* Weiße Schrift auf Akzentfläche (Zähler, gewählte Filter): In dunklen Designs ist der Akzent hell – dort die dunklere Fläche */
+:root[data-design] body.r :is(.stab th .st-fbtn.on, .st-filterknopf .st-fzahl:not(:empty), .ezp-g[aria-pressed="true"], .ob-o[aria-selected="true"] .ob-z,
+  .ctl-ua-zahl, .ctl-ua-fchip[aria-pressed="true"]) { background: var(--d-akz-weiss); border-color: var(--d-akz-weiss); color: #ffffff; }
+/* Überschriften */
+:root[data-design] body.r :is(h1, h2, h3) { font-family: var(--d-kopf, var(--font)); font-style: var(--d-kopf-stil, normal); text-transform: var(--d-kopf-gross, none);
+  letter-spacing: var(--d-kopf-weite, 0); font-size-adjust: var(--d-kopf-xhoehe, none); }
+
+/* ── 3. Formen ── */
+/* Eckige Designs: keine Rundung, nirgends (auch Marken, Schalter und Zähler) */
+:root:is([data-design="kontor"], [data-design="cyber"], [data-design="reconquista"], [data-design="kontrast"]) body.r *,
+:root:is([data-design="kontor"], [data-design="cyber"], [data-design="reconquista"], [data-design="kontrast"]) body.r *::before,
+:root:is([data-design="kontor"], [data-design="cyber"], [data-design="reconquista"], [data-design="kontrast"]) body.r *::after { border-radius: 0 !important; }
+/* Tabellenköpfe in Versalien */
+:root:is([data-design="kontor"], [data-design="cyber"], [data-design="hafen"], [data-design="reconquista"]) body.r th { text-transform: uppercase; letter-spacing: .06em; }
+/* Felder mit eigener Rundung (düster, Hafen, Kreidetafel) */
+:root:is([data-design="duester"], [data-design="hafen"]) body.r :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) { border-radius: 12px; }
+:root:is([data-design="duester"], [data-design="hafen"]) body.r :is(.btn, .db-knopf) { border-radius: 999px; }
+
+/* Kontor: Doppellinien */
+:root[data-design="kontor"] body.r :is(.r-karte, .db-tile:not(.gesperrt), dialog.modal, .btn:not(.primary), .db-knopf:not(.primaer)) { border: 3px double var(--r-linie-2); }
+
+/* Cyber: abgeschrägte Ecken an Knöpfen und Kacheln (nie an Behältern mit Menüs – clip-path schnitte sie ab), Raster im Grund.
+   Mit Tastaturfokus ohne Schnitt, damit der Fokusrahmen ganz sichtbar bleibt. */
+:root[data-design="cyber"] body.r { background-image: linear-gradient(rgba(0, 229, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .045) 1px, transparent 1px); background-size: 32px 32px; }
+:root[data-design="cyber"][data-darstellung="einfach"] body.r { background-image: none; }
+:root[data-design="cyber"] body.r :is(.btn, .db-knopf) { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); text-transform: uppercase; letter-spacing: .05em; }
+:root[data-design="cyber"] body.r .db-tile { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+:root:is([data-design="cyber"], [data-design="reconquista"]) body.r :is(.btn, .db-knopf, .db-tile):focus-visible { clip-path: none; }
+
+/* Düster: große Rundungen, Linien fast unsichtbar (Flächen trennen sich über die Helligkeit) */
+:root[data-design="duester"] body.r :is(.r-karte, .db-tile, dialog.modal) { border-radius: 20px; }
+
+/* Hamburg: schräge Hauptknöpfe, blauer Balken über Karten und Kacheln */
+:root[data-design="hamburg"] body.r :is(.btn.primary, .db-knopf.primaer) { transform: skewX(-10deg); text-transform: uppercase; letter-spacing: .03em; }
+:root[data-design="hamburg"] body.r :is(.r-karte, .db-tile) { border-radius: 4px; }
+:root[data-design="hamburg"] body.r :is(.r-karte, .db-tile:not(.off)) { border-top: 4px solid var(--r-akzent); }
+
+/* Hafen: weiche Karten */
+:root[data-design="hafen"] body.r :is(.r-karte, .db-tile, dialog.modal) { border-radius: 18px; }
+
+/* Kreidetafel: gestrichelte Linien, leicht schiefe Ecken */
+:root[data-design="tafel"] body.r :is(.btn, .db-knopf, .r-karte, .db-tile, dialog.modal, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  border-style: dashed; border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+
+/* Reconquista: Hauptknöpfe als Wimpel, Kacheln mit gestuften Ecken, goldene Linien */
+:root[data-design="reconquista"] body.r :is(.btn.primary, .db-knopf.primaer) { clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); padding-inline: 22px; }
+:root[data-design="reconquista"] body.r .db-tile { clip-path: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 8px 8px); }
+:root[data-design="reconquista"] body.r :is(.r-karte, .db-tile:not(.gesperrt), dialog.modal) { border-width: 2px; }
+
+/* Kontrast: dicke Linien, harte Schatten */
+:root[data-design="kontrast"] body.r :is(.r-karte, .db-tile:not(.off), dialog.modal) { border: 2px solid #000000; box-shadow: 5px 5px 0 #000000; }
+:root[data-design="kontrast"] body.r :is(.btn, .db-knopf) { border-width: 2px; }
+
+/* ── Fenster „Design wählen“ (rahmen.js) ── */
+.r-design-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.r-design-wahl { display: flex; flex-direction: column; gap: 8px; min-height: 44px; padding: 8px; text-align: left; font: inherit; color: var(--r-text); cursor: pointer;
+  background: var(--r-flaeche); border: 2px solid var(--r-linie-2); border-radius: 12px; }
+.r-design-wahl:hover { background: var(--r-flaeche-2); }
+.r-design-wahl[aria-pressed="true"] { border-color: var(--r-text); }
+.r-design-bild { display: flex; height: 64px; overflow: hidden; border-radius: 7px; background: var(--r-grund); border: 1px solid rgba(128, 128, 128, .45); }
+.r-design-bild-leiste { flex: none; width: 24%; background: var(--r-leiste); }
+.r-design-bild-karte { flex: 1; margin: 9px; padding: 0 9px; display: flex; align-items: center; justify-content: space-between; background: var(--r-flaeche); border: 1px solid var(--r-linie-2); color: var(--r-text);
+  font-family: var(--d-kopf, var(--font)); font-style: var(--d-kopf-stil, normal); text-transform: var(--d-kopf-gross, none); font-size: 17px; font-weight: 700; line-height: 1; }
+.r-design-bild-knopf { width: 26px; height: 10px; background: var(--r-akzent); }
+.r-design-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 2px; font-size: 14px; font-weight: 600; }
+.r-design-wahl[aria-pressed="true"] .r-design-name::after { content: "gewählt"; font-size: 11.5px; font-weight: 600; color: var(--r-leise); }
+.r-design-art { padding: 0 2px 2px; font-size: 12.5px; line-height: 1.35; color: var(--r-leise); }
+
+}
