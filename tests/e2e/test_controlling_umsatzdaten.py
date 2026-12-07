@@ -198,6 +198,8 @@ K = {}
 for i, (u, _, _, p, _) in enumerate(NUTZER):
     K[u] = Client(f'198.51.100.{30 + i}'); assert K[u].call('login', {'username': u, 'password': p})[0] == 200
 INA, SAM, EKA, OLAF, EDE, BEA = K['ina'], K['sam'], K['eka'], K['olaf'], K['ede'], K['bea']
+# Teile der Zwischenablage heißen <Mitarbeiter>_<Importlauf>-<Monat> (Mengengrenze je Mitarbeiter, Sicherheitsaudit run-4)
+INA_W = re.sub(r'[^a-zA-Z0-9]', '', [u['id'] for u in A.call('users')[1]['users'] if u['username'] == 'ina'][0])
 
 # ── Registrierung ──
 st, r = A.call('import_arten')
@@ -270,7 +272,7 @@ check('Teil passt nicht zum Monat: 422', st == 422, r)
 check('Teil ohne CSRF: 403', Client('198.51.100.99').call('import_teil', {'art': 'umsatzdaten'})[0] in (401, 403))
 fehler_teile = [k for k in v['teile'] if teil(INA, k, TEILE_A[k])[0] != 200]
 check('alle Teile übertragen (Prüfsumme aus Python = Server)', not fehler_teile, fehler_teile)
-check('Teile liegen in der Zwischenablage', storage_raw(f'controlling-umsatzteile/{UP}-2025-01') is not None)
+check('Teile liegen in der Zwischenablage', storage_raw(f'controlling-umsatzteile/{INA_W}_{UP}-2025-01') is not None)
 st, r = uebernehmen(INA, DATEN_A, v['stand'] + 1)
 check('veralteter Stand: 409', st == 409, r)
 st, r = uebernehmen(SAM, DATEN_A, v['stand'])
@@ -285,7 +287,7 @@ check('Verzeichnis: 22 Monate, Kunden und Artikel, Importverlauf mit Zeitraum un
       and idx['kunden'] == sorted(INFO_K) and sorted(idx['artikel']) == sorted(INFO_A) and idx['importe'][0]['vonName'] == 'Ina Import'
       and idx['importe'][0]['zeitraum'] == [DATEN_A['zeitraum']['von'], DATEN_A['zeitraum']['bis']] and idx['importe'][0]['neu'] == 22, idx and idx.get('importe'))
 check('Monat gespeichert mit Prüfsumme der Datei', dokument('controlling-umsatzdaten/2025-03')['hash'] == DATEN_A['monate']['2025-03']['hash'])
-check('Zwischenablage nach der Übernahme leer', storage_raw(f'controlling-umsatzteile/{UP}-2025-01') is None)
+check('Zwischenablage nach der Übernahme leer', storage_raw(f'controlling-umsatzteile/{INA_W}_{UP}-2025-01') is None)
 log = dokument('protokoll/' + dt.datetime.now(dt.timezone.utc).strftime('%Y-%m')) or []
 ein = json.dumps([e for e in log if e.get('a') == 'controlling' and 'Umsatzdaten' in json.dumps(e, ensure_ascii=False)], ensure_ascii=False)
 check('Protokoll: Übernahme mit Datei, Zeitraum und Monaten, ohne Beträge', 'Umsatzdaten aus „Umsatz-Test.csv“ übernommen' in ein and '22 neu' in ein and '€' not in ein
@@ -419,11 +421,15 @@ else:
     os.utime(os.path.join(datenordner(ALT), ALT + '.php'), (1000, 1000))
 assert teil(INA, '2025-01', TEILE_A['2025-01'], upload='5' * 32)[0] == 200
 check('alter Teil verschwindet schon beim Hochladen eines Teils, ohne jede Übernahme', storage_raw(ALT) is None)
-for i in range(1200):
-    storage_write('controlling-umsatzteile/' + '4' * 32 + '-%04d-%02d' % (2000 + i // 12, i % 12 + 1), {'von': 'x', 't': 0, 'monat': '2000-01', 'hash': '0' * 64, 'zeilen': []})
+for i in range(1200):   # ein anderer Mitarbeiter hat die Grenze voll – Ina sperrt das nicht (Sicherheitsaudit run-4)
+    storage_write('controlling-umsatzteile/ufremd_' + '4' * 32 + '-%04d-%02d' % (2000 + i // 12, i % 12 + 1), {'von': 'ufremd', 't': 0, 'monat': '2000-01', 'hash': '0' * 64, 'zeilen': []})
+st, r = teil(INA, '2025-02', TEILE_A['2025-02'], upload='5' * 32)
+check('Grenze eines anderen Mitarbeiters voll: Inas Teil wird trotzdem abgelegt', st == 200 and storage_raw(f'controlling-umsatzteile/{INA_W}_' + '5' * 32 + '-2025-02') is not None, (st, r))
+for i in range(1198):
+    storage_write(f'controlling-umsatzteile/{INA_W}_' + '4' * 32 + '-%04d-%02d' % (2000 + i // 12, i % 12 + 1), {'von': 'x', 't': 0, 'monat': '2000-01', 'hash': '0' * 64, 'zeilen': []})
 st, r = teil(INA, '2025-03', TEILE_A['2025-03'], upload='5' * 32)
-check('über der Mengengrenze der Zwischenablage: 429, der Teil wird nicht abgelegt', st == 429 and 'Importteile' in r.get('error', '')
-      and storage_raw('controlling-umsatzteile/' + '5' * 32 + '-2025-03') is None, (st, r))
+check('über der eigenen Mengengrenze der Zwischenablage: 429, der Teil wird nicht abgelegt', st == 429 and 'Importteile' in r.get('error', '')
+      and storage_raw(f'controlling-umsatzteile/{INA_W}_' + '5' * 32 + '-2025-03') is None, (st, r))
 entfernen('controlling-umsatzteile/')   # Testreste, darunter der Teil der abgewiesenen Übernahme
 check('Zwischenablage nach dem Aufräumen des Tests leer', not storage_docs('controlling-umsatzteile'), list(storage_docs('controlling-umsatzteile')))
 
