@@ -8,9 +8,9 @@ Kundenlisten/-details folgen auch den bestehenden Wartungs- und Länderregeln.
 
 | Aktion | Methode | Berechtigung | Eingabe |
 | --- | --- | --- | --- |
-| bestellungen | GET | editor/admin | q, workflow, offset, limit (1–100; Standard 25), optional archiv (Jahr, z. B. 2026) – Antwort zusätzlich archiv, archivJahre, archivTage, aufbewahrenBis |
+| bestellungen | GET | editor/admin | q, workflow, offset, limit (1–100; Standard 25), optional archiv (Jahr, z. B. 2026) – Antwort zusätzlich archivJahre, archivTage, aufbewahrenBis |
 | bestellung | GET | editor/admin | nr, optional archiv (Jahr) |
-| bestellungen_archivieren | POST | Recht bestellungen.bearbeiten | confirm: true – archiviert erledigte/stornierte Vorgänge sofort, Antwort anzahl |
+| bestellungen_archivieren | POST | Recht bestellungen.bearbeiten | confirm: true – archiviert abgeschlossene Vorgänge ohne offene E-Mail, älter als ein Tag, sofort; Antwort anzahl |
 | bestellung_save | POST | editor/admin | nr, revision (Integer), workflow, assignee (Nutzer-ID oder leer), note (max. 2.000 Zeichen) |
 | kunde_bestellungen | GET | angemeldeter Kunde ohne Passwortwechselpflicht | q, workflow, offset, limit |
 | kunde_bestellung_detail | GET | Eigentümer des Vorgangs | nr |

@@ -6,7 +6,7 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 
 | Modul | Kennung | Dateien | Funktionen |
 | --- | --- | --- | --- |
-| [Angebot](angebot.md) | `angebot` | 63 | 1002 |
+| [Angebot](angebot.md) | `angebot` | 63 | 1004 |
 | [Bestand](bestand.md) | `bestand` | 10 | 76 |
 | [Leergut](leergut.md) | `leergut` | 4 | 147 |
 | [CRM](crm.md) | `crm` | 14 | 334 |
@@ -21,4 +21,4 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 242 |
 | [Sicherheit](sicherheit.md) | `sicherheit` | 5 | 109 |
 | [Dashboard](dashboard.md) | `dashboard` | 2 | 45 |
-| [Plattformkern](plattform.md) | `plattform` | 130 | 1313 |
+| [Plattformkern](plattform.md) | `plattform` | 130 | 1316 |

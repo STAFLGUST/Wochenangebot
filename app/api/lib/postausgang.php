@@ -128,7 +128,7 @@ function postausgang_lauf(?int $jetzt = null): array
     catch (Throwable $e) { store_rollback(); error_log('[postausgang] Artikelauszug: ' . $e->getMessage()); }
     if ($durchsicht) {
         // abgeschlossene Bestellwünsche archivieren (orders.php) – vor der Durchsicht, die danach weniger liest
-        try { if ($n = order_archivieren(false, 'Postausgang')) audit('bestellung', $n . ' abgeschlossene Bestellwünsche archiviert', [], ['username' => 'postausgang', 'name' => 'Postausgang', 'role' => 'system']); }
+        try { order_archivieren(false, ['username' => 'postausgang', 'name' => 'Postausgang', 'role' => 'system']); }
         catch (Throwable $e) { store_rollback(); error_log('[postausgang] Archiv: ' . $e->getMessage()); }
         postausgang_durchsicht($r);   // zuletzt: liest alle Vorgänge, der teuerste Schritt
     }

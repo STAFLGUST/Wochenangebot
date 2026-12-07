@@ -379,8 +379,12 @@ bleiben gespeichert, gelöschte IDs kommen in `geloescht`.
 
 Archiv der Bestellwünsche (seit 07.12.2026, `orders.php`): `order_archivieren()` verschiebt abgeschlossene Vorgänge aus
 `bestellungen` (Kundenseite) nach `bestellungen-archiv/<Jahr der Nummer>` (Mitarbeiterseite) –
-`{jahr, aufbewahrenBis, bestellungen: [Vorgang unverändert + archiviert, archiviertVon]}`. Erst Archiv, dann Liste (ein Abbruch
-lässt einen Vorgang doppelt stehen, der nächste Lauf räumt ab); die höchste Nummer des laufenden Jahres bleibt in
+`{jahr, aufbewahrenBis, bestellungen: [Vorgang unverändert + archiviert, archiviertVon]}`. Zwei getrennt gespeicherte Schritte
+(die Dokumente liegen in verschiedenen Bereichen, eine gemeinsame Sperre würde die Liste vor dem Archiv festschreiben): erst
+das Archiv (vorhandener Vorgang wird durch die neuere Fassung ersetzt), dann aus der Liste nur, was dort noch in derselben
+`revision` steht. Ein Abbruch dazwischen lässt einen Vorgang doppelt stehen, der nächste Lauf räumt ab. Fällig: abgeschlossen
+(`ORDER_NEXT` ohne Folgezustand), keine E-Mail außer `sent` (`order_mail_offen`), älter als ein Tag (`order_replay`,
+Tagesgrenze), automatisch 90 Tage nach der letzten Änderung. Die höchste Nummer (`order_nr_teile`, über alle Jahre) bleibt in
 `bestellungen`, weil die Kundenseite – auch eine Vorversion – daraus die nächste Nummer zählt. Lesen: Aktionen `bestellungen`
 und `bestellung` mit `&archiv=<Jahr>` (nur Mitarbeiter).
 

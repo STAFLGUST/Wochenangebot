@@ -447,10 +447,10 @@
         </tr>`).join('');
       host.innerHTML = `<form id="orders-filter" class="ed-toolbar ord-filter">
           <label class="search">${icon('search')}<input name="q" type="search" value="${esc(orderQuery)}" placeholder="Nummer, Firma oder Referenz" aria-label="Bestellwunsch suchen"></label>
-          <select name="workflow" class="in" aria-label="Status"><option value="">Alle Status</option>${Object.entries(ORDER_LABELS).map(([k, v]) => `<option value="${k}"${orderFilter === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+          <select name="workflow" class="in" aria-label="Status"><option value="">Alle Status</option>${Object.entries(ORDER_LABELS).filter(([k]) => !orderArchiv || !ORDER_NEXT[k].length).map(([k, v]) => `<option value="${k}"${orderFilter === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
           ${r.archivJahre.length || orderArchiv ? `<select name="archiv" class="in" aria-label="Bestand oder Archiv"><option value="">Aktuelle Vorgänge</option>${r.archivJahre.map((j) => `<option value="${esc(j)}"${orderArchiv === j ? ' selected' : ''}>Archiv ${esc(j)}</option>`).join('')}</select>` : ''}
           <button class="btn" type="submit">Anzeigen</button>
-          ${!orderArchiv && may('bestellungen.bearbeiten') ? `<button class="btn" type="button" data-orders-archivieren title="Erledigte und stornierte Vorgänge sofort ins Archiv – sonst automatisch ${esc(r.archivTage)} Tage nach der letzten Änderung">${icon('box')}Abgeschlossene archivieren</button>` : ''}
+          ${!orderArchiv && may('bestellungen.bearbeiten') ? `<button class="btn" type="button" data-orders-archivieren title="Erledigte und stornierte Vorgänge ohne offene E-Mail ins Archiv (ab einem Tag nach Eingang) – sonst automatisch ${esc(r.archivTage)} Tage nach der letzten Änderung">${icon('box')}Abgeschlossene archivieren</button>` : ''}
           <span class="ed-hint">${plural(r.total, 'Bestellwunsch', 'Bestellwünsche')} · Bearbeitungsstatus ist intern und keine Auftragsbestätigung</span>
         </form>
         ${orderArchiv ? `<p class="hint">Archiv ${esc(orderArchiv)} – nur lesen, aufbewahrt bis ${esc(dmyIso(r.aufbewahrenBis))}.</p>` : ''}
@@ -580,7 +580,7 @@
     if (b && b.hasAttribute('data-orders-reload')) { renderOrdersView(); return; }
     if (b && b.hasAttribute('data-orders-archivieren')) {
       (async () => {
-        if (!(await confirmBox('Abgeschlossene Bestellwünsche archivieren?', 'Erledigte und stornierte Vorgänge ohne wartenden E-Mail-Versand wandern ins Archiv ihres Jahres (10 Jahre aufbewahrt, nur lesen). Kunden sehen sie im Portal nicht mehr.', 'Archivieren'))) return;
+        if (!(await confirmBox('Abgeschlossene Bestellwünsche archivieren?', 'Erledigte und stornierte Vorgänge, die mindestens einen Tag alt sind und keine offene E-Mail haben, wandern ins Archiv ihres Jahres (10 Jahre aufbewahrt, nur lesen). Die zuletzt vergebene Nummer bleibt in der Liste. Kunden sehen archivierte Vorgänge im Portal nicht mehr.', 'Archivieren'))) return;
         b.disabled = true;
         try { const r = await api('bestellungen_archivieren', { body: { confirm: true } }); toast(r.anzahl ? `${plural(r.anzahl, 'Bestellwunsch', 'Bestellwünsche')} archiviert.` : 'Keine abgeschlossenen Bestellwünsche zum Archivieren.'); orderOffset = 0; renderOrdersView(); }
         catch (ex) { toast(ex.message); b.disabled = false; }
