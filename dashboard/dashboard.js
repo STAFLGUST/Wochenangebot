@@ -427,6 +427,7 @@
   /* Hell/Dunkel wie auf der Angebotsseite (gleicher Speicherschlüssel, theme.js setzt es vor dem ersten Zeichnen) */
   const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
     || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.addEventListener('stafl-theme', themaKnopf);   // Wechsel von außen (Fenster „Design wählen“, theme.js)
   function themaKnopf() {
     const b = $('#db-theme'), d = dunkel();
     b.innerHTML = icon(d ? 'sun' : 'moon');

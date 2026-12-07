@@ -1,0 +1,128 @@
+# Schriften der Designs (app/assets/designs.css) – aus den npm-Paketen von Fontsource, unverändert übernommen (Teilmenge „latin“).
+# Lizenz je Schrift: SIL Open Font License 1.1 (LICENSE-Designschriften.txt). sha256 = Prüfsumme der Datei im Paket und hier.
+
+[[schrift]]
+datei = "alegreya-sans-latin-400-normal.woff2"
+paket = "@fontsource/alegreya-sans"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/alegreya-sans/-/alegreya-sans-5.3.1.tgz"
+sha256 = "b2a5a35a2563a2f9bf9fb91939fc6ea6c115e9811cda5c4a37d02f623c7c4dbe"
+
+[[schrift]]
+datei = "alegreya-sans-latin-500-normal.woff2"
+paket = "@fontsource/alegreya-sans"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/alegreya-sans/-/alegreya-sans-5.3.1.tgz"
+sha256 = "55b61d22cc7afd0bca94d17a84f0e92963b8f5216dbfbde56b2f6cf530c9b2dd"
+
+[[schrift]]
+datei = "alegreya-sans-latin-700-normal.woff2"
+paket = "@fontsource/alegreya-sans"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/alegreya-sans/-/alegreya-sans-5.3.1.tgz"
+sha256 = "5acd19a588614d23e52b741a21dd8555178ab4932c3195c6d8fb4b296f84acae"
+
+[[schrift]]
+datei = "atkinson-hyperlegible-latin-400-normal.woff2"
+paket = "@fontsource/atkinson-hyperlegible"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/atkinson-hyperlegible/-/atkinson-hyperlegible-5.3.1.tgz"
+sha256 = "d64ba838ef5472bba248620ec4fd8b5aa7cf0db2908e0bb230600caf279ba7bc"
+
+[[schrift]]
+datei = "atkinson-hyperlegible-latin-700-normal.woff2"
+paket = "@fontsource/atkinson-hyperlegible"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/atkinson-hyperlegible/-/atkinson-hyperlegible-5.3.1.tgz"
+sha256 = "140e2bd25a7315c8a062508391426b0d8c3297400c947b8d847be28f73a199f0"
+
+[[schrift]]
+datei = "barlow-latin-400-normal.woff2"
+paket = "@fontsource/barlow"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.1.tgz"
+sha256 = "b0a8ad37ac45f5fb22ced461576db72e44e295107aad7a9c8a7a4bad728fd03b"
+
+[[schrift]]
+datei = "barlow-latin-500-normal.woff2"
+paket = "@fontsource/barlow"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.1.tgz"
+sha256 = "cd759df8ef9efc98fee14307b4eb5ba27f08b1f8f2f3ad2872432e25c89907a8"
+
+[[schrift]]
+datei = "barlow-latin-600-normal.woff2"
+paket = "@fontsource/barlow"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.1.tgz"
+sha256 = "4b52ddd4836b592df0e4832b8286956883cdc651b015126bdd18f184b7f90cc3"
+
+[[schrift]]
+datei = "barlow-semi-condensed-latin-700-italic.woff2"
+paket = "@fontsource/barlow-semi-condensed"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/barlow-semi-condensed/-/barlow-semi-condensed-5.3.1.tgz"
+sha256 = "dc95a9a77fa4ee13dbeb26149f93882d64157d6a361dd2ff48263aba2b47139d"
+
+[[schrift]]
+datei = "chakra-petch-latin-400-normal.woff2"
+paket = "@fontsource/chakra-petch"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/chakra-petch/-/chakra-petch-5.3.1.tgz"
+sha256 = "7d75be85dd1627e27ec151e9a3701e661bc4f8c2a93611bdd92f3a05d6bbd942"
+
+[[schrift]]
+datei = "chakra-petch-latin-500-normal.woff2"
+paket = "@fontsource/chakra-petch"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/chakra-petch/-/chakra-petch-5.3.1.tgz"
+sha256 = "36ad966cb653de70ba37355c41003b02de8940b2df6cbcd46480a6ad8cadd65d"
+
+[[schrift]]
+datei = "chakra-petch-latin-600-normal.woff2"
+paket = "@fontsource/chakra-petch"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource/chakra-petch/-/chakra-petch-5.3.1.tgz"
+sha256 = "a5888696e9eb1b4bbbecc8eb3922b8369f49d4bddb72263e033cbd17f399be76"
+
+[[schrift]]
+datei = "caveat-latin-wght-normal.woff2"
+paket = "@fontsource-variable/caveat"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource-variable/caveat/-/caveat-5.3.1.tgz"
+sha256 = "891951df5e8b5b0f0bc760d31375405e795c666b5add70437de12d4a6482b33f"
+
+[[schrift]]
+datei = "cinzel-latin-wght-normal.woff2"
+paket = "@fontsource-variable/cinzel"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource-variable/cinzel/-/cinzel-5.3.1.tgz"
+sha256 = "09941fb1c169c38fd414536b37690057fc01b3117a5c63dd6571186540c8f370"
+
+[[schrift]]
+datei = "ibm-plex-sans-latin-wght-normal.woff2"
+paket = "@fontsource-variable/ibm-plex-sans"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource-variable/ibm-plex-sans/-/ibm-plex-sans-5.3.1.tgz"
+sha256 = "e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470"
+
+[[schrift]]
+datei = "source-sans-3-latin-wght-normal.woff2"
+paket = "@fontsource-variable/source-sans-3"
+version = "5.3.2"
+quelle = "https://registry.npmjs.org/@fontsource-variable/source-sans-3/-/source-sans-3-5.3.2.tgz"
+sha256 = "19143dca075972bc84e3fd9eab7416dd40cc565dccb2435a044bdfabe060c7d5"
+
+[[schrift]]
+datei = "source-serif-4-latin-wght-normal.woff2"
+paket = "@fontsource-variable/source-serif-4"
+version = "5.3.2"
+quelle = "https://registry.npmjs.org/@fontsource-variable/source-serif-4/-/source-serif-4-5.3.2.tgz"
+sha256 = "382475f38242c52d42a3e5ff8dc69b5d73f10d0d21e4550b5fe232984688779a"
+
+[[schrift]]
+datei = "space-grotesk-latin-wght-normal.woff2"
+paket = "@fontsource-variable/space-grotesk"
+version = "5.3.1"
+quelle = "https://registry.npmjs.org/@fontsource-variable/space-grotesk/-/space-grotesk-5.3.1.tgz"
+sha256 = "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d"

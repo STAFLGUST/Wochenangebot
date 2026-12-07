@@ -1740,6 +1740,7 @@
   const LADEN = { lage: lageTab, notfall: notfallTab, firewall: firewallTab, sitzungen: sitzungenTab, datei: () => dateiTab(false), ereignisse: ereignisseTab, einstellungen: einstellungenTab, konten: kontenTab, system: systemTab };
 
   /* ---------- Hell/Dunkel ---------- */
+  document.addEventListener('stafl-theme', themaKnopf);   // Wechsel von außen (Fenster „Design wählen“, theme.js)
   function themaKnopf() {
     const b = $('#sic-theme');
     const dunkel = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);

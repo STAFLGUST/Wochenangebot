@@ -131,6 +131,7 @@ SUITES['module_status'] = (8790, 'data-seed', True)   # Modulzustand zur Laufzei
 SUITES['aktionsregister'] = (8790, 'data-seed', True)   # Register wirkt für jede Aktion (Schreibschutz, 404)
 SUITES['protokoll'] = (8790, 'data-seed', True)   # Aufbewahrung des Aktivitätsprotokolls (6 Monate)
 SUITES['herkunft'] = (8790, 'data-seed', True)   # Herkunftsprüfung im API-Einstieg (GR-109), fremde Seite auf AUX_PORT
+SUITES['designs'] = (8790, 'data-seed', True)   # Designs je Nutzer (designs.css), braucht das Dashboard
 SUITES['dashboard'] = (8790, 'data-seed', True)   # Mitarbeiter-Dashboard (dashboard/, liegt außerhalb von app/)
 SUITES['oidc_kern'] = (8790, 'data-seed', True, {'WA_OIDC': '1', 'WA_OIDC_ISSUER': 'https://login.example/realms/mitarbeiter', 'WA_OBERFLAECHE': 'angebot.eingabe'})   # Keycloak-Host ohne Modul (GR-110, GR-109)
 SUITES['oidc_dashboard'] = (8790, 'data-seed', True, {'WA_OIDC': '1', 'WA_OIDC_ISSUER': 'https://login.example/realms/mitarbeiter', 'WA_OBERFLAECHE': 'dashboard.start'})   # Dashboard-Host: nur Grundaktionen (GR-109)
@@ -186,7 +187,7 @@ GEWICHT = {
     'fehlerpruefung': 14, 'kundengruppen': 13, 'importzentrale': 13, 'versand': 12, 'containerimport': 10, 'containerimport_whisp': 30, 'containerimport_visec': 20, 'containerimport_schlachthof': 20, 'containerimport_tracking': 20, 'containerimport_farmer': 20, 'containerimport_hafen': 20, 'containerimport_geodaten': 15, 'containerimport_dokumente': 25, 'containerimport_kalkulation': 20, 'preisaenderung': 20, 'kundenimport': 12,
     'sicherheit_druck': 11, 'angebotsliste': 11, 'stock_overview': 11, 'sicherheit_it': 10, 'auswertung': 9,
     'benachrichtigung': 9, 'vertreter': 9, 'admin_confirmation': 8, 'einkauf': 8, 'wartung': 7,
-    'order_management_ui': 7, 'bestellung_archiv': 8, 'nutzer_anlegen': 7, 'mhd_mail': 6, 'mail_intern': 5, 'postausgang': 9, 'datentrennung': 6, 'auth_hardening': 7, 'web_app': 7, 'dashboard': 6,
+    'order_management_ui': 7, 'bestellung_archiv': 8, 'nutzer_anlegen': 7, 'mhd_mail': 6, 'mail_intern': 5, 'postausgang': 9, 'datentrennung': 6, 'auth_hardening': 7, 'web_app': 7, 'dashboard': 6, 'designs': 9,
     'passwortpruefung': 6, 'bestaetigung': 6, 'geo_ip': 6, 'integritaet': 6, 'sitzung_cookie': 6, 'design': 5,
     'testumgebung': 5, 'modul_wartung': 5, 'bestand_pdf': 5, 'modulverwaltung': 4, 'order_outbox_ui': 4,
     'admin_confirmation_ui': 4, 'herkunft': 4, 'legal_pages': 2, 'order_outbox': 1, 'order_management': 1,
@@ -323,7 +324,7 @@ def run(name):
 
 
 # Noch nicht produktiv ausgelieferte Oberflächen (nicht in app/): nur in der jeweiligen Testgruppe unter dem Testserver
-ZUSATZ = {'dashboard': [('dashboard', 'dashboard')], 'einheit': [('dashboard', 'dashboard')], 'rollen': [('dashboard', 'dashboard')],
+ZUSATZ = {'dashboard': [('dashboard', 'dashboard')], 'designs': [('dashboard', 'dashboard')], 'einheit': [('dashboard', 'dashboard')], 'rollen': [('dashboard', 'dashboard')],
           'sicherheit_modul': [('dashboard', 'dashboard')], 'integritaet': [('dashboard', 'dashboard')]}   # integritaet: Dashboard in der Prüfliste
 
 # Testzustand des Modulregisters für einzelne Gruppen: um Testfreigabe und Produktivfreigabe der Modulverwaltung zu

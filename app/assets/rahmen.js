@@ -54,6 +54,7 @@
     pfeil: '<path d="m9 5.5 6.5 6.5L9 18.5"/>',
     schliessen: '<path d="M6 6l12 12M18 6 6 18"/>',
     pin: '<path d="M9 3.5h6l-.8 6 3.3 3v1.5h-11V12.5l3.3-3z"/><path d="M12 14v6.5"/>',
+    design: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.8 0-1 .8-1.7 1.9-1.7H17a3.5 3.5 0 0 0 3.5-3.5c0-4-3.8-7.3-8.5-7.3z"/><path d="M8 11h.01M11.5 7.5h.01M15.8 8.8h.01"/>',
     zurueck: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',   // wie #i-back der Modulseiten
   };
   const symbol = (name, cls = 'r-i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${PFADE[name] || PFADE.raster}</svg>`;
@@ -124,6 +125,31 @@
   /* Breite am Desktop: r-fest (Pin, am Konto) = immer breit; sonst schmal und r-auf, solange Mauszeiger oder Tastatur auf der
      Leiste sind. Aufklappen kurz verzögert (kein Aufspringen beim Überfahren), Zuklappen etwas später (kein Flackern). */
   const DESKTOP = '(min-width: 901px)', AUF_MS = 150, ZU_MS = 300;
+  /* Fenster „Design wählen“ (Inhaber 07.12.2026): Vorschau je Design, ein Klick stellt um und speichert am Konto
+     (theme.js: STAFL_THEME.design). Farben, Schrift und Formen der Designs stehen in designs.css. */
+  function designFenster() {
+    const T = window.STAFL_THEME;
+    menue(false, false);   // am Handy: Menü zu, wie bei der Suche
+    let d = document.getElementById('r-design');
+    if (!d) {
+      d = document.createElement('dialog');
+      d.id = 'r-design'; d.className = 'modal wide'; d.setAttribute('aria-labelledby', 'r-design-titel');
+      d.innerHTML = '<div class="dlg-head"><div><h2 id="r-design-titel">Design wählen</h2><p>Gilt für Ihr Konto auf jedem Gerät. Aufbau und Abläufe bleiben in jedem Design gleich.</p></div></div>'
+        + '<div class="dlg-body"><div class="r-design-liste">' + T.designs.map((x) => `<button class="r-design-wahl" type="button" data-design-wahl="${esc(x.id)}" aria-pressed="false">`
+          + `<span class="r-design-bild" data-design-vorschau="${esc(x.id)}" aria-hidden="true"><span class="r-design-bild-leiste"></span><span class="r-design-bild-karte">Aa<span class="r-design-bild-knopf"></span></span></span>`
+          + `<span class="r-design-name">${esc(x.name)}</span><span class="r-design-art">${esc(x.art)}</span></button>`).join('') + '</div></div>'
+        + '<div class="dlg-foot"><button class="btn" type="button" data-design-zu>Schließen</button></div>';
+      document.body.appendChild(d);
+      d.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-design-wahl]');
+        if (b) { T.design(b.dataset.designWahl); markieren(); } else if (e.target.closest('[data-design-zu]')) d.close();
+      });
+    }
+    function markieren() { for (const b of d.querySelectorAll('[data-design-wahl]')) b.setAttribute('aria-pressed', String(b.dataset.designWahl === T.designAktuell())); }
+    markieren();
+    d.showModal();
+  }
+
   const leiste = { fest: false, csrf: '', nutzer: null, uhr: 0 };
   function aufklappen(auf, sofort) {
     clearTimeout(leiste.uhr);
@@ -244,8 +270,11 @@
       + `<div class="r-fuss"><span class="r-initialen" id="r-initialen" title="${esc(name)}" aria-hidden="true">${esc(initialen(name))}</span>`
       + `<span class="r-person"><span class="sr-only">Angemeldet als </span><span class="r-name" id="r-nutzer-name">${esc(name)}</span>`
       + (n.rollenName ? `<span class="r-rolle" id="r-rolle">${esc(n.rollenName)}</span>` : '') + '</span>'
+      + (name && window.STAFL_THEME ? `<button class="r-abmelden" id="r-design-knopf" type="button" aria-haspopup="dialog" aria-label="Design wählen" title="Design wählen">${symbol('design')}</button>` : '')
       + (o.abmelden ? `<button class="r-abmelden" id="r-abmelden" type="button" aria-label="Abmelden" title="Abmelden">${symbol('abmelden')}</button>` : '') + '</div>';
     if (o.abmelden) nav.querySelector('#r-abmelden').addEventListener('click', o.abmelden);
+    const dk = nav.querySelector('#r-design-knopf');
+    if (dk) dk.addEventListener('click', designFenster);
     nav.querySelector('#r-suche').addEventListener('click', () => sucheOeffnen());
     such.module = [...apps, ...verw].map((m) => ({ titel: m.name, href: ziel(m.kachel, alle, host), symbol: m.icon, gruppe: 'Anwendungen' }));
     nav.hidden = false;

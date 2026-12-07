@@ -10,6 +10,10 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
    noch überschreiben (GR-108, ADR-003 Befund B-1). Über einfaches HTTP (nur lokale Tests) ohne Präfix, weil Browser
    „__Host-“ dort verwerfen. Das frühere Cookie ohne Präfix wird über HTTPS nicht mehr gelesen, sondern gelöscht. */
 const SITZUNG_COOKIE = 'WA_ADMIN';
+/* Designs, die ein Mitarbeiter am eigenen Konto wählen kann (theme_save, Feld „design“; '' = Standard bzw. Nacht).
+   Gleiche Kennungen wie STAFL_DESIGNS (assets/theme.js) und die Farbblöcke in assets/designs.css – Testgruppe „designs“.
+   Ein Wert, den diese Fassung nicht kennt (Rückfall auf eine ältere), gilt als Standard und bleibt gespeichert (GR-006). */
+const KONTO_DESIGNS = ['kontor', 'cyber', 'duester', 'hamburg', 'hafen', 'tafel', 'reconquista', 'kontrast'];
 function sitzung_cookie_name(): string { return (is_https() ? '__Host-' : '') . SITZUNG_COOKIE; }
 /* Liegt überhaupt eine Sitzung vor – läuft schon eine oder legt der Browser eine Kennung im Cookie vor (wie
    start_session() sie liest)? Nur dann nachsehen; sonst legte jede anonyme Anfrage eine
@@ -135,6 +139,7 @@ function me_payload(array $u): array
                 'perms' => function_exists('user_perms') ? user_perms($u) : [], 'rollenName' => rollen_text($u),
                 'theme' => in_array($u['theme'] ?? '', ['light', 'dark'], true) ? $u['theme'] : '',   // Hell/Dunkel am Konto (theme.js)
                 'darstellung' => in_array($u['darstellung'] ?? '', ['einfach', 'effekte'], true) ? $u['darstellung'] : '',   // einfache Darstellung (theme.js)
+                'design' => in_array($u['design'] ?? '', KONTO_DESIGNS, true) ? $u['design'] : '',   // Design am Konto (designs.css)
                 'leiste' => ($u['leiste'] ?? '') === 'fest' ? 'fest' : '',   // Seitenleiste festgestellt (rahmen.js)
                 // Modulzugang für die Oberfläche dieses Hosts (lib/rechte.php) – die Sperre setzt der Server je Aktion durch
                 'modulzugang' => modul_host_frei($u, $hm = explode('.', oidc_einstellung('WA_OBERFLAECHE') ?: 'angebot.eingabe', 2)[0]),
@@ -147,6 +152,7 @@ function me_payload(array $u): array
             'perms' => function_exists('user_perms') ? user_perms($u) : [], 'rollenName' => rollen_text($u),
                 'theme' => in_array($u['theme'] ?? '', ['light', 'dark'], true) ? $u['theme'] : '',   // Hell/Dunkel am Konto (theme.js)
                 'darstellung' => in_array($u['darstellung'] ?? '', ['einfach', 'effekte'], true) ? $u['darstellung'] : '',   // einfache Darstellung (theme.js)
+                'design' => in_array($u['design'] ?? '', KONTO_DESIGNS, true) ? $u['design'] : '',   // Design am Konto (designs.css)
                 'leiste' => ($u['leiste'] ?? '') === 'fest' ? 'fest' : '',   // Seitenleiste festgestellt (rahmen.js)
             'modulzugang' => ($m = anfrage_modul(null)) === null || modul_host_frei($u, $m), 'modulName' => $m !== null ? (MODULE[$m]['name'] ?? '') : ''];
 }
