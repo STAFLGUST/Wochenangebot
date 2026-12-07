@@ -77,6 +77,10 @@ function clean_incoming($rows): array
     }
     return $out;
 }
+/* Partien einer Bestandsliste insgesamt höchstens (Sicherheitsaudit run-4: 20 000 Artikel × 500 Partien ergaben ein Dokument, an
+   dessen Größe die Bestandsansicht für Mitarbeiter ohne Einkaufspreise an der Speichergrenze abbrach). Ein ganzer Kühlhausbestand
+   hat einige tausend Partien. */
+const BESTAND_PARTIEN_MAX = 30000;
 function clean_stock($b, bool $allowEmpty = false): array
 {
     $src = is_array($b['articles'] ?? null) ? $b['articles'] : [];
@@ -84,6 +88,7 @@ function clean_stock($b, bool $allowEmpty = false): array
     if (count($src) > 20000) throw new InvalidArgumentException('Zu viele Artikel in der Bestandsliste.');
     $out = [];
     $seen = [];
+    $partien = 0;
     foreach ($src as $a) {
         if (!is_array($a)) continue;
         $code = s($a['code'] ?? null, 20, false);
@@ -102,6 +107,8 @@ function clean_stock($b, bool $allowEmpty = false): array
         }
         $kg = clean_kg($a['kg'] ?? null, $code);
         if ($kg <= 0) continue;
+        if (($partien += count($lots)) > BESTAND_PARTIEN_MAX)
+            throw new InvalidArgumentException('Zu viele Partien in der Bestandsliste (höchstens ' . number_format(BESTAND_PARTIEN_MAX, 0, ',', '.') . ').');
         $mhd = clean_date($a['mhd'] ?? null);
         $out[] = ['code' => $code, 'name' => s($a['name'] ?? '', 200) ?: '(ohne Bezeichnung)', 'kg' => $kg, 'mhd' => $mhd,
                   'mhdKg' => $mhd !== null && isset($a['mhdKg']) ? clean_kg($a['mhdKg'], $code) : null, 'lots' => $lots];
