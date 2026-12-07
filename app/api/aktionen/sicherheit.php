@@ -38,7 +38,7 @@ switch ($action) {
                 'verlauf' => $verlauf, 'ich' => ['name' => (string)$me['name'], 'ip' => client_ip()],
                 // Bereitschaft (lib/bereitschaft.php): Leitfaden mit Ansprechpartnern, im Notfall abgehakte Schritte, Übungen
                 'leitfaden' => leitfaden() + ['haken' => $n ? leitfaden_haken_fuer((string)($n['seit'] ?? '')) : []],
-                'proben' => $r['sehen'] || $r['notfall'] ? array_slice(bereit_proben(), 0, 10) : [], 'probeOffen' => probe_offen($me),
+                'proben' => $r['sehen'] || $r['notfall'] ? probe_liste($r['sehen']) : [], 'probeOffen' => probe_sicht(probe_offen($me), $r['sehen']),
                 'zeit' => now()];
         if ($r['sehen']) $out['lage'] = sec_lagebild($me);
         if ($r['sehen']) $out['bericht'] = bericht_anzeige();
@@ -74,14 +74,15 @@ switch ($action) {
 
     case 'sicherheit_probealarm': {
         $me = require_perm('sicherheit.notfall', true);
-        respond(['ok' => true, 'probe' => probe_ausloesen($me), 'proben' => array_slice(bereit_proben(), 0, 10)]);
+        $sehen = sicherheit_rechte($me)['sehen'];
+        respond(['ok' => true, 'probe' => probe_sicht(probe_ausloesen($me), $sehen), 'proben' => probe_liste($sehen)]);
     }
 
     case 'sicherheit_probe_gesehen': {
         $me = require_auth(true);
         $r = sicherheit_rechte($me);
         if (!$r['sehen'] && !$r['notfall']) fail('Dafür fehlt Ihnen die Berechtigung. Bitte an einen Administrator wenden.', 403);
-        respond(['ok' => true, 'probe' => probe_quittieren($me, (string)(body()['id'] ?? ''))]);
+        respond(['ok' => true, 'probe' => probe_sicht(probe_quittieren($me, (string)(body()['id'] ?? '')), $r['sehen'])]);
     }
 
     case 'sicherheit_leitfaden': {

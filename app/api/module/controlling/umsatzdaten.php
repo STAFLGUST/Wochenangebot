@@ -28,7 +28,7 @@ const UMSATZDATEN_MONATE_MAX = 600;        // Monate in einer Datei (50 Jahre)
 const UMSATZDATEN_LISTE_MAX = 50000;       // Kunden- bzw. Artikelnummern in einer Datei
 const UMSATZDATEN_IMPORTE_MAX = 50;        // Einträge im Importverlauf
 const UMSATZDATEN_TEIL_STUNDEN = 24;       // Zwischenablage eines nicht übernommenen Imports (wie ABLAGE_UPLOAD_STUNDEN)
-const UMSATZDATEN_TEILE_MAX = 1200;        // offene Teile in der Zwischenablage (zwei vollständige Importläufe: 2 × UMSATZDATEN_MONATE_MAX)
+const UMSATZDATEN_TEILE_MAX = 1200;        // offene Teile je Mitarbeiter in der Zwischenablage (zwei vollständige Importläufe: 2 × UMSATZDATEN_MONATE_MAX)
 const UMSATZDATEN_TEIL_BYTES = 5242880;    // Bytes eines Teils (JSON) – wie ABLAGE_TEIL_MAX unter der Grenze des API-Einstiegs (6 MB)
 const UMSATZDATEN_RUECKGANG = 0.8;         // Warnung, wenn ein Monat weniger als 80 % der bisherigen Positionen hat
 
@@ -253,25 +253,28 @@ function umsatzdaten_import_teil(array $e, array $me): void
     $teil = ['von' => $me['id'], 't' => time(), 'monat' => $m, 'hash' => $hash, 'zeilen' => $zeilen];
     if (strlen(json_encode($teil, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) > UMSATZDATEN_TEIL_BYTES)
         fail(umsatzdaten_monatsname($m) . ': der Monat ist zu groß für einen Teil.', 413);
-    $name = UMSATZDATEN_TEILE . '/' . $e['upload'] . '-' . $m;
+    $eigen = umsatzdaten_teil_praefix($me);
+    $name = $eigen . $e['upload'] . '-' . $m;
     // Haltefrist gilt auf dem Schreibweg (wie ablage_teil zu Beginn eines Uploads), nicht erst in einer gelungenen
     // Übernahme – sonst bleiben Teile mit Einkaufswerten beliebig lange liegen (regeln/datenverantwortung.toml).
     umsatzdaten_teile_aufraeumen();
-    // Mengengrenze der Zwischenablage: zählt nur Namen, liest kein Dokument. Einen Teil, den es schon gibt, ersetzt sie.
-    // shortcut: gezählt wird die ganze Zwischenablage statt je Nutzer, und die Bytes nur je Teil – der Eigentümer steht im
-    // Dokument, nicht im Namen, und die Speicherschicht nennt keine Dokumentgrößen. Je Nutzer zählen, sobald sie das tut.
+    // Mengengrenze je Mitarbeiter (der Name beginnt mit seiner Kennung): zählt nur Namen, liest kein Dokument. Einen Teil, den es
+    // schon gibt, ersetzt sie. Je Mitarbeiter, damit einer den Import nicht für alle anderen sperrt.
+    // shortcut: die Bytes zählen nur je Teil – die Speicherschicht nennt keine Dokumentgrößen
     $offen = 0;
-    foreach (store_names(UMSATZDATEN_TEILE) as $x) if ($x !== $name) $offen++;
+    foreach (store_names(UMSATZDATEN_TEILE) as $x) if ($x !== $name && str_starts_with($x, $eigen)) $offen++;
     if ($offen >= UMSATZDATEN_TEILE_MAX) fail('Zu viele nicht übernommene Importteile. Bitte den laufenden Import abschließen.', 429);
     store_write($name, $teil);
 }
 
-/* Zwischenablage aufräumen: Teile dieses Imports bzw. alle, die älter als UMSATZDATEN_TEIL_STUNDEN sind */
-function umsatzdaten_teile_aufraeumen(string $upload = ''): void
+/* Namensanfang der Teile eines Mitarbeiters; ein Teil heißt <Mitarbeiter>_<Importlauf>-<Monat> (bis 12/2026 ohne Mitarbeiter –
+   solche Teile räumt die Haltefrist ab) */
+function umsatzdaten_teil_praefix(array $me): string { return UMSATZDATEN_TEILE . '/' . preg_replace('/[^a-zA-Z0-9]/', '', (string)$me['id']) . '_'; }
+/* Zwischenablage aufräumen: Teile mit dem Namensanfang $praefix bzw. alle, die älter als UMSATZDATEN_TEIL_STUNDEN sind */
+function umsatzdaten_teile_aufraeumen(string $praefix = ''): void
 {
     foreach (store_names(UMSATZDATEN_TEILE) as $name) {
-        $teil = basename($name);
-        if ($upload !== '' && str_starts_with($teil, $upload . '-')) { store_delete($name); continue; }
+        if ($praefix !== '' && str_starts_with($name, $praefix)) { store_delete($name); continue; }
         $t = store_mtime($name);
         if ($t !== null && $t < time() - UMSATZDATEN_TEIL_STUNDEN * 3600) store_delete($name);
     }
@@ -289,7 +292,7 @@ function umsatzdaten_import_uebernehmen(array $e, array $me): array
         $v = umsatzdaten_vergleich($in, $index);
         // Teil eines Monats aus der Zwischenablage (nur vom selben Mitarbeiter, gleiche Prüfsumme wie in der Vorschau)
         $teil = function (string $m, array $x) use ($upload, $me): ?array {
-            $t = store_read(UMSATZDATEN_TEILE . '/' . $upload . '-' . $m);
+            $t = store_read(umsatzdaten_teil_praefix($me) . $upload . '-' . $m);
             return is_array($t) && ($t['von'] ?? null) === $me['id'] && ($t['hash'] ?? '') === $x['neu']['hash'] && is_array($t['zeilen'] ?? null) ? $t['zeilen'] : null;
         };
         // zuerst alle Teile prüfen – fehlt einer oder passt er nicht zum Zeitraum, wird nichts geschrieben.
@@ -337,7 +340,7 @@ function umsatzdaten_import_uebernehmen(array $e, array $me): array
         // Monate erst nach dem Verzeichnis löschen (with_lock ist im Dateispeicher keine Transaktion): ein Abbruch lässt
         // dann höchstens einen geschriebenen Monat ohne Verzeichniseintrag zurück – nie einen Eintrag ohne Dokument.
         foreach ($loeschen as $m) store_delete(UMSATZDATEN . '/' . $m);
-        umsatzdaten_teile_aufraeumen($upload);
+        umsatzdaten_teile_aufraeumen(umsatzdaten_teil_praefix($me) . $upload . '-');
         return $vorschau;
     });
     $z = $erg['zahlen'];

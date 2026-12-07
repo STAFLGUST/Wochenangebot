@@ -146,6 +146,17 @@ with tempfile.TemporaryDirectory() as tmp:
           len(namen) == len(set(namen)) == 2 and z.read('QM-System/Hinweise.txt') == b'eigene Hinweise'
           and b'QM-System/Fehlt.pdf' in z.read('QM-System/Hinweise (2).txt'), namen)
 
+    # viele gleiche Namen (Sicherheitsaudit run-4: die nächste freie Nummer wurde jedes Mal von vorn gesucht, quadratisch –
+    # 16 000 Einträge brauchten 42 s). Jetzt linear: 20 000 Einträge in wenigen Sekunden, Namen wie zuvor
+    import time
+    gleich = [{'pfad': 'QM-System/Rechnung.pdf', 'inhalt': ''}, {'pfad': 'QM-System/Rechnung (3).pdf', 'inhalt': 'vorher da'}] \
+        + [{'pfad': 'QM-System/RECHNUNG.pdf', 'inhalt': ''} for _ in range(20000)]
+    t0 = time.monotonic(); z, _, _ = export(tmp, gleich, os.path.join(tmp, 'gleich.zip')); dauer = time.monotonic() - t0
+    namen = z.namelist()
+    check('viele gleiche Namen: eindeutig, vorhandene „(3)“ übersprungen, lineare Laufzeit', len(namen) == len(set(n.lower() for n in namen)) == 20002
+          and namen[:4] == ['QM-System/Rechnung.pdf', 'QM-System/Rechnung (3).pdf', 'QM-System/RECHNUNG (2).pdf', 'QM-System/RECHNUNG (4).pdf']
+          and namen[-1] == 'QM-System/RECHNUNG (20002).pdf' and dauer < 15, (namen[:5], namen[-1], round(dauer, 1)))
+
     # ── Prüfung beim Hochladen: echte Archive anderer Packer werden angenommen ──
     def zipfile_bytes(eintraege, kommentar=b''):
         b = io.BytesIO()

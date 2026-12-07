@@ -22,7 +22,7 @@ _Bestandsliste und Stammdaten_
 - `clean_date(v)`
 - `clean_kg(v, where)`
 - `clean_incoming(rows)`
-- `clean_stock(b, allowEmpty)`
+- `clean_stock(b, allowEmpty, zugaenge)`
 - `stock_ohne_ek(st)` – Einkaufspreise aus einem Bestand entfernen (für Nutzer ohne Recht „bestand.einkaufspreise“)
 - `bestand_merkmale(s)`
 - `bestand_bezeichnung(a)` – Bezeichnung mit Merkmalen in einer Zeile (Excel und Text der MHD-Mail; die CSV der Ansicht setzt sie genauso zusammen): „Lachs · Schwein · DE · frisch“

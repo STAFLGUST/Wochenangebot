@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-17 Dateien, 258 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+17 Dateien, 259 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/module/controlling/arbeitszeit.php`
 
@@ -166,7 +166,8 @@ _Controlling · Umsatzdaten aus der Warenwirtschaft (Kundenumsatztabelle_
 - `umsatzdaten_unbekannt(in)` – Nummern ohne Stammsatz (Hinweis in der Vorschau): Kunden der Verwaltung, Artikelstammdaten
 - `umsatzdaten_import_vorschau(e, me)` – Vorschau für die Importzentrale (Vertrag: docs/plattform/schnittstellen/import.md)
 - `umsatzdaten_import_teil(e, me)` – Ein Monat in die Zwischenablage (Importzentrale: import_teil).
-- `umsatzdaten_teile_aufraeumen(upload)` – Zwischenablage aufräumen: Teile dieses Imports bzw. alle, die älter als UMSATZDATEN_TEIL_STUNDEN sind
+- `umsatzdaten_teil_praefix(me)` – Namensanfang der Teile eines Mitarbeiters; ein Teil heißt <Mitarbeiter>_<Importlauf>-<Monat> (bis 12/2026 ohne Mitarbeiter – solche Teile räumt die …
+- `umsatzdaten_teile_aufraeumen(praefix)` – Zwischenablage aufräumen: Teile mit dem Namensanfang $praefix bzw. alle, die älter als UMSATZDATEN_TEIL_STUNDEN sind
 - `umsatzdaten_import_uebernehmen(e, me)` – Übernahme: neue und geänderte Monate aus der Zwischenablage schreiben, entfallene löschen, Verzeichnis neu, Protokoll
 - `umsatzdaten_stand(index)` – Stand der Umsatzdaten für die Oberfläche (ohne Beträge): Monate, erster und letzter Tag, letzte Importe
 

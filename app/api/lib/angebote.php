@@ -57,6 +57,8 @@ function angebot_ids_mit_resten(array $vorhanden): array
             foreach (array_keys(is_array($it['stellen'] ?? null) ? $it['stellen'] : []) as $k) $ids[(string)$k] = true;   // Reihenfolge je Angebot
         }
         foreach (array_keys(is_array($d['meta']['werbung'] ?? null) ? $d['meta']['werbung'] : []) as $k) $ids[(string)$k] = true;   // Werbung
+        // veröffentlichter Design-Schnappschuss (sonst erbte eine wiederverwendete ID Raster und Texte)
+        foreach (array_keys(is_array($d['meta']['design'] ?? null) ? $d['meta']['design'] : []) as $k) $ids[(string)$k] = true;
     }
     foreach (customers_load()['customers'] as $c) foreach (is_array($c['angebote'] ?? null) ? $c['angebote'] : [] as $k) $ids[(string)$k] = true;
     unset($ids[OFFER_STD]);
@@ -540,14 +542,10 @@ function angebot_veroeffentlichen(?array $modell, $revision): array
         $rev = $nurDesign ? draft_rev(null) : draft_end($dr, 'veröffentlicht');   // nur Design: offene Fenster behalten ihre Revision
         $h = history_from_model($model, 'Veröffentlichung', $model['publishedAt']);
         if ($h) {
-            $hid = history_id($h['week'], $h['year']);
-            // Eine aus dem Preisverlauf entfernte Woche bleibt entfernt: wieder aufnehmen darf sie nur, wer
-            // preisverlauf.bearbeiten hat – sonst hebt das Veröffentlichen eine Entscheidung des Preisverlaufs auf (GR-103).
+            // Eine aus dem Preisverlauf entfernte Woche wieder aufnehmen darf nur, wer preisverlauf.bearbeiten hat – sonst hebt
+            // das Veröffentlichen eine Entscheidung des Preisverlaufs auf (GR-103)
             $u = current_user();
-            if (!in_array($hid, store_read('historie_geloescht') ?? [], true) || ($u && may($u, 'preisverlauf.bearbeiten'))) {
-                store_write('historie/' . $hid, $h);
-                history_undelete($hid);
-            }
+            history_schreiben(history_id($h['week'], $h['year']), $h, $u && may($u, 'preisverlauf.bearbeiten'));
         }
         $d = $prev ? changes_between($prev, $model) : [];
         $dn = design_geaendert($prev, $model);

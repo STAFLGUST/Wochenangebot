@@ -150,9 +150,16 @@ sicherung_melden(meldung='240 Datei(en) fehlen in der Ablage, in der Sicherung e
                  ablage={'anzahl': 15000, 'fehlend': 240, 'zustand': 'kritisch'})
 st, r = Ni.call('sicherheit_probealarm', {})
 p1 = r.get('probe', {})
-s1 = {x['k']: x for x in p1.get('punkte', [])}.get('sicherung', {})
-check('Datensicherung mit vielen fehlenden Dateien der Ablage: rot, Hinweis „aus der Sicherung zurückholen“', s1.get('stufe') == 'bad'
-      and s1.get('text', '').startswith('mit Warnung (') and 'Dateien aus der Sicherung zurückholen' in s1.get('hinweis', ''), s1)
+# Sicherheitsaudit run-4: ohne „Sicherheit ansehen“ nur Titel und Stufe der Prüfpunkte – der Text nennt Administratoren ohne zweiten
+# Faktor, die Empfänger der Sicherheitsmeldungen und die eigene IP; gespeichert und für „Sicherheit ansehen“ bleibt alles
+check('nur „Notfall auslösen“: Prüfpunkte ohne Text und Hinweis (keine Empfänger, keine Benutzernamen, keine IP)', p1.get('punkte')
+      and all(x['text'] == '' and x['hinweis'] == '' and x['titel'] for x in p1['punkte']) and 'example.org' not in json.dumps(r)
+      and all(x['text'] == '' for p_ in r.get('proben', []) for x in p_['punkte']), p1.get('punkte', [])[:2])
+pa = A.call('sicherheit_lage')[1]['proben'][0]
+s1 = {x['k']: x for x in pa.get('punkte', [])}.get('sicherung', {})
+check('Datensicherung mit vielen fehlenden Dateien der Ablage: rot, Hinweis „aus der Sicherung zurückholen“ (Administrator sieht den Text)', s1.get('stufe') == 'bad'
+      and s1.get('text', '').startswith('mit Warnung (') and 'Dateien aus der Sicherung zurückholen' in s1.get('hinweis', '')
+      and {x['k']: x for x in pa['punkte']}['meldung']['text'] == 'an it@example.org, chef@example.org', s1)
 check('Probealarm durch Mitarbeiterin mit „Notfall auslösen“', st == 200 and p1.get('vonName') == 'Nina Notfall' and p1['mail']['an'] == 2 and p1['mail']['ok'] == 2, (st, p1.get('mail')))
 check('… Meldung ok, Bereitschaft gezählt', {x['k']: x['stufe'] for x in p1['punkte']}['meldung'] == 'ok' and p1['ok'] == sum(1 for x in p1['punkte'] if x['stufe'] == 'ok'))
 until(lambda: len(mails('it@example.org', 'PROBEALARM')) >= 1, 10)

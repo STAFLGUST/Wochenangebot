@@ -359,6 +359,11 @@ Nachrichten), `mail_build` (Text/HTML, Anhänge als multipart/mixed; Anhänge mi
   Benachrichtigungen (`notify_flush`) und Abmeldehinweise (`abmelde_melden`) werden als Auftrag abgelegt; der Dienst
   `api/postausgang.php` verschickt sie (`postausgang_lauf`). Neue E-Mails, die eine Aktion der Kundenseite auslöst, müssen
   diesen Weg nehmen – nie `mail_send_many` direkt. `order_enabled()` prüft dort das Lebenszeichen des Dienstes statt des Postfachs.
+  Das Lebenszeichen schreibt der Durchgang **vor** der Durchsicht aller Vorgänge, und die Durchsicht läuft zuletzt: bricht sie an der
+  Speichergrenze ab (nicht abfangbar), bleibt das Portal bestellbereit, und der nächste Durchgang startet sie erst nach
+  `POSTAUSGANG_DURCHSICHT` neu (Sicherheitsaudit run-4). Bis die Durchsicht durchgelaufen ist, steht `durchsichtLaeuft` im
+  Dokument `postausgang-stand`; findet die nächste Durchsicht die Marke noch, meldet sie den Abbruch einmal als
+  Sicherheitsereignis (offene Bestell-Mails gehen bis dahin nicht nach).
   Überlauf (`POSTAUSGANG_MAX` = 500, `postausgang_kuerzen()` beim Ablegen und beim erneuten Einplanen): verworfen wird
   nach Wiederherstellbarkeit (`POSTAUSGANG_RANG`) – zuerst Abmeldehinweise, dann Bestellwünsche (die findet die
   Durchsicht beim Vorgang wieder), zuletzt Benachrichtigungen, denn sie sind der einzige Meldeweg der Kundenseite für

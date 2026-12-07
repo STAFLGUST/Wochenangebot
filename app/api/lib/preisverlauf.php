@@ -88,12 +88,18 @@ function preisverlauf_lesbar(): bool
     $u = current_user();
     return $u !== null && (may($u, 'preisverlauf.sehen') || may($u, 'angebot.bearbeiten'));
 }
-function history_undelete(string $id): void
+/* Eine Woche schreiben. Eine entfernte Woche (Grabstein) bleibt entfernt, außer $auchGeloescht – dann wird sie wieder
+   aufgenommen. Prüfen und Schreiben unter der Sperre der Grabsteine wie history_delete, sonst hebt ein gleichzeitiges Entfernen
+   die Löschung auf. Gibt false zurück, wenn die Woche entfernt bleibt. Innerste Sperre (Aufrufer halten ihre eigene). */
+function history_schreiben(string $id, array $woche, bool $auchGeloescht): bool
 {
-    // innerste Sperre (Veröffentlichen und Import rufen dies in ihrer eigenen Sperre auf)
-    with_lock('historie_geloescht', function () use ($id) {
+    return with_lock('historie_geloescht', function () use ($id, $woche, $auchGeloescht) {
         $del = store_read('historie_geloescht') ?? [];
-        if (in_array($id, $del, true)) store_write('historie_geloescht', array_values(array_diff($del, [$id])));
+        $geloescht = in_array($id, $del, true);
+        if ($geloescht && !$auchGeloescht) return false;
+        store_write('historie/' . $id, $woche);
+        if ($geloescht) store_write('historie_geloescht', array_values(array_diff($del, [$id])));
+        return true;
     });
 }
 function clean_history_items($items): array

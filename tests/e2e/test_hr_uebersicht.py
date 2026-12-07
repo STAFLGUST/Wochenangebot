@@ -266,6 +266,19 @@ check('… umbenannt in „Büro“: weiter gleiche Abteilung („U“), Lager w
 st, r_ = A.call('abteilungen_save', {'rev': r_['rev'], 'groups': []})
 _, r, _, z = monat(K, 2)
 check('… Stammdaten wieder leer: Vergleich über den Namen („U“)', st == 200 and r.get('urlaubAbteilung') == 'verwaltung' and z[PL].get(tg(FEB)) == 'U', (st, r.get('urlaubAbteilung')))
+# Sicherheitsaudit run-4: eine gespeicherte Abteilungsnummer fällt nie auf den Namen zurück – sonst verschöbe EINE Speicherung der
+# Stammdaten (Recht stammdaten.bearbeiten) die Abteilungsgrenze: Kantine (30) löschen und Lager in „Kantine“ umbenennen
+rv = A.call('abteilungen')[1]['rev']
+st, r_ = A.call('abteilungen_save', {'rev': rv, 'groups': [{'nr': '10', 'name': 'Verwaltung'}, {'nr': '20', 'name': 'Lager'}, {'nr': '30', 'name': 'Kantine'}]})
+hr(ids['kai'], abteilungNr='30')
+_, r, _, z = monat(K, 11)
+check('Kai in der Kantine (30): Lager (Andre) nicht geliefert', st == 200 and r.get('urlaubAbteilung') == 'Kantine' and set(z) == {ids['kai']}, (st, sorted(z)))
+st, r_ = A.call('abteilungen_save', {'rev': r_['rev'], 'groups': [{'nr': '10', 'name': 'Verwaltung'}, {'nr': '20', 'name': 'Kantine'}]})
+_, r, _, z = monat(K, 11)
+check('… Kantine gelöscht, Lager heißt jetzt „Kantine“: Kai bleibt bei Nummer 30, Andres Abwesenheit weiter nicht geliefert', st == 200 and set(z) == {ids['kai']}
+      and PA not in z and r.get('sicht') == 'urlaub', (st, sorted(z), r.get('urlaubAbteilung')))
+st, r_ = A.call('abteilungen_save', {'rev': r_['rev'], 'groups': []})
+hr(ids['kai'], abteilung='verwaltung')
 # über die Rolle vergeben und wieder entzogen – wirkt sofort (Rechte je Anfrage)
 hr(ids['sina'], aktiv=True, abteilung='Verwaltung', pos=4)
 _, r, _, z = monat(S, 2)

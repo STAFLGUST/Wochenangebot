@@ -475,17 +475,18 @@ function ablage_zip_pfad(string $teil): string
 }
 function ablage_zip_senden(string $dateiname, array $eintraege): void
 {
-    @set_time_limit(0);
-    $fehlend = []; $liste = []; $gesehen = [];
-    // gleiche Pfade unterscheiden (Windows: ohne Groß-/Kleinschreibung)
-    $eindeutig = function (string $basis) use (&$gesehen): string {
-        $pfad = $basis; $n = 1;
-        while (isset($gesehen[mb_strtolower($pfad)])) {
-            $n++;
-            $punkt = strrpos($basis, '.'); $schnitt = strrpos($basis, '/');
-            $pfad = ($punkt !== false && $punkt > (int)$schnitt) ? substr($basis, 0, $punkt) . " ($n)" . substr($basis, $punkt) : "$basis ($n)";
-        }
-        $gesehen[mb_strtolower($pfad)] = true;
+    // Unter Linux zählt nur die Rechenzeit, nicht das Warten auf Platte und Leitung – ein großer Export zu einem langsamen
+    // Empfänger läuft also weiter
+    @set_time_limit(300);
+    $fehlend = []; $liste = []; $gesehen = []; $zuletzt = [];
+    // gleiche Pfade unterscheiden (Windows: ohne Groß-/Kleinschreibung); die zuletzt vergebene Nummer je Pfad merken, statt sie
+    // jedes Mal von vorn zu suchen – sonst rechnet der Export bei vielen gleichen Namen quadratisch
+    $eindeutig = function (string $basis) use (&$gesehen, &$zuletzt): string {
+        $k = mb_strtolower($basis); $n = $zuletzt[$k] ?? 1; $pfad = $basis;
+        $punkt = strrpos($basis, '.'); $schnitt = strrpos($basis, '/');
+        $mit = fn(int $i) => ($punkt !== false && $punkt > (int)$schnitt) ? substr($basis, 0, $punkt) . " ($i)" . substr($basis, $punkt) : "$basis ($i)";
+        while (isset($gesehen[mb_strtolower($pfad)])) $pfad = $mit(++$n);
+        $gesehen[mb_strtolower($pfad)] = true; $zuletzt[$k] = $n;
         return $pfad;
     };
     foreach ($eintraege as $e) {

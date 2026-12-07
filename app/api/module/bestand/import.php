@@ -39,7 +39,7 @@ function bestand_speichern(?string $date, string $source, array $articles, array
 function bestand_import_pruefen(array $e): array
 {
     $incoming = clean_incoming($e['incoming'] ?? []);
-    $articles = clean_stock($e, count($incoming) > 0);
+    $articles = clean_stock($e, count($incoming) > 0, count($incoming));
     $date = clean_date($e['optionen']['datum'] ?? null);
     if ($date === null) throw new InvalidArgumentException('Bitte ein gültiges Bestandsdatum angeben.');
     return [$date, $articles, $incoming];

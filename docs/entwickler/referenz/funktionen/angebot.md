@@ -186,7 +186,7 @@ _Preisverlauf (Wochenstände)_
 - `history_from_model(m, origin, at)` – Preis-Stand einer Woche aus einem veröffentlichten Angebot (ohne Kundenpreise – wie clean_history_items auf dem Importweg)
 - `history_backfill()` – Bisherige Veröffentlichungen einmalig in den Preisverlauf übernehmen (gelöschte Wochen ausgenommen).
 - `preisverlauf_lesbar()` – Darf der angemeldete Nutzer den Preisverlauf lesen?
-- `history_undelete(id)`
+- `history_schreiben(id, woche, auchGeloescht)` – Eine Woche schreiben.
 - `clean_history_items(items)`
 
 ## `app/api/module/angebot/design.php`

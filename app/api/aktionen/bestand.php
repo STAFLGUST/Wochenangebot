@@ -84,7 +84,7 @@ switch ($action) {
             $me = require_perm('bestand.importieren', true);
             $b = body();
             $incoming = clean_incoming($b['incoming'] ?? []);
-            $articles = clean_stock($b, count($incoming) > 0);
+            $articles = clean_stock($b, count($incoming) > 0, count($incoming));
             // Speichern und Protokoll: bestand_speichern() im Importvertrag des Moduls (module/bestand/import.php, auch für die Importzentrale)
             $st = bestand_speichern(clean_date($b['date'] ?? null), s($b['source'] ?? '', 200) ?? '', $articles, $incoming, $me);
             $st = bestand_mit_stammdaten($st);

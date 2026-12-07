@@ -24,8 +24,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   /* CSV-Zelle: Trennzeichen maskieren und Formel-Injection verhindern (=, +, -, @ am Anfang) */
   const csvCell = (v) => {
-    let t = String(v ?? '');
-    if (/^[=+\-@\t\r]/.test(t) && !/^-?\d[\d.,]*$/.test(t)) t = "'" + t;
+    const t = F.csvText(v);
     return /[;"\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   };
   const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

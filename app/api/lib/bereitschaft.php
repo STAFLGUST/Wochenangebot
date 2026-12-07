@@ -210,6 +210,18 @@ function probe_ausloesen(array $me): array
         'to' => $ok . ' von ' . count($wertbar) . ' in Ordnung · Meldung an ' . $mail['ok'] . ' von ' . $mail['an'] . ' Empfängern']]);
     return $e;
 }
+/* Probealarm für die Auslieferung: ohne „Sicherheit ansehen“ (nur „Notfall auslösen“) die Prüfpunkte nur mit Titel und Stufe –
+   ihr Text nennt Administratoren ohne zweiten Faktor, die Empfänger der Sicherheitsmeldungen und die eigene IP, Angaben des Rechts
+   sicherheit.sehen; ebenso der Fehlertext des Mailservers. Gespeichert bleibt alles. */
+function probe_sicht(?array $p, bool $sehen): ?array
+{
+    if ($p === null || $sehen) return $p;
+    $f = (string)($p['mail']['fehler'] ?? '');
+    if ($f !== '' && !in_array($f, ['Postfach nicht eingerichtet', 'keine Empfänger eingetragen'], true)) $p['mail']['fehler'] = 'Versand fehlgeschlagen';
+    $p['punkte'] = array_map(fn($x) => ['k' => $x['k'] ?? '', 'stufe' => $x['stufe'] ?? '', 'titel' => $x['titel'] ?? '', 'text' => '', 'hinweis' => ''], (array)($p['punkte'] ?? []));
+    return $p;
+}
+function probe_liste(bool $sehen): array { return array_map(fn($p) => probe_sicht($p, $sehen), array_slice(bereit_proben(), 0, 10)); }
 /* Offener Probealarm für $me (jünger als 24 Stunden, nicht selbst ausgelöst, noch nicht bestätigt) */
 function probe_offen(array $me): ?array
 {

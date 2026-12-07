@@ -257,6 +257,13 @@ with sync_playwright() as pw:
     check('CSV mit ungespeicherten Änderungen: gekennzeichnet (Stand und Dateiname), Formel als Text mit Apostroph',
           text.startswith('"Kalkulation Partie P-470003";"neue Fassung, nicht gespeichert · mit ungespeicherten Änderungen"') and dl.value.suggested_filename == 'Kalkulation_P-470003_Fassung_neu_ungespeichert.csv'
           and '"\'=HYPERLINK(""https://beispiel.invalid"",""x"")"' in text and ';"=HYPERLINK' not in text, text[:400])
+    # Sicherheitsaudit run-4: „-“ mit Ziffer davor galt als Zahl – „-1+HYPERLINK(…)“ rechnet Excel aber als Formel
+    pg.fill(zeile + '[data-f=artikel]', '-1+HYPERLINK("https://beispiel.invalid","x")')
+    pg.wait_for_function("document.querySelector('#kk-pos-ergebnis').innerText.includes('-1+HYPERLINK')")
+    with pg.expect_download() as dl:
+        pg.click('#kk-csv')
+    text = open(dl.value.path(), encoding='utf-8-sig').read()
+    check('CSV: „-1+…“ ebenfalls als Text mit Apostroph, negative Zahlen bleiben Zahlen', '"\'-1+HYPERLINK(' in text and ';"-1+HYPERLINK' not in text, text[:400])
     pg.fill(zeile + '[data-f=artikel]', 'Roastbeef')
     pg.click('#kk-speichern'); pg.wait_for_selector('#ci-toast.zeigen.fehler')
     check('neue Fassung ohne Grund: Meldung, nichts gespeichert', 'Grund' in pg.inner_text('#ci-toast') and len(laden(I, c3)[1]['kalkulation']['fassungen']) == 1)

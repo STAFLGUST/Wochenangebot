@@ -146,6 +146,10 @@ function hr_zeit_planen(array $e, ?array $me = null): array
         if ($abteilungen && ($v = $abtWert($x['abteilung'])) && ($p['abteilung'] !== $v['abteilung'] || ($p['abteilungNr'] ?? null) !== $v['abteilungNr'])) $w += $v;
         if ($w) $aend[$p['id']] = $w;
     }
+    // Mengengrenze vor dem Anlegen: hr_personal_schreiben prüft erst danach – angelegte Zugänge blieben sonst ohne HR-Angaben liegen
+    if (count($neu) && count(hr_personal_roh()['personen']) + count($neu) > HR_MAX_PERSONEN)
+        throw new InvalidArgumentException('Der Bericht enthält ' . count($neu) . ' unbekannte Mitarbeiter – zusammen wären es mehr als ' . HR_MAX_PERSONEN
+            . ' in der Urlaubsverwaltung. Bitte den Bericht prüfen.');
     $neuAbt = [];
     foreach ($neu as $wer => $x) $neuAbt[$wer] = $abtWert($x['abteilung']) ?? ['abteilung' => '', 'abteilungNr' => null];
     // zuvor aus der Zeiterfassung übernommene Einträge im Zeitraum des Berichts werden ersetzt
