@@ -692,6 +692,13 @@ def zimp(cl, uebernehmen=False, stand=None):
     b = {'art': 'zeiterfassung', 'daten': DZ, 'quelle': 'test.xlsx', 'optionen': {}}
     if uebernehmen: b['stand'] = stand
     return cl.call('import_uebernehmen' if uebernehmen else 'import_pruefen', b)
+# Sicherheitsaudit run-4: zu viele unbekannte Mitarbeiter – abgewiesen, bevor jemand angelegt wird (vorher erst danach, Zugänge blieben liegen)
+nutzer_vorher = len(A.call('users')[1]['users'])
+viele = {'blaetter': [{'name': 'Bericht', 'grid': [KOPF] + [z for i in range(520) for z in (person_zeile('Massen', f'Import{i:03d}'), urlaub(NOV, NOV))]}]}
+st_v, v_ = PI.call('import_pruefen', {'art': 'zeiterfassung', 'daten': viele, 'quelle': 'viele.xlsx', 'optionen': {}})
+st_u, u_ = PI.call('import_uebernehmen', {'art': 'zeiterfassung', 'daten': viele, 'quelle': 'viele.xlsx', 'optionen': {}, 'stand': 'x'})
+check('Bericht mit über 500 unbekannten Mitarbeitern: Vorschau und Übernahme 422, kein Mitarbeiter angelegt', st_v == 422 and st_u == 422
+      and 'unbekannte Mitarbeiter' in v_.get('error', '') and len(A.call('users')[1]['users']) == nutzer_vorher, (st_v, st_u, v_.get('error')))
 st, v = zimp(PI)
 eig = [z for z in v.get('zeilen', []) if z['name'] == 'Pia Personal' and z['art'] == 'fehler']
 neu = [z['name'] for z in v.get('zeilen', []) if z['art'] == 'neu' and z['schluessel'] == 'Abwesenheiten']
