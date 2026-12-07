@@ -657,6 +657,20 @@ with sync_playwright() as p:
     browser_fassung = 'Chromium ' + br.version
     br.close()
 
+# ---------- Sicherheitsaudit run-4: eine gelöschte Angebots-ID mit veröffentlichtem Design wird nicht wieder vergeben ----------
+o_ = A.call('offers')[1]
+st, r = A.call('offers_save', {'rev': o_['rev'], 'offers': o_['offers'] + [{'id': 'probe-design', 'name': 'Probe Design'}]})
+st2, _ = E.call('angebot_design_setzen', {'angebot': 'probe-design', 'design': {'vorlage': gid}})
+veroeffentlichen()
+hat = 'probe-design' in (doc('angebot') or {}).get('meta', {}).get('design', {})
+o_ = A.call('offers')[1]
+A.call('offers_save', {'rev': o_['rev'], 'offers': [x for x in o_['offers'] if x['id'] != 'probe-design']})
+o_ = A.call('offers')[1]
+st3, r3 = A.call('offers_save', {'rev': o_['rev'], 'offers': o_['offers'] + [{'id': 'probe-design', 'name': 'Probe Neu'}]})
+ids_ = [x['id'] for x in doc('angebote')['offers']]
+check('gelöschtes Angebot mit veröffentlichtem Design: seine ID wird nicht wieder vergeben (neues Angebot bekommt „-2“)', st == 200 and st2 == 200 and hat and st3 == 200
+      and 'probe-design-2' in ids_ and 'probe-design' not in ids_, (st, st2, hat, st3, ids_))
+
 FINGER.pruefen(browser_fassung)
 check('keine JavaScript-Fehler', not errors, errors[:3])
 print(f'{sum(res)}/{len(res)} passed')

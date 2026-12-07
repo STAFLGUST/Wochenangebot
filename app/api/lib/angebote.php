@@ -57,6 +57,8 @@ function angebot_ids_mit_resten(array $vorhanden): array
             foreach (array_keys(is_array($it['stellen'] ?? null) ? $it['stellen'] : []) as $k) $ids[(string)$k] = true;   // Reihenfolge je Angebot
         }
         foreach (array_keys(is_array($d['meta']['werbung'] ?? null) ? $d['meta']['werbung'] : []) as $k) $ids[(string)$k] = true;   // Werbung
+        // veröffentlichter Design-Schnappschuss (Sicherheitsaudit run-4: sonst erbte eine wiederverwendete ID Raster und Texte)
+        foreach (array_keys(is_array($d['meta']['design'] ?? null) ? $d['meta']['design'] : []) as $k) $ids[(string)$k] = true;
     }
     foreach (customers_load()['customers'] as $c) foreach (is_array($c['angebote'] ?? null) ? $c['angebote'] : [] as $k) $ids[(string)$k] = true;
     unset($ids[OFFER_STD]);
