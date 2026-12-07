@@ -221,8 +221,9 @@ function hr_name(array $p): string { return trim($p['vorname'] . ' ' . $p['nachn
 /* ---------------- Abteilungen ----------------
    Die Abteilungen sind Stammdaten der Verwaltung (Stammdaten → Abteilungen, gelesen über abteilungen_liste). Die HR-Angaben
    verweisen über „abteilungNr“ darauf und tragen den Namen zusätzlich in „abteilung“ (Vorversion und Rückfall lesen ihn).
-   Beim Lesen gilt der Name aus den Stammdaten – ein Umbenennen wirkt so überall. Angaben ohne Nummer (vor den Stammdaten
-   gespeichert) finden ihre Abteilung über den Namen bzw. einen früheren Namen. Ohne Stammdaten bleibt der freie Text. */
+   Beim Lesen gilt der Name aus den Stammdaten – ein Umbenennen wirkt so überall. Nur Angaben ohne Nummer (vor den Stammdaten
+   gespeichert) finden ihre Abteilung über den Namen bzw. einen früheren Namen; eine Nummer, die es nicht mehr gibt, bleibt
+   stehen. Ohne Stammdaten bleibt der freie Text. */
 function hr_abteilungen(): array
 {
     try { return function_exists('abteilungen_liste') ? abteilungen_liste() : []; } catch (Throwable $e) { return []; }
@@ -231,8 +232,13 @@ function hr_abteilung_aufloesen(array $p, array $liste): array
 {
     if (!$liste) return $p;
     $a = null;
-    if (($p['abteilungNr'] ?? null) !== null) foreach ($liste as $x) if ($x['nr'] === $p['abteilungNr']) { $a = $x; break; }
-    if (!$a) $a = abteilung_nach_name($liste, (string)$p['abteilung']);
+    if (($p['abteilungNr'] ?? null) !== null) {
+        // gespeicherte Nummer: nur sie zählt – fehlt sie in den Stammdaten, bleibt es bei den gespeicherten Angaben. Kein Rückfall auf
+        // den Namen: sonst verschöbe eine Änderung der Stammdaten (Recht stammdaten.bearbeiten) die Abteilungsgrenze (Sicherheitsaudit run-4)
+        foreach ($liste as $x) if ($x['nr'] === $p['abteilungNr']) { $a = $x; break; }
+    } else {
+        $a = abteilung_nach_name($liste, (string)$p['abteilung']);
+    }
     return $a ? array_merge($p, ['abteilung' => $a['name'], 'abteilungNr' => $a['nr']]) : $p;
 }
 /* Werte zum Speichern aus einer Nummer der Stammdaten ('' = keine Abteilung); unbekannte Nummer → Fehler */
