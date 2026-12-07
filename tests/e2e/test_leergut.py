@@ -1353,6 +1353,19 @@ with sync_playwright() as p:
         return {'neu': 0, 'gleich': 0, 'abweichend': 0, 'storniert': 0, 'vorBeginn': 0, 'abstimmungenNeu': 0, 'abstimmungenDa': 0,
                 'abstimmungenAbweichend': 0, 'abstimmungenZukunft': 0, **kw}
 
+    def winab_buchungen(pid):
+        # gleich: 03.08.; abweichend: 04.08. (eu fehlt, e2 61 statt 60); nur bei uns: 15.07. (Bewegung + Korrektur); 02.09. nur storniert; 11.06./05.10. fehlen;
+        # außerhalb der Datei (01.05., 20.10.) zählt nicht
+        mit_ = [{'datum': '2026-05-01', 'abgang': {'e2': 99}}, {'datum': '2026-07-15', 'abgang': {'e2': 5}}, {'datum': '2026-07-15', 'typ': 'korrektur', 'zugang': {'e2': 1}},
+                {'datum': '2026-08-03', 'zugang': {'e2': 100, 'h1': 5}, 'abgang': {'e2': 120, 'h1': 8}}, {'datum': '2026-08-04', 'zugang': {'e2': 61, 'h1': 3}, 'abgang': {'e2': 50, 'h1': 6}},
+                {'datum': '2026-09-02', 'zugang': {'e2': 7}}, {'datum': '2026-10-20', 'abgang': {'e2': 9}}]
+        for b_ in mit_:
+            st_, r_ = Bb.call('leergut_bewegung_save', {'partner': pid, **b_})
+            assert st_ == 200, r_
+            if b_['datum'] == '2026-09-02':
+                st_, r_ = Bb.call('leergut_bewegung_storno', {'id': r_['bewegung']['id'], 'grund': 'Test'})
+                assert st_ == 200, r_
+
     PK = neues_konto('Test-Packmittelkonto')
     for b_ in (ANFANG, tag('2026-08-03', (0, 100, 5), (0, 120, 8)), tag('2026-08-04', (0, 61, 3), (0, 50, 6)), tag('2026-09-02', (0, 0, 0), (0, 1, 0))):
         st, r = Bb.call('leergut_bewegung_save', {'partner': PK, **b_})
@@ -1363,7 +1376,8 @@ with sync_playwright() as p:
     abst_vorher = len(V.call('leergut_start')[1]['abstimmungen'])
     st, r = V.call('leergut_konto_import', {'partner': PK, **KB, 'vorschau': True})
     check('Kontoauszug Vorschau: 3 neue Tage, 1 gleich (08-03), 1 abweichend (08-04, stornierter Tag 09-02 zählt nicht), 4 Monatsstände', st == 200 and not r['fehler']
-          and r['zahlen'] == zahlen(neu=3, gleich=1, abweichend=1, abstimmungenNeu=4) and r['beginn'] == '2026-06-10' and r['storniert'] == [] and r['andere'] == [], r)
+          and r['zahlen'] == zahlen(neu=3, gleich=1, abweichend=1, abstimmungenNeu=4) and r['beginn'] == '2026-06-10' and r['storniert'] == [] and r['andere'] == []
+          and r['modus'] == 'ergaenzen' and 'tagesabgleich' not in r, r)
     check('Kontoauszug Vorschau: abweichender Tag mit beiden Werten, Konto zum letzten Stichtag vorher/nachher gegen den Stand laut Auszug',
           [(x['datum'], x['bisher']['zugang'], x['datei']['zugang']) for x in r['abweichend']] == [('2026-08-04', {'e2': 61, 'h1': 3}, {'eu': 2, 'e2': 60, 'h1': 3})]
           and r['konto']['stichtag'] == '2026-10-31' and r['konto']['vorher'] == saldo_bis(vorher['bewegungen'], '2026-10-31') and r['konto']['auszug'] == KA[-1]['saldo']
@@ -1404,13 +1418,64 @@ with sync_playwright() as p:
     check('Kontoauszug: nur mit „verwalten“ (Buchen und Ansehen 403, ohne Anmeldung nicht)', Bb.call('leergut_konto_import', {'partner': PL, **KB})[0] == 403
           and L.call('leergut_konto_import', {'partner': PL, **KB})[0] == 403 and N.call('leergut_konto_import', {'partner': PL, **KB})[0] in (401, 404) and len(konto_der(PL)['bewegungen']) == n_leer)
     check('Kontoauszug: inaktives Konto → 422', V.call('leergut_konto_import', {'partner': neues_konto('Test-Packmittelkonto inaktiv', aktiv=False), **KB, 'vorschau': True})[0] == 422)
+    # Konten mit WinAB-Nummer: Modus „vergleich“ – nie eine Tagesbuchung, nur Monatsstände als Auszüge, Tage nur im Tagesabgleich
     for name, mehr in (('Kundennummer', {'art': 'kunde', 'kundenNr': '9100901'}), ('Lieferantennummer', {'lieferantNr': '2850901'}),
                        ('weitere Lieferantennummern', {'lieferantNr': '2850902', 'lieferantNrWeitere': ['2850903']})):
         pw_ = neues_konto('Test-Packmittelkonto WinAB ' + name, **mehr)
         st1, r1 = V.call('leergut_konto_import', {'partner': pw_, **KB, 'vorschau': True})
+        check(f'Kontoauszug WinAB-{name}: Vorschau im Modus „vergleich“, keine neuen Tage, 4 neue Monatsstände, alle 5 Tage nur in der Datei, nichts geschrieben',
+              st1 == 200 and r1['modus'] == 'vergleich' and r1['zahlen'] == zahlen(abstimmungenNeu=4) and r1['tagesabgleich']['tageAbweichend'] == 5 and r1['tagesabgleich']['nurDatei'] == 5
+              and r1['abweichend'] == [] and r1['andere'] == [] and not konto_der(pw_)['bewegungen'] and not konto_der(pw_)['abstimmungen'], r1)
         st2, r2_ = V.call('leergut_konto_import', {'partner': pw_, **KB})
-        check(f'Kontoauszug: Konto mit WinAB-{name} wird abgelehnt (Vorschau und Übernehmen 422, doppelt gebucht wäre es), nichts gebucht',
-              st1 == 422 and st2 == 422 and 'WinAB' in r1.get('error', '') and not konto_der(pw_)['bewegungen'] and not konto_der(pw_)['abstimmungen'], (r1, r2_))
+        check(f'Kontoauszug WinAB-{name}: Übernehmen bucht KEINE Bewegung, legt nur die 4 Monatsstände an',
+              st2 == 200 and not konto_der(pw_)['bewegungen'] and sorted((a['stichtag'], a['saldo']) for a in konto_der(pw_)['abstimmungen']) == sorted((x['stichtag'], x['saldo']) for x in KA), r2_)
+    # Ein Konto mit eigenen Buchungen: Tagesabgleich je Tag
+    PV = neues_konto('Test-Packmittelkonto WinAB Vergleich', art='kunde', kundenNr='9100902')
+    winab_buchungen(PV)
+    st, r = V.call('leergut_konto_import', {'partner': PV, **KB, 'vorschau': True})
+    ta = r.get('tagesabgleich', {})
+    check('Tagesabgleich: gleicher Tag (03.08.) nicht gelistet; Tage nur in der Datei, abweichender Tag, Tag nur bei uns (mit Korrektur gerechnet), stornierte Buchung zählt nicht, Fremdtage außerhalb ignoriert',
+          st == 200 and [x['datum'] for x in ta['zeilen']] == ['2026-06-11', '2026-07-15', '2026-08-04', '2026-09-02', '2026-10-05']
+          and (ta['tageGleich'], ta['tageAbweichend'], ta['nurDatei'], ta['nurWir']) == (1, 5, 3, 1), r)
+    check('Tagesabgleich: Werte je Tag (Datei, bei uns, Differenz = Datei − wir)',
+          [(x['datei'], x['wir'], x['diff']) for x in ta['zeilen']] == [
+              ({'e2': -10, 'h1': -2}, {}, {'e2': -10, 'h1': -2}),
+              ({}, {'e2': 4}, {'e2': -4}),
+              ({'eu': -2, 'e2': -10, 'h1': 3}, {'e2': -11, 'h1': 3}, {'eu': -2, 'e2': 1}),
+              ({'eu': 1, 'e2': 50, 'h1': -2}, {}, {'eu': 1, 'e2': 50, 'h1': -2}),
+              ({'e2': -5, 'h1': 5}, {}, {'e2': -5, 'h1': 5})], ta['zeilen'])
+    check('Tagesabgleich: laufende Summe der Differenzen ab dem ersten Tag, Summe = letzter Stand',
+          [x['lauf'] for x in ta['zeilen']] == [{'e2': -10, 'h1': -2}, {'e2': -14, 'h1': -2}, {'eu': -2, 'e2': -13, 'h1': -2}, {'eu': -1, 'e2': 37, 'h1': -4}, {'eu': -1, 'e2': 32, 'h1': 1}]
+          and ta['summe'] == {'eu': -1, 'e2': 32, 'h1': 1}, ta)
+    vor_ = konto_der(PV)
+    st, r = V.call('leergut_konto_import', {'partner': PV, **KB})
+    nach_ = konto_der(PV)
+    check('Tagesabgleich: Übernehmen ändert keine Bewegung (Liste unverändert, keine Quelle „konto“), 4 neue Monatsstände mit unserem Saldo als Schnappschuss',
+          st == 200 and nach_['bewegungen'] == vor_['bewegungen'] and not [b for b in nach_['bewegungen'] if b['quelle'] == 'konto']
+          and sorted(a['stichtag'] for a in nach_['abstimmungen']) == [x['stichtag'] for x in KA]
+          and all(a['eigen'] == saldo_bis(nach_['bewegungen'], a['stichtag']) for a in nach_['abstimmungen']), r)
+    st, r = V.call('leergut_konto_import', {'partner': PV, **KB})
+    check('Tagesabgleich: zweites Übernehmen ändert nichts (Monatsstände schon da), Abgleich bleibt gleich',
+          st == 200 and nach_ == konto_der(PV) and r['zahlen'] == zahlen(abstimmungenDa=4) and r['tagesabgleich'] == ta, r)
+    # CSV des Tagesabgleichs
+    EXP = {'liste': 'tagesabgleich', 'partner': PV, 'datei': KB['datei'], 'bewegungen': KT}
+    check('Tagesabgleich-CSV: nur mit „verwalten“ (Buchen und Ansehen 403, ohne Anmeldung nicht)', Bb.call('leergut_export', EXP)[0] == 403 and L.call('leergut_export', EXP)[0] == 403
+          and N.call('leergut_export', EXP)[0] in (401, 403, 404))
+    check('Tagesabgleich-CSV: Konto ohne WinAB-Nummer 422, Fehler in der Datei 422, unbekanntes Konto 404',
+          V.call('leergut_export', {**EXP, 'partner': PL})[0] == 422 and V.call('leergut_export', {**EXP, 'bewegungen': [KT[0], KT[0]]})[0] == 422
+          and V.call('leergut_export', {**EXP, 'partner': 'pnix'})[0] == 404)
+    st, _, raw = V.call('leergut_export', EXP, raw=True)
+    lms_ = [x for x in V.call('leergut_start')[1]['lademittel'] if x['id'] in ('eu', 'e2', 'h1')]
+    kopf_ = ['Datum'] + [f"{x['kurz']} {t}" for x in lms_ for t in ('laut Datei', 'bei uns', 'Differenz', 'laufend')]
+    zeile_ = lambda datum, f: ';'.join('"%s"' % c for c in [datum] + [str(f(x['id'], t)) for x in lms_ for t in ('datei', 'wir', 'diff', 'lauf')])
+    csv_ = raw.lstrip('﻿').rstrip('\r\n').split('\r\n')
+    check('Tagesabgleich-CSV: BOM, Kopf „Datum“ und je Packmittel laut Datei / bei uns / Differenz / laufend, 5 Tage mit Zahlen, Summenzeile',
+          st == 200 and raw.startswith('﻿"Datum";') and csv_[0] == ';'.join('"%s"' % c for c in kopf_) and len(csv_) == 7
+          and csv_[1] == zeile_('11.06.2026', lambda i, t: {'datei': {'e2': -10, 'h1': -2}, 'wir': {}, 'diff': {'e2': -10, 'h1': -2}, 'lauf': {'e2': -10, 'h1': -2}}[t].get(i, 0))
+          and csv_[3] == zeile_('04.08.2026', lambda i, t: {'datei': {'eu': -2, 'e2': -10, 'h1': 3}, 'wir': {'e2': -11, 'h1': 3}, 'diff': {'eu': -2, 'e2': 1}, 'lauf': {'eu': -2, 'e2': -13, 'h1': -2}}[t].get(i, 0))
+          and csv_[6] == ';'.join('"%s"' % c for c in ['Summe'] + [c for x in lms_ for c in ('', '', str({'eu': -1, 'e2': 32, 'h1': 1}[x['id']]), '')]), csv_)
+    check('Tagesabgleich-CSV: schreibt nichts (Konto unverändert), Protokoll nennt Konto und Zahl, keine Mengen',
+          konto_der(PV) == nach_ and 'Leergut: Tagesabgleich Test-Packmittelkonto WinAB Vergleich als CSV heruntergeladen (5 abweichende Tage)' in json.dumps(A.call('log')[1], ensure_ascii=False))
     st, r = V.call('leergut_konto_import', {'partner': PL, 'datei': 'x.xlsx', 'abstimmungen': [], 'bewegungen': [KT[0]] * 5001, 'vorschau': True})
     check('Kontoauszug: zu viele Tage in einer Datei → 422 (Grenze), nichts gebucht', st == 422 and 'Zu viele' in r.get('error', '') and len(konto_der(PL)['bewegungen']) == n_leer, (st, r))
     st, r = V.call('leergut_konto_import', {'partner': PL, **KB, 'datei': 'x' * 101, 'vorschau': True})
