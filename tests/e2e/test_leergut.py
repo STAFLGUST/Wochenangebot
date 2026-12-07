@@ -1649,6 +1649,59 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
     ctx.close()
 
+    # Konto mit WinAB-Nummer: Tagesabgleich statt Tagesbuchungen
+    PU = neues_konto('Test-Spedition WinAB', art='kunde', kundenNr='9100903')
+    winab_buchungen(PU)
+    bew_vor = konto_der(PU)['bewegungen']
+    ctx, pg = anmelden('vera', 'Verwalt-Konto-56', '198.51.100.12')
+    pg.click('#lg-tabs [data-tab="konten"]'); pg.click(f'#lg-k-liste [data-konto="{PU}"]'); pg.wait_for_selector('[data-k-aktion="kontoauszug"]')
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-tagesabgleich')
+    check('Tagesabgleich UI: Hinweis zum WinAB-Konto, Ergänzungs-Hinweis weg, Knopf „Monatsstände übernehmen“ aktiv',
+          'wird aus WinAB bzw. der Dachser-Liste geführt' in text(pg, '#ka-hilfe-vergleich') and 'Übernommen werden nur die Monatsstände als Auszüge' in text(pg, '#ka-hilfe-vergleich')
+          and pg.is_visible('#ka-hilfe-vergleich') and not pg.is_visible('#ka-hilfe') and text(pg, '#ka-uebernehmen') == 'Monatsstände übernehmen' and pg.is_enabled('#ka-uebernehmen'))
+    check('Tagesabgleich UI: Kacheln Tage gleich 1, Tage abweichend 5 (nur Datei 3 · nur bei uns 1), Monatsstände neu 4 / schon da 0, keine Kachel „Neue Tage“',
+          [kachel(n) for n in ('tageGleich', 'tageAbweichend', 'abstimmungenNeu', 'abstimmungenDa', 'neu')] == ['1', '5', '4', '0', '–']
+          and 'nur Datei 3 · nur bei uns 1' in text(pg, '#ka-vorschau [data-z="tageAbweichend"] span'), text(pg, '#ka-vorschau'))
+    check('Tagesabgleich UI: Tabelle mit 5 Tagen (Datum, laut Datei, bei uns, Differenz, laufend), Summenzeile, in scrollbarem Behälter',
+          pg.locator('#ka-tagesabgleich tbody tr').count() == 5 and [t.strip() for t in pg.locator('#ka-tagesabgleich thead th').all_text_contents()] == ['Datum', 'laut Datei', 'bei uns', 'Differenz', 'laufend']
+          and text(pg, '#ka-tagesabgleich tbody tr:nth-child(3) td:nth-child(1)') == '04.08.2026' and pg.locator('#ka-tagesabgleich tfoot tr').count() == 1 and 'Summe' in text(pg, '#ka-tagesabgleich tfoot')
+          and pg.evaluate("getComputedStyle(document.querySelector('#ka-tagesabgleich').parentElement).overflowY") == 'auto', text(pg, '#ka-tagesabgleich'))
+    check('Tagesabgleich UI: Monatsstände-Tabelle und Konto „bei uns“ gegen „laut Datei“, noch nichts geschrieben',
+          pg.locator('#ka-auszuege tbody tr').count() == 4 and 'bei uns' in text(pg, '#ka-konto thead').lower() and 'konto vorher' not in text(pg, '#ka-konto thead').lower() and konto_der(PU)['bewegungen'] == bew_vor and not konto_der(PU)['abstimmungen'])
+    pg.screenshot(path=os.path.join(SH, 'leergut_tagesabgleich_1280.png'))
+    with pg.expect_download() as dl_:
+        pg.click('#ka-csv')
+    csv_ui = open(dl_.value.path(), encoding='utf-8', newline='').read()
+    check('Tagesabgleich UI: „Als CSV herunterladen“ liefert die Datei (Name Leergut-Tagesabgleich_…, Kopf „Datum“, 5 Tage und Summe)',
+          dl_.value.suggested_filename.startswith('Leergut-Tagesabgleich_') and csv_ui.startswith('\ufeff"Datum";') and len(csv_ui.strip().split('\r\n')) == 7, csv_ui[:200])
+    pg.mouse.click(4, 4)
+    check('Tagesabgleich UI: Klick neben den Dialog schließt nicht', pg.is_visible('#dlg-kontoauszug'))
+    pg.click('#ka-uebernehmen'); zu(pg, '#dlg-kontoauszug')
+    pg.wait_for_function("(document.querySelector('#lg-toast')?.textContent || '').startsWith('Monatsstände übernommen')")
+    k = konto_der(PU)
+    check('Tagesabgleich UI: Monatsstände übernommen, keine einzige Bewegung gebucht (Liste unverändert)',
+          k['bewegungen'] == bew_vor and sorted(a['stichtag'] for a in k['abstimmungen']) == [x['stichtag'] for x in KA], k['abstimmungen'])
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-tagesabgleich')
+    check('Tagesabgleich UI: noch einmal – Monatsstände schon da, Übernehmen gesperrt, Tagesabgleich bleibt sichtbar',
+          'Alle Monatsstände sind schon erfasst' in text(pg, '#ka-meldung') and pg.is_disabled('#ka-uebernehmen') and [kachel(n) for n in ('abstimmungenNeu', 'abstimmungenDa')] == ['0', '4'], text(pg, '#ka-vorschau'))
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    pg.click(f'#lg-k-liste [data-konto="{P2}"]'); pg.wait_for_selector('[data-k-aktion="kontoauszug"]')
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-vorschau .lg-vorschau')
+    check('Tagesabgleich UI: Konto ohne WinAB-Nummer danach wieder wie gewohnt (Ergänzungs-Hinweis, „Übernehmen“, kein Tagesabgleich)',
+          pg.is_visible('#ka-hilfe') and not pg.is_visible('#ka-hilfe-vergleich') and text(pg, '#ka-uebernehmen') == 'Übernehmen' and pg.locator('#ka-tagesabgleich').count() == 0)
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    ctx.close()
+
+    ctx, pg = anmelden('vera', 'Verwalt-Konto-56', '198.51.100.12', 390, 'dark', 844)
+    pg.click('#lg-tabs [data-tab="konten"]'); pg.click(f'#lg-k-liste [data-konto="{PU}"]'); pg.wait_for_selector('[data-k-aktion="kontoauszug"]')
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-tagesabgleich')
+    check('Tagesabgleich UI 390px: Hinweis, Tabelle und CSV-Knopf ohne waagerechtes Scrollen',
+          pg.is_visible('#ka-hilfe-vergleich') and pg.is_visible('#ka-csv') and pg.is_visible('#ka-tagesabgleich') and pg.evaluate("(() => { const d = document.querySelector('#dlg-kontoauszug'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; })()"))
+    pg.locator('#ka-vorschau .lg-vorschau').scroll_into_view_if_needed(); pg.evaluate("document.querySelector('#dlg-kontoauszug').scrollTop = 0")
+    pg.screenshot(path=os.path.join(SH, 'leergut_tagesabgleich_390_dark.png'))
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    ctx.close()
+
     # zwei Lademittel mit gleichem Namen: Beschriftung nicht eindeutig (danach wieder abgeschaltet)
     lm_neu = V.call('leergut_lademittel_save', {'lademittel': V.call('leergut_start')[1]['lademittel'] + [{'name': 'Europalette', 'aktiv': True}]})[1]['lademittel']
     ctx, pg = anmelden('vera', 'Verwalt-Konto-56', '198.51.100.12')
