@@ -201,11 +201,11 @@ with sync_playwright() as p:
     pg.goto(B + '/dashboard/'); pg.wait_for_selector('#db-grid .db-tile[data-modul]')
     lg = pg.evaluate(LAGE)
     check('390 px: Design vom Konto übernommen (hell, wie das Design), kein waagerechtes Scrollen', lg['design'] == 'hamburg' and lg['thema'] == 'light' and lg['breit'] <= 390, lg)
-    pg.screenshot(path=SH + '/designs-hamburg-mobil.png')
+    pg.evaluate(RUHIG); pg.screenshot(path=SH + '/designs-hamburg-mobil.png')
     pg.click('#r-menue'); pg.wait_for_selector('#r-design-knopf', state='visible'); pg.click('#r-design-knopf'); pg.wait_for_selector('#r-design[open]')
     check('390 px: Fenster passt, Wahl antippbar (≥ 44 px)', pg.evaluate("document.documentElement.scrollWidth") <= 390
           and pg.evaluate("Math.min(...[...document.querySelectorAll('#r-design [data-design-wahl]')].map((b) => b.getBoundingClientRect().height))") >= 44)
-    pg.screenshot(path=SH + '/designs-fenster-mobil.png')
+    pg.evaluate(RUHIG); pg.screenshot(path=SH + '/designs-fenster-mobil.png')
     ctx.close()
     br.close()
 
