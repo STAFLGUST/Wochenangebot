@@ -607,29 +607,44 @@
   }
   const KA_QUELLEN = { hand: 'von Hand', winab: 'WinAB', import: 'Datenpaket', konto: 'Kontoauszug' };
   const KA_AUSZUG = { neu: ['gruen', 'wird angelegt'], da: ['', 'schon da'], abweichend: ['rot', 'weicht ab – nicht geändert'], zukunft: ['', 'liegt in der Zukunft – nicht angelegt'] };
+  const KA_KACHEL = { neu: 'Neue Tage (werden gebucht)', gleich: 'Schon gebucht', abweichend: 'Andere Menge (nicht gebucht)', storniert: 'Storniert (nicht erneut gebucht)', vorBeginn: 'Vor dem Beginn (nicht gebucht)',
+    tageGleich: 'Tage gleich', tageAbweichend: 'Tage abweichend', abstimmungenNeu: 'Neue Monatsstände', abstimmungenDa: 'Monatsstände schon da',
+    abstimmungenAbweichend: 'Monatsstände weichen ab', abstimmungenZukunft: 'Monatsstände in der Zukunft' };
+  /* Alles, was der Modus des Kontos (ergaenzen | vergleich, vom Server) in der Oberfläche entscheidet – sonst fragt nichts nach dem Modus */
+  const KA_MODUS = {
+    ergaenzen: {
+      hilfe: 'Nur Ergänzung: Tage ohne Buchung werden neu gebucht. Gleiche, abweichende, stornierte und Tage bis zum Beginn des Kontos werden übersprungen und nur gemeldet, Vorhandenes wird nicht geändert. Die Datei bleibt im Browser.',
+      knopf: 'Übernehmen', nichtsNeu: 'Alles schon erfasst – es gibt nichts Neues.',
+      toast: (z) => `Kontoauszug übernommen: ${zahl(z.neu)} neue Tage, ${zahl(z.abstimmungenNeu)} Monatsstände`,
+      kacheln: ['neu', 'abstimmungenNeu', 'gleich', 'abweichend', 'storniert', 'vorBeginn', 'abstimmungenDa', 'abstimmungenAbweichend', 'abstimmungenZukunft'], immer: ['neu', 'abstimmungenNeu'],
+      konto: { wer: 'danach', spalten: [['Konto vorher', 'vorher'], ['Konto danach', 'nachher']] }, tagesabgleich: false,
+    },
+    vergleich: {
+      hilfe: 'Dieses Konto wird aus WinAB bzw. der Dachser-Liste geführt. Tagesbewegungen werden nicht gebucht, sondern mit unseren Buchungen verglichen. Übernommen werden nur die Monatsstände als Auszüge.',
+      knopf: 'Monatsstände übernehmen', nichtsNeu: 'Alle Monatsstände sind schon erfasst – es gibt nichts zu übernehmen.',
+      toast: (z) => `Monatsstände übernommen: ${zahl(z.abstimmungenNeu)} neu, keine Tage gebucht`,
+      kacheln: ['tageGleich', 'tageAbweichend', 'abstimmungenNeu', 'abstimmungenDa', 'abstimmungenAbweichend', 'abstimmungenZukunft'], immer: ['tageGleich', 'tageAbweichend', 'abstimmungenNeu', 'abstimmungenDa', 'abstimmungenAbweichend'],
+      konto: { wer: 'bei uns', spalten: [['bei uns', 'nachher']] }, tagesabgleich: true,
+    },
+  };
   function zeigeKontoauszug(d) {   // nur die Vorschau zeichnen; den Zustand (Übernehmen) setzt der Aufrufer
-    const z = d.zahlen, k = d.konto, ta = d.tagesabgleich, vergleich = d.modus === 'vergleich';
+    const m = KA_MODUS[d.modus], k = d.konto, ta = d.tagesabgleich, v = { ...d.zahlen, ...ta };
     const ids = sortiertLm(new Set([...Object.keys(obj(k.vorher)), ...Object.keys(obj(k.nachher)), ...Object.keys(obj(k.auszug))]));
-    const kacheln = vergleich ? [['tageGleich', ta.tageGleich, 'Tage gleich'], ['tageAbweichend', ta.tageAbweichend, `Tage abweichend (nur Datei ${zahl(ta.nurDatei)} · nur bei uns ${zahl(ta.nurWir)})`],
-      ['abstimmungenNeu', z.abstimmungenNeu, 'Monatsstände neu'], ['abstimmungenDa', z.abstimmungenDa, 'Monatsstände schon da'], ['abstimmungenAbweichend', z.abstimmungenAbweichend, 'Monatsstände weichen ab'],
-      ['abstimmungenZukunft', z.abstimmungenZukunft, 'Monatsstand in der Zukunft']].filter(([n, w]) => w || n !== 'abstimmungenZukunft')
-      : [['neu', z.neu, 'Neue Tage (werden gebucht)'], ['abstimmungenNeu', z.abstimmungenNeu, 'Neue Monatsstände'], ['gleich', z.gleich, 'Schon gebucht'],
-      ['abweichend', z.abweichend, 'Andere Menge (nicht gebucht)'], ['storniert', z.storniert, 'Storniert (nicht erneut gebucht)'], ['vorBeginn', z.vorBeginn, 'Vor dem Beginn (nicht gebucht)'],
-      ['abstimmungenDa', z.abstimmungenDa, 'Monatsstände schon da'], ['abstimmungenAbweichend', z.abstimmungenAbweichend, 'Monatsstand weicht ab'], ['abstimmungenZukunft', z.abstimmungenZukunft, 'Monatsstand in der Zukunft']]
-      .filter(([n, w]) => w || n === 'neu' || n === 'abstimmungenNeu');
-    const tagesabgleich = !vergleich ? '' : `<h3 class="lg-w-titel">Tagesabgleich</h3>${ta.zeilen.length
-      ? `<p class="lg-hilfe">Nur Tage mit Unterschied. Differenz = laut Datei − bei uns; „laufend“ ist die Summe der Differenzen seit dem ersten Tag der Datei.</p>
+    const kacheln = m.kacheln.filter((n) => v[n] || m.immer.includes(n)).map((n) => [n, v[n], KA_KACHEL[n] + (n === 'tageAbweichend' ? ` (nur Datei ${zahl(v.nurDatei)} · nur bei uns ${zahl(v.nurWir)})` : '')]);
+    const tagesabgleich = !m.tagesabgleich ? '' : `<h3 class="lg-w-titel">Tagesabgleich</h3><p class="lg-hilfe" id="ka-zeitraum">Zeitraum der Datei: ${esc(datum(ta.von))} bis ${esc(datum(ta.bis))}.</p>${ta.zeilen.length
+      ? `<p class="lg-hilfe">Nur Tage mit Unterschied. Differenz = laut Datei − bei uns; „laufend“ ist die Summe der Differenzen seit Beginn des Zeitraums.</p>
         <div class="lg-tabelle-wrap lg-scroll"><table class="lg-tabelle lg-karten" id="ka-tagesabgleich"><thead><tr><th>Datum</th><th>laut Datei</th><th>bei uns</th><th>Differenz</th><th>laufend</th></tr></thead><tbody>${ta.zeilen.map((x) => `<tr>
           <td data-label="Datum">${esc(datum(x.datum))}</td><td data-label="laut Datei">${mengen(x.datei, { leer: '0' })}</td><td data-label="bei uns">${mengen(x.wir, { leer: '0' })}</td>
           <td data-label="Differenz">${mengen(x.diff)}</td><td data-label="laufend">${mengen(x.lauf, { leer: '0' })}</td></tr>`).join('')}</tbody>
           <tfoot><tr><td data-label="Datum">Summe</td><td></td><td></td><td data-label="Differenz">${mengen(ta.summe, { leer: '0' })}</td><td></td></tr></tfoot></table></div>
         <div class="lg-knopfreihe"><button class="btn sm" type="button" id="ka-csv">Als CSV herunterladen</button></div>`
       : '<p class="lg-hilfe" id="ka-tage-gleich">Alle Tage stimmen mit unseren Buchungen überein.</p>'}`;
+    const spalten = [...m.konto.spalten.map(([titel, feld]) => [titel, k[feld]]), ...(k.auszug ? [['laut Datei', k.auszug]] : [])];
     const stimmt = k.auszug && gleicheMengen(k.nachher, k.auszug);
-    const beide = (m) => `${mengen(m.zugang, { vorzeichen: false, leer: '0' })} bekommen · ${mengen(m.abgang, { vorzeichen: false, leer: '0' })} mitgegeben`;
+    const beide = (x) => `${mengen(x.zugang, { vorzeichen: false, leer: '0' })} bekommen · ${mengen(x.abgang, { vorzeichen: false, leer: '0' })} mitgegeben`;
     const tage = (l) => l.slice(0, 20).map(datum).join(', ') + (l.length > 20 ? ` und ${zahl(l.length - 20)} weitere` : '');
     $('#ka-vorschau').innerHTML = `<div class="lg-vorschau">${kacheln.map(([n, w, t]) => `<div data-z="${n}"><b>${zahl(w)}</b><span>${t}</span></div>`).join('')}</div>
-      ${z.vorBeginn ? `<p class="lg-hilfe" id="ka-beginn">${zahl(z.vorBeginn)} ${z.vorBeginn === 1 ? 'Tag' : 'Tage'} bis ${esc(datum(d.beginn))} nicht gebucht – das Konto ist bis dahin schon geführt (Anfangsbestand, Datenpaket oder bestätigter Auszug).</p>` : ''}
+      ${d.zahlen.vorBeginn ? `<p class="lg-hilfe" id="ka-beginn">${zahl(d.zahlen.vorBeginn)} ${d.zahlen.vorBeginn === 1 ? 'Tag' : 'Tage'} bis ${esc(datum(d.beginn))} nicht gebucht – das Konto ist bis dahin schon geführt (Anfangsbestand, Datenpaket oder bestätigter Auszug).</p>` : ''}
       ${d.storniert.length ? `<p class="lg-hilfe" id="ka-storniert">Bewusst storniert und deshalb nicht erneut gebucht: ${esc(tage(d.storniert))}.</p>` : ''}
       ${d.abweichend.length ? `<p class="lg-meldung">An diesen Tagen steht schon etwas anderes im Konto – nicht geändert, bitte prüfen:</p>
         <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-abweichend"><thead><tr><th>Tag</th><th>im Konto</th><th>laut Datei</th></tr></thead><tbody>${d.abweichend.map((x) => `<tr>
@@ -643,63 +658,57 @@
           <td data-label="Stichtag">${esc(datum(x.stichtag))}</td><td data-label="laut Datei">${mengen(x.datei, { leer: '0' })}</td><td data-label="im Modul">${x.modul ? mengen(x.modul, { leer: '0' }) : '—'}</td>
           <td data-label="Ergebnis"><span class="lg-chip ${KA_AUSZUG[x.art][0]}">${KA_AUSZUG[x.art][1]}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
       ${ids.length ? `<h3 class="lg-w-titel">Konto${k.stichtag ? ' zum ' + esc(datum(k.stichtag)) : ''}</h3>
-        ${k.auszug ? `<p><span class="lg-chip ${stimmt ? 'gruen' : 'rot'}">${vergleich ? (stimmt ? 'bei uns gleich dem Stand laut Datei' : 'bei uns weicht vom Stand laut Datei ab') : (stimmt ? 'danach gleich dem Stand laut Datei' : 'danach weicht vom Stand laut Datei ab')}</span></p>` : ''}
-        <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-konto"><thead><tr><th>Packmittel</th>${vergleich ? '<th>bei uns</th>' : '<th>Konto vorher</th><th>Konto danach</th>'}${k.auszug ? '<th>laut Datei</th>' : ''}</tr></thead><tbody>${ids.map((id) => `<tr>
-          <td data-label="Packmittel">${esc(lm(id).name)}</td>${vergleich ? `<td data-label="bei uns">${vzHtml(obj(k.nachher)[id] || 0)}</td>` : `<td data-label="Konto vorher">${vzHtml(obj(k.vorher)[id] || 0)}</td><td data-label="Konto danach">${vzHtml(obj(k.nachher)[id] || 0)}</td>`}
-          ${k.auszug ? `<td data-label="laut Datei">${vzHtml(obj(k.auszug)[id] || 0)}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}`;
+        ${k.auszug ? `<p><span class="lg-chip ${stimmt ? 'gruen' : 'rot'}">${m.konto.wer} ${stimmt ? 'gleich dem Stand laut Datei' : 'weicht vom Stand laut Datei ab'}</span></p>` : ''}
+        <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="ka-konto"><thead><tr><th>Packmittel</th>${spalten.map(([titel]) => `<th>${titel}</th>`).join('')}</tr></thead><tbody>${ids.map((id) => `<tr>
+          <td data-label="Packmittel">${esc(lm(id).name)}</td>${spalten.map(([titel, saldo]) => `<td data-label="${titel}">${vzHtml(obj(saldo)[id] || 0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`;
   }
   $('#ka-datei').addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = '';
     if (!f) return;
-    const partner = S.kontoId, m = $('#ka-meldung');
-    S.kontoauszug = null; S.kontoDatei = null; $('#ka-uebernehmen').disabled = true; $('#ka-vorschau').innerHTML = '';
-    $('#ka-hilfe').hidden = false; $('#ka-hilfe-vergleich').hidden = true; $('#ka-uebernehmen').textContent = 'Übernehmen';
+    const partner = S.kontoId, meldung = $('#ka-meldung'), hilfe = $('#ka-hilfe'), knopf = $('#ka-uebernehmen');
+    S.kontoauszug = null; knopf.disabled = true; knopf.textContent = 'Übernehmen'; $('#ka-vorschau').innerHTML = '';
+    hilfe.hidden = true; hilfe.textContent = '';   // erst die geprüfte Vorschau sagt, welcher Modus gilt
     $('#ka-kopf').textContent = `${partnerName(partner)} · ${f.name}`;
     oeffne($('#dlg-kontoauszug'));
-    m.className = 'lg-meldung'; m.textContent = '';
+    meldung.className = 'lg-meldung'; meldung.textContent = '';
     let st;
     try {
       if (f.size > 20 * 1024 * 1024) throw new Error('Die Datei ist zu groß (höchstens 20 MB).');
       const b = new Uint8Array(await f.arrayBuffer());
       if (b[0] !== 0x50 || b[1] !== 0x4b) throw new Error('Bitte eine Excel-Datei im Format .xlsx wählen.');
       st = leseKonto(await window.StockCore.readStockWorkbook(b.buffer, f.name), f.name, partner);
-    } catch (e) { m.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    } catch (e) { meldung.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
     const r = await api('leergut_konto_import', { ...st.body, vorschau: true });
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { m.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
+    if (r.status !== 200 || !r.data.ok) { meldung.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
     if ((r.data.fehler || []).length) {
       const wo = (x) => (x.teil === 'bewegungen' ? `Blatt „Pro Tag“, Zeile ${zahl(st.zeilen[x.zeile - 1])}` : `Stand Monatsende, ${datum((st.body.abstimmungen[x.zeile - 1] || {}).stichtag)}`);
       $('#ka-vorschau').innerHTML = `<p class="lg-meldung">${zahl(r.data.fehler.length)} Fehler in der Datei – nichts übernommen:</p><ul class="lg-fehlerliste">${r.data.fehler.map((x) => `<li>${esc(wo(x))}: ${esc(x.text)}</li>`).join('')}</ul>`;
       return;
     }
-    const vergleich = r.data.modus === 'vergleich';
-    $('#ka-hilfe').hidden = vergleich; $('#ka-hilfe-vergleich').hidden = !vergleich; $('#ka-uebernehmen').textContent = vergleich ? 'Monatsstände übernehmen' : 'Übernehmen';
+    const m = KA_MODUS[r.data.modus];
+    hilfe.textContent = m.hilfe; hilfe.hidden = false; knopf.textContent = m.knopf;
     zeigeKontoauszug(r.data);
-    S.kontoDatei = st;
-    if (!r.data.zahlen.neu && !r.data.zahlen.abstimmungenNeu) {
-      m.className = 'lg-meldung ok'; m.textContent = vergleich ? 'Alle Monatsstände sind schon erfasst – es gibt nichts zu übernehmen.' : 'Alles schon erfasst – es gibt nichts Neues.'; return;
-    }
-    S.kontoauszug = st; $('#ka-uebernehmen').disabled = false;
+    S.kontoauszug = { ...st, modus: r.data.modus };
+    if (!r.data.zahlen.neu && !r.data.zahlen.abstimmungenNeu) { meldung.className = 'lg-meldung ok'; meldung.textContent = m.nichtsNeu; return; }
+    knopf.disabled = false;
   });
   $('#ka-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const st = S.kontoauszug, knopf = $('#ka-uebernehmen'), m = $('#ka-meldung');
-    if (!st) return;
+    const st = S.kontoauszug, knopf = $('#ka-uebernehmen'), meldung = $('#ka-meldung');
+    if (!st || knopf.disabled) return;
     knopf.disabled = true;
-    const r = await api('leergut_konto_import', st.body);
+    const r = await api('leergut_konto_import', { ...st.body, modus: st.modus });   // der Server lehnt ab, wenn sich der Modus seit der Vorschau geändert hat
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { knopf.disabled = false; m.className = 'lg-meldung'; m.textContent = fehlerText(r, 'Übernehmen fehlgeschlagen'); return; }
+    if (r.status !== 200 || !r.data.ok) { knopf.disabled = false; meldung.className = 'lg-meldung'; meldung.textContent = fehlerText(r, 'Übernehmen fehlgeschlagen'); return; }
     S.kontoauszug = null;
     $('#dlg-kontoauszug').close();
-    toast(r.data.modus === 'vergleich' ? `Monatsstände übernommen: ${zahl(r.data.zahlen.abstimmungenNeu)} neu, keine Tage gebucht`
-      : `Kontoauszug übernommen: ${zahl(r.data.zahlen.neu)} neue Tage, ${zahl(r.data.zahlen.abstimmungenNeu)} Monatsstände`);
+    toast(KA_MODUS[r.data.modus].toast(r.data.zahlen));
     await neuLaden();
   });
 
   $('#ka-vorschau').addEventListener('click', (ev) => {
-    if (!ev.target.closest('#ka-csv') || !S.kontoDatei) return;
-    const { partner, datei, bewegungen } = S.kontoDatei.body;
-    ladeCsv({ liste: 'tagesabgleich', partner, datei, bewegungen }, `Leergut-Tagesabgleich_${S.d.heute}.csv`);
+    if (ev.target.closest('#ka-csv') && S.kontoauszug) ladeCsv({ ...S.kontoauszug.body, liste: 'tagesabgleich' }, `Leergut-Tagesabgleich_${S.d.heute}.csv`);
   });
 
   /* ---------- Bilanz und Inventur ---------- */
