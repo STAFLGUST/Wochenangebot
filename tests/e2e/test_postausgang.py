@@ -183,6 +183,22 @@ try:
     dienst()
     check('Durchsicht findet liegengebliebene Versandaufträge', [j['state'] for j in A.call('bestellung&nr=' + nr4)[1]['order']['outbox']] == ['sent', 'sent'])
 
+    # ---------- Archiv (Inhaber 07.12.2026): die Durchsicht archiviert Vorgänge, die seit 90 Tagen abgeschlossen sind ----------
+    # nr7 und nr3 sind nicht die höchste Nummer (nr4 kam danach) – die bleibt immer in der Liste
+    vor = lambda tage: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - tage * 86400))
+    alle = doc('bestellungen')
+    for o in alle:
+        if o['nr'] in (nr7, nr3):
+            tage = 91 if o['nr'] == nr7 else 89
+            o.update(workflow='erledigt', t=vor(tage + 1), outbox=[{**j, 'state': 'sent'} for j in o['outbox']],
+                     history=[{'t': vor(tage), 'by': 'Test', 'from': 'bestaetigt', 'to': 'erledigt', 'assignee': '', 'note': ''}])
+    storage_write('bestellungen', alle)
+    st = doc('postausgang-stand'); st['durchsicht'] = 0; storage_write('postausgang-stand', st)
+    dienst()
+    archiv = [o['nr'] for o in (doc('bestellungen-archiv/' + nr7[2:6]) or {}).get('bestellungen', [])]
+    check('Durchsicht archiviert seit 91 Tagen Abgeschlossenes – seit 89 Tagen Abgeschlossenes bleibt', archiv == [nr7] and nr7 not in [o['nr'] for o in doc('bestellungen')]
+          and nr3 in [o['nr'] for o in doc('bestellungen')], archiv)
+
     # ---------- Anzeigename in Adresskopfzeilen (Sicherheitsaudit run-4): ein Kundenname wie „a@x, Rest“ wird nie zur zweiten Adresse ----------
     kopf = subprocess.run(['php', '-r', 'define("WA_API", true); require $argv[1]; foreach (array_slice($argv, 2) as $n) echo mail_addr("kunde@example.org", $n), "\\n";',
                            os.path.join(APP, 'api', 'mail.php'), 'angreifer@example.net, Rest', 'Kantine "Nord" <x@example.net>', 'Müller & Söhne', 'Kantine Nord'],

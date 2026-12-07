@@ -57,6 +57,11 @@ schreibend = true
 [aktion.bestellungen]
 oberflaeche = "angebot.eingabe"
 
+# Archiv der Bestellwünsche (orders.php, Inhaber 07.12.2026): abgeschlossene Vorgänge sofort archivieren
+[aktion.bestellungen_archivieren]
+oberflaeche = "angebot.eingabe"
+schreibend = true
+
 [aktion.discard_draft]
 oberflaeche = "angebot.eingabe"
 schreibend = true

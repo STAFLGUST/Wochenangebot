@@ -6,7 +6,7 @@ Aufruf: `/api/?action=<aktion>` (GET lesend, POST mit JSON und `X-CSRF-Token` sc
 
 Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST schreibt); **Kennzeichen** – öffentlich (ohne Mitarbeiteranmeldung), Kunden-Wartung, wartungsfrei, fremde Herkunft, eigene Anmeldung (siehe [regeln/aktionen/LIESMICH.md](../../../regeln/aktionen/LIESMICH.md)).
 
-356 Aktionen in 17 Modulen.
+357 Aktionen in 17 Modulen.
 
 ## Angebot (`angebot`)
 
@@ -25,6 +25,7 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | `bestellung_mail_retry` | `angebot.eingabe` | schreibend | – | siehe Datei | `app/api/orders.php` |
 | `bestellung_save` | `angebot.eingabe` | schreibend | – | siehe Datei | `app/api/orders.php` |
 | `bestellungen` | `angebot.eingabe` | lesend | – | siehe Datei | `app/api/aktionen/kundenportal.php` |
+| `bestellungen_archivieren` | `angebot.eingabe` | schreibend | – | siehe Datei | `app/api/orders.php` |
 | `discard_draft` | `angebot.eingabe` | schreibend | – | Recht angebot.bearbeiten | `app/api/aktionen/entwurf.php` |
 | `draft` | `angebot.eingabe` | lesend | – | – | `app/api/aktionen/entwurf.php` |
 | `draft_ping` | `angebot.eingabe` | schreibend | – | – | `app/api/aktionen/entwurf.php` |

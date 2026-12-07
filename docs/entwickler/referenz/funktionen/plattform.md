@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-129 Dateien, 1310 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+130 Dateien, 1316 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -1375,6 +1375,17 @@ _Sicherheit (Modul) → Einstellungen → Passwortbestätigung: je Aktion einste
 - `bestaetigt_vor(cl, sekunden)` – Passwortbestätigung dieser Sitzung auf „vor <sekunden> Sekunden“ setzen (simulierter Zeitablauf).
 - `sec_doc()`
 
+## `tests/e2e/test_bestellung_archiv.py`
+
+_Testgruppe bestellung_archiv_
+
+- `check(n, c, i)`
+- `doc(name)`
+- `nummern(name)`
+- `aendern(nrs, **felder)`
+- `ohne_archivvermerk(o)`
+- `abschliessen(nr, ziel)`
+
 ## `tests/e2e/test_datentrennung.py`
 
 _Testgruppe datentrennung (ADR-007 Stufe 2): getrennte Daten wie im Betrieb._
@@ -1619,6 +1630,8 @@ _Testgruppe postausgang_
 - `unklar(data)`
 
 **Durchsicht: Vorgang mit offenem Auftrag, aber ohne Eintrag in der Warteschlange**
+
+**Archiv (Inhaber 07.12.2026): die Durchsicht archiviert Vorgänge, die seit 90 Tagen abgeschlossen sind**
 
 **Anzeigename in Adresskopfzeilen (Sicherheitsaudit run-4): ein Kundenname wie „a@x, Rest“ wird nie zur zweiten Adresse**
 

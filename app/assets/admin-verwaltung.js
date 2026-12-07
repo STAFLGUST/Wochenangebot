@@ -429,12 +429,12 @@
   const orderBadge = (w) => `<span class="ord-st ord-${esc(w)}">${esc(ORDER_LABELS[w] || w)}</span>`;
   const orderMail = (d, pending = 0) => { const m = pending ? ['st-warn', 'Versandaufträge offen'] : ORDER_MAIL[d] || ['', d || '']; return `<span class="${m[0]}">${esc(m[1])}</span>`; };
   const dmyIso = (s) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '');
-  let orderOffset = 0, orderQuery = '', orderFilter = '', orderStaff = [], orderEdit = null;
+  let orderOffset = 0, orderQuery = '', orderFilter = '', orderArchiv = '', orderStaff = [], orderEdit = null;
   async function renderOrdersView() {
     const host = $('#view-orders');
     if (!host.innerHTML) host.innerHTML = '<div class="loading" style="justify-content:center;padding:48px 0"><div class="spinner"></div>Bestellwünsche werden geladen …</div>';
     try {
-      const r = await api('bestellungen', { query: '&offset=' + orderOffset + '&q=' + encodeURIComponent(orderQuery) + '&workflow=' + encodeURIComponent(orderFilter) });
+      const r = await api('bestellungen', { query: '&offset=' + orderOffset + '&q=' + encodeURIComponent(orderQuery) + '&workflow=' + encodeURIComponent(orderFilter) + '&archiv=' + encodeURIComponent(orderArchiv) });
       orderStaff = r.assignees || [];
       const staffName = (id) => (orderStaff.find((u) => u.id === id) || {}).name || '';
       const rows = r.orders.map((o) => `<tr data-order-nr="${esc(o.nr)}" tabindex="0">
@@ -447,12 +447,15 @@
         </tr>`).join('');
       host.innerHTML = `<form id="orders-filter" class="ed-toolbar ord-filter">
           <label class="search">${icon('search')}<input name="q" type="search" value="${esc(orderQuery)}" placeholder="Nummer, Firma oder Referenz" aria-label="Bestellwunsch suchen"></label>
-          <select name="workflow" class="in" aria-label="Status"><option value="">Alle Status</option>${Object.entries(ORDER_LABELS).map(([k, v]) => `<option value="${k}"${orderFilter === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+          <select name="workflow" class="in" aria-label="Status"><option value="">Alle Status</option>${Object.entries(ORDER_LABELS).filter(([k]) => !orderArchiv || !ORDER_NEXT[k].length).map(([k, v]) => `<option value="${k}"${orderFilter === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+          ${r.archivJahre.length || orderArchiv ? `<select name="archiv" class="in" aria-label="Bestand oder Archiv"><option value="">Aktuelle Vorgänge</option>${r.archivJahre.map((j) => `<option value="${esc(j)}"${orderArchiv === j ? ' selected' : ''}>Archiv ${esc(j)}</option>`).join('')}</select>` : ''}
           <button class="btn" type="submit">Anzeigen</button>
+          ${!orderArchiv && may('bestellungen.bearbeiten') ? `<button class="btn" type="button" data-orders-archivieren title="Erledigte und stornierte Vorgänge ohne offene E-Mail ins Archiv (ab einem Tag nach Eingang) – sonst automatisch ${esc(r.archivTage)} Tage nach der letzten Änderung">${icon('box')}Abgeschlossene archivieren</button>` : ''}
           <span class="ed-hint">${plural(r.total, 'Bestellwunsch', 'Bestellwünsche')} · Bearbeitungsstatus ist intern und keine Auftragsbestätigung</span>
         </form>
+        ${orderArchiv ? `<p class="hint">Archiv ${esc(orderArchiv)} – nur lesen, aufbewahrt bis ${esc(dmyIso(r.aufbewahrenBis))}.</p>` : ''}
         ${r.orders.length ? `<div class="gcard"><table class="etab ordtab"><thead><tr><th>Nummer / Eingang</th><th>Kunde</th><th class="ord-wish">Wunschtermin</th><th class="ord-sum">Umfang</th><th>Status</th><th class="ord-mail">E-Mail</th></tr></thead><tbody>${rows}</tbody></table></div>`
-          : `<p class="hint">${orderQuery || orderFilter ? 'Keine Bestellwünsche zu dieser Auswahl.' : 'Noch keine Bestellwünsche eingegangen.'}</p>`}
+          : `<p class="hint">${orderQuery || orderFilter || orderArchiv ? 'Keine Bestellwünsche zu dieser Auswahl.' : 'Noch keine Bestellwünsche eingegangen.'}</p>`}
         ${r.total > r.limit ? `<div class="ed-toolbar ord-pager"><button type="button" class="btn sm" data-orders-page="-1"${orderOffset === 0 ? ' disabled' : ''}>Zurück</button><span class="ed-hint">${Math.min(orderOffset + 1, r.total)}–${Math.min(orderOffset + r.limit, r.total)} von ${r.total}</span><button type="button" class="btn sm" data-orders-page="1"${orderOffset + r.limit >= r.total ? ' disabled' : ''}>Weiter</button></div>` : ''}`;
     } catch (e) { host.innerHTML = `<div class="err-box" role="alert">${esc(e.message)}</div><button type="button" class="btn" data-orders-reload>Erneut laden</button>`; }
   }
@@ -531,7 +534,7 @@
   });
   async function openOrder(nr) {
     let o;
-    try { o = orderEdit = (await api('bestellung', { query: '&nr=' + encodeURIComponent(nr) })).order; } catch (e) { toast(e.message); return; }
+    try { o = orderEdit = (await api('bestellung', { query: '&nr=' + encodeURIComponent(nr) + '&archiv=' + encodeURIComponent(orderArchiv) })).order; } catch (e) { toast(e.message); return; }
     const d = $('#dlg-order-admin');
     const states = [o.workflow, ...(ORDER_NEXT[o.workflow] || [])];
     const closed = !(ORDER_NEXT[o.workflow] || []).length;
@@ -564,17 +567,26 @@
         <p class="form-err" id="order-edit-error" role="alert"></p>
       </div>
       <div class="dlg-foot"><span class="left"><button type="button" class="btn ghost" data-order-refresh>Neu laden</button></span><button type="button" class="btn" data-close>Abbrechen</button><button type="submit" class="btn primary">${icon('check')}Speichern</button></div></form>`;
-    if (!may('bestellungen.bearbeiten')) {   // nur ansehen
+    if (!may('bestellungen.bearbeiten') || o.archiviert) {   // nur ansehen (Archiv: immer)
       for (const el of $$('#order-edit-form select, #order-edit-form input, #order-edit-form textarea')) el.disabled = true;
       for (const el of $$('#order-edit-form [type="submit"], #order-edit-form [data-order-mail]')) el.hidden = true;
     }
     if (!d.open) d.showModal();
   }
-  $('#view-orders').addEventListener('submit', (e) => { if (e.target.id !== 'orders-filter') return; e.preventDefault(); orderQuery = e.target.q.value; orderFilter = e.target.workflow.value; orderOffset = 0; renderOrdersView(); });
+  $('#view-orders').addEventListener('submit', (e) => { if (e.target.id !== 'orders-filter') return; e.preventDefault(); orderQuery = e.target.q.value; orderFilter = e.target.workflow.value; orderArchiv = e.target.archiv ? e.target.archiv.value : ''; orderOffset = 0; renderOrdersView(); });
   $('#view-orders').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b && b.hasAttribute('data-orders-page')) { orderOffset = Math.max(0, orderOffset + Number(b.dataset.ordersPage) * 25); renderOrdersView(); return; }
     if (b && b.hasAttribute('data-orders-reload')) { renderOrdersView(); return; }
+    if (b && b.hasAttribute('data-orders-archivieren')) {
+      (async () => {
+        if (!(await confirmBox('Abgeschlossene Bestellwünsche archivieren?', 'Erledigte und stornierte Vorgänge, die mindestens einen Tag alt sind und keine offene E-Mail haben, wandern ins Archiv ihres Jahres (10 Jahre aufbewahrt, nur lesen). Die zuletzt vergebene Nummer bleibt in der Liste. Kunden sehen archivierte Vorgänge im Portal nicht mehr.', 'Archivieren'))) return;
+        b.disabled = true;
+        try { const r = await api('bestellungen_archivieren', { body: { confirm: true } }); toast(r.anzahl ? `${plural(r.anzahl, 'Bestellwunsch', 'Bestellwünsche')} archiviert.` : 'Keine abgeschlossenen Bestellwünsche zum Archivieren.'); orderOffset = 0; renderOrdersView(); }
+        catch (ex) { toast(ex.message); b.disabled = false; }
+      })();
+      return;
+    }
     const tr = e.target.closest('tr[data-order-nr]');
     if (tr) openOrder(tr.dataset.orderNr);
   });
