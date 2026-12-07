@@ -434,7 +434,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
-| `akquise.js` | crm | STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen. - Liste „Meine Akquise“ (mit crm.master auch „Team“) nach … |
+| `akquise.js` | crm | STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: mögliche Kunden gewinnen – aus dem Pool ziehen, bearbeiten, ins CRM übernehmen. |
 | `cockpit.js` | crm | STAFL-Plattform · CRM · Cockpit (Auftrag des Inhabers 01.11.2026) |
 | `crm.css` | crm | STAFL-Plattform · CRM · Vertrieb – Gestaltung wie Dashboard und HR („Liquid Glass“): heller Grund mit weichen Farbflächen, Glasflächen für Kopf, Karten und Tabellen. |
 | `crm.js` | crm | STAFL-Plattform · CRM · Vertrieb Cockpit, Kunden, Wiedervorlagen (Anruf-Rhythmus), Karte und Auswertung – nach der Vertriebs-CRM-Musterdatei. |

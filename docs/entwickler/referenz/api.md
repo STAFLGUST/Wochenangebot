@@ -6,7 +6,7 @@ Aufruf: `/api/?action=<aktion>` (GET lesend, POST mit JSON und `X-CSRF-Token` sc
 
 Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST schreibt); **Kennzeichen** – öffentlich (ohne Mitarbeiteranmeldung), Kunden-Wartung, wartungsfrei, fremde Herkunft, eigene Anmeldung (siehe [regeln/aktionen/LIESMICH.md](../../../regeln/aktionen/LIESMICH.md)).
 
-355 Aktionen in 17 Modulen.
+356 Aktionen in 17 Modulen.
 
 ## Angebot (`angebot`)
 
@@ -117,6 +117,7 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | `crm_akquise_uebernehmen` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_akquise_ziehen` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_akquise_zusammenfassen` | `crm.intern` | schreibend | – | – | `app/api/aktionen/crm.php` |
+| `crm_akquise_zuweisen` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_aktivitaet` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_angebot_pdf` | `crm.intern` | lesend | – | Recht wochenangebot.senden | `app/api/aktionen/crm.php` |
 | `crm_angebot_senden` | `crm.intern` | schreibend | – | Recht wochenangebot.senden + Bestätigung | `app/api/aktionen/crm.php` |

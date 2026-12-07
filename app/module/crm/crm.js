@@ -13,8 +13,9 @@
    (Einzelangebot beim Kunden, Rechte einzelangebote.*) in einzelangebot.js.
    Alle Rechte prüft der Server bei jeder Aktion (GR-103) – ausgeblendete Knöpfe sind nur Anzeige. Das CRM öffnet mit „Kunden“
    (Inhaber 02.12.2026). Adresse „#<reiter>“ wählt den Reiter, „#kunden/neu“ öffnet zusätzlich „Neuer Interessent“ (Schnellaktion
-   der Startseite des Dashboards), die alte Adresse „#mhd“ das Cockpit mit der Kachel „MHD-Ware“. „Neuer Interessent“ legt seit
-   04.12.2026 (Inhaber) einen Kontakt der Akquise an (akquise.js); das alte Fenster #dlg-interessent ändert nur noch die Adresse.
+   der Startseite des Dashboards), die alte Adresse „#mhd“ das Cockpit mit der Kachel „MHD-Ware“. „Neuer Interessent“ legt den
+   Interessenten direkt im CRM an, beim gewählten Vertreter (Fenster von akquise.js, Inhaber 04.12.2026); das alte Fenster
+   #dlg-interessent ändert nur noch die Adresse. Den Reiter „Akquise“ sieht nur, wer das Recht crm.master hat (Inhaber 04.12.2026).
    Nach dem Schließen des Kunden-Pop-ups bleibt die Liste, wo sie war (Inhaber 04.12.2026): Bildlauf der Seite und der Tabellen.
    Kein Inline-Skript (Content-Security-Policy), keine fremden Kartendienste: Detailkarte mit Straßen und Gebäuden vom
    eigenen Server (../../assets/detailkarte.js, OpenStreetMap), sonst zeichnet die Seite selbst (Umrisse
@@ -854,7 +855,7 @@
     const web = k.crm.website ? dd('Website', netz(k.crm.website), true) : '';
     // aus der Akquise übernommener Interessent: Hinweis und Herkunft stehen weiter dabei
     const herkunft = k.herkunft ? `${k.hinweis ? dd('Hinweis', esc(k.hinweis), true) : ''}
-      ${dd('Herkunft', esc(['Akquise', k.herkunft.quelle, k.herkunft.uebernommen ? 'übernommen ' + de(k.herkunft.uebernommen) : ''].filter(Boolean).join(' · ')), true)}
+      ${dd('Herkunft', esc(['Akquise', k.herkunft.quelle, k.herkunft.zugewiesen ? `zugewiesen von ${k.herkunft.zugewiesen.von || '–'} am ${de(k.herkunft.zugewiesen.am)}` : k.herkunft.uebernommen ? 'übernommen ' + de(k.herkunft.uebernommen) : ''].filter(Boolean).join(' · ')), true)}
       ${k.herkunft.hist.length && window.STAFL_CRM_AKQUISE ? dd('Vorher in der Akquise', window.STAFL_CRM_AKQUISE.vorgeschichte(k.herkunft.hist, CK), true) : ''}
       ${k.herkunft.standorte.length && window.STAFL_CRM_AKQUISE ? dd('Standorte', window.STAFL_CRM_AKQUISE.standorte(k.herkunft.standorte, CK), true) : ''}` : '';
     // Ansprechpartner der Stammdaten stehen als Karte unter „Ansprechpartner“
@@ -1211,8 +1212,9 @@
   });
 
   /* ---------- Interessent ---------- */
-  /* Knopf „Interessent“ und Schnellaktion „#kunden/neu“ (Inhaber 04.12.2026): neue Firmen beginnen in der Akquise – Fenster
-     „Neuer Kontakt“ von akquise.js; ins CRM kommt der Kontakt mit „Ins CRM übernehmen“. Ohne akquise.js das alte Fenster. */
+  /* Knopf „Interessent“ und Schnellaktion „#kunden/neu“ (Inhaber 04.12.2026): Fenster „Neuer Interessent“ von akquise.js –
+     der Interessent steht danach in der Kundenliste beim gewählten Vertreter (Prüfung „gibt es schon“ wie in der Akquise).
+     Ohne akquise.js das alte Fenster. */
   function neuerInteressent() {
     if (window.STAFL_CRM_AKQUISE) window.STAFL_CRM_AKQUISE.neu(CK);
     else interessentDialog();
@@ -1383,13 +1385,15 @@
     if (r.status === 401) { zeigeAnmeldung(r.json ? '' : './'); return; }
     if (r.status !== 200 || !r.data.ok) { fehler(fehlerText(r, 'Das CRM konnte nicht geladen werden')); return; }
     setzeDaten(r.data);
+    // Reiter „Akquise“ nur mit dem Recht crm.master (Inhaber 04.12.2026; Anzeige – der Server prüft jede Akquise-Aktion)
+    $('#crm-tabs [data-tab="akquise"]').hidden = !r.data.rechte.master;
     S.kunden.mein = !!r.data.ich;   // Verkäufer: Kundenliste zuerst mit seinen Kunden (Vertreter oder Vertreter 2; Auswahl „Alle“ daneben)
     $('#crm-login').hidden = true; $('#crm-app').hidden = false;
     // alte Adressen: „#mhd“ (Kachel im Cockpit) und „#wiedervorlagen“ (Reiter vorerst ausgeblendet, Inhaber 04.12.2026)
     const [h, aktion] = location.hash.slice(1).split('/'), tab = h === 'mhd' || h === 'wiedervorlagen' ? 'cockpit' : h;
     zeigeTab($(`#crm-tabs button[data-tab="${CSS.escape(tab)}"]:not([hidden])`) ? tab : 'kunden');
     signaleLaden();
-    if (window.STAFL_CRM_AKQUISE) window.STAFL_CRM_AKQUISE.start(CK);   // Zahl „heute dran“ am Reiter
+    if (window.STAFL_CRM_AKQUISE && r.data.rechte.master) window.STAFL_CRM_AKQUISE.start(CK);   // Zahl „heute dran“ am Reiter
     // Schnellaktion der Startseite („…/#kunden/neu“): Fenster „Neuer Interessent“ gleich öffnen – nur mit Recht zum
     // Bearbeiten (Anzeige; beim Speichern prüft der Server). zeigeTab hat die Adresse schon auf „#kunden“ gekürzt.
     if (aktion === 'neu' && darf()) neuerInteressent();

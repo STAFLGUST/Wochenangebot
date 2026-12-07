@@ -376,21 +376,33 @@ switch ($action) {
             respond(['ok' => true, 'anzahl' => $n, 'kunden' => array_values(array_filter(crm_liste(), function ($e) use ($set) { return isset($set[$e['key']]); }))]);
         }
 
-        /* ---------- Akquise (module/crm/akquise.php): Pool möglicher Kunden bis zur Übernahme ins CRM ---------- */
+        /* ---------- Akquise (module/crm/akquise.php): Pool möglicher Kunden bis zur Übernahme ins CRM ----------
+           Seit 04.12.2026 (Inhaber) nur mit crm.master (akq_master) – außer „Neuer Interessent“ der Kundenliste (crm_akquise_save
+           mit „crm“, prüft akq_speichern) */
         case 'crm_akquise': {
             $me = require_perm('crm.sehen');
+            akq_master($me);
             header('Cache-Control: no-store');
             respond(akq_start($me));
         }
         /* Poolsuche – lesend, aber per POST: die Suchwörter (Firmen, Namen) stehen so nicht in der Adresse */
         case 'crm_akquise_pool': {
             $me = require_perm('crm.sehen', true);
+            akq_master($me);
             header('Cache-Control: no-store');
             respond(akq_pool(body(), $me));
         }
         case 'crm_akquise_ziehen': {
             $me = require_perm('crm.bearbeiten', true);
+            akq_master($me);
             respond(akq_ziehen(body()['ids'] ?? null, $me));
+        }
+        /* An einen Verkäufer geben (Inhaber 04.12.2026): die Kontakte werden Interessenten des Vertreters – Antwort: ihre Einträge */
+        case 'crm_akquise_zuweisen': {
+            $me = require_perm('crm.bearbeiten', true);
+            akq_master($me);
+            $b = body();
+            respond(akq_zuweisen($b['ids'] ?? null, $b['vertreter'] ?? null, $me));
         }
         case 'crm_akquise_save': {
             $me = require_perm('crm.bearbeiten', true);
@@ -398,11 +410,13 @@ switch ($action) {
         }
         case 'crm_akquise_stand': {
             $me = require_perm('crm.bearbeiten', true);
+            akq_master($me);
             respond(akq_stand_setzen(body(), $me));
         }
         /* Ins CRM übernehmen: der Kontakt wird Interessent – die Antwort ist sein Eintrag der Kundenliste */
         case 'crm_akquise_uebernehmen': {
             $me = require_perm('crm.bearbeiten', true);
+            akq_master($me);
             respond(['ok' => true, 'kunde' => crm_eintrag(akq_uebernehmen(body()['id'] ?? '', $me))]);
         }
         /* Pool pflegen (Inhaber 03.12.2026): gewählte Kontakte zu einem zusammenfassen bzw. löschen – nur mit crm.master */

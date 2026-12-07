@@ -25,6 +25,7 @@ body.crm {
   --crm-warn: #7f4d00; --crm-warn-bg: rgba(226, 165, 74, .22);
   --crm-fehler: #8c1d2c; --crm-fehler-bg: rgba(140, 29, 44, .09);
   --crm-info: #1f5f9a; --crm-info-bg: rgba(47, 111, 176, .12);
+  --crm-akq: #5b3f99; --crm-akq-bg: rgba(110, 80, 180, .13);   /* Marke „Akquise“ im Cockpit */
   --crm-balken: #2f7a52;
   --crm-land: #e7e2dc; --crm-land-rand: #cfc7bf; --crm-meer: rgba(47, 111, 176, .05);
   --crm-punkt: #2f7a52; --crm-punkt-aus: #9a928b;
@@ -39,6 +40,7 @@ body.crm {
     --crm-aus: rgba(255, 255, 255, .08); --crm-aus-hover: rgba(255, 255, 255, .14); --crm-akzent-ink: #f0a3ae; --crm-modul: #6fd09c; --crm-fokus: 0 0 0 3px rgba(224, 129, 144, .55);
     --crm-ok: #5fd08f; --crm-ok-bg: rgba(95, 208, 143, .14); --crm-warn: #f3c98a; --crm-warn-bg: rgba(224, 144, 31, .16);
     --crm-fehler: #f0a3ae; --crm-fehler-bg: rgba(224, 129, 144, .12); --crm-info: #8bb8e8; --crm-info-bg: rgba(139, 184, 232, .14);
+    --crm-akq: #c3adf2; --crm-akq-bg: rgba(170, 140, 230, .16);
     --crm-balken: #5fbf8a; --crm-land: #2b2727; --crm-land-rand: #3d3737; --crm-meer: rgba(139, 184, 232, .04);
     --crm-punkt: #6fd09c; --crm-punkt-aus: #7d7570;
   }
@@ -51,6 +53,7 @@ body.crm {
     --crm-aus: rgba(255, 255, 255, .08); --crm-aus-hover: rgba(255, 255, 255, .14); --crm-akzent-ink: #f0a3ae; --crm-modul: #6fd09c; --crm-fokus: 0 0 0 3px rgba(224, 129, 144, .55);
     --crm-ok: #5fd08f; --crm-ok-bg: rgba(95, 208, 143, .14); --crm-warn: #f3c98a; --crm-warn-bg: rgba(224, 144, 31, .16);
     --crm-fehler: #f0a3ae; --crm-fehler-bg: rgba(224, 129, 144, .12); --crm-info: #8bb8e8; --crm-info-bg: rgba(139, 184, 232, .14);
+    --crm-akq: #c3adf2; --crm-akq-bg: rgba(170, 140, 230, .16);
     --crm-balken: #5fbf8a; --crm-land: #2b2727; --crm-land-rand: #3d3737; --crm-meer: rgba(139, 184, 232, .04);
     --crm-punkt: #6fd09c; --crm-punkt-aus: #7d7570;
   }
@@ -467,6 +470,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ck-art.pause { background: var(--crm-warn-bg); color: var(--crm-warn); }
 .crm-ck-art.weniger { background: var(--crm-fehler-bg); color: var(--crm-fehler); }
 .crm-ck-art.weg { background: var(--crm-aus); color: var(--crm-text); }
+.crm-ck-art.akq { background: var(--crm-akq-bg); color: var(--crm-akq); }   /* Interessent aus der Akquise (Inhaber 04.12.2026) */
 .crm-ck-liste .wann.ueber, .crm-ck-liste .wert.minus { color: var(--crm-fehler); }
 .crm-ck-liste .wann.warn, .crm-ck-liste .wert.warn { color: var(--crm-warn); }
 .crm-ck-liste .wert.plus { color: var(--crm-ok); }
@@ -486,6 +490,13 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ck-liste .wann.ok { display: inline-flex; align-items: center; gap: 4px; color: var(--crm-ok); }
 .crm-ck-liste .wann .i { width: 15px; height: 15px; }
 .crm-ck-art.kontakt { background: var(--crm-aus); color: var(--crm-muted); }
+/* Bestellpausen unter „Heute dran“ (Inhaber 04.12.2026): eigene Gruppe, zugeklappt – der Titel ist die Klappe, Pfeil rechts */
+.crm-ck-pausen { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--crm-linie); }
+.crm-ck-pausen > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; cursor: pointer; list-style: none; }
+.crm-ck-pausen > summary::-webkit-details-marker { display: none; }
+.crm-ck-pausen > summary h4 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.crm-ck-pausen > summary .i { color: var(--crm-muted); transform: rotate(-90deg); transition: transform .15s; }
+.crm-ck-pausen[open] > summary .i { transform: rotate(90deg); }
 /* Top-Kunden immer zugeklappt (Inhaber 04.12.2026): der Titel ist die Klappe, Pfeil rechts wie bei den Kennzahlen */
 .crm-ck-topklappe > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; cursor: pointer; list-style: none; }
 .crm-ck-topklappe > summary::-webkit-details-marker { display: none; }
@@ -803,7 +814,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-ie-gruppe button[aria-pressed="true"] { background: var(--crm-text); border-color: var(--crm-text); color: var(--crm-bg); }
 
 /* ── Akquise (akquise.js, Inhaber 03.12.2026, Entwurf „CRM Akquise“): Reiter mit Liste nach Dringlichkeit, Leiste im
-   Kunden-Pop-up, Fenster „Aus dem Pool ziehen“ und „Liste importieren“ ── */
+   Kunden-Pop-up, Fenster „Aus dem Pool“ und „Liste importieren“ ── */
 .crm-akq-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .crm-titel .crm-akq-knoepfe .btn { margin-left: 0; }
 .crm-akq-kpis .crm-wert.akzent { outline: 1.5px solid var(--crm-akzent-ink); outline-offset: -1.5px; }
@@ -850,6 +861,11 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm .crm-akq-pflege label { flex: 1 1 260px; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
 .crm-akq-pflege select { flex: 1 1 200px; min-width: 0; }
 .crm-akq-pflege[hidden], .crm-akq-pflege [hidden], #akq-pool-kunde-zeile[hidden], #akq-pool-alle[hidden] { display: none; }
+/* An Verkäufer geben (Inhaber 04.12.2026): unten im Pool und in der Leiste eines gezogenen Kontakts – Auswahl und Knopf in einer Zeile */
+.crm-akq-zuweisen { flex-basis: 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.crm .crm-akq-zuweisen label { flex: 1 1 260px; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+.crm-akq-zuweisen select { flex: 1 1 200px; min-width: 0; }
+.crm-akq-fuss .crm-akq-zuweisen { padding-bottom: 10px; border-bottom: 1px solid var(--crm-linie); }   /* darunter ggf. die Pflege des Pools */
 .crm-akq-standorte { margin-top: 8px; font-size: 13.5px; }
 .crm-akq-standorte summary { cursor: pointer; font-weight: 600; }
 .crm-akq-standorte ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }

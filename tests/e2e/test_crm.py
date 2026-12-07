@@ -978,25 +978,37 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_auswertung_1280.png'), full_page=False)
     check('Export-Knopf ohne Exportrecht ausgeblendet', pg.locator('#crm-export').is_hidden())
 
-    # Knopf „Interessent“ der Kundenliste (Inhaber 04.12.2026): neue Firmen beginnen in der Akquise (Fenster „Neuer Kontakt“ von akquise.js)
+    # Knopf „Interessent“ der Kundenliste (Inhaber 04.12.2026): legt den Interessenten direkt im CRM an, beim gewählten Vertreter
+    # (Fenster von akquise.js); den Reiter „Akquise“ sieht nur, wer „CRM: Master-Cockpit“ hat
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle')
+    check('Ohne „Master-Cockpit“: kein Reiter „Akquise“', pg.is_hidden('#crm-tabs button[data-tab="akquise"]'))
     pg.click('[data-neu-interessent]'); pg.wait_for_selector('#dlg-akq-kontakt[open]')
-    check('Knopf „Interessent“: Fenster der Akquise „Neuer Interessent“ mit Hinweis, leer, „nur in den Pool“ wählbar, altes Fenster bleibt zu',
-          pg.text_content('#akq-kontakt-titel') == 'Neuer Interessent' and pg.is_visible('#aq-kunden-hinweis') and 'Akquise' in pg.text_content('#aq-kunden-hinweis')
-          and pg.input_value('#aq-firma') == '' and pg.is_visible('#aq-pool-zeile') and not pg.evaluate("document.querySelector('#dlg-interessent').open"))
+    check('Knopf „Interessent“: Fenster „Neuer Interessent“ mit Hinweis auf die Kundenliste und Wahl des Vertreters, leer, ohne „nur in den Pool“, altes Fenster bleibt zu',
+          pg.text_content('#akq-kontakt-titel') == 'Neuer Interessent' and pg.is_visible('#aq-kunden-hinweis') and 'Kundenliste' in pg.text_content('#aq-kunden-hinweis')
+          and pg.input_value('#aq-firma') == '' and pg.is_hidden('#aq-pool-zeile') and pg.is_visible('#aq-vertreter') and pg.input_value('#aq-vertreter') == ''
+          and not pg.evaluate("document.querySelector('#dlg-interessent').open"), pg.text_content('#aq-kunden-hinweis'))
     pg.fill('#aq-firma', 'Weinkontor Lindenhof'); pg.fill('#aq-plz', '23552'); pg.fill('#aq-ort', 'Lübeck'); pg.fill('#aq-website', 'weinkontor-lindenhof.example')
+    pg.select_option('#aq-vertreter', '11')
     pg.screenshot(path=os.path.join(SH, 'crm_kunden_neuer_interessent_1280.png'))
-    pg.click('#aq-speichern'); pg.wait_for_selector('#dlg-kunde[open] #akq-leiste')
-    neu_akq_ = [x for x in dokument('crm-akquise')['liste'] if x['firma'] == 'Weinkontor Lindenhof']
-    check('Knopf „Interessent“: Kontakt in der Akquise des Anlegenden, Seite zeigt den Reiter „Akquise“, der Kontakt ist geöffnet',
-          len(neu_akq_) == 1 and neu_akq_[0]['stand'] == 'offen' and neu_akq_[0]['website'] == 'weinkontor-lindenhof.example' and pg.text_content('#kunde-titel') == 'Weinkontor Lindenhof'
-          and pg.get_attribute('#crm-tabs button[data-tab="akquise"]', 'aria-selected') == 'true' and pg.evaluate('location.hash') == '#akquise'
-          and 'Weinkontor Lindenhof' not in [x['firma'] for x in dokument('crm-interessenten')['liste']], neu_akq_)
+    pg.click('#aq-speichern')
+    pg.wait_for_function("document.querySelector('#dlg-kunde').open && document.querySelector('#kunde-titel').textContent === 'Weinkontor Lindenhof'")
+    neu_int_ = [x for x in dokument('crm-interessenten')['liste'] if x['firma'] == 'Weinkontor Lindenhof']
+    blatt_ = dokument('crm-kunden')['eintraege'].get(neu_int_[0]['id'], {}) if neu_int_ else {}
+    check('Knopf „Interessent“: Interessent im CRM beim gewählten Vertreter (nicht in der Akquise), Website im Kundenblatt, Pop-up offen, Reiter bleibt „Kunden“',
+          len(neu_int_) == 1 and neu_int_[0]['vertreter'] == '11' and blatt_.get('website') == 'weinkontor-lindenhof.example'
+          and not any(x['firma'] == 'Weinkontor Lindenhof' for x in (dokument('crm-akquise') or {'liste': []})['liste'])
+          and pg.text_content('#kunde-kicker').startswith('Interessent') and pg.get_attribute('#crm-tabs button[data-tab="kunden"]', 'aria-selected') == 'true'
+          and pg.evaluate('location.hash') == '#kunden', (neu_int_, blatt_))
     pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-kunde').open")
-    pg.click('[data-akq-neu]'); pg.wait_for_selector('#dlg-akq-kontakt[open]')
-    check('„Neu anlegen“ in der Akquise: wieder „Neuer Kontakt“ ohne den Hinweis', pg.text_content('#akq-kontakt-titel') == 'Neuer Kontakt' and pg.is_hidden('#aq-kunden-hinweis'))
+    pg.click('[data-neu-interessent]'); pg.wait_for_selector('#dlg-akq-kontakt[open]')
+    pg.fill('#aq-firma', 'Weinkontor Lindenhof'); pg.fill('#aq-plz', '23552'); pg.fill('#aq-ort', 'Lübeck'); pg.click('#aq-speichern'); pg.wait_for_selector('#akq-meldung.fehler')
+    check('Knopf „Interessent“: dieselbe Firma noch einmal → Hinweis „gibt es schon“, Knopf „Trotzdem anlegen“, nichts angelegt',
+          'als Kunden oder Interessenten' in pg.text_content('#akq-meldung') and pg.text_content('#aq-speichern') == 'Trotzdem anlegen'
+          and len([x for x in dokument('crm-interessenten')['liste'] if x['firma'] == 'Weinkontor Lindenhof']) == 1, pg.text_content('#akq-meldung'))
     pg.click('#dlg-akq-kontakt [data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-akq-kontakt').open")
-    akq_ = dokument('crm-akquise'); akq_['liste'] = [x for x in akq_['liste'] if x['firma'] != 'Weinkontor Lindenhof']; storage_write('crm-akquise', akq_)   # weitere Prüfungen ohne den Kontakt
+    if neu_int_:   # weitere Prüfungen ohne den Interessenten (Zahlen, Export)
+        ki_ = dokument('crm-interessenten'); ki_['liste'] = [x for x in ki_['liste'] if x['id'] != neu_int_[0]['id']]; storage_write('crm-interessenten', ki_)
+        kb_ = dokument('crm-kunden'); kb_['eintraege'].pop(neu_int_[0]['id'], None); storage_write('crm-kunden', kb_)
 
     # Detailkarte: Liefert der Server bzw. ein vorgeschaltetes CDN statt des Abschnitts die ganze Kartendatei (Status 200,
     # so am 04.11.2026 über bunny), bleibt die Übersichtskarte und der Abruf wird sofort abgebrochen – sonst liefe ein
