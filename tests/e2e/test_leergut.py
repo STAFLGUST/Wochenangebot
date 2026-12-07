@@ -1355,10 +1355,12 @@ with sync_playwright() as p:
 
     def winab_buchungen(pid):
         # gleich: 03.08.; abweichend: 04.08. (eu fehlt, e2 61 statt 60); nur bei uns: 15.07. (Bewegung + Korrektur); 02.09. nur storniert; 11.06./05.10. fehlen;
-        # außerhalb der Datei (01.05., 20.10.) zählt nicht
+        # Zeitraum = 11.06. (erster Tag der Datei) bis 31.10. (letzter Monatsstand): 01.05. davor und 15.11. danach zählen nicht, 20.10. liegt dahinter
+        # noch im Zeitraum (nur bei uns); der Anfangsbestand (15.09.) ist keine Tagesbewegung
         mit_ = [{'datum': '2026-05-01', 'abgang': {'e2': 99}}, {'datum': '2026-07-15', 'abgang': {'e2': 5}}, {'datum': '2026-07-15', 'typ': 'korrektur', 'zugang': {'e2': 1}},
                 {'datum': '2026-08-03', 'zugang': {'e2': 100, 'h1': 5}, 'abgang': {'e2': 120, 'h1': 8}}, {'datum': '2026-08-04', 'zugang': {'e2': 61, 'h1': 3}, 'abgang': {'e2': 50, 'h1': 6}},
-                {'datum': '2026-09-02', 'zugang': {'e2': 7}}, {'datum': '2026-10-20', 'abgang': {'e2': 9}}]
+                {'datum': '2026-09-02', 'zugang': {'e2': 7}}, {'datum': '2026-10-20', 'abgang': {'e2': 9}},
+                {'datum': '2026-09-15', 'typ': 'anfang', 'abgang': {'e2': 300}}, {'datum': '2026-11-15', 'abgang': {'e2': 4}}]
         for b_ in mit_:
             st_, r_ = Bb.call('leergut_bewegung_save', {'partner': pid, **b_})
             assert st_ == 200, r_
@@ -1434,19 +1436,26 @@ with sync_playwright() as p:
     winab_buchungen(PV)
     st, r = V.call('leergut_konto_import', {'partner': PV, **KB, 'vorschau': True})
     ta = r.get('tagesabgleich', {})
-    check('Tagesabgleich: gleicher Tag (03.08.) nicht gelistet; Tage nur in der Datei, abweichender Tag, Tag nur bei uns (mit Korrektur gerechnet), stornierte Buchung zählt nicht, Fremdtage außerhalb ignoriert',
-          st == 200 and [x['datum'] for x in ta['zeilen']] == ['2026-06-11', '2026-07-15', '2026-08-04', '2026-09-02', '2026-10-05']
-          and (ta['tageGleich'], ta['tageAbweichend'], ta['nurDatei'], ta['nurWir']) == (1, 5, 3, 1), r)
+    check('Tagesabgleich: gleicher Tag (03.08.) nicht gelistet; Tage nur in der Datei, abweichender Tag, Tage nur bei uns (mit Korrektur gerechnet; auch am Rand 20.10. nach dem letzten Tag der Datei), stornierte Buchung und Anfangsbestand zählen nicht, Tage außerhalb des Zeitraums (01.05., 15.11.) ignoriert',
+          st == 200 and [x['datum'] for x in ta['zeilen']] == ['2026-06-11', '2026-07-15', '2026-08-04', '2026-09-02', '2026-10-05', '2026-10-20']
+          and (ta['tageGleich'], ta['tageAbweichend'], ta['nurDatei'], ta['nurWir']) == (1, 6, 3, 2), r)
+    check('Tagesabgleich: Zeitraum = erster Tag der Datei bis letzter Monatsstand (31.10. liegt nach dem letzten Tag 05.10.)', (ta['von'], ta['bis']) == ('2026-06-11', '2026-10-31'), ta)
+    st_, r_ = V.call('leergut_konto_import', {'partner': PV, **KB, 'abstimmungen': [], 'vorschau': True})
+    check('Tagesabgleich: ohne Monatsstände endet der Zeitraum am letzten Tag der Datei (20.10. fällt weg)', st_ == 200 and (r_['tagesabgleich']['von'], r_['tagesabgleich']['bis']) == ('2026-06-11', '2026-10-05')
+          and [x['datum'] for x in r_['tagesabgleich']['zeilen']][-1] == '2026-10-05', r_)
+    st_, r_ = V.call('leergut_konto_import', {'partner': PV, **KB, 'abstimmungen': [{'stichtag': '2026-05-31', 'saldo': {'e2': 1}}], 'vorschau': True})
+    check('Tagesabgleich: ein Monatsstand vor der Datei zieht den Anfang auf den Tag danach (01.06.)', st_ == 200 and r_['tagesabgleich']['von'] == '2026-06-01', r_)
     check('Tagesabgleich: Werte je Tag (Datei, bei uns, Differenz = Datei − wir)',
           [(x['datei'], x['wir'], x['diff']) for x in ta['zeilen']] == [
               ({'e2': -10, 'h1': -2}, {}, {'e2': -10, 'h1': -2}),
               ({}, {'e2': 4}, {'e2': -4}),
               ({'eu': -2, 'e2': -10, 'h1': 3}, {'e2': -11, 'h1': 3}, {'eu': -2, 'e2': 1}),
               ({'eu': 1, 'e2': 50, 'h1': -2}, {}, {'eu': 1, 'e2': 50, 'h1': -2}),
-              ({'e2': -5, 'h1': 5}, {}, {'e2': -5, 'h1': 5})], ta['zeilen'])
+              ({'e2': -5, 'h1': 5}, {}, {'e2': -5, 'h1': 5}),
+              ({}, {'e2': 9}, {'e2': -9})], ta['zeilen'])
     check('Tagesabgleich: laufende Summe der Differenzen ab dem ersten Tag, Summe = letzter Stand',
-          [x['lauf'] for x in ta['zeilen']] == [{'e2': -10, 'h1': -2}, {'e2': -14, 'h1': -2}, {'eu': -2, 'e2': -13, 'h1': -2}, {'eu': -1, 'e2': 37, 'h1': -4}, {'eu': -1, 'e2': 32, 'h1': 1}]
-          and ta['summe'] == {'eu': -1, 'e2': 32, 'h1': 1}, ta)
+          [x['lauf'] for x in ta['zeilen']] == [{'e2': -10, 'h1': -2}, {'e2': -14, 'h1': -2}, {'eu': -2, 'e2': -13, 'h1': -2}, {'eu': -1, 'e2': 37, 'h1': -4}, {'eu': -1, 'e2': 32, 'h1': 1}, {'eu': -1, 'e2': 23, 'h1': 1}]
+          and ta['summe'] == {'eu': -1, 'e2': 23, 'h1': 1}, ta)
     vor_ = konto_der(PV)
     st, r = V.call('leergut_konto_import', {'partner': PV, **KB})
     nach_ = konto_der(PV)
@@ -1458,24 +1467,36 @@ with sync_playwright() as p:
     check('Tagesabgleich: zweites Übernehmen ändert nichts (Monatsstände schon da), Abgleich bleibt gleich',
           st == 200 and nach_ == konto_der(PV) and r['zahlen'] == zahlen(abstimmungenDa=4) and r['tagesabgleich'] == ta, r)
     # CSV des Tagesabgleichs
-    EXP = {'liste': 'tagesabgleich', 'partner': PV, 'datei': KB['datei'], 'bewegungen': KT}
+    EXP = {'liste': 'tagesabgleich', 'partner': PV, **KB}
     check('Tagesabgleich-CSV: nur mit „verwalten“ (Buchen und Ansehen 403, ohne Anmeldung nicht)', Bb.call('leergut_export', EXP)[0] == 403 and L.call('leergut_export', EXP)[0] == 403
           and N.call('leergut_export', EXP)[0] in (401, 403, 404))
     check('Tagesabgleich-CSV: Konto ohne WinAB-Nummer 422, Fehler in der Datei 422, unbekanntes Konto 404',
           V.call('leergut_export', {**EXP, 'partner': PL})[0] == 422 and V.call('leergut_export', {**EXP, 'bewegungen': [KT[0], KT[0]]})[0] == 422
           and V.call('leergut_export', {**EXP, 'partner': 'pnix'})[0] == 404)
     st, _, raw = V.call('leergut_export', EXP, raw=True)
-    lms_ = [x for x in V.call('leergut_start')[1]['lademittel'] if x['id'] in ('eu', 'e2', 'h1')]
-    kopf_ = ['Datum'] + [f"{x['kurz']} {t}" for x in lms_ for t in ('laut Datei', 'bei uns', 'Differenz', 'laufend')]
-    zeile_ = lambda datum, f: ';'.join('"%s"' % c for c in [datum] + [str(f(x['id'], t)) for x in lms_ for t in ('datei', 'wir', 'diff', 'lauf')])
-    csv_ = raw.lstrip('﻿').rstrip('\r\n').split('\r\n')
-    check('Tagesabgleich-CSV: BOM, Kopf „Datum“ und je Packmittel laut Datei / bei uns / Differenz / laufend, 5 Tage mit Zahlen, Summenzeile',
-          st == 200 and raw.startswith('﻿"Datum";') and csv_[0] == ';'.join('"%s"' % c for c in kopf_) and len(csv_) == 7
-          and csv_[1] == zeile_('11.06.2026', lambda i, t: {'datei': {'e2': -10, 'h1': -2}, 'wir': {}, 'diff': {'e2': -10, 'h1': -2}, 'lauf': {'e2': -10, 'h1': -2}}[t].get(i, 0))
-          and csv_[3] == zeile_('04.08.2026', lambda i, t: {'datei': {'eu': -2, 'e2': -10, 'h1': 3}, 'wir': {'e2': -11, 'h1': 3}, 'diff': {'eu': -2, 'e2': 1}, 'lauf': {'eu': -2, 'e2': -13, 'h1': -2}}[t].get(i, 0))
-          and csv_[6] == ';'.join('"%s"' % c for c in ['Summe'] + [c for x in lms_ for c in ('', '', str({'eu': -1, 'e2': 32, 'h1': 1}[x['id']]), '')]), csv_)
+    csv_ = raw.lstrip('\ufeff').rstrip('\r\n').split('\r\n')
+    check('Tagesabgleich-CSV: BOM, Kopf je Packmittel (Kurzbezeichnung) laut Datei / bei uns / Differenz / laufend, 6 Tage mit Zahlen, Summenzeile',
+          st == 200 and raw.startswith('\ufeff"Datum";') and csv_ == [
+              '"Datum";"E2 laut Datei";"E2 bei uns";"E2 Differenz";"E2 laufend";"H1 laut Datei";"H1 bei uns";"H1 Differenz";"H1 laufend";"EU laut Datei";"EU bei uns";"EU Differenz";"EU laufend"',
+              '"11.06.2026";"-10";"0";"-10";"-10";"-2";"0";"-2";"-2";"0";"0";"0";"0"',
+              '"15.07.2026";"0";"4";"-4";"-14";"0";"0";"0";"-2";"0";"0";"0";"0"',
+              '"04.08.2026";"-10";"-11";"1";"-13";"3";"3";"0";"-2";"-2";"0";"-2";"-2"',
+              '"02.09.2026";"50";"0";"50";"37";"-2";"0";"-2";"-4";"1";"0";"1";"-1"',
+              '"05.10.2026";"-5";"0";"-5";"32";"5";"0";"5";"1";"0";"0";"0";"-1"',
+              '"20.10.2026";"0";"9";"-9";"23";"0";"0";"0";"1";"0";"0";"0";"-1"',
+              '"Summe";"";"";"23";"";"";"";"1";"";"";"";"-1";""'], csv_)
     check('Tagesabgleich-CSV: schreibt nichts (Konto unverändert), Protokoll nennt Konto und Zahl, keine Mengen',
-          konto_der(PV) == nach_ and 'Leergut: Tagesabgleich Test-Packmittelkonto WinAB Vergleich als CSV heruntergeladen (5 abweichende Tage)' in json.dumps(A.call('log')[1], ensure_ascii=False))
+          konto_der(PV) == nach_ and 'Leergut: Tagesabgleich Test-Packmittelkonto WinAB Vergleich als CSV heruntergeladen (6 abweichende Tage)' in json.dumps(A.call('log')[1], ensure_ascii=False))
+    # Der Modus der Vorschau gilt beim Übernehmen: ein inzwischen geändertes Konto (WinAB-Nummer entfernt) bucht nichts, sondern bekommt 409
+    PM = neues_konto('Test-Packmittelkonto Moduswechsel', art='kunde', kundenNr='9100904')
+    st, r = V.call('leergut_konto_import', {'partner': PM, **KB, 'vorschau': True})
+    pm_ = konto_der(PM)['partner']
+    st2, r2 = V.call('leergut_partner_save', {'id': PM, 'rev': pm_['rev'], 'name': pm_['name'], 'art': 'kunde', 'mandant': 'standard', 'fristTage': 14, 'lademittel': ['eu', 'e2', 'h1'], 'kundenNr': ''})
+    st3, r3 = V.call('leergut_konto_import', {'partner': PM, **KB, 'modus': r['modus']})
+    check('Kontoauszug: Modus der Vorschau „vergleich“, danach WinAB-Nummer entfernt – Übernehmen mit dem alten Modus 409, nichts gebucht, keine Abstimmung',
+          st == 200 and r['modus'] == 'vergleich' and st2 == 200 and st3 == 409 and 'inzwischen geändert' in r3['error'] and not konto_der(PM)['bewegungen'] and not konto_der(PM)['abstimmungen'], (r2, r3))
+    st, r = V.call('leergut_konto_import', {'partner': PM, **KB, 'modus': 'ergaenzen'})
+    check('Kontoauszug: mit dem gültigen Modus „ergaenzen“ wird übernommen (5 neue Tage, 4 Monatsstände)', st == 200 and r['zahlen']['neu'] == 5 and r['zahlen']['abstimmungenNeu'] == 4, r)
     st, r = V.call('leergut_konto_import', {'partner': PL, 'datei': 'x.xlsx', 'abstimmungen': [], 'bewegungen': [KT[0]] * 5001, 'vorschau': True})
     check('Kontoauszug: zu viele Tage in einer Datei → 422 (Grenze), nichts gebucht', st == 422 and 'Zu viele' in r.get('error', '') and len(konto_der(PL)['bewegungen']) == n_leer, (st, r))
     st, r = V.call('leergut_konto_import', {'partner': PL, **KB, 'datei': 'x' * 101, 'vorschau': True})
@@ -1655,25 +1676,34 @@ with sync_playwright() as p:
     bew_vor = konto_der(PU)['bewegungen']
     ctx, pg = anmelden('vera', 'Verwalt-Konto-56', '198.51.100.12')
     pg.click('#lg-tabs [data-tab="konten"]'); pg.click(f'#lg-k-liste [data-konto="{PU}"]'); pg.wait_for_selector('[data-k-aktion="kontoauszug"]')
+    import openpyxl
+    wb_ = openpyxl.load_workbook(xlsx); wb_['Pro Tag']['C5'] = 'Kartons'
+    kaputt_ = os.path.join(tempfile.mkdtemp(), 'kaputt.xlsx'); wb_.save(kaputt_)
+    pg.set_input_files('#ka-datei', kaputt_)
+    pg.wait_for_function("(document.querySelector('#ka-meldung')?.textContent || '').length > 0")
+    check('Tagesabgleich UI: WinAB-Konto mit fehlerhafter Datei – kein Hinweis (schon gar nicht „werden neu gebucht“), Übernehmen gesperrt',
+          not pg.is_visible('#ka-hilfe') and text(pg, '#ka-hilfe') == '' and 'neu gebucht' not in text(pg, '#dlg-kontoauszug') and pg.is_disabled('#ka-uebernehmen'), text(pg, '#dlg-kontoauszug'))
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
     pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-tagesabgleich')
     check('Tagesabgleich UI: Hinweis zum WinAB-Konto, Ergänzungs-Hinweis weg, Knopf „Monatsstände übernehmen“ aktiv',
-          'wird aus WinAB bzw. der Dachser-Liste geführt' in text(pg, '#ka-hilfe-vergleich') and 'Übernommen werden nur die Monatsstände als Auszüge' in text(pg, '#ka-hilfe-vergleich')
-          and pg.is_visible('#ka-hilfe-vergleich') and not pg.is_visible('#ka-hilfe') and text(pg, '#ka-uebernehmen') == 'Monatsstände übernehmen' and pg.is_enabled('#ka-uebernehmen'))
-    check('Tagesabgleich UI: Kacheln Tage gleich 1, Tage abweichend 5 (nur Datei 3 · nur bei uns 1), Monatsstände neu 4 / schon da 0, keine Kachel „Neue Tage“',
-          [kachel(n) for n in ('tageGleich', 'tageAbweichend', 'abstimmungenNeu', 'abstimmungenDa', 'neu')] == ['1', '5', '4', '0', '–']
-          and 'nur Datei 3 · nur bei uns 1' in text(pg, '#ka-vorschau [data-z="tageAbweichend"] span'), text(pg, '#ka-vorschau'))
-    check('Tagesabgleich UI: Tabelle mit 5 Tagen (Datum, laut Datei, bei uns, Differenz, laufend), Summenzeile, in scrollbarem Behälter',
-          pg.locator('#ka-tagesabgleich tbody tr').count() == 5 and [t.strip() for t in pg.locator('#ka-tagesabgleich thead th').all_text_contents()] == ['Datum', 'laut Datei', 'bei uns', 'Differenz', 'laufend']
-          and text(pg, '#ka-tagesabgleich tbody tr:nth-child(3) td:nth-child(1)') == '04.08.2026' and pg.locator('#ka-tagesabgleich tfoot tr').count() == 1 and 'Summe' in text(pg, '#ka-tagesabgleich tfoot')
-          and pg.evaluate("getComputedStyle(document.querySelector('#ka-tagesabgleich').parentElement).overflowY") == 'auto', text(pg, '#ka-tagesabgleich'))
+          'wird aus WinAB bzw. der Dachser-Liste geführt' in text(pg, '#ka-hilfe') and 'Übernommen werden nur die Monatsstände als Auszüge' in text(pg, '#ka-hilfe')
+          and 'neu gebucht' not in text(pg, '#ka-hilfe') and pg.is_visible('#ka-hilfe') and text(pg, '#ka-uebernehmen') == 'Monatsstände übernehmen' and pg.is_enabled('#ka-uebernehmen'))
+    check('Tagesabgleich UI: Zeitraum der Datei 11.06. bis 31.10. (letzter Monatsstand), Kacheln Tage gleich 1, Tage abweichend 6 (nur Datei 3 · nur bei uns 2), Monatsstände neu 4 / schon da 0, keine Kachel „Neue Tage“',
+          [kachel(n) for n in ('tageGleich', 'tageAbweichend', 'abstimmungenNeu', 'abstimmungenDa', 'neu')] == ['1', '6', '4', '0', '–']
+          and 'Zeitraum der Datei: 11.06.2026 bis 31.10.2026' in text(pg, '#ka-zeitraum')
+          and 'nur Datei 3 · nur bei uns 2' in text(pg, '#ka-vorschau [data-z="tageAbweichend"] span'), text(pg, '#ka-vorschau'))
+    check('Tagesabgleich UI: Tabelle mit 6 Tagen (Datum, laut Datei, bei uns, Differenz, laufend), Summenzeile',
+          pg.locator('#ka-tagesabgleich tbody tr').count() == 6 and [t.strip() for t in pg.locator('#ka-tagesabgleich thead th').all_text_contents()] == ['Datum', 'laut Datei', 'bei uns', 'Differenz', 'laufend']
+          and text(pg, '#ka-tagesabgleich tbody tr:nth-child(3) td:nth-child(1)') == '04.08.2026' and pg.locator('#ka-tagesabgleich tfoot tr').count() == 1 and 'Summe' in text(pg, '#ka-tagesabgleich tfoot'), text(pg, '#ka-tagesabgleich'))
     check('Tagesabgleich UI: Monatsstände-Tabelle und Konto „bei uns“ gegen „laut Datei“, noch nichts geschrieben',
           pg.locator('#ka-auszuege tbody tr').count() == 4 and 'bei uns' in text(pg, '#ka-konto thead').lower() and 'konto vorher' not in text(pg, '#ka-konto thead').lower() and konto_der(PU)['bewegungen'] == bew_vor and not konto_der(PU)['abstimmungen'])
     pg.screenshot(path=os.path.join(SH, 'leergut_tagesabgleich_1280.png'))
     with pg.expect_download() as dl_:
         pg.click('#ka-csv')
     csv_ui = open(dl_.value.path(), encoding='utf-8', newline='').read()
-    check('Tagesabgleich UI: „Als CSV herunterladen“ liefert die Datei (Name Leergut-Tagesabgleich_…, Kopf „Datum“, 5 Tage und Summe)',
-          dl_.value.suggested_filename.startswith('Leergut-Tagesabgleich_') and csv_ui.startswith('\ufeff"Datum";') and len(csv_ui.strip().split('\r\n')) == 7, csv_ui[:200])
+    check('Tagesabgleich UI: „Als CSV herunterladen“ liefert die Datei (Name Leergut-Tagesabgleich_…, Kopf „Datum“, 6 Tage und Summe, gleiche Zahlen wie die Tabelle)',
+          dl_.value.suggested_filename.startswith('Leergut-Tagesabgleich_') and csv_ui.startswith('\ufeff"Datum";') and len(csv_ui.strip().split('\r\n')) == 8
+          and csv_ui.strip().split('\r\n')[-1] == '"Summe";"";"";"23";"";"";"";"1";"";"";"";"-1";""', csv_ui[:200])
     pg.mouse.click(4, 4)
     check('Tagesabgleich UI: Klick neben den Dialog schließt nicht', pg.is_visible('#dlg-kontoauszug'))
     pg.click('#ka-uebernehmen'); zu(pg, '#dlg-kontoauszug')
@@ -1688,7 +1718,7 @@ with sync_playwright() as p:
     pg.click(f'#lg-k-liste [data-konto="{P2}"]'); pg.wait_for_selector('[data-k-aktion="kontoauszug"]')
     pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-vorschau .lg-vorschau')
     check('Tagesabgleich UI: Konto ohne WinAB-Nummer danach wieder wie gewohnt (Ergänzungs-Hinweis, „Übernehmen“, kein Tagesabgleich)',
-          pg.is_visible('#ka-hilfe') and not pg.is_visible('#ka-hilfe-vergleich') and text(pg, '#ka-uebernehmen') == 'Übernehmen' and pg.locator('#ka-tagesabgleich').count() == 0)
+          'Nur Ergänzung' in text(pg, '#ka-hilfe') and 'WinAB' not in text(pg, '#ka-hilfe') and text(pg, '#ka-uebernehmen') == 'Übernehmen' and pg.locator('#ka-tagesabgleich').count() == 0)
     pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
     ctx.close()
 
@@ -1696,7 +1726,7 @@ with sync_playwright() as p:
     pg.click('#lg-tabs [data-tab="konten"]'); pg.click(f'#lg-k-liste [data-konto="{PU}"]'); pg.wait_for_selector('[data-k-aktion="kontoauszug"]')
     pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-tagesabgleich')
     check('Tagesabgleich UI 390px: Hinweis, Tabelle und CSV-Knopf ohne waagerechtes Scrollen',
-          pg.is_visible('#ka-hilfe-vergleich') and pg.is_visible('#ka-csv') and pg.is_visible('#ka-tagesabgleich') and pg.evaluate("(() => { const d = document.querySelector('#dlg-kontoauszug'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; })()"))
+          pg.is_visible('#ka-hilfe') and pg.is_visible('#ka-csv') and pg.is_visible('#ka-tagesabgleich') and pg.evaluate("(() => { const d = document.querySelector('#dlg-kontoauszug'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; })()"))
     pg.locator('#ka-vorschau .lg-vorschau').scroll_into_view_if_needed(); pg.evaluate("document.querySelector('#dlg-kontoauszug').scrollTop = 0")
     pg.screenshot(path=os.path.join(SH, 'leergut_tagesabgleich_390_dark.png'))
     pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
