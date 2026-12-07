@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-62 Dateien, 990 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+63 Dateien, 999 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -95,7 +95,7 @@ _Einzelangebote: ein Angebot für genau einen Kunden (Angebot bearbeiten → Ein
 
 **PDF im Design der Angebotsansicht (A4 quer, drei Spalten)**
 
-- `einzel_pdf(e, c)` – Wie die Druckliste der Angebotsseite: Logo und Titel, Blöcke mit Kopfzeile „€/kg“, Zebrastreifen, Seitenzahlen, am Seitenfuß die Fußzeile des Briefbogens …
+- `einzel_pdf(e, c)` – Wie die Druckliste der Angebotsseite: Logo und Titel, ein Block mit Kopfzeile „€/kg“, Zebrastreifen, Seitenzahlen, am Seitenfuß die Fußzeile des Briefbogens …
 - `plural_de(n, eins, viele)`
 - `einzel_pdf_name(e)`
 
@@ -163,6 +163,8 @@ _E-Mails an Kunden, Abmelden, Bestellwunsch-Vorlagen, Einmal-Links, Versand._
 
 - `wochenmail_grund(c)` – Warum bekommt ein Kunde die Wochen-Mail nicht? '' = er bekommt sie
 - `angebotslink_senden(cfg, c, an, note)` – Angebotslink wie kunde_mail „angebot“ an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM (Inhaber 02.12.2026).
+- `mail_tpl_angebot_pdf(c, note, anhaenge, wk, abmelden)` – Wochenangebot als PDF (Inhaber 04.12.2026: „Angebot senden“ im CRM schickt das PDF statt des Links): kurze E-Mail mit persönlicher Nachricht, die Angebote …
+- `angebot_pdf_mail(cfg, c, an, note)` – Wochenangebot als PDF an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM (Inhaber 04.12.2026), Gegenstück zu angebotslink_senden …
 - `mail_an_adressen(cfg, c, an, typ, job)` – Eine E-Mail je Adresse desselben Kunden senden und im Versandprotokoll vermerken (Angebotslink, Einzelangebot).
 - `versand_kunde_zeile(c, grund, wk)` – Empfänger als Zeile der Liste: nur, was die Auswahl braucht (keine Anschrift, keine Zugangsdaten)
 - `wochenmail_empfaenger()` – Empfänger des Wochenangebots: woche (mail_week oder null), empfaenger (bekommen die Mail), ausgeschlossen (mit Grund)
@@ -285,6 +287,17 @@ _Angebot · Kundenangebot kopieren (Entscheidung des Inhabers 13.11.2026): ein A
 - `angebot_kopie_enthalten(it, oid, fallback)` – Gehört ein Artikel (Rohdaten des Entwurfs) zum Angebot?
 - `angebot_kopie_modell(m, quelle, neu)` – Inhalte des Angebots $quelle im Modell unter der neuen ID $neu eintragen (ohne zu prüfen; clean_model folgt).
 - `angebot_kopieren(b, me)` – Aktion offer_kopieren: {quelle, name, rev (Stand der Angebotsliste), revision (Stand des Entwurfs)}
+
+## `app/api/module/angebot/pdf.php`
+
+_Angebot als PDF (Modul Angebot): ein Satz für das Einzelangebot (E-Mail-Anhang, Vorschau – lib/einzelangebote.php) und das Wochen- bzw._
+
+- `angebot_pdf_satz(a)` – Satz eines Angebots-PDF.
+- `angebot_pdf_preis(p)` – Preis als Text für das PDF: Betrag, „auf Anfrage“ oder „–“ (ohne Preis)
+- `angebot_pdf_angebot(off, fuer, woche, stand)` – Ein aufgelöstes Angebot (offer_resolve) als PDF: Gruppen in der Reihenfolge des Angebots, Artikel in ihrer Reihenfolge.
+- `angebot_pdf_name(off)` – Dateiname: Name des Angebots und Woche, nur Buchstaben, Ziffern, „-“ und „_“
+- `angebot_pdf_grund(c)` – Warum bekommt ein Kunde sein Angebot nicht als PDF? '' = er bekommt es. Wie wochenmail_grund, aber ohne Portalzugang: das PDF braucht keine Anmeldung.
+- `angebot_pdf_kunde(c)` – Schnittstelle: die Angebote eines Kunden als PDF-Anhänge [['name', 'type', 'data', 'titel']] – je freigeschaltetem Angebot eines (customer_offers, aufgelöst …
 
 ## `app/api/module/angebot/sonderangebote.php`
 
@@ -1573,6 +1586,10 @@ _Einzelangebote (Angebot bearbeiten → Einzelangebote)_
 
 - `pdf_inhalt(data)` – Text der Seiteninhalte (FlateDecode) eines PDF, als Windows-1252 gelesen.
 - `hole(cl, action)`
+
+**Wochenangebot als PDF aus dem CRM (Inhaber 04.12.2026): „Angebot senden“ mit format „pdf“**
+
+- `pdf_anhang(m_)`
 
 **Zurückziehen, Ablauf, Löschen**
 
