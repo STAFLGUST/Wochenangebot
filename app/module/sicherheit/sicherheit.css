@@ -38,7 +38,7 @@ body.sic {
     --sic-aus: rgba(255, 255, 255, .06); --sic-aus-hover: rgba(255, 255, 255, .11); --sic-modul: #e2475d; --sic-fokus: 0 0 0 3px rgba(226, 71, 93, .55);
     --sic-ok: #3dd68c; --sic-ok-bg: rgba(61, 214, 140, .12); --sic-ok-hell: #3dd68c; --sic-warn: #f2b544; --sic-warn-bg: rgba(242, 181, 68, .14); --sic-warn-hell: #f2b544;
     --sic-bad: #ff8a9a; --sic-bad-bg: rgba(255, 92, 114, .12); --sic-bad-hell: #ff5c72; --sic-info: #7fb2f0; --sic-info-bg: rgba(127, 178, 240, .12); --sic-info-hell: #7fb2f0;
-    --sic-rot: #e2304a; --sic-rot-dunkel: #a3192d; --sic-tl-a: #e2475d; --sic-tl-b: #7fb2f0; --sic-tl-c: #f2b544;
+    --sic-rot: #de2b46; --sic-rot-dunkel: #a3192d; --sic-tl-a: #e2475d; --sic-tl-b: #7fb2f0; --sic-tl-c: #f2b544;
     --sic-aktiv-tab: #f4f1ee; --sic-aktiv-tab-text: #141217;
   }
 }
@@ -50,7 +50,7 @@ body.sic {
     --sic-aus: rgba(255, 255, 255, .06); --sic-aus-hover: rgba(255, 255, 255, .11); --sic-modul: #e2475d; --sic-fokus: 0 0 0 3px rgba(226, 71, 93, .55);
     --sic-ok: #3dd68c; --sic-ok-bg: rgba(61, 214, 140, .12); --sic-ok-hell: #3dd68c; --sic-warn: #f2b544; --sic-warn-bg: rgba(242, 181, 68, .14); --sic-warn-hell: #f2b544;
     --sic-bad: #ff8a9a; --sic-bad-bg: rgba(255, 92, 114, .12); --sic-bad-hell: #ff5c72; --sic-info: #7fb2f0; --sic-info-bg: rgba(127, 178, 240, .12); --sic-info-hell: #7fb2f0;
-    --sic-rot: #e2304a; --sic-rot-dunkel: #a3192d; --sic-tl-a: #e2475d; --sic-tl-b: #7fb2f0; --sic-tl-c: #f2b544;
+    --sic-rot: #de2b46; --sic-rot-dunkel: #a3192d; --sic-tl-a: #e2475d; --sic-tl-b: #7fb2f0; --sic-tl-c: #f2b544;
     --sic-aktiv-tab: #f4f1ee; --sic-aktiv-tab-text: #141217;
   }
 }

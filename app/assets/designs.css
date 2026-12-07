@@ -29,9 +29,10 @@
 @font-face { font-family: "Barlow Semi Condensed"; font-style: italic; font-weight: 100 900; font-display: swap; src: url("fonts/barlow-semi-condensed-latin-700-italic.woff2") format("woff2"); }
 @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 100 550; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 551 900; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Alegreya Sans"; font-weight: 100 450; font-display: swap; src: url("fonts/alegreya-sans-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Alegreya Sans"; font-weight: 451 550; font-display: swap; src: url("fonts/alegreya-sans-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "Alegreya Sans"; font-weight: 551 900; font-display: swap; src: url("fonts/alegreya-sans-latin-700-normal.woff2") format("woff2"); }
+/* Alegreya Sans setzt Ziffern von Haus aus als Mediävalziffern (eine 0 sieht aus wie ein o) – für Preise und Mengen Versalziffern ("lnum") */
+@font-face { font-family: "Alegreya Sans"; font-weight: 100 450; font-display: swap; font-feature-settings: "lnum" 1; src: url("fonts/alegreya-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 451 550; font-display: swap; font-feature-settings: "lnum" 1; src: url("fonts/alegreya-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 551 900; font-display: swap; font-feature-settings: "lnum" 1; src: url("fonts/alegreya-sans-latin-700-normal.woff2") format("woff2"); }
 
 @media screen {
 
@@ -41,14 +42,14 @@
    Grundwerte zuerst (gleiche Gewichtung wie die Blöcke darunter, also gewinnt das Design): helle Designs nehmen den
    Akzent des Rahmens; die Vorschau erbt keine Schriftauszeichnung vom gerade gewählten Design. */
 :root[data-design], [data-design-vorschau] { --d-akz: var(--r-akzent-text); --d-akz-hover: var(--r-akzent-hover); --d-akz-ink: var(--r-akzent-ink); --d-akz-weiss: var(--r-akzent); }
-[data-design-vorschau] { --d-kopf-stil: normal; --d-kopf-gross: none; --d-kopf-weite: 0; --d-kopf-xhoehe: none; }
+[data-design-vorschau] { --d-kopf-stil: normal; --d-kopf-gross: none; --d-kopf-weite: 0; --d-kopf-xhoehe: none; --d-xhoehe: none; font-size-adjust: var(--d-xhoehe); }
 :root[data-design="kontor"], [data-design-vorschau="kontor"] {
   --r-grund: #f3eee3; --r-leiste: #e9e2d2; --r-flaeche: #fbf8f0; --r-flaeche-2: #f4eede;
   --r-text: #1f2a22; --r-text-2: #454b40; --r-leise: #555a4e; --r-zart: #8d9082;
   --r-linie: rgba(31, 42, 34, .16); --r-linie-2: rgba(31, 42, 34, .34); --r-aktiv: #fbf8f0; --r-hover: rgba(31, 42, 34, .06);
   --r-akzent: #0f4a2a; --r-akzent-hover: #0a3620; --r-akzent-ink: #f8f1dc; --r-akzent-text: #0f4a2a;
   --r-fokus: 0 0 0 3px rgba(15, 74, 42, .34); --r-schatten: none; --r-schatten-aktiv: inset 0 -2px 0 #9a8338;
-  --font: "Source Sans 3", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: "Source Serif 4", Georgia, serif;
+  --font: "Source Sans 3", -apple-system, "Segoe UI", system-ui, sans-serif; --d-xhoehe: .51; --d-kopf: "Source Serif 4", Georgia, serif;
 }
 :root[data-design="cyber"], [data-design-vorschau="cyber"] {
   --r-grund: #070b14; --r-leiste: #0a101d; --r-flaeche: #0d1524; --r-flaeche-2: #111b2e;
@@ -56,7 +57,7 @@
   --r-linie: rgba(0, 229, 255, .16); --r-linie-2: rgba(0, 229, 255, .32); --r-aktiv: rgba(0, 229, 255, .12); --r-hover: rgba(0, 229, 255, .07);
   --r-akzent: #00e5ff; --r-akzent-hover: #6ff0ff; --r-akzent-ink: #03131a; --r-akzent-text: #5cecff;
   --r-fokus: 0 0 0 3px rgba(0, 229, 255, .5); --r-schatten: none; --r-schatten-aktiv: inset 3px 0 0 #ff3df0;
-  --d-akz: #5cecff; --d-akz-hover: #9af4ff; --d-akz-ink: #03131a; --d-akz-weiss: #0a6f80;
+  --d-akz: #5cecff; --d-akz-hover: #9af4ff; --d-akz-ink: #03131a; --d-akz-weiss: #086070;
   --font: "Chakra Petch", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: var(--font); --d-kopf-gross: uppercase; --d-kopf-weite: .05em;
 }
 :root[data-design="duester"], [data-design-vorschau="duester"] {
@@ -100,7 +101,7 @@
   --r-linie: rgba(163, 122, 34, .45); --r-linie-2: #a37a22; --r-aktiv: #f8f0dc; --r-hover: rgba(42, 28, 18, .07);
   --r-akzent: #8a1220; --r-akzent-hover: #6d0d18; --r-akzent-ink: #f8ecd0; --r-akzent-text: #8a1220;
   --r-fokus: 0 0 0 3px rgba(138, 18, 32, .38); --r-schatten: none; --r-schatten-aktiv: none;
-  --font: "Alegreya Sans", -apple-system, "Segoe UI", system-ui, sans-serif; --d-kopf: "Cinzel", Georgia, serif; --d-kopf-weite: .03em;
+  --font: "Alegreya Sans", -apple-system, "Segoe UI", system-ui, sans-serif; --d-xhoehe: .5; --d-kopf: "Cinzel", Georgia, serif; --d-kopf-weite: .03em;
 }
 :root[data-design="kontrast"], [data-design-vorschau="kontrast"] {
   --r-grund: #ffffff; --r-leiste: #ffffff; --r-flaeche: #ffffff; --r-flaeche-2: #f0f0f0;
@@ -172,6 +173,13 @@
 /* Überschriften */
 :root[data-design] body.r :is(h1, h2, h3) { font-family: var(--d-kopf, var(--font)); font-style: var(--d-kopf-stil, normal); text-transform: var(--d-kopf-gross, none);
   letter-spacing: var(--d-kopf-weite, 0); font-size-adjust: var(--d-kopf-xhoehe, none); }
+
+/* Lesbarkeit kleiner Schrift: Schriften mit niedriger Mittelhöhe (Source Sans, Alegreya Sans) auf etwa die Mittelhöhe des
+   Standards heben – 11–12 px wären sonst sichtbar kleiner als im Standard. Überschriften haben ihren eigenen Wert (oben). */
+:root[data-design] body.r { font-size-adjust: var(--d-xhoehe, none); }
+/* Markierter Text und Rollbalken in den Farben des Designs (scrollbar-color vererbt sich) */
+:root[data-design] body.r ::selection { background: var(--d-akz-weiss); color: #ffffff; }
+:root[data-design] { scrollbar-color: color-mix(in srgb, var(--r-text) 36%, transparent) transparent; }
 
 /* ── 3. Formen ── */
 /* Eckige Designs: keine Rundung, nirgends (auch Marken, Schalter und Zähler) */

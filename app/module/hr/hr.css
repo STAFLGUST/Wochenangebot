@@ -236,7 +236,7 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr-mini-tage .wt { color: var(--hr-muted); font-size: 10.5px; font-weight: 600; text-align: center; padding-bottom: 2px; }
 .hr-mini-tage .t { display: grid; place-items: center; height: 24px; border-radius: 6px; color: var(--hr-text); background: none; border: 0; padding: 0; font: inherit; }
 .hr-mini-tage .t.we { color: var(--hr-muted); background: var(--hr-wochenende); }
-.hr-mini-tage .t.ft { background: var(--hr-feiertag); }
+.hr-mini-tage .t.ft { background: var(--hr-feiertag); color: var(--hr-text); }   /* auch am Wochenende: Nebentext wäre auf Gelb zu schwach */
 .hr-mini-tage .t.sl { background: var(--hr-schliess); }
 .hr-mini-tage .t.U { background: var(--hr-u-bg); color: var(--hr-u); font-weight: 700; }
 .hr-mini-tage .t.K { background: var(--hr-k-bg); color: var(--hr-k); font-weight: 700; }
@@ -299,6 +299,7 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr-plan tr.abt th.rest { box-shadow: none; }
 .hr-plan .we { background: var(--hr-wochenende); }
 .hr-plan .ft { background: var(--hr-feiertag); }
+.hr-plan thead th.ft small { color: var(--hr-text); }
 .hr-plan .sl { background: var(--hr-schliess); }
 .hr-plan .fe { background: var(--hr-ferien); }
 .hr-plan thead th.sp { box-shadow: inset 0 -3px 0 var(--hr-sperre); }
@@ -628,6 +629,7 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr-jp-kopfzeile h2 { margin: 0; }
 .hr-jp-kopfzeile .hr-legende, .hr-jp-kopfzeile .hr-chips { margin: 0; }
 .hr-jp-kopfzeile .hr-chip small { margin-left: 2px; opacity: .75; font-variant-numeric: tabular-nums; }
+.hr-jp-kopfzeile .hr-chip[aria-pressed="true"] small { opacity: 1; }   /* auf der Akzentfläche wäre abgeschwächtes Weiß zu schwach */
 .hr-legende i.hr-jp-l { width: 22px; height: 10px; border-radius: 5px; box-shadow: none; }
 .hr-jp-l.genehmigt { background: var(--hr-u); }
 .hr-jp-l.beantragt { background: repeating-linear-gradient(135deg, var(--hr-u-bg) 0 4px, color-mix(in srgb, var(--hr-u) 45%, transparent) 4px 8px); box-shadow: inset 0 0 0 1.5px var(--hr-u) !important; }

@@ -592,8 +592,8 @@ with sync_playwright() as pw:
     except Exception:
         pass
     check('390 px: nach dem Schließen der Suche Fokus auf dem Menüknopf (Menü ist zu)', pg.evaluate("document.activeElement.id") == 'r-menue', pg.evaluate("document.activeElement.id"))
-    sichtbar = pg.evaluate("['#db-theme', '#db-darstellung'].map((s) => document.querySelector(s).getBoundingClientRect().width > 0)")
-    check('390 px: Hell/Dunkel und einfache Darstellung erreichbar', all(sichtbar), sichtbar)
+    sichtbar = pg.evaluate("document.querySelector('#db-darstellung').getBoundingClientRect().width > 0 && !document.querySelector('#db-theme')")
+    check('390 px: einfache Darstellung erreichbar, kein Hell/Dunkel-Knopf mehr (nur noch Designs)', sichtbar)
     spalten = pg.evaluate("getComputedStyle(document.querySelector('#db-grid')).gridTemplateColumns.split(' ').length")
     check('390 px: zwei Kachelspalten', spalten == 2, spalten)
     senkrecht = pg.evaluate("[...document.querySelectorAll('#db-grid .db-tile')].every(t => getComputedStyle(t).flexDirection === 'column')")
@@ -610,9 +610,9 @@ with sync_playwright() as pw:
     hg = pg.evaluate("getComputedStyle(document.body).backgroundColor")
     check('dunkles Design folgt der Systemeinstellung', hg == 'rgb(18, 16, 17)', hg)
     pg.screenshot(path=os.path.join(SH, 'dashboard_390_dunkel.png'), full_page=True)
-    pg.click('#db-theme'); pg.wait_for_function("document.documentElement.getAttribute('data-theme') === 'light'")
+    pg.evaluate("STAFL_THEME.design('standard')"); pg.wait_for_function("document.documentElement.getAttribute('data-theme') === 'light'")
     gespeichert = pg.evaluate("localStorage.getItem('wochenangebot.theme')")
-    check('Umschalter speichert das Design wie die Angebotsseite', json.loads(gespeichert or 'null') == 'light', gespeichert)
+    check('Design „Standard“ merkt sich Hell in diesem Browser', json.loads(gespeichert or 'null') == 'light', gespeichert)
     pg.reload(); bereit(pg)
     check('gewähltes Design bleibt nach dem Neuladen', pg.evaluate("document.documentElement.getAttribute('data-theme')") == 'light')
     check('helles Design trotz dunkler Systemeinstellung', pg.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(246, 244, 241)')

@@ -43,6 +43,13 @@ seiten = [p for p in ['dashboard/index.html', 'dashboard/abgemeldet.html', 'app/
 check('jede Seite mit dem Rahmen lädt designs.css als letztes Stylesheet', len(seiten) >= 13
       and all(re.findall(r'<link rel="stylesheet" href="([^"]+)">', lies(p))[-1].endswith('designs.css') for p in seiten), seiten)
 check('Kundenseite und Druck laden designs.css nicht', 'designs.css' not in lies('app/index.html'))
+# Hell und Dunkel gibt es nur noch als Design (Inhaber 07.12.2026): keine Seite hat einen eigenen Knopf, nur theme.js setzt data-theme
+skripte = [f for f in glob.glob(os.path.join(WURZEL, 'app/assets/*.js')) + glob.glob(os.path.join(WURZEL, 'app/module/*/*.js')) + glob.glob(os.path.join(WURZEL, 'dashboard/*.js'))
+           if not f.endswith('theme.js')]
+check('kein Hell/Dunkel-Knopf auf irgendeiner Seite', not [p for p in seiten + ['app/index.html'] if re.search(r'id="[a-z]+-theme"|data-act="theme"', lies(p))]
+      and not [f for f in skripte if re.search(r"setAttribute\('data-theme'|dataset\.theme\s*=", open(f, encoding='utf-8').read())])
+check('Seiten für Kunden sind fest hell (nur Standard)', all('<html lang="de" data-theme="light">' in lies(p) for p in
+      ('app/index.html', 'app/datenschutz/index.html', 'app/impressum/index.html', 'app/kontakt/index.html')))
 # Akzent, Nebentext und Fokus jedes Moduls müssen in der Ableitung stehen – sonst bleibt dort die Farbe des Standards
 modulfarben = sorted({f'--{m[0]}-{m[1]}' for f in glob.glob(os.path.join(WURZEL, 'app/module/*/*.css'))
                       for m in re.findall(r'--([a-z]+)-(akzent(?:-ink)?|accent|muted|fokus|focus)\s*:', open(f, encoding='utf-8').read())})
@@ -83,6 +90,8 @@ KONTO = "(w) => fetch((location.pathname.includes('/module/') ? '../../' : '../'
 
 
 # Übergänge und Schriften fertig (Endlos-Animationen wie Ladekreisel werden nie fertig – nicht abwarten)
+SEITEN = ['/dashboard/', '/admin/'] + [f'/module/{m}/' for m in sorted(os.listdir(os.path.join(WURZEL, 'app/module'))) if os.path.exists(os.path.join(WURZEL, 'app/module', m, 'index.html'))]
+KONTRAST = lies('tests/e2e/kontrast.js')
 RUHIG = "Promise.all(document.getAnimations().filter((a) => !a.effect || a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => document.fonts.ready).then(() => true)"
 
 
@@ -136,7 +145,7 @@ with sync_playwright() as p:
         pg.wait_for_function(KONTO, arg={'d': d, 't': None})   # je Wahl abwarten: Speicheraufrufe kommen sonst in beliebiger Reihenfolge an
         pg.wait_for_function("!document.querySelector('.r-app').classList.contains('r-auf')")
         pg.evaluate(RUHIG); pg.screenshot(path=SH + f'/designs-{d}.png')
-    check('Hell/Dunkel-Knopf der Seite zeigt nach der Designwahl das passende Symbol', pg.evaluate("(d) => { window.STAFL_THEME.design(d); return document.querySelector('#db-theme').getAttribute('aria-label'); }", 'cyber') == 'Helles Design einschalten')
+    pg.evaluate("window.STAFL_THEME.design('cyber')")
     pg.wait_for_function(KONTO, arg={'d': 'cyber', 't': 'dark'})
     # Vorschau im Fenster erbt nichts vom gewählten Design (Hamburg: kursiv, Versalien)
     pg.evaluate("(d) => window.STAFL_THEME.design(d)", 'hamburg'); pg.wait_for_function(KONTO, arg={'d': 'hamburg', 't': 'light'})
@@ -166,7 +175,7 @@ with sync_playwright() as p:
     pg.goto(B + '/admin/'); pg.wait_for_selector('.r-app.r-bereit'); pg.wait_for_selector('tr[data-id], #screen-app:not([hidden])')
     adm = pg.evaluate("() => { const b = getComputedStyle(document.body), r = getComputedStyle(document.documentElement), v = (c, n) => c.getPropertyValue(n).trim(); const z = document.createElement('span'); z.className = 'ctl-ua-zahl'; document.body.appendChild(z); const zahl = getComputedStyle(z).backgroundColor; z.remove(); return { akzent: v(b, '--accent') === v(r, '--d-akz'), flaeche: v(b, '--surface') === v(r, '--r-flaeche'), text: v(b, '--text') === v(r, '--r-text'), zahl: zahl }; }")
     check('im Eingabebereich: Akzent, Flächen und Text des Designs gelten am body (nicht die Werte von Nacht)', pg.evaluate(LAGE)['design'] == 'cyber' and adm['akzent'] and adm['flaeche'] and adm['text'], adm)
-    check('weiße Schrift auf Akzentfläche: im dunklen Design die dunklere Fläche', adm['zahl'] == 'rgb(10, 111, 128)', adm)
+    check('weiße Schrift auf Akzentfläche: im dunklen Design die dunklere Fläche', adm['zahl'] == 'rgb(8, 96, 112)', adm)
     pg.evaluate(RUHIG); pg.screenshot(path=SH + '/designs-cyber-eingabe.png')
 
     # ── Druck: in jedem Design wie im Standard ──
@@ -175,12 +184,12 @@ with sync_playwright() as p:
     check('Druck: Farben und Schrift des Standards trotz gewähltem Design', druck[0] == '#f6f4f1' and druck[1] != '#5cecff' and druck[2] == 'Geist', druck)
     pg.emulate_media(media='screen')
 
-    # ── Hell/Dunkel-Knopf führt aus einem Design zurück zu Standard bzw. Nacht ──
+    # ── Hell und Dunkel nur noch als Design: „Standard“ führt aus einem dunklen Design zurück zum hellen Stand ──
     pg.goto(B + '/dashboard/'); pg.wait_for_selector('#db-grid .db-tile[data-modul]')
-    pg.click('#db-theme'); pg.wait_for_function(KONTO, arg={'d': '', 't': 'light'})
-    lg = pg.evaluate(LAGE)
-    check('Hell/Dunkel-Knopf im dunklen Design: zurück zum hellen Standard, am Konto gespeichert', lg['design'] == '' and lg['thema'] == 'light' and lg['grund'] == std['grund'], lg)
     pg.hover('#r-leiste'); pg.click('#r-design-knopf'); pg.wait_for_selector('#r-design[open]')
+    waehlen(pg, 'standard'); pg.wait_for_function(KONTO, arg={'d': '', 't': 'light'})
+    lg = pg.evaluate(LAGE)
+    check('„Standard“ aus einem dunklen Design: heller Standard, am Konto gespeichert', lg['design'] == '' and lg['thema'] == 'light' and lg['grund'] == std['grund'], lg)
     waehlen(pg, 'nacht'); pg.wait_for_function(KONTO, arg={'d': '', 't': 'dark'})
     lg = pg.evaluate(LAGE)
     check('„Nacht“ ist der bisherige Nachtmodus (kein data-design, dunkel)', lg['design'] == '' and lg['thema'] == 'dark' and lg['schrift'] == 'Geist', lg)
@@ -190,6 +199,40 @@ with sync_playwright() as p:
     # ── unbekannte Kennung in diesem Browser (z. B. nach einem Rückfall auf eine ältere Fassung): Standard, kein Fehler ──
     pg.evaluate("localStorage.setItem('stafl.design', JSON.stringify('zukunft'))"); pg.reload(); pg.wait_for_selector('#db-grid .db-tile[data-modul]')
     check('unbekannte Kennung im Browser: kein data-design', pg.evaluate(LAGE)['design'] == '')
+
+    # ── Jede Seite, jeder Reiter, jedes Design: das Design bleibt beim Seitenwechsel, und jeder Text ist lesbar (Inhaber 07.12.2026) ──
+    # Gemessen wird die Schriftfarbe gegen die Fläche dahinter (kontrast.js, mindestens 4,5:1, große Schrift 3:1). Das Design
+    # wird je Reiter ohne Neuladen umgestellt (nur die Attribute, wie theme.js sie setzt) – sonst dauerte der Lauf zu lange.
+    A.call('theme_save', {'design': 'hamburg', 'theme': 'light'})
+    UMSTELLEN = """(d) => { const r = document.documentElement, e = STAFL_THEME.designs.find((x) => x.id === d);
+      if (d === 'standard' || d === 'nacht') r.removeAttribute('data-design'); else r.setAttribute('data-design', d);
+      r.setAttribute('data-theme', e.dunkel ? 'dark' : 'light'); }"""
+    alle = [d['id'] for d in pg.evaluate('STAFL_THEME.designs')]
+    schwach, verloren, reiter_gesamt = {}, [], 0
+    for s in SEITEN:
+        pg.goto(B + s)
+        try:
+            pg.wait_for_function("document.documentElement.getAttribute('data-design') === 'hamburg' && !!document.querySelector('.r-leiste a')", timeout=8000)
+        except Exception:
+            verloren.append(s); continue
+        pg.add_style_tag(content='*, *::before, *::after { transition: none !important; animation: none !important; }')
+        pg.evaluate('document.fonts.ready.then(() => true)')
+        reiter = pg.locator('[role="tab"]:visible')
+        for i in range(-1, reiter.count()):
+            if i >= 0:
+                try: reiter.nth(i).click(timeout=2000)
+                except Exception: continue
+                reiter_gesamt += 1
+            for d in alle:
+                pg.evaluate(UMSTELLEN, d)
+                for f in pg.evaluate(KONTRAST):
+                    schwach.setdefault(f"{s} {f['art']} [{d}]", (f['k'], f['farbe'], f['grund'], f['text']))
+        if s == '/module/hr/':
+            for d in ('kontor', 'reconquista'):   # angehobene Schrifthöhe: nichts ragt hinaus
+                pg.evaluate(UMSTELLEN, d)
+                check(f'HR in „{d}“: kein waagerechtes Scrollen', pg.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))
+    check('das gewählte Design gilt auf jeder Seite (Startseite, Eingabebereich, alle Module)', not verloren, verloren)
+    check(f'jeder Text in jedem Design lesbar ({len(SEITEN)} Seiten, {reiter_gesamt} Reiter, {len(alle)} Designs)', reiter_gesamt >= 40 and not schwach, list(schwach.items())[:8])
 
     # ── Handy; am Konto steht zum hellen Design „dunkel“ (z. B. über die Schnittstelle gesetzt): die Helligkeit des Designs gilt ──
     ctx.close()

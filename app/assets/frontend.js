@@ -1290,18 +1290,6 @@ function toast(msg, ms = 3200) {
   toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
-/* ---------- Design (hell/dunkel) ---------- */
-function effectiveTheme() {
-  const t = document.documentElement.getAttribute('data-theme');
-  return t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-}
-function updateThemeBtn() {
-  const dark = effectiveTheme() === 'dark';
-  const b = $('#btn-theme');
-  b.innerHTML = icon(dark ? 'sun' : 'moon');
-  b.setAttribute('aria-label', dark ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-}
-
 /* ---------- Mobile Filter ---------- */
 function setFiltersOpen(open) {
   const war = $('#filters').classList.contains('open');
@@ -1492,13 +1480,6 @@ function bind() {
 
   /* Kopf */
   $('#btn-print').addEventListener('click', () => openPrint());
-  $('#btn-theme').addEventListener('click', () => {
-    const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    store.set('theme', next);
-    updateThemeBtn();
-  });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', updateThemeBtn);
 
   const menuBtn = $('#btn-more'), menu = $('#menu-more');
   const setMenu = (open) => { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', open); if (open) { menuImBild(menu); menu.querySelector('button').focus(); } };
@@ -2042,7 +2023,6 @@ function renderWartung(w) {
 
 /* ---------- Start ---------- */
 (async function boot() {
-  updateThemeBtn();
   bindKunde();
   if (!PREVIEW && await kundeLinkStart()) return;                    // Passwort über Link aus der E-Mail festlegen
   if (!PREVIEW && await abmeldenStart()) return;                     // Abmelden vom Wochenangebot (Link aus der E-Mail)

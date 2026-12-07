@@ -53,7 +53,10 @@
     setzen: function (einfach) { wahl = !!einfach === automatisch() ? '' : (einfach ? 'einfach' : 'effekte'); schreiben(K_WAHL, wahl); anwenden(); return wahl; },
   };
 })();
-try { var t = localStorage.getItem('wochenangebot.theme'); if (t) { t = JSON.parse(t); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } } catch (e) { /* ignorieren */ }
+/* Seiten für Kunden (Angebotsseite, Rechtstexte) tragen data-theme="light" fest im HTML: dort gibt es nur das Standard-Design
+   (Inhaber 07.12.2026) – die Wahl eines Mitarbeiters aus demselben Browser gilt dort nicht. */
+var STAFL_FEST = document.documentElement.hasAttribute('data-theme');
+try { var t = !STAFL_FEST && localStorage.getItem('wochenangebot.theme'); if (t) { t = JSON.parse(t); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } } catch (e) { /* ignorieren */ }
 
 /* Designs je Nutzer (Inhaber 07.12.2026, Gestaltung in designs.css): Kennung, Name, Kurzbeschreibung, dunkel?
    „standard“ und „nacht“ sind der bisherige helle und dunkle Stand (kein data-design, nur data-theme); alle anderen setzen
@@ -73,7 +76,7 @@ var STAFL_DESIGNS = [
 ];
 function staflEintrag(id) { for (var i = 0; i < STAFL_DESIGNS.length; i++) if (STAFL_DESIGNS[i].id === id) return STAFL_DESIGNS[i]; return null; }
 function staflDesign(id) { var d = staflEintrag(id); return d && d.id !== 'standard' && d.id !== 'nacht' ? d : null; }   // nur Designs mit eigenem data-design
-try { if (staflDesign(JSON.parse(localStorage.getItem('stafl.design') || 'null'))) document.documentElement.setAttribute('data-design', JSON.parse(localStorage.getItem('stafl.design'))); } catch (e) { /* ignorieren */ }
+try { if (!STAFL_FEST && staflDesign(JSON.parse(localStorage.getItem('stafl.design') || 'null'))) document.documentElement.setAttribute('data-design', JSON.parse(localStorage.getItem('stafl.design'))); } catch (e) { /* ignorieren */ }
 
 /* Fenster (<dialog>) auf allen Seiten gleich (Vorgabe des Inhabers 02.11.2026): Ein Klick neben das Fenster schließt es nie –
    geschlossen wird mit Escape, dem Schließen-Knopf oder den Knöpfen des Fensters. Läuft als Erstes (Erfassungsphase am
@@ -251,17 +254,14 @@ document.addEventListener('toggle', function (e) {
    Jeder Host hat eigenen Browser-Speicher (eigene Subdomain, keine gemeinsamen Cookies – GR-108); deshalb steht die Wahl am
    Konto (Aktion theme_save) und jede Seite übernimmt sie nach der Anmeldung aus dem Status:
      STAFL_THEME.konto(user, csrf, api)   – nach dem Status-Abruf (user.theme: 'light' | 'dark' | '' = wie das Gerät)
-   Danach speichert jeder Wechsel über den Knopf der Seite (setzt data-theme) die Wahl am Konto mit. Seiten ohne Anmeldung
-   (Kundenseite, Anmeldeseite) bleiben bei der Einstellung des Geräts bzw. dieses Browsers. */
+   Hell und Dunkel gibt es nur noch als Design („Standard“ bzw. „Nacht“, Inhaber 07.12.2026) – gewählt im Fenster „Design
+   wählen“ (STAFL_THEME.design); einen eigenen Hell/Dunkel-Knopf hat keine Seite mehr. */
 (function () {
-  var root = document.documentElement, ziel = null, eigen = false;
+  var root = document.documentElement, ziel = null;
   function lokal(wert) { try { if (wert) localStorage.setItem('wochenangebot.theme', JSON.stringify(wert)); else localStorage.removeItem('wochenangebot.theme'); } catch (e) { /* ohne Speicher */ } }
   function setzen(wert) {
-    eigen = true;
     if (wert === 'dark' || wert === 'light') root.setAttribute('data-theme', wert); else root.removeAttribute('data-theme');
     lokal(wert);
-    eigen = false;
-    try { document.dispatchEvent(new CustomEvent('stafl-theme', { detail: wert || '' })); } catch (e) { /* alte Browser */ }
   }
   /* felder: { theme } und/oder { design } – ein Aufruf, damit Helligkeit und Design am Konto nie auseinanderlaufen */
   function merken(felder) {
@@ -276,33 +276,20 @@ document.addEventListener('toggle', function (e) {
     try { if (id) localStorage.setItem('stafl.design', JSON.stringify(id)); else localStorage.removeItem('stafl.design'); } catch (e) { /* ohne Speicher */ }
   }
   function dunkel() { var t = root.getAttribute('data-theme'); return t === 'dark' || (!t && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }
-  try {
-    new MutationObserver(function () {
-      if (eigen || !ziel) return;
-      var wert = root.getAttribute('data-theme') || '';
-      if (wert === ziel.theme) return;
-      ziel.theme = wert;
-      // Hell/Dunkel-Knopf einer Seite bei eigenem Design: zurück zu Standard bzw. Nacht (das Design hat nur eine Helligkeit)
-      var d = staflDesign(root.getAttribute('data-design'));
-      if (d && (wert === 'dark') !== !!d.dunkel) { designSetzen(''); ziel.design = ''; merken({ theme: wert, design: '' }); return; }
-      merken({ theme: wert });
-    }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  } catch (e) { /* ohne Beobachter: Wahl bleibt nur in diesem Browser */ }
   window.STAFL_THEME = {
     konto: function (user, csrf, api) {
       if (!user) return;
       var wert = user.theme === 'dark' || user.theme === 'light' ? user.theme : '';
       var dk = staflDesign(user.design), design = dk ? dk.id : '';
       if (dk) wert = dk.dunkel ? 'dark' : 'light';   // ein Design hat genau eine Helligkeit – sie gilt, auch wenn am Konto etwas anderes steht
-      ziel = { csrf: csrf || '', api: api || '../api/', theme: wert, design: design };
+      ziel = { csrf: csrf || '', api: api || '../api/' };
       if (window.STAFL_DARSTELLUNG) window.STAFL_DARSTELLUNG.konto(user.darstellung);   // einfache Darstellung am Konto
       if (design !== (root.getAttribute('data-design') || '')) designSetzen(design);   // Design am Konto gilt (auch „keins“)
       // Konto ohne eigene Wahl: bisherige Wahl dieses Browsers übernehmen und am Konto speichern (einmalig)
       var hier = root.getAttribute('data-theme') || '';
-      if (!wert && hier) { ziel.theme = hier; merken({ theme: hier }); return; }
+      if (!wert && hier) { merken({ theme: hier }); return; }
       if (wert !== hier) setzen(wert);
     },
-    setzen: setzen,
     /* Designs: Liste für das Fenster „Design wählen“ (rahmen.js), gewähltes Design, Wahl setzen und am Konto speichern */
     designs: STAFL_DESIGNS,
     designAktuell: function () { return root.getAttribute('data-design') || (dunkel() ? 'nacht' : 'standard'); },
@@ -312,7 +299,6 @@ document.addEventListener('toggle', function (e) {
       var eigenes = staflDesign(id) ? id : '', thema = d.dunkel ? 'dark' : 'light';
       designSetzen(eigenes);
       setzen(thema);
-      if (ziel) { ziel.theme = thema; ziel.design = eigenes; }
       merken({ theme: thema, design: eigenes });
     },
     /* Einfache Darstellung umschalten und am Konto speichern (gilt dann auf jedem Host); gibt die Wahl zurück */

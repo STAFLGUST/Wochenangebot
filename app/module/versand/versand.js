@@ -74,13 +74,6 @@
     sichtbar: ['ein-/ausgeblendet', 'ein-/ausgeblendet'], empfehlung: ['Empfehlung', 'Empfehlungen'], werbung: ['Werbung', 'Werbung'], kopf: ['Kopfdaten', 'Kopfdaten'], aufbau: ['Aufbau', 'Aufbau'], design: ['Design', 'Designs'] };
 
   /* ---------- Darstellung ---------- */
-  const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
-    || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-  function themaKnopf() {
-    const d = dunkel(), b = $('#vs-theme');
-    b.innerHTML = icon(d ? 'sun' : 'moon');
-    b.setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  }
 
   /* ---------- Seite ---------- */
   function schritt(o) {
@@ -420,18 +413,15 @@
   });
   $('#send-inhalt').addEventListener('submit', (e) => { e.preventDefault(); senden(); });
   for (const dlg of $$('dialog')) dlg.addEventListener('cancel', (e) => { if (dlg.dataset.busy) e.preventDefault(); });   // Escape nicht, solange gesendet wird
-  $('#vs-theme').addEventListener('click', () => { document.documentElement.setAttribute('data-theme', dunkel() ? 'light' : 'dark'); themaKnopf(); });
-  document.addEventListener('stafl-theme', themaKnopf);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.d && !$$('dialog[open]').length) laden(true); });   // zurück im Fenster: Stand auffrischen
 
   /* ---------- Start ---------- */
   (async () => {
-    themaKnopf();
     const st = await api('status');
     if (st.status !== 200) { fehler(fehlerText(st, 'Der Versand ist gerade nicht erreichbar')); return; }
     if (!st.data.loggedIn) { zeigeAnmeldung(); return; }
     S.csrf = st.data.csrf || '';
-    if (window.STAFL_THEME) { window.STAFL_THEME.konto(st.data.user, S.csrf, API); themaKnopf(); }
+    if (window.STAFL_THEME) window.STAFL_THEME.konto(st.data.user, S.csrf, API);
     if (!(await laden(false))) return;
     let merk = null;
     try { merk = JSON.parse(sessionStorage.getItem(MERK) || 'null'); sessionStorage.removeItem(MERK); } catch { merk = null; }

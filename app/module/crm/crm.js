@@ -167,20 +167,6 @@
   const ECHT = /(^|\.)dashboard-stafl\.de$/.test(location.hostname);
   if (ECHT) $('#crm-zurueck').href = 'https://dashboard-stafl.de/';
   const verwaltungKunden = () => (ECHT ? 'https://verwaltung.dashboard-stafl.de/admin/' : '../../admin/') + '#kunden';
-  const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
-    || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.addEventListener('stafl-theme', themaKnopf);   // Wechsel von außen (Fenster „Design wählen“, theme.js)
-  function themaKnopf() {
-    const d = dunkel();
-    $('#crm-theme').innerHTML = icon(d ? 'sun' : 'moon');
-    $('#crm-theme').setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  }
-  $('#crm-theme').addEventListener('click', () => {
-    const neu = dunkel() ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', neu);
-    try { localStorage.setItem('wochenangebot.theme', JSON.stringify(neu)); } catch { /* ohne Speicher */ }
-    themaKnopf();
-  });
 
   /* ---------- Reiter ---------- */
   function zeigeTab(tab) {
@@ -1376,7 +1362,7 @@
     if (st.status === 403 && st.data.error) { fehler(st.data.error); return; }
     if (st.status !== 200 || !st.data.loggedIn) { zeigeAnmeldung(); return; }
     csrf = st.data.csrf || '';
-    if (window.STAFL_THEME) { window.STAFL_THEME.konto(st.data.user, csrf, API); themaKnopf(); }   // Hell/Dunkel am Konto (theme.js)
+    if (window.STAFL_THEME) window.STAFL_THEME.konto(st.data.user, csrf, API);   // Hell/Dunkel am Konto (theme.js)
     const name = st.data.user ? (st.data.user.name || st.data.user.username || '') : '';
     $('#crm-user').hidden = false; $('#crm-user-name').textContent = name; $('#crm-initialen').textContent = initialen(name);
     const r = await api('crm_start');
@@ -1401,6 +1387,5 @@
     // Zurück von der Bestätigung bei Keycloak („Angebot senden“): Kunden-Pop-up und Fenster mit denselben Angaben wieder öffnen
     if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.fortsetzen(CK).catch(() => toast('Das Fenster „Angebot senden“ ließ sich nicht wieder öffnen.', true));
   }
-  themaKnopf();
   laden().catch(() => fehler('Keine Verbindung zum Server.'));
 })();

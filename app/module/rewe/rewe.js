@@ -123,16 +123,6 @@
   /* Rückweg zum Dashboard auf der echten Adresse */
   if (/(^|\.)dashboard-stafl\.de$/.test(location.hostname)) $('#rw-zurueck').href = 'https://dashboard-stafl.de/';
 
-  /* ---------- Hell/Dunkel ---------- */
-  const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
-    || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-  function themaKnopf() {
-    const d = dunkel(), b = $('#rw-theme');
-    b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${d ? 'sun' : 'moon'}"/></svg>`;
-    b.setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  }
-  $('#rw-theme').addEventListener('click', () => { document.documentElement.setAttribute('data-theme', dunkel() ? 'light' : 'dark'); themaKnopf(); });
-  document.addEventListener('stafl-theme', themaKnopf);
 
   /* ---------- Reiter und Adresse ---------- */
   const erlaubt = (tab) => tab === 'woche' || tab === 'dauer' || tab === 'maerkte' || (tab === 'abschluss' && darf('exportieren')) || ((tab === 'zuweisung' || tab === 'einstellungen') && darf('verwalten'));
@@ -1339,7 +1329,7 @@
     if (st.status === 403 && st.data.error) { fehler(st.data.error); return; }
     if (st.status !== 200 || !st.data.loggedIn) { zeigeAnmeldung(); return; }
     S.csrf = st.data.csrf || '';
-    if (window.STAFL_THEME) { window.STAFL_THEME.konto(st.data.user, S.csrf, API); themaKnopf(); }
+    if (window.STAFL_THEME) window.STAFL_THEME.konto(st.data.user, S.csrf, API);
     const name = st.data.user ? (st.data.user.name || st.data.user.username || '') : '';
     $('#rw-user').hidden = false; $('#rw-user-name').textContent = name; $('#rw-initialen').textContent = initialen(name);
     const r = await api('rewe_start');
@@ -1353,6 +1343,5 @@
     const [tab, teil] = location.hash.slice(1).split('/');
     zeigeTab(tab || 'woche', teil || '');
   }
-  themaKnopf();
   document.addEventListener('DOMContentLoaded', () => { laden().catch(() => fehler('Keine Verbindung zum Server.')); });
 })();

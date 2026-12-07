@@ -143,20 +143,6 @@
   }
   const ECHT = /(^|\.)dashboard-stafl\.de$/.test(location.hostname);
   if (ECHT) $('#mkt-zurueck').href = 'https://dashboard-stafl.de/';
-  const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
-    || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.addEventListener('stafl-theme', themaKnopf);   // Wechsel von außen (Fenster „Design wählen“, theme.js)
-  function themaKnopf() {
-    const d = dunkel();
-    $('#mkt-theme').innerHTML = icon(d ? 'sun' : 'moon');
-    $('#mkt-theme').setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  }
-  $('#mkt-theme').addEventListener('click', () => {
-    const neu = dunkel() ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', neu);
-    try { localStorage.setItem('wochenangebot.theme', JSON.stringify(neu)); } catch { /* ohne Speicher */ }
-    themaKnopf();
-  });
 
   /* ---------- Reiter ---------- */
   function zeigeTab(tab) {
@@ -783,7 +769,7 @@
     if (st.status === 0) { fehler('Keine Verbindung zum Server.'); return; }
     if (st.status !== 200 || !st.data.loggedIn) { zeigeAnmeldung(); return; }
     csrf = st.data.csrf || '';
-    if (window.STAFL_THEME) { window.STAFL_THEME.konto(st.data.user, csrf, API); themaKnopf(); }   // Hell/Dunkel am Konto (theme.js)
+    if (window.STAFL_THEME) window.STAFL_THEME.konto(st.data.user, csrf, API);   // Hell/Dunkel am Konto (theme.js)
     const name = st.data.user ? (st.data.user.name || st.data.user.username || '') : '';
     $('#mkt-user').hidden = false; $('#mkt-user-name').textContent = name; $('#mkt-initialen').textContent = initialen(name);
     const r = await api('marketing_start');
@@ -802,6 +788,5 @@
     // (Anzeige; beim Speichern prüft der Server). zeigeTab hat die Adresse schon auf den Reiter gekürzt.
     if (aktion === 'neu' && !$('#mkt-neu').hidden) oeffne(null, {});
   }
-  themaKnopf();
   laden().catch(() => fehler('Keine Verbindung zum Server.'));
 })();

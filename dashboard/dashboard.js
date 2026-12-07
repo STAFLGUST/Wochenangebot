@@ -345,7 +345,7 @@
     if (st.status === 403 && st.data.error) { fehler(st.data.error); return; }
     if (st.status !== 200 || !st.data.loggedIn) { zeigeAnmeldung(); return; }
     csrf = st.data.csrf || '';
-    if (window.STAFL_THEME) { window.STAFL_THEME.konto(st.data.user, csrf, API); themaKnopf(); }   // Hell/Dunkel am Konto (theme.js)
+    if (window.STAFL_THEME) window.STAFL_THEME.konto(st.data.user, csrf, API);   // Hell/Dunkel am Konto (theme.js)
     const nutzer = st.data.user || {};
     const heute = api('start_heute').catch(() => ({ status: 0, data: {} }));   // parallel zur Modulübersicht
     const r = await api('module_status');
@@ -424,21 +424,6 @@
       : '<strong>Anwendungen vorübergehend gesperrt.</strong> Wegen einer Sicherheitsmaßnahme ist der Zugriff gerade nicht möglich. Bitte wenden Sie sich an einen Administrator.';
   }
 
-  /* Hell/Dunkel wie auf der Angebotsseite (gleicher Speicherschlüssel, theme.js setzt es vor dem ersten Zeichnen) */
-  const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
-    || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.addEventListener('stafl-theme', themaKnopf);   // Wechsel von außen (Fenster „Design wählen“, theme.js)
-  function themaKnopf() {
-    const b = $('#db-theme'), d = dunkel();
-    b.innerHTML = icon(d ? 'sun' : 'moon');
-    b.setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  }
-  $('#db-theme').addEventListener('click', () => {
-    const neu = dunkel() ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', neu);
-    try { localStorage.setItem('wochenangebot.theme', JSON.stringify(neu)); } catch { /* ohne Speicher */ }
-    themaKnopf();
-  });
   /* Einfache Darstellung (theme.js): an/aus, gespeichert am Konto; Hinweis unter der Begrüßung, solange sie an ist */
   function darstellungKnopf() {
     const D = window.STAFL_DARSTELLUNG, b = $('#db-darstellung');
@@ -459,7 +444,6 @@
   });
   document.addEventListener('stafl-darstellung', darstellungKnopf);
 
-  themaKnopf();
   darstellungKnopf();
   laden().catch(() => fehler('Keine Verbindung zum Server.'));
 })();
