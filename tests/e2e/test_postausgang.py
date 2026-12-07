@@ -4,7 +4,7 @@ Hilfsport die Mitarbeiterseite (Postfach, Schlüssel in WA_GEHEIM_DIR). Der Dien
 postausgang mit den Zugangsdaten der Mitarbeiterseite. Geprüft: Bestellwunsch, Wiederholung bei Ausfall, Benachrichtigungen,
 Abmeldehinweis, Überlauf der Warteschlange (POSTAUSGANG_MAX: Sicherheitsmeldungen weichen zuletzt),
 Bestellfunktion nur mit Lebenszeichen des Dienstes, keine Geheimnisse in den Aufträgen."""
-import base64, hashlib, hmac, http.cookiejar, json, os, shutil, subprocess, sys, time, urllib.error, urllib.request
+import base64, email.header, hashlib, hmac, http.cookiejar, json, os, shutil, subprocess, sys, time, urllib.error, urllib.request
 from kunden_hilfe import Client
 from smtp_test import TestSmtp
 from umgebung import AUX_PORT, BASE, SH, SMTP_PORT, WORK, storage_raw, storage_write, until
@@ -182,6 +182,16 @@ try:
     st = doc('postausgang-stand'); st['durchsicht'] = 0; storage_write('postausgang-stand', st)
     dienst()
     check('Durchsicht findet liegengebliebene Versandaufträge', [j['state'] for j in A.call('bestellung&nr=' + nr4)[1]['order']['outbox']] == ['sent', 'sent'])
+
+    # ---------- Anzeigename in Adresskopfzeilen (Sicherheitsaudit run-4): ein Kundenname wie „a@x, Rest“ wird nie zur zweiten Adresse ----------
+    import email.utils
+    kopf = subprocess.run(['php', '-r', 'define("WA_API", true); require $argv[1]; foreach (array_slice($argv, 2) as $n) echo mail_addr("kunde@example.org", $n), "\\n";',
+                           os.path.join(APP, 'api', 'mail.php'), 'angreifer@example.net, Rest', 'Kantine "Nord" <x@example.net>', 'Müller & Söhne', 'Kantine Nord'],
+                          capture_output=True, text=True).stdout.splitlines()
+    adressen = [email.utils.getaddresses([k]) for k in kopf]
+    check('Anzeigename mit Komma, Anführungszeichen oder Umlauten: genau eine Adresse je Kopfzeile, Name kodiert', len(kopf) == 4
+          and all(len(a) == 1 and a[0][1] == 'kunde@example.org' for a in adressen) and kopf[3] == '"Kantine Nord" <kunde@example.org>'
+          and str(email.header.make_header(email.header.decode_header(kopf[0].rsplit(' <', 1)[0]))) == 'angreifer@example.net, Rest', kopf)
 
     # ---------- Durchsicht bricht ab (Sicherheitsaudit run-4): der Dienst setzt sich nicht fest, die Bestellfunktion bleibt an ----------
     # Speichergrenze knapp über dem Bedarf des übrigen Durchgangs, „bestellungen“ aufgebläht: die Durchsicht endet mit einem nicht

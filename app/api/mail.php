@@ -180,7 +180,9 @@ function mail_addr(string $email, string $name = ''): string
     $email = mail_clean_header($email);
     if ($name === '') return '<' . $email . '>';
     $n = mail_clean_header($name);
-    $n = preg_match('/^[A-Za-z0-9 .\'-]*$/', $n) ? '"' . $n . '"' : mail_enc_header($n);
+    // alles außer einfachen Zeichen immer kodiert – auch reines ASCII: „a@x.de, Rest“ stünde sonst als zweite Adresse in der
+    // Kopfzeile (Sicherheitsaudit run-4)
+    $n = preg_match('/^[A-Za-z0-9 .\'-]*$/', $n) ? '"' . $n . '"' : '=?UTF-8?B?' . base64_encode($n) . '?=';
     return $n . ' <' . $email . '>';
 }
 /* Vollständige Nachricht (Text + HTML), optional mit Anhängen [{name, type, data, cid?}] (dann multipart/mixed);
