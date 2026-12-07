@@ -183,6 +183,23 @@ try:
     dienst()
     check('Durchsicht findet liegengebliebene Versandaufträge', [j['state'] for j in A.call('bestellung&nr=' + nr4)[1]['order']['outbox']] == ['sent', 'sent'])
 
+    # ---------- Durchsicht bricht ab (Sicherheitsaudit run-4): der Dienst setzt sich nicht fest, die Bestellfunktion bleibt an ----------
+    # Speichergrenze knapp über dem Bedarf des übrigen Durchgangs, „bestellungen“ aufgebläht: die Durchsicht endet mit einem nicht
+    # abfangbaren Speicherabbruch – wie im Betrieb bei einem großen Dokument
+    echt = storage_raw('bestellungen')
+    alle = doc('bestellungen'); muster = alle[-1]
+    storage_write('bestellungen', alle + [{**muster, 'nr': f'AUF-{i:05d}', 'notiz': 'x' * 2000} for i in range(3000)])
+    st = doc('postausgang-stand'); st['durchsicht'] = 0; st['t'] = int(time.time()) - 3600; storage_write('postausgang-stand', st)
+    knapp = lambda: subprocess.run(['php', '-d', 'memory_limit=24M', os.path.join(APP, 'api', 'postausgang.php')], env=INNEN, capture_output=True, text=True, timeout=60)
+    p1 = knapp(); st = doc('postausgang-stand') or {}
+    check('Durchsicht bricht an der Speichergrenze ab – Lebenszeichen und Marke der Durchsicht sind trotzdem neu',
+          p1.returncode != 0 and 'memory size' in (p1.stdout + p1.stderr) and st.get('t', 0) > time.time() - 30 and st.get('durchsicht', 0) > time.time() - 30,
+          (p1.returncode, (p1.stdout + p1.stderr)[-300:], st))
+    check('… und die Bestellfunktion bleibt an', K.call('kunde_status')[1]['bestellfunktion'] is True)
+    p2 = knapp()
+    check('nächster Durchgang startet die Durchsicht nicht sofort neu und läuft durch', p2.returncode == 0, (p2.stdout + p2.stderr)[-300:])
+    storage_write('bestellungen', json.loads(echt.split('?>\n', 1)[-1]))
+
     # ---------- Oberfläche: Quittung im Kundenportal (Desktop und 390 px) ----------
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:

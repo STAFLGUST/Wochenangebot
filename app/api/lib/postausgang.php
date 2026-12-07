@@ -70,7 +70,7 @@ function postausgang_versand_bereit(): bool
     return !empty($s['versand']) && (int)($s['t'] ?? 0) > time() - POSTAUSGANG_BEREIT;
 }
 
-/* Ein Durchgang des Dienstes: fällige Aufträge abarbeiten, gelegentlich alle Vorgänge prüfen, Lebenszeichen schreiben.
+/* Ein Durchgang des Dienstes: fällige Aufträge abarbeiten, Lebenszeichen schreiben, gelegentlich alle Vorgänge prüfen.
    Ergebnis: Anzahl erledigter, erneut eingeplanter und fehlgeschlagener Aufträge. */
 function postausgang_lauf(?int $jetzt = null): array
 {
@@ -95,17 +95,15 @@ function postausgang_lauf(?int $jetzt = null): array
             error_log('[postausgang] ' . ($a['art'] ?? '?') . ': ' . $e->getMessage());
         }
     }
-    // Durchsicht: Vorgänge mit offenen Versandaufträgen ohne Auftrag in der Liste (z. B. Abbruch zwischen Speichern und Ablegen)
+    // Lebenszeichen (höchstens einmal je Minute) und ob überhaupt ein Postfach eingerichtet ist – mit der Marke der Durchsicht VOR der
+    // Durchsicht geschrieben: bricht sie ab (Speichergrenze ist nicht abfangbar), startet der nächste Durchgang sie nicht sofort neu,
+    // und das Portal nimmt weiter Bestellwünsche an (Sicherheitsaudit run-4: sonst setzte ein zu großes Dokument den Dienst fest)
     $stand = postausgang_stand();
-    if ((int)($stand['durchsicht'] ?? 0) <= $jetzt - POSTAUSGANG_DURCHSICHT) {
-        $offen = array_column(array_filter(postausgang_liste(), fn($a) => ($a['art'] ?? '') === 'bestellung'), 'nr');
-        foreach (store_read('bestellungen') ?? [] as $o) {
-            if (!is_array($o) || in_array($o['nr'] ?? '', $offen, true)) continue;
-            if (!array_filter($o['outbox'] ?? [], fn($j) => ($j['state'] ?? '') === 'queued')) continue;
-            try { order_outbox_send((string)$o['nr'], null, null, 'Postausgang'); $r['erledigt']++; }
-            catch (Throwable $e) { store_rollback(); $r['fehler']++; error_log('[postausgang] Durchsicht ' . $o['nr'] . ': ' . $e->getMessage()); }
-        }
-        $stand['durchsicht'] = $jetzt;
+    $durchsicht = (int)($stand['durchsicht'] ?? 0) <= $jetzt - POSTAUSGANG_DURCHSICHT;
+    $versand = mail_cfg() !== null;
+    if ($durchsicht || (int)($stand['t'] ?? 0) <= $jetzt - 60 || ($stand['versand'] ?? null) !== $versand) {
+        $stand = ['t' => $jetzt, 'versand' => $versand, 'intern' => mail_account('intern') !== null] + ($durchsicht ? ['durchsicht' => $jetzt] : []) + $stand;
+        with_lock('postausgang-stand', function () use ($stand) { store_write('postausgang-stand', $stand); });
     }
     // Kopien veröffentlichter Dokumente (ab Trennstufe 3, ADR-007 Stufe 2c): eine fremde Änderung im gemeinsamen Ordner wird aus dem
     // internen Stand wiederhergestellt und als Sicherheitsereignis gemeldet
@@ -119,13 +117,18 @@ function postausgang_lauf(?int $jetzt = null): array
     } catch (Throwable $e) { store_rollback(); error_log('[postausgang] Abgleich der Kopien: ' . $e->getMessage()); }
     // Auszug aus Bestand und Stammdaten für die Kundenseite (ab Trennstufe 2): bei jedem Durchgang nach Zeitstempel, bei der
     // Durchsicht vollständig – falls eine Änderung den Auszug nicht neu geschrieben hat (z. B. Abbruch dazwischen)
-    try { artikelauszug_aktualisieren(isset($stand['durchsicht']) && $stand['durchsicht'] === $jetzt); }
+    try { artikelauszug_aktualisieren($durchsicht); }
     catch (Throwable $e) { store_rollback(); error_log('[postausgang] Artikelauszug: ' . $e->getMessage()); }
-    // Lebenszeichen (höchstens einmal je Minute schreiben) und ob überhaupt ein Postfach eingerichtet ist
-    $versand = mail_cfg() !== null;
-    if ((int)($stand['t'] ?? 0) <= $jetzt - 60 || ($stand['versand'] ?? null) !== $versand || isset($stand['durchsicht']) && $stand['durchsicht'] === $jetzt) {
-        $stand['t'] = $jetzt; $stand['versand'] = $versand; $stand['intern'] = mail_account('intern') !== null;
-        with_lock('postausgang-stand', function () use ($stand) { store_write('postausgang-stand', $stand); });
+    // Durchsicht zuletzt (liest alle Vorgänge, der teuerste Schritt): Vorgänge mit offenen Versandaufträgen ohne Auftrag in der Liste
+    // (z. B. Abbruch zwischen Speichern und Ablegen)
+    if ($durchsicht) {
+        $offen = array_column(array_filter(postausgang_liste(), fn($a) => ($a['art'] ?? '') === 'bestellung'), 'nr');
+        foreach (store_read('bestellungen') ?? [] as $o) {
+            if (!is_array($o) || in_array($o['nr'] ?? '', $offen, true)) continue;
+            if (!array_filter($o['outbox'] ?? [], fn($j) => ($j['state'] ?? '') === 'queued')) continue;
+            try { order_outbox_send((string)$o['nr'], null, null, 'Postausgang'); $r['erledigt']++; }
+            catch (Throwable $e) { store_rollback(); $r['fehler']++; error_log('[postausgang] Durchsicht ' . $o['nr'] . ': ' . $e->getMessage()); }
+        }
     }
     return $r;
 }
