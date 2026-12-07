@@ -13,9 +13,11 @@ declare(strict_types=1);
    Schlüsselprüfungen in crm.php kennen sie (crm_interessent → akq_in_arbeit). „Ins CRM übernehmen“ legt den Interessenten mit
    demselben Schlüssel an und nimmt die Zeile hier heraus: Kundenblatt und Verlauf gehen mit, nichts wird kopiert. Solange ein
    Kontakt in der Akquise ist, steht er in keiner Liste des CRM (Kunden, Wiedervorlagen, Karte, Cockpit, Auswertung, CSV).
-   Rechte (GR-103): ansehen crm.sehen (eigene Kontakte; alle mit crm.master), ziehen und anlegen crm.bearbeiten, Stand,
-   Firmendaten und Übernahme nur wer gezogen hat oder crm.master, Import sowie Zusammenfassen und Löschen im Pool crm.bearbeiten
-   und crm.master. Zusammenfassen (Inhaber 03.12.2026): mehrere Kontakte des Pools, die zu einer Zentrale gehören, werden ein
+   Seit 04.12.2026 (Inhaber) ist die Akquise das Werkzeug der Geschäftsführung: Reiter und alle Aktionen nur mit crm.master
+   (akq_master; schreiben dazu crm.bearbeiten). Sie gibt Kontakte an Verkäufer (akq_zuweisen): die werden sofort Interessenten
+   des Vertreters mit Wiedervorlage heute und stehen in seinem Cockpit unter „Heute dran“ (Kennzeichen „Akquise“). Der Knopf
+   „Interessent“ der Kundenliste legt mit „CRM bearbeiten“ einen Interessenten direkt im CRM an (akq_speichern mit „crm“).
+   Zusammenfassen (Inhaber 03.12.2026): mehrere Kontakte des Pools, die zu einer Zentrale gehören, werden ein
    Kontakt – die übrigen stehen als „standorte“ an ihm (Firma, Anschrift, Telefon, E-Mail) und gelten weiter als bekannt. Kundenblatt und Verlauf
    eines gezogenen Kontakts folgen den Rechten des CRM wie bei jedem Kunden. Alle Schreibvorgänge unter der Sperre „crm-kunden“. */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
@@ -57,6 +59,20 @@ function akq_gezogen(): array
 }
 /* Gezogener Kontakt: für ihn gelten Kundenblatt und Verlauf des CRM – null für unbekannte Schlüssel und Kontakte im Pool */
 function akq_in_arbeit(string $id): ?array { return akq_gezogen()[$id] ?? null; }
+/* Die Akquise (Reiter, Pool, Ziehen, Zuweisen, Stand, Firmendaten, Import) nur mit crm.master (Inhaber 04.12.2026) */
+function akq_master(array $me): void
+{
+    if (!may($me, 'crm.master')) fail('Die Akquise sieht nur, wer das Recht „CRM: Master-Cockpit“ hat.', 403);
+}
+/* Gibt es die Firma schon (akq_treffer gegen Kunden und Akquise)? Dann 409 mit code „doppelt“. Den Kunden nennt die Meldung
+   (ihn sieht jeder im CRM), einen Kontakt der Akquise nicht */
+function akq_doppelt(array $row, array $doc): void
+{
+    $kunde = akq_treffer($row, akq_kunden_index());
+    $da = $kunde ? null : akq_treffer($row, akq_akquise_index($doc));
+    $wo = $kunde ? 'als Kunden oder Interessenten im CRM: ' . $kunde['firma'] . ' (' . $kunde['grund'] . ')' : ($da ? 'in der Akquise (' . $da['grund'] . ')' : null);
+    if ($wo !== null) respond(['ok' => false, 'code' => 'doppelt', 'error' => '„' . $row['firma'] . '“ gibt es schon ' . $wo . '.'], 409);
+}
 /* Wer darf Stand und Firmendaten eines gezogenen Kontakts ändern: wer ihn gezogen hat oder crm.master */
 function akq_eigen(array $l, array $me): void
 {
@@ -406,11 +422,28 @@ function akq_ziehen($ids, array $me): array
 
 /* Kontakt anlegen (gehört gleich dem Anlegenden – oder mit „pool“ in den Pool) oder die Firmendaten eines gezogenen Kontakts
    ändern (wer ihn gezogen hat oder crm.master). Beim Anlegen: gibt es die Firma schon (akq_treffer gegen Kunden und Akquise), antwortet der Server 409
-   mit code „doppelt“ – „trotzdem“ legt sie dennoch an. */
+   mit code „doppelt“ – „trotzdem“ legt sie dennoch an.
+   Mit „crm“ (Knopf „Interessent“ der Kundenliste, Inhaber 04.12.2026 – die Akquise sieht nur noch crm.master): der neue
+   Kontakt kommt gleich als Interessent ins CRM, beim gewählten Vertreter (akq_ins_crm, ohne Wiedervorlage) – dafür genügt
+   „CRM bearbeiten“; alles andere hier verlangt crm.master. */
 function akq_speichern(array $b, array $me): array
 {
     $id = is_string($b['id'] ?? null) ? $b['id'] : '';
     $insPool = $id === '' && ($b['pool'] ?? false) === true;
+    $insCrm = $id === '' && !$insPool && ($b['crm'] ?? false) === true;
+    if (!$insCrm) akq_master($me);
+    $vt = $insCrm ? crm_wahl($b['vertreter'] ?? '', array_column(crm_vertreter(), 'nr'), 'Vertreter') : '';
+    if ($insCrm) {
+        $res = with_lock('crm-kunden', function () use ($b, $vt, $me) {
+            $row = akq_pruefen($b, null);
+            if (($b['trotzdem'] ?? false) !== true) akq_doppelt($row, akq_doc());
+            $row = ['id' => crm_id('i')] + $row + ['quelle' => 'Von Hand angelegt', 'hist' => [], 'erstellt' => now(), 'erstelltVon' => $me['name']] + akq_gezogen_von($me);
+            akq_ins_crm([$row], $me, $vt, false);
+            return $row['id'];
+        });
+        audit('crm', 'CRM: Interessent angelegt');
+        return ['ok' => true, 'kunde' => crm_eintrag($res)];
+    }
     $res = with_lock('crm-kunden', function () use ($b, $id, $insPool, $me) {
         $doc = akq_doc();
         $i = $id === '' ? null : akq_find($doc, $id);
@@ -420,13 +453,7 @@ function akq_speichern(array $b, array $me): array
         if ($alt !== null) { if ($alt['stand'] === 'pool') fail('Kontakt nicht gefunden.', 404); akq_eigen($alt, $me); }
         $row = akq_pruefen($b, $alt);
         if ($alt === null) {
-            if (($b['trotzdem'] ?? false) !== true) {
-                $kunde = akq_treffer($row, akq_kunden_index());
-                $da = $kunde ? null : akq_treffer($row, akq_akquise_index($doc));
-                // den Kunden nennt die Meldung (ihn sieht jeder im CRM), einen Kontakt der Akquise nicht: er kann einem Kollegen gehören
-                $wo = $kunde ? 'als Kunden oder Interessenten im CRM: ' . $kunde['firma'] . ' (' . $kunde['grund'] . ')' : ($da ? 'in der Akquise (' . $da['grund'] . ')' : null);
-                if ($wo !== null) respond(['ok' => false, 'code' => 'doppelt', 'error' => '„' . $row['firma'] . '“ gibt es schon ' . $wo . '.'], 409);
-            }
+            if (($b['trotzdem'] ?? false) !== true) akq_doppelt($row, $doc);
             $row = ['id' => crm_id('i')] + $row + ['quelle' => 'Von Hand angelegt', 'hist' => [], 'erstellt' => now(), 'erstelltVon' => $me['name']]
                  + ($insPool ? ['stand' => 'pool', 'von' => '', 'vonName' => '', 'gezogen' => '', 'grund' => ''] : akq_gezogen_von($me));
             $doc['liste'][] = $row + ['geaendert' => now(), 'geaendertVon' => $me['name']];
@@ -473,45 +500,89 @@ function akq_stand_setzen(array $b, array $me): array
     return ['ok' => true, 'kontakt' => akq_eintrag_von($id)];
 }
 
-/* Ins CRM übernehmen: der Kontakt wird Interessent mit demselben Schlüssel – Kundenblatt, Interessen, Ansprechpartner und
-   Verlauf bleiben damit. Vertreter = der des Mitarbeiters, der den Kontakt gezogen hat. Was der Interessent nicht kennt
-   (Website, Hinweis, Liste, wer wann gezogen hat, frühere Runden), steht danach als „akquise“ in seinem Kundenblatt: dort
+/* Kontakte der Akquise ins CRM – nur in der Sperre „crm-kunden“; die Zeilen nimmt der Aufrufer danach aus crm-akquise. Jeder
+   Kontakt wird Interessent mit demselben Schlüssel – Kundenblatt, Interessen, Ansprechpartner und Verlauf bleiben damit.
+   Vertreter: $vertreter, bei null der des Mitarbeiters, der den Kontakt gezogen hat (vonVertreter). Was der Interessent nicht
+   kennt (Website, Hinweis, Liste, wer wann gezogen hat, frühere Runden), steht danach als „akquise“ in seinem Kundenblatt: dort
    behält es auch die Vorversion (crm_kunde_save ändert nur mitgeschickte Felder, GR-006). Der Bereich wird die Kategorie, die
-   Website das Feld „Website“ des Kundenblatts, wenn dort noch nichts steht. Drei Schreibvorgänge, jeder für sich wiederholbar: nach einem Abbruch holt ein zweiter Versuch nach,
-   was fehlt, und legt nichts doppelt an. */
+   Website das Feld „Website“ des Kundenblatts, wenn dort noch nichts steht.
+   $zuweisung (Inhaber 04.12.2026: der Geschäftsführer gibt Kontakte an einen Verkäufer): dazu, wer wann an wen gegeben hat
+   (akquise.zugewiesen), und – steht noch keine Wiedervorlage – Wiedervorlage heute mit dem Schritt „Erstkontakt (Akquise)“: so
+   steht der Kontakt im Cockpit des Verkäufers unter „Heute dran“. Zwei Schreibvorgänge, jeder für sich wiederholbar: nach einem
+   Abbruch holt ein zweiter Versuch nach, was fehlt, und legt nichts doppelt an. */
+const AKQ_ERSTKONTAKT = 'Erstkontakt (Akquise)';
+function akq_ins_crm(array $zeilen, array $me, ?string $vertreter, bool $zuweisung): void
+{
+    $nrs = array_column(crm_vertreter(), 'nr');
+    $int = crm_interessenten_doc(); $da = array_flip(array_column($int['liste'], 'id')); $neu = 0;
+    foreach ($zeilen as $l) {
+        if (isset($da[$l['id']])) continue;
+        if (count($int['liste']) >= CRM_MAX_INTERESSENTEN) fail('Zu viele Interessenten (höchstens ' . CRM_MAX_INTERESSENTEN . ').', 422);
+        $row = ['id' => $l['id']];
+        foreach (CRM_INTERESSENT_FELDER as $f => $_) $row[$f] = (string)($l[$f] ?? '');
+        $vt = $vertreter ?? (string)($l['vonVertreter'] ?? '');
+        $row['vertreter'] = in_array($vt, $nrs, true) ? $vt : '';
+        $int['liste'][] = $row + ['aktiv' => true, 'erstellt' => $l['erstellt'] ?? now(), 'erstelltVon' => $l['erstelltVon'] ?? $me['name'], 'geaendert' => now(), 'geaendertVon' => $me['name']];
+        $neu++;
+    }
+    if ($neu) crm_schreiben('crm-interessenten', $int);
+    $kb = crm_kunden_doc(); $schreiben = false;
+    foreach ($zeilen as $l) {
+        $id = $l['id']; $blatt = $kb['eintraege'][$id] ?? [];
+        if (is_array($blatt['akquise'] ?? null)) continue;   // schon übernommen (zweiter Versuch)
+        $akq = ['quelle' => (string)($l['quelle'] ?? ''), 'gezogen' => (string)($l['gezogen'] ?? ''), 'von' => (string)($l['vonName'] ?? ''), 'vonId' => (string)($l['von'] ?? ''),
+                'uebernommen' => date('Y-m-d'), 'website' => (string)($l['website'] ?? ''), 'hinweis' => (string)($l['hinweis'] ?? ''), 'hist' => is_array($l['hist'] ?? null) ? $l['hist'] : [],
+                'standorte' => akq_standorte($l['standorte'] ?? null)];
+        $extra = [];
+        if (empty($blatt['segment']) && ($l['bereich'] ?? '') !== '') $extra['segment'] = $l['bereich'];
+        if (empty($blatt['website']) && ($l['website'] ?? '') !== '') $extra['website'] = (string)$l['website'];
+        if ($zuweisung) {
+            $akq['zugewiesen'] = ['an' => (string)$vertreter, 'von' => $me['name'], 'vonId' => $me['id'], 'am' => now()];
+            if (($blatt['wiedervorlage'] ?? '') === '') $extra += ['wiedervorlage' => date('Y-m-d'), 'naechsterSchritt' => ($blatt['naechsterSchritt'] ?? '') !== '' ? $blatt['naechsterSchritt'] : AKQ_ERSTKONTAKT];
+        }
+        $kb['eintraege'][$id] = array_merge($blatt, $extra, ['akquise' => $akq, 'geaendert' => now(), 'geaendertVon' => $me['name']]);
+        $schreiben = true;
+    }
+    if ($schreiben) crm_schreiben('crm-kunden', $kb);
+}
+/* Ins CRM übernehmen: der gezogene Kontakt wird Interessent des Vertreters, der ihn gezogen hat (akq_ins_crm) */
 function akq_uebernehmen($id, array $me): string
 {
     $id = is_string($id) ? $id : '';
     with_lock('crm-kunden', function () use ($id, $me) {
         $doc = akq_doc(); $i = akq_find($doc, $id);
         if ($i === null || $doc['liste'][$i]['stand'] !== 'offen') fail('Kontakt nicht gefunden.', 404);
-        $l = $doc['liste'][$i];
-        akq_eigen($l, $me);
-        $int = crm_interessenten_doc();
-        if (!in_array($id, array_column($int['liste'], 'id'), true)) {
-            if (count($int['liste']) >= CRM_MAX_INTERESSENTEN) fail('Zu viele Interessenten (höchstens ' . CRM_MAX_INTERESSENTEN . ').', 422);
-            $row = ['id' => $id];
-            foreach (CRM_INTERESSENT_FELDER as $f => $_) $row[$f] = (string)($l[$f] ?? '');
-            $vt = (string)($l['vonVertreter'] ?? '');
-            $row['vertreter'] = in_array($vt, array_column(crm_vertreter(), 'nr'), true) ? $vt : '';
-            $int['liste'][] = $row + ['aktiv' => true, 'erstellt' => $l['erstellt'] ?? now(), 'erstelltVon' => $l['erstelltVon'] ?? $me['name'], 'geaendert' => now(), 'geaendertVon' => $me['name']];
-            crm_schreiben('crm-interessenten', $int);
-        }
-        $kb = crm_kunden_doc(); $blatt = $kb['eintraege'][$id] ?? [];
-        if (!is_array($blatt['akquise'] ?? null)) {
-            $kb['eintraege'][$id] = array_merge($blatt, empty($blatt['segment']) && ($l['bereich'] ?? '') !== '' ? ['segment' => $l['bereich']] : [],
-                empty($blatt['website']) && ($l['website'] ?? '') !== '' ? ['website' => (string)$l['website']] : [], [
-                'akquise' => ['quelle' => (string)($l['quelle'] ?? ''), 'gezogen' => (string)($l['gezogen'] ?? ''), 'von' => (string)($l['vonName'] ?? ''), 'vonId' => (string)($l['von'] ?? ''),
-                              'uebernommen' => date('Y-m-d'), 'website' => (string)($l['website'] ?? ''), 'hinweis' => (string)($l['hinweis'] ?? ''), 'hist' => is_array($l['hist'] ?? null) ? $l['hist'] : [],
-                              'standorte' => akq_standorte($l['standorte'] ?? null)],
-                'geaendert' => now(), 'geaendertVon' => $me['name']]);
-            crm_schreiben('crm-kunden', $kb);
-        }
+        akq_eigen($doc['liste'][$i], $me);
+        akq_ins_crm([$doc['liste'][$i]], $me, null, false);
         array_splice($doc['liste'], $i, 1);
         akq_schreiben($doc);
     });
     audit('crm', 'CRM: Akquise – Kontakt ins CRM übernommen (Interessent)');
     return $id;
+}
+/* An einen Verkäufer geben (Inhaber 04.12.2026; Recht crm.master, prüft die Aktion): gewählte Kontakte aus dem Pool oder der
+   Akquise (gezogen, auch „kein Interesse“) werden sofort Interessenten des gewählten Vertreters mit Wiedervorlage heute
+   (akq_ins_crm) – der Verkäufer sieht sie im Cockpit unter „Heute dran“ mit dem Kennzeichen „Akquise“. 409, wenn einer nicht
+   mehr in der Akquise ist (dann ändert sich nichts). Antwort: die neuen Einträge der Kundenliste. */
+function akq_zuweisen($ids, $vertreter, array $me): array
+{
+    if (!is_array($ids) || !array_is_list($ids) || !$ids || count(array_filter($ids, 'is_string')) !== count($ids)) fail('Bitte mindestens einen Kontakt auswählen.', 422);
+    if (count($ids) > AKQ_ZIEHEN_MAX) fail('Höchstens ' . AKQ_ZIEHEN_MAX . ' Kontakte auf einmal.', 422);
+    $vt = is_string($vertreter) ? trim($vertreter) : '';
+    if (!in_array($vt, array_column(crm_vertreter(), 'nr'), true)) fail('Bitte den Verkäufer wählen, der die Kontakte bekommt.', 422);
+    $ids = array_flip($ids);
+    $keys = with_lock('crm-kunden', function () use ($ids, $vt, $me) {
+        $doc = akq_doc();
+        $zeilen = array_values(array_filter($doc['liste'], fn($l) => isset($ids[$l['id']])));
+        if (count($zeilen) !== count($ids)) fail('Ein gewählter Kontakt ist nicht mehr in der Akquise – bitte die Liste neu laden.', 409);
+        akq_ins_crm($zeilen, $me, $vt, true);
+        $doc['liste'] = array_values(array_filter($doc['liste'], fn($l) => !isset($ids[$l['id']])));
+        akq_schreiben($doc);
+        return array_flip(array_column($zeilen, 'id'));
+    });
+    $n = count($keys);
+    audit('crm', 'CRM: Akquise – ' . $n . ($n === 1 ? ' Kontakt' : ' Kontakte') . ' an Vertreter ' . $vt . ' gegeben (Interessent)');
+    return ['ok' => true, 'kunden' => array_values(array_filter(crm_liste(), fn($e) => isset($keys[$e['key']])))];
 }
 
 /* ---------- Import einer Liste (Excel, erstes Tabellenblatt als Raster vom Browser) ----------

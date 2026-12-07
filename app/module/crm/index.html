@@ -46,7 +46,8 @@
         <button type="button" role="tab" data-tab="cockpit" aria-selected="false">Cockpit</button>
         <!-- Reiter „Wiedervorlagen“ vorerst ausgeblendet (Inhaber 04.12.2026): fällige Wiedervorlagen stehen im Cockpit unter „Heute dran“ -->
         <button type="button" role="tab" data-tab="wiedervorlagen" aria-selected="false" hidden>Wiedervorlagen <span class="crm-zahl" id="crm-faellig" hidden></span></button>
-        <button type="button" role="tab" data-tab="akquise" aria-selected="false">Akquise <span class="crm-zahl" id="crm-akq-zahl" hidden></span></button>
+        <!-- Reiter „Akquise“ nur mit „CRM: Master-Cockpit“ (Inhaber 04.12.2026) – crm.js blendet ihn dann ein, der Server prüft selbst -->
+        <button type="button" role="tab" data-tab="akquise" aria-selected="false" hidden>Akquise <span class="crm-zahl" id="crm-akq-zahl" hidden></span></button>
         <button type="button" role="tab" data-tab="karte" aria-selected="false">Karte</button>
         <button type="button" role="tab" data-tab="auswertung" aria-selected="false">Auswertung</button>
       </nav>
@@ -125,6 +126,8 @@
     <div class="crm-fkopf"><div><h2 id="senden-titel">Angebot per E-Mail senden</h2><p class="crm-klein" id="senden-kunde"></p></div><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <fieldset class="crm-senden-teil"><legend>Angebot</legend><div class="crm-senden-liste" id="senden-angebote"></div>
       <div class="crm-seg crm-senden-format" id="senden-format" role="radiogroup" aria-label="Form des Einzelangebots"><label><input type="radio" name="senden-format" value="liste" checked> Liste in der E-Mail</label><label><input type="radio" name="senden-format" value="pdf"> PDF im Anhang</label></div>
+      <!-- Wochenangebot (Inhaber 04.12.2026): als PDF im Anhang (vorgewählt) oder als Link -->
+      <div class="crm-seg crm-senden-format crm-senden-format-w" id="senden-format-w" role="radiogroup" aria-label="Form des Wochenangebots"><label><input type="radio" name="senden-format-w" value="pdf" checked> PDF im Anhang</label><label><input type="radio" name="senden-format-w" value="link"> Link</label><a class="crm-link" id="senden-pdf" href="#" target="_blank" rel="noopener">PDF ansehen</a></div>
     </fieldset>
     <fieldset class="crm-senden-teil"><legend>An</legend><div id="senden-an"></div>
       <p class="crm-klein">Nur Adressen dieses Kunden: seine allgemeine Adresse und die Ansprechpartner im Kundenblatt. Jeder Empfänger bekommt eine eigene E-Mail mit seiner Anrede.</p>
@@ -153,7 +156,7 @@
 
 <!-- Akquise (akquise.js): Kontakte aus dem Pool ziehen -->
 <dialog class="crm-dialog breit crm-akq-pool" id="dlg-akq-pool" aria-labelledby="akq-pool-titel">
-  <div class="crm-dkopf"><div class="crm-dkopf-text"><h2 id="akq-pool-titel">Aus dem Pool ziehen</h2><p id="akq-pool-sub"></p></div><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="crm-dkopf"><div class="crm-dkopf-text"><h2 id="akq-pool-titel">Aus dem Pool</h2><p id="akq-pool-sub"></p></div><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="crm-dinhalt">
     <label class="crm-suche"><span class="sr-only">Im Pool suchen</span><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="akq-pool-q" maxlength="80" autocomplete="off" placeholder="Firma, Ort, PLZ, Telefon oder Stichwort …"></label>
     <div class="crm-chips" id="akq-pool-bereiche" role="group" aria-label="Bereich"></div>
@@ -169,22 +172,27 @@
     <div class="crm-akq-treffer" id="akq-pool-liste"></div>
   </div>
   <div class="crm-akq-fuss"><p class="crm-meldung" id="akq-pool-meldung" role="status"></p>
+    <!-- An Verkäufer geben (Inhaber 04.12.2026): die gewählten Kontakte werden sofort Interessenten des Vertreters -->
+    <div class="crm-akq-zuweisen"><label>An Verkäufer geben<select id="akq-pool-vertreter"></select></label>
+      <button type="button" class="btn primary" id="akq-pool-zuweisen" disabled>Zuweisen</button></div>
     <!-- Pool pflegen (nur mit „CRM: Master-Cockpit“): gewählte Kontakte zu einem zusammenfassen oder löschen -->
     <div class="crm-akq-pflege" id="akq-pool-pflege" hidden><label id="akq-pool-haupt-zeile">Zusammenfassen – als Kontakt bleibt <select id="akq-pool-haupt"></select></label>
       <button type="button" class="btn" id="akq-pool-zusammen" data-akq-pflege="zusammenfassen">Zusammenfassen</button><button type="button" class="btn gefahr" id="akq-pool-weg" data-akq-pflege="loeschen">Löschen</button></div>
-    <p class="crm-klein">Gezogene Kontakte stehen unter „Meine Akquise“ und sind aus dem Pool heraus, bis Sie sie zurückgeben.</p>
-    <button type="button" class="btn" data-schliessen>Abbrechen</button><button type="button" class="btn primary" id="akq-pool-ziehen" disabled>Ziehen</button></div>
+    <p class="crm-klein">Zugewiesene Kontakte werden sofort Interessenten des Verkäufers und stehen in dessen Cockpit unter „Heute dran“. Gezogene stehen unter „Meine Akquise“.</p>
+    <button type="button" class="btn" data-schliessen>Abbrechen</button><button type="button" class="btn" id="akq-pool-ziehen" disabled>Ziehen</button></div>
 </dialog>
 
 <!-- Akquise: Kontakt von Hand anlegen / Firmendaten ändern -->
 <dialog class="crm-dialog" id="dlg-akq-kontakt" aria-labelledby="akq-kontakt-titel">
   <form method="dialog" id="akq-form" novalidate>
     <div class="crm-fkopf"><h2 id="akq-kontakt-titel">Neuer Kontakt</h2><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-    <p class="crm-klein" id="aq-kunden-hinweis" hidden>Neue Firmen beginnen in Ihrer Akquise. Mit „Ins CRM übernehmen“ werden sie Interessent in der Kundenliste.</p>
+    <p class="crm-klein" id="aq-kunden-hinweis" hidden>Der Interessent steht danach in der Kundenliste – beim gewählten Vertreter.</p>
     <div class="crm-felder zwei">
       <label>Firma<input type="text" id="aq-firma" maxlength="120" autocomplete="off" required></label>
       <label>Bereich<select id="aq-bereich"></select></label>
     </div>
+    <!-- nur als „Neuer Interessent“ (Knopf „Interessent“ der Kundenliste): bei welchem Vertreter er im CRM steht -->
+    <label id="aq-vertreter-zeile" hidden>Vertreter<select id="aq-vertreter"></select></label>
     <label>Ansprechpartner<input type="text" id="aq-ansprechpartner" maxlength="120" autocomplete="off" placeholder="Name, falls schon bekannt"></label>
     <label>Straße<input type="text" id="aq-strasse" maxlength="120" autocomplete="off"></label>
     <div class="crm-felder drei">

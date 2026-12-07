@@ -56,6 +56,10 @@ schreibend = true
 oberflaeche = "crm.intern"
 schreibend = true
 
+# Vorschau des Wochenangebots als PDF (Anhang von crm_angebot_senden mit format „pdf“)
+[aktion.crm_angebot_pdf]
+oberflaeche = "crm.intern"
+
 [aktion.crm_verlauf]
 oberflaeche = "crm.intern"
 
@@ -95,6 +99,11 @@ oberflaeche = "crm.intern"
 schreibend = true
 
 [aktion.crm_akquise_ziehen]
+oberflaeche = "crm.intern"
+schreibend = true
+
+# An einen Verkäufer geben (Inhaber 04.12.2026, nur crm.master): Kontakte werden Interessenten des Vertreters
+[aktion.crm_akquise_zuweisen]
 oberflaeche = "crm.intern"
 schreibend = true
 

@@ -635,6 +635,12 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   `{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03", "website": "…", "hinweis": "…", "hist": […]}`),
   nicht in der Zeile des Interessenten: `crm_kunde_save` ändert nur mitgeschickte Felder, auch in der Vorversion – ein Rückfall
   verliert so nichts (GR-006). Die Liste (`crm_liste`) liefert daraus `website`, `hinweis` und `herkunft` (mit `hist`, den früheren Runden in der Akquise).
+  `akquise.zugewiesen` (seit 04.12.2026, nur bei „An Verkäufer geben“, `akq_zuweisen`; fehlt sonst): `{"an": "12", "von": "Mara Master",
+  "vonId": "u…", "am": "…"}` – an welchen Vertreter, wer und wann. Dazu setzt die Zuweisung im Blatt – nur wenn noch keine
+  Wiedervorlage steht – `wiedervorlage` auf heute und `naechsterSchritt` auf „Erstkontakt (Akquise)“ (ein vorhandener Schritt
+  bleibt). `crm_liste` gibt `herkunft.zugewiesen` als `{"von", "am"}` (Tag) bzw. `null` aus; die Vorversion ignoriert das Feld.
+  Der Knopf „Interessent“ der Kundenliste legt seit 04.12.2026 über `crm_akquise_save` mit `crm: true` an: Zeile in
+  `crm-interessenten` (Vertreter wie gewählt) und Blatt mit `akquise` (`quelle` „Von Hand angelegt“, ohne `zugewiesen`).
 - **`einzelangebote-intern`** (seit 03.12.2026, `lib/einzelangebote.php`, Eigentümer Angebot): `{"list": [Einzelangebot]}` –
   Einzelangebote für **Empfänger ohne Kundenzugang** (aus dem CRM: Interessenten und gezogene Kontakte der Akquise). Aufbau wie
   ein Eintrag in `einzelangebote`, dazu `"empfaenger": {"firma": "…", "ansprechpartner": "…", "plz": "…", "ort": "…"}`

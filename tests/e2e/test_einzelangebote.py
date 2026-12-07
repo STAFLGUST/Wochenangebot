@@ -353,6 +353,106 @@ e3 = r['angebot']
 assert A.call('reauth', {'password': PW})[0] == 200
 check('Kunde ohne E-Mail-Adresse → 422', A.call('einzel_senden', {'id': e3['id']})[0] == 422)
 
+# ---------- Wochenangebot als PDF aus dem CRM (Inhaber 04.12.2026): „Angebot senden“ mit format „pdf“ ----------
+# Anhang = was der Kunde im Portal sieht (offer_resolve seiner Angebote): nie Mengen, Partien, MHD oder EK, nie Preise anderer
+# Angebote; ohne Kundenzugang nur das öffentliche Wochenangebot. Dafür synthetische Kundenpreise im veröffentlichten Angebot (danach zurück).
+pub_vorher = doc('angebot')
+pub_ = json.loads(json.dumps(pub_vorher))
+art_ = {i['code']: i for i in pub_['items']}
+art_['10601'].setdefault('variants', {})['edeka'] = {'status': 'value', 'value': 19.99}   # Kundenpreis im Angebot „Edeka“
+art_['10823'].setdefault('variants', {})['bela'] = {'status': 'value', 'value': 11.11}    # Preis eines anderen Kundenangebots
+storage_write('angebot', pub_)
+st, r = A.call('kunde_save', {'rev': A.call('kunden')[1]['rev'], 'firma': 'Edeka Probe', 'nr': 'EDEKA1', 'ansprechpartner': 'Herr Edeka', 'email': 'edeka.probe@example.org',
+                              'active': True, 'angebote': ['edeka']})
+assert st == 200, r
+kid4 = r['customer']['id']
+
+
+def pdf_anhang(m_):
+    att = list(m_['msg'].iter_attachments()) if m_ else []
+    return att, (att[0].get_content() if att else b'')
+
+
+n0 = len(smtp.messages)
+check('Wochenangebot als PDF: unbekanntes Format 422, mehr als 5 Adressen 422', A.call('crm_angebot_senden', {'key': kid, 'an': ['fritz@example.org'], 'format': 'docx'})[0] == 422
+      and A.call('crm_angebot_senden', {'key': kid, 'an': ['fritz@example.org'] * 6, 'format': 'pdf'})[0] == 422)
+check('… ohne Recht „Wochenangebot senden“, ohne Zugang „Versand“, ohne „CRM ansehen“ 403; dabei keine E-Mail',
+      all(c_.call('crm_angebot_senden', {'key': kid, 'an': ['fritz@example.org'], 'format': 'pdf'})[0] == 403 for c_ in (V, VO, E)) and len(smtp.messages) == n0)
+bestaetigung_ablaufen(A)
+check('… verlangt die Bestätigung wie der Link (Schlüssel kunde_mail); „PDF ansehen“ nicht – es geht nichts hinaus',
+      (lambda x: x[0] == 403 and x[1].get('code') == 'confirmation_required')(A.call('crm_angebot_senden', {'key': kid, 'an': ['fritz@example.org'], 'format': 'pdf'}))
+      and hole(A, 'crm_angebot_pdf&key=' + kid)[0] == 200)
+assert A.call('reauth', {'password': PW})[0] == 200
+n0 = len(smtp.messages)
+st, r = A.call('crm_angebot_senden', {'key': kid, 'an': ['fritz@example.org', 'kantine.einzel@example.org'], 'note': 'Die Preise als PDF.', 'verlauf': True, 'format': 'pdf'})
+until(lambda: len(smtp.messages) >= n0 + 2)
+mp_ = {x['to'][0]: x for x in smtp.messages[n0:]}
+mf_ = mp_.get('fritz@example.org') or {}
+att_, pdf_ = pdf_anhang(mf_)
+inh_ = pdf_inhalt(pdf_)
+check('Wochenangebot als PDF an zwei Adressen: je eine E-Mail mit Anrede, Nachricht und genau einem PDF-Anhang', st == 200
+      and [(x['email'], x['ok']) for x in r['ergebnisse']] == [('fritz@example.org', True), ('kantine.einzel@example.org', True)] and set(mp_) == {'fritz@example.org', 'kantine.einzel@example.org'}
+      and 'Guten Tag Fritz Fahrer,' in mf_.get('text', '') and 'Die Preise als PDF.' in mf_['text'] and len(att_) == 1 and att_[0].get_content_type() == 'application/pdf'
+      and re.fullmatch(r'Wochenangebot(_KW\d+_\d{4})?\.pdf', att_[0].get_filename() or '') and pdf_.startswith(b'%PDF-1.4') and pdf_.rstrip().endswith(b'%%EOF'),
+      (st, r.get('ergebnisse'), [a.get_filename() for a in att_]))
+check('… E-Mail kurz: Hinweis auf den Anhang, kein Link, keine Preise im Text', bool(att_) and 'Anhang: ' + att_[0].get_filename() in mf_['text'] and '/?angebot=' not in mf_['text']
+      and 'Benutzerkennung' not in mf_['text'] and '25,54' not in mf_['text'] + mf_.get('html', ''), mf_.get('text', '')[:400])
+check('PDF wie das Angebot im Portal: A4 quer, Logo, Titel, Kunde, Gruppen mit „€/kg“, Artikel, Preise, Seitenzahl', b'/MediaBox [0 0 841.89 595.28]' in pdf_ and b'/DCTDecode' in pdf_
+      and 'Wochenangebot' in inh_ and 'Kantine <Einzel>' in inh_ and 'Roastbeef, frisch' in inh_ and '25,54' in inh_ and '€/kg' in inh_ and 'Seite 1 von' in inh_, inh_[:300])
+check('PDF ohne Mengen, Partien, MHD und Einkaufspreise (GR-001, GR-008)', not any(w in inh_ for w in ('P-0001', 'P-0002', 'TEST-A', 'TEST-B', '18,50', '19,25', 'MHD', 'Charge', 'Eingelagert', '40,00 kg')))
+check('PDF ohne Preise anderer Angebote (GR-002, GR-005)', '19,99' not in inh_ and '11,11' not in inh_)
+mk_ = mp_.get('kantine.einzel@example.org') or {}
+check('… Abmelden nur in der E-Mail an die Adresse des Kunden (wie beim Link), nicht an den Ansprechpartner', mk_ and mf_ and mk_['msg']['List-Unsubscribe'] is not None
+      and 'abmelden' in mk_['text'].lower() and len(pdf_anhang(mk_)[0]) == 1 and mf_['msg']['List-Unsubscribe'] is None and 'abmelden' not in mf_['text'].lower())
+akt_ = r.get('aktivitaet') or {}
+check('… im Verlauf „Wochenangebot als PDF gesendet an …“, im Versandprotokoll und im Protokoll',
+      akt_.get('notiz', '').startswith('Wochenangebot als PDF gesendet an Fritz Fahrer (fritz@example.org), Frau Probe (kantine.einzel@example.org)') and 'Nachricht: Die Preise als PDF.' in akt_['notiz']
+      and sum(1 for x in (doc('mailversand') or [])[-2:] if x['typ'] == 'angebot' and x['kid'] == kid) == 2
+      and 'Wochenangebot als PDF an' in json.dumps(A.call('log')[1], ensure_ascii=False), akt_)
+code, typ, data = hole(A, 'crm_angebot_pdf&key=' + kid)
+check('„PDF ansehen“ (crm_angebot_pdf): dasselbe PDF wie der Anhang', code == 200 and typ == 'application/pdf' and pdf_inhalt(data) == inh_)
+check('„PDF ansehen“: ohne Anmeldung bzw. als Kunde 401, ohne Recht, Zugang „Versand“ oder „CRM ansehen“ 403, unbekannt 404',
+      hole(Client('198.51.100.9'), 'crm_angebot_pdf&key=' + kid)[0] == 401 and hole(K, 'crm_angebot_pdf&key=' + kid)[0] == 401
+      and all(hole(c_, 'crm_angebot_pdf&key=' + kid)[0] == 403 for c_ in (V, VO, E)) and hole(A, 'crm_angebot_pdf&key=kgibtesnicht')[0] == 404)
+code, typ, data = hole(A, 'crm_angebot_pdf&key=' + kid4)
+inh4_ = pdf_inhalt(data)
+check('Kundenangebot „Edeka“: eigener Kundenpreis statt Wochenpreis, keine Preise anderer Angebote', code == 200 and 'Wochenangebot Edeka' in inh4_ and '19,99' in inh4_
+      and '25,54' not in inh4_ and '11,11' not in inh4_, inh4_[:200])
+check('Alle Adressen abgewiesen → 502', A.call('crm_angebot_senden', {'key': kid, 'an': ['abgelehnt@example.org'], 'format': 'pdf'})[0] == 502)
+n0 = len(smtp.messages)
+st, r = A.call('crm_angebot_senden', {'key': kid3, 'an': ['olga@example.org'], 'format': 'pdf'})
+until(lambda: len(smtp.messages) > n0)
+check('Kunde ohne Portalzugang: Link nicht möglich (oben), das PDF schon – es braucht keine Anmeldung', st == 200 and len(smtp.messages) == n0 + 1
+      and smtp.messages[-1]['to'] == ['olga@example.org'] and len(pdf_anhang(smtp.messages[-1])[0]) == 1, (st, r))
+st, r = A.call('kunde_save', {'id': kid4, 'rev': A.call('kunden')[1]['rev'], 'firma': 'Edeka Probe', 'nr': 'EDEKA1', 'ansprechpartner': 'Herr Edeka', 'email': 'edeka.probe@example.org',
+                              'active': False, 'angebote': ['edeka']})
+assert st == 200, r
+st, r = A.call('crm_angebot_senden', {'key': kid4, 'an': ['edeka.probe@example.org'], 'format': 'pdf'})
+check('Kunde inaktiv → 422 mit Grund, auch für „PDF ansehen“', st == 422 and 'inaktiv' in r.get('error', '') and hole(A, 'crm_angebot_pdf&key=' + kid4)[0] == 422, (st, r))
+# Empfänger ohne Kundenzugang (Interessent): nur das öffentliche Wochenangebot
+st, d = A.call('crm_interessent_save', {'firma': 'Imbiss <Probe>', 'ansprechpartner': 'Herr Imbiss', 'plz': '20095', 'ort': 'Hamburg', 'email': 'imbiss@probe.example'})
+assert st == 200, d
+IMB = d['kunde']['key']
+n0 = len(smtp.messages)
+st, r = A.call('crm_angebot_senden', {'key': IMB, 'an': ['imbiss@probe.example'], 'format': 'pdf', 'verlauf': True})
+until(lambda: len(smtp.messages) > n0)
+mi_ = smtp.messages[-1] if len(smtp.messages) > n0 else {}
+inhi_ = pdf_inhalt(pdf_anhang(mi_)[1])
+check('Interessent: PDF des öffentlichen Wochenangebots ohne Kundenpreise, Fußzeile der persönlichen E-Mail, ohne Abmeldelink, im Verlauf vermerkt', st == 200
+      and mi_ and mi_.get('to') == ['imbiss@probe.example'] and '25,54' in inhi_ and '19,99' not in inhi_ and '11,11' not in inhi_ and 'Imbiss <Probe>' in inhi_
+      and 'persönlich gesendet' in mi_.get('text', '') and mi_['msg']['List-Unsubscribe'] is None
+      and (r.get('aktivitaet') or {}).get('notiz') == 'Wochenangebot als PDF gesendet an Herr Imbiss (imbiss@probe.example)', (st, r, mi_.get('text', '')[:300]))
+offs_ = A.call('offers')[1]
+assert A.call('offers_save', {'rev': offs_['rev'], 'offers': offs_['offers'], 'stdPublic': False})[0] == 200
+n0 = len(smtp.messages)
+st, r = A.call('crm_angebot_senden', {'key': IMB, 'an': ['imbiss@probe.example'], 'format': 'pdf'})
+check('Wochenangebot nicht öffentlich: ohne Kundenzugang auch kein PDF (422 mit Grund, auch „PDF ansehen“), keine E-Mail', st == 422 and 'nicht öffentlich' in r.get('error', '')
+      and hole(A, 'crm_angebot_pdf&key=' + IMB)[0] == 422 and len(smtp.messages) == n0, (st, r))
+offs_ = A.call('offers')[1]
+assert A.call('offers_save', {'rev': offs_['rev'], 'offers': offs_['offers'], 'stdPublic': True})[0] == 200
+storage_write('angebot', pub_vorher)
+assert A.call('kunde_delete', {'id': kid4, 'rev': A.call('kunden')[1]['rev']})[0] == 200   # die Kundenauswahl weiter unten zählt die Kunden
+
 # ---------- Zurückziehen, Ablauf, Löschen ----------
 st, r = E.call('einzel_status', {'id': e1['id'], 'revision': e1['revision'], 'status': 'zurueckgezogen'})
 check('zurückgezogen: für den Kunden weg', st == 200 and K.call('offer&angebot=' + EID)[0] == 403 and EID not in json.dumps(K.call('kunde_status')[1]))
@@ -874,6 +974,10 @@ with sync_playwright() as p:
     s_.goto(BASE + '/module/crm/#kunden'); s_.wait_for_selector('#k-tabelle')
     s_.click(f'#k-tabelle button[data-oeffnen="{kid}"]'); s_.wait_for_selector('#ku-angebote [data-senden="link"]')
     s_.click('#ku-angebote [data-senden="link"]'); s_.wait_for_selector('#dlg-senden[open]')
+    check('CRM-Oberfläche: Wochenangebot – Form „PDF im Anhang“ vorgewählt (Inhaber 04.12.2026), „Link“ wählbar, „PDF ansehen“ sichtbar, keine Form des Einzelangebots',
+          s_.is_checked('#senden-format-w input[value="pdf"]') and s_.is_visible('#senden-format-w input[value="link"]') and s_.is_visible('#senden-pdf') and s_.is_hidden('#senden-format'))
+    s_.check('#senden-format-w input[value="link"]')
+    check('… „Link“ gewählt: „PDF ansehen“ verborgen', s_.is_hidden('#senden-pdf'))
     s_.check('#senden-an input[value="kantine.einzel@example.org"]'); s_.fill('#senden-note', 'Neue Preise ab Montag.')
     n0 = len(smtp.messages)
     s_.click('#senden-knopf'); s_.wait_for_function("!document.querySelector('#dlg-senden').open || document.querySelector('#senden-meldung').classList.contains('fehler')")
@@ -888,6 +992,28 @@ with sync_playwright() as p:
           and 'abmelden' in mk_['kantine.einzel@example.org']['text'].lower() and mk_['fritz@example.org']['msg']['List-Unsubscribe'] is None
           and 'abmelden' not in mk_['fritz@example.org']['text'].lower())
     s_.screenshot(path=SH + '/crm-angebot-gesendet.png')
+    # Wochenangebot als PDF (Inhaber 04.12.2026): vorgewählt, „PDF ansehen“ liefert die Vorschau, Senden mit Anhang
+    s_.click('#ku-angebote [data-senden="link"]'); s_.wait_for_selector('#dlg-senden[open]')
+    check('CRM-Oberfläche: beim nächsten Öffnen wieder „PDF im Anhang“ vorgewählt; „PDF ansehen“ liefert das PDF', s_.is_checked('#senden-format-w input[value="pdf"]')
+          and s_.evaluate("fetch(document.querySelector('#senden-pdf').href).then((r) => r.status + ' ' + r.headers.get('content-type'))") == '200 application/pdf')
+    for x_ in s_.query_selector_all('#senden-an input:checked'):
+        x_.uncheck()
+    s_.check('#senden-an input[value="fritz@example.org"]')
+    s_.screenshot(path=SH + '/crm-angebot-pdf-senden.png')
+    n0 = len(smtp.messages)
+    s_.click('#senden-knopf'); s_.wait_for_function("document.querySelector('#crm-toast').textContent === 'Wochenangebot als PDF an Fritz Fahrer gesendet.' || document.querySelector('#senden-meldung').classList.contains('fehler')")
+    until(lambda: len(smtp.messages) > n0)
+    s_.wait_for_function("document.querySelector('#verlauf li') && document.querySelector('#verlauf li').textContent.includes('Wochenangebot als PDF gesendet an Fritz Fahrer')")
+    mpu_ = smtp.messages[-1] if len(smtp.messages) > n0 else {}
+    check('CRM-Oberfläche: Wochenangebot als PDF an Fritz Fahrer gesendet – Hinweis, Anhang, Eintrag oben im Verlauf', s_.text_content('#crm-toast') == 'Wochenangebot als PDF an Fritz Fahrer gesendet.'
+          and mpu_ and mpu_.get('to') == ['fritz@example.org'] and [a_.get_content_type() for a_ in mpu_['msg'].iter_attachments()] == ['application/pdf'],
+          (s_.text_content('#crm-toast'), s_.text_content('#senden-meldung')))
+    s_.set_viewport_size({'width': 390, 'height': 820})
+    s_.click('#ku-angebote [data-senden="link"]'); s_.wait_for_selector('#dlg-senden[open]')
+    check('390 px: Form PDF/Link und „PDF ansehen“ sichtbar, ohne seitliches Scrollen im Fenster', s_.is_visible('#senden-format-w') and s_.is_visible('#senden-pdf')
+          and s_.evaluate("document.querySelector('#dlg-senden').scrollWidth <= document.querySelector('#dlg-senden').clientWidth + 1"))
+    s_.screenshot(path=SH + '/crm-angebot-pdf-senden-mobil.png')
+    s_.keyboard.press('Escape'); s_.wait_for_function("!document.querySelector('#dlg-senden').open")
     sctx.close()
     br.close()
 
