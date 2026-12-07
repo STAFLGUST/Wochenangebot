@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-129 Dateien, 1305 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+129 Dateien, 1307 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -141,6 +141,8 @@ _Bereitschaft für den Ernstfall (Oberfläche_
 - `bereit_proben()`
 - `probe_pruefung()` – Bereitschaftsprüfung: [{k, stufe ok\|warn\|bad\|info, titel, text, hinweis}]
 - `probe_ausloesen(me)` – Probealarm auslösen ($me: sicherheit.notfall oder Administrator).
+- `probe_sicht(p, sehen)` – Probealarm für die Auslieferung: ohne „Sicherheit ansehen“ (nur „Notfall auslösen“) die Prüfpunkte nur mit Titel und Stufe – ihr Text nennt Administratoren …
+- `probe_liste(sehen)`
 - `probe_offen(me)` – Offener Probealarm für $me (jünger als 24 Stunden, nicht selbst ausgelöst, noch nicht bestätigt)
 - `probe_quittieren(me, id)` – „Probealarm gesehen“: Reaktionszeit vermerken
 - `bereit_dauer(s)`
@@ -549,7 +551,7 @@ _Postausgang von innen (ADR-007, Zielarchitektur Kundenseite Regel 4)_
 - `postausgang_kuerzen(liste)`
 - `postausgang_stand()` – Stand des Dienstes: Lebenszeichen und ob ein Postfach eingerichtet ist (die Kundenseite kann das selbst nicht prüfen)
 - `postausgang_versand_bereit()`
-- `postausgang_lauf(jetzt)` – Ein Durchgang des Dienstes: fällige Aufträge abarbeiten, gelegentlich alle Vorgänge prüfen, Lebenszeichen schreiben.
+- `postausgang_lauf(jetzt)` – Ein Durchgang des Dienstes: fällige Aufträge abarbeiten, Lebenszeichen schreiben, gelegentlich alle Vorgänge prüfen.
 - `postausgang_ausfuehren(a)`
 - `postausgang_ereignisse(items)` – Ereignisse der Kundenseite: nur Sicherheitsereignisse (Anmeldesperre, Datenleck …), Texte gekürzt – Empfänger bestimmen die internen Einstellungen …
 - `postausgang_hinweis(a)` – Abmeldehinweis: Kunde aus den internen Stammdaten (nur die Kennung kommt aus dem Auftrag); nur wenn die Änderung dort auch gespeichert ist.
