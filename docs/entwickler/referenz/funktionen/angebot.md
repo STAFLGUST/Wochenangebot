@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-63 Dateien, 999 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+63 Dateien, 1002 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -387,6 +387,12 @@ _Shared order operations for the website and future app clients._
 - `order_view(o, staff)`
 - `order_receipt(o, replayed)`
 - `order_replay(all, kid, key, hash)`
+
+**Archiv (Inhaber 07.12.2026: Bestellwünsche 10 Jahre aufbewahren, archiviert)**
+
+- `order_archiv_jahre()`
+- `order_archiv_lesen(jahr)`
+- `order_archivieren(sofort, von)` – Archiviert alle fälligen Vorgänge ($sofort: ohne Wartezeit) und gibt ihre Anzahl zurück.
 - `orders_action(action)`
 
 ## `app/assets/admin-artikelwahl.js`

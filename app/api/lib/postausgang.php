@@ -126,7 +126,12 @@ function postausgang_lauf(?int $jetzt = null): array
     // Durchsicht vollständig – falls eine Änderung den Auszug nicht neu geschrieben hat (z. B. Abbruch dazwischen)
     try { artikelauszug_aktualisieren($durchsicht); }
     catch (Throwable $e) { store_rollback(); error_log('[postausgang] Artikelauszug: ' . $e->getMessage()); }
-    if ($durchsicht) postausgang_durchsicht($r);   // zuletzt: liest alle Vorgänge, der teuerste Schritt
+    if ($durchsicht) {
+        // abgeschlossene Bestellwünsche archivieren (orders.php) – vor der Durchsicht, die danach weniger liest
+        try { if ($n = order_archivieren(false, 'Postausgang')) audit('bestellung', $n . ' abgeschlossene Bestellwünsche archiviert', [], ['username' => 'postausgang', 'name' => 'Postausgang', 'role' => 'system']); }
+        catch (Throwable $e) { store_rollback(); error_log('[postausgang] Archiv: ' . $e->getMessage()); }
+        postausgang_durchsicht($r);   // zuletzt: liest alle Vorgänge, der teuerste Schritt
+    }
     return $r;
 }
 /* Durchsicht: Vorgänge mit offenen Versandaufträgen ohne Auftrag in der Liste (z. B. Abbruch zwischen Speichern und Ablegen).

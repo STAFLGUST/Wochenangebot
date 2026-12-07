@@ -53,6 +53,7 @@ function order_view(array $o, bool $staff): array
         $out['note'] = $o['note'] ?? '';
         $out['history'] = $o['history'] ?? [];
         $out['kunde'] = $o['kunde'] ?? null;
+        if (isset($o['archiviert'])) $out['archiviert'] = ['t' => $o['archiviert'], 'von' => $o['archiviertVon'] ?? ''];
     }
     return $out;
 }
@@ -73,17 +74,74 @@ function order_replay(array $all, string $kid, string $key, string $hash): void
         order_receipt($o, true); // Never send another email or create another order on a retry.
     }
 }
+/* ---------------- Archiv (Inhaber 07.12.2026: Bestellwünsche 10 Jahre aufbewahren, archiviert) ----------------
+   Abgeschlossene Vorgänge (erledigt oder storniert, kein Versand wartet) wandern nach bestellungen-archiv/<Jahr der Nummer>,
+   nur auf der Mitarbeiterseite: automatisch ORDER_ARCHIV_TAGE nach der letzten Änderung (Durchsicht des Postausgangs) oder
+   sofort per Knopf. So wächst „bestellungen“ (Kundenseite, bei jedem Bestellwunsch ganz gelesen) nicht mehr ohne Grenze.
+   Die höchste Nummer des laufenden Jahres bleibt aktiv: aus ihr zählt die Kundenseite – auch die Vorversion – die nächste. */
+const ORDER_ARCHIV_TAGE = 90;
+const ORDER_ARCHIV_JAHRE = 10;   // Aufbewahrung ab Ende des Jahres
+function order_archiv_jahre(): array
+{
+    $j = array_values(array_filter(array_map('basename', store_names('bestellungen-archiv')), fn($x) => preg_match('/^\d{4}$/', $x)));
+    rsort($j);
+    return $j;
+}
+function order_archiv_lesen(string $jahr): array
+{
+    $d = store_read('bestellungen-archiv/' . $jahr);
+    return is_array($d['bestellungen'] ?? null) ? $d['bestellungen'] : [];
+}
+/* Archiviert alle fälligen Vorgänge ($sofort: ohne Wartezeit) und gibt ihre Anzahl zurück. Erst ins Archiv, dann aus der
+   Liste: ein Abbruch dazwischen lässt einen Vorgang höchstens doppelt stehen, der nächste Lauf räumt ihn ab. */
+function order_archivieren(bool $sofort, string $von): int
+{
+    return with_lock('bestellungen', function () use ($sofort, $von) {
+        $all = store_read('bestellungen') ?? [];
+        $y = date('Y'); $letzte = 0;
+        foreach ($all as $o) if (strpos((string)$o['nr'], "B-$y-") === 0) $letzte = max($letzte, (int)substr((string)$o['nr'], 7));
+        $grenze = time() - ORDER_ARCHIV_TAGE * 86400;
+        $weg = [];
+        foreach ($all as $o) {
+            $nr = (string)($o['nr'] ?? '');
+            if (!in_array($o['workflow'] ?? 'neu', ['erledigt', 'storniert'], true) || !preg_match('/^B-(\d{4})-/', $nr, $m)) continue;
+            if ($m[1] === $y && (int)substr($nr, 7) === $letzte) continue;
+            if (array_filter($o['outbox'] ?? [], fn($j) => in_array($j['state'] ?? '', ['queued', 'sending'], true))) continue;
+            $h = $o['history'] ?? [];
+            if (!$sofort && strtotime((string)($h ? end($h)['t'] : $o['t'])) > $grenze) continue;
+            $weg[$m[1]][$nr] = $o;
+        }
+        if (!$weg) return 0;
+        foreach ($weg as $jahr => $liste) with_lock('bestellungen-archiv', function () use ($jahr, $liste, $von) {
+            $d = store_read('bestellungen-archiv/' . $jahr);
+            if (!is_array($d)) $d = ['jahr' => (int)$jahr, 'aufbewahrenBis' => ((int)$jahr + ORDER_ARCHIV_JAHRE) . '-12-31', 'bestellungen' => []];
+            $da = array_flip(array_column($d['bestellungen'], 'nr'));
+            foreach ($liste as $nr => $o) if (!isset($da[$nr])) $d['bestellungen'][] = $o + ['archiviert' => now(), 'archiviertVon' => $von];
+            store_write('bestellungen-archiv/' . $jahr, $d);
+        });
+        $raus = array_flip(array_merge(...array_values(array_map('array_keys', $weg))));
+        store_write('bestellungen', array_values(array_filter($all, fn($o) => !isset($raus[(string)($o['nr'] ?? '')]))));
+        return count($raus);
+    });
+}
+
 function orders_action(string $action): bool
 {
     $c = null;
     $customer = in_array($action, ['kunde_bestellungen', 'kunde_bestellung_detail'], true);
-    if (!$customer && !in_array($action, ['bestellungen', 'bestellung', 'bestellung_save', 'bestellung_mail_retry'], true)) return false;
+    if (!$customer && !in_array($action, ['bestellungen', 'bestellung', 'bestellung_save', 'bestellung_mail_retry', 'bestellungen_archivieren'], true)) return false;
     header('Cache-Control: private, no-store');
     if ($customer) {
         $c = current_customer();
         if (!$c) fail('Bitte anmelden.', 401);
         if (!empty($c['login']['mustChange'])) fail('Bitte zuerst ein eigenes Passwort festlegen.', 403);
-    } else $me = in_array($action, ['bestellung_save', 'bestellung_mail_retry'], true) ? require_perm('bestellungen.bearbeiten', true) : require_perm('bestellungen.sehen');
+    } else $me = in_array($action, ['bestellung_save', 'bestellung_mail_retry', 'bestellungen_archivieren'], true) ? require_perm('bestellungen.bearbeiten', true) : require_perm('bestellungen.sehen');
+    if ($action === 'bestellungen_archivieren') {
+        if ((body()['confirm'] ?? false) !== true) fail('Ausdrückliche Bestätigung erforderlich.', 422);
+        $n = order_archivieren(true, $me['name']);
+        if ($n) audit('bestellung', $n . ' abgeschlossene Bestellwünsche archiviert');
+        respond(['ok' => true, 'anzahl' => $n]);
+    }
     if ($action === 'bestellung_mail_retry') {
         $b = body();
         if (!is_string($b['nr'] ?? null) || !is_string($b['jobId'] ?? null) || !is_int($b['attempts'] ?? null) || ($b['confirm'] ?? false) !== true) fail('Versandauftrag und ausdrückliche Bestätigung erforderlich.', 422);
@@ -122,7 +180,10 @@ function orders_action(string $action): bool
         audit('bestellung', 'Bestellwunsch ' . $result['nr'] . ': ' . $result['workflow']);
         respond(['ok'=>true, 'apiVersion'=>1, 'order'=>$result]);
     }
-    $all = array_values(array_filter(store_read('bestellungen') ?? [], fn($o) => !$customer || ($o['kid'] ?? '') === $c['id']));
+    // Archiv eines Jahres (nur Mitarbeiter, nur lesen)
+    $jahr = (string)($_GET['archiv'] ?? '');
+    if ($jahr !== '' && ($customer || !preg_match('/^\d{4}$/', $jahr))) fail('Ungültiges Archiv.', 422);
+    $all = array_values(array_filter($jahr === '' ? (store_read('bestellungen') ?? []) : order_archiv_lesen($jahr), fn($o) => !$customer || ($o['kid'] ?? '') === $c['id']));
     if (in_array($action, ['bestellung','kunde_bestellung_detail'], true)) {
         foreach ($all as $o) if ($o['nr'] === (string)($_GET['nr'] ?? '')) respond(['ok'=>true,'apiVersion'=>1,'order'=>order_view($o, !$customer)]);
         fail('Bestellwunsch nicht gefunden.', 404);
@@ -136,6 +197,8 @@ function orders_action(string $action): bool
     // List responses omit position arrays; detail endpoint delivers the immutable snapshot.
     foreach ($rows as &$row) { $row['positionCount'] = count($row['positions'] ?? []); unset($row['positions'], $row['history'], $row['note'], $row['kunde'], $row['outbox']); } unset($row);
     $out = ['ok'=>true,'apiVersion'=>1,'orders'=>$rows,'total'=>count($all),'offset'=>$offset,'limit'=>$limit];
+    if (!$customer) $out += ['archiv' => $jahr, 'archivJahre' => order_archiv_jahre(), 'archivTage' => ORDER_ARCHIV_TAGE,
+                             'aufbewahrenBis' => $jahr === '' ? null : ((int)$jahr + ORDER_ARCHIV_JAHRE) . '-12-31'];
     if (!$customer) $out['assignees'] = array_values(array_map(fn($u) => ['id'=>$u['id'],'name'=>$u['name']], array_filter(users_load(), fn($u) => !empty($u['active']) && may($u, 'bestellungen.bearbeiten'))));
     respond($out);
 }

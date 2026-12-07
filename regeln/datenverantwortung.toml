@@ -142,7 +142,16 @@ bereich = "kundenseite"
 leser = ["einkauf", "plattform"]
 schutz = "vertraulich"
 beschreibung = "Bestellwünsche der Kunden (Bestell-API v1) mit Verlauf"
-historie = "Positionen, Preise, Firma und Angebotswoche werden beim Absenden als Schnappschuss gespeichert"
+historie = "Positionen, Preise, Firma und Angebotswoche werden beim Absenden als Schnappschuss gespeichert. Abgeschlossene Vorgänge wandern nach 90 Tagen oder per Knopf ins Archiv (bestellungen-archiv/*)"
+
+[[dokument]]
+name = "bestellungen-archiv/*"
+eigentuemer = "angebot"
+bereich = "intern"   # nur die Mitarbeiterseite liest das Archiv
+leser = ["plattform"]
+schutz = "vertraulich"
+beschreibung = "Archiv der abgeschlossenen Bestellwünsche je Jahr der Vorgangsnummer (Inhaber 07.12.2026), nur lesen"
+historie = "Vorgänge unverändert wie in „bestellungen“ plus Zeitpunkt der Archivierung; Aufbewahrung 10 Jahre ab Ende des Jahres (aufbewahrenBis), danach Löschung von Hand"
 
 [[dokument]]
 name = "bestellung"

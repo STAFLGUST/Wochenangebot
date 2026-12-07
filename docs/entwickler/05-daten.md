@@ -377,6 +377,13 @@ nie an, ändert und löscht sie nicht (Zeilen mit ihrer ID werden übergangen, f
 nicht mit `sonder-` beginnen. Höchstens `SONDER_MAX` (500) Sonderangebote, sie zählen nicht zu `OFFER_MAX`; abgelaufene
 bleiben gespeichert, gelöschte IDs kommen in `geloescht`.
 
+Archiv der Bestellwünsche (seit 07.12.2026, `orders.php`): `order_archivieren()` verschiebt abgeschlossene Vorgänge aus
+`bestellungen` (Kundenseite) nach `bestellungen-archiv/<Jahr der Nummer>` (Mitarbeiterseite) –
+`{jahr, aufbewahrenBis, bestellungen: [Vorgang unverändert + archiviert, archiviertVon]}`. Erst Archiv, dann Liste (ein Abbruch
+lässt einen Vorgang doppelt stehen, der nächste Lauf räumt ab); die höchste Nummer des laufenden Jahres bleibt in
+`bestellungen`, weil die Kundenseite – auch eine Vorversion – daraus die nächste Nummer zählt. Lesen: Aktionen `bestellungen`
+und `bestellung` mit `&archiv=<Jahr>` (nur Mitarbeiter).
+
 Bestellwünsche (`bestellungen`) und Einzelangebote (`einzelangebote`): [bestell-api-v1.md](../bestell-api-v1.md),
 [architektur.md](../architektur.md). Positionen eines Einzelangebots haben seit 13.11.2026 optional `partie: {lot, mhd, kg}`
 (angebotene Partie; Schnappschuss aus dem Bestand beim Zuordnen, GR-106; nie EK). Ältere Positionen ohne das Feld bleiben
