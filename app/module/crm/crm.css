@@ -628,6 +628,10 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 .crm-senden-wahl small, .crm-senden-an small { color: var(--crm-muted); font-size: 12.5px; font-weight: 400; overflow-wrap: anywhere; }
 .crm-senden-wahl input, .crm-senden-an input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; }
 #senden-angebote:not(:has(input[value^="e:"]:checked)) + .crm-senden-format { display: none; }   /* Form nur beim Einzelangebot */
+#senden-angebote:not(:has(input[value="link"]:checked)) ~ .crm-senden-format-w { display: none; }   /* PDF oder Link nur beim Wochenangebot */
+.crm-senden-format-w { align-items: center; flex-wrap: wrap; }
+.crm-senden-format-w #senden-pdf { margin-left: 6px; padding: 6px 4px; }
+.crm-senden-format-w:not(:has(input[value="pdf"]:checked)) #senden-pdf { display: none; }
 .crm-senden-format label { flex-direction: row; align-items: center; gap: 6px; padding: 6px 10px; color: var(--crm-text); font-weight: 500; }
 
 /* Kundenblatt (Inhaber 03.12.2026, Entwurf „CRM Kundenblatt“): links Vertrieb in Gruppen und Ansprechpartner, rechts die

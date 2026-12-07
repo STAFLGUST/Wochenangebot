@@ -56,6 +56,10 @@ schreibend = true
 oberflaeche = "crm.intern"
 schreibend = true
 
+# Vorschau des Wochenangebots als PDF (Anhang von crm_angebot_senden mit format „pdf“)
+[aktion.crm_angebot_pdf]
+oberflaeche = "crm.intern"
+
 [aktion.crm_verlauf]
 oberflaeche = "crm.intern"
 
