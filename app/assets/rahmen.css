@@ -192,7 +192,7 @@ a.r-eintrag[aria-current="page"] { background: var(--r-aktiv); box-shadow: var(-
   .r-app.r-bereit:not(.r-fest):not(.r-auf) .r-leiste .r-kopf { flex-direction: column; gap: 6px; }
   .r-app.r-bereit:not(.r-fest):not(.r-auf) .r-leiste .r-marke { flex: none; justify-content: center; padding: 0; }
   .r-app.r-bereit:not(.r-fest):not(.r-auf) .r-leiste .r-logo { width: 30px; height: 26px; object-fit: cover; object-position: left center; }
-  .r-app.r-bereit:not(.r-fest):not(.r-auf) .r-leiste :is(.r-text, .r-gruppe-titel, .r-person, .r-bald, .r-stand) { display: none; }
+  .r-app.r-bereit:not(.r-fest):not(.r-auf) .r-leiste :is(.r-text, .r-gruppe-titel, .r-person, .r-bald, .r-stand, #r-design-knopf) { display: none; }   /* „Design wählen“ nur in der breiten Leiste: schmal bliebe sonst weniger Höhe für die Anwendungen */
   .r-app.r-bereit:not(.r-fest):not(.r-auf) .r-leiste .r-trenner { display: block; }
   .r-app.r-bereit:not(.r-fest):not(.r-auf) .r-leiste .r-eintrag { justify-content: center; padding: 0; }
   .r-app.r-bereit:not(.r-fest):not(.r-auf) .r-leiste .r-fuss { flex-direction: column; padding: 10px 0 0; }

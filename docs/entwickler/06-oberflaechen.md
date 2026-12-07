@@ -874,8 +874,26 @@ Glas; Modulfarben nur an den Symbolen.
   Leiste wird zum Menü (unsichtbar und nicht per Tab erreichbar, solange zu). Escape, Klick daneben oder Tab aus dem
   Menü schließt es; bewegt wird sie nur beim Öffnen/Schließen (`r-bewegung`), nicht beim Wechsel der Fensterbreite.
 - **Farben** nur als `--r-*` auf `:root` (Grund, Leiste, Flächen, Text, Linien, Akzent, Zustände, Klebeband, Modulfarben
-  `--r-m-<symbol>`), hell und dunkel doppelt definiert wie oben. Diese Werte sind die Grundlage für spätere Farbkonzepte
-  je Nutzer (Stufe 2): ein Farbkonzept überschreibt nur sie.
+  `--r-m-<symbol>`), hell und dunkel doppelt definiert wie oben. Diese Werte sind die Grundlage der Designs je Nutzer.
+- **Designs je Nutzer** (Stufe 2, Inhaber 07.12.2026): `app/assets/designs.css`, auf jeder Seite mit dem Rahmen als
+  **letztes** Stylesheet eingebunden. Zehn Designs: „Standard“ (hell) und „Nacht“ (dunkel) sind der bisherige Stand ohne
+  eigenes Attribut; Kontor, Cyber, Düster, Hamburg, Hafen, Kreidetafel, Reconquista und Kontrast setzen
+  `<html data-design="…">` und dazu `data-theme` passend zu ihrer Helligkeit (`theme.js`, vor dem ersten Zeichnen aus
+  `localStorage` `stafl.design`, nach der Anmeldung vom Konto: `STAFL_THEME.konto`). Gewählt wird im Fenster „Design
+  wählen“ (Knopf im Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
+  theme}` am eigenen Konto. Der Hell/Dunkel-Knopf einer Seite führt aus einem Design zurück zu Standard bzw. Nacht.
+  Ein Design ändert drei Dinge, nie Aufbau oder Abläufe:
+  1. **Farben**: die `--r-*`; daraus leitet `designs.css` die Grundfarben aus `app.css` (`--bg`, `--text`, `--accent` …)
+     und Akzent, Nebentext und Fokus der Module ab (`--crm-akzent`, `--qm-accent` …). Ein Modul braucht dafür keine
+     eigene Regel – neue Modulfarben mit festem Bordeaux dort in die Ableitung aufnehmen. Zustandsfarben
+     (grün/gelb/rot) kommen weiter aus hell bzw. dunkel.
+  2. **Schrift**: `--font` (Fließtext) und `--d-kopf` (h1–h3). Dateien in `app/assets/fonts/` (Herkunft und Prüfsummen:
+     `HERKUNFT-Designschriften.toml`, Lizenz OFL: `LICENSE-Designschriften.txt`), nie von fremden Servern.
+  3. **Form**: nur an gemeinsamen Bausteinen (`.btn`, `.r-karte`, Kacheln der Startseite, `dialog.modal`, Felder).
+     `clip-path` nie an Behältern mit Menüs (schneidet sie ab) und nie bei Tastaturfokus.
+  Alles steht in `@media screen` – der **Druck bleibt in jedem Design gleich**. Kundenseite und Anmeldeseite laden die
+  Datei nicht. Neues Design: Kennung in `theme.js` (`STAFL_DESIGNS`) und `lib/sitzung.php` (`KONTO_DESIGNS`), Farbblock
+  in `designs.css` mit beiden Selektoren (Seite und Vorschau) – die Testgruppe `designs` prüft die Übereinstimmung.
 - **Feldfarben** (Inhaber 04.12.2026): Hellgrün heißt „hier kann man etwas ändern“ – Eingabefelder, Auswahllisten,
   Textbereiche und Auswahl-Aufklapper in `--r-feld` mit Rand `--r-feld-rand`, im Fokus `--r-feld-rand-aktiv` und
   `--r-feld-fokus`; Häkchen, Auswahlkreise und Schalter „an“ in `--r-feld-akzent` (Grün des Logos `#005221`). Suchfelder
