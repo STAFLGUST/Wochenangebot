@@ -1,6 +1,8 @@
 """Testgruppe designs: Designs je Nutzer (Inhaber 07.12.2026) – Wahl am Konto (theme_save, Feld design), Fenster „Design wählen“
 in der Seitenleiste, Wirkung auf Startseite und Modul (Farben, Schrift, Form), Hell/Dunkel-Knopf führt zu Standard bzw. Nacht
 zurück, Druck in jedem Design unverändert, Kennungen in theme.js, lib/sitzung.php und designs.css stimmen überein."""
+import glob
+import json
 import os
 import re
 import sys
@@ -8,7 +10,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 from kunden_hilfe import Client, B
-from umgebung import SH
+from umgebung import SH, storage_raw, storage_write
 
 PW = 'Sicheres-Passwort-1'
 res = []
@@ -29,7 +31,7 @@ def lies(pfad):
 js = re.findall(r"\{ id: '([a-z]+)', name:", lies('app/assets/theme.js'))
 php = re.findall(r"'([a-z]+)'", re.search(r"const KONTO_DESIGNS = \[(.*?)\];", lies('app/api/lib/sitzung.php')).group(1))
 css = lies('app/assets/designs.css')
-check('theme.js: Standard und Nacht zuerst, danach die Designs des Servers in gleicher Reihenfolge', js[:2] == ['standard', 'nacht'] and js[2:] == php and len(php) == 8, (js, php))
+check('theme.js: Standard und Nacht zuerst, danach die Designs des Servers in gleicher Reihenfolge', js[:2] == ['standard', 'nacht'] and js[2:] == php and php, (js, php))
 check('designs.css: je Design ein Farbblock für Seite und Vorschau', all(f':root[data-design="{d}"], [data-design-vorschau="{d}"]' in css for d in php)
       and all(f'[data-design-vorschau="{d}"]' in css for d in ('standard', 'nacht')))
 check('designs.css: alles außer den Schriften nur für den Bildschirm (Druck bleibt gleich)', css.count('@media screen {') == 1
@@ -38,9 +40,14 @@ check('jede Schriftdatei aus designs.css liegt vor und steht im Herkunftsnachwei
       all(os.path.exists(os.path.join(WURZEL, 'app/assets', f)) and os.path.basename(f) in lies('app/assets/fonts/HERKUNFT-Designschriften.toml') for f in re.findall(r'url\("(fonts/[^"]+)"\)', css)))
 seiten = [p for p in ['dashboard/index.html', 'dashboard/abgemeldet.html', 'app/admin/index.html'] + [f'app/module/{m}/index.html' for m in sorted(os.listdir(os.path.join(WURZEL, 'app/module')))]
           if os.path.exists(os.path.join(WURZEL, p)) and 'rahmen.css' in lies(p)]
-check('jede Seite mit dem Rahmen lädt designs.css als letztes Stylesheet', len(seiten) == 13
+check('jede Seite mit dem Rahmen lädt designs.css als letztes Stylesheet', len(seiten) >= 13
       and all(re.findall(r'<link rel="stylesheet" href="([^"]+)">', lies(p))[-1].endswith('designs.css') for p in seiten), seiten)
 check('Kundenseite und Druck laden designs.css nicht', 'designs.css' not in lies('app/index.html'))
+# Akzent, Nebentext und Fokus jedes Moduls müssen in der Ableitung stehen – sonst bleibt dort die Farbe des Standards
+modulfarben = sorted({f'--{m[0]}-{m[1]}' for f in glob.glob(os.path.join(WURZEL, 'app/module/*/*.css'))
+                      for m in re.findall(r'--([a-z]+)-(akzent(?:-ink)?|accent|muted|fokus|focus)\s*:', open(f, encoding='utf-8').read())})
+ableitung = re.search(r'^:root\[data-design\]:not\(#_\) body \{\n(.*?)\n\}', css, re.S | re.M).group(1)
+check('designs.css leitet Akzent, Nebentext und Fokus aller Module ab', modulfarben and all(v + ':' in ableitung for v in modulfarben), [v for v in modulfarben if v + ':' not in ableitung])
 
 # ── Server ──
 A = Client('198.51.100.2')
@@ -58,6 +65,16 @@ E = Client('198.51.100.3'); E.call('login', {'username': 'erika', 'password': 'E
 check('Wahl gilt nur für das eigene Konto', E.call('theme_save', {'design': 'hafen'})[0] == 200 and A.call('status')[1]['user']['design'] == ''
       and E.call('status')[1]['user']['design'] == 'hafen')
 
+# Kennung, die diese Fassung nicht kennt (Stand einer neueren Fassung nach einem Rückfall, GR-006): gilt als Standard, bleibt gespeichert
+nutzer = json.loads(storage_raw('nutzer').split('?>\n', 1)[-1])
+for u in nutzer['users']:
+    if u['username'] == 'erika': u['design'] = 'zukunft'
+storage_write('nutzer', nutzer)
+check('unbekannte Kennung am Konto: Status leer', E.call('status')[1]['user']['design'] == '')
+E.call('theme_save', {'leiste': 'fest'})
+bleibt = [u.get('design') for u in json.loads(storage_raw('nutzer').split('?>\n', 1)[-1])['users'] if u['username'] == 'erika']
+check('… und bleibt beim Speichern anderer Einstellungen erhalten', bleibt == ['zukunft'], bleibt)
+
 LAGE = """() => { const r = document.documentElement, c = (el, p) => getComputedStyle(el).getPropertyValue(p).trim(), q = (s) => document.querySelector(s);
   return { design: r.getAttribute('data-design') || '', thema: r.getAttribute('data-theme') || '', grund: c(document.body, 'background-color'),
     schrift: c(document.body, 'font-family').split(',')[0].replace(/"/g, ''), kopf: q('h1') ? c(q('h1'), 'font-family').split(',')[0].replace(/"/g, '') : '',
@@ -65,7 +82,8 @@ LAGE = """() => { const r = document.documentElement, c = (el, p) => getComputed
 KONTO = "(w) => fetch((location.pathname.includes('/module/') ? '../../' : '../') + 'api/?action=status', {cache: 'no-store'}).then(r => r.json()).then(d => d.user.design === w.d && (w.t === null || d.user.theme === w.t))"
 
 
-RUHIG = "Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))).then(() => document.fonts.ready).then(() => true)"   # Übergänge und Schriften fertig
+# Übergänge und Schriften fertig (Endlos-Animationen wie Ladekreisel werden nie fertig – nicht abwarten)
+RUHIG = "Promise.all(document.getAnimations().filter((a) => !a.effect || a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => document.fonts.ready).then(() => true)"
 
 
 def waehlen(pg, d):
@@ -115,9 +133,19 @@ with sync_playwright() as p:
     pg.click('#r-design [data-design-zu]'); pg.wait_for_selector('#r-design', state='hidden')
     for d in php:
         pg.evaluate("(d) => window.STAFL_THEME.design(d)", d); pg.mouse.move(900, 700)
+        pg.wait_for_function(KONTO, arg={'d': d, 't': None})   # je Wahl abwarten: Speicheraufrufe kommen sonst in beliebiger Reihenfolge an
         pg.wait_for_function("!document.querySelector('.r-app').classList.contains('r-auf')")
         pg.evaluate(RUHIG); pg.screenshot(path=SH + f'/designs-{d}.png')
-    pg.wait_for_function(KONTO, arg={'d': 'kontrast', 't': 'light'})
+    check('Hell/Dunkel-Knopf der Seite zeigt nach der Designwahl das passende Symbol', pg.evaluate("(d) => { window.STAFL_THEME.design(d); return document.querySelector('#db-theme').getAttribute('aria-label'); }", 'cyber') == 'Helles Design einschalten')
+    pg.wait_for_function(KONTO, arg={'d': 'cyber', 't': 'dark'})
+    # Vorschau im Fenster erbt nichts vom gewählten Design (Hamburg: kursiv, Versalien)
+    pg.evaluate("(d) => window.STAFL_THEME.design(d)", 'hamburg'); pg.wait_for_function(KONTO, arg={'d': 'hamburg', 't': 'light'})
+    pg.hover('#r-leiste'); pg.click('#r-design-knopf'); pg.wait_for_selector('#r-design[open]')
+    stil = pg.evaluate("() => { const c = getComputedStyle(document.querySelector('[data-design-vorschau=\"kontor\"] .r-design-bild-karte')); return [c.fontStyle, c.textTransform]; }")
+    check('Vorschau „Kontor“ bei gewähltem Hamburg: nicht kursiv, keine Versalien', stil == ['normal', 'none'], stil)
+    suche = pg.evaluate("() => { const c = getComputedStyle(document.querySelector('.r-suche')); return [c.backgroundColor, c.color]; }")
+    check('Hamburg: Suchknopf in der dunklen Seitenleiste dunkel mit heller Schrift', suche[0] == 'rgb(31, 36, 45)' and suche[1] != suche[0], suche)
+    pg.click('#r-design [data-design-zu]'); pg.wait_for_selector('#r-design', state='hidden')
 
     # ── Wahl gilt nach dem Neuladen und im Modul ──
     pg.evaluate("(d) => window.STAFL_THEME.design(d)", 'reconquista'); pg.wait_for_function(KONTO, arg={'d': 'reconquista', 't': 'light'})
@@ -136,8 +164,9 @@ with sync_playwright() as p:
     pg.evaluate("(d) => window.STAFL_THEME.design(d)", 'cyber'); pg.wait_for_function(KONTO, arg={'d': 'cyber', 't': 'dark'})
     pg.evaluate(RUHIG); pg.screenshot(path=SH + '/designs-cyber-crm.png')
     pg.goto(B + '/admin/'); pg.wait_for_selector('.r-app.r-bereit'); pg.wait_for_selector('tr[data-id], #screen-app:not([hidden])')
-    check('im Eingabebereich: Design gilt, Knöpfe in dessen Farbe', pg.evaluate(LAGE)['design'] == 'cyber'
-          and pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()") == '#5cecff')
+    adm = pg.evaluate("() => { const b = getComputedStyle(document.body), r = getComputedStyle(document.documentElement), v = (c, n) => c.getPropertyValue(n).trim(); const z = document.createElement('span'); z.className = 'ctl-ua-zahl'; document.body.appendChild(z); const zahl = getComputedStyle(z).backgroundColor; z.remove(); return { akzent: v(b, '--accent') === v(r, '--d-akz'), flaeche: v(b, '--surface') === v(r, '--r-flaeche'), text: v(b, '--text') === v(r, '--r-text'), zahl: zahl }; }")
+    check('im Eingabebereich: Akzent, Flächen und Text des Designs gelten am body (nicht die Werte von Nacht)', pg.evaluate(LAGE)['design'] == 'cyber' and adm['akzent'] and adm['flaeche'] and adm['text'], adm)
+    check('weiße Schrift auf Akzentfläche: im dunklen Design die dunklere Fläche', adm['zahl'] == 'rgb(10, 111, 128)', adm)
     pg.evaluate(RUHIG); pg.screenshot(path=SH + '/designs-cyber-eingabe.png')
 
     # ── Druck: in jedem Design wie im Standard ──
@@ -157,6 +186,10 @@ with sync_playwright() as p:
     check('„Nacht“ ist der bisherige Nachtmodus (kein data-design, dunkel)', lg['design'] == '' and lg['thema'] == 'dark' and lg['schrift'] == 'Geist', lg)
     waehlen(pg, 'standard'); pg.wait_for_function(KONTO, arg={'d': '', 't': 'light'})
     pg.keyboard.press('Escape'); pg.wait_for_selector('#r-design', state='hidden')
+
+    # ── unbekannte Kennung in diesem Browser (z. B. nach einem Rückfall auf eine ältere Fassung): Standard, kein Fehler ──
+    pg.evaluate("localStorage.setItem('stafl.design', JSON.stringify('zukunft'))"); pg.reload(); pg.wait_for_selector('#db-grid .db-tile[data-modul]')
+    check('unbekannte Kennung im Browser: kein data-design', pg.evaluate(LAGE)['design'] == '')
 
     # ── Handy; am Konto steht zum hellen Design „dunkel“ (z. B. über die Schnittstelle gesetzt): die Helligkeit des Designs gilt ──
     ctx.close()

@@ -71,8 +71,9 @@ var STAFL_DESIGNS = [
   { id: 'reconquista', name: 'Reconquista', art: 'Pergament, Purpur, Gold' },
   { id: 'kontrast', name: 'Kontrast', art: 'Schwarz-Weiß, harte Kanten' },
 ];
-function staflDesign(id) { for (var i = 2; i < STAFL_DESIGNS.length; i++) if (STAFL_DESIGNS[i].id === id) return STAFL_DESIGNS[i]; return null; }   // nur eigene Designs (ohne standard/nacht)
-try { var d0 = JSON.parse(localStorage.getItem('stafl.design') || 'null'); if (staflDesign(d0)) document.documentElement.setAttribute('data-design', d0); } catch (e) { /* ignorieren */ }
+function staflEintrag(id) { for (var i = 0; i < STAFL_DESIGNS.length; i++) if (STAFL_DESIGNS[i].id === id) return STAFL_DESIGNS[i]; return null; }
+function staflDesign(id) { var d = staflEintrag(id); return d && d.id !== 'standard' && d.id !== 'nacht' ? d : null; }   // nur Designs mit eigenem data-design
+try { if (staflDesign(JSON.parse(localStorage.getItem('stafl.design') || 'null'))) document.documentElement.setAttribute('data-design', JSON.parse(localStorage.getItem('stafl.design'))); } catch (e) { /* ignorieren */ }
 
 /* Fenster (<dialog>) auf allen Seiten gleich (Vorgabe des Inhabers 02.11.2026): Ein Klick neben das Fenster schließt es nie –
    geschlossen wird mit Escape, dem Schließen-Knopf oder den Knöpfen des Fensters. Läuft als Erstes (Erfassungsphase am
@@ -306,8 +307,7 @@ document.addEventListener('toggle', function (e) {
     designs: STAFL_DESIGNS,
     designAktuell: function () { return root.getAttribute('data-design') || (dunkel() ? 'nacht' : 'standard'); },
     design: function (id) {
-      var d = null;
-      for (var i = 0; i < STAFL_DESIGNS.length; i++) if (STAFL_DESIGNS[i].id === id) d = STAFL_DESIGNS[i];
+      var d = staflEintrag(id);
       if (!d) return;
       var eigenes = staflDesign(id) ? id : '', thema = d.dunkel ? 'dark' : 'light';
       designSetzen(eigenes);

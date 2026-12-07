@@ -129,6 +129,7 @@
      (theme.js: STAFL_THEME.design). Farben, Schrift und Formen der Designs stehen in designs.css. */
   function designFenster() {
     const T = window.STAFL_THEME;
+    menue(false, false);   // am Handy: Menü zu, wie bei der Suche
     let d = document.getElementById('r-design');
     if (!d) {
       d = document.createElement('dialog');

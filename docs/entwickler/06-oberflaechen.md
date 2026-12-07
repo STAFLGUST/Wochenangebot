@@ -885,8 +885,10 @@ Glas; Modulfarben nur an den Symbolen.
   Ein Design ändert drei Dinge, nie Aufbau oder Abläufe:
   1. **Farben**: die `--r-*`; daraus leitet `designs.css` die Grundfarben aus `app.css` (`--bg`, `--text`, `--accent` …)
      und Akzent, Nebentext und Fokus der Module ab (`--crm-akzent`, `--qm-accent` …). Ein Modul braucht dafür keine
-     eigene Regel – neue Modulfarben mit festem Bordeaux dort in die Ableitung aufnehmen. Zustandsfarben
-     (grün/gelb/rot) kommen weiter aus hell bzw. dunkel.
+     eigene Regel – neue Modulfarben (`--<modul>-akzent`, `-accent`, `-muted`, `-fokus`, `-focus`) in die Ableitung
+     aufnehmen (die Testgruppe `designs` meldet fehlende). Weiße Schrift auf einer Akzentfläche: Fläche `--d-akz-weiss`
+     bzw. Schrift `--accent-ink` – in dunklen Designs ist der Akzent hell. Zustandsfarben (grün/gelb/rot) kommen
+     weiter aus hell bzw. dunkel.
   2. **Schrift**: `--font` (Fließtext) und `--d-kopf` (h1–h3). Dateien in `app/assets/fonts/` (Herkunft und Prüfsummen:
      `HERKUNFT-Designschriften.toml`, Lizenz OFL: `LICENSE-Designschriften.txt`), nie von fremden Servern.
   3. **Form**: nur an gemeinsamen Bausteinen (`.btn`, `.r-karte`, Kacheln der Startseite, `dialog.modal`, Felder).

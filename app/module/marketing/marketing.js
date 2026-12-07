@@ -145,6 +145,7 @@
   if (ECHT) $('#mkt-zurueck').href = 'https://dashboard-stafl.de/';
   const dunkel = () => document.documentElement.getAttribute('data-theme') === 'dark'
     || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.addEventListener('stafl-theme', themaKnopf);   // Wechsel von außen (Fenster „Design wählen“, theme.js)
   function themaKnopf() {
     const d = dunkel();
     $('#mkt-theme').innerHTML = icon(d ? 'sun' : 'moon');
