@@ -23,7 +23,7 @@ from playwright.sync_api import sync_playwright
 
 from druck_fingerabdruck import Fingerabdruck
 from kunden_hilfe import Client
-from umgebung import BASE, SH, shot, storage_raw
+from umgebung import BASE, SH, shot, storage_raw, storage_write
 
 PW = 'Sicheres-Passwort-1'
 PW_E = 'Editor-Zugang-77'
@@ -665,10 +665,12 @@ veroeffentlichen()
 hat = 'probe-design' in (doc('angebot') or {}).get('meta', {}).get('design', {})
 o_ = A.call('offers')[1]
 A.call('offers_save', {'rev': o_['rev'], 'offers': [x for x in o_['offers'] if x['id'] != 'probe-design']})
+# Löschung ohne Vermerk in „geloescht“ (wie vor dieser Fassung oder jenseits der letzten 2000): nur die Reste im Angebot sperren die ID
+an_ = doc('angebote'); an_['geloescht'] = [x for x in an_.get('geloescht', []) if x != 'probe-design']; storage_write('angebote', an_)
 o_ = A.call('offers')[1]
 st3, r3 = A.call('offers_save', {'rev': o_['rev'], 'offers': o_['offers'] + [{'id': 'probe-design', 'name': 'Probe Neu'}]})
 ids_ = [x['id'] for x in doc('angebote')['offers']]
-check('gelöschtes Angebot mit veröffentlichtem Design: seine ID wird nicht wieder vergeben (neues Angebot bekommt „-2“)', st == 200 and st2 == 200 and hat and st3 == 200
+check('gelöschtes Angebot mit veröffentlichtem Design, ohne Löschvermerk: seine ID wird nicht wieder vergeben (neues Angebot bekommt „-2“)', st == 200 and st2 == 200 and hat and st3 == 200
       and 'probe-design-2' in ids_ and 'probe-design' not in ids_, (st, st2, hat, st3, ids_))
 
 FINGER.pruefen(browser_fassung)
