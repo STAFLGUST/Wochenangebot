@@ -806,13 +806,17 @@ Lademittel, Monate ohne Jahr nur, wenn genau ein Jahr zu den Tagen passt), der S
 (422) werden inaktive Konten. Die Antwort trägt immer `modus`: `ergaenzen` (Konto ohne WinAB-Nummer, wie unten) oder `vergleich` (Konto mit `kundenNr`, `lieferantNr`
 oder `lieferantNrWeitere`, das WinAB bzw. die Dachser-Liste je Sendung füllt). Im Modus `vergleich` entsteht **nie eine Bewegung** (die Tageszahlen würden doppelt zählen und
 eine Differenz zu DACHSER stillschweigend übernehmen; die Tagesklassen laufen dort gar nicht, `neueBewegungen` bleibt leer, `zahlen` für Tage 0): „Übernehmen“ legt nur die
-neuen Monatsstände als Auszüge an (Klassen je Stichtag unverändert). Statt der Tagesklassen enthält die Antwort `tagesabgleich` (`lg_tagesabgleich`): für jeden Tag vom ersten
-bis zum letzten Tag der Datei (Beginn des Kontos zählt nicht) die Datei gegen alle nicht stornierten Buchungen des Kontos (jede Art und Quelle), je Lademittel Abgang − Zugang.
-`zeilen` nennt nur Tage mit Unterschied: `{datum, datei, wir, diff, lauf}` mit `diff` = Datei − wir und `lauf` = laufende Summe von `diff` ab dem ersten Tag der Datei;
+neuen Monatsstände als Auszüge an (Klassen je Stichtag unverändert). Statt der Tagesklassen enthält die Antwort `tagesabgleich` (`lg_tagesabgleich`): für jeden Tag des
+Zeitraums, den die Datei abdeckt (Beginn des Kontos zählt nicht), die Datei gegen alle nicht stornierten Buchungen des Kontos (jede Art und Quelle), je Lademittel
+Abgang − Zugang. Der Zeitraum steht als `von` und `bis` in der Antwort und folgt aus Daten, die der Server schon hat: `von` ist der erste Tag der Datei, früher der Tag nach dem
+frühesten Monatsstand; `bis` ist der letzte Tag der Datei, später der letzte Monatsstand, der nicht in der Zukunft liegt (ohne Monatsstände: erster und letzter Tag der Datei).
+Unsere Buchungen am Rand, an denen die Datei nichts sagt, bleiben so als „nur bei uns“ sichtbar; Buchungen außerhalb des Zeitraums zählen nicht. Buchungen vom Typ `anfang` sind
+keine Tagesbewegung und zählen nie. `zeilen` nennt nur Tage mit Unterschied: `{datum, datei, wir, diff, lauf}` mit `diff` = Datei − wir und `lauf` = laufende Summe von `diff` ab `von`;
 dazu `summe` (Summe aller `diff`), `tageGleich`, `tageAbweichend` sowie `nurDatei` und `nurWir` (Teilmengen von `tageAbweichend`: Tage ohne Buchung bei uns bzw. nicht in der
-Datei). Als CSV: `leergut_export` mit `liste: "tagesabgleich"` und denselben Eingaben (`partner`, `datei`, `bewegungen`), nur mit `leergut.verwalten`, nur für Konten im Modus
-`vergleich` (sonst 422), rechnet mit denselben Funktionen neu, schreibt nichts und steht im Protokoll; Spalten: Datum, je Lademittel laut Datei, bei uns, Differenz, laufend, letzte
-Zeile Summe. Der Beginn des Kontos ist der späteste Tag einer nicht stornierten Buchung vom Typ `anfang` oder mit `quelle: "import"` und der späteste Stichtag einer
+Datei). Als CSV: `leergut_export` mit `liste: "tagesabgleich"` und denselben Eingaben wie die Vorschau (`partner`, `datei`, `bewegungen`, `abstimmungen` – der Zeitraum hängt von den
+Monatsständen ab), nur mit `leergut.verwalten`, nur für Konten im Modus `vergleich` (sonst 422), rechnet mit `lg_konto_pruefen` und `lg_tagesabgleich` neu, schreibt nichts und steht im Protokoll; Spalten: Datum, je Lademittel laut Datei, bei uns, Differenz, laufend, letzte
+Zeile Summe. Der Browser schickt beim Übernehmen den `modus` der Vorschau mit; hat sich der Modus des Kontos inzwischen geändert (WinAB-Nummer
+eingetragen oder entfernt), antwortet der Server 409 und schreibt nichts, die Datei muss neu eingelesen werden. Der Beginn des Kontos ist der späteste Tag einer nicht stornierten Buchung vom Typ `anfang` oder mit `quelle: "import"` und der späteste Stichtag einer
 bestätigten Abstimmung; bis dahin ist das Konto geführt. Je Tag der Datei gilt die erste passende Regel: bis zum Beginn `vorBeginn`; mit nicht stornierten
 Buchungen des Kontos `gleich` (gleiche Summen je Lademittel) oder `abweichend` (nicht gebucht, beide Werte in der Antwort); nur mit stornierter Buchung der
 Quelle `konto` `storniert` (bewusst, kommt nicht zurück); sonst `neu` (Bewegung mit `quelle: "konto"`). `andere` listet nicht gebuchte Fremdbuchungen nach dem Beginn

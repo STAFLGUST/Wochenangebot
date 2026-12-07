@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-4 Dateien, 150 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+4 Dateien, 152 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/leergut.php`
 
@@ -11,6 +11,7 @@ _Aktionen: Leergut · Leergutkonten und Abstimmung (Oberfläche leergut.intern, 
 - `lg_index(doc, id, was)` – Index eines Eintrags einer Liste oder 404
 - `lg_rev_pruefen(b, alt, was)` – Veralteter Stand eines Eintrags → 409 mit dem aktuellen Eintrag
 - `lg_partner_name(stamm, id)`
+- `lg_csv_senden(csv, dateiname)` – CSV (UTF-8 mit BOM, für Excel) als Download senden und beenden
 
 ## `app/api/module/leergut/leergut.php`
 
@@ -98,8 +99,9 @@ _Leergut · Leergutkonten und Abstimmung_
 **Kontoauszug aus Excel (z. B. Packmittel-Konto bei DACHSER)**
 
 - `lg_konto_pruefen(b, stamm)`
-- `lg_tagesabgleich(tage, aktiv)` – Tagesabgleich (Modus „vergleich“): je Tag vom ersten bis zum letzten Tag der Datei die Datei gegen unsere nicht stornierten Buchungen (jede Art und Quelle), …
-- `lg_konto_abgleich(k, bew, abst, me)` – Abgleich geprüfter Dateizeilen mit dem Konto: ['neueBewegungen', 'neueAbstimmungen', 'antwort'] – schreibt nichts
+- `lg_tagesabgleich(k, aktiv)` – Tagesabgleich (Modus „vergleich“): je Tag des Zeitraums die Datei gegen unsere nicht stornierten Buchungen (jede Art und Quelle außer dem Anfangsbestand, der …
+- `lg_konto_tage_ergaenzen(k, aktiv, bew, meine, me)` – Modus „ergaenzen“: die Tage der Datei gegen das Konto (Regeln im Kopf dieses Abschnitts) → neue Bewegungen und die Meldungen dazu
+- `lg_konto_abgleich(k, bew, abst, me)` – Abgleich geprüfter Dateizeilen mit dem Konto: ['neueBewegungen', 'neueAbstimmungen', 'antwort'] – schreibt nichts.
 
 **WinAB: Lademittelbewegungen (CSV „Lademittelbewegungen komplett“ oder Bericht „… Kunden“ als .XLS)**
 
