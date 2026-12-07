@@ -236,12 +236,12 @@
 
   /* ---------- CSV und Druck ---------- */
   /* CSV mit Semikolon und BOM (Excel): Zahlen deutsch ohne Tausenderpunkt; Texte, die Excel als Formel lesen würde (=, +, @,
-     Tab, „-“ ohne Ziffer), beginnen mit einem Apostroph (CSV-Injection, wie controlling/umsatz-auswertung.js) */
+     Tab, „-“ – außer einer reinen Zahl wie „-12,5“; Audit run-4: „-1+…“ ging vorher durch), beginnen mit einem Apostroph (CSV-Injection, wie controlling/umsatz-auswertung.js) */
   const csvZelle = (x) => {
     if (x === null || x === undefined) return '';
     if (typeof x === 'number') return x.toLocaleString('de-DE', { useGrouping: false, maximumFractionDigits: 6 });
     let t = String(x).replace(/[\r\n]+/g, ' ');
-    if (/^[=+@\t]/.test(t) || /^-(?![\d,])/.test(t)) t = "'" + t;
+    if (/^[=+\-@\t\r]/.test(t) && !/^-?\d[\d.,]*$/.test(t)) t = "'" + t;
     return `"${t.replace(/"/g, '""')}"`;
   };
   function csv() {
