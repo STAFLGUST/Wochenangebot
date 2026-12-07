@@ -95,7 +95,7 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | `leergut_bewegung_storno` | `leergut.intern` | schreibend | – | Recht leergut.bearbeiten | `app/api/aktionen/leergut.php` |
 | `leergut_bilanz` | `leergut.intern` | lesend | – | Recht leergut.sehen | `app/api/aktionen/leergut.php` |
 | `leergut_dachser_import` | `leergut.intern` | schreibend | – | Recht leergut.bearbeiten | `app/api/aktionen/leergut.php` |
-| `leergut_export` | `leergut.intern` | schreibend | – | Recht leergut.sehen | `app/api/aktionen/leergut.php` |
+| `leergut_export` | `leergut.intern` | schreibend | – | Recht leergut.sehen, Recht leergut.verwalten | `app/api/aktionen/leergut.php` |
 | `leergut_import` | `leergut.intern` | schreibend | – | Recht leergut.verwalten | `app/api/aktionen/leergut.php` |
 | `leergut_inventur_save` | `leergut.intern` | schreibend | – | Recht leergut.bearbeiten | `app/api/aktionen/leergut.php` |
 | `leergut_konto` | `leergut.intern` | lesend | – | Recht leergut.sehen | `app/api/aktionen/leergut.php` |

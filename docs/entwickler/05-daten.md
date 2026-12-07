@@ -803,8 +803,16 @@ Kontoauszug aus Excel (`leergut_konto_import`, nur mit `leergut.verwalten`, `vor
 "bewegungen": [{"datum": "…", "zugang": {"e2": 11}, "abgang": {"e2": 5}}], "abstimmungen": [{"stichtag": "…", "saldo": {"e2": 200}}]}` – der Browser liest
 die .xlsx (Blätter „Pro Tag“ und „Stand Monatsende“, bekommen = `zugang`, mitgegeben = `abgang`; Beschriftungen nur bei genau einem gleichnamigen aktiven
 Lademittel, Monate ohne Jahr nur, wenn genau ein Jahr zu den Tagen passt), der Server prüft (`lg_konto_pruefen`) und gleicht ab (`lg_konto_abgleich`). Abgelehnt
-(422) werden inaktive Konten und Konten mit WinAB-Nummer (`kundenNr`, `lieferantNr`, `lieferantNrWeitere`): sie füllt WinAB, eine zweite Quelle würde doppelt buchen.
-Der Beginn des Kontos ist der späteste Tag einer nicht stornierten Buchung vom Typ `anfang` oder mit `quelle: "import"` und der späteste Stichtag einer
+(422) werden inaktive Konten. Die Antwort trägt immer `modus`: `ergaenzen` (Konto ohne WinAB-Nummer, wie unten) oder `vergleich` (Konto mit `kundenNr`, `lieferantNr`
+oder `lieferantNrWeitere`, das WinAB bzw. die Dachser-Liste je Sendung füllt). Im Modus `vergleich` entsteht **nie eine Bewegung** (die Tageszahlen würden doppelt zählen und
+eine Differenz zu DACHSER stillschweigend übernehmen; die Tagesklassen laufen dort gar nicht, `neueBewegungen` bleibt leer, `zahlen` für Tage 0): „Übernehmen“ legt nur die
+neuen Monatsstände als Auszüge an (Klassen je Stichtag unverändert). Statt der Tagesklassen enthält die Antwort `tagesabgleich` (`lg_tagesabgleich`): für jeden Tag vom ersten
+bis zum letzten Tag der Datei (Beginn des Kontos zählt nicht) die Datei gegen alle nicht stornierten Buchungen des Kontos (jede Art und Quelle), je Lademittel Abgang − Zugang.
+`zeilen` nennt nur Tage mit Unterschied: `{datum, datei, wir, diff, lauf}` mit `diff` = Datei − wir und `lauf` = laufende Summe von `diff` ab dem ersten Tag der Datei;
+dazu `summe` (Summe aller `diff`), `tageGleich`, `tageAbweichend` sowie `nurDatei` und `nurWir` (Teilmengen von `tageAbweichend`: Tage ohne Buchung bei uns bzw. nicht in der
+Datei). Als CSV: `leergut_export` mit `liste: "tagesabgleich"` und denselben Eingaben (`partner`, `datei`, `bewegungen`), nur mit `leergut.verwalten`, nur für Konten im Modus
+`vergleich` (sonst 422), rechnet mit denselben Funktionen neu, schreibt nichts und steht im Protokoll; Spalten: Datum, je Lademittel laut Datei, bei uns, Differenz, laufend, letzte
+Zeile Summe. Der Beginn des Kontos ist der späteste Tag einer nicht stornierten Buchung vom Typ `anfang` oder mit `quelle: "import"` und der späteste Stichtag einer
 bestätigten Abstimmung; bis dahin ist das Konto geführt. Je Tag der Datei gilt die erste passende Regel: bis zum Beginn `vorBeginn`; mit nicht stornierten
 Buchungen des Kontos `gleich` (gleiche Summen je Lademittel) oder `abweichend` (nicht gebucht, beide Werte in der Antwort); nur mit stornierter Buchung der
 Quelle `konto` `storniert` (bewusst, kommt nicht zurück); sonst `neu` (Bewegung mit `quelle: "konto"`). `andere` listet nicht gebuchte Fremdbuchungen nach dem Beginn

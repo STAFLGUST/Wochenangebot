@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-4 Dateien, 147 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+4 Dateien, 150 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/leergut.php`
 
@@ -87,6 +87,7 @@ _Leergut · Leergutkonten und Abstimmung_
 
 - `lg_csv_zelle(v)`
 - `lg_csv_bilanz(bil, stamm)`
+- `lg_csv_tagesabgleich(ta, stamm)` – Tagesabgleich als CSV: Datum, je Lademittel laut Datei / bei uns / Differenz / laufend (nur Lademittel, die vorkommen), letzte Zeile Summe
 - `lg_kunden_leergut(stamm, bewegungen, heute)` – „Leergut bei Kunden“ (Abholliste): Konten der Art Kunde mit Saldo, nach Wert absteigend.
 - `lg_csv_kunden(zeilen, stamm)`
 
@@ -97,6 +98,7 @@ _Leergut · Leergutkonten und Abstimmung_
 **Kontoauszug aus Excel (z. B. Packmittel-Konto bei DACHSER)**
 
 - `lg_konto_pruefen(b, stamm)`
+- `lg_tagesabgleich(tage, aktiv)` – Tagesabgleich (Modus „vergleich“): je Tag vom ersten bis zum letzten Tag der Datei die Datei gegen unsere nicht stornierten Buchungen (jede Art und Quelle), …
 - `lg_konto_abgleich(k, bew, abst, me)` – Abgleich geprüfter Dateizeilen mit dem Konto: ['neueBewegungen', 'neueAbstimmungen', 'antwort'] – schreibt nichts
 
 **WinAB: Lademittelbewegungen (CSV „Lademittelbewegungen komplett“ oder Bericht „… Kunden“ als .XLS)**
@@ -274,6 +276,7 @@ _Leergut (Modul leergut, Oberfläche leergut.intern unter /module/leergut/) – 
 - `konto_der(pid)`
 - `tag(d, bk, mg)`
 - `zahlen(**kw)`
+- `winab_buchungen(pid)`
 - `ka_variante(name, aendern, fehlertext)`
 - `umbenennen(zelle, wert)`
 - `f_(wb_)`
