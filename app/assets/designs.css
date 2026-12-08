@@ -3,12 +3,13 @@
    mit theme_save als user.design, vor dem ersten Zeichnen gesetzt von theme.js): <html data-design="…">. Ohne Attribut gilt
    der Standard (hell) bzw. „Nacht“ (dunkel, data-theme) – beide stehen unverändert in rahmen.css und app.css.
 
-   Ein Design ist hier dreierlei, jeweils nur für Mitarbeiterseiten (diese Datei laden nur Seiten mit dem Rahmen):
+   Ein Design ist hier viererlei, jeweils nur für Mitarbeiterseiten (diese Datei laden nur Seiten mit dem Rahmen):
      1. Farben: die --r-* des Rahmens. Die Grundfarben aus app.css (--bg, --text …) und die Akzent-, Nebentext- und
         Fokusfarben der Module leiten sich daraus ab (Abschnitt „Ableitungen“), damit kein Modul eigene Regeln braucht.
         Dunkle Designs setzen zusätzlich data-theme="dark" (theme.js) – Zustandsfarben der Module kommen von dort.
      2. Schrift: --font (Fließtext) und --d-kopf (Überschriften h1–h3). Dateien in fonts/ (HERKUNFT-Designschriften.toml).
      3. Form: Ecken, Linien und Knöpfe der gemeinsamen Bausteine (.btn, .r-karte, Kacheln der Startseite, Fenster, Felder).
+     4. Hintergrund: ein leises Motiv am body (Verlauf oder Zeichnung aus designs/), hinter allen Flächen.
    Aufbau, Reiter und Abläufe ändert kein Design. Alles steht in @media screen: Der Druck bleibt in jedem Design gleich
    (Vorgabe 26.11.2026). Die Kundenseite und die Anmeldeseite kennen keine Designs.
    Neues Design: Kennung in theme.js (STAFL_DESIGNS) und lib/sitzung.php (KONTO_DESIGNS), hier ein Farbblock mit denselben zwei
@@ -54,7 +55,7 @@
 :root[data-design="cyber"], [data-design-vorschau="cyber"] {
   --r-grund: #070b14; --r-leiste: #0a101d; --r-flaeche: #0d1524; --r-flaeche-2: #111b2e;
   --r-text: #e3eefa; --r-text-2: #b9c9dc; --r-leise: #8ea2bd; --r-zart: #5d7089;
-  --r-linie: rgba(0, 229, 255, .16); --r-linie-2: rgba(0, 229, 255, .32); --r-aktiv: rgba(0, 229, 255, .12); --r-hover: rgba(0, 229, 255, .07);
+  --r-linie: rgba(0, 229, 255, .26); --r-linie-2: rgba(0, 229, 255, .42); --r-aktiv: rgba(0, 229, 255, .12); --r-hover: rgba(0, 229, 255, .07);
   --r-akzent: #00e5ff; --r-akzent-hover: #6ff0ff; --r-akzent-ink: #03131a; --r-akzent-text: #5cecff;
   --r-fokus: 0 0 0 3px rgba(0, 229, 255, .5); --r-schatten: none; --r-schatten-aktiv: inset 3px 0 0 #ff3df0;
   --d-akz: #5cecff; --d-akz-hover: #9af4ff; --d-akz-ink: #03131a; --d-akz-weiss: #086070;
@@ -195,13 +196,14 @@
 /* Kontor: Doppellinien */
 :root[data-design="kontor"] body.r :is(.r-karte, .db-tile:not(.gesperrt), dialog.modal, .btn:not(.primary), .db-knopf:not(.primaer)) { border: 3px double var(--r-linie-2); }
 
-/* Cyber: abgeschrägte Ecken an Knöpfen und Kacheln (nie an Behältern mit Menüs – clip-path schnitte sie ab), Raster im Grund.
+/* Cyber: abgeschrägte Ecken an Knöpfen und Kacheln (nie an Behältern mit Menüs – clip-path schnitte sie ab).
    Mit Tastaturfokus ohne Schnitt, damit der Fokusrahmen ganz sichtbar bleibt. */
-:root[data-design="cyber"] body.r { background-image: linear-gradient(rgba(0, 229, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .045) 1px, transparent 1px); background-size: 32px 32px; }
-:root[data-design="cyber"][data-darstellung="einfach"] body.r { background-image: none; }
 :root[data-design="cyber"] body.r :is(.btn, .db-knopf) { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); text-transform: uppercase; letter-spacing: .05em; }
 :root[data-design="cyber"] body.r .db-tile { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
 :root:is([data-design="cyber"], [data-design="reconquista"]) body.r :is(.btn, .db-knopf, .db-tile):focus-visible { clip-path: none; }
+/* Strich vor den Überschriften der Startseite (wie im Entwurf). Nur dort: In den Modulen sind manche Überschriften
+   Flex-Zeilen mit eigenem ::before oder „space-between“ (CRM-Karte, REWE) – ein zusätzliches Element verschöbe sie. */
+:root[data-design="cyber"] body.db :is(h2, h3):not(dialog *)::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 9px; vertical-align: middle; background: #ff3df0; }
 
 /* Düster: große Rundungen, Linien fast unsichtbar (Flächen trennen sich über die Helligkeit) */
 :root[data-design="duester"] body.r :is(.r-karte, .db-tile, dialog.modal) { border-radius: 20px; }
@@ -226,6 +228,47 @@
 /* Kontrast: dicke Linien, harte Schatten */
 :root[data-design="kontrast"] body.r :is(.r-karte, .db-tile:not(.off), dialog.modal) { border: 2px solid #000000; box-shadow: 5px 5px 0 #000000; }
 :root[data-design="kontrast"] body.r :is(.btn, .db-knopf) { border-width: 2px; }
+
+/* ── 4. Hintergrund: ein leises Motiv je Design (Inhaber 08.12.2026) ──
+   Das Motiv ist das Hintergrundbild des body: Es liegt hinter allen Flächen, Karten und Tabellen verdecken es. Die
+   Zeichnungen (app/assets/designs/*.svg) sind eigene Strichzeichnungen in den Farben des Designs. Alles ist bewusst blass,
+   weil Text, der auf dem Seitengrund steht, beim Scrollen darüber läuft. Die Testgruppe designs hält die Grenzen: Jeder
+   Text der Seiten besteht auch gegen Lichtscheine, Raster, Linien und gefüllte Flächen (4,5:1); der Nebentext (--r-leise)
+   besteht auch genau auf jedem Strich, selbst über Lichtschein oder Füllung. Nicht gerechnet sind die Punkte, an denen sich
+   zwei Striche kreuzen (wenige Pixel), und farbige Kleinschrift auf einem Strich.
+   „Einfache Darstellung“ (app.css: keine weichen Farbflächen im Hintergrund, weil sie vergrößern, was Remote-Desktop
+   übertragen muss): Zeichnungen, Raster und Zeilenlinien bleiben, die weichen Lichtscheine entfallen. Der feste Stand am
+   Bildschirm kostet beim Scrollen nichts Messbares (PR #471). */
+:root[data-design="cyber"] body.r {
+  --d-raster: linear-gradient(rgba(0, 229, 255, .1) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .1) 1px, transparent 1px),
+    linear-gradient(rgba(0, 229, 255, .04) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .04) 1px, transparent 1px);
+  background-image: var(--d-raster), radial-gradient(70vw 60vh at 100% 0, rgba(0, 229, 255, .11), transparent 65%), radial-gradient(60vw 60vh at 0 100%, rgba(255, 61, 240, .08), transparent 65%);
+  background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px, auto, auto; background-attachment: fixed; }
+:root[data-design="cyber"][data-darstellung="einfach"] body.r { background-image: var(--d-raster); }
+:root:is([data-design="hafen"], [data-design="hamburg"], [data-design="reconquista"], [data-design="tafel"]) body.r {
+  background-repeat: no-repeat; background-position: right bottom; background-size: min(1200px, 94vw) auto; background-attachment: fixed; }
+:root[data-design="hafen"] body.r { background-image: url(designs/hafen.svg); }
+:root[data-design="hamburg"] body.r { background-image: url(designs/hamburg.svg); }
+:root[data-design="reconquista"] body.r {   /* dazu Pergament: zur Mitte heller. Mauer und Pergament sind heller als der Grund – dunkle Schrift gewinnt darüber */
+  background-image: url(designs/reconquista.svg), radial-gradient(120% 95% at 50% 40%, rgba(255, 250, 240, .4), transparent 75%); background-size: min(1200px, 94vw) auto, auto; }
+:root[data-design="tafel"] body.r {   /* dazu Kreidestaub; das Rind kleiner und vom Rand abgerückt */
+  background-image: url(designs/tafel.svg), radial-gradient(42vw 34vh at 22% 28%, rgba(255, 255, 255, .04), transparent 70%), radial-gradient(50vw 40vh at 78% 72%, rgba(255, 255, 255, .035), transparent 70%);
+  background-position: right 3vw bottom 3vh, 0 0, 0 0; background-size: min(460px, 60vw) auto, auto, auto; }
+:root[data-design="reconquista"][data-darstellung="einfach"] body.r { background-image: url(designs/reconquista.svg); }
+:root[data-design="tafel"][data-darstellung="einfach"] body.r { background-image: url(designs/tafel.svg); }
+/* Kontorbuch: Zeilenlinien am body, sie laufen mit dem Inhalt mit wie Papier. Die doppelte rote Randlinie steht fest am
+   linken Rand der Inhaltsspalte, im freien Streifen vor dem Inhalt (7–12 px; der Inhalt beginnt bei 16 bzw. 24 px) und
+   hinter allem, was dort eine eigene Fläche hat. Ohne „left“ steht ein festes Element dort, wo es im Fluss stünde – also
+   richtig bei schmaler, festgestellter und fehlender Seitenleiste (am body liefe die Linie je nach Leiste durch den Text). */
+:root[data-design="kontor"] body.r { background-image: repeating-linear-gradient(transparent 0 27px, rgba(30, 60, 45, .055) 27px 28px); }
+:root[data-design="kontor"] body.r .r-inhalt::before { content: ""; position: fixed; z-index: -1; top: 0; bottom: 0; width: 5px; margin-left: 7px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(150, 40, 40, .2) 1px, transparent 1px 4px, rgba(150, 40, 40, .2) 4px); }
+:root[data-design="duester"]:not([data-darstellung="einfach"]) body.r {
+  background-image: radial-gradient(60vw 55vh at 100% 0, rgba(181, 56, 42, .17), transparent 70%), radial-gradient(55vw 50vh at 0 100%, rgba(255, 255, 255, .035), transparent 70%); background-attachment: fixed; }
+/* Die Fußzeile einer Seite steht unten auf dem Seitengrund, also meist über der Zeichnung: ein Hof in der Farbe des Grunds.
+   Annahme: Fußzeilen der Module heißen footer.<kürzel>-fuss (REWE: p.rw-fuss); eine anders benannte bekäme keinen Hof. */
+:root:is([data-design="hafen"], [data-design="hamburg"], [data-design="reconquista"], [data-design="tafel"]) body.r :is(footer[class$="-fuss"], .rw-fuss) {
+  text-shadow: 0 0 2px var(--r-grund), 0 0 5px var(--r-grund), 0 0 9px var(--r-grund), 0 0 9px var(--r-grund); }
 
 /* ── Fenster „Design wählen“ (rahmen.js) ── */
 .r-design-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }

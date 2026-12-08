@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-131 Dateien, 1324 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+131 Dateien, 1326 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -1423,8 +1423,10 @@ _Testgruppe designs: Designs je Nutzer (Inhaber 07.12.2026) – Wahl am Konto (t
 
 - `check(n, c, i)`
 - `lies(pfad)`
+- `hintergrund_art(d, wert)` – Art des Hintergrundbilds am body; bei einer Zeichnung muss es die des Designs sein.
+- `kontrast(schrift, grund, lagen)` – Kontrast der Schrift gegen den Grund, über dem die Lagen (Farbe, Deckkraft) der Reihe nach liegen (Formel wie kontrast.js).
 - `waehlen(pg, d)`
-- `messen(s)`
+- `messen(s, erste_ansicht)`
 
 ## `tests/e2e/test_einheit.py`
 
