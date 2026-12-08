@@ -43,11 +43,13 @@ seiten = [p for p in ['dashboard/index.html', 'dashboard/abgemeldet.html', 'app/
 check('jede Seite mit dem Rahmen lädt designs.css als letztes Stylesheet', len(seiten) >= 13
       and all(re.findall(r'<link rel="stylesheet" href="([^"]+)">', lies(p))[-1].endswith('designs.css') for p in seiten), seiten)
 check('Kundenseite und Druck laden designs.css nicht', 'designs.css' not in lies('app/index.html'))
-# Hintergrundmotive: eigene Strichzeichnungen, bewusst blass – eine kräftige Linie hinter Text würde die Lesbarkeit kosten
-motive = sorted(glob.glob(os.path.join(WURZEL, 'app/assets/designs/*.svg')))
-laut = [(os.path.basename(f), w) for f in motive for w in re.findall(r'opacity="([\d.]+)"', open(f, encoding='utf-8').read()) if float(w) > .4]
-check('vier Hintergrundmotive, alle blass (keine Deckkraft über 0,4), ohne Skript und ohne fremde Adressen',
-      len(motive) == 4 and not laut and not [f for f in motive if re.search(r'<script|href=|url\(\s*["\']?https?:', open(f, encoding='utf-8').read())], laut)
+# Hintergrundmotive: eigene Strichzeichnungen, bewusst blass – eine kräftige Linie hinter Text würde die Lesbarkeit kosten.
+# Jede gezeichnete Form (alles außerhalb einer Maske) trägt deshalb ausdrücklich eine Deckkraft, höchstens 0,4.
+motive = {os.path.basename(f)[:-4]: open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(WURZEL, 'app/assets/designs/*.svg'))}
+kraeftig = [(n, form[:60]) for n, t in motive.items() for form in re.findall(r'<path[^>]*>', re.sub(r'<mask.*?</mask>', '', t, flags=re.S))
+            if not (w := re.findall(r'-opacity="([\d.]+)"', form)) or max(map(float, w)) > .4]
+check('je Design mit Zeichnung eine Datei; jede Form blass (Deckkraft gesetzt, höchstens 0,4), ohne Skript und ohne fremde Adressen',
+      sorted(motive) == ZEICHNUNGEN and not kraeftig and not [n for n, t in motive.items() if re.search(r'<script|href=|url\(\s*["\']?https?:', t)], kraeftig)
 # Hell und Dunkel gibt es nur noch als Design (Inhaber 07.12.2026): keine Seite hat einen eigenen Knopf, nur theme.js setzt data-theme
 skripte = [f for f in glob.glob(os.path.join(WURZEL, 'app/assets/*.js')) + glob.glob(os.path.join(WURZEL, 'app/module/*/*.js')) + glob.glob(os.path.join(WURZEL, 'dashboard/*.js'))
            if not f.endswith('theme.js')]
@@ -98,6 +100,21 @@ SEITEN = ['/' + p.removeprefix('app/').removesuffix('index.html') for p in seite
 KONTRAST = lies('tests/e2e/kontrast.js')
 OHNE_HOECHSTENS = 0   # Arten von Text auf einem Bild, die kontrast.js nicht messen kann (Verläufe misst es mit)
 # Übergänge und Schriften fertig (Endlos-Animationen wie Ladekreisel werden nie fertig – nicht abwarten)
+# Design ohne Neuladen und ohne Speichern umstellen – nur die Attribute, wie theme.js sie setzt (geprüft weiter unten gegen STAFL_THEME.design)
+UMSTELLEN = """(d) => { const r = document.documentElement, e = STAFL_THEME.designs.find((x) => x.id === d);
+  if (d === 'standard' || d === 'nacht') r.removeAttribute('data-design'); else r.setAttribute('data-design', d);
+  r.setAttribute('data-theme', e.dunkel ? 'dark' : 'light'); return [r.getAttribute('data-design') || '', r.getAttribute('data-theme')]; }"""
+# Hintergrund je Design (designs.css, Abschnitt 4): Zeichnung, Verlauf oder keiner
+HINTERGRUND = {'standard': 'ohne', 'nacht': 'ohne', 'kontrast': 'ohne', 'cyber': 'verlauf', 'kontor': 'verlauf', 'duester': 'verlauf',
+               'hafen': 'bild', 'hamburg': 'bild', 'reconquista': 'bild', 'tafel': 'bild'}
+ZEICHNUNGEN = sorted(d for d, a in HINTERGRUND.items() if a == 'bild')
+
+
+def hintergrund_art(d, wert):
+    """Art des Hintergrundbilds am body; bei einer Zeichnung muss es die des Designs sein."""
+    return ('bild' if f'designs/{d}.svg' in wert else 'fremdes bild') if 'url(' in wert else 'verlauf' if 'gradient' in wert else 'ohne'
+
+
 RUHIG = "Promise.all(document.getAnimations().filter((a) => !a.effect || a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => document.fonts.ready).then(() => true)"
 
 
@@ -144,22 +161,18 @@ with sync_playwright() as p:
     geladen = pg.evaluate("Promise.all(['600 16px \"Source Serif 4\"', '400 16px \"Chakra Petch\"', '700 16px Caveat', '700 16px Cinzel', '400 16px \"Atkinson Hyperlegible\"'].map((f) => document.fonts.load(f).then((r) => r.length)))")
     check('Schriftdateien werden vom eigenen Server geladen', all(n >= 1 for n in geladen), geladen)
 
-    # Hintergrund je Design (Inhaber 08.12.2026): Zeichnung oder Verlauf am body – auch in der „Einfachen Darstellung“ (stehende
-    # Bilder); Standard, Nacht und Kontrast ohne. Umgestellt wird hier nur am Attribut, die Darstellung steht danach wie vorher.
-    bilder = pg.evaluate("""() => { const r = document.documentElement, vorher = r.getAttribute('data-darstellung'), aus = {};
-      for (const einfach of [false, true]) { if (einfach) r.setAttribute('data-darstellung', 'einfach'); else r.removeAttribute('data-darstellung');
-        for (const e of STAFL_THEME.designs) { if (e.id === 'standard' || e.id === 'nacht') r.removeAttribute('data-design'); else r.setAttribute('data-design', e.id);
-          aus[e.id + (einfach ? ' einfach' : '')] = getComputedStyle(document.body).backgroundImage; } }
-      if (vorher) r.setAttribute('data-darstellung', vorher); else r.removeAttribute('data-darstellung');
-      return aus; }""")
-    art = lambda b: 'bild' if 'url(' in b else 'verlauf' if 'gradient' in b else 'ohne'
-    soll = {'standard': 'ohne', 'nacht': 'ohne', 'kontrast': 'ohne', 'cyber': 'verlauf', 'kontor': 'verlauf', 'duester': 'verlauf',
-            'hafen': 'bild', 'hamburg': 'bild', 'reconquista': 'bild', 'tafel': 'bild'}
-    falsch = {k: b[:60] for k, b in bilder.items() if art(b) != soll[k.split()[0]] or (soll[k.split()[0]] == 'bild' and f"designs/{k.split()[0]}.svg" not in b)}
-    check('jedes Design hat seinen Hintergrund, auch in der „Einfachen Darstellung“; Standard, Nacht und Kontrast haben keinen', len(bilder) == 20 and not falsch, falsch)
-    geliefert = pg.evaluate("""(bs) => Promise.all(bs.map((b) => fetch(b.match(/url\\("([^"]+)"\\)/)[1]).then((r) => [r.status, (r.headers.get('content-type') || '').split(';')[0]])))""",
-                            [bilder[d] for d in ('hafen', 'hamburg', 'reconquista', 'tafel')])
-    check('die Zeichnungen werden vom eigenen Server geliefert', geliefert == [[200, 'image/svg+xml']] * 4, geliefert)
+    # Hintergrund je Design (Inhaber 08.12.2026): Zeichnung oder Verlauf am body – auch in der „Einfachen Darstellung“;
+    # Standard, Nacht und Kontrast ohne. Die Darstellung steht danach wie vorher, das Design setzt der nächste Schritt neu.
+    BILD_AM_BODY = "(einfach) => { const r = document.documentElement, vorher = r.getAttribute('data-darstellung'); r.toggleAttribute('data-darstellung', einfach); if (einfach) r.setAttribute('data-darstellung', 'einfach'); const b = getComputedStyle(document.body).backgroundImage; if (vorher) r.setAttribute('data-darstellung', vorher); else r.removeAttribute('data-darstellung'); return b; }"
+    bilder = {}
+    for d in HINTERGRUND:
+        pg.evaluate(UMSTELLEN, d)
+        bilder[d] = [pg.evaluate(BILD_AM_BODY, False), pg.evaluate(BILD_AM_BODY, True)]
+    falsch = {d: [b[:70] for b in paar] for d, paar in bilder.items() if [hintergrund_art(d, b) for b in paar] != [HINTERGRUND[d]] * 2}
+    check('jedes Design hat seinen Hintergrund, auch in der „Einfachen Darstellung“; Standard, Nacht und Kontrast haben keinen', not falsch, falsch)
+    geliefert = pg.evaluate("""(bs) => Promise.all(bs.map((b) => fetch(b.match(/url\\(["']?([^"')]+)/)[1]).then((r) => [r.status, (r.headers.get('content-type') || '').split(';')[0]])))""",
+                            [bilder[d][0] for d in ZEICHNUNGEN])
+    check('die Zeichnungen werden vom eigenen Server geliefert', geliefert == [[200, 'image/svg+xml']] * len(ZEICHNUNGEN), geliefert)
 
     # Bildschirmfotos: Startseite in jedem Design
     pg.click('#r-design [data-design-zu]'); pg.wait_for_selector('#r-design', state='hidden')
@@ -229,15 +242,13 @@ with sync_playwright() as p:
     # Gemessen wird die Schriftfarbe gegen die Fläche dahinter (kontrast.js, mindestens 4,5:1, große Schrift 3:1). Das Design
     # wird je Reiter ohne Neuladen umgestellt (nur die Attribute, wie theme.js sie setzt) – sonst dauerte der Lauf zu lange.
     A.call('theme_save', {'design': 'hamburg', 'theme': 'light'})
-    UMSTELLEN = """(d) => { const r = document.documentElement, e = STAFL_THEME.designs.find((x) => x.id === d);
-      if (d === 'standard' || d === 'nacht') r.removeAttribute('data-design'); else r.setAttribute('data-design', d);
-      r.setAttribute('data-theme', e.dunkel ? 'dark' : 'light'); return [r.getAttribute('data-design') || '', r.getAttribute('data-theme')]; }"""
     alle = [d['id'] for d in pg.evaluate('STAFL_THEME.designs')]
-    schwach, ohne, verloren, ausgelassen, abweichend, reiter_gesamt = {}, set(), [], [], [], 0
+    schwach, ohne, verloren, ausgelassen, abweichend, ohne_bild, reiter_gesamt = {}, set(), [], [], [], [], 0
 
-    def messen(s):
+    def messen(s, erste_ansicht=False):
         for d in alle:
             if pg.evaluate(UMSTELLEN, d) != gesetzt.get(d, ['', 'dark' if d == 'nacht' else 'light']): abweichend.append(d)
+            if erste_ansicht and hintergrund_art(d, pg.evaluate('getComputedStyle(document.body).backgroundImage')) != HINTERGRUND[d]: ohne_bild.append(f'{s} [{d}]')
             m = pg.evaluate(KONTRAST)
             ohne.update(f"{s} {a}" for a in m['ohne'])
             for f in m['funde']:
@@ -252,7 +263,7 @@ with sync_playwright() as p:
         except PlaywrightTimeout:
             verloren.append(s); continue
         pg.add_style_tag(content='*, *::before, *::after { transition: none !important; animation: none !important; }')
-        pg.evaluate(RUHIG); messen(s)
+        pg.evaluate(RUHIG); messen(s, erste_ansicht=True)
         reiter, i = pg.locator('[role="tab"]:visible'), 0
         while i < min(reiter.count(), 40):   # die Zahl ändert sich mit der Ansicht (Unterreiter kommen und gehen) – je Klick neu zählen
             try:
@@ -264,6 +275,7 @@ with sync_playwright() as p:
             i += 1
     check('das gewählte Design gilt auf jeder Seite, auch ohne gemerkte Wahl im Browser (Startseite, Eingabebereich, alle Module)', not verloren, verloren)
     check('Umstellen im Test setzt dieselben Attribute wie STAFL_THEME.design', not abweichend, sorted(set(abweichend)))
+    check('der Hintergrund des Designs kommt auf jeder Seite an (kein Modul setzt dem body einen eigenen)', not ohne_bild, ohne_bild[:12])
     check(f'jeder Reiter ließ sich öffnen ({reiter_gesamt} Reiter auf {len(SEITEN)} Seiten)', reiter_gesamt >= 40 and not ausgelassen, ausgelassen)
     check(f'jeder Text in jedem Design lesbar ({len(SEITEN)} Seiten, {reiter_gesamt} Reiter, {len(alle)} Designs)', not schwach, list(schwach.items())[:60])
     print('nicht messbar (Fläche ist Verlauf oder Bild):', len(ohne), sorted(ohne)[:40])
