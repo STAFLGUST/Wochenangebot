@@ -883,7 +883,7 @@ Glas; Modulfarben nur an den Symbolen.
   eigenes Attribut; Kontor, Cyber, Düster, Hamburg, Hafen, Kreidetafel, Reconquista und Kontrast setzen
   `<html data-design="…">` und dazu `data-theme` passend zu ihrer Helligkeit (`theme.js`, vor dem ersten Zeichnen aus
   `localStorage` `stafl.design`, nach der Anmeldung vom Konto: `STAFL_THEME.konto`). Gewählt wird im Fenster „Design
-  wählen“ (Knopf im Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
+  wählen“ (eigene Zeile über dem Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
   theme}` am eigenen Konto. Hell und Dunkel gibt es nur als „Standard“ bzw. „Nacht“ – ohne eigenen Knopf.
   **Lesbarkeit ist geprüft:** Die Testgruppe `designs` misst auf jeder Seite, in jedem Reiter und in jedem Design die
   Schriftfarbe gegen die Fläche dahinter (`tests/e2e/kontrast.js`, mindestens 4,5:1, große Schrift 3:1; auch Feldwerte und

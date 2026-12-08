@@ -93,6 +93,7 @@ SEITEN = ['/' + p.removeprefix('app/').removesuffix('index.html') for p in seite
 KONTRAST = lies('tests/e2e/kontrast.js')
 OHNE_HOECHSTENS = 0   # Arten von Text auf einem Bild, die kontrast.js nicht messen kann (Verläufe misst es mit)
 # Übergänge und Schriften fertig (Endlos-Animationen wie Ladekreisel werden nie fertig – nicht abwarten)
+OHNE_BEWEGUNG = '*, *::before, *::after { transition: none !important; animation: none !important; }'   # Farben beim Umstellen sofort am Ziel
 RUHIG = "Promise.all(document.getAnimations().filter((a) => !a.effect || a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => document.fonts.ready).then(() => true)"
 
 
@@ -229,7 +230,7 @@ with sync_playwright() as p:
             pg.wait_for_function("document.documentElement.getAttribute('data-design') === 'hamburg' && document.documentElement.getAttribute('data-theme') === 'light' && !!document.querySelector('.r-leiste a')", timeout=8000)
         except PlaywrightTimeout:
             verloren.append(s); continue
-        pg.add_style_tag(content='*, *::before, *::after { transition: none !important; animation: none !important; }')
+        pg.add_style_tag(content=OHNE_BEWEGUNG)
         pg.evaluate(RUHIG); messen(s)
         reiter, i = pg.locator('[role="tab"]:visible'), 0
         while i < min(reiter.count(), 40):   # die Zahl ändert sich mit der Ansicht (Unterreiter kommen und gehen) – je Klick neu zählen
@@ -240,6 +241,19 @@ with sync_playwright() as p:
             except PlaywrightTimeout:
                 ausgelassen.append(f'{s} Reiter {i}')
             i += 1
+    # Aufgeklappte Seitenleiste: Name, Rolle und Gruppentitel stehen nur dort – in jedem Design lesbar, Name und Rolle je in einer Zeile.
+    # Steht vor den Prüfungen weiter unten, weil messen() in „schwach“ schreibt.
+    pg.goto(B + '/dashboard/'); pg.wait_for_selector('#db-grid .db-tile[data-modul]')
+    pg.add_style_tag(content=OHNE_BEWEGUNG)
+    pg.hover('#r-leiste'); pg.wait_for_selector('#r-nutzer-name', state='visible'); pg.evaluate(RUHIG)
+    messen('Seitenleiste offen')
+    umbrochen = []
+    for d in alle:
+        pg.evaluate(UMSTELLEN, d); pg.evaluate(RUHIG)   # die Schrift des Designs muss geladen sein, sonst misst man die Ersatzschrift
+        zeilen = pg.evaluate("['#r-nutzer-name', '#r-rolle'].map((s) => { const e = document.querySelector(s); return Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); })")
+        if zeilen != [1, 1]: umbrochen.append((d, zeilen))
+        if d in ('reconquista', 'hamburg', 'standard'): pg.locator('#r-leiste').screenshot(path=SH + f'/designs-leiste-{d}.png')
+    check('Seitenleiste unten: Name und Rolle passen in jedem Design in eine Zeile', not umbrochen, umbrochen)
     check('das gewählte Design gilt auf jeder Seite, auch ohne gemerkte Wahl im Browser (Startseite, Eingabebereich, alle Module)', not verloren, verloren)
     check('Umstellen im Test setzt dieselben Attribute wie STAFL_THEME.design', not abweichend, sorted(set(abweichend)))
     check(f'jeder Reiter ließ sich öffnen ({reiter_gesamt} Reiter auf {len(SEITEN)} Seiten)', reiter_gesamt >= 40 and not ausgelassen, ausgelassen)
@@ -264,7 +278,10 @@ with sync_playwright() as p:
     lg = pg.evaluate(LAGE)
     check('390 px: Design vom Konto übernommen (hell, wie das Design), kein waagerechtes Scrollen', lg['design'] == 'hamburg' and lg['thema'] == 'light' and lg['breit'] <= 390, lg)
     pg.evaluate(RUHIG); pg.screenshot(path=SH + '/designs-hamburg-mobil.png')
-    pg.click('#r-menue'); pg.wait_for_selector('#r-design-knopf', state='visible'); pg.click('#r-design-knopf'); pg.wait_for_selector('#r-design[open]')
+    pg.click('#r-menue'); pg.wait_for_selector('#r-design-knopf', state='visible'); pg.evaluate(RUHIG)
+    pg.screenshot(path=SH + '/designs-menue-mobil.png')
+    check('390 px: geöffnetes Menü lesbar (Name, Rolle, „Design wählen“)', not pg.evaluate(KONTRAST)['funde'], pg.evaluate(KONTRAST)['funde'][:4])
+    pg.click('#r-design-knopf'); pg.wait_for_selector('#r-design[open]')
     check('390 px: Fenster passt, Wahl antippbar (≥ 44 px)', pg.evaluate("document.documentElement.scrollWidth") <= 390
           and pg.evaluate("Math.min(...[...document.querySelectorAll('#r-design [data-design-wahl]')].map((b) => b.getBoundingClientRect().height))") >= 44)
     pg.evaluate(RUHIG); pg.screenshot(path=SH + '/designs-fenster-mobil.png')

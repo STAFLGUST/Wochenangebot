@@ -135,7 +135,8 @@ body.r { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--r-g
 
 /* ── Seitenleiste ── */
 .r-leiste { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
-  display: flex; flex-direction: column; gap: 14px; padding: 16px 8px 12px; background: var(--r-leiste); border-right: 1px solid var(--r-linie); }
+  display: flex; flex-direction: column; gap: 14px; padding: 16px 8px 12px; background: var(--r-leiste); border-right: 1px solid var(--r-linie);
+  color: var(--r-text); }   /* eigene Schriftfarbe: Designs mit dunkler Leiste belegen --r-text nur hier um – geerbt käme die Farbe der Seite */
 .r-leiste[hidden] { display: none; }
 .r-kopf { display: flex; align-items: center; gap: 4px; }
 .r-marke { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 9px; text-decoration: none; }
@@ -152,7 +153,9 @@ body.r { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--r-g
 .r-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .r-eintrag { position: relative; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 9px;
   color: var(--r-text); font-size: 13px; font-weight: 500; line-height: 1.25; text-decoration: none; }
-a.r-eintrag:hover { background: var(--r-hover); color: var(--r-text); }
+:is(a, button).r-eintrag:hover { background: var(--r-hover); color: var(--r-text); }
+/* „Design wählen“ ist ein Knopf in der Gestalt eines Eintrags – eigene Zeile über Name und Abmelden (im Fuß daneben blieb für den Namen zu wenig Platz) */
+button.r-eintrag { width: 100%; margin: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
 /* Die Schrift der Leiste und der Suche gehört dem Rahmen: Die Linkfarbe eines Moduls („.modul a“) darf sie nie umfärben
    (QM-System 16.11.2026, Container-Import 19.11.2026). Bewusst mit !important: Jede Regel ohne es verliert gegen eine
    Modulregel mit genug Selektoren (z. B. zwei :not()). Hover und aktiver Eintrag setzen dieselbe Farbe, gesperrte Einträge
