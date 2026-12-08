@@ -54,7 +54,7 @@
 :root[data-design="cyber"], [data-design-vorschau="cyber"] {
   --r-grund: #070b14; --r-leiste: #0a101d; --r-flaeche: #0d1524; --r-flaeche-2: #111b2e;
   --r-text: #e3eefa; --r-text-2: #b9c9dc; --r-leise: #8ea2bd; --r-zart: #5d7089;
-  --r-linie: rgba(0, 229, 255, .16); --r-linie-2: rgba(0, 229, 255, .32); --r-aktiv: rgba(0, 229, 255, .12); --r-hover: rgba(0, 229, 255, .07);
+  --r-linie: rgba(0, 229, 255, .26); --r-linie-2: rgba(0, 229, 255, .42); --r-aktiv: rgba(0, 229, 255, .12); --r-hover: rgba(0, 229, 255, .07);
   --r-akzent: #00e5ff; --r-akzent-hover: #6ff0ff; --r-akzent-ink: #03131a; --r-akzent-text: #5cecff;
   --r-fokus: 0 0 0 3px rgba(0, 229, 255, .5); --r-schatten: none; --r-schatten-aktiv: inset 3px 0 0 #ff3df0;
   --d-akz: #5cecff; --d-akz-hover: #9af4ff; --d-akz-ink: #03131a; --d-akz-weiss: #086070;
@@ -197,8 +197,6 @@
 
 /* Cyber: abgeschrägte Ecken an Knöpfen und Kacheln (nie an Behältern mit Menüs – clip-path schnitte sie ab), Raster im Grund.
    Mit Tastaturfokus ohne Schnitt, damit der Fokusrahmen ganz sichtbar bleibt. */
-:root[data-design="cyber"] body.r { background-image: linear-gradient(rgba(0, 229, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .045) 1px, transparent 1px); background-size: 32px 32px; }
-:root[data-design="cyber"][data-darstellung="einfach"] body.r { background-image: none; }
 :root[data-design="cyber"] body.r :is(.btn, .db-knopf) { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); text-transform: uppercase; letter-spacing: .05em; }
 :root[data-design="cyber"] body.r .db-tile { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
 :root:is([data-design="cyber"], [data-design="reconquista"]) body.r :is(.btn, .db-knopf, .db-tile):focus-visible { clip-path: none; }
@@ -226,6 +224,29 @@
 /* Kontrast: dicke Linien, harte Schatten */
 :root[data-design="kontrast"] body.r :is(.r-karte, .db-tile:not(.off), dialog.modal) { border: 2px solid #000000; box-shadow: 5px 5px 0 #000000; }
 :root[data-design="kontrast"] body.r :is(.btn, .db-knopf) { border-width: 2px; }
+
+/* ── 4. Hintergrund: ein leises Motiv je Design, hinter allen Flächen und am Bildschirm fest (Vorschlag 08.12.2026) ──
+   Die Motive sind Strichzeichnungen in den Farben des Designs (app/assets/designs/*.svg). Text steht nie direkt darauf:
+   Sie sitzen am unteren Rand, wo Karten und Tabellen sie verdecken, sobald dort Inhalt steht. */
+:root[data-design="cyber"] body.r {
+  background-image: radial-gradient(70vw 60vh at 100% 0, rgba(0, 229, 255, .11), transparent 65%), radial-gradient(60vw 60vh at 0 100%, rgba(255, 61, 240, .08), transparent 65%),
+    linear-gradient(rgba(0, 229, 255, .1) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .1) 1px, transparent 1px),
+    linear-gradient(rgba(0, 229, 255, .04) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .04) 1px, transparent 1px);
+  background-size: auto, auto, 160px 160px, 160px 160px, 32px 32px, 32px 32px; background-attachment: fixed; }
+:root[data-design="cyber"] body.r :is(h2, h3)::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 9px; vertical-align: middle; background: #ff3df0; }
+:root[data-design="hafen"] body.r { background-image: url(designs/hafen.svg); background-repeat: no-repeat; background-position: right bottom; background-size: min(1200px, 94vw) auto; background-attachment: fixed; }
+:root[data-design="hamburg"] body.r { background-image: url(designs/hamburg.svg); background-repeat: no-repeat; background-position: right bottom; background-size: min(1200px, 94vw) auto; background-attachment: fixed; }
+:root[data-design="reconquista"] body.r {
+  background-image: url(designs/reconquista.svg), radial-gradient(120% 95% at 50% 40%, transparent 55%, rgba(120, 70, 20, .17));
+  background-repeat: no-repeat; background-position: right bottom, 0 0; background-size: min(1200px, 94vw) auto, auto; background-attachment: fixed; }
+:root[data-design="tafel"] body.r {
+  background-image: url(designs/tafel.svg), radial-gradient(42vw 34vh at 22% 28%, rgba(255, 255, 255, .04), transparent 70%), radial-gradient(50vw 40vh at 78% 72%, rgba(255, 255, 255, .035), transparent 70%);
+  background-repeat: no-repeat; background-position: right 3vw bottom 3vh, 0 0, 0 0; background-size: min(460px, 60vw) auto, auto, auto; background-attachment: fixed; }
+:root[data-design="kontor"] body.r {   /* Kontorbuch: Zeilenlinien und doppelte rote Randlinie */
+  background-image: linear-gradient(90deg, transparent 0 108px, rgba(150, 40, 40, .2) 108px 109px, transparent 109px 112px, rgba(150, 40, 40, .2) 112px 113px, transparent 113px),
+    repeating-linear-gradient(transparent 0 27px, rgba(30, 60, 45, .075) 27px 28px); }
+:root[data-design="duester"] body.r {
+  background-image: radial-gradient(60vw 55vh at 100% 0, rgba(181, 56, 42, .17), transparent 70%), radial-gradient(55vw 50vh at 0 100%, rgba(255, 255, 255, .035), transparent 70%); background-attachment: fixed; }
 
 /* ── Fenster „Design wählen“ (rahmen.js) ── */
 .r-design-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
