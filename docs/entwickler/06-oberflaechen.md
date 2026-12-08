@@ -883,7 +883,7 @@ Glas; Modulfarben nur an den Symbolen.
   eigenes Attribut; Kontor, Cyber, Düster, Hamburg, Hafen, Kreidetafel, Reconquista und Kontrast setzen
   `<html data-design="…">` und dazu `data-theme` passend zu ihrer Helligkeit (`theme.js`, vor dem ersten Zeichnen aus
   `localStorage` `stafl.design`, nach der Anmeldung vom Konto: `STAFL_THEME.konto`). Gewählt wird im Fenster „Design
-  wählen“ (Knopf im Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
+  wählen“ (eigene Zeile über dem Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
   theme}` am eigenen Konto. Hell und Dunkel gibt es nur als „Standard“ bzw. „Nacht“ – ohne eigenen Knopf.
   **Hintergrund je Design** (Inhaber 08.12.2026, `designs.css` Abschnitt 4): das Hintergrundbild des `body`, fest am
   Bildschirm (nur die Zeilenlinien von Kontor laufen mit dem Inhalt mit), hinter allen Flächen – Verläufe (Cyber, Kontor, Düster) oder eine eigene Strichzeichnung aus

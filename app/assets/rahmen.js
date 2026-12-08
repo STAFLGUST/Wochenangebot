@@ -267,10 +267,10 @@
       + gruppe('In Entwicklung', bald.map(zeile).join(''))
       + '<div class="r-luecke"></div>'
       + gruppe('Verwaltung &amp; Daten', verw.map(zeile).join(''))
+      + (name && window.STAFL_THEME ? `<button class="r-eintrag" id="r-design-knopf" type="button" aria-haspopup="dialog">${symbol('design')}<span class="r-text">Design wählen</span></button>` : '')
       + `<div class="r-fuss"><span class="r-initialen" id="r-initialen" title="${esc(name)}" aria-hidden="true">${esc(initialen(name))}</span>`
       + `<span class="r-person"><span class="sr-only">Angemeldet als </span><span class="r-name" id="r-nutzer-name">${esc(name)}</span>`
       + (n.rollenName ? `<span class="r-rolle" id="r-rolle">${esc(n.rollenName)}</span>` : '') + '</span>'
-      + (name && window.STAFL_THEME ? `<button class="r-abmelden" id="r-design-knopf" type="button" aria-haspopup="dialog" aria-label="Design wählen" title="Design wählen">${symbol('design')}</button>` : '')
       + (o.abmelden ? `<button class="r-abmelden" id="r-abmelden" type="button" aria-label="Abmelden" title="Abmelden">${symbol('abmelden')}</button>` : '') + '</div>';
     if (o.abmelden) nav.querySelector('#r-abmelden').addEventListener('click', o.abmelden);
     const dk = nav.querySelector('#r-design-knopf');

@@ -256,10 +256,13 @@
   background-position: right 3vw bottom 3vh, 0 0, 0 0; background-size: min(460px, 60vw) auto, auto, auto; }
 :root[data-design="reconquista"][data-darstellung="einfach"] body.r { background-image: url(designs/reconquista.svg); }
 :root[data-design="tafel"][data-darstellung="einfach"] body.r { background-image: url(designs/tafel.svg); }
-/* Kontorbuch: Zeilenlinien am body, sie laufen mit dem Inhalt mit wie Papier. Die doppelte rote Randlinie sitzt am linken
-   Rand der Inhaltsspalte, im freien Streifen vor dem Inhalt – am body liefe sie je nach Breite der Leiste durch den Text. */
+/* Kontorbuch: Zeilenlinien am body, sie laufen mit dem Inhalt mit wie Papier. Die doppelte rote Randlinie steht fest am
+   linken Rand der Inhaltsspalte, im freien Streifen vor dem Inhalt (7–12 px; der Inhalt beginnt bei 16 bzw. 24 px) und
+   hinter allem, was dort eine eigene Fläche hat. Ohne „left“ steht ein festes Element dort, wo es im Fluss stünde – also
+   richtig bei schmaler, festgestellter und fehlender Seitenleiste (am body liefe die Linie je nach Leiste durch den Text). */
 :root[data-design="kontor"] body.r { background-image: repeating-linear-gradient(transparent 0 27px, rgba(30, 60, 45, .075) 27px 28px); background-attachment: scroll; }
-:root[data-design="kontor"] body.r .r-inhalt { background-image: linear-gradient(90deg, transparent 0 7px, rgba(150, 40, 40, .2) 7px 8px, transparent 8px 11px, rgba(150, 40, 40, .2) 11px 12px, transparent 12px); }
+:root[data-design="kontor"] body.r .r-inhalt::before { content: ""; position: fixed; z-index: -1; top: 0; bottom: 0; width: 5px; margin-left: 7px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(150, 40, 40, .2) 1px, transparent 1px 4px, rgba(150, 40, 40, .2) 4px); }
 :root[data-design="duester"]:not([data-darstellung="einfach"]) body.r {   /* nur ein Lichtschein – in der einfachen Darstellung entfällt er */
   background-image: radial-gradient(60vw 55vh at 100% 0, rgba(181, 56, 42, .17), transparent 70%), radial-gradient(55vw 50vh at 0 100%, rgba(255, 255, 255, .035), transparent 70%); background-attachment: fixed; }
 /* Die Fußzeile einer Seite steht unten auf dem Seitengrund, also meist über der Zeichnung: ein Hof in der Farbe des Grunds */
