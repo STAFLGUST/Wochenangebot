@@ -173,7 +173,7 @@ a.r-eintrag[aria-current="page"] { background: var(--r-aktiv); box-shadow: var(-
 .r-fuss { display: flex; align-items: center; gap: 8px; padding: 10px 0 0 10px; border-top: 1px solid var(--r-linie); }
 .r-initialen { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--r-akzent); color: var(--r-akzent-ink);
   font-size: 10px; font-weight: 700; letter-spacing: .02em; }
-.r-person { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; hyphens: auto; }   /* lange Wörter mit Trennstrich statt mitten im Wort brechen */
+.r-person { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .r-name { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
 .r-rolle { font-size: 11px; color: var(--r-leise); overflow-wrap: anywhere; }
 .r-abmelden { flex: none; width: 34px; height: 34px; border: 0; border-radius: 9px; display: grid; place-items: center; background: transparent; color: var(--r-text-2); cursor: pointer; }
