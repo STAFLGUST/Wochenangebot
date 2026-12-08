@@ -225,19 +225,22 @@
 :root[data-design="kontrast"] body.r :is(.r-karte, .db-tile:not(.off), dialog.modal) { border: 2px solid #000000; box-shadow: 5px 5px 0 #000000; }
 :root[data-design="kontrast"] body.r :is(.btn, .db-knopf) { border-width: 2px; }
 
-/* ── 4. Hintergrund: ein leises Motiv je Design, hinter allen Flächen und am Bildschirm fest (Vorschlag 08.12.2026) ──
-   Die Motive sind Strichzeichnungen in den Farben des Designs (app/assets/designs/*.svg). Text steht nie direkt darauf:
-   Sie sitzen am unteren Rand, wo Karten und Tabellen sie verdecken, sobald dort Inhalt steht. */
+/* ── 4. Hintergrund: ein leises Motiv je Design (Inhaber 08.12.2026) ──
+   Das Motiv ist das Hintergrundbild des body: Es liegt hinter allen Flächen und steht am Bildschirm fest (unten rechts),
+   Karten und Tabellen verdecken es. Die Zeichnungen sind eigene Strichzeichnungen in den Farben des Designs
+   (app/assets/designs/*.svg, bewusst blass: keine Deckkraft über 0,4 – der Test prüft das). Sie gelten auch in der
+   „Einfachen Darstellung“ – es sind stehende Bilder ohne Bewegung. Standard, Nacht und Kontrast haben kein Motiv. */
 :root[data-design="cyber"] body.r {
   background-image: radial-gradient(70vw 60vh at 100% 0, rgba(0, 229, 255, .11), transparent 65%), radial-gradient(60vw 60vh at 0 100%, rgba(255, 61, 240, .08), transparent 65%),
     linear-gradient(rgba(0, 229, 255, .1) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .1) 1px, transparent 1px),
     linear-gradient(rgba(0, 229, 255, .04) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .04) 1px, transparent 1px);
   background-size: auto, auto, 160px 160px, 160px 160px, 32px 32px, 32px 32px; background-attachment: fixed; }
-:root[data-design="cyber"] body.r :is(h2, h3)::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 9px; vertical-align: middle; background: #ff3df0; }
+/* Strich vor Überschriften – nicht in aufklappbaren Bereichen: dort steht schon das Dreieck des Moduls (REWE) */
+:root[data-design="cyber"] body.r :is(h2, h3):not(summary *)::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 9px; vertical-align: middle; background: #ff3df0; }
 :root[data-design="hafen"] body.r { background-image: url(designs/hafen.svg); background-repeat: no-repeat; background-position: right bottom; background-size: min(1200px, 94vw) auto; background-attachment: fixed; }
 :root[data-design="hamburg"] body.r { background-image: url(designs/hamburg.svg); background-repeat: no-repeat; background-position: right bottom; background-size: min(1200px, 94vw) auto; background-attachment: fixed; }
 :root[data-design="reconquista"] body.r {
-  background-image: url(designs/reconquista.svg), radial-gradient(120% 95% at 50% 40%, transparent 55%, rgba(120, 70, 20, .17));
+  background-image: url(designs/reconquista.svg), radial-gradient(120% 95% at 50% 40%, transparent 60%, rgba(120, 70, 20, .1));
   background-repeat: no-repeat; background-position: right bottom, 0 0; background-size: min(1200px, 94vw) auto, auto; background-attachment: fixed; }
 :root[data-design="tafel"] body.r {
   background-image: url(designs/tafel.svg), radial-gradient(42vw 34vh at 22% 28%, rgba(255, 255, 255, .04), transparent 70%), radial-gradient(50vw 40vh at 78% 72%, rgba(255, 255, 255, .035), transparent 70%);
@@ -247,6 +250,9 @@
     repeating-linear-gradient(transparent 0 27px, rgba(30, 60, 45, .075) 27px 28px); }
 :root[data-design="duester"] body.r {
   background-image: radial-gradient(60vw 55vh at 100% 0, rgba(181, 56, 42, .17), transparent 70%), radial-gradient(55vw 50vh at 0 100%, rgba(255, 255, 255, .035), transparent 70%); background-attachment: fixed; }
+/* Die Fußzeile einer Seite steht als einziger Text unten auf dem Seitengrund, also über der Zeichnung: ein Hof in der Farbe des Grunds hält sie lesbar */
+:root:is([data-design="hafen"], [data-design="hamburg"], [data-design="reconquista"], [data-design="tafel"]) body.r :is(footer, .rw-fuss) {
+  text-shadow: 0 0 2px var(--r-grund), 0 0 5px var(--r-grund), 0 0 9px var(--r-grund), 0 0 9px var(--r-grund); }
 
 /* ── Fenster „Design wählen“ (rahmen.js) ── */
 .r-design-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }

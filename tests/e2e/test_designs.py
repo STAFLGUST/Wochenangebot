@@ -43,6 +43,11 @@ seiten = [p for p in ['dashboard/index.html', 'dashboard/abgemeldet.html', 'app/
 check('jede Seite mit dem Rahmen lädt designs.css als letztes Stylesheet', len(seiten) >= 13
       and all(re.findall(r'<link rel="stylesheet" href="([^"]+)">', lies(p))[-1].endswith('designs.css') for p in seiten), seiten)
 check('Kundenseite und Druck laden designs.css nicht', 'designs.css' not in lies('app/index.html'))
+# Hintergrundmotive: eigene Strichzeichnungen, bewusst blass – eine kräftige Linie hinter Text würde die Lesbarkeit kosten
+motive = sorted(glob.glob(os.path.join(WURZEL, 'app/assets/designs/*.svg')))
+laut = [(os.path.basename(f), w) for f in motive for w in re.findall(r'opacity="([\d.]+)"', open(f, encoding='utf-8').read()) if float(w) > .4]
+check('vier Hintergrundmotive, alle blass (keine Deckkraft über 0,4), ohne Skript und ohne fremde Adressen',
+      len(motive) == 4 and not laut and not [f for f in motive if re.search(r'<script|href=|url\(\s*["\']?https?:', open(f, encoding='utf-8').read())], laut)
 # Hell und Dunkel gibt es nur noch als Design (Inhaber 07.12.2026): keine Seite hat einen eigenen Knopf, nur theme.js setzt data-theme
 skripte = [f for f in glob.glob(os.path.join(WURZEL, 'app/assets/*.js')) + glob.glob(os.path.join(WURZEL, 'app/module/*/*.js')) + glob.glob(os.path.join(WURZEL, 'dashboard/*.js'))
            if not f.endswith('theme.js')]
@@ -138,6 +143,23 @@ with sync_playwright() as p:
           and lagen['hafen']['kachel'] == '18px' and lagen['tafel']['kachel'].startswith('255px') and lagen['hamburg']['kachel'] == '4px', lagen)
     geladen = pg.evaluate("Promise.all(['600 16px \"Source Serif 4\"', '400 16px \"Chakra Petch\"', '700 16px Caveat', '700 16px Cinzel', '400 16px \"Atkinson Hyperlegible\"'].map((f) => document.fonts.load(f).then((r) => r.length)))")
     check('Schriftdateien werden vom eigenen Server geladen', all(n >= 1 for n in geladen), geladen)
+
+    # Hintergrund je Design (Inhaber 08.12.2026): Zeichnung oder Verlauf am body – auch in der „Einfachen Darstellung“ (stehende
+    # Bilder); Standard, Nacht und Kontrast ohne. Umgestellt wird hier nur am Attribut, die Darstellung steht danach wie vorher.
+    bilder = pg.evaluate("""() => { const r = document.documentElement, vorher = r.getAttribute('data-darstellung'), aus = {};
+      for (const einfach of [false, true]) { if (einfach) r.setAttribute('data-darstellung', 'einfach'); else r.removeAttribute('data-darstellung');
+        for (const e of STAFL_THEME.designs) { if (e.id === 'standard' || e.id === 'nacht') r.removeAttribute('data-design'); else r.setAttribute('data-design', e.id);
+          aus[e.id + (einfach ? ' einfach' : '')] = getComputedStyle(document.body).backgroundImage; } }
+      if (vorher) r.setAttribute('data-darstellung', vorher); else r.removeAttribute('data-darstellung');
+      return aus; }""")
+    art = lambda b: 'bild' if 'url(' in b else 'verlauf' if 'gradient' in b else 'ohne'
+    soll = {'standard': 'ohne', 'nacht': 'ohne', 'kontrast': 'ohne', 'cyber': 'verlauf', 'kontor': 'verlauf', 'duester': 'verlauf',
+            'hafen': 'bild', 'hamburg': 'bild', 'reconquista': 'bild', 'tafel': 'bild'}
+    falsch = {k: b[:60] for k, b in bilder.items() if art(b) != soll[k.split()[0]] or (soll[k.split()[0]] == 'bild' and f"designs/{k.split()[0]}.svg" not in b)}
+    check('jedes Design hat seinen Hintergrund, auch in der „Einfachen Darstellung“; Standard, Nacht und Kontrast haben keinen', len(bilder) == 20 and not falsch, falsch)
+    geliefert = pg.evaluate("""(bs) => Promise.all(bs.map((b) => fetch(b.match(/url\\("([^"]+)"\\)/)[1]).then((r) => [r.status, (r.headers.get('content-type') || '').split(';')[0]])))""",
+                            [bilder[d] for d in ('hafen', 'hamburg', 'reconquista', 'tafel')])
+    check('die Zeichnungen werden vom eigenen Server geliefert', geliefert == [[200, 'image/svg+xml']] * 4, geliefert)
 
     # Bildschirmfotos: Startseite in jedem Design
     pg.click('#r-design [data-design-zu]'); pg.wait_for_selector('#r-design', state='hidden')

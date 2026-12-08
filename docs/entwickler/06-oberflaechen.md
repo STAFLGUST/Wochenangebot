@@ -885,6 +885,12 @@ Glas; Modulfarben nur an den Symbolen.
   `localStorage` `stafl.design`, nach der Anmeldung vom Konto: `STAFL_THEME.konto`). Gewählt wird im Fenster „Design
   wählen“ (Knopf im Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
   theme}` am eigenen Konto. Hell und Dunkel gibt es nur als „Standard“ bzw. „Nacht“ – ohne eigenen Knopf.
+  **Hintergrund je Design** (Inhaber 08.12.2026, `designs.css` Abschnitt 4): das Hintergrundbild des `body`, fest am
+  Bildschirm, hinter allen Flächen – Verläufe (Cyber, Kontor, Düster) oder eine eigene Strichzeichnung aus
+  `app/assets/designs/*.svg` (Hafen, Hamburg, Reconquista, Kreidetafel); Standard, Nacht und Kontrast ohne. Die Motive
+  gelten auch in der „Einfachen Darstellung“ (stehende Bilder). Eine Zeichnung bleibt blass (keine Deckkraft über 0,4,
+  der Test prüft das), enthält weder Skript noch fremde Adressen und sitzt unten rechts; die Fußzeile einer Seite
+  (`<footer>`) bekommt dort einen Hof in der Farbe des Grunds. Module setzen dem `body` keinen eigenen Hintergrund.
   **Lesbarkeit ist geprüft:** Die Testgruppe `designs` misst auf jeder Seite, in jedem Reiter und in jedem Design die
   Schriftfarbe gegen die Fläche dahinter (`tests/e2e/kontrast.js`, mindestens 4,5:1, große Schrift 3:1; auch Feldwerte und
   Platzhalter, auf Verläufen die ungünstigste Farbe). Neue Farben eines Moduls müssen in hell und dunkel und auf getönten
