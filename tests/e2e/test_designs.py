@@ -54,12 +54,27 @@ seiten = [p for p in ['dashboard/index.html', 'dashboard/abgemeldet.html', 'app/
 check('jede Seite mit dem Rahmen lädt designs.css als letztes Stylesheet', len(seiten) >= 13
       and all(re.findall(r'<link rel="stylesheet" href="([^"]+)">', lies(p))[-1].endswith('designs.css') for p in seiten), seiten)
 check('Kundenseite und Druck laden designs.css nicht', 'designs.css' not in lies('app/index.html'))
-# Hintergrundmotive: eigene Strichzeichnungen. Beim Scrollen läuft Text, der auf dem Seitengrund steht, über die Zeichnung –
-# MOTIV nennt deshalb je Design die Farben jeder gezeichneten Form (Füllung, Strich, beides übereinander), und kontrast.js
-# misst jeden Text auf dem Seitengrund auch gegen sie. Damit das vollständig ist, trägt jede Form ihre Deckkraft ausdrücklich.
+# Hintergrundmotive: eigene Strichzeichnungen. Beim Scrollen läuft Text, der auf dem Seitengrund steht, über die Zeichnung.
+# Gefüllte Flächen sind dort Hintergrund des Texts: MOTIV nennt ihre Farben, kontrast.js misst jeden Text auch gegen sie.
+# Striche sind dünn (unter 3 px) und zählen dort nicht als Fläche; damit sie nicht stören, bleibt der Nebentext des Designs
+# (--r-leise) auch genau auf jedem Strich – samt Füllung darunter – bei mindestens 4,5:1. Dafür trägt jede Form ihre
+# Deckkraft ausdrücklich.
+def farbzahl(hexa):
+    return tuple(bytes.fromhex(hexa[1:]))
+
+
+def kontrast(schrift, grund, lagen):
+    """Kontrast der Schrift gegen den Grund, über dem die Lagen (Farbe, Deckkraft) der Reihe nach liegen."""
+    for farbe, deck in lagen:
+        grund = tuple(f * deck + g * (1 - deck) for f, g in zip(farbe, grund))
+    a, b = (sum(w * ((v / 255 / 12.92) if v / 255 <= .03928 else ((v / 255 + .055) / 1.055) ** 2.4) for w, v in zip((.2126, .7152, .0722), c)) for c in (schrift, grund))
+    return (max(a, b) + .05) / (min(a, b) + .05)
+
+
 motive = {os.path.basename(f)[:-4]: open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(WURZEL, 'app/assets/designs/*.svg'))}
-MOTIV, unklar = {}, []
+MOTIV, unklar, kraeftig = {}, [], []
 for n, t in motive.items():
+    farben = dict(re.findall(r'(--r-grund|--r-leise): (#[0-9a-f]{6})', re.search(rf':root\[data-design="{n}"\], \[data-design-vorschau="{n}"\] \{{(.*?)\n\}}', css, re.S).group(1)))
     t = re.sub(r'<mask.*?</mask>', '', t, flags=re.S)   # Masken zeichnen nichts
     gruppe = dict(re.findall(r'(stroke|fill)="([^"]+)"', (re.search(r'<g [^>]*>', t) or [''])[0]))
     for form in re.findall(r'<path[^>]*>', t):
@@ -67,12 +82,14 @@ for n, t in motive.items():
         for art in ('fill', 'stroke'):   # in dieser Reihenfolge zeichnet der Browser
             farbe = a.get(art, gruppe.get(art, 'none'))
             if farbe == 'none': continue
-            if not re.fullmatch(r'#[0-9a-f]{6}', farbe) or art + '-opacity' not in a: unklar.append((n, form[:60]))
-            else: lagen.append('rgba(%d, %d, %d, %s)' % (*bytes.fromhex(farbe[1:]), a[art + '-opacity']))
+            if not re.fullmatch(r'#[0-9a-f]{6}', farbe) or art + '-opacity' not in a or float(a.get('stroke-width', 1)) >= 3: unklar.append((n, form[:60])); continue
+            lagen.append((farbzahl(farbe), float(a[art + '-opacity'])))
+            if art == 'fill': MOTIV.setdefault(n, []).append('rgba(%d, %d, %d, %s)' % (*lagen[-1][0], a['fill-opacity']))
         if not lagen: unklar.append((n, form[:60]))
-        MOTIV.setdefault(n, []).extend([[x] for x in lagen] + ([lagen] if len(lagen) > 1 else []))
-check('je Design mit Zeichnung eine Datei; jede Form mit Farbe und ausdrücklicher Deckkraft, ohne Skript und ohne fremde Adressen',
+        elif (k := kontrast(farbzahl(farben['--r-leise']), farbzahl(farben['--r-grund']), lagen)) < 4.5: kraeftig.append((n, round(k, 2), form[:60]))
+check('je Design mit Zeichnung eine Datei; jede Form mit Farbe und ausdrücklicher Deckkraft, Striche unter 3 px, ohne Skript und ohne fremde Adressen',
       sorted(motive) == ZEICHNUNGEN and not unklar and not [n for n, t in motive.items() if re.search(r'<script|href=|url\(\s*["\']?https?:', t)], unklar)
+check('Zeichnungen blass: Nebentext bleibt auch auf dem kräftigsten Strich bei mindestens 4,5:1', not kraeftig, kraeftig)
 # Hell und Dunkel gibt es nur noch als Design (Inhaber 07.12.2026): keine Seite hat einen eigenen Knopf, nur theme.js setzt data-theme
 skripte = [f for f in glob.glob(os.path.join(WURZEL, 'app/assets/*.js')) + glob.glob(os.path.join(WURZEL, 'app/module/*/*.js')) + glob.glob(os.path.join(WURZEL, 'dashboard/*.js'))
            if not f.endswith('theme.js')]
@@ -263,7 +280,7 @@ with sync_playwright() as p:
     def messen(s, erste_ansicht=False):
         for d in alle:
             if pg.evaluate(UMSTELLEN, d) != gesetzt.get(d, ['', 'dark' if d == 'nacht' else 'light']): abweichend.append(d)
-            if erste_ansicht and hintergrund_art(d, pg.evaluate('getComputedStyle(document.body).backgroundImage')) != HINTERGRUND[d]: ohne_bild.append(f'{s} [{d}]')
+            if erste_ansicht and HINTERGRUND[d] != 'ohne' and hintergrund_art(d, pg.evaluate('getComputedStyle(document.body).backgroundImage')) != HINTERGRUND[d]: ohne_bild.append(f'{s} [{d}]')
             m = pg.evaluate(KONTRAST, MOTIV.get(d, []))
             ohne.update(f"{s} {a}" for a in m['ohne'])
             for f in m['funde']:
@@ -326,6 +343,9 @@ with sync_playwright() as p:
     lg = pg.evaluate(LAGE)
     check('390 px: Design vom Konto übernommen (hell, wie das Design), kein waagerechtes Scrollen', lg['design'] == 'hamburg' and lg['thema'] == 'light' and lg['breit'] <= 390, lg)
     pg.evaluate(RUHIG); pg.screenshot(path=SH + '/designs-hamburg-mobil.png')
+    for d in ('kontor', 'tafel', 'hafen'):   # Hintergründe bei 390 px ansehen: Randlinie, Rind und Hafen neben dem Inhalt
+        pg.evaluate(UMSTELLEN, d); pg.evaluate(RUHIG); pg.screenshot(path=SH + f'/designs-{d}-mobil.png')
+    pg.evaluate(UMSTELLEN, 'hamburg')
     pg.click('#r-menue'); pg.wait_for_selector('#r-design-knopf', state='visible'); pg.evaluate(RUHIG)
     pg.screenshot(path=SH + '/designs-menue-mobil.png')
     check('390 px: geöffnetes Menü lesbar (Name, Rolle, „Design wählen“)', not pg.evaluate(KONTRAST)['funde'], pg.evaluate(KONTRAST)['funde'][:4])

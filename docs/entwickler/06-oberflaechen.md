@@ -886,15 +886,21 @@ Glas; Modulfarben nur an den Symbolen.
   wählen“ (eigene Zeile über dem Fuß der breiten Seitenleiste, `rahmen.js`: `designFenster`), gespeichert mit `theme_save {design,
   theme}` am eigenen Konto. Hell und Dunkel gibt es nur als „Standard“ bzw. „Nacht“ – ohne eigenen Knopf.
   **Hintergrund je Design** (Inhaber 08.12.2026, `designs.css` Abschnitt 4): das Hintergrundbild des `body`, fest am
-  Bildschirm (nur die Zeilenlinien von Kontor laufen mit dem Inhalt mit), hinter allen Flächen – Verläufe (Cyber, Kontor, Düster) oder eine eigene Strichzeichnung aus
-  `app/assets/designs/*.svg` (Hafen, Hamburg, Reconquista, Kreidetafel); Standard, Nacht und Kontrast ohne. Die Motive
-  gelten auch in der „Einfachen Darstellung“ (stehende Bilder). Eine Zeichnung bleibt blass (jede Form trägt eine Deckkraft bis höchstens
-  0,4, der Test prüft das), enthält weder Skript noch fremde Adressen und sitzt unten rechts; die Fußzeile einer Seite
-  (`<footer>`) bekommt dort einen Hof in der Farbe des Grunds. Module setzen dem `body` keinen eigenen Hintergrund – der Test prüft den Hintergrund auf
-  jeder Seite mit dem Rahmen.
+  Bildschirm, hinter allen Flächen – Verläufe (Cyber: Raster mit Lichtschein, Düster: Lichtschein, Kontor: Zeilenlinien, die
+  mit dem Inhalt mitlaufen, dazu eine doppelte rote Randlinie am linken Rand der Inhaltsspalte) oder eine eigene
+  Strichzeichnung aus `app/assets/designs/*.svg` (Hafen, Hamburg, Reconquista, Kreidetafel); Standard, Nacht und Kontrast
+  ohne. In der „Einfachen Darstellung“ bleiben Zeichnungen, Raster und Linien, die weichen Lichtscheine entfallen (keine
+  weichen Farbflächen für Remote-Desktop). Text auf dem Seitengrund läuft beim Scrollen über das Motiv, deshalb ist es
+  blass: `kontrast.js` misst jeden Text auch gegen die Verläufe des `body` und die gefüllten Flächen der Zeichnung; die
+  dünnen Striche begrenzt der Test so, dass der Nebentext (`--r-leise`) auch genau auf dem Strich bei 4,5:1 bleibt
+  (farbige Kleinschrift kann auf einem Strich knapp darunter liegen – bewusste Grenze). In Reconquista sind Mauer und
+  Pergament heller als der Grund, dunkle Schrift gewinnt darüber. Eine Zeichnung enthält weder Skript noch fremde
+  Adressen und sitzt unten rechts; die Fußzeile einer Seite bekommt dort einen Hof in der Farbe des Grunds. Ein Modul,
+  das dem `body` einen eigenen Hintergrund gibt, verliert ihn in Designs mit Motiv – der Test prüft das Motiv auf jeder
+  Seite mit dem Rahmen.
   **Lesbarkeit ist geprüft:** Die Testgruppe `designs` misst auf jeder Seite, in jedem Reiter und in jedem Design die
   Schriftfarbe gegen die Fläche dahinter (`tests/e2e/kontrast.js`, mindestens 4,5:1, große Schrift 3:1; auch Feldwerte und
-  Platzhalter, auf Verläufen die ungünstigste Farbe). Neue Farben eines Moduls müssen in hell und dunkel und auf getönten
+  Platzhalter, auf Verläufen die ungünstigste Farbe, auf dem Seitengrund auch gegen das Motiv des Designs). Neue Farben eines Moduls müssen in hell und dunkel und auf getönten
   Flächen (Kontor, Reconquista) bestehen: Statusfarben als Schrift brauchen Reserve (auf Weiß rund 6:1 statt knapp 4,5:1),
   und weiße Schrift auf einer Farbe, die im Dunkeln hell wird, fällt durch (dann die Kartenfarbe als Schriftfarbe nehmen).
   Platzhalter setzt `app.css` für alle Felder aus der Schriftfarbe des Felds – Module brauchen keine eigene Regel.

@@ -2,13 +2,15 @@
    Flächen verrechnet. Gemessen wird jedes sichtbare Element mit eigenem Text, dazu Eingabefelder (ihr Wert und ihr Platzhalter).
    Ergebnis: { funde: Stellen unter 4,5:1 (große Schrift 3:1), je Art einmal; ohne: Arten, deren Fläche ein Bild ist und sich
    hier nicht messen lässt }. Auf einem Verlauf zählt die ungünstigste seiner Farben. Am Seitengrund (body) zählen die Farben
-   seiner Verläufe und dazu das Motiv des Designs: Die Zeichnung selbst lässt sich nicht auslesen, der Aufrufer nennt deshalb
-   ihre Farben (motiv: Liste von Lagen, jede eine Liste übereinanderliegender Farben).
-   shortcut: Lagen des Seitengrunds zählen einzeln, nicht übereinander (Lichtschein unter Rasterlinie unter Strich) – dafür
+   seiner Verläufe und dazu die gefüllten Flächen der Zeichnung des Designs: Die Zeichnung selbst lässt sich hier nicht
+   auslesen, der Aufrufer nennt deshalb ihre Farben (motiv: Liste von Farben mit Deckkraft).
+   shortcut: Lagen des Seitengrunds zählen einzeln, nicht übereinander (Lichtschein unter Rasterlinie unter Fläche) – dafür
    müsste man wissen, wo sie sich decken; nachrüsten, wenn ein Design kräftigere Lagen bekommt.
+   shortcut: Die dünnen Striche der Zeichnungen zählen hier nicht als Fläche hinter dem Text; ihre Deckkraft begrenzt
+   test_designs.py (Nebentext bleibt auch auf dem Strich bei 4,5:1). Farbige Kleinschrift kann auf einem Strich darunter liegen.
    shortcut: Text aus ::before/::after, Text in SVG und Text auf Bildern wird nicht gemessen – dafür bräuchte es Bildpunkte
    aus einem Bildschirmfoto; nachrüsten, wenn dort Fehler auftauchen. */
-(motiv = []) => {
+(motiv) => {
   // jede Farbschreibweise des Browsers (rgb, color(srgb …), oklch …) über eine Zeichenfläche in rot/grün/blau/Deckkraft
   const stift = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), gemerkt = new Map();
   const zahl = (c) => {
@@ -27,14 +29,14 @@
     const lagen = [];
     for (let e = el; e; e = e.parentElement) {
       const cs = getComputedStyle(e), farbe = zahl(cs.backgroundColor);
-      let stufen = [];   // jede Stufe: Farben, die an einer Stelle übereinanderliegen
-      if (e === document.body) stufen = [[], ...stufenVon(cs.backgroundImage), ...motiv.map((lage) => lage.map(zahl))];
+      let stufen = [];
+      if (e === document.body) stufen = [[], ...stufenVon(cs.backgroundImage), ...(motiv || []).map((c) => [zahl(c)])];
       else if (cs.backgroundImage !== 'none' && !e.matches('html, .r-app, select')) {
         if (cs.backgroundImage.includes('url(')) return null;
         stufen = stufenVon(cs.backgroundImage);
       }
       lagen.push({ farbe, stufen });
-      if (farbe.a === 1 || (stufen.length && stufen.every((st) => st.length === 1 && st[0].a === 1))) break;
+      if (farbe.a === 1 || (stufen.length && stufen.every((st) => st.length && st[0].a === 1))) break;
     }
     let gruende = [{ r: 255, g: 255, b: 255, a: 1 }];
     for (let i = lagen.length - 1; i >= 0; i--) {
