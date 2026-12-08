@@ -230,22 +230,22 @@
 :root[data-design="kontrast"] body.r :is(.btn, .db-knopf) { border-width: 2px; }
 
 /* ── 4. Hintergrund: ein leises Motiv je Design (Inhaber 08.12.2026) ──
-   Das Motiv ist das Hintergrundbild des body: Es liegt hinter allen Flächen und steht am Bildschirm fest, Karten und
-   Tabellen verdecken es. Die Zeichnungen (app/assets/designs/*.svg) sind eigene Strichzeichnungen in den Farben des
-   Designs. Sie sind bewusst blass: Beim Scrollen läuft Text, der auf dem Seitengrund steht, über die Zeichnung – auch über
-   dem kräftigsten Strich bleibt der Nebentext (--r-leise) bei mindestens 4,5:1 (der Test rechnet das nach).
-   Standard, Nacht und Kontrast haben kein Motiv. Cyber hat dazu kräftigere Linien (--r-linie, --r-linie-2 in Abschnitt 1).
+   Das Motiv ist das Hintergrundbild des body: Es liegt hinter allen Flächen, Karten und Tabellen verdecken es. Die
+   Zeichnungen (app/assets/designs/*.svg) sind eigene Strichzeichnungen in den Farben des Designs. Alles ist bewusst blass,
+   weil Text, der auf dem Seitengrund steht, beim Scrollen darüber läuft. Die Testgruppe designs hält die Grenzen: Jeder
+   Text der Seiten besteht auch gegen Lichtscheine, Raster, Linien und gefüllte Flächen (4,5:1); der Nebentext (--r-leise)
+   besteht auch genau auf jedem Strich, selbst über Lichtschein oder Füllung. Nicht gerechnet sind die Punkte, an denen sich
+   zwei Striche kreuzen (wenige Pixel), und farbige Kleinschrift auf einem Strich.
    „Einfache Darstellung“ (app.css: keine weichen Farbflächen im Hintergrund, weil sie vergrößern, was Remote-Desktop
-   übertragen muss): Zeichnungen, Raster und Zeilenlinien bleiben, die weichen Lichtscheine entfallen. Der feste Stand
-   kostet beim Scrollen nichts Messbares (Software-Darstellung, Headless-Chromium, 60 Scrollschritte auf 23.000 px, je
-   drei Läufe: Bildzeit im Mittel 16,4–17,9 ms mit und 16,5–17,4 ms ohne Hintergrund – innerhalb der Streuung). */
+   übertragen muss): Zeichnungen, Raster und Zeilenlinien bleiben, die weichen Lichtscheine entfallen. Der feste Stand am
+   Bildschirm kostet beim Scrollen nichts Messbares (PR #471). */
 :root[data-design="cyber"] body.r {
-  --d-raster: linear-gradient(rgba(0, 229, 255, .1) 1px, transparent 1px) 0 0 / 160px 160px, linear-gradient(90deg, rgba(0, 229, 255, .1) 1px, transparent 1px) 0 0 / 160px 160px,
-    linear-gradient(rgba(0, 229, 255, .04) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgba(0, 229, 255, .04) 1px, transparent 1px) 0 0 / 32px 32px;
-  background: radial-gradient(70vw 60vh at 100% 0, rgba(0, 229, 255, .11), transparent 65%), radial-gradient(60vw 60vh at 0 100%, rgba(255, 61, 240, .08), transparent 65%), var(--d-raster);
-  background-color: var(--r-grund); background-attachment: fixed; }
-:root[data-design="cyber"][data-darstellung="einfach"] body.r { background: var(--d-raster); background-color: var(--r-grund); background-attachment: fixed; }
-:root:is([data-design="hafen"], [data-design="hamburg"], [data-design="reconquista"], [data-design="tafel"]) body.r {   /* die vier Zeichnungen: unten rechts, fest */
+  --d-raster: linear-gradient(rgba(0, 229, 255, .1) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .1) 1px, transparent 1px),
+    linear-gradient(rgba(0, 229, 255, .04) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .04) 1px, transparent 1px);
+  background-image: var(--d-raster), radial-gradient(70vw 60vh at 100% 0, rgba(0, 229, 255, .11), transparent 65%), radial-gradient(60vw 60vh at 0 100%, rgba(255, 61, 240, .08), transparent 65%);
+  background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px, auto, auto; background-attachment: fixed; }
+:root[data-design="cyber"][data-darstellung="einfach"] body.r { background-image: var(--d-raster); }
+:root:is([data-design="hafen"], [data-design="hamburg"], [data-design="reconquista"], [data-design="tafel"]) body.r {
   background-repeat: no-repeat; background-position: right bottom; background-size: min(1200px, 94vw) auto; background-attachment: fixed; }
 :root[data-design="hafen"] body.r { background-image: url(designs/hafen.svg); }
 :root[data-design="hamburg"] body.r { background-image: url(designs/hamburg.svg); }
@@ -260,12 +260,13 @@
    linken Rand der Inhaltsspalte, im freien Streifen vor dem Inhalt (7–12 px; der Inhalt beginnt bei 16 bzw. 24 px) und
    hinter allem, was dort eine eigene Fläche hat. Ohne „left“ steht ein festes Element dort, wo es im Fluss stünde – also
    richtig bei schmaler, festgestellter und fehlender Seitenleiste (am body liefe die Linie je nach Leiste durch den Text). */
-:root[data-design="kontor"] body.r { background-image: repeating-linear-gradient(transparent 0 27px, rgba(30, 60, 45, .055) 27px 28px); background-attachment: scroll; }
+:root[data-design="kontor"] body.r { background-image: repeating-linear-gradient(transparent 0 27px, rgba(30, 60, 45, .055) 27px 28px); }
 :root[data-design="kontor"] body.r .r-inhalt::before { content: ""; position: fixed; z-index: -1; top: 0; bottom: 0; width: 5px; margin-left: 7px; pointer-events: none;
   background: linear-gradient(90deg, rgba(150, 40, 40, .2) 1px, transparent 1px 4px, rgba(150, 40, 40, .2) 4px); }
-:root[data-design="duester"]:not([data-darstellung="einfach"]) body.r {   /* nur ein Lichtschein – in der einfachen Darstellung entfällt er */
+:root[data-design="duester"]:not([data-darstellung="einfach"]) body.r {
   background-image: radial-gradient(60vw 55vh at 100% 0, rgba(181, 56, 42, .17), transparent 70%), radial-gradient(55vw 50vh at 0 100%, rgba(255, 255, 255, .035), transparent 70%); background-attachment: fixed; }
-/* Die Fußzeile einer Seite steht unten auf dem Seitengrund, also meist über der Zeichnung: ein Hof in der Farbe des Grunds */
+/* Die Fußzeile einer Seite steht unten auf dem Seitengrund, also meist über der Zeichnung: ein Hof in der Farbe des Grunds.
+   Annahme: Fußzeilen der Module heißen footer.<kürzel>-fuss (REWE: p.rw-fuss); eine anders benannte bekäme keinen Hof. */
 :root:is([data-design="hafen"], [data-design="hamburg"], [data-design="reconquista"], [data-design="tafel"]) body.r :is(footer[class$="-fuss"], .rw-fuss) {
   text-shadow: 0 0 2px var(--r-grund), 0 0 5px var(--r-grund), 0 0 9px var(--r-grund), 0 0 9px var(--r-grund); }
 

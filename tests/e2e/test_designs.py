@@ -30,6 +30,7 @@ def lies(pfad):
 # Hintergrund je Design (designs.css, Abschnitt 4): Zeichnung, Verlauf oder keiner
 HINTERGRUND = {'standard': 'ohne', 'nacht': 'ohne', 'kontrast': 'ohne', 'cyber': 'verlauf', 'kontor': 'verlauf', 'duester': 'verlauf',
                'hafen': 'bild', 'hamburg': 'bild', 'reconquista': 'bild', 'tafel': 'bild'}
+EINFACH = {**HINTERGRUND, 'duester': 'ohne'}   # „Einfache Darstellung“: Zeichnung, Raster und Linien bleiben, der Lichtschein von Düster entfällt
 ZEICHNUNGEN = sorted(d for d, a in HINTERGRUND.items() if a == 'bild')
 
 
@@ -42,7 +43,7 @@ def hintergrund_art(d, wert):
 js = re.findall(r"\{ id: '([a-z]+)', name:", lies('app/assets/theme.js'))
 php = re.findall(r"'([a-z]+)'", re.search(r"const KONTO_DESIGNS = \[(.*?)\];", lies('app/api/lib/sitzung.php')).group(1))
 css = lies('app/assets/designs.css')
-check('theme.js: Standard und Nacht zuerst, danach die Designs des Servers in gleicher Reihenfolge', js[:2] == ['standard', 'nacht'] and js[2:] == php and php, (js, php))
+check('theme.js: Standard und Nacht zuerst, danach die Designs des Servers in gleicher Reihenfolge; der Test kennt den Hintergrund jedes Designs', js[:2] == ['standard', 'nacht'] and js[2:] == php and php and sorted(HINTERGRUND) == sorted(js), (js, php))
 check('designs.css: je Design ein Farbblock für Seite und Vorschau', all(f':root[data-design="{d}"], [data-design-vorschau="{d}"]' in css for d in php)
       and all(f'[data-design-vorschau="{d}"]' in css for d in ('standard', 'nacht')))
 check('designs.css: alles außer den Schriften nur für den Bildschirm (Druck bleibt gleich)', css.count('@media screen {') == 1
@@ -54,42 +55,42 @@ seiten = [p for p in ['dashboard/index.html', 'dashboard/abgemeldet.html', 'app/
 check('jede Seite mit dem Rahmen lädt designs.css als letztes Stylesheet', len(seiten) >= 13
       and all(re.findall(r'<link rel="stylesheet" href="([^"]+)">', lies(p))[-1].endswith('designs.css') for p in seiten), seiten)
 check('Kundenseite und Druck laden designs.css nicht', 'designs.css' not in lies('app/index.html'))
-# Hintergrundmotive: eigene Strichzeichnungen. Beim Scrollen läuft Text, der auf dem Seitengrund steht, über die Zeichnung.
-# Gefüllte Flächen sind dort Hintergrund des Texts: MOTIV nennt ihre Farben, kontrast.js misst jeden Text auch gegen sie.
-# Striche sind dünn (unter 3 px) und zählen dort nicht als Fläche; damit sie nicht stören, bleibt der Nebentext des Designs
-# (--r-leise) auch genau auf jedem Strich – samt Füllung darunter – bei mindestens 4,5:1. Dafür trägt jede Form ihre
-# Deckkraft ausdrücklich.
-def farbzahl(hexa):
-    return tuple(bytes.fromhex(hexa[1:]))
-
-
 def kontrast(schrift, grund, lagen):
-    """Kontrast der Schrift gegen den Grund, über dem die Lagen (Farbe, Deckkraft) der Reihe nach liegen."""
+    """Kontrast der Schrift gegen den Grund, über dem die Lagen (Farbe, Deckkraft) der Reihe nach liegen (Formel wie kontrast.js)."""
     for farbe, deck in lagen:
         grund = tuple(f * deck + g * (1 - deck) for f, g in zip(farbe, grund))
     a, b = (sum(w * ((v / 255 / 12.92) if v / 255 <= .03928 else ((v / 255 + .055) / 1.055) ** 2.4) for w, v in zip((.2126, .7152, .0722), c)) for c in (schrift, grund))
     return (max(a, b) + .05) / (min(a, b) + .05)
 
 
+# Hintergrundmotive: eigene Strichzeichnungen. Beim Scrollen läuft Text, der auf dem Seitengrund steht, über die Zeichnung.
+# Gefüllte Flächen sind dort Hintergrund des Texts: MOTIV nennt ihre Farben, kontrast.js misst jeden Text auch gegen sie.
+# Striche sind dünn (unter 3 px) und zählen dort nicht als Fläche; damit sie nicht stören, bleibt der Nebentext des Designs
+# (--r-leise) auch genau auf jedem Strich bei mindestens 4,5:1 – auf dem Grund allein und über jeder Fläche, die darunter
+# liegen kann (Füllungen der Zeichnung, Lichtscheine aus designs.css). Dafür trägt jede Form Farbe und Deckkraft ausdrücklich.
+# shortcut: Punkte, an denen sich zwei Striche kreuzen (wenige Pixel), sind nicht gerechnet – dafür müsste man die Zeichnung rendern.
 motive = {os.path.basename(f)[:-4]: open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(WURZEL, 'app/assets/designs/*.svg'))}
 MOTIV, unklar, kraeftig = {}, [], []
 for n, t in motive.items():
-    farben = dict(re.findall(r'(--r-grund|--r-leise): (#[0-9a-f]{6})', re.search(rf':root\[data-design="{n}"\], \[data-design-vorschau="{n}"\] \{{(.*?)\n\}}', css, re.S).group(1)))
+    regeln = ''.join(re.findall(rf':root\[data-design="{n}"\] body\.r \{{([^}}]*)\}}', css))   # Hintergrund des Designs (Abschnitt 4)
+    flaechen = [(tuple(map(float, m[:3])), float(m[3])) for m in re.findall(r'rgba\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)', regeln)]
+    farben = {k: tuple(bytes.fromhex(v)) for k, v in re.findall(r'--r-(grund|leise): #([0-9a-f]{6})', re.search(rf':root\[data-design="{n}"\], \[data-design-vorschau="{n}"\] \{{(.*?)\n\}}', css, re.S).group(1))}
     t = re.sub(r'<mask.*?</mask>', '', t, flags=re.S)   # Masken zeichnen nichts
-    gruppe = dict(re.findall(r'(stroke|fill)="([^"]+)"', (re.search(r'<g [^>]*>', t) or [''])[0]))
+    if re.search(r'<(?!/?(?:svg|g|path|filter|fe[A-Z]\w*)\b|!--)|\sstyle=', t): unklar.append((n, 'anderes Element als path oder style'))
+    gruppe, striche = dict(re.findall(r'(stroke|fill)="([^"]+)"', (re.search(r'<g [^>]*>', t) or [''])[0])), []   # shortcut: höchstens eine Gruppe je Datei
     for form in re.findall(r'<path[^>]*>', t):
-        a, lagen = dict(re.findall(r'([a-z-]+)="([^"]*)"', form)), []
-        for art in ('fill', 'stroke'):   # in dieser Reihenfolge zeichnet der Browser
-            farbe = a.get(art, gruppe.get(art, 'none'))
+        a = dict(re.findall(r'([a-z-]+)="([^"]*)"', form))
+        for art, ohne in (('fill', '#000000'), ('stroke', 'none')):   # ohne Angabe füllt SVG schwarz
+            farbe = a.get(art, gruppe.get(art, ohne))
             if farbe == 'none': continue
             if not re.fullmatch(r'#[0-9a-f]{6}', farbe) or art + '-opacity' not in a or float(a.get('stroke-width', 1)) >= 3: unklar.append((n, form[:60])); continue
-            lagen.append((farbzahl(farbe), float(a[art + '-opacity'])))
-            if art == 'fill': MOTIV.setdefault(n, []).append('rgba(%d, %d, %d, %s)' % (*lagen[-1][0], a['fill-opacity']))
-        if not lagen: unklar.append((n, form[:60]))
-        elif (k := kontrast(farbzahl(farben['--r-leise']), farbzahl(farben['--r-grund']), lagen)) < 4.5: kraeftig.append((n, round(k, 2), form[:60]))
-check('je Design mit Zeichnung eine Datei; jede Form mit Farbe und ausdrücklicher Deckkraft, Striche unter 3 px, ohne Skript und ohne fremde Adressen',
+            lage = (tuple(bytes.fromhex(farbe[1:])), float(a[art + '-opacity']))
+            if art == 'stroke': striche.append(lage)
+            else: flaechen.append(lage); MOTIV.setdefault(n, []).append('rgba(%d, %d, %d, %s)' % (*lage[0], a['fill-opacity']))
+    kraeftig += [(n, round(k, 2), s, f) for s in striche for f in [None] + flaechen if (k := kontrast(farben['leise'], farben['grund'], [f, s] if f else [s])) < 4.5]
+check('je Design mit Zeichnung eine Datei: nur Pfade, jede Form mit Farbe und ausdrücklicher Deckkraft, Striche unter 3 px, ohne Skript und ohne fremde Adressen',
       sorted(motive) == ZEICHNUNGEN and not unklar and not [n for n, t in motive.items() if re.search(r'<script|href=|url\(\s*["\']?https?:', t)], unklar)
-check('Zeichnungen blass: Nebentext bleibt auch auf dem kräftigsten Strich bei mindestens 4,5:1', not kraeftig, kraeftig)
+check('Zeichnungen blass: Nebentext bleibt auf jedem Strich bei mindestens 4,5:1, auch über Füllung oder Lichtschein', not kraeftig, kraeftig)
 # Hell und Dunkel gibt es nur noch als Design (Inhaber 07.12.2026): keine Seite hat einen eigenen Knopf, nur theme.js setzt data-theme
 skripte = [f for f in glob.glob(os.path.join(WURZEL, 'app/assets/*.js')) + glob.glob(os.path.join(WURZEL, 'app/module/*/*.js')) + glob.glob(os.path.join(WURZEL, 'dashboard/*.js'))
            if not f.endswith('theme.js')]
@@ -194,13 +195,13 @@ with sync_playwright() as p:
     # Hintergrund je Design (Inhaber 08.12.2026): Zeichnung oder Verlauf am body; Standard, Nacht und Kontrast ohne. In der
     # „Einfachen Darstellung“ bleiben Zeichnung, Raster und Zeilenlinien, die weichen Lichtscheine entfallen (app.css: keine
     # weichen Farbflächen für Remote-Desktop) – Düster hat dort also keinen. Die Darstellung steht danach wie vorher.
-    BILD_AM_BODY = "(einfach) => { const r = document.documentElement, vorher = r.getAttribute('data-darstellung'); r.toggleAttribute('data-darstellung', einfach); if (einfach) r.setAttribute('data-darstellung', 'einfach'); const b = getComputedStyle(document.body).backgroundImage; if (vorher) r.setAttribute('data-darstellung', vorher); else r.removeAttribute('data-darstellung'); return b; }"
+    BILD_AM_BODY = "(einfach) => { const r = document.documentElement, vorher = r.getAttribute('data-darstellung'); if (einfach) r.setAttribute('data-darstellung', 'einfach'); else r.removeAttribute('data-darstellung'); const b = getComputedStyle(document.body).backgroundImage; if (vorher) r.setAttribute('data-darstellung', vorher); else r.removeAttribute('data-darstellung'); return b; }"
     bilder = {}
     for d in HINTERGRUND:
         pg.evaluate(UMSTELLEN, d)
         bilder[d] = [pg.evaluate(BILD_AM_BODY, False), pg.evaluate(BILD_AM_BODY, True)]
     falsch = {d: [b[:70] for b in paar] for d, paar in bilder.items()
-              if [hintergrund_art(d, b) for b in paar] != [HINTERGRUND[d], 'ohne' if d == 'duester' else HINTERGRUND[d]] or 'radial-gradient' in paar[1]}
+              if [hintergrund_art(d, b) for b in paar] != [HINTERGRUND[d], EINFACH[d]] or 'radial-gradient' in paar[1]}
     check('jedes Design hat seinen Hintergrund; „Einfache Darstellung“: Zeichnung, Raster und Linien bleiben, kein Lichtschein; Standard, Nacht und Kontrast ohne', not falsch, falsch)
     geliefert = pg.evaluate("""(bs) => Promise.all(bs.map((b) => fetch(b.match(/url\\(["']?([^"')]+)/)[1]).then((r) => [r.status, (r.headers.get('content-type') || '').split(';')[0]])))""",
                             [bilder[d][0] for d in ZEICHNUNGEN])

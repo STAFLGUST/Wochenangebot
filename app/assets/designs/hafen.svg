@@ -1,6 +1,6 @@
 <!-- STAFL-Plattform · Hintergrund des Designs „Hafen“ (designs.css, Abschnitt 4) · eigene Strichzeichnung, Inhaber 08.12.2026.
-     Diese Datei ist die Quelle (kein Erzeuger im Repository). Bewusst blass: Auch auf dem kräftigsten Strich bleibt der Nebentext des Designs lesbar (mindestens 4,5:1), und jeder Text
-     der Seiten wird gegen die gefüllten Flächen gemessen (Testgruppe designs). -->
+     Diese Datei ist die Quelle (kein Erzeuger im Repository). Bewusst blass, weil Text beim Scrollen darüber läuft –
+     die Grenzen prüft die Testgruppe designs (designs.css, Abschnitt 4). -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330">
 <filter id="w" x="-2%" y="-2%" width="104%" height="104%">
 <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4"/>
