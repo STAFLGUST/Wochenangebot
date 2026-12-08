@@ -240,6 +240,18 @@ with sync_playwright() as p:
             except PlaywrightTimeout:
                 ausgelassen.append(f'{s} Reiter {i}')
             i += 1
+    # Aufgeklappte Seitenleiste: Name, Rolle und Gruppentitel stehen nur dort – in jedem Design lesbar, Name und Rolle je in einer Zeile
+    pg.goto(B + '/dashboard/'); pg.wait_for_selector('#db-grid .db-tile[data-modul]')
+    pg.add_style_tag(content='*, *::before, *::after { transition: none !important; animation: none !important; }')
+    pg.hover('#r-leiste'); pg.wait_for_selector('#r-nutzer-name', state='visible'); pg.evaluate(RUHIG)
+    messen('Seitenleiste offen')
+    umbrochen = []
+    for d in alle:
+        pg.evaluate(UMSTELLEN, d)
+        zeilen = pg.evaluate("['#r-nutzer-name', '#r-rolle'].map((s) => { const e = document.querySelector(s); return Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); })")
+        if zeilen != [1, 1]: umbrochen.append((d, zeilen))
+        if d in ('reconquista', 'hamburg', 'standard'): pg.locator('#r-leiste').screenshot(path=SH + f'/designs-leiste-{d}.png')
+    check('Seitenleiste unten: Name und Rolle passen in jedem Design in eine Zeile', not umbrochen, umbrochen)
     check('das gewählte Design gilt auf jeder Seite, auch ohne gemerkte Wahl im Browser (Startseite, Eingabebereich, alle Module)', not verloren, verloren)
     check('Umstellen im Test setzt dieselben Attribute wie STAFL_THEME.design', not abweichend, sorted(set(abweichend)))
     check(f'jeder Reiter ließ sich öffnen ({reiter_gesamt} Reiter auf {len(SEITEN)} Seiten)', reiter_gesamt >= 40 and not ausgelassen, ausgelassen)
