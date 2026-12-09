@@ -81,8 +81,15 @@
   let curOffer = store.get('angebot', OSTD);
   const offerDef = (id) => offers.find((o) => o.id === id) || null;
   const offerName = (id) => (id === OSTD ? 'Wochenangebot' : (offerDef(id) || {}).name || id);
-  const offerShort = (id) => (id === OSTD ? 'Wochenangebot' : offerName(id).replace(/^Wochenangebot[\s–-]*/i, '') || offerName(id));
+  const ohneWochenangebot = (n) => n.replace(/^Wochenangebot[\s–-]*/i, '') || n;
+  const offerShort = (id) => (id === OSTD ? 'Wochenangebot' : ohneWochenangebot(offerName(id)));
   const knownOffer = (id) => id === OSTD || !!offerDef(id);
+  /* Unterangebot (Server: module/angebot/unterangebot.php): Artikel des Basisangebots, jeder Preis plus Aufschlag – keine eigenen
+     Einträge, deshalb im Editor nicht wählbar (Klick öffnet die Vorschau, die der Server rechnet). Eingestellt unter Stammdaten →
+     Angebote (o.unterangebot = {basis, aufschlag}), für die Kunden gültig ab dem Veröffentlichen */
+  const basisVon = (id) => ((offerDef(id) || {}).unterangebot || {}).basis || null;
+  const waehlbar = (id) => knownOffer(id) && !basisVon(id);
+  const fmtAufschlag = (a) => '+' + fmtNum.format(+a || 0) + ' €/kg';
   /* Sonderangebote (Reiter „Sonderangebote“, app/module/angebot/sonderangebote.js; Server module/angebot/sonderangebote.php):
      Angebote mit eigener Artikelliste für Kundengruppen mit Gültigkeit – im Editor wie Kundenangebote, aber nicht unter
      Stammdaten → Angebote und nie direkt beim Kunden. Stand heute wie sonder_status auf dem Server (Anzeige; maßgeblich ist der Server). */
@@ -140,7 +147,7 @@
     if (ownList(oid)) return !!v && v.status !== 'hidden';
     return !(v && v.status === 'hidden');
   }
-  const memberCount = (oid) => (model ? model.items.filter((i) => inOffer(i, oid)).length : 0);
+  const memberCount = (oid) => (model ? model.items.filter((i) => inOffer(i, basisVon(oid) || oid)).length : 0);
   const offersOf = (it) => [OSTD, ...offers.map((o) => o.id)].filter((oid) => inOffer(it, oid));
   const dropEmptyVariants = (it) => { if (it.variants && !Object.keys(it.variants).length) delete it.variants; };
   /* In ein Angebot aufnehmen; p = Preis ({status, value?}) oder null (Preis bleibt, in eigener Liste „auf Anfrage“) */
@@ -2107,7 +2114,7 @@
     offers = r.offers || [];
     offersRev = r.rev || 0;
     stdPublic = r.stdPublic !== false;
-    if (!knownOffer(curOffer)) curOffer = OSTD;
+    if (!waehlbar(curOffer)) curOffer = OSTD;
     if (!ro) { stellenErgaenzen(); stellenErgaenzen(base); }   // auch für einen Entwurf ohne Stellen und neue Angebote mit eigener Artikelliste
   }
   /* Adresse der Angebotsseite auf diesem Host (Angebotsseite, Vorschau, Kundenangebot). Ausdrücklich index.html statt „../“:
@@ -2127,14 +2134,16 @@
         : istSonder(id) ? `${sonderText(offerDef(id))} · ${SONDER_STAND[sonderStand(offerDef(id))]}` : '';
       return `<button type="button" role="tab" data-offer="${esc(id)}" aria-selected="${sel}" class="ob-o${id === OSTD ? ' std' : ''}${followsStd(id) ? ' folgt' : ''}${istSonder(id) ? ' sonder st-' + sonderStand(offerDef(id)) : ''}" data-hay="${esc(SU.heu(offerName(id)))}"><span class="ob-n">${esc(offerShort(id))}${sub ? `<small>${esc(sub)}</small>` : ''}</span><small class="ob-z" title="${esc(plural(n, 'Artikel', 'Artikel'))}">${fmtInt.format(n)}</small></button>`;
     };
-    const kund = kundenAngebote(), sonder = offers.filter((o) => o.art === 'sonder' && angebotZeigen(o));
+    const kund = kundenAngebote().filter((o) => !basisVon(o.id)), unter = kundenAngebote().filter((o) => basisVon(o.id)), sonder = offers.filter((o) => o.art === 'sonder' && angebotZeigen(o));
+    const unterKnopf = (o) => `<button type="button" class="ob-o" data-ob="unter" data-uid="${esc(o.id)}" data-hay="${esc(SU.heu(o.name))}" title="Unterangebot – Vorschau mit den berechneten Preisen öffnen"><span class="ob-n">${esc(offerShort(o.id))}<small>${esc(fmtAufschlag(o.unterangebot.aufschlag))} · ${esc(offerShort(o.unterangebot.basis))}</small></span><small class="ob-z">${fmtInt.format(memberCount(o.id))}</small></button>`;
     host.innerHTML = `<button type="button" class="ob-cur" data-ob="toggle" aria-expanded="${obOpen}"><span class="ob-n"><small>${curOffer === OSTD ? 'Öffentliches Angebot' : istSonder(curOffer) ? 'Sonderangebot' : 'Kundenangebot'}</small>${esc(offerShort(curOffer))}</span><small class="ob-z">${fmtInt.format(memberCount(curOffer))}</small>${icon('chev', 'ob-chev')}</button>
       <div class="ob-list${obOpen ? ' open' : ''}">
-        <div class="ob-h"><span>Angebote</span><small>${fmtInt.format(kund.length + sonder.length + 1)}</small></div>
-        ${kund.length + sonder.length > 6 ? `<div class="search ob-q">${icon('search')}<input id="ob-q" type="search" autocomplete="off" placeholder="Angebot suchen" aria-label="Angebot suchen" value="${esc(obQ)}"></div>` : ''}
+        <div class="ob-h"><span>Angebote</span><small>${fmtInt.format(kund.length + unter.length + sonder.length + 1)}</small></div>
+        ${kund.length + unter.length + sonder.length > 6 ? `<div class="search ob-q">${icon('search')}<input id="ob-q" type="search" autocomplete="off" placeholder="Angebot suchen" aria-label="Angebot suchen" value="${esc(obQ)}"></div>` : ''}
         <div class="ob-sec">Öffentlich</div>
         <div class="ob-tabs" role="tablist" aria-orientation="vertical" aria-label="Öffentliches Angebot">${tab(OSTD)}</div>
         ${kund.length ? `<div class="ob-sec">Kundenangebote</div><div class="ob-tabs" role="tablist" aria-orientation="vertical" aria-label="Kundenangebote">${kund.map((o) => tab(o.id)).join('')}</div>` : ''}
+        ${unter.length ? `<div class="ob-sec">Unterangebote</div><div class="ob-tabs">${unter.map(unterKnopf).join('')}</div>` : ''}
         ${sonder.length ? `<div class="ob-sec">Sonderangebote</div><div class="ob-tabs ob-sonder" role="tablist" aria-orientation="vertical" aria-label="Sonderangebote">${sonder.map((o) => tab(o.id)).join('')}</div>` : ''}
         ${may('angebote.verwalten') ? `<button type="button" class="btn sm ghost ob-manage" data-ob="manage">${icon('list', 'sm')}Angebote verwalten</button>` : ''}
       </div>`;
@@ -2179,7 +2188,7 @@
       ${followsStd(curOffer) ? `<div class="oh-folgt">${icon('info', 'sm')}<span><strong>Folgt dem Wochenangebot:</strong> Artikel des Wochenangebots erscheinen hier automatisch (ohne eigenen Preis mit dem Wochenpreis). Mit einer eigenen Artikelliste enthält das Angebot nur noch die Artikel, die Sie hier hinzufügen – andere Angebote beeinflussen es dann nicht mehr.</span>${may('angebote.verwalten') && !ro ? '<button type="button" class="btn sm" data-ob="umstellen">Auf eigene Artikelliste umstellen</button>' : ''}</div>` : ''}`;
   }
   function setOffer(id) {
-    if (!knownOffer(id)) return;
+    if (!waehlbar(id)) return;
     obOpen = false;
     if (id === curOffer) { renderOfferBar(); return; }
     if (document.activeElement && document.activeElement.matches('.in')) document.activeElement.dispatchEvent(new Event('change', { bubbles: true }));
@@ -2197,6 +2206,7 @@
     if (a === 'kopieren') kopieOeffnen(curOffer);
     if (a === 'umstellen') umstellen(curOffer);
     if (a === 'sonder' && window.WA.angebot.sonder.bearbeiten) window.WA.angebot.sonder.bearbeiten(curOffer);   // sonderangebote.js
+    if (a === 'unter') { obOpen = false; renderOfferBar(); openVorschau(b.dataset.uid); }
   }
   $('#offer-bar').addEventListener('click', (e) => {
     const t = e.target.closest('[data-offer]');
@@ -2276,7 +2286,7 @@
   };
   function openOffers() { setView('angebote'); }
   function ofReset() {
-    offerEdit = kundenAngebote().map((o) => ({ ...o, gruppen: [...(o.gruppen || [])] }));   // Sonderangebote: eigener Reiter
+    offerEdit = kundenAngebote().map((o) => ({ ...o, gruppen: [...(o.gruppen || [])], unterangebot: o.unterangebot ? { ...o.unterangebot } : null }));   // Sonderangebote: eigener Reiter; Kopien, damit „Verwerfen“ wirkt
     offerEdit.stdPublic = stdPublic;
     offerEdit.rev = offersRev;   // Stand beim Beginn der Bearbeitung – sonst würde ein zwischendurch geladener Stand fremde Änderungen überschreiben
     ofDirty = false;
@@ -2311,7 +2321,7 @@
     const admin = may('angebote.loeschen'), edit = may('angebote.verwalten');
     const kz = (id, gr) => { const n = ofKundenZahl(id, gr); return n === null ? '<span class="muted">—</span>' : fmtInt.format(n); };
     host.innerHTML = `
-      <div class="st-info"><div><strong>Angebote</strong><span class="sub">Jedes Angebot hat seine eigene Artikelliste: unter „Angebot bearbeiten“ das Angebot wählen und Artikel hinzufügen oder entfernen – andere Angebote bleiben unverändert. Angebote mit „Folgt dem Wochenangebot“ (bisherige Einstellung) zeigen dagegen alle Artikel des Wochenangebots. Kundenangebote sind nur nach Anmeldung sichtbar, nie auf der öffentlichen Seite. Jede Kundengruppe lässt sich genau einem Angebot zuordnen; ihre Kunden sehen dieses Angebot automatisch. Kundengruppen ohne eigenes Angebot bekommen automatisch das Wochenangebot – aber nur Kunden, bei denen kein Angebot direkt angehakt ist. Beim Kunden direkt freigeschaltete Angebote kommen jeweils hinzu; Kunden ohne Kundengruppe sehen nur diese.</span></div>
+      <div class="st-info"><div><strong>Angebote</strong><span class="sub">Jedes Angebot hat seine eigene Artikelliste: unter „Angebot bearbeiten“ das Angebot wählen und Artikel hinzufügen oder entfernen – andere Angebote bleiben unverändert. Angebote mit „Folgt dem Wochenangebot“ (bisherige Einstellung) zeigen dagegen alle Artikel des Wochenangebots. Ein Unterangebot zeigt die Artikel eines anderen Angebots, jeder Preis plus Aufschlag in €/kg – gepflegt wird nur das Basisangebot, die Preise rechnet der Server; neue Unterangebote und Aufschläge gelten nach dem Veröffentlichen (Modul Versand). Kundenangebote sind nur nach Anmeldung sichtbar, nie auf der öffentlichen Seite. Jede Kundengruppe lässt sich genau einem Angebot zuordnen; ihre Kunden sehen dieses Angebot automatisch. Kundengruppen ohne eigenes Angebot bekommen automatisch das Wochenangebot – aber nur Kunden, bei denen kein Angebot direkt angehakt ist. Beim Kunden direkt freigeschaltete Angebote kommen jeweils hinzu; Kunden ohne Kundengruppe sehen nur diese.</span></div>
         <span class="ms-state${ofDirty ? ' saving' : ''}" id="of-state">${ofDirty ? 'Nicht gespeichert' : ''}</span></div>
       <div class="gcard of-card"><table class="etab oftab"><thead><tr><th>Angebot</th><th>Kundengruppen</th><th class="of-fb">Artikelliste</th><th class="num-s">Artikel</th><th class="num-s">Kunden</th><th class="act"></th></tr></thead><tbody>
         <tr class="of-std" data-ofk="std"><td><strong>Wochenangebot</strong><div class="sub">Standard · ${offerEdit.stdPublic ? 'öffentlich ohne Anmeldung' : 'nur für angemeldete Kunden'}</div>
@@ -2319,19 +2329,39 @@
           <td><span class="sub of-auto">${ofKg.length ? `alle übrigen Kundengruppen (${fmtInt.format(ofKg.filter((g) => !ofGruppeBei(g.nr, -1)).length)} von ${fmtInt.format(ofKg.length)})` : 'Kundengruppen ohne eigenes Angebot'}</span></td><td class="of-fb"><span class="sub">–</span></td><td class="num-s" data-l="Artikel">${fmtInt.format(memberCount(OSTD))}</td><td class="num-s" data-l="Kunden">${kz(OSTD, [])}</td><td class="act">${kopierKnopf({ id: OSTD, name: 'Wochenangebot' })}</td></tr>
         ${offerEdit.map((o, i) => `<tr data-oi="${i}" data-ofk="${i}"><td><input class="in" data-of="name" value="${esc(o.name)}" maxlength="80" aria-label="Name des Angebots"${edit ? '' : ' disabled'}></td>
           <td>${ofChips(o.gruppen, String(i))}</td>
-          <td class="of-fb"><select class="in" data-of="fallback" aria-label="Artikelliste"${edit ? '' : ' disabled'}><option value="hidden"${o.fallback === 'hidden' ? ' selected' : ''}>Eigene Artikelliste</option><option value="standard"${o.fallback !== 'hidden' ? ' selected' : ''}>Folgt dem Wochenangebot (bisher)</option></select></td>
-          <td class="num-s" data-l="Artikel">${o.isNew ? '<span class="sub">neu</span>' : fmtInt.format(ofArtikel(o.id, o.fallback))}</td>
+          <td class="of-fb">${ofArtZelle(o, i, edit)}</td>
+          <td class="num-s" data-l="Artikel">${o.isNew && !o.unterangebot ? '<span class="sub">neu</span>' : fmtInt.format(ofZahl(o))}</td>
           <td class="num-s" data-l="Kunden">${o.isNew ? kz('', o.gruppen) : kz(o.id, o.gruppen)}</td>
           <td class="act">${kopierKnopf(o)}${admin || o.isNew ? `<button type="button" class="ibtn danger" data-ofa="del" aria-label="Angebot ${esc(o.name)} löschen" title="${o.isNew ? 'Entfernen' : 'Löschen'}">${icon('trash')}</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>
-      ${edit && offerEdit.some((o) => o.fallback !== 'hidden') ? `<div class="notice of-folgt">${icon('info', 'sm')}<span>${plural(offerEdit.filter((o) => o.fallback !== 'hidden').length, 'Angebot folgt', 'Angebote folgen')} noch dem Wochenangebot. Mit eigener Artikelliste enthält ein Angebot nur noch Artikel mit eigenem Preis – Angebote ohne eigene Preise starten leer.</span><button type="button" class="btn sm" data-ofa="alle-eigen">Alle auf eigene Artikelliste umstellen</button></div>` : ''}
+      ${edit && offerEdit.some((o) => o.fallback !== 'hidden' && !o.unterangebot) ? `<div class="notice of-folgt">${icon('info', 'sm')}<span>${plural(offerEdit.filter((o) => o.fallback !== 'hidden' && !o.unterangebot).length, 'Angebot folgt', 'Angebote folgen')} noch dem Wochenangebot. Mit eigener Artikelliste enthält ein Angebot nur noch Artikel mit eigenem Preis – Angebote ohne eigene Preise starten leer.</span><button type="button" class="btn sm" data-ofa="alle-eigen">Alle auf eigene Artikelliste umstellen</button></div>` : ''}
+      ${offerEdit.stdPublic && offerEdit.some((o) => o.unterangebot && o.unterangebot.basis === OSTD) ? `<div class="notice">${icon('info', 'sm')}<span>Das Wochenangebot ist öffentlich: Kunden eines Unterangebots davon sehen ohne Anmeldung auch die Wochenpreise und können daraus bestellen. Für getrennte Preise „Öffentlich ohne Anmeldung sichtbar“ ausschalten oder ein Kundenangebot als Basis wählen.</span></div>` : ''}
       ${edit ? `<div class="of-actions"><button type="button" class="btn" data-ofa="add">${icon('plus')}Angebot hinzufügen</button><span class="sp"></span>
         <button type="button" class="btn" data-ofa="reset"${ofDirty ? '' : ' disabled'}>Verwerfen</button><button type="button" class="btn primary" data-ofa="save"${ofDirty ? '' : ' disabled'}>${icon('check')}Speichern</button></div>` : ''}
       <p class="form-err" id="of-err" role="alert">${esc(err)}</p>
       <p class="hint">${ofKunden ? 'Kunden = direkt freigeschaltet oder über eine zugeordnete Kundengruppe (Stand der Eingabe, vor dem Speichern).' : ''} Kundengruppen pflegen: Stammdaten → Kundengruppen; Gruppe eines Kunden: Stammdaten → Kunden.${ro ? '' : ` Artikelpreise der Warenwirtschaft importieren: <a href="${esc(IMPORTZENTRALE)}" id="of-preise-link">Verwaltung → Import</a>.`}</p>`;
   }
   /* „Kopieren“ je Angebot (nur gespeicherte Angebote; mit ungespeicherten Änderungen erst speichern – Hinweis beim Klick) */
-  const kopierKnopf = (o) => (darfKopieren() && !o.isNew ? `<button type="button" class="ibtn" data-ofa="kopieren" data-ofid="${esc(o.id)}" aria-label="Angebot ${esc(o.name)} kopieren" title="Kopieren – als neues Kundenangebot mit Preisen, Bezeichnungen, Empfehlungen und Werbung, ohne Kunden">${icon('copy')}</button>` : '');
+  const kopierKnopf = (o) => (darfKopieren() && !o.isNew && !o.unterangebot ? `<button type="button" class="ibtn" data-ofa="kopieren" data-ofid="${esc(o.id)}" aria-label="Angebot ${esc(o.name)} kopieren" title="Kopieren – als neues Kundenangebot mit Preisen, Bezeichnungen, Empfehlungen und Werbung, ohne Kunden">${icon('copy')}</button>` : '');
+  /* Spalte „Artikelliste“: eigene Liste, folgt dem Wochenangebot oder Unterangebot (Wert „basis:<ID>“) mit Feld „Aufschlag“.
+     Basis: Wochenangebot und gespeicherte Kundenangebote, die selbst kein Unterangebot sind – die eingestellte immer. Ein
+     Angebot mit eigenen Artikeln wird kein Unterangebot (der Server lehnt es ab): die Wahl ist dort gesperrt. */
+  function ofArtZelle(o, i, edit) {
+    const u = o.unterangebot, eigen = !o.isNew && !u && ownCount(o.id) > 0;
+    const basen = [{ id: OSTD, name: 'Wochenangebot' }, ...offerEdit.filter((x, k) => k !== i && !x.isNew && !x.unterangebot)];
+    if (u && !basen.some((b) => b.id === u.basis)) basen.push({ id: u.basis, name: u.basis });
+    const opt = (v, text, sel, attr = '') => `<option value="${esc(v)}"${sel ? ' selected' : ''}${attr}>${esc(text)}</option>`;
+    return `<select class="in" data-of="fallback" aria-label="Artikelliste"${edit ? '' : ' disabled'}>${opt('hidden', 'Eigene Artikelliste', !u && o.fallback === 'hidden')}${opt('standard', 'Folgt dem Wochenangebot (bisher)', !u && o.fallback !== 'hidden')}
+      ${basen.map((b) => opt('basis:' + b.id, `Unterangebot von „${ohneWochenangebot(b.name)}“`, u && u.basis === b.id, eigen ? ' disabled title="Hat eigene Artikel – Unterangebot nur für neue oder leere Angebote"' : ` title="${esc(b.name)}"`)).join('')}</select>
+      ${u ? `<label class="of-auf"><span>Aufschlag</span><input class="in" type="number" data-of="aufschlag" value="${esc(u.aufschlag ?? '')}" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0,20" aria-label="Aufschlag in €/kg für ${esc(o.name)}"${edit ? '' : ' disabled'}><span>€/kg</span></label>` : ''}`;
+  }
+  /* Artikelzahl einer Zeile; Unterangebot: die seines Basisangebots (Stand der Eingabe) */
+  function ofZahl(o) {
+    const b = o.unterangebot && o.unterangebot.basis;
+    if (!b) return ofArtikel(o.id, o.fallback);
+    const x = offerEdit.find((y) => y.id === b);
+    return b === OSTD ? memberCount(OSTD) : x ? ofArtikel(x.id, x.fallback) : 0;
+  }
   /* Artikel eines Angebots mit der (noch nicht gespeicherten) Regel aus der Eingabe */
   function ofArtikel(id, fallback) {
     if (!model) return 0;
@@ -2382,14 +2412,22 @@
       dlgOfG.close(); ofMark(); renderOffersBody();
     }
   });
+  const ofFeld = (o, el) => { if (el.dataset.of === 'aufschlag') o.unterangebot.aufschlag = el.value; else o[el.dataset.of] = el.value; ofMark(); };
   $('#view-angebote').addEventListener('input', (e) => {
     const tr = e.target.closest('[data-oi]');
-    if (tr && e.target.dataset.of) { offerEdit[+tr.dataset.oi][e.target.dataset.of] = e.target.value; ofMark(); }
+    if (tr && e.target.dataset.of) ofFeld(offerEdit[+tr.dataset.oi], e.target);
   });
   $('#view-angebote').addEventListener('change', (e) => {
     if (e.target.matches('[data-ofa-pub]')) { offerEdit.stdPublic = e.target.checked; ofMark(); renderOffersBody(); return; }
     const tr = e.target.closest('[data-oi]');
-    if (tr && e.target.dataset.of) { offerEdit[+tr.dataset.oi][e.target.dataset.of] = e.target.value; ofMark(); }
+    if (tr && e.target.dataset.of === 'fallback') {   // Artikelliste oder Unterangebot (Wert „basis:<ID>“)
+      const o = offerEdit[+tr.dataset.oi], v = e.target.value;
+      if (v.startsWith('basis:')) { o.unterangebot = { basis: v.slice(6), aufschlag: o.unterangebot ? o.unterangebot.aufschlag : '' }; o.fallback = 'hidden'; } else { o.unterangebot = null; o.fallback = v; }
+      ofMark(); renderOffersBody();
+      if (o.unterangebot) $(`#view-angebote tr[data-oi="${tr.dataset.oi}"] [data-of="aufschlag"]`)?.focus();
+      return;
+    }
+    if (tr && e.target.dataset.of) ofFeld(offerEdit[+tr.dataset.oi], e.target);
   });
   $('#view-angebote').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-ofa]');
@@ -2421,7 +2459,7 @@
     }
     if (a === 'save') {
       // Umstellung auf eigene Artikelliste wirkt sofort für die Kunden: vorher zeigen, was dann im Angebot steht
-      const um = offerEdit.filter((o) => !o.isNew && o.fallback === 'hidden' && (offerDef(o.id) || {}).fallback !== 'hidden');
+      const um = offerEdit.filter((o) => !o.isNew && !o.unterangebot && o.fallback === 'hidden' && (offerDef(o.id) || {}).fallback !== 'hidden');
       if (um.length) {
         const zeile = (o) => { const n = ofArtikel(o.id, 'hidden'); return `• ${esc(o.name)}: ${n ? plural(n, 'Artikel', 'Artikel') : '<strong>leer</strong>'}`; };
         if (!(await confirmBox('Auf eigene Artikelliste umstellen?', `Diese Angebote enthalten danach nur noch Artikel mit eigenem Preis (Stand Entwurf):<br>${um.map(zeile).join('<br>')}<br>Kunden sehen die Umstellung <strong>sofort</strong> nach dem Speichern. Artikel fügen Sie danach unter „Angebot bearbeiten“ hinzu und veröffentlichen.`, 'Speichern', true))) return;
@@ -2430,7 +2468,7 @@
       const list = offerEdit.map((o) => {
         let id = o.id;
         if (!id) { const base = slug(o.name); id = base; let k = 2; while (used.has(id) || id === OSTD) id = `${base}-${k++}`; used.add(id); }
-        return { id, name: C.clean(o.name), fallback: o.fallback === 'hidden' ? 'hidden' : 'standard', gruppen: o.gruppen || [] };
+        return { id, name: C.clean(o.name), fallback: o.fallback === 'hidden' ? 'hidden' : 'standard', gruppen: o.gruppen || [], unterangebot: o.unterangebot ? { basis: o.unterangebot.basis, aufschlag: o.unterangebot.aufschlag === '' ? null : +o.unterangebot.aufschlag } : null };   // leer: der Server meldet es
       });
       b.disabled = true;
       try {
@@ -2439,7 +2477,8 @@
         const r = await api('offers_save', { body });
         const dropped = angeboteUebernehmen(r);
         ofReset();
-        toast('Angebote gespeichert.');
+        const offen = r.offers.some((o) => JSON.stringify(o.unterangebot || null) !== JSON.stringify(o.unterangebotVeroeffentlicht || null));
+        toast('Angebote gespeichert.' + (offen ? ' Unterangebote gelten nach dem Veröffentlichen (Modul Versand).' : ''), offen ? 6000 : undefined);
         if (dropped) changed({ render: true });
         renderOffersBody();
       } catch (ex) { b.disabled = false; renderOffersBody(ex.message); }
@@ -2464,7 +2503,7 @@
     }
     if (model && model.meta.werbung) for (const k of Object.keys(model.meta.werbung)) if (!gone.has(k)) { delete model.meta.werbung[k]; dropped = true; }
     if (model && model.meta.werbung && !Object.keys(model.meta.werbung).length) delete model.meta.werbung;
-    if (!knownOffer(curOffer)) curOffer = OSTD;
+    if (!waehlbar(curOffer)) curOffer = OSTD;
     if (model) { diff = C.diffOffers(published, model); renderOfferBar(); renderGroups(); renderChanges(); updatePublishBtn(); }
     return dropped;
   }
@@ -2523,7 +2562,7 @@
   }
   function openCopy() {
     if (ro) return;
-    const ids = [OSTD, ...offers.filter(angebotZeigen).map((o) => o.id)].filter((id) => id !== curOffer);
+    const ids = [OSTD, ...offers.filter((o) => angebotZeigen(o) && waehlbar(o.id)).map((o) => o.id)].filter((id) => id !== curOffer);
     if (!ids.length) { toast('Es gibt kein weiteres Angebot.'); return; }
     $('#offer-copy-body').innerHTML = `<div class="dlg-head"><div><h2 id="oc-title">Aus anderem Angebot übernehmen</h2><p>Ziel: <strong>${esc(offerName(curOffer))}</strong>. Übernommene Artikel stehen danach mit eigenem Preis in diesem Angebot und lassen sich einzeln ändern oder entfernen. Das andere Angebot bleibt unverändert.</p></div><button class="btn icon ghost" type="button" data-close aria-label="Schließen">${icon('x')}</button></div>
       <div class="dlg-body form-grid two">
@@ -5162,7 +5201,7 @@
         <div class="fld span2"><span>Bezeichnung (Warenwirtschaft)</span><div class="ma-orig" id="ma-orig">${o.text ? esc(o.text) : '<span class="muted">—</span>'}</div><p class="hint">Original ${esc(quelle)}. Steht so in der MHD-Liste.</p></div>
         <label class="fld span2"><span>Angebotsbezeichnung (Basiswert)</span><input name="name" value="${esc(e.name)}" maxlength="200" required autocomplete="off"><small class="hint">Gilt im Wochenangebot und in jedem Angebot ohne eigene Bezeichnung.</small></label>
         ${offers.length ? `<div class="fld span2 ma-namen"><span>Bezeichnung je Angebot</span>
-          ${offers.filter((x) => x.art !== 'sonder' || eigenName(e, x.id)).map((x) => `<label class="ma-nrow"><span class="ma-on">${esc(offerShort(x.id))}${it ? `<small class="${imAngebot(x.id) ? 'ma-drin' : 'muted'}">${imAngebot(x.id) ? 'im Angebot' : 'nicht im Angebot'}</small>` : ''}</span><input name="oname" data-on="${esc(x.id)}" value="${esc(eigenName(e, x.id))}" placeholder="${esc(e.name)}" maxlength="200" autocomplete="off" aria-label="Bezeichnung in ${esc(offerShort(x.id))}"></label>`).join('')}
+          ${offers.filter((x) => (x.art !== 'sonder' || eigenName(e, x.id)) && waehlbar(x.id)).map((x) => `<label class="ma-nrow"><span class="ma-on">${esc(offerShort(x.id))}${it ? `<small class="${imAngebot(x.id) ? 'ma-drin' : 'muted'}">${imAngebot(x.id) ? 'im Angebot' : 'nicht im Angebot'}</small>` : ''}</span><input name="oname" data-on="${esc(x.id)}" value="${esc(eigenName(e, x.id))}" placeholder="${esc(e.name)}" maxlength="200" autocomplete="off" aria-label="Bezeichnung in ${esc(offerShort(x.id))}"></label>`).join('')}
           <p class="hint">Leer = Basiswert. Jedes Angebot steht für sich; ändern lässt sich die Bezeichnung auch direkt im Angebot.</p>
         </div>` : ''}
         <label class="fld"><span>Fleischart</span><select name="category">${CAT_OPTS(e.category)}</select></label>

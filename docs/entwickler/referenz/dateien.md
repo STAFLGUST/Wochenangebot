@@ -163,6 +163,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `kopieren.php` | angebot | Angebot · Kundenangebot kopieren (Entscheidung des Inhabers 13.11.2026): ein Angebot als neues Kundenangebot anlegen und dabei alles außer den Kunden mitnehmen – eigene Preise mit Zusatzpreisen (variants), eigene … |
 | `pdf.php` | angebot | Angebot als PDF (Modul Angebot): ein Satz für das Einzelangebot (E-Mail-Anhang, Vorschau – lib/einzelangebote.php) und das Wochen- bzw. |
 | `sonderangebote.php` | angebot | STAFL-Plattform · Angebot · Sonderangebote (Auftrag des Inhabers 13.11.2026): ein Angebot für ganze Kundengruppen mit Gültigkeit – Zeitraum (von–bis, beide Tage eingeschlossen) oder Kalenderwoche (Montag bis Sonntag … |
+| `unterangebot.php` | angebot | STAFL-Plattform · Angebot · Unterangebote (Auftrag des Inhabers 09.12.2026): ein Kundenangebot, das dieselben Artikel wie ein anderes Angebot (das Basisangebot) zeigt – jeder Preis um einen festen Aufschlag in €/kg … |
 | `vorwoche.php` | angebot | Angebot · Preisänderung zur Vorwoche (Inhaber 20.11.2026 |
 | `winab-export.php` | angebot | Export des Wochenangebots für WinAB (Auftrag des Inhabers 05.11.2026) |
 | `wochen.php` | angebot | Angebot · Frühere Wochen ansehen und Wochenablage (Wünsche des Inhabers 13.11.2026): das veröffentlichte Angebot einer Kalenderwoche – Wochenangebot oder ein Kundenangebot – nur für Mitarbeiter mit Modulzugang … |
@@ -936,6 +937,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_storage.py` | plattform | Publication persists consistently; injected storage failures never report success. |
 | `test_sys.py` | angebot | Setup |
 | `test_testumgebung.py` | plattform | Testumgebung (WA_TESTUMGEBUNG=1) |
+| `test_unterangebote.py` | angebot | Unterangebote (Inhaber 09.12.2026, module/angebot/unterangebot.php): ein Kundenangebot mit den Artikeln eines anderen Angebots (Basis), jeder Preis plus Aufschlag in €/kg. |
 | `test_users.py` | plattform | Testgruppe users: Mitarbeiterzugänge – Rollen, serverseitige Rechte, Protokoll, Sperren und Zwei-Faktor-Pflicht je Nutzer. |
 | `test_versand.py` | versand | Modul Versand (app/module/versand/, Oberfläche versand.intern, Auftrag des Inhabers 13.11.2026) |
 | `test_vertreter.py` | verwaltung | Stammdaten → Vertreter (Liste aus der Warenwirtschaft) und die Felder „Vertreter“ und „Vertreter 2“ in den Kunden |

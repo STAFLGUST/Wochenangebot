@@ -202,7 +202,7 @@ function design_staende(array $model): array
 {
     $out = [];
     foreach (array_merge([offer_def(OFFER_STD)], offers_load()['offers']) as $def) {
-        if (!design_wirksam($def['design'] ?? null)) continue;
+        if (!design_wirksam($def['design'] ?? null) || unterangebot_regel($def)) continue;   // Unterangebot: Design der Basis
         if ($l = design_fuer(offer_resolve($model, $def, false)['groups'], $def['design'])) $out[(string)$def['id']] = $l;
     }
     return $out;
@@ -216,7 +216,8 @@ function design_aenderungen(array $pub): array
     foreach (array_merge([offer_def(OFFER_STD)], offers_load()['offers']) as $def) {
         $oid = (string)$def['id'];
         $war = is_array($alt[$oid] ?? null) ? $alt[$oid] : null;
-        if (!$war && !design_wirksam($def['design'] ?? null)) continue;
+        // eingestellte Regel: so, wie das nächste Veröffentlichen es festhält (dort ist sie dann die geltende, design_staende)
+        if ((!$war && !design_wirksam($def['design'] ?? null)) || unterangebot_regel($def, eingestellt: true)) continue;
         $neu = design_fuer(offer_resolve($pub, $def, false)['groups'], $def['design'] ?? null);
         if ($neu == $war) continue;
         $von = design_kurz($war); $nach = design_kurz($neu);

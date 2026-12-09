@@ -237,6 +237,20 @@ Schnittstelle `WA.angebot.sonder` (`uebernehmen`, `oeffnen`, `bearbeiten`, `stan
 (`openCopy`) zeigt die Artikel des Quellangebots zum Anhaken (für Sonderangebote zunächst keiner, sonst alle); gerundet
 wird nur mit Auf-/Abschlag, bei 0 % kommen die Preise unverändert (auch mit 4 Nachkommastellen).
 
+### Unterangebote
+
+Stammdaten → Angebote, Spalte „Artikelliste“ (`ofArtZelle`, Auswahl `data-of="fallback"`): neben „Eigene Artikelliste“ und
+„Folgt dem Wochenangebot“ je möglichem Basisangebot (Wochenangebot und gespeicherte Kundenangebote ohne eigene Basis, die
+eingestellte immer) „Unterangebot von …“ (Wert `basis:<ID>`), darunter das Feld „Aufschlag“ in €/kg; gesendet als
+`unterangebot: {basis, aufschlag} | null`. Für ein Angebot mit eigenen Artikeln ist die Wahl gesperrt (der Server lehnt es
+auch ab). Fehlt der Aufschlag oder ist er ungültig, lehnt der Server ab und das Fenster zeigt seine Meldung; „Verwerfen“
+stellt auch Basis und Aufschlag wieder her. Ist eine eingestellte Regel noch nicht veröffentlicht, weist die Meldung nach
+dem Speichern darauf hin, dass Unterangebote erst nach dem Veröffentlichen gelten. Ist das Wochenangebot öffentlich und Basis eines Unterangebots, steht
+ein Hinweis da: Kunden sehen dann ohne Anmeldung auch die Wochenpreise. Kein „Kopieren“, Artikelzahl der Basis. Im Editor
+(`admin.js`) sind Unterangebote nicht wählbar (`waehlbar`, gespeicherte Wahl fällt aufs Wochenangebot): die Angebotsleiste
+zeigt sie im Abschnitt „Unterangebote“ mit Aufschlag und Basis, ein Klick öffnet die Vorschau, deren Preise der Server
+rechnet. Auch „Aus anderem Angebot“ und „Bezeichnung je Angebot“ lassen sie weg – sie haben keine eigenen Einträge.
+
 ### Export für WinAB
 
 Zwei Einträge „Export für WinAB“ im Bereich Import (Verwaltung → Import, Gruppe „Export“; bis 19.11.2026 ein Knopf in der

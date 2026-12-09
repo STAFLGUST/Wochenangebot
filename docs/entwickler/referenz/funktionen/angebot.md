@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-63 Dateien, 1002 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+65 Dateien, 1025 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -323,6 +323,21 @@ _STAFL-Plattform · Angebot · Sonderangebote (Auftrag des Inhabers 13.11.2026):
 - `sonder_neue_id(name, cur)` – Neue ID „sonder-<name>“: nie die eines bestehenden oder gelöschten Angebots, nie eine, unter der noch Daten stehen
 - `sonder_speichern(me, b)` – Anlegen bzw. ändern (Name, Kundengruppen, Gültigkeit) und vorzeitig beenden/fortsetzen.
 - `sonder_loeschen(me, b)` – Löschen (Eingabe {rev, id}).
+
+## `app/api/module/angebot/unterangebot.php`
+
+_STAFL-Plattform · Angebot · Unterangebote (Auftrag des Inhabers 09.12.2026): ein Kundenangebot, das dieselben Artikel wie ein anderes Angebot (das Basisangebot) zeigt – jeder Preis um einen festen Aufschlag in €/kg …_
+
+- `unterangebot_regel(def, eingestellt)` – Regel {basis, aufschlag} einer Definition: die veröffentlichte, mit $eingestellt die unter Stammdaten eingestellte
+- `unterangebot_entwurf(def)` – Definition, mit der der Entwurf aufgelöst wird (Vorschau, Artikelzahl im Modul Versand): die eingestellte Regel gilt als veröffentlicht, ebenso die des …
+- `unterangebot_basis(def, r)` – Definition des Basisangebots oder null (ist selbst Unter- oder Sonderangebot). basisDef: die damalige aus der Wochenablage (module/angebot/wochen.php) bzw. …
+- `unterangebot_resolve(m, def, r, ausverkauftAusblenden)` – Unterangebot auflösen: Basisangebot wie für seine Kunden, jeder Preis mit Wert plus Aufschlag.
+- `unterangebot_clean(v, name)` – Regel aus der Eingabe (offers_save): Basis als Text, Aufschlag 0 … UNTER_AUFSCHLAG_MAX €/kg auf den Cent
+- `unterangebote_pruefen(list, old)` – offers_save, unter der Sperre „angebote“, nach der Übernahme der Felder aus der alten Fassung (eine Zeile ohne „unterangebot“ behält es so, null hebt es …
+- `unterangebot_text(r, namen)` – Kurzer Text einer Regel: „wie „Bela“ +0,20 €/kg“, ohne Regel „eigene Preise“ ($namen: ID → Name)
+- `unterangebot_aenderungen()` – Noch nicht veröffentlichte Regeln – Zeilen der Änderungsliste (angebot_aenderungen, Modul Versand) unter „Angebotspreise“
+- `unterangebote_veroeffentlichen()` – Beim Veröffentlichen (angebot_veroeffentlichen, unter der Sperre „entwurf“, vor Design-Schnappschuss und Vorwoche): die eingestellten Regeln gelten ab jetzt, …
+- `unterangebote_bereinigen(model)` – Beim Veröffentlichen, nach unterangebote_veroeffentlichen: Einträge der Unterangebote aus dem Modell nehmen – sie gälten sonst nach einem Rückfall auf eine …
 
 ## `app/api/module/angebot/vorwoche.php`
 
@@ -655,6 +670,8 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `ofKundenZahl(id, gruppen)` – Wochenangebot: direkt angehakt oder automatisch (Gruppe ohne eigenes Angebot und kein Angebot direkt freigeschaltet – wie customer_offers_gruppe in …
 - `ofChips(gruppen, key)`
 - `renderOffersBody(err)`
+- `ofArtZelle(o, i, edit)` – Spalte „Artikelliste“: eigene Liste, folgt dem Wochenangebot oder Unterangebot (Wert „basis:<ID>“) mit Feld „Aufschlag“.
+- `ofZahl(o)` – Artikelzahl einer Zeile; Unterangebot: die seines Basisangebots (Stand der Eingabe)
 - `ofArtikel(id, fallback)` – Artikel eines Angebots mit der (noch nicht gespeicherten) Regel aus der Eingabe
 - `ofMark()`
 - `openOfGruppen(key)`
@@ -1852,6 +1869,34 @@ _Setup_
 **Manual price edit**
 
 - `sichtbar(n)` – search/filter in editor – auf das erwartete Ergebnis warten statt fester Wartezeit (Filter greift verzögert)
+
+## `tests/e2e/test_unterangebote.py`
+
+_Unterangebote (Inhaber 09.12.2026, module/angebot/unterangebot.php): ein Kundenangebot mit den Artikeln eines anderen Angebots (Basis), jeder Preis plus Aufschlag in €/kg._
+
+- `check(n, c, i)`
+- `doc(name)`
+- `entwurf()`
+- `definitionen()`
+- `speichern(zeilen)` – offers_save mit allen Kundenangeboten (zeilen ersetzt bzw. ergänzt Einträge gleicher ID, name None löscht)
+- `artikel(oid, client, draft)` – Aufgelöstes Angebot: (Status, Artikel nach ID, Kopf, Rohantwort)
+- `wert(oid, iid, client, draft)`
+- `veroeffentlichen()`
+- `versand_zeilen()`
+
+**Testdaten: Basis „Bela“ mit eigener Artikelliste, Kundengruppen**
+
+**Stammdaten → Angebote: Prüfung**
+
+**Auflösung im Entwurf (Vorschau mit der eingestellten Regel)**
+
+**Veröffentlichen, Kunden**
+
+- `kunde(nr, gruppe)`
+
+**Aufschlag ändern: gilt erst mit dem Veröffentlichen**
+
+- `bestellung(daten)`
 
 ## `tests/e2e/test_wartung.py`
 
