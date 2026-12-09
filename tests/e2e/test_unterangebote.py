@@ -22,7 +22,7 @@ from umgebung import BASE, SH, SMTP_PORT, shot, storage_raw
 
 PW = 'Sicheres-Passwort-1'
 KPW = 'Start-Kennwort-42'   # vorhandenes Test-Passwort (.gitleaks.toml)
-BE, UB, UW = 'bela', 'bela-plus', 'woche-plus'
+BE, UB, UW = 'bela', 'bela-plus', 'chefs-culinar'   # UW: bestehendes Angebot „folgt dem Wochenangebot“ ohne eigene Artikel
 res = []
 
 
@@ -51,11 +51,11 @@ def definitionen():
 
 
 def speichern(zeilen):
-    """offers_save mit allen Kundenangeboten (zeilen ersetzt bzw. ergänzt Einträge gleicher ID, None entfernt)"""
-    aktuell = [o for o in A.call('offers')[1]['offers'] if o.get('art') != 'sonder']
+    """offers_save mit allen Kundenangeboten (zeilen ersetzt bzw. ergänzt Einträge gleicher ID, name None löscht)"""
+    of = A.call('offers')[1]
     neu = {z['id']: z for z in zeilen}
-    liste = [neu.pop(o['id'], o) for o in aktuell] + list(neu.values())
-    return A.call('offers_save', {'rev': A.call('offers')[1]['rev'], 'offers': [o for o in liste if o.get('name')]})
+    liste = [neu.pop(o['id'], o) for o in of['offers'] if o.get('art') != 'sonder'] + list(neu.values())
+    return A.call('offers_save', {'rev': of['rev'], 'offers': [o for o in liste if o.get('name')]})
 
 
 def artikel(oid, client=A, draft=True):
@@ -105,11 +105,12 @@ for name, u, text in (('ohne Aufschlag', {'basis': BE}, 'Aufschlag'), ('Aufschla
                       ('unbekanntes Basisangebot', {'basis': 'gibt-es-nicht', 'aufschlag': 0.2}, 'gibt es nicht')):
     st, r = speichern([{**NEU, 'unterangebot': u}])
     check(f'Prüfung: {name} abgelehnt', st == 422 and text in r.get('error', ''), (st, r.get('error')))
-st, r = speichern([{**NEU, 'unterangebot': {'basis': BE, 'aufschlag': 0.2}}, {'id': UW, 'name': 'Wochenangebot Plus', 'gruppen': ['10'], 'unterangebot': {'basis': 'std', 'aufschlag': 0.504}}])
-check('Unterangebote gespeichert (Basis Bela bzw. Wochenangebot)', st == 200, r)
+st, r = speichern([{**NEU, 'unterangebot': {'basis': BE, 'aufschlag': 0.2}}, {**definitionen()[UW], 'gruppen': ['10'], 'fallback': 'hidden', 'unterangebot': {'basis': 'std', 'aufschlag': 0.504}}])
+check('Unterangebote gespeichert: neu (Basis Bela) und bestehendes Angebot (Basis Wochenangebot)', st == 200, r)
 d = definitionen()
-check('… mit Regel und „eigener Artikelliste“ (statt der gesendeten „standard“), Aufschlag auf den Cent', d[UB].get('unterangebot') == {'basis': BE, 'aufschlag': 0.2}
-      and d[UB]['fallback'] == 'hidden' and d[UW].get('unterangebot') == {'basis': 'std', 'aufschlag': 0.5}, (d[UB], d[UW]))
+check('… Regel eingestellt, Aufschlag auf den Cent; neues Angebot mit eigener Artikelliste, das bestehende folgt bis zum Veröffentlichen weiter',
+      d[UB].get('unterangebot') == {'basis': BE, 'aufschlag': 0.2} and d[UB]['fallback'] == 'hidden' and d[UW].get('unterangebot') == {'basis': 'std', 'aufschlag': 0.5}
+      and d[UW]['fallback'] == 'standard', (d[UB], d[UW]))
 check('… noch nicht veröffentlicht: keine geltende Regel, Zeilen im Modul Versand', 'unterangebotVeroeffentlicht' not in d[UB]
       and {(z['angebot'], z['nach']) for z in versand_zeilen()} == {(UB, 'wie „Wochenangebot Bela“ +0,20 €/kg'), (UW, 'wie „Wochenangebot“ +0,50 €/kg')}, versand_zeilen())
 st, r = speichern([{'id': 'kette', 'name': 'Kette', 'unterangebot': {'basis': UB, 'aufschlag': 0.1}}])
@@ -135,7 +136,7 @@ check('… Kopf: Name und ID des Unterangebots, ohne die Werbung der Basis (ihre
 _, w, _, _ = artikel(UW)
 _, std, _, _ = artikel('std')
 check('Basis Wochenangebot: alle Artikel des Wochenangebots, jeder Preis plus 0,50 €/kg', list(w) == list(std) and all(
-    w[i]['price'] == ({**p, 'value': round(p['value'] + 0.5, 4)} if p.get('status') == 'value' else p) for i, p in ((i, x['price']) for i, x in std.items())), len(w))
+    w[i]['price'] == ({**x['price'], 'value': round(x['price']['value'] + 0.5, 4)} if x['price'].get('status') == 'value' else x['price']) for i, x in std.items()), len(w))
 
 # ---------- Veröffentlichen, Kunden ----------
 KUNDEN = []
@@ -152,14 +153,18 @@ def kunde(nr, gruppe):
 
 
 K20, K10 = kunde('U20', '20'), kunde('U10', '10')
-check('vor dem Veröffentlichen: Kunde des Unterangebots sieht es leer (veröffentlicht ist noch keine Regel)', artikel(UB, K20, False)[0] == 200 and artikel(UB, K20, False)[1] == {})
+st, vor, _, _ = artikel(UB, K20, False)
+check('vor dem Veröffentlichen: neues Unterangebot für seine Kunden noch leer', st == 200 and vor == {})
+_, vor10, _, _ = artikel(UW, K10, False)
+check('… bestehendes Angebot bleibt für seine Kunden wie bisher (Wochenpreise, nicht leer)', len(vor10) == len(std) and vor10[a['id']]['price'] == std[a['id']]['price'], len(vor10))
 pub1 = veroeffentlichen()
 d = definitionen()
-check('veröffentlicht: Regel gilt (unterangebotVeroeffentlicht), Modul Versand ohne offene Zeile', d[UB].get('unterangebotVeroeffentlicht') == {'basis': BE, 'aufschlag': 0.2}
-      and not versand_zeilen(), d[UB])
+check('veröffentlicht: Regeln gelten, beide mit eigener Artikelliste, Modul Versand ohne offene Zeile', d[UB].get('unterangebotVeroeffentlicht') == {'basis': BE, 'aufschlag': 0.2}
+      and d[UW].get('unterangebotVeroeffentlicht') == {'basis': 'std', 'aufschlag': 0.5} and d[UW]['fallback'] == 'hidden' and not versand_zeilen(), (d[UB], d[UW]))
+check('… Kunde des bestehenden Angebots sieht jetzt die Wochenpreise plus 0,50 €/kg', wert(UW, a['id'], K10, False) == round(std[a['id']]['price']['value'] + 0.5, 4))
 ks = K20.call('kunde_status')[1]['kunde']['angebote']
 check('Kunde der Gruppe 20: nur das Unterangebot, nur ID und Name', ks == [{'id': UB, 'name': 'Wochenangebot Bela Plus'}], ks)
-st, its, _, raw = artikel(UB, K20, False)
+st, its, _, raw = artikel(UB, K20, False)   # nach dem Veröffentlichen
 check('Kunde bekommt das Unterangebot mit den Preisen plus Aufschlag', st == 200 and its.get(a['id'], {}).get('price', {}).get('value') == 10.2, (st, its.get(a['id'])))
 check('… ohne Regel, Basis und Preisstruktur anderer Angebote (GR-002)', all(x not in raw for x in ('"unterangebot', '"aufschlag"', '"variants"', '"namen"', '"bela"', 'Bela-Aktion')), raw[:300])
 check('… Basis „Bela“ selbst bleibt gesperrt (403)', K20.call(f'offer&angebot={BE}')[0] == 403)
@@ -174,31 +179,42 @@ check('Wochenablage hält die veröffentlichte Regel fest (GR-106)', damals.get(
 check('Aufschlag auf 0,35 €/kg geändert', speichern([{**definitionen()[UB], 'unterangebot': {'basis': BE, 'aufschlag': 0.35}}])[0] == 200)
 check('… Kunde sieht weiter den veröffentlichten Preis, Vorschau den neuen', wert(UB, a['id'], K20, False) == 10.2 and wert(UB, a['id']) == 10.35)
 check('… Zeile im Modul Versand: +0,20 → +0,35 €/kg', [(z['angebot'], z['von'], z['nach']) for z in versand_zeilen()] == [(UB, 'wie „Wochenangebot Bela“ +0,20 €/kg', 'wie „Wochenangebot Bela“ +0,35 €/kg')], versand_zeilen())
-pub2 = veroeffentlichen()
-check('veröffentlicht ohne Entwurf: Kunde sieht 10,35', pub2 != pub1 and wert(UB, a['id'], K20, False) == 10.35)
 assert A.call('bestell_settings_save', {'enabled': True, 'to': 'orders@example.org', 'copy': False})[0] == 200
 best = {'angebot': UB, 'publishedAt': pub1, 'positions': [{'id': a['id'], 'qty': 2, 'price': 0.01}], 'requestId': 'unter-bestellung-0001'}
-check('Bestellwunsch auf dem Stand vor dem neuen Aufschlag: abgelehnt (409)', K20.call('kunde_bestellung', best)[0] == 409)
+
+
+def bestellung(daten):
+    st, r = K20.call('kunde_bestellung', daten)
+    return st, next((x for x in doc('bestellungen') if x.get('nr') == r.get('nr')), {}) if st == 200 else r
+
+
+st, o1 = bestellung(best)
+check('… Bestellwunsch dazwischen: Preis mit dem veröffentlichten Aufschlag (10,20), nicht mit dem gespeicherten', st == 200 and o1['positions'][0]['price'] == 10.2, (st, o1))
+pub2 = veroeffentlichen()
+check('veröffentlicht ohne Entwurf: Kunde sieht 10,35', pub2 != pub1 and wert(UB, a['id'], K20, False) == 10.35)
+check('Bestellwunsch auf dem Stand vor dem neuen Aufschlag: abgelehnt (409)', bestellung({**best, 'requestId': 'unter-bestellung-0002'})[0] == 409)
 
 # ---------- Damalige Basis in der Wochenablage ----------
 assert speichern([{**definitionen()[BE], 'fallback': 'standard'}])[0] == 200
 st, r = A.call(f'angebot_woche&woche={kw}&angebot={UB}')
 alt_w = {i['id']: i for i in (r.get('offer') or {}).get('items', [])}
-check('Wochenablage: Basis heute auf „folgt dem Wochenangebot“ – die Woche zeigt weiter die damalige Basis (3 Artikel, 10,35)', st == 200 and len(alt_w) == 3
-      and alt_w[a['id']]['price']['value'] == 10.35 and len(artikel(UB, K20, False)[1]) > 3, (st, len(alt_w)))
+check('Wochenablage: Basis heute auf „folgt dem Wochenangebot“ (Kunden sehen das sofort: mehr Artikel) – die Woche zeigt weiter die damalige Basis (3 Artikel, 10,35)',
+      st == 200 and len(alt_w) == 3 and alt_w[a['id']]['price']['value'] == 10.35 and len(artikel(UB, K20, False)[1]) > 3, (st, len(alt_w)))
 assert speichern([{**definitionen()[BE], 'fallback': 'hidden'}])[0] == 200
 
 # ---------- Preisänderung der Basis: mit dem Veröffentlichen ----------
 m, rev = entwurf()
-next(i for i in m['items'] if i['id'] == a['id'])['variants'][BE]['value'] = 11.0
+ia = next(i for i in m['items'] if i['id'] == a['id'])
+ia['variants'][BE]['value'] = 11.0
+ia['variants'][UB] = {'status': 'value', 'value': 1.0}   # wie aus einem veralteten Fenster oder einem Entwurf aus einer älteren Version
 assert A.call('save_draft', {'model': m, 'revision': rev})[0] == 200
 check('Preis der Basis im Entwurf geändert: Kunde sieht weiter den veröffentlichten Stand, Vorschau 11,35', wert(UB, a['id'], K20, False) == 10.35 and wert(UB, a['id']) == 11.35)
 pub3 = veroeffentlichen()
 check('… nach dem Veröffentlichen folgt das Unterangebot der Basis', wert(UB, a['id'], K20, False) == 11.35)
-st, r = K20.call('kunde_bestellung', {**best, 'publishedAt': pub3})
-o1 = next((x for x in doc('bestellungen') if x.get('nr') == r.get('nr')), {}) if st == 200 else {}
+check('… Einträge unter der ID des Unterangebots nimmt das Veröffentlichen heraus (Rückfall zeigte sie sonst)', not any(UB in (i.get('variants') or {}) for i in doc('angebot')['items']))
+st, o1 = bestellung({**best, 'publishedAt': pub3, 'requestId': 'unter-bestellung-0003'})
 check('Bestellwunsch aus dem Unterangebot: Preis Basis plus Aufschlag (nicht vom Browser, GR-004)', st == 200 and o1.get('angebot') == UB
-      and o1['positions'][0]['price'] == 11.35 and o1['total'] == 22.7, (st, r, o1.get('positions')))
+      and o1['positions'][0]['price'] == 11.35 and o1['total'] == 22.7, (st, o1))
 
 # ---------- Kopieren, Preisimport, Aufheben ----------
 st, r = A.call('offer_kopieren', {'quelle': UB, 'name': 'Kopie Plus', 'rev': A.call('offers')[1]['rev'], 'revision': entwurf()[1]})
@@ -231,15 +247,19 @@ with sync_playwright() as p:
             check('Stammdaten: Unterangebot mit Wahl „Unterangebot von „Bela““ und Aufschlag', zeile.locator('[data-of=fallback]').input_value() == 'basis:' + BE
                   and zeile.locator('[data-of=aufschlag]').input_value() == '0.35', zeile.locator('[data-of=fallback]').input_value())
             check('… ohne „Kopieren“, Artikelzahl der Basis', zeile.locator('[data-ofa=kopieren]').count() == 0 and zeile.locator('td.num-s').first.inner_text().strip() == '3')
+            zeile.locator('[data-of=aufschlag]').fill('0.5'); pg.click('#view-angebote [data-ofa=reset]')
+            pg.wait_for_selector('#view-angebote [data-ofa=reset][disabled]')
+            check('Aufschlag geändert und „Verwerfen“: wieder 0,35, nichts gespeichert', zeile.locator('[data-of=aufschlag]').input_value() == '0.35'
+                  and definitionen()[UB]['unterangebot']['aufschlag'] == 0.35)
             bela = pg.locator('#view-angebote tr[data-oi]:has([data-of=name][value="Wochenangebot Bela"])')
             check('Angebot mit eigenen Artikeln: „Unterangebot von …“ gesperrt', bela.locator('option[value="basis:std"]').is_disabled())
-            neu = pg.locator('#view-angebote tr[data-oi]:has([data-of=name][value="Wochenangebot Plus"])')
+            neu = pg.locator('#view-angebote tr[data-oi]:has([data-of=name][value="Wochenangebot Chefs Culinar"])')
             neu.locator('[data-of=fallback]').select_option('basis:std')
-            pg.wait_for_selector('#view-angebote tr[data-oi]:has([data-of=name][value="Wochenangebot Plus"]) [data-of=aufschlag]')
+            pg.wait_for_selector('#view-angebote tr[data-oi]:has([data-of=name][value="Wochenangebot Chefs Culinar"]) [data-of=aufschlag]')
             check('Wahl eines Basisangebots zeigt das Feld „Aufschlag“ (Fokus darin)', pg.evaluate("document.activeElement && document.activeElement.dataset.of === 'aufschlag'"))
             pg.click('#view-angebote [data-ofa=save]')
             pg.wait_for_selector('#of-err:has-text("Aufschlag")')
-            check('Speichern ohne Aufschlag: Hinweis, nichts gespeichert', 'Wochenangebot Plus' in pg.inner_text('#of-err') and 'unterangebot' not in definitionen()[UW])
+            check('Speichern ohne Aufschlag: Hinweis des Servers, nichts gespeichert', 'Wochenangebot Chefs Culinar' in pg.inner_text('#of-err') and 'unterangebot' not in definitionen()[UW])
             neu.locator('[data-of=aufschlag]').fill('0.25')
             check('öffentliches Wochenangebot als Basis: Hinweis auf die Wochenpreise', 'öffentlich' in pg.inner_text('#view-angebote .notice:has-text("Unterangebots")'))
             shot(pg.locator('#view-angebote'), f'{SH}/unterangebote-stammdaten.png')

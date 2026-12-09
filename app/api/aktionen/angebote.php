@@ -171,11 +171,11 @@ switch ($action) {
                 $FB = ['standard' => 'folgt dem Wochenangebot', 'hidden' => 'eigene Artikelliste'];
                 $namen = array_column($new, 'name', 'id');
                 foreach ($new as $id => $o) {
-                    $ua = unterangebot_regel($old[$id] ?? null, true); $un = unterangebot_regel($o, true);
+                    $ua = unterangebot_regel($old[$id] ?? null, eingestellt: true); $un = unterangebot_regel($o, eingestellt: true);
                     if (!isset($old[$id])) { $d[] = ['k' => "o$id|+", 'code' => '', 'name' => $o['name'], 'f' => 'Neues Angebot', 'from' => '', 'to' => $un ? 'Unterangebot: ' . unterangebot_text($un, $namen) : 'Artikelliste: ' . $FB[$o['fallback']]]; continue; }
                     if ($ua != $un) $d[] = ['k' => "o$id|unter", 'code' => '', 'name' => $o['name'], 'f' => 'Preise (ab dem Veröffentlichen)', 'from' => unterangebot_text($ua, $namen), 'to' => unterangebot_text($un, $namen)];
                     if ($old[$id]['name'] !== $o['name']) $d[] = ['k' => "o$id|name", 'code' => '', 'name' => $o['name'], 'f' => 'Name', 'from' => $old[$id]['name'], 'to' => $o['name']];
-                    if (($old[$id]['fallback'] ?? 'standard') !== $o['fallback'] && !$un) $d[] = ['k' => "o$id|fb", 'code' => '', 'name' => $o['name'], 'f' => 'Artikelliste', 'from' => $FB[$old[$id]['fallback'] ?? 'standard'], 'to' => $FB[$o['fallback']]];
+                    if (($old[$id]['fallback'] ?? 'standard') !== $o['fallback']) $d[] = ['k' => "o$id|fb", 'code' => '', 'name' => $o['name'], 'f' => 'Artikelliste', 'from' => $FB[$old[$id]['fallback'] ?? 'standard'], 'to' => $FB[$o['fallback']]];
                 }
                 foreach ($new as $id => $o) if (($old[$id]['gruppen'] ?? []) !== ($o['gruppen'] ?? []) && (isset($old[$id]) || !empty($o['gruppen']))) $d[] = ['k' => "o$id|grp", 'code' => '', 'name' => $o['name'], 'f' => 'Kundengruppen', 'from' => implode(', ', $old[$id]['gruppen'] ?? []), 'to' => implode(', ', $o['gruppen'] ?? [])];
                 if ($stdNeu !== $stdAlt) $d[] = ['k' => 'ostd|grp', 'code' => '', 'name' => 'Wochenangebot', 'f' => 'Kundengruppen', 'from' => implode(', ', $stdAlt), 'to' => 'alle ohne eigenes Angebot'];

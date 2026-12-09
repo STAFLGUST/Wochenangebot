@@ -136,7 +136,7 @@ function angebot_preise_plan(array $model, array $offers, array $rows, array $ge
 {
     $bei = []; $oname = [OFFER_STD => 'Wochenangebot'];
     $unter = [];   // Unterangebote haben keine eigenen Preise (module/angebot/unterangebot.php): Zeilen ihrer Kundengruppen entfallen
-    foreach ($offers as $o) { $oname[$o['id']] = $o['name']; if (unterangebot_regel($o, true) || unterangebot_regel($o)) $unter[$o['id']] = true; foreach ($o['gruppen'] ?? [] as $g) if (!isset($bei[(string)$g])) $bei[(string)$g] = $o['id']; }
+    foreach ($offers as $o) { $oname[$o['id']] = $o['name']; if (unterangebot_regel($o, eingestellt: true)) $unter[$o['id']] = true; foreach ($o['gruppen'] ?? [] as $g) if (!isset($bei[(string)$g])) $bei[(string)$g] = $o['id']; }
     $kg = []; foreach (kundengruppen_load()['groups'] as $g) $kg[(string)$g['nr']] = (string)($g['name'] ?? '');
     $frei = OFFER_MAX - count(sonder_ohne($offers));   // Sonderangebote zählen nicht mit
     $items = [];

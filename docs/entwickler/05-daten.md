@@ -385,13 +385,15 @@ bleiben gespeichert, gelöschte IDs kommen in `geloescht`.
 "<Angebots-ID>", "aufschlag": <€/kg>}` (0–100, auf den Cent; eingestellt in Stammdaten → Angebote) und
 `"unterangebotVeroeffentlicht": {…}` (gilt für die Kunden; `angebot_veroeffentlichen` übernimmt die eingestellte Regel, ohne
 Entwurf genügt eine offene Regel zum Veröffentlichen; bis dahin eine Zeile „Unterangebot“ unter „Angebotspreise“ in
-`angebot_aenderungen`), immer `"fallback": "hidden"`. Basis ist `std` oder ein Kundenangebot, das selbst kein Unter- oder
+`angebot_aenderungen`); mit dem Veröffentlichen setzt `unterangebote_veroeffentlichen` `"fallback": "hidden"`, bis dahin bleibt
+der alte Wert. Basis ist `std` oder ein Kundenangebot, das selbst kein Unter- oder
 Sonderangebot ist. Sie haben keine eigenen Einträge in `items`: `offer_resolve` löst die Basis so auf, wie deren Kunden sie
 sehen (ohne ihre Werbung), und erhöht jeden Preis mit Wert (Grundpreis, `altPrices`, Sonderposten, `regular`) um den
 Aufschlag – unter Name und ID des Unterangebots. Den Entwurf löst `unterangebot_entwurf($def)` mit der eingestellten Regel
 auf (Vorschau, Artikelzahl im Modul Versand). `offers_save`: `unterangebot: null` hebt es auf, ohne Angabe bleibt es (Übernahme
 unbekannter Felder); abgelehnt werden eigene, fehlende oder verkettete Basis (eine Basis lässt sich deshalb nicht löschen)
-und ein Angebot mit eigenen Artikeln. Die geltende Regel steht in der Definition, nicht im veröffentlichten Angebot:
+und ein Angebot mit eigenen Artikeln. Einträge, die doch unter der ID eines Unterangebots im Entwurf stehen (veraltetes
+Fenster, Entwurf einer älteren Fassung), nimmt `unterangebote_bereinigen` beim Veröffentlichen heraus. Die geltende Regel steht in der Definition, nicht im veröffentlichten Angebot:
 ältere Fassungen geben das Angebotsmodell fast ungefiltert an Kunden weiter, die Definitionen nie. Rückfall: ältere Fassungen
 kennen die Felder nicht und sehen eine eigene Artikelliste ohne Einträge – das Unterangebot ist dort leer, nie mit den
 Preisen der Basis; ihr `offers_save` behält die Felder.

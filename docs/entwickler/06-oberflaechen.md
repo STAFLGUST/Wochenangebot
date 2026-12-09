@@ -243,8 +243,9 @@ Stammdaten → Angebote, Spalte „Artikelliste“ (`ofArtZelle`, Auswahl `data-
 „Folgt dem Wochenangebot“ je möglichem Basisangebot (Wochenangebot und gespeicherte Kundenangebote ohne eigene Basis, die
 eingestellte immer) „Unterangebot von …“ (Wert `basis:<ID>`), darunter das Feld „Aufschlag“ in €/kg; gesendet als
 `unterangebot: {basis, aufschlag} | null`. Für ein Angebot mit eigenen Artikeln ist die Wahl gesperrt (der Server lehnt es
-auch ab). Ohne gültigen Aufschlag speichert das Fenster nicht; nach dem Speichern weist die Meldung darauf hin, dass
-Unterangebote erst nach dem Veröffentlichen gelten. Ist das Wochenangebot öffentlich und Basis eines Unterangebots, steht
+auch ab). Fehlt der Aufschlag oder ist er ungültig, lehnt der Server ab und das Fenster zeigt seine Meldung; „Verwerfen“
+stellt auch Basis und Aufschlag wieder her. Ist eine eingestellte Regel noch nicht veröffentlicht, weist die Meldung nach
+dem Speichern darauf hin, dass Unterangebote erst nach dem Veröffentlichen gelten. Ist das Wochenangebot öffentlich und Basis eines Unterangebots, steht
 ein Hinweis da: Kunden sehen dann ohne Anmeldung auch die Wochenpreise. Kein „Kopieren“, Artikelzahl der Basis. Im Editor
 (`admin.js`) sind Unterangebote nicht wählbar (`waehlbar`, gespeicherte Wahl fällt aufs Wochenangebot): die Angebotsleiste
 zeigt sie im Abschnitt „Unterangebote“ mit Aufschlag und Basis, ein Klick öffnet die Vorschau, deren Preise der Server

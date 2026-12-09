@@ -4,7 +4,8 @@ declare(strict_types=1);
    ein anderes Angebot (das Basisangebot) zeigt – jeder Preis um einen festen Aufschlag in €/kg höher. Gepflegt wird nur das
    Basisangebot; das Unterangebot hat keine eigenen Artikel, Preise oder Texte.
 
-   Eintrag im Dokument „angebote“ (nur erweitert, GR-006), fallback immer 'hidden':
+   Eintrag im Dokument „angebote“ (nur erweitert, GR-006); fallback wird mit der Regel 'hidden' – beim Veröffentlichen, damit
+   ein bisher „folgendes“ Angebot seinen Kunden bis dahin nicht leer erscheint:
      unterangebot: {basis: <Angebots-ID>, aufschlag: <€/kg>}                – eingestellt unter Stammdaten → Angebote
      unterangebotVeroeffentlicht: {basis, aufschlag}                         – gilt für die Kunden, gesetzt beim Veröffentlichen
    Wie jede Preisänderung gilt eine neue oder geänderte Regel erst mit dem Veröffentlichen (Modul Versand: Zeile unter
@@ -19,9 +20,13 @@ declare(strict_types=1);
    Aufschlag – Grundpreis, Zusatzpreise, Sonderposten und ihr „statt“-Preis; „auf Anfrage“ und „ohne Preis“ bleiben. Ohne
    die Werbung der Basis: ihre Texte können deren Preise nennen. Kunden sehen das Ergebnis unter Name und ID des
    Unterangebots, nie Basis oder Aufschlag (GR-002). Bestellwunsch, PDF, E-Mails, Sonderposten, Vorwoche und frühere Wochen
-   gehen alle durch offer_resolve und rechnen deshalb gleich. Ein Angebot mit eigenen Artikeln wird nie zum Unterangebot
-   (unterangebote_pruefen) – so ist ein Unterangebot auf einer älteren Fassung (Rückfall) leer, nie mit den Preisen der Basis
-   oder mit veralteten eigenen. */
+   gehen alle durch offer_resolve und rechnen deshalb gleich. Ein Angebot wird nur Unterangebot, solange es keine eigenen
+   Artikel hat (unterangebote_pruefen; der Editor lässt Unterangebote nicht wählen) – so ist ein Unterangebot auf einer älteren
+   Fassung (Rückfall) leer, nie mit den Preisen der Basis; was danach doch an Einträgen in den Entwurf kommt (Entwurf aus
+   einer älteren Version, veraltetes Fenster), nimmt das Veröffentlichen heraus (unterangebote_bereinigen). Im Dateibetrieb
+   bleibt die neue Regel stehen, wenn das Veröffentlichen danach scheitert; in SQLite setzt die Transaktion beides zurück. Ausnahme Vorschau mit Vergleich zur Vorwoche: Den Vergleich
+   stempelt das Veröffentlichen mit den geltenden Regeln – ein noch nicht veröffentlichtes Unterangebot zeigt dort bis dahin die
+   Änderungen des Wochenangebots. */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 const UNTER_AUFSCHLAG_MAX = 100;   // €/kg – mehr ist ein Tippfehler
@@ -34,12 +39,13 @@ function unterangebot_regel($def, bool $eingestellt = false): ?array
 }
 
 /* Definition, mit der der Entwurf aufgelöst wird (Vorschau, Artikelzahl im Modul Versand): die eingestellte Regel gilt als
-   veröffentlicht, ebenso die des Basisangebots (basisDef – so erkennt unterangebot_basis eine Kette auch im Entwurf) */
+   veröffentlicht, ebenso die des Basisangebots (basisDef) – eine Basis, deren Regel aufgehoben, aber noch veröffentlicht ist,
+   hat im Entwurf schon eigene Preise (sonst bliebe die Vorschau leer) */
 function unterangebot_entwurf(array $def): array
 {
     $mit = function (array $d): array {
-        unset($d['unterangebotVeroeffentlicht'], $d['basisDef']);
-        return ($r = unterangebot_regel($d, true)) ? $d + ['unterangebotVeroeffentlicht' => $r] : $d;
+        unset($d['unterangebotVeroeffentlicht']);
+        return ($r = unterangebot_regel($d, eingestellt: true)) ? $d + ['unterangebotVeroeffentlicht' => $r] : $d;
     };
     $def = $mit($def);
     $r = unterangebot_regel($def);
@@ -90,23 +96,24 @@ function unterangebot_clean($v, string $name): array
 }
 
 /* offers_save, unter der Sperre „angebote“, nach der Übernahme der Felder aus der alten Fassung (eine Zeile ohne
-   „unterangebot“ behält es so, null hebt es auf): Unterangebote haben eine eigene Artikelliste ohne Einträge (siehe oben,
-   Rückfall). Abgelehnt: eigene, fehlende oder verkettete Basis – so lässt sich ein Basisangebot auch nicht löschen, solange
-   ein Unterangebot darauf zeigt – und ein Angebot mit eigenen Artikeln, das erst jetzt Unterangebot wird. */
+   „unterangebot“ behält es so, null hebt es auf): prüft und bereinigt. Abgelehnt: eigene, fehlende oder verkettete Basis – so
+   lässt sich ein Basisangebot auch nicht löschen, solange ein Unterangebot darauf zeigt – und ein Angebot mit eigenen Artikeln,
+   das erst jetzt Unterangebot wird. fallback: 'hidden', sobald die Regel gilt (neue Angebote gleich); bis dahin die gespeicherte
+   Einstellung, auch gegen ältere Fenster (die rev steigt beim Veröffentlichen nicht). */
 function unterangebote_pruefen(array $list, array $old): array
 {
     $nach = array_column($list, null, 'id');
     $modell = null;
     foreach ($list as $i => $o) {
-        $r = unterangebot_regel($o, true);
+        $r = unterangebot_regel($o, eingestellt: true);
         if (!$r) { unset($list[$i]['unterangebot']); continue; }
-        $list[$i]['fallback'] = 'hidden';
+        $list[$i]['fallback'] = unterangebot_regel($o) || !isset($old[$o['id']]) ? 'hidden' : ($old[$o['id']]['fallback'] ?? 'standard');
         $b = $r['basis'];
         if ($b === $o['id']) throw new InvalidArgumentException("„{$o['name']}“ kann nicht sein eigenes Basisangebot sein.");
         if ($b !== OFFER_STD && !isset($nach[$b])) throw new InvalidArgumentException(isset($old[$b]) ? "„{$old[$b]['name']}“ ist das Basisangebot von „{$o['name']}“ und kann nicht gelöscht werden. Bitte dort zuerst ein anderes Basisangebot wählen."
             : "Das Basisangebot von „{$o['name']}“ gibt es nicht.");
-        if ($b !== OFFER_STD && unterangebot_regel($nach[$b], true)) throw new InvalidArgumentException("„{$nach[$b]['name']}“ ist selbst ein Unterangebot – Basis von „{$o['name']}“ kann nur ein Angebot mit eigenen Preisen sein.");
-        if (unterangebot_regel($old[$o['id']] ?? null, true)) continue;
+        if ($b !== OFFER_STD && unterangebot_regel($nach[$b], eingestellt: true)) throw new InvalidArgumentException("„{$nach[$b]['name']}“ ist selbst ein Unterangebot – Basis von „{$o['name']}“ kann nur ein Angebot mit eigenen Preisen sein.");
+        if (unterangebot_regel($old[$o['id']] ?? null, eingestellt: true)) continue;
         $modell = $modell ?? (store_read('entwurf') ?? store_read('angebot') ?? []);
         $n = count(array_filter($modell['items'] ?? [], fn($it) => ($it['variants'][$o['id']]['status'] ?? 'hidden') !== 'hidden'));
         if ($n) throw new InvalidArgumentException("„{$o['name']}“ hat eigene Artikel ($n). Ein Unterangebot rechnet alles aus seinem Basisangebot – bitte ein neues Angebot anlegen oder hier zuerst die Artikel entfernen.");
@@ -129,7 +136,7 @@ function unterangebot_aenderungen(): array
     $namen = array_column($offers, 'name', 'id');
     $z = [];
     foreach ($offers as $o) {
-        $alt = unterangebot_regel($o); $neu = unterangebot_regel($o, true);
+        $alt = unterangebot_regel($o); $neu = unterangebot_regel($o, eingestellt: true);
         if ($alt == $neu) continue;
         $z[] = ['art' => 'angebotspreis', 'angebot' => (string)$o['id'], 'code' => '', 'name' => 'Unterangebot', 'von' => unterangebot_text($alt, $namen),
                 'nach' => unterangebot_text($neu, $namen), 'zusatz' => ''];
@@ -137,19 +144,43 @@ function unterangebot_aenderungen(): array
     return $z;
 }
 
-/* Beim Veröffentlichen (angebot_veroeffentlichen, unter der Sperre „entwurf“, vor allem anderen): die eingestellten Regeln
-   gelten ab jetzt. Gibt die Zeilen fürs Protokoll zurück. */
+/* Beim Veröffentlichen (angebot_veroeffentlichen, unter der Sperre „entwurf“, vor Design-Schnappschuss und Vorwoche): die
+   eingestellten Regeln gelten ab jetzt, Unterangebote haben dann eine eigene Artikelliste (ohne Einträge). Gibt die Zeilen
+   fürs Protokoll zurück („Name: wie „Basis“ +0,20 €/kg“). */
 function unterangebote_veroeffentlichen(): array
 {
-    $z = unterangebot_aenderungen();
-    if (!$z) return [];
-    with_lock('angebote', function () {
+    return with_lock('angebote', function () {
+        $z = unterangebot_aenderungen();
+        if (!$z) return [];
         $cur = offers_load();
         foreach ($cur['offers'] as $i => $o) {
             unset($cur['offers'][$i]['unterangebotVeroeffentlicht']);
-            if ($r = unterangebot_regel($o, true)) $cur['offers'][$i]['unterangebotVeroeffentlicht'] = $r;
+            if ($r = unterangebot_regel($o, eingestellt: true)) $cur['offers'][$i] = ['unterangebotVeroeffentlicht' => $r, 'fallback' => 'hidden'] + $cur['offers'][$i];
         }
-        store_write('angebote', $cur);   // ohne neue rev: offers_save übernimmt das Feld unter der Sperre aus dem gespeicherten Stand
+        store_write('angebote', $cur);   // ohne neue rev: offers_save übernimmt die Felder unter der Sperre aus dem gespeicherten Stand
+        $namen = array_column($cur['offers'], 'name', 'id');
+        return array_map(fn($x) => ($namen[$x['angebot']] ?? $x['angebot']) . ': ' . $x['nach'], $z);
     });
-    return $z;
+}
+
+/* Beim Veröffentlichen, nach unterangebote_veroeffentlichen: Einträge der Unterangebote aus dem Modell nehmen – sie gälten
+   sonst nach einem Rückfall auf eine ältere Fassung oder, ohne Zeile im Modul Versand, sobald die Regel aufgehoben wird */
+function unterangebote_bereinigen(array $model): array
+{
+    $weg = [];
+    foreach (offers_load()['offers'] as $o) if (unterangebot_regel($o)) $weg[(string)$o['id']] = true;
+    if (!$weg) return $model;
+    $ohne = function (array $x, string $f) use ($weg): array {
+        if (!is_array($x[$f] ?? null)) return $x;
+        $x[$f] = array_diff_key($x[$f], $weg);
+        if (!$x[$f]) unset($x[$f]);
+        return $x;
+    };
+    foreach ($model['items'] as $i => $it) {
+        foreach (['variants', 'namen', 'gruppen', 'stellen'] as $f) $it = $ohne($it, $f);
+        if (is_array($it['sale'] ?? null)) $it['sale'] = $ohne($it['sale'], 'offers');
+        $model['items'][$i] = $it;
+    }
+    $model['meta'] = $ohne($model['meta'], 'werbung');
+    return $model;
 }

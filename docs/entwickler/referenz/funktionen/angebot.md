@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-65 Dateien, 1023 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+65 Dateien, 1025 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -336,7 +336,8 @@ _STAFL-Plattform · Angebot · Unterangebote (Auftrag des Inhabers 09.12.2026): 
 - `unterangebote_pruefen(list, old)` – offers_save, unter der Sperre „angebote“, nach der Übernahme der Felder aus der alten Fassung (eine Zeile ohne „unterangebot“ behält es so, null hebt es …
 - `unterangebot_text(r, namen)` – Kurzer Text einer Regel: „wie „Bela“ +0,20 €/kg“, ohne Regel „eigene Preise“ ($namen: ID → Name)
 - `unterangebot_aenderungen()` – Noch nicht veröffentlichte Regeln – Zeilen der Änderungsliste (angebot_aenderungen, Modul Versand) unter „Angebotspreise“
-- `unterangebote_veroeffentlichen()` – Beim Veröffentlichen (angebot_veroeffentlichen, unter der Sperre „entwurf“, vor allem anderen): die eingestellten Regeln gelten ab jetzt.
+- `unterangebote_veroeffentlichen()` – Beim Veröffentlichen (angebot_veroeffentlichen, unter der Sperre „entwurf“, vor Design-Schnappschuss und Vorwoche): die eingestellten Regeln gelten ab jetzt, …
+- `unterangebote_bereinigen(model)` – Beim Veröffentlichen, nach unterangebote_veroeffentlichen: Einträge der Unterangebote aus dem Modell nehmen – sie gälten sonst nach einem Rückfall auf eine …
 
 ## `app/api/module/angebot/vorwoche.php`
 
@@ -1877,7 +1878,7 @@ _Unterangebote (Inhaber 09.12.2026, module/angebot/unterangebot.php): ein Kunden
 - `doc(name)`
 - `entwurf()`
 - `definitionen()`
-- `speichern(zeilen)` – offers_save mit allen Kundenangeboten (zeilen ersetzt bzw. ergänzt Einträge gleicher ID, None entfernt)
+- `speichern(zeilen)` – offers_save mit allen Kundenangeboten (zeilen ersetzt bzw. ergänzt Einträge gleicher ID, name None löscht)
 - `artikel(oid, client, draft)` – Aufgelöstes Angebot: (Status, Artikel nach ID, Kopf, Rohantwort)
 - `wert(oid, iid, client, draft)`
 - `veroeffentlichen()`
@@ -1892,6 +1893,10 @@ _Unterangebote (Inhaber 09.12.2026, module/angebot/unterangebot.php): ein Kunden
 **Veröffentlichen, Kunden**
 
 - `kunde(nr, gruppe)`
+
+**Aufschlag ändern: gilt erst mit dem Veröffentlichen**
+
+- `bestellung(daten)`
 
 ## `tests/e2e/test_wartung.py`
 

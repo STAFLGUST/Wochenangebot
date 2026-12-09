@@ -100,7 +100,7 @@
     else Object.assign(s1, { klasse: offen ? 'offen' : '', marke: offen ? ['offen', 'warn'] : ['keine Änderungen erkannt', ''],
       stand: ae.erste ? 'Noch nichts veröffentlicht' : n > 0 ? `${plural(n, 'Änderung', 'Änderungen')} nicht veröffentlicht` : 'Entwurf ohne erkennbare Änderungen',
       klein: e ? `Entwurf ${esc(kw(e))}${ae.erste ? ` · ${plural(e.artikel, 'Artikel', 'Artikel')}` : ''} · zuletzt bearbeitet ${esc(zeit(e.savedAt))}${e.savedBy ? ' von ' + esc(e.savedBy) : ''}`
-        : `Nur das Design ${plural(n, 'eines Angebots', 'mehrerer Angebote')} wurde geändert – die Artikel bleiben wie veröffentlicht`,
+        : `Ohne Entwurf: geändert ${n === 1 ? 'ist nur das Design oder der Aufschlag eines Angebots' : 'sind nur Design oder Aufschlag mehrerer Angebote'} – die Artikel bleiben wie veröffentlicht`,   // Aufschlag: Unterangebote (module/angebot/unterangebot.php)
       fakten: [['Online ist', online], ['Gilt für', `alle ${plural(nAng, 'Angebot', 'Angebote')} (Wochenangebot und Kundenangebote)`]] });
     if (d.anwesend.length) s1.hinweise.push([`Gerade im Angebot: <strong>${esc(d.anwesend.join(', '))}</strong>. Veröffentlicht wird der zuletzt gespeicherte Stand.`, true]);
     const etwas = !!e || n > 0;

@@ -517,15 +517,16 @@ function angebot_veroeffentlichen(?array $modell, $revision): array
         $dr = store_read('entwurf');
         if ($revision !== null && (int)$revision !== draft_rev($dr)) draft_conflict($dr);
         $prev = store_read('angebot');
-        $nurDesign = false;   // ohne Entwurf, aber mit gespeichertem Design: der veröffentlichte Stand mit neuem Design-Schnappschuss
+        $ohneEntwurf = false;   // ohne Entwurf, aber mit gespeichertem Design oder Unterangebot: der veröffentlichte Stand neu
         if ($modell === null) {
             if (!$dr && !($prev && (design_aenderungen($prev) || unterangebot_aenderungen()))) respond(['ok' => false, 'code' => 'nichts_offen', 'revision' => draft_rev($dr),
                                'error' => 'Es gibt keine offenen Änderungen – veröffentlicht ist bereits der aktuelle Stand.'], 409);
-            $nurDesign = !$dr;
+            $ohneEntwurf = !$dr;
             $modell = $dr ?: $prev;
         }
         $model = clean_model($modell, true);
         $unter = unterangebote_veroeffentlichen();   // zuerst: Design-Schnappschuss und Vorwoche lösen mit den neuen Regeln auf
+        $model = unterangebote_bereinigen($model);
         $staende = design_staende($model);   // Design je Angebot als Schnappschuss (module/angebot/design.php, GR-106)
         if ($staende) $model['meta']['design'] = $staende;
         require_once dirname(__DIR__) . '/module/angebot/wochen.php';   // Wochenablage angebot-woche/<JJJJ-WW>
@@ -544,7 +545,7 @@ function angebot_veroeffentlichen(?array $modell, $revision): array
         $model['publishedAt'] = einzel_stand(is_array($prev) && is_string($prev['publishedAt'] ?? null) ? $prev['publishedAt'] : null);
         store_write('angebot', $model);
         angebot_woche_ablegen($model);   // je KW dauerhaft: ersetzt den Stand derselben KW (im selben Sperr- und Transaktionsrahmen)
-        $rev = $nurDesign ? draft_rev(null) : draft_end($dr, 'veröffentlicht');   // nur Design: offene Fenster behalten ihre Revision
+        $rev = $ohneEntwurf ? draft_rev(null) : draft_end($dr, 'veröffentlicht');   // ohne Entwurf: offene Fenster behalten ihre Revision
         $h = history_from_model($model, 'Veröffentlichung', $model['publishedAt']);
         if ($h) {
             // Eine aus dem Preisverlauf entfernte Woche wieder aufnehmen darf nur, wer preisverlauf.bearbeiten hat – sonst hebt
@@ -555,7 +556,7 @@ function angebot_veroeffentlichen(?array $modell, $revision): array
         $d = $prev ? changes_between($prev, $model) : [];
         $dn = design_geaendert($prev, $model);
         audit('publish', 'KW ' . $model['meta']['week'] . '/' . $model['meta']['year'] . ' veröffentlicht – ' . count($model['items']) . ' Artikel' . ($prev ? ' (' . changes_summary($d) . ')' : ' (erste Veröffentlichung)')
-            . ($dn ? ' · Design: ' . implode(', ', $dn) : '') . ($unter ? ' · Unterangebote: ' . implode(', ', array_map(fn($z) => $z['nach'], $unter)) : ''), array_slice($d, 0, 2000));
+            . ($dn ? ' · Design: ' . implode(', ', $dn) : '') . ($unter ? ' · Unterangebote: ' . implode(', ', $unter) : ''), array_slice($d, 0, 2000));
         return ['publishedAt' => $model['publishedAt'], 'revision' => $rev, 'week' => $model['meta']['week'], 'year' => $model['meta']['year'], 'artikel' => count($model['items'])];
     });
 }
