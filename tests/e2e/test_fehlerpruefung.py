@@ -290,7 +290,7 @@ with sync_playwright() as p:
     check('mobil: kein waagrechtes Scrollen (Einzelangebote, Kunden, Angebote, Artikelstammdaten, Auswertung)', all(x <= 1 for x in over.values()), over)
     a.evaluate("document.querySelector('#vt-angebote').click()"); a.wait_for_timeout(400)
     lab = a.evaluate("getComputedStyle(document.querySelector('#view-angebote .oftab tr[data-oi] td.of-fb'), '::before').content")
-    check('mobil: Auswahl „Artikel ohne eigenen Preis“ beschriftet', 'Artikel ohne eigenen Preis' in lab, lab)
+    check('mobil: Auswahl „Artikelliste“ beschriftet', 'Artikelliste' in lab, lab)
     a.evaluate("document.querySelector('#vt-einzel').click()"); a.wait_for_selector('#view-einzel tr[data-i], #view-einzel tbody tr'); a.wait_for_timeout(300)
     check('mobil: Einzelangebote-Liste zeigt „bis …“ unter dem Status', a.locator('#view-einzel .ez-bis-m').first.is_visible())
     a.close()
