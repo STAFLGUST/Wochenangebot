@@ -136,7 +136,7 @@ function angebot_preise_plan(array $model, array $offers, array $rows, array $ge
 {
     $bei = []; $oname = [OFFER_STD => 'Wochenangebot'];
     $unter = [];   // Unterangebote haben keine eigenen Preise (module/angebot/unterangebot.php): Zeilen ihrer Kundengruppen entfallen
-    foreach ($offers as $o) { $oname[$o['id']] = $o['name']; if (unterangebot_ist($o)) $unter[$o['id']] = true; foreach ($o['gruppen'] ?? [] as $g) if (!isset($bei[(string)$g])) $bei[(string)$g] = $o['id']; }
+    foreach ($offers as $o) { $oname[$o['id']] = $o['name']; if (unterangebot_regel($o, true) || unterangebot_regel($o)) $unter[$o['id']] = true; foreach ($o['gruppen'] ?? [] as $g) if (!isset($bei[(string)$g])) $bei[(string)$g] = $o['id']; }
     $kg = []; foreach (kundengruppen_load()['groups'] as $g) $kg[(string)$g['nr']] = (string)($g['name'] ?? '');
     $frei = OFFER_MAX - count(sonder_ohne($offers));   // Sonderangebote zählen nicht mit
     $items = [];
@@ -162,12 +162,13 @@ function angebot_preise_plan(array $model, array $offers, array $rows, array $ge
     $neuName = array_filter($vorschlag, function ($nr) use ($wahl) { return isset($wahl[(string)$nr]); }, ARRAY_FILTER_USE_KEY);
     $zuViele = count($neuName) > $frei;
     if ($zuViele) $neuName = [];
-    $ziele = []; $nichtIm = []; $gesetzt = []; $konflikt = 0; $unveraendert = 0;
+    $ziele = []; $nichtIm = []; $gesetzt = []; $konflikt = 0; $unveraendert = 0; $unterZeilen = [];
     foreach ($rows as $r) {
         $ziel = OFFER_STD;
         if ($r['gruppe'] !== '') {
             $ziel = $bei[$r['gruppe']] ?? (isset($neuName[$r['gruppe']]) ? 'neu:' . $r['gruppe'] : null);
-            if ($ziel === null || isset($unter[$ziel])) continue;
+            if ($ziel === null) continue;
+            if (isset($unter[$ziel])) { $unterZeilen[$r['gruppe']] = ($unterZeilen[$r['gruppe']] ?? 0) + 1; continue; }
         }
         $k = angebot_code_key($r['code']);
         if (!isset($items[$k])) { $nichtIm[$r['code']] = true; continue; }
@@ -189,7 +190,7 @@ function angebot_preise_plan(array $model, array $offers, array $rows, array $ge
     $gruppenText = [OFFER_STD => 'ohne Kundengruppe'];
     foreach ($offers as $o) { $g = array_map('strval', $o['gruppen'] ?? []); $gruppenText[$o['id']] = $g ? (count($g) === 1 ? 'Gruppe ' : 'Gruppen ') . implode(', ', $g) : 'ohne Kundengruppe'; }
     return ['ziele' => $ziele, 'fehlt' => $fehlt, 'unbekannt' => $unbekannt, 'kg' => $kg, 'neuName' => $neuName, 'vorschlag' => $vorschlag, 'zuViele' => $zuViele, 'frei' => $frei,
-            'nichtIm' => array_keys($nichtIm), 'konflikt' => $konflikt, 'unveraendert' => $unveraendert, 'name' => $name, 'gruppenText' => $gruppenText];
+            'nichtIm' => array_keys($nichtIm), 'konflikt' => $konflikt, 'unveraendert' => $unveraendert, 'name' => $name, 'gruppenText' => $gruppenText, 'unter' => $unterZeilen];
 }
 
 /* Vorschau/Ergebnis im Format der Importzentrale aus Plan, Fehlerzeilen und Angebotswoche */
@@ -256,6 +257,7 @@ function angebot_preise_ergebnis(array $plan, array $model, array $fehler, array
     if ($plan['zuViele']) $h[] = ['stufe' => 'warn', 'text' => $zuViele];
     // Weitere Hinweise: auch in der eigenen Darstellung (Woche, Angebote und Kundengruppen zeigt sie selbst)
     $weitere = [];
+    if ($plan['unter']) $weitere[] = ['stufe' => 'info', 'text' => 'Kundengruppen von Unterangeboten: ' . $liste($plan['unter']) . ' – Preise nicht übernommen, Unterangebote rechnen sie aus ihrem Basisangebot.'];
     if ($plan['unbekannt']) $weitere[] = ['stufe' => 'warn', 'text' => 'Nicht unter Stammdaten → Kundengruppen: ' . $liste($plan['unbekannt']) . ' – Preise nicht übernommen.'];
     if ($plan['nichtIm']) $weitere[] = ['stufe' => 'info', 'text' => (count($plan['nichtIm']) === 1 ? '1 Artikelnummer steht' : number_format(count($plan['nichtIm']), 0, ',', '.') . ' Artikelnummern stehen') . ' nicht im Angebot und ' . (count($plan['nichtIm']) === 1 ? 'wird' : 'werden') . ' übersprungen.'];
     if ($plan['konflikt']) $weitere[] = ['stufe' => 'warn', 'text' => $plan['konflikt'] . '× unterschiedliche Preise für denselben Artikel im selben Angebot (mehrere Kundengruppen) – der erste gilt.'];

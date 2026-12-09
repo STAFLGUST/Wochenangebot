@@ -1845,7 +1845,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 /* Stammdaten → Angebote */
 .of-card { overflow-x: auto; }
 .oftab { min-width: 760px; }
-.oftab .of-fb { width: 220px; }
+.oftab .of-fb { width: 250px; }
 .of-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .of-chip { font-size: 12px; line-height: 1.5; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .of-chip.fremd { border-color: var(--c-aged); color: var(--c-aged); }
@@ -1916,7 +1916,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   .oftab td.num-s[data-l]::before { content: attr(data-l); color: var(--muted); }
   .oftab tr.of-std td[data-l="Eigene Preise"] { display: none; }
   .oftab td .in { border-color: var(--eingabe-rand); background-color: var(--eingabe); }   /* ohne Hover ist sonst nicht erkennbar, dass das Feld editierbar ist */
-  .oftab td.of-fb::before { content: "Artikel ohne eigenen Preis"; display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+  .oftab td.of-fb::before { content: "Artikelliste"; display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
   .oftab td.of-fb select.in { padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
   .of-chip { max-width: 100%; }
 }

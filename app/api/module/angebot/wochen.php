@@ -6,7 +6,7 @@ declare(strict_types=1);
    ?vorschau=1&woche=…).
    Wochenablage angebot-woche/<JJJJ-WW> („je KW dauerhaft“): angebot_veroeffentlichen() (lib/angebote.php) legt bei jeder
    Veröffentlichung den neuen Stand mit den damaligen Angebotsdefinitionen (ID, Name, Regel der Artikelliste je Angebot, bei
-   Sonderangeboten Art und Gültigkeit – nie Kundengruppen) ab
+   Sonderangeboten Art und Gültigkeit, bei Unterangeboten die veröffentlichte Regel – nie Kundengruppen) ab
    und ersetzt damit den Stand derselben KW – im selben Sperr- und Transaktionsrahmen. Ohne Grenze, nie automatisch gelöscht.
    Wird eine alte Version (versionen/*, höchstens keep_versions) gelöscht, rettet angebot_woche_retten() sie vorher in die
    Ablage, wenn diese KW dort noch keinen neueren Stand hat (Definitionen dann unbekannt) – so geht ab jetzt kein vollständiger
@@ -35,14 +35,14 @@ function angebot_woche_kw($m): ?string
 }
 
 /* Eine Angebotsdefinition so, wie offer_resolve sie braucht: ID, Name, Regel der Artikelliste, bei Sonderangeboten Art und
-   Gültigkeit (Kopf „gültig von … bis …“, module/angebot/sonderangebote.php), bei Unterangeboten Basis und Aufschlag
+   Gültigkeit (Kopf „gültig von … bis …“, module/angebot/sonderangebote.php), bei Unterangeboten die veröffentlichte Regel
    (module/angebot/unterangebot.php) – nie Kundengruppen (gruppen, sonderGruppen) */
 function angebot_woche_definition(array $o): array
 {
     $d = ['id' => (string)$o['id'], 'name' => (string)($o['name'] ?? $o['id']), 'fallback' => ($o['fallback'] ?? 'standard') === 'hidden' ? 'hidden' : 'standard'];
     if (is_string($o['art'] ?? null) && $o['art'] !== '') $d['art'] = $o['art'];
     if (is_array($o['gueltig'] ?? null)) $d['gueltig'] = $o['gueltig'];
-    if (unterangebot_ist($o)) $d += ['basis' => $o['basis'], 'aufschlag' => (float)($o['aufschlag'] ?? 0)];
+    if ($r = unterangebot_regel($o)) $d['unterangebotVeroeffentlicht'] = $r;
     return $d;
 }
 /* Damalige Angebotsdefinitionen einer Wochenablage (null = unbekannt) als [ID => Definition] */
@@ -50,7 +50,8 @@ function angebot_woche_damals(?array $defs): array
 {
     $out = [];
     foreach ($defs ?? [] as $d) if (is_array($d) && isset($d['id'])) $out[(string)$d['id']] = angebot_woche_definition($d);
-    foreach ($out as $id => $d) if (unterangebot_ist($d) && isset($out[$d['basis']])) $out[$id]['basisDef'] = $out[$d['basis']];   // damalige Basis
+    // damalige Basis eines Unterangebots (sonst die heutige – wird sie gelöscht oder umgestellt, zeigte die Woche Falsches)
+    foreach ($out as $id => $d) if (($r = unterangebot_regel($d)) && isset($out[$r['basis']])) $out[$id]['basisDef'] = $out[$r['basis']];
     return $out;
 }
 /* Angebotsdefinitionen als Schnappschuss (GR-106) */

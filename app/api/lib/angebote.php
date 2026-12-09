@@ -13,8 +13,8 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
      Eintrag mit dem Standardpreis; variants[<id>] = {status: 'hidden'} blendet einen Artikel dort aus.
    – Sonderangebot (art 'sonder', module/angebot/sonderangebote.php): Kundenangebot mit eigener Artikelliste für ganze
      Kundengruppen (sonderGruppen) mit Gültigkeit (Zeitraum oder KW); sichtbar nur im Zeitraum und nach Veröffentlichung.
-   – Unterangebot (basis, aufschlag, module/angebot/unterangebot.php): die Artikel eines anderen Angebots, jeder Preis plus
-     Aufschlag in €/kg – ohne eigene Einträge, aufgelöst nur in offer_resolve.
+   – Unterangebot (unterangebot, module/angebot/unterangebot.php): die Artikel eines anderen Angebots, jeder Preis plus
+     Aufschlag in €/kg – ohne eigene Einträge, aufgelöst nur in offer_resolve, gültig ab dem Veröffentlichen.
    Bezeichnung und Angebotsgruppe je Kundenangebot (Inhaber 03.11. und 17.11.2026): $item['namen'][<Angebots-ID>] bzw.
    $item['gruppen'][<Angebots-ID>] gelten nur dort; ohne Eintrag gilt der Basiswert ($item['name'], $item['groupId']),
    der zugleich das Wochenangebot bestimmt. Reihenfolge und Zusatzpreise je Angebot (Inhaber 19.11.2026): $item['stellen']
@@ -301,7 +301,7 @@ function sold_out(array $it): bool
    $ausverkauftAusblenden = false (frühere Wochen, module/angebot/wochen.php): Sonderposten bleiben auch ohne heutigen Bestand */
 function offer_resolve(array $m, array $def, bool $ausverkauftAusblenden = true): array
 {
-    if (unterangebot_ist($def)) return unterangebot_resolve($m, $def, $ausverkauftAusblenden);   // Basisangebot plus Aufschlag
+    if ($r = unterangebot_regel($def)) return unterangebot_resolve($m, $def, $r, $ausverkauftAusblenden);
     $std = $def['id'] === OFFER_STD;
     $items = [];
     $gids = [];
@@ -519,12 +519,13 @@ function angebot_veroeffentlichen(?array $modell, $revision): array
         $prev = store_read('angebot');
         $nurDesign = false;   // ohne Entwurf, aber mit gespeichertem Design: der veröffentlichte Stand mit neuem Design-Schnappschuss
         if ($modell === null) {
-            if (!$dr && !($prev && design_aenderungen($prev))) respond(['ok' => false, 'code' => 'nichts_offen', 'revision' => draft_rev($dr),
+            if (!$dr && !($prev && (design_aenderungen($prev) || unterangebot_aenderungen()))) respond(['ok' => false, 'code' => 'nichts_offen', 'revision' => draft_rev($dr),
                                'error' => 'Es gibt keine offenen Änderungen – veröffentlicht ist bereits der aktuelle Stand.'], 409);
             $nurDesign = !$dr;
             $modell = $dr ?: $prev;
         }
         $model = clean_model($modell, true);
+        $unter = unterangebote_veroeffentlichen();   // zuerst: Design-Schnappschuss und Vorwoche lösen mit den neuen Regeln auf
         $staende = design_staende($model);   // Design je Angebot als Schnappschuss (module/angebot/design.php, GR-106)
         if ($staende) $model['meta']['design'] = $staende;
         require_once dirname(__DIR__) . '/module/angebot/wochen.php';   // Wochenablage angebot-woche/<JJJJ-WW>
@@ -554,7 +555,7 @@ function angebot_veroeffentlichen(?array $modell, $revision): array
         $d = $prev ? changes_between($prev, $model) : [];
         $dn = design_geaendert($prev, $model);
         audit('publish', 'KW ' . $model['meta']['week'] . '/' . $model['meta']['year'] . ' veröffentlicht – ' . count($model['items']) . ' Artikel' . ($prev ? ' (' . changes_summary($d) . ')' : ' (erste Veröffentlichung)')
-            . ($dn ? ' · Design: ' . implode(', ', $dn) : ''), array_slice($d, 0, 2000));
+            . ($dn ? ' · Design: ' . implode(', ', $dn) : '') . ($unter ? ' · Unterangebote: ' . implode(', ', array_map(fn($z) => $z['nach'], $unter)) : ''), array_slice($d, 0, 2000));
         return ['publishedAt' => $model['publishedAt'], 'revision' => $rev, 'week' => $model['meta']['week'], 'year' => $model['meta']['year'], 'artikel' => count($model['items'])];
     });
 }
@@ -652,6 +653,7 @@ function angebot_aenderungen(?array $pub = null, ?array $dr = null): array
         'nach' => implode(' · ', array_map(fn($c) => $c['f'] === 'Kalenderwoche' ? 'KW ' . $c['to'] : (string)$c['to'], $kopf)), 'zusatz' => '']);
     if ($dr && ($aufbau || angebot_aufbau_geaendert($pub, $dr))) $zeilen[] = ['art' => 'aufbau', 'angebot' => '', 'code' => '', 'name' => 'Reihenfolge der Bereiche, Gruppen oder Artikel geändert', 'von' => '', 'nach' => '', 'zusatz' => 'gilt für alle Angebote'];
     array_push($zeilen, ...design_aenderungen($pub));   // gespeichertes Design je Angebot – auch ohne Entwurf (module/angebot/design.php)
+    array_push($zeilen, ...unterangebot_aenderungen());   // eingestellte, noch nicht veröffentlichte Regeln der Unterangebote
     foreach ($zeilen as $z) {
         $out['arten'][$z['art']] = ($out['arten'][$z['art']] ?? 0) + 1;
         $out['jeAngebot'][$z['angebot']] = ($out['jeAngebot'][$z['angebot']] ?? 0) + 1;
@@ -696,7 +698,7 @@ function angebot_stand(): array
             $sonder = ['sonder' => true, 'von' => $z['von'] ?? null, 'bis' => $z['bis'] ?? null, 'status' => $st];
         }
         $n = 0; $sp = 0;
-        try { if ($modell) $n = count(offer_resolve($modell, $def)['items']); } catch (Throwable $e) { $n = 0; }
+        try { if ($modell) $n = count(offer_resolve($modell, unterangebot_entwurf($def))['items']); } catch (Throwable $e) { $n = 0; }
         try { if ($pub) $sp = count(restposten_items($def)); } catch (Throwable $e) { $sp = 0; }
         $angebote[] = ['id' => (string)$def['id'], 'name' => (string)$def['name'], 'std' => $def['id'] === OFFER_STD,
                        'oeffentlich' => $def['id'] === OFFER_STD && std_public(), 'artikel' => $n, 'sonderposten' => $sp] + ($sonder ?? []);

@@ -239,13 +239,16 @@ wird nur mit Auf-/Abschlag, bei 0 % kommen die Preise unverändert (auch mit 4 N
 
 ### Unterangebote
 
-Stammdaten → Angebote, Spalte „Artikelliste“ (Auswahl `data-of="fallback"`): neben „Eigene Artikelliste“ und „Folgt dem
-Wochenangebot“ je möglichem Basisangebot (Wochenangebot und gespeicherte Kundenangebote ohne eigene Basis) „Unterangebot
-von …“ (Wert `basis:<ID>`), darunter das Feld „Aufschlag“ in €/kg. Speichern fragt nach, wenn sich Basis oder Aufschlag
-ändern (Kunden sehen die Preise sofort). Kein „Kopieren“, Artikelzahl der Basis. Im Editor (`admin.js`) sind
-Unterangebote nicht wählbar (`setOffer`, gespeicherte Wahl fällt aufs Wochenangebot): die Angebotsleiste zeigt sie im
-Abschnitt „Unterangebote“ mit Aufschlag und Basis, ein Klick öffnet die Vorschau, deren Preise der Server rechnet. Auch
-„Aus anderem Angebot“ und „Bezeichnung je Angebot“ lassen sie weg – sie haben keine eigenen Einträge.
+Stammdaten → Angebote, Spalte „Artikelliste“ (`ofArtZelle`, Auswahl `data-of="fallback"`): neben „Eigene Artikelliste“ und
+„Folgt dem Wochenangebot“ je möglichem Basisangebot (Wochenangebot und gespeicherte Kundenangebote ohne eigene Basis, die
+eingestellte immer) „Unterangebot von …“ (Wert `basis:<ID>`), darunter das Feld „Aufschlag“ in €/kg; gesendet als
+`unterangebot: {basis, aufschlag} | null`. Für ein Angebot mit eigenen Artikeln ist die Wahl gesperrt (der Server lehnt es
+auch ab). Ohne gültigen Aufschlag speichert das Fenster nicht; nach dem Speichern weist die Meldung darauf hin, dass
+Unterangebote erst nach dem Veröffentlichen gelten. Ist das Wochenangebot öffentlich und Basis eines Unterangebots, steht
+ein Hinweis da: Kunden sehen dann ohne Anmeldung auch die Wochenpreise. Kein „Kopieren“, Artikelzahl der Basis. Im Editor
+(`admin.js`) sind Unterangebote nicht wählbar (`waehlbar`, gespeicherte Wahl fällt aufs Wochenangebot): die Angebotsleiste
+zeigt sie im Abschnitt „Unterangebote“ mit Aufschlag und Basis, ein Klick öffnet die Vorschau, deren Preise der Server
+rechnet. Auch „Aus anderem Angebot“ und „Bezeichnung je Angebot“ lassen sie weg – sie haben keine eigenen Einträge.
 
 ### Export für WinAB
 

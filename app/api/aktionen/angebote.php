@@ -39,9 +39,11 @@ switch ($action) {
                 require_modulzugang('angebot');
                 $d = store_read('entwurf') ?? store_read('angebot');
                 if (!$d) fail('Kein Entwurf vorhanden.', 404);
+                $def = unterangebot_entwurf($def);   // Unterangebot mit der eingestellten Regel – so sieht es nach dem Veröffentlichen aus
                 $o = offer_resolve($d, $def);
                 unset($o['meta']['design']);   // Vorschau: das gespeicherte Design, auch wenn es noch nicht veröffentlicht ist (module/angebot/design.php)
-                if ($ds = design_fuer($o['groups'], (unterangebot_basis($def) ?? $def)['design'] ?? null)) $o['meta']['design'] = $ds;   // Unterangebot: Design der Basis
+                // ein Unterangebot hat kein eigenes Design, es zeigt das der Basis
+                if ($ds = design_fuer($o['groups'], (unterangebot_regel($def) ? $def['basisDef'] ?? [] : $def)['design'] ?? null)) $o['meta']['design'] = $ds;
                 // Vorschau: Vergleich wie beim Veröffentlichen, live aus der Wochenablage (nur Mitarbeiter, Mitarbeiterseite)
                 $vw = $vergleich ? ['vorwoche' => angebot_vorwoche(angebot_vorwoche_stempeln($d), $def, $o)] : [];
                 respond(['ok' => true, 'company' => $CFG['company'], 'preview' => true, 'offer' => $o, 'fracht' => fracht_public(true)] + $vw);
@@ -109,11 +111,8 @@ switch ($action) {
                 $row = ['id' => $id, 'name' => $name];
                 if (array_key_exists('fallback', $o)) $row['fallback'] = $o['fallback'] === 'hidden' ? 'hidden' : 'standard';
                 if (array_key_exists('gruppen', $o)) $row['gruppen'] = offer_gruppen_clean($o['gruppen'], $name);
-                // Unterangebot (module/angebot/unterangebot.php): basis = ID des Basisangebots, null hebt es auf; ohne Angabe bleibt es
-                if (array_key_exists('basis', $o)) {
-                    $row['basis'] = is_string($o['basis']) && $o['basis'] !== '' ? $o['basis'] : null;
-                    if ($row['basis'] !== null) $row['aufschlag'] = unterangebot_aufschlag($o['aufschlag'] ?? null, $name);
-                }
+                // Unterangebot (module/angebot/unterangebot.php): {basis, aufschlag}, null hebt es auf; ohne Angabe bleibt es (unten)
+                if (array_key_exists('unterangebot', $o)) $row['unterangebot'] = $o['unterangebot'] === null ? null : unterangebot_clean($o['unterangebot'], $name);
                 $list[] = $row;
             }
             if (count($list) > OFFER_MAX) throw new InvalidArgumentException('Höchstens ' . OFFER_MAX . ' Kundenangebote.');
@@ -142,10 +141,10 @@ switch ($action) {
                 foreach ($list as $i => $o) {
                     // ohne Angabe: bestehende Angebote behalten ihre Regel, neue haben eine eigene Artikelliste
                     if (!array_key_exists('fallback', $o)) $list[$i]['fallback'] = (isset($old[$o['id']]) ? ($old[$o['id']]['fallback'] ?? 'standard') : 'hidden') === 'hidden' ? 'hidden' : 'standard';
-                    // Felder, die dieser Stand nicht kennt (neuere Fassung), bleiben erhalten (GR-006); gruppen und basis regeln die Blöcke unten
-                    if (isset($old[$o['id']])) $list[$i] += array_diff_key($old[$o['id']], array_flip(['id', 'name', 'fallback', 'gruppen', 'basis', 'aufschlag']));
+                    // Felder, die dieser Stand nicht kennt (neuere Fassung), bleiben erhalten (GR-006); gruppen regelt der Block unten
+                    if (isset($old[$o['id']])) $list[$i] += array_diff_key($old[$o['id']], array_flip(['id', 'name', 'fallback', 'gruppen']));
                 }
-                $list = unterangebote_uebernehmen($list, $old);
+                $list = unterangebote_pruefen($list, $old);
                 // Kundengruppen: ohne Angabe bleiben sie unverändert; neu zugeordnete Gruppen muss es geben
                 $known = array_column(kundengruppen_load()['groups'], 'nr');
                 $chk = function (array $neu, array $alt, string $name) use ($known) {
@@ -172,10 +171,11 @@ switch ($action) {
                 $FB = ['standard' => 'folgt dem Wochenangebot', 'hidden' => 'eigene Artikelliste'];
                 $namen = array_column($new, 'name', 'id');
                 foreach ($new as $id => $o) {
-                    if (!isset($old[$id])) { $d[] = ['k' => "o$id|+", 'code' => '', 'name' => $o['name'], 'f' => 'Neues Angebot', 'from' => '', 'to' => unterangebot_ist($o) ? 'Unterangebot: ' . unterangebot_text($o, $namen) : 'Artikelliste: ' . $FB[$o['fallback']]]; continue; }
-                    if (unterangebot_text($old[$id], $namen) !== unterangebot_text($o, $namen)) $d[] = ['k' => "o$id|basis", 'code' => '', 'name' => $o['name'], 'f' => 'Preise', 'from' => unterangebot_text($old[$id], $namen), 'to' => unterangebot_text($o, $namen)];
+                    $ua = unterangebot_regel($old[$id] ?? null, true); $un = unterangebot_regel($o, true);
+                    if (!isset($old[$id])) { $d[] = ['k' => "o$id|+", 'code' => '', 'name' => $o['name'], 'f' => 'Neues Angebot', 'from' => '', 'to' => $un ? 'Unterangebot: ' . unterangebot_text($un, $namen) : 'Artikelliste: ' . $FB[$o['fallback']]]; continue; }
+                    if ($ua != $un) $d[] = ['k' => "o$id|unter", 'code' => '', 'name' => $o['name'], 'f' => 'Preise (ab dem Veröffentlichen)', 'from' => unterangebot_text($ua, $namen), 'to' => unterangebot_text($un, $namen)];
                     if ($old[$id]['name'] !== $o['name']) $d[] = ['k' => "o$id|name", 'code' => '', 'name' => $o['name'], 'f' => 'Name', 'from' => $old[$id]['name'], 'to' => $o['name']];
-                    if (($old[$id]['fallback'] ?? 'standard') !== $o['fallback']) $d[] = ['k' => "o$id|fb", 'code' => '', 'name' => $o['name'], 'f' => 'Artikelliste', 'from' => $FB[$old[$id]['fallback'] ?? 'standard'], 'to' => $FB[$o['fallback']]];
+                    if (($old[$id]['fallback'] ?? 'standard') !== $o['fallback'] && !$un) $d[] = ['k' => "o$id|fb", 'code' => '', 'name' => $o['name'], 'f' => 'Artikelliste', 'from' => $FB[$old[$id]['fallback'] ?? 'standard'], 'to' => $FB[$o['fallback']]];
                 }
                 foreach ($new as $id => $o) if (($old[$id]['gruppen'] ?? []) !== ($o['gruppen'] ?? []) && (isset($old[$id]) || !empty($o['gruppen']))) $d[] = ['k' => "o$id|grp", 'code' => '', 'name' => $o['name'], 'f' => 'Kundengruppen', 'from' => implode(', ', $old[$id]['gruppen'] ?? []), 'to' => implode(', ', $o['gruppen'] ?? [])];
                 if ($stdNeu !== $stdAlt) $d[] = ['k' => 'ostd|grp', 'code' => '', 'name' => 'Wochenangebot', 'f' => 'Kundengruppen', 'from' => implode(', ', $stdAlt), 'to' => 'alle ohne eigenes Angebot'];

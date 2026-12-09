@@ -245,8 +245,8 @@ Nachtrag wird gar nicht gesperrt – im SQLite-Betrieb ist jede Sperre eine Schr
 Dazu die **Wochenablage** `angebot-woche/<JJJJ-WW>` (Inhaber 13.11.2026, „je KW dauerhaft“; `module/angebot/wochen.php`):
 der neue Stand je KW, ersetzt den Stand derselben KW, ohne Grenze und ohne automatisches Löschen, intern (nie auf der
 Kundenseite). Die Angebotsdefinitionen enthalten nie Kundengruppen (`gruppen`, `sonderGruppen`); bei Sonderangeboten `art`
-und `gueltig`, damit frühere Wochen deren damalige Gültigkeit zeigen, bei Unterangeboten `basis` und `aufschlag`, damit sie
-den damaligen Aufschlag zeigen. Wird eine Version wegen `keep_versions` gelöscht, wird sie vorher abgelegt, falls ihre KW dort noch keinen
+und `gueltig`, damit frühere Wochen deren damalige Gültigkeit zeigen, bei Unterangeboten die veröffentlichte Regel (`unterangebotVeroeffentlicht`), damit sie
+den damaligen Aufschlag zeigen; die damalige Basis gibt `angebot_woche_damals` als `basisDef` mit. Wird eine Version wegen `keep_versions` gelöscht, wird sie vorher abgelegt, falls ihre KW dort noch keinen
 neueren Stand hat (`quelle: "version"`, `angebote: null` – Definitionen unbekannt). Ältere Fassungen ignorieren das Dokument.
 
 ```json
@@ -381,14 +381,20 @@ nie an, ändert und löscht sie nicht (Zeilen mit ihrer ID werden übergangen, f
 nicht mit `sonder-` beginnen. Höchstens `SONDER_MAX` (500) Sonderangebote, sie zählen nicht zu `OFFER_MAX`; abgelaufene
 bleiben gespeichert, gelöschte IDs kommen in `geloescht`.
 
-**Unterangebote** (seit 09.12.2026, `module/angebot/unterangebot.php`) sind Kundenangebote mit `"basis": "<Angebots-ID>",
-"aufschlag": <€/kg>` (0–100, 4 Nachkommastellen) und immer `"fallback": "hidden"`. Basis ist `std` oder ein Kundenangebot,
-das selbst kein Unter- oder Sonderangebot ist. Sie haben keine eigenen Einträge in `items`: `offer_resolve` löst die Basis
-so auf, wie deren Kunden sie sehen, und erhöht jeden Preis mit Wert (Grundpreis, `altPrices`, Sonderposten, `regular`) um
-den Aufschlag – unter Name und ID des Unterangebots. Gesetzt in `offers_save` (`basis: null` hebt es auf, ohne Angabe bleibt
-es; eine Basis lässt sich nicht löschen, solange ein Unterangebot darauf zeigt); wirkt wie die übrigen Angaben der
-Definition sofort. Rückfall: ältere Fassungen kennen die Felder nicht und sehen eine eigene Artikelliste ohne Einträge – das
-Unterangebot ist dort leer, nie mit den niedrigeren Preisen der Basis; ihr `offers_save` behält die Felder.
+**Unterangebote** (seit 09.12.2026, `module/angebot/unterangebot.php`) sind Kundenangebote mit `"unterangebot": {"basis":
+"<Angebots-ID>", "aufschlag": <€/kg>}` (0–100, auf den Cent; eingestellt in Stammdaten → Angebote) und
+`"unterangebotVeroeffentlicht": {…}` (gilt für die Kunden; `angebot_veroeffentlichen` übernimmt die eingestellte Regel, ohne
+Entwurf genügt eine offene Regel zum Veröffentlichen; bis dahin eine Zeile „Unterangebot“ unter „Angebotspreise“ in
+`angebot_aenderungen`), immer `"fallback": "hidden"`. Basis ist `std` oder ein Kundenangebot, das selbst kein Unter- oder
+Sonderangebot ist. Sie haben keine eigenen Einträge in `items`: `offer_resolve` löst die Basis so auf, wie deren Kunden sie
+sehen (ohne ihre Werbung), und erhöht jeden Preis mit Wert (Grundpreis, `altPrices`, Sonderposten, `regular`) um den
+Aufschlag – unter Name und ID des Unterangebots. Den Entwurf löst `unterangebot_entwurf($def)` mit der eingestellten Regel
+auf (Vorschau, Artikelzahl im Modul Versand). `offers_save`: `unterangebot: null` hebt es auf, ohne Angabe bleibt es (Übernahme
+unbekannter Felder); abgelehnt werden eigene, fehlende oder verkettete Basis (eine Basis lässt sich deshalb nicht löschen)
+und ein Angebot mit eigenen Artikeln. Die geltende Regel steht in der Definition, nicht im veröffentlichten Angebot:
+ältere Fassungen geben das Angebotsmodell fast ungefiltert an Kunden weiter, die Definitionen nie. Rückfall: ältere Fassungen
+kennen die Felder nicht und sehen eine eigene Artikelliste ohne Einträge – das Unterangebot ist dort leer, nie mit den
+Preisen der Basis; ihr `offers_save` behält die Felder.
 
 Archiv der Bestellwünsche (seit 07.12.2026, `orders.php`): `order_archivieren()` verschiebt abgeschlossene Vorgänge aus
 `bestellungen` (Kundenseite) nach `bestellungen-archiv/<Jahr der Nummer>` (Mitarbeiterseite) –

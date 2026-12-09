@@ -81,7 +81,7 @@ function angebot_kopieren(array $b, array $me): array
             if ((int)$b['rev'] !== (int)$cur['rev']) fail('Die Angebote wurden inzwischen an anderer Stelle geändert. Bitte erneut versuchen.', 409);
             $def = offer_def($quelle);
             if (!$def) fail('Unbekanntes Angebot.', 404);
-            if (unterangebot_ist($def)) fail('Ein Unterangebot hat keine eigenen Artikel und Preise – bitte sein Basisangebot kopieren.', 422);
+            if (unterangebot_regel($def, true)) fail('Ein Unterangebot hat keine eigenen Artikel und Preise – bitte sein Basisangebot kopieren.', 422);
             $offers = $cur['offers'];
             if (count(sonder_ohne($offers)) >= OFFER_MAX) fail('Höchstens ' . OFFER_MAX . ' Kundenangebote – bitte zuerst ein nicht mehr benötigtes Angebot löschen.', 422);   // Sonderangebote zählen nicht mit
             $key = mb_strtolower($name);
