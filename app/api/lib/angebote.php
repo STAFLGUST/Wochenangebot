@@ -13,6 +13,8 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
      Eintrag mit dem Standardpreis; variants[<id>] = {status: 'hidden'} blendet einen Artikel dort aus.
    – Sonderangebot (art 'sonder', module/angebot/sonderangebote.php): Kundenangebot mit eigener Artikelliste für ganze
      Kundengruppen (sonderGruppen) mit Gültigkeit (Zeitraum oder KW); sichtbar nur im Zeitraum und nach Veröffentlichung.
+   – Unterangebot (basis, aufschlag, module/angebot/unterangebot.php): die Artikel eines anderen Angebots, jeder Preis plus
+     Aufschlag in €/kg – ohne eigene Einträge, aufgelöst nur in offer_resolve.
    Bezeichnung und Angebotsgruppe je Kundenangebot (Inhaber 03.11. und 17.11.2026): $item['namen'][<Angebots-ID>] bzw.
    $item['gruppen'][<Angebots-ID>] gelten nur dort; ohne Eintrag gilt der Basiswert ($item['name'], $item['groupId']),
    der zugleich das Wochenangebot bestimmt. Reihenfolge und Zusatzpreise je Angebot (Inhaber 19.11.2026): $item['stellen']
@@ -22,6 +24,7 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
 require_once dirname(__DIR__) . '/module/angebot/sonderangebote.php';
 require_once dirname(__DIR__) . '/module/angebot/design.php';
 require_once dirname(__DIR__) . '/module/angebot/vorwoche.php';
+require_once dirname(__DIR__) . '/module/angebot/unterangebot.php';
 const OFFER_STD = 'std';
 /* Felder eines Artikels, die offer_resolve ausliefert (Positivliste). Alles andere – eigene Preise, Bezeichnungen und
    Sonderpreise anderer Angebote, die Zelladresse der Excel-Datei und jedes Feld, das erst eine spätere Fassung speichert –
@@ -298,6 +301,7 @@ function sold_out(array $it): bool
    $ausverkauftAusblenden = false (frühere Wochen, module/angebot/wochen.php): Sonderposten bleiben auch ohne heutigen Bestand */
 function offer_resolve(array $m, array $def, bool $ausverkauftAusblenden = true): array
 {
+    if (unterangebot_ist($def)) return unterangebot_resolve($m, $def, $ausverkauftAusblenden);   // Basisangebot plus Aufschlag
     $std = $def['id'] === OFFER_STD;
     $items = [];
     $gids = [];

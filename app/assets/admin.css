@@ -1002,6 +1002,9 @@ body.ro .vtog { display: none; }
 .oftab .in { width: 100%; }
 .oftab tr.of-std td { background: var(--surface-2); }
 .oftab .act { width: 1%; text-align: right; }
+/* Unterangebot: Aufschlag unter der Wahl der Artikelliste (admin.js, Stammdaten → Angebote) */
+.oftab .of-auf { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.oftab .of-auf .in { width: 96px; flex: none; }
 #offers-body .dlg-body > .btn { margin-top: 10px; }
 @media (max-width: 700px) { .oftab th:nth-child(3), .oftab td:nth-child(3) { display: none; } }
 
@@ -1842,7 +1845,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 /* Stammdaten → Angebote */
 .of-card { overflow-x: auto; }
 .oftab { min-width: 760px; }
-.oftab .of-fb { width: 190px; }
+.oftab .of-fb { width: 220px; }
 .of-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .of-chip { font-size: 12px; line-height: 1.5; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .of-chip.fremd { border-color: var(--c-aged); color: var(--c-aged); }

@@ -35,12 +35,14 @@ function angebot_woche_kw($m): ?string
 }
 
 /* Eine Angebotsdefinition so, wie offer_resolve sie braucht: ID, Name, Regel der Artikelliste, bei Sonderangeboten Art und
-   Gültigkeit (Kopf „gültig von … bis …“, module/angebot/sonderangebote.php) – nie Kundengruppen (gruppen, sonderGruppen) */
+   Gültigkeit (Kopf „gültig von … bis …“, module/angebot/sonderangebote.php), bei Unterangeboten Basis und Aufschlag
+   (module/angebot/unterangebot.php) – nie Kundengruppen (gruppen, sonderGruppen) */
 function angebot_woche_definition(array $o): array
 {
     $d = ['id' => (string)$o['id'], 'name' => (string)($o['name'] ?? $o['id']), 'fallback' => ($o['fallback'] ?? 'standard') === 'hidden' ? 'hidden' : 'standard'];
     if (is_string($o['art'] ?? null) && $o['art'] !== '') $d['art'] = $o['art'];
     if (is_array($o['gueltig'] ?? null)) $d['gueltig'] = $o['gueltig'];
+    if (unterangebot_ist($o)) $d += ['basis' => $o['basis'], 'aufschlag' => (float)($o['aufschlag'] ?? 0)];
     return $d;
 }
 /* Damalige Angebotsdefinitionen einer Wochenablage (null = unbekannt) als [ID => Definition] */
@@ -48,6 +50,7 @@ function angebot_woche_damals(?array $defs): array
 {
     $out = [];
     foreach ($defs ?? [] as $d) if (is_array($d) && isset($d['id'])) $out[(string)$d['id']] = angebot_woche_definition($d);
+    foreach ($out as $id => $d) if (unterangebot_ist($d) && isset($out[$d['basis']])) $out[$id]['basisDef'] = $out[$d['basis']];   // damalige Basis
     return $out;
 }
 /* Angebotsdefinitionen als Schnappschuss (GR-106) */

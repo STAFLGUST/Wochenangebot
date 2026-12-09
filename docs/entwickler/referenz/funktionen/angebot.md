@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-63 Dateien, 1002 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+65 Dateien, 1018 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -323,6 +323,17 @@ _STAFL-Plattform · Angebot · Sonderangebote (Auftrag des Inhabers 13.11.2026):
 - `sonder_neue_id(name, cur)` – Neue ID „sonder-<name>“: nie die eines bestehenden oder gelöschten Angebots, nie eine, unter der noch Daten stehen
 - `sonder_speichern(me, b)` – Anlegen bzw. ändern (Name, Kundengruppen, Gültigkeit) und vorzeitig beenden/fortsetzen.
 - `sonder_loeschen(me, b)` – Löschen (Eingabe {rev, id}).
+
+## `app/api/module/angebot/unterangebot.php`
+
+_STAFL-Plattform · Angebot · Unterangebote (Auftrag des Inhabers 09.12.2026): ein Kundenangebot, das dieselben Artikel wie ein anderes Angebot (das Basisangebot) zeigt – jeder Preis um einen festen Aufschlag in €/kg …_
+
+- `unterangebot_ist(def)`
+- `unterangebot_basis(def)` – Definition des Basisangebots oder null (fehlt, ist selbst Unter- oder Sonderangebot).
+- `unterangebot_resolve(m, def, ausverkauftAusblenden)` – Unterangebot auflösen: Basisangebot wie für seine Kunden, jeder Preis mit Wert plus Aufschlag.
+- `unterangebot_aufschlag(x, name)` – Aufschlag aus der Eingabe (offers_save): Zahl 0 … UNTER_AUFSCHLAG_MAX €/kg
+- `unterangebote_uebernehmen(list, old)` – offers_save, unter der Sperre „angebote“: basis/aufschlag der neuen Liste übernehmen und prüfen.
+- `unterangebot_text(o, namen)` – Kurzer Text für das Protokoll: „eigene Preise“ bzw. „wie „Wochenangebot 1“ + 0,20 €/kg“ ($namen: ID → Name)
 
 ## `app/api/module/angebot/vorwoche.php`
 
@@ -655,6 +666,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `ofKundenZahl(id, gruppen)` – Wochenangebot: direkt angehakt oder automatisch (Gruppe ohne eigenes Angebot und kein Angebot direkt freigeschaltet – wie customer_offers_gruppe in …
 - `ofChips(gruppen, key)`
 - `renderOffersBody(err)`
+- `ofZahl(o)` – Artikelzahl einer Zeile; Unterangebot: die seines Basisangebots (Stand der Eingabe)
 - `ofArtikel(id, fallback)` – Artikel eines Angebots mit der (noch nicht gespeicherten) Regel aus der Eingabe
 - `ofMark()`
 - `openOfGruppen(key)`
@@ -1852,6 +1864,29 @@ _Setup_
 **Manual price edit**
 
 - `sichtbar(n)` – search/filter in editor – auf das erwartete Ergebnis warten statt fester Wartezeit (Filter greift verzögert)
+
+## `tests/e2e/test_unterangebote.py`
+
+_Unterangebote (Inhaber 09.12.2026, module/angebot/unterangebot.php): ein Kundenangebot mit den Artikeln eines anderen Angebots (Basis), jeder Preis plus Aufschlag in €/kg._
+
+- `check(n, c, i)`
+- `doc(name)`
+- `entwurf()`
+- `angebote(liste, rev)` – offers_save mit der ganzen Liste (ohne Sonderangebote)
+- `liste(*zusatz, ohne)`
+- `sicht(oid, client, draft)`
+- `preise(o)`
+- `plus(p, a)`
+
+**Testdaten: Basis „Bela“ mit eigener Artikelliste, Kundengruppen, Kunden**
+
+**Stammdaten → Angebote: Prüfung**
+
+**Auflösung im Entwurf**
+
+**Veröffentlichen, Kunden**
+
+- `kunde(nr, gruppe)`
 
 ## `tests/e2e/test_wartung.py`
 

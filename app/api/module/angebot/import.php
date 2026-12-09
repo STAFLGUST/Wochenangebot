@@ -135,7 +135,8 @@ function angebot_preise_basis(): array
 function angebot_preise_plan(array $model, array $offers, array $rows, array $gewaehlt): array
 {
     $bei = []; $oname = [OFFER_STD => 'Wochenangebot'];
-    foreach ($offers as $o) { $oname[$o['id']] = $o['name']; foreach ($o['gruppen'] ?? [] as $g) if (!isset($bei[(string)$g])) $bei[(string)$g] = $o['id']; }
+    $unter = [];   // Unterangebote haben keine eigenen Preise (module/angebot/unterangebot.php): Zeilen ihrer Kundengruppen entfallen
+    foreach ($offers as $o) { $oname[$o['id']] = $o['name']; if (unterangebot_ist($o)) $unter[$o['id']] = true; foreach ($o['gruppen'] ?? [] as $g) if (!isset($bei[(string)$g])) $bei[(string)$g] = $o['id']; }
     $kg = []; foreach (kundengruppen_load()['groups'] as $g) $kg[(string)$g['nr']] = (string)($g['name'] ?? '');
     $frei = OFFER_MAX - count(sonder_ohne($offers));   // Sonderangebote zählen nicht mit
     $items = [];
@@ -166,7 +167,7 @@ function angebot_preise_plan(array $model, array $offers, array $rows, array $ge
         $ziel = OFFER_STD;
         if ($r['gruppe'] !== '') {
             $ziel = $bei[$r['gruppe']] ?? (isset($neuName[$r['gruppe']]) ? 'neu:' . $r['gruppe'] : null);
-            if ($ziel === null) continue;
+            if ($ziel === null || isset($unter[$ziel])) continue;
         }
         $k = angebot_code_key($r['code']);
         if (!isset($items[$k])) { $nichtIm[$r['code']] = true; continue; }
