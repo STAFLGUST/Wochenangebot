@@ -42,6 +42,8 @@ function hr_mail_einst(?array $d = null): array
     $tag = (int)($st['tag'] ?? HR_STB_TAG_STANDARD);
     return ['monat' => ['an' => ($mo['an'] ?? false) === true, 'stand' => $ym($mo['stand'] ?? null)],
             'test' => ['an' => ($te['an'] ?? false) === true, 'adresse' => hr_mail_adresse($te['adresse'] ?? '')],
+            // Geburtstagsmails (module/hr/geburtstag.php); „ab“: Tag des Einschaltens
+            'geburtstag' => ['an' => (($m['geburtstag']['an'] ?? false) === true), 'ab' => is_string($m['geburtstag']['ab'] ?? null) ? $m['geburtstag']['ab'] : ''],
             'steuerberater' => ['an' => ($st['an'] ?? false) === true, 'adresse' => hr_mail_adresse($st['adresse'] ?? ''),
                                 'tag' => $tag >= 1 && $tag <= 28 ? $tag : HR_STB_TAG_STANDARD, 'stand' => $ym($st['stand'] ?? null)]];
 }
@@ -95,13 +97,13 @@ function hr_mail_ziel(array $m, string $an, string $name, string $betreff): arra
 /* ---------------- Aufbau der HR-Mails (Inhaber 03.11.2026: ordentlich, mit kurzen Tabellen und Link zum Portal) ----------------
    Rahmen wie die Einladungen der Plattform (mail_layout_einladung: dunkles Kopfband „Urlaubsverwaltung“, große Überschrift,
    nur Tabellen und Inline-Stile – Outlook, Gmail, Apple Mail, Handy). Jede Mail hat dazu eine Textfassung mit denselben Angaben. */
-function hr_mail_rahmen(string $betreff, string $text, string $html, string $ueberschrift = ''): array
+function hr_mail_rahmen(string $betreff, string $text, string $html, string $ueberschrift = '', string $bereich = 'Urlaubsverwaltung', string $gruss = 'Ihre Personalstelle'): array
 {
     global $CFG;
     $firma = (string)($CFG['company'] ?? '');
-    $sig = "Ihre Personalstelle" . ($firma !== '' ? "\n$firma" : '');
-    $fuss = 'Diese E-Mail kommt automatisch aus der Urlaubsverwaltung der STAFL-Plattform.';
-    return [$betreff, $text . "\n\n$sig\n\n-- \n$fuss\n", mail_layout_einladung($betreff, 'Urlaubsverwaltung', $ueberschrift !== '' ? $ueberschrift : $betreff, $html, $sig, $fuss)];
+    $sig = $gruss . ($firma !== '' ? "\n$firma" : '');
+    $fuss = 'Diese E-Mail kommt automatisch aus der ' . ($bereich === 'Personal' ? 'Personalverwaltung' : $bereich) . ' der STAFL-Plattform.';
+    return [$betreff, $text . "\n\n$sig\n\n-- \n$fuss\n", mail_layout_einladung($betreff, $bereich, $ueberschrift !== '' ? $ueberschrift : $betreff, $html, $sig, $fuss)];
 }
 function hr_mail_link(): string { return (string)(MODULE['hr']['oberflaechen']['intern']['adresse'] ?? ''); }
 /* Link zum Urlaubsportal: großer Knopf und darunter die Adresse zum Abtippen; Text: Adresse in eigener Zeile */
@@ -289,6 +291,7 @@ function hr_mail_versenden(array $jobs, string $art, string $wie, ?array $me, ar
     $namen = ['monat' => 'Monatsübersicht', 'erinnerung' => 'Erinnerung „Resturlaub verfällt“', 'steuerberater' => 'Übersicht an den Steuerberater',
               'fehlen' => 'E-Mail zur Abwesenheit' . (isset($zusatz['name']) ? ' an ' . $zusatz['name'] : '') . ' (Bitte um Erklärung)',
               'planung' => 'Erinnerung Jahresplanung ' . ($zusatz['jahr'] ?? ''), 'jahresuebersicht' => 'Jahresübersicht ' . ($zusatz['jahr'] ?? ''),
+              'geburtstag' => 'Geburtstagsmails' . (isset($zusatz['name']) ? ' (' . $zusatz['name'] . ')' : ''),
               'vertretung' => 'E-Mail an die Vertretung' . (isset($zusatz['name']) ? ' (Antrag von ' . $zusatz['name'] . ')' : '')];
     audit('hr', 'HR: ' . ($namen[$art] ?? $art) . ($wie === 'automatisch' ? ' (automatisch)' : '') . (!empty($zusatz['test']) ? ' (Testmodus)' : '') . ': ' . $ok . ' gesendet'
         . ($fehler ? ', ' . count($fehler) . ' nicht zugestellt' : ''), [], $me ?? ['username' => 'system', 'name' => 'System (automatisch)', 'role' => '']);
@@ -540,9 +543,11 @@ function hr_mail_speichern(array $b): array
     $stbAn = $bool($st['an'] ?? false, 'Steuerberater automatisch');
     $stbAdr = $adresse($st['adresse'] ?? '', 'E-Mail-Adresse des Steuerberaters');
     if ($stbAn && $stbAdr === '') throw new InvalidArgumentException('Steuerberater automatisch: bitte die E-Mail-Adresse des Steuerberaters eintragen.');
+    // Geburtstagsmails: ohne Angabe (ältere Oberfläche) bleibt der Schalter, wie er ist
+    $gebAn = is_array($b['geburtstag'] ?? null) ? $bool($b['geburtstag']['an'] ?? false, 'Geburtstagsmails') : null;
     $tag = $st['tag'] ?? HR_STB_TAG_STANDARD;
     if (!is_int($tag) || $tag < 1 || $tag > 28) throw new InvalidArgumentException('Versandtag für den Steuerberater: bitte einen Tag von 1 bis 28 wählen.');
-    return with_lock('hr-einstellungen', function () use ($monatAn, $testAn, $testAdr, $stbAn, $stbAdr, $tag) {
+    return with_lock('hr-einstellungen', function () use ($monatAn, $testAn, $testAdr, $stbAn, $stbAdr, $tag, $gebAn) {
         $d = store_read('hr-einstellungen') ?? [];
         $alt = hr_mail_einst($d);
         [$vor, $dies] = hr_mail_monate();
@@ -551,7 +556,8 @@ function hr_mail_speichern(array $b): array
         $standStb = $alt['steuerberater']['stand'];
         if ($stbAn && !$alt['steuerberater']['an'] && (int)date('j') >= $tag) $standStb = max($standStb, $dies);
         $d['mail'] = ['monat' => ['an' => $monatAn, 'stand' => $standMonat], 'test' => ['an' => $testAn, 'adresse' => $testAdr],
-                      'steuerberater' => ['an' => $stbAn, 'adresse' => $stbAdr, 'tag' => $tag, 'stand' => $standStb]];
+                      'steuerberater' => ['an' => $stbAn, 'adresse' => $stbAdr, 'tag' => $tag, 'stand' => $standStb],
+                      'geburtstag' => hr_geburtstag_schalter($alt['geburtstag'], $gebAn ?? $alt['geburtstag']['an'])];
         $d['rev'] = (int)($d['rev'] ?? 0) + 1;
         store_write('hr-einstellungen', $d);
         return [$alt, hr_mail_einst($d)];
@@ -567,5 +573,5 @@ function hr_mail_aus(): array
     [$erinnerung, $erinnerungOhne] = hr_erinnerung_kandidaten();
     return ['einst' => $m, 'naechste' => hr_mail_naechste($m), 'empfaenger' => count($mit), 'ohneAdresse' => $ohne,
             'erinnerung' => count($erinnerung), 'erinnerungOhneAdresse' => $erinnerungOhne, 'postfach' => mail_cfg_intern() !== null,
-            'monate' => hr_mail_monate(), 'verlauf' => array_slice(is_array($d['mailVerlauf'] ?? null) ? $d['mailVerlauf'] : [], 0, 15)];
+            'monate' => hr_mail_monate(), 'geburtstage' => count(hr_geburtstag_personen()), 'verlauf' => array_slice(is_array($d['mailVerlauf'] ?? null) ? $d['mailVerlauf'] : [], 0, 15)];
 }

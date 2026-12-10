@@ -96,7 +96,7 @@ Agent: `verwaltung` · Teil von `verwaltung` · hängt ab von `verwaltung`
 
 Personal: Urlaubsverwaltung – Urlaubsanspruch, Urlaubsanträge, Genehmigung, Vertretung, Abwesenheitskalender
 
-Agent: `hr` · hängt ab von `plattform`, `verwaltung` · Testgruppen: `hr`, `hr_uebersicht`
+Agent: `hr` · hängt ab von `plattform`, `verwaltung` · Testgruppen: `hr`, `hr_uebersicht`, `hr_geburtstag`
 
 | Oberfläche | Art | Adresse | Entwicklung | Freigabe |
 | --- | --- | --- | --- | --- |

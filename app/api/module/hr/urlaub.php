@@ -214,7 +214,9 @@ function hr_person_norm(array $p): array
             'vertretung' => isset($p['vertretung']) && is_string($p['vertretung']) && $p['vertretung'] !== '' ? $p['vertretung'] : null,
             // Eintritt (Inhaber 11.11.2026): im Eintrittsjahr anteiliger Urlaubsanspruch (hr_anspruch_info); fehlt: wie bisher
             'eintritt' => hr_eintritt_datum($p['eintritt'] ?? null),
-            'geaendert' => $p['geaendert'] ?? null] + array_diff_key($p, array_flip(['id', 'vorname', 'nachname', 'abteilung', 'abteilungNr', 'pos', 'nutzer', 'arbeitstage', 'aktiv', 'jahre', 'personalnummer', 'gleittage', 'verfall', 'vertretung', 'eintritt', 'geaendert']));
+            // Geburtsdatum (Inhaber 10.12.2026, module/hr/geburtstag.php): Übersicht und Geburtstagsmails; fehlt: keins
+            'geburtsdatum' => hr_geburtsdatum($p['geburtsdatum'] ?? null),
+            'geaendert' => $p['geaendert'] ?? null] + array_diff_key($p, array_flip(['id', 'vorname', 'nachname', 'abteilung', 'abteilungNr', 'pos', 'nutzer', 'arbeitstage', 'aktiv', 'jahre', 'personalnummer', 'gleittage', 'verfall', 'vertretung', 'eintritt', 'geaendert', 'geburtsdatum']));
 }
 function hr_name(array $p): string { return trim($p['vorname'] . ' ' . $p['nachname']); }
 
@@ -1337,3 +1339,4 @@ function hr_startseite(array $me): array
 
 require_once __DIR__ . '/mail.php';   // E-Mails der Urlaubsverwaltung (Erinnerung, Monatsübersicht, Steuerberater)
 require_once __DIR__ . '/planung.php';   // Jahresplanung (Vorplanung des nächsten Jahres, Konflikte, Jahresübersicht)
+require_once __DIR__ . '/geburtstag.php';   // Geburtsdatum, Übersicht und Geburtstagsmails

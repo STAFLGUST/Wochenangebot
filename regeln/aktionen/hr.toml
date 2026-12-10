@@ -16,6 +16,10 @@ oberflaeche = "hr.intern"
 [aktion.hr_uebersicht]
 oberflaeche = "hr.intern"
 
+# Geburtstage (Inhaber 10.12.2026): nächste Geburtstage, hr.verwalten oder hr.uebersicht
+[aktion.hr_geburtstage]
+oberflaeche = "hr.intern"
+
 [aktion.hr_antrag]
 oberflaeche = "hr.intern"
 schreibend = true

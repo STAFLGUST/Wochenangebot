@@ -740,3 +740,8 @@ body.hr.r .hr-rund:hover { background: var(--r-flaeche-2); }
   body.hr.r .hr-seite { padding: 16px 16px 32px; }
   body.hr.r .hr-modul { font-size: 18px; }
 }
+/* Geburtstage (Inhaber 10.12.2026): heutiger Geburtstag hervorgehoben */
+.hr-gb td, .hr-gb th { text-align: left; }
+.hr-gb .zahl { text-align: right; }
+.hr-gb tr.hr-gb-heute td { background: var(--hr-abt); font-weight: 600; }
+@media (max-width: 600px) { .hr-gb th:nth-child(2), .hr-gb td:nth-child(2) { display: none; } .hr-gb th, .hr-gb td { padding-left: 8px; padding-right: 8px; } }   /* Handy: „wann“ bleibt ohne Scrollen sichtbar */

@@ -217,6 +217,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
 | `export.php` | hr | Modul HR · Excel-Export für den Steuerberater: ein Blatt je Monat in Aufbau und Gestaltung der bisherigen Planungsdatei „Urlaub 2026“ (Legende, Monatstitel, Wochentage, Tageszahlen, Abteilungen senkrecht, Kürzel … |
+| `geburtstag.php` | hr | Modul HR · Geburtstage (Inhaber 10.12.2026) |
 | `import.php` | hr | Modul HR · Importe für die Importzentrale (Verwaltung → Import, docs/plattform/schnittstellen/import.md) |
 | `mail.php` | hr | Modul HR · E-Mails der Urlaubsverwaltung (Inhaber 03.11.2026). |
 | `planung.php` | hr | Modul HR · Jahresplanung des Urlaubs (Inhaber 03.11.2026, Vorplanung und Einzeltage 10.11.2026, Ziel in Tagen 11.11.2026). |
@@ -350,6 +351,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
+| `.storage.lock` | plattform | – |
 | `index.php` | plattform | Schutz des Datenordners: direkter Aufruf liefert 404 (Daten nur über api/storage.php). |
 
 ## `app/datenschutz/`
@@ -875,6 +877,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_herkunft.py` | plattform | Herkunftsprüfung im API-Einstieg (GR-109, lib/herkunft.php): nur Anfragen von der eigenen Seite. `Sec-Fetch-Site` same-site/cross-site → 403 (auch von Nachbar-Subdomains wie test.angebot-stafl.de); bei Anfragen außer … |
 | `test_hist.py` | angebot | Testgruppe hist: Preisverlauf – Import alter Angebotslisten, Zeiträume, Datendialog; Frühere Wochen ansehen (KW wechseln, Angebot wählen, Quelle Wochenablage/Veröffentlichung/Version/Preisverlauf, Rechte); … |
 | `test_hr.py` | hr | HR · Urlaubsverwaltung (Modul hr, Oberfläche hr.intern unter /module/hr/). |
+| `test_hr_geburtstag.py` | hr | HR · Geburtstage (Inhaber 10.12.2026, app/api/module/hr/geburtstag.php). |
 | `test_hr_uebersicht.py` | hr | HR · Urlaubsübersicht aller Mitarbeiter (Recht hr.uebersicht, Personalstelle hr.verwalten sieht sie auch). |
 | `test_importzentrale.py` | verwaltung | Importzentrale (Verwaltung → Import, Roadmap 10b): eine Stelle für alle Importe mit einheitlichem Ablauf (Importart → Datei → Vorschau neu/geändert/entfällt/Fehler je Zeile → Übernahme → Ergebnis und Protokoll). |
 | `test_integritaet.py` | plattform | Dateiprüfung (Sicherheit → Dateiprüfung) |
@@ -975,6 +978,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `ci_kalkulation.php` | containerimport | Hilfsskript für tests/unit/test_ci_kalkulation.py |
 | `dateiablage.php` | plattform | Reine Funktionen und Tabellen der Dateiablage (app/api/lib/dateiablage.php) ohne Server |
 | `dateiablage_zip.php` | plattform | Hilfsskript für tests/unit/test_dateiablage_zip.py zu app/api/lib/dateiablage.php. |
+| `hr_geburtstag.php` | hr | Einheitentest: Fälligkeit der Geburtstagsmails (app/api/module/hr/geburtstag.php, hr_geburtstag_faellig) ohne Server. |
 | `merge.test.js` | angebot | Unit-Test: Drei-Wege-Abgleich beim gemeinsamen Bearbeiten des Entwurfs (OfferCore.mergeModels) und Aufbau nach Angebotskategorien mit eigener Gruppe je Angebot (OfferCore.nachKategorien). |
 | `speicher_gemerkt.php` | plattform | Gemerktes Lesen der Speicherschicht (store_read_gemerkt in app/api/storage.php), ohne Server, in der Speicherart des Datenordners (Dateien oder SQLite – tests/unit/test_speicher_gemerkt.py prüft beide): innerhalb … |
 | `stock_prices.php` | bestand | Isolated calendar/history selection tests, no server or production storage. |

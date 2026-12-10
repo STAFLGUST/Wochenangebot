@@ -126,6 +126,9 @@ function postausgang_lauf(?int $jetzt = null): array
     // Durchsicht vollständig – falls eine Änderung den Auszug nicht neu geschrieben hat (z. B. Abbruch dazwischen)
     try { artikelauszug_aktualisieren($durchsicht); }
     catch (Throwable $e) { store_rollback(); error_log('[postausgang] Artikelauszug: ' . $e->getMessage()); }
+    // Geburtstagsmails des Moduls HR (module/hr/geburtstag.php): höchstens einmal je Stunde ab 6 Uhr, auch am Wochenende
+    try { require_once dirname(__DIR__) . '/module/hr/geburtstag.php'; hr_geburtstag_anstossen(); }
+    catch (Throwable $e) { store_rollback(); error_log('[postausgang] Geburtstagsmails: ' . $e->getMessage()); }
     if ($durchsicht) {
         // abgeschlossene Bestellwünsche archivieren (orders.php) – vor der Durchsicht, die danach weniger liest
         try { order_archivieren(false, ['username' => 'postausgang', 'name' => 'Postausgang', 'role' => 'system']); }

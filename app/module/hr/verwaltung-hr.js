@@ -37,7 +37,7 @@
   }
   const person = (uid) => (daten ? daten.personen.find((p) => p.nutzer === uid) : null);
   // Felder, die das Formular schickt – Vergleich vor einer Wiederholung nach 409 (Revision gilt für die ganze Liste)
-  const stand = (p) => (p ? JSON.stringify([p.abteilung, p.abteilungNr, p.personalnummer, p.pos, p.eintritt, p.vertretung, p.arbeitstage, p.aktiv, p.verfall, p.jahre[String(JAHR)] || null]) : '');
+  const stand = (p) => (p ? JSON.stringify([p.abteilung, p.abteilungNr, p.personalnummer, p.pos, p.eintritt, p.geburtsdatum, p.vertretung, p.arbeitstage, p.aktiv, p.verfall, p.jahre[String(JAHR)] || null]) : '');
 
   /* ---------- Spalten der Mitarbeiterliste (Administratoren) ---------- */
   function zelle(uid) {
@@ -83,6 +83,7 @@
         <label class="fld"><span>Personalnummer <small class="muted">(Zeiterfassung)</small></span><input name="hr_personalnummer" value="${esc(p ? p.personalnummer || '' : '')}" maxlength="20" autocomplete="off" inputmode="numeric"${aus}></label>
         <label class="fld"><span>Position <small class="muted">(Reihenfolge im Plan)</small></span><input name="hr_pos" type="number" min="0" max="9999" value="${esc(p ? p.pos || '' : maxPos + 1)}"></label>
         <label class="fld"><span>Eintritt <small class="muted">(erster Arbeitstag)</small></span><input name="hr_eintritt" type="date" value="${esc(p && p.eintritt ? p.eintritt : '')}" aria-describedby="hr-eintritt-hint"${aus}></label>
+        <label class="fld"><span>Geburtsdatum <small class="muted">(Geburtstagsübersicht und -mails)</small></span><input name="hr_geburtsdatum" type="date" min="1920-01-01" value="${esc(p && p.geburtsdatum ? p.geburtsdatum : '')}"></label>
         <label class="fld span2"><span>Feste Vertretung <small class="muted">(optional)</small></span>
           <select name="hr_vertretung"${aus} aria-describedby="hr-vertretung-hint"><option value="">– keine feste Vertretung –</option>${vertreter.map((x) => `<option value="${esc(x.id)}"${p && p.vertretung === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
           <small class="hr-fld-hint" id="hr-vertretung-hint">Steht in jedem Urlaubsantrag fest und muss im Zeitraum da sein – der Mitarbeiter kann sie nicht ändern, aber eine zusätzliche Vertretung wählen. Leer: wählt selbst.</small></label>
@@ -119,7 +120,7 @@
     const body = { nutzer: uid, rev: daten.rev, personalnummer: wert('hr_personalnummer').trim(), pos: Number(wert('hr_pos') || 0),
       arbeitstage: [...form.querySelectorAll('[name="hr_tag"]:checked')].map((x) => Number(x.value)),
       aktiv: form.querySelector('[name="hr_aktiv"]').checked, verfall: form.querySelector('[name="hr_verfall"]').checked, jahr: JAHR, anspruch: wert('hr_anspruch'), uebertrag: wert('hr_uebertrag'),
-      vertretung: wert('hr_vertretung') || null, eintritt: wert('hr_eintritt') || null };
+      vertretung: wert('hr_vertretung') || null, eintritt: wert('hr_eintritt') || null, geburtsdatum: wert('hr_geburtsdatum') || null };
     // Abteilung: Nummer aus den Stammdaten („=“ = bisherige Angabe ohne Eintrag dort, bleibt unverändert) oder freier Text
     const abtSel = form.querySelector('[name="hr_abteilungNr"]');
     if (abtSel) { if (abtSel.value !== '=') body.abteilungNr = abtSel.value; } else body.abteilung = wert('hr_abteilung');
@@ -321,7 +322,7 @@
      Änderung erst speichern). Der automatische Versand läuft beim ersten Aufruf der Urlaubsverwaltung ab dem Termin. */
   const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   const monatText = (ym) => (/^\d{4}-\d{2}$/.test(ym || '') ? `${MONATE[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}` : '');
-  const ART = { monat: 'Monatsübersicht', erinnerung: 'Erinnerung', steuerberater: 'Steuerberater', fehlen: 'Unentschuldigt: Bitte um Erklärung', planung: 'Erinnerung Jahresplanung', jahresuebersicht: 'Jahresübersicht' };
+  const ART = { monat: 'Monatsübersicht', erinnerung: 'Erinnerung', steuerberater: 'Steuerberater', fehlen: 'Unentschuldigt: Bitte um Erklärung', planung: 'Erinnerung Jahresplanung', jahresuebersicht: 'Jahresübersicht', geburtstag: 'Geburtstagsmails' };
   function mailKarte() {
     const m = daten && daten.mail;
     if (!m) return '';
@@ -354,15 +355,20 @@
         <button type="button" class="btn" data-hr-mail="steuerberater"${e.steuerberater.adresse ? '' : ' disabled'}>${icon('mail', 'sm')}Jetzt senden</button>
       </div>
       <div class="hr-mail-block">
+        <h4>Geburtstage</h4>
+        <p class="hint">Am Geburtstag gratuliert die Firma dem Mitarbeiter und dankt für seine Leistung. Am Arbeitstag davor bekommen alle anderen Mitarbeiter eine Erinnerung (Geburtstage am Samstag, Sonntag und Montag schon am Freitag) – nur Name, Abteilung und Tag, nie das Alter. ${esc(String(m.geburtstage || 0))} Mitarbeiter mit Geburtsdatum.</p>
+        <label class="check hr-mail-check"><input type="checkbox" id="hrm-geburtstag-an"${e.geburtstag && e.geburtstag.an ? ' checked' : ''}> <span>Geburtstagsmails automatisch${klein('ab 6 Uhr, auch am Wochenende; Einschalten verschickt nichts nachträglich')}</span></label>
+      </div>
+      <div class="hr-mail-block">
         <h4>Testmodus</h4>
-        <label class="check hr-mail-check"><input type="checkbox" id="hrm-test-an"${e.test.an ? ' checked' : ''}> <span>Alle HR-E-Mails nur an die Testadresse${klein('Monatsübersicht, Erinnerung, Steuerberater und Bitte um Erklärung bei unentschuldigtem Fehlen – automatisch und auf Knopfdruck; der Betreff nennt den eigentlichen Empfänger.')}</span></label>
+        <label class="check hr-mail-check"><input type="checkbox" id="hrm-test-an"${e.test.an ? ' checked' : ''}> <span>Alle HR-E-Mails nur an die Testadresse${klein('Monatsübersicht, Erinnerung, Steuerberater, Geburtstagsmails und Bitte um Erklärung bei unentschuldigtem Fehlen – automatisch und auf Knopfdruck; der Betreff nennt den eigentlichen Empfänger.')}</span></label>
         <label class="fld hr-mail-test"><span>Testadresse</span><input type="email" id="hrm-test-adresse" value="${esc(e.test.adresse)}" maxlength="200" autocomplete="off"></label>
       </div>
       ${verlauf ? `<h4 class="hr-mail-vh">Zuletzt gesendet</h4><ul class="hr-mail-verlauf" id="hrm-verlauf">${verlauf}</ul>` : ''}
       <p class="form-err" id="hr-mail-err" role="alert"></p>
       <div class="sec-foot"><span class="hint" id="hr-mail-hinweis"></span><button type="submit" class="btn primary">${icon('check', 'sm')}Speichern</button></div></form>`;
   }
-  const mailWerte = () => ({ monat: { an: $('#hrm-monat-an').checked }, test: { an: $('#hrm-test-an').checked, adresse: $('#hrm-test-adresse').value.trim() },
+  const mailWerte = () => ({ monat: { an: $('#hrm-monat-an').checked }, geburtstag: { an: $('#hrm-geburtstag-an').checked }, test: { an: $('#hrm-test-an').checked, adresse: $('#hrm-test-adresse').value.trim() },
     steuerberater: { an: $('#hrm-stb-an').checked, adresse: $('#hrm-stb-adresse').value.trim(), tag: Number($('#hrm-stb-tag').value) } });
   function mailNeu(m) { daten.mail = m; const alt = $('#hr-mail'); if (alt) alt.outerHTML = mailKarte(); }
   // Nach einer Änderung erst speichern: die Knöpfe senden mit den gespeicherten Einstellungen

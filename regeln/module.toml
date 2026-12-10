@@ -366,8 +366,8 @@ reihenfolge = 72
 dashboard = true
 agent = "hr"
 abhaengigkeiten = ["plattform", "verwaltung"]
-testgruppen = ["hr", "hr_uebersicht"]
-pfade = ["regeln/aktionen/hr.toml", "app/api/aktionen/hr.php", "app/api/module/hr/**", "app/module/hr/**", "tests/e2e/test_hr*.py", "tests/fixtures/hr/**"]
+testgruppen = ["hr", "hr_uebersicht", "hr_geburtstag"]
+pfade = ["regeln/aktionen/hr.toml", "app/api/aktionen/hr.php", "app/api/module/hr/**", "app/module/hr/**", "tests/e2e/test_hr*.py", "tests/unit/hr_geburtstag.php", "tests/fixtures/hr/**"]
 pfade_geplant = []
 hinweise = [
   "Urlaubsverwaltung (Oktober 2026): Anträge der Mitarbeiter (hr.antrag), Genehmigung durch Mitarbeiter mit dem zuweisbaren Recht hr.genehmigen (seit 25.10.2026, nie den eigenen Antrag; vorher hr.verwalten), Vertretung je Antrag frei wählbar nur aus der eigenen Abteilung (Inhaber 22.11.2026; abteilungsübergreifend über die feste Vertretung der Personalstelle, hr-personal.vertretung – ohne Abteilung bleibt nur diese), Krank/Gleittag/freie Tage nur durch die Personalstelle, Übertrag bis 31.03. (Verfallstag einstellbar in Verwaltung → Urlaub, hr-einstellungen.uebertragBis), Kalender für alle nur „abwesend“ – seit 11.11.2026 für Mitarbeiter nur die eigene Abteilung, Personalstelle und hr.uebersicht alle, Excel-Export für den Steuerberater, Übernahme der bisherigen Excel-Planung.",
