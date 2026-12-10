@@ -127,10 +127,10 @@ function notify_mail(string $ev, array $items, int $skipped, bool $test = false)
     }
     if ($skipped > 0) {
         $t .= "\nSeit der letzten Benachrichtigung gab es {$skipped} weitere Ereignisse dieser Art (siehe Protokoll).\n";
-        $h .= '<p style="margin:16px 0 0;padding:2px 0 2px 12px;border-left:3px solid #7b1e2b;">Seit der letzten Benachrichtigung gab es ' . $skipped . ' weitere Ereignisse dieser Art – Details im Protokoll.</p>';
+        $h .= '<p style="margin:16px 0 0;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;">Seit der letzten Benachrichtigung gab es ' . $skipped . ' weitere Ereignisse dieser Art – Details im Protokoll.</p>';
     }
     $ziel = alter_zugang_aus() ? eingabe_adresse() : ($base ? $base . '/admin/' : '');   // alter Zugang stillgelegt: neuer Eingabebereich
-    if ($ziel) { $t .= "\nEingabebereich: {$ziel}\n"; $h .= '<p style="margin:16px 0 0;"><a href="' . mail_h($ziel) . '" style="color:#7b1e2b;">Eingabebereich öffnen</a></p>'; }
+    if ($ziel) { $t .= "\nEingabebereich: {$ziel}\n"; $h .= '<p style="margin:16px 0 0;"><a href="' . mail_h($ziel) . '" style="color:#b8151a;">Eingabebereich öffnen</a></p>'; }
     $foot = 'Automatisch erzeugt vom Angebotsportal. Einstellbar unter Verwaltung → E-Mail → Benachrichtigungen.';
     $t .= "\n" . $foot . "\n";
     return [$subject, $t, mail_layout($subject, $h, '', $foot)];

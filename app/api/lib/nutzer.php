@@ -334,7 +334,7 @@ function mail_tpl_nutzer(array $u, ?string $startPw, string $note = ''): array
             . ($mono ? 'font-family:Consolas,Menlo,monospace;font-size:15px;letter-spacing:.02em;' : '') . '">' . mail_h($v) . '</td></tr>';
     };
     $h = '<p style="margin:0 0 14px;">' . mail_h($gruss) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
-       . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #7b1e2b;">' . nl2br(mail_h($note)) . '</p>' : '')
+       . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;">' . nl2br(mail_h($note)) . '</p>' : '')
        . '<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 14px;border-collapse:collapse;">'
        . $row('Benutzername', $u['username'], true) . ($startPw !== null ? $row('Startpasswort', $startPw, true) : '') . '</table>'
        . mail_button($url, 'Zum Eingabebereich')

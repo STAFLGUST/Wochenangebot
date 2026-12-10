@@ -260,7 +260,7 @@ function mhd_mail(array $l, string $png, string $notiz, array $me, array $st, in
         . '<body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#222222;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;"><tr><td align="center" style="padding:24px 16px;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:' . $bw . 'px;">'
-        . '<tr><td style="padding:0 0 10px;border-bottom:2px solid #7b1e2b;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-family:Georgia,\'Times New Roman\',serif;font-size:20px;color:#7b1e2b;">' . mail_h((string)($CFG['company'] ?? '')) . '</td><td align="right" style="font-size:13px;color:#777777;">MHD-Liste</td></tr></table></td></tr>'
+        . '<tr><td style="padding:0 0 10px;border-bottom:2px solid #b8151a;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><img src="cid:firmenlogo" width="214" height="48" alt="' . mail_h((string)($CFG['company'] ?? '')) . '" style="display:block;border:0;width:214px;height:48px;"></td><td align="right" style="font-size:13px;color:#777777;">MHD-Liste</td></tr></table></td></tr>'
         . '<tr><td style="padding:20px 0 0;font-size:15px;line-height:1.6;">' . $kopf . $bildHtml . $fuss . '</td></tr></table></td></tr></table></body></html>';
     $anhaenge = [
         ['name' => 'MHD-Liste_' . $l['heute'] . '.png', 'type' => 'image/png', 'data' => $png, 'cid' => 'mhd-liste'],

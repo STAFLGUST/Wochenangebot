@@ -575,9 +575,9 @@ function mail_tpl_einzel(array $c, array $e, string $note, string $format = 'lis
     $th = 'style="text-align:left;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#777777;"';
     $thr = 'style="text-align:right;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#777777;"';
     $h = '<p style="margin:0 0 14px;">' . mail_h(mail_greeting($c)) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
-        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #7b1e2b;">' . nl2br(mail_h($note)) . '</p>' : '')
+        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;">' . nl2br(mail_h($note)) . '</p>' : '')
         . '<p style="margin:0 0 8px;font-weight:600;">' . mail_h($titel) . ($nrZusatz !== '' ? ' <span style="color:#777777;font-weight:400;">(' . mail_h($e['nr']) . ')</span>' : '') . '</p>';
-    if ($pdf) $h .= '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #cccccc;">Anhang: <strong>' . mail_h(einzel_pdf_name($e)) . '</strong>' . ' <span style="color:#777777;">· '
+    if ($pdf) $h .= '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #cfc6b8;">Anhang: <strong>' . mail_h(einzel_pdf_name($e)) . '</strong>' . ' <span style="color:#777777;">· '
         . mail_h(plural_de(count($e['positions']), 'Position', 'Positionen')) . '</span></p>';
     else {
     $h .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;margin:0 0 12px;"><tr><th ' . $th . '>Art.-Nr.</th><th ' . $th . '>Artikel</th><th ' . $thr . '>Menge</th><th ' . $thr . '>Preis</th></tr>';

@@ -189,6 +189,7 @@ function mail_addr(string $email, string $name = ''): string
    mit 'cid' eingebettet (multipart/related, im HTML als src="cid:…") statt angehängt */
 function mail_build(array $cfg, string $to, string $toName, string $subject, string $text, string $html, array $extra = [], array $anhaenge = []): string
 {
+    if (($logo = mail_logo_anhang($html)) && !in_array('firmenlogo', array_column($anhaenge, 'cid'), true)) $anhaenge[] = $logo;
     $b = 'wa' . bin2hex(random_bytes(12));
     $dom = substr(strrchr($cfg['from'], '@'), 1) ?: 'localhost';
     $h = [
@@ -335,67 +336,81 @@ final class Smtp
 
 /* ---------- Vorlagen ---------- */
 function mail_h(string $s): string { return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
-/* Gemeinsamer Rahmen aller Mails (Inhaber 10.12.2026: wie ein Geschäftsbrief, nicht wie eine App – weißer Grund, Firmenname mit
-   feiner Linie, ruhige Überschrift, schlichte Knöpfe, kleiner Fuß). Nur Tabellen und Inline-Stile (Outlook, Gmail, Apple Mail),
-   keine Bilder (nichts wird nachgeladen, kein Zählpixel). */
+/* Gemeinsamer Rahmen aller Mails (Inhaber 10.12.2026: edel wie Briefpapier, nicht wie eine App – Blatt auf Elfenbein, zentrierter
+   Briefkopf mit feinem Strich, durchgehend Serifenschrift, kantige Knöpfe, kleiner Fuß). Nur Tabellen und Inline-Stile (Outlook,
+   Gmail, Apple Mail), keine Bilder (nichts wird nachgeladen, kein Zählpixel). */
+const MAIL_SERIF = "font-family:Georgia,'Times New Roman',Times,serif;";
+const MAIL_FARBE = '#b8151a';   // Rot des Firmenlogos, eine Spur dunkler (Text und feine Linien)
+const MAIL_LOGO = __DIR__ . '/../assets/logo-standard-fleisch-kopf.png';   // im Briefkopf, eingebettet (cid:firmenlogo) – nichts wird nachgeladen
+/* Logo als eingebettetes Bild, wenn das HTML es nutzt (mail_build hängt es dann selbst an) */
+function mail_logo_anhang(string $html): ?array
+{
+    if (strpos($html, 'cid:firmenlogo') === false || !is_file(MAIL_LOGO)) return null;
+    return ['name' => 'logo.png', 'type' => 'image/png', 'data' => (string)file_get_contents(MAIL_LOGO), 'cid' => 'firmenlogo'];
+}
 function mail_rahmen_html(string $title, string $bereich, string $ueberschrift, string $bodyHtml, string $signature, string $footer, string $footHtml = '', string $zusatz = ''): string
 {
     global $CFG;
     $absender = mail_h((string)((mail_cfg()['fromName'] ?? '') ?: ($CFG['company'] ?? '')));
     $sig = nl2br(mail_h($signature));
     $foot = mail_h($footer);
-    $serif = "font-family:Georgia,'Times New Roman',serif;";
+    $f = MAIL_SERIF;
     return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . mail_h($title) . '</title></head>'
-        . '<body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#222222;">'
+        . '<body style="margin:0;padding:0;background:#f6f2ea;' . $f . 'color:#2b2622;">'
         . ($ueberschrift !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' . mail_h($ueberschrift) . '</div>' : '')
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;"><tr><td align="center" style="padding:28px 16px;">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">'
-        . '<tr><td style="padding:0 0 10px;border-bottom:2px solid #7b1e2b;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-        . '<td style="' . $serif . 'font-size:20px;color:#7b1e2b;">' . $absender . '</td>'
-        . ($bereich !== '' ? '<td align="right" style="font-size:13px;color:#777777;">' . mail_h($bereich) . '</td>' : '')
-        . '</tr></table></td></tr>'
-        . ($ueberschrift !== '' ? '<tr><td style="padding:28px 0 0;"><h1 style="margin:0;' . $serif . 'font-size:22px;line-height:1.3;font-weight:normal;color:#222222;">' . mail_h($ueberschrift) . '</h1></td></tr>' : '')
-        . '<tr><td style="padding:' . ($ueberschrift !== '' ? '18' : '24') . 'px 0 0;font-size:15px;line-height:1.6;">' . $bodyHtml . '</td></tr>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f2ea;"><tr><td align="center" style="padding:36px 12px 28px;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border:1px solid #e6ded1;">'
+        . '<tr><td align="center" style="padding:36px 32px 0;">'
+        . (is_file(MAIL_LOGO) ? '<img src="cid:firmenlogo" width="214" height="48" alt="' . $absender . '" style="display:block;border:0;width:214px;height:48px;">'
+                              : '<div style="' . $f . 'font-size:24px;letter-spacing:.06em;color:' . MAIL_FARBE . ';">' . $absender . '</div>')
+        . '<div style="width:44px;height:1px;line-height:1px;font-size:0;background:' . MAIL_FARBE . ';margin:14px auto 0;">&nbsp;</div>'
+        . ($bereich !== '' ? '<div style="' . $f . 'font-size:14px;font-style:italic;color:#8a8178;margin-top:10px;">' . mail_h($bereich) . '</div>' : '')
+        . '</td></tr>'
+        . ($ueberschrift !== '' ? '<tr><td style="padding:34px 40px 0;"><h1 style="margin:0;' . $f . 'font-size:26px;line-height:1.3;font-weight:normal;color:#2b2622;">' . mail_h($ueberschrift) . '</h1></td></tr>' : '')
+        . '<tr><td style="padding:' . ($ueberschrift !== '' ? '20' : '34') . 'px 40px 0;' . $f . 'font-size:16px;line-height:1.75;color:#2b2622;">' . $bodyHtml . '</td></tr>'
         . $zusatz
-        . ($sig !== '' ? '<tr><td style="padding:18px 0 0;font-size:15px;line-height:1.6;color:#222222;">' . $sig . '</td></tr>' : '')
-        . ($foot !== '' ? '<tr><td style="padding:32px 0 0;"><p style="margin:0;padding-top:12px;border-top:1px solid #e3e3e3;font-size:12px;line-height:1.5;color:#888888;">' . $foot . '</p></td></tr>' : '')
-        . ($footHtml !== '' ? '<tr><td style="padding:8px 0 0;">' . $footHtml . '</td></tr>' : '')
-        . '</table></td></tr></table></body></html>';
+        . ($sig !== '' ? '<tr><td style="padding:22px 40px 0;' . $f . 'font-size:16px;line-height:1.75;color:#2b2622;">' . $sig . '</td></tr>' : '')
+        . '<tr><td style="height:40px;font-size:0;line-height:0;">&nbsp;</td></tr>'
+        . '</table>'
+        . ($foot !== '' ? '<p style="max-width:520px;margin:20px auto 0;' . $f . 'font-size:12px;font-style:italic;line-height:1.6;color:#8a8178;text-align:center;">' . $foot . '</p>' : '')
+        . ($footHtml !== '' ? '<div style="max-width:520px;margin:10px auto 0;text-align:center;">' . $footHtml . '</div>' : '')
+        . '</td></tr></table></body></html>';
 }
 function mail_layout(string $title, string $bodyHtml, string $signature, string $footer, string $footHtml = ''): string
 {
     return mail_rahmen_html($title, '', '', $bodyHtml, $signature, $footer, $footHtml);
 }
-/* Einladungen, Passwort-Links und interne Mails: dazu Bereich (rechts oben), Überschrift und kurze Schritte, nummeriert
+/* Einladungen, Passwort-Links und interne Mails: dazu Bereich (unter dem Briefkopf), Überschrift und kurze Schritte, nummeriert
    untereinander (auch auf schmalen Bildschirmen lesbar). */
 function mail_layout_einladung(string $title, string $bereich, string $ueberschrift, string $bodyHtml, string $signature, string $footer, array $schritte = []): string
 {
+    $f = MAIL_SERIF;
     $st = '';
     foreach (array_values($schritte) as $i => $s) {
-        $st .= '<tr><td width="22" valign="top" style="padding:0 0 6px;font-size:15px;line-height:1.5;color:#7b1e2b;">' . ($i + 1) . '.</td>'
-            . '<td valign="top" style="padding:0 0 6px;font-size:15px;line-height:1.5;color:#333333;">' . mail_h($s) . '</td></tr>';
+        $st .= '<tr><td width="26" valign="top" style="padding:0 0 8px;' . $f . 'font-size:16px;line-height:1.6;color:' . MAIL_FARBE . ';">' . ($i + 1) . '.</td>'
+            . '<td valign="top" style="padding:0 0 8px;' . $f . 'font-size:16px;line-height:1.6;color:#2b2622;">' . mail_h($s) . '</td></tr>';
     }
-    $zusatz = $st !== '' ? '<tr><td style="padding:18px 0 0;"><p style="margin:0 0 8px;font-size:15px;font-weight:bold;color:#222222;">So geht es weiter:</p>'
+    $zusatz = $st !== '' ? '<tr><td style="padding:24px 40px 0;"><p style="margin:0 0 10px;' . $f . 'font-size:16px;font-style:italic;color:#2b2622;">So geht es weiter:</p>'
         . '<table role="presentation" cellpadding="0" cellspacing="0">' . $st . '</table></td></tr>' : '';
     return mail_rahmen_html($title, $bereich, $ueberschrift, $bodyHtml, $signature, $footer, '', $zusatz);
 }
-/* Großer Knopf (Einladung, Portal-Link) */
+/* Großer Knopf (Einladung, Portal-Link): kantig, Serifenschrift */
 function mail_button_gross(string $url, string $label): string
 {
-    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 10px;"><tr><td style="border-radius:4px;background:#7b1e2b;">'
-        . '<a href="' . mail_h($url) . '" style="display:inline-block;padding:12px 24px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;">' . mail_h($label) . '</a></td></tr></table>';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 12px;"><tr><td style="background:' . MAIL_FARBE . ';">'
+        . '<a href="' . mail_h($url) . '" style="display:inline-block;padding:14px 32px;' . MAIL_SERIF . 'color:#ffffff;text-decoration:none;font-size:16px;letter-spacing:.04em;">' . mail_h($label) . '</a></td></tr></table>';
 }
 /* Hervorgehobene Angabe (z. B. Benutzerkennung) */
 function mail_feld(string $label, string $wert): string
 {
-    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 4px;"><tr><td style="border-left:3px solid #7b1e2b;padding:2px 0 2px 12px;">'
-        . '<div style="font-size:13px;color:#777777;margin-bottom:2px;">' . mail_h($label) . '</div>'
-        . '<div style="font-family:Menlo,Consolas,\'Courier New\',monospace;font-size:16px;font-weight:bold;color:#222222;">' . mail_h($wert) . '</div></td></tr></table>';
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 4px;"><tr><td style="border-left:1px solid ' . MAIL_FARBE . ';padding:2px 0 2px 16px;">'
+        . '<div style="' . MAIL_SERIF . 'font-size:14px;font-style:italic;color:#8a8178;margin-bottom:2px;">' . mail_h($label) . '</div>'
+        . '<div style="font-family:Menlo,Consolas,\'Courier New\',monospace;font-size:16px;color:#2b2622;">' . mail_h($wert) . '</div></td></tr></table>';
 }
 function mail_button(string $url, string $label): string
 {
-    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0;"><tr><td style="border-radius:4px;background:#7b1e2b;">'
-        . '<a href="' . mail_h($url) . '" style="display:inline-block;padding:10px 20px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;">' . mail_h($label) . '</a></td></tr></table>';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:10px 0;"><tr><td style="background:' . MAIL_FARBE . ';">'
+        . '<a href="' . mail_h($url) . '" style="display:inline-block;padding:11px 24px;' . MAIL_SERIF . 'color:#ffffff;text-decoration:none;font-size:15px;letter-spacing:.04em;">' . mail_h($label) . '</a></td></tr></table>';
 }
 function mail_greeting(array $c): string
 {

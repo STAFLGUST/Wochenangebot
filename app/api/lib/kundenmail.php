@@ -258,7 +258,7 @@ function mail_tpl_bestellung(array $o, bool $copy): array
     $h .= '<tr><td colspan="2" style="padding:8px 6px;font-weight:bold;">Warenwert (ca.)</td><td style="padding:8px 6px;text-align:right;font-weight:bold;white-space:nowrap;">' . de_qty($o['totalQty']) . ' kg</td><td></td><td style="padding:8px 6px;text-align:right;font-weight:bold;white-space:nowrap;">' . de_num($o['total']) . ' €</td></tr></table>'
         . ($fk > 0 ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13.5px;border-collapse:collapse;"><tr><td style="padding:4px 6px;">' . mail_h($frL) . '</td><td style="padding:4px 6px;text-align:right;white-space:nowrap;">' . de_num($fk) . ' €</td></tr><tr><td style="padding:4px 6px;font-weight:bold;">Gesamt (ca.)</td><td style="padding:4px 6px;text-align:right;font-weight:bold;white-space:nowrap;">' . de_num($o['total'] + $fk) . ' €</td></tr></table>' : '')
         . ($o['onRequest'] ? '<p style="margin:6px 0 0;font-size:12.5px;color:#777777;">Zzgl. ' . $anfr . '.</p>' : '')
-        . ($o['bemerkung'] !== '' ? '<p style="margin:14px 0 0;padding:2px 0 2px 12px;border-left:3px solid #7b1e2b;"><strong>Bemerkung:</strong><br>' . nl2br(mail_h($o['bemerkung'])) . '</p>' : '')
+        . ($o['bemerkung'] !== '' ? '<p style="margin:14px 0 0;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;"><strong>Bemerkung:</strong><br>' . nl2br(mail_h($o['bemerkung'])) . '</p>' : '')
         . '<p style="margin:14px 0 0;font-size:12.5px;color:#777777;">Preise laut Angebot (freibleibend, netto); abgerechnet wird nach tatsächlichem Gewicht.</p>';
     return [$subject, $t, mail_layout($subject, $h, $copy ? mail_settings()['signature'] : '', $copy ? "Diese E-Mail bestätigt den Eingang Ihres Bestellwunsches bei {$CFG['company']}." : 'Automatisch erzeugt vom Angebotsportal. Antworten gehen direkt an den Kunden.')];
 }
@@ -285,12 +285,12 @@ function mail_tpl_angebot(array $c, string $note, ?array $wk, array $preis = MAI
     $fuss = mail_footer(empty($c['ohneZugang']) ? 'zugang' : 'kontakt');   // nur ohne Abmelden
     $t .= $sig . "\n\n-- \n" . ($abmelden ? mail_footer('angebot') . "\nVom Wochenangebot abmelden: $ab\n" : $fuss . "\n");
     $h = '<p style="margin:0 0 14px;">' . mail_h(mail_greeting($c)) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
-        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #7b1e2b;">' . nl2br(mail_h($note)) . '</p>' : '');
+        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;">' . nl2br(mail_h($note)) . '</p>' : '');
     foreach ($zeilen as $z) $h .= ($z['block'][1] ?? '') . mail_button($z['url'], $z['name'] . ' ansehen')
         . ($z['kurz'] ? '<p style="margin:-4px 0 12px;font-size:12.5px;"><a href="' . mail_h($z['kurz']) . '" style="color:#5f574f;">Nur Änderungen ansehen</a></p>' : '');
     if ($user !== '') $h .= '<p style="margin:14px 0 0;font-size:13px;color:#4a443e;">Anmeldung mit Ihrer Benutzerkennung <strong>' . mail_h($user) . '</strong>. Passwort vergessen? Antworten Sie einfach auf diese E-Mail.</p>';
     if (!$abmelden) return [$subject, $t, mail_layout($subject, $h, $sig, $fuss)];
-    $abBtn = '<p style="margin:0;font-size:12px;"><a href="' . mail_h($ab) . '" style="color:#888888;">Vom Wochenangebot abmelden</a></p>';
+    $abBtn = '<p style="margin:0;font-size:12px;"><a href="' . mail_h($ab) . '" style="color:#8a8178;">Vom Wochenangebot abmelden</a></p>';
     return [$subject, $t, mail_layout($subject, $h, $sig, mail_footer('angebot'), $abBtn)];
 }
 /* Sonderposten eines Angebots – nur dessen Artikel und Preise: [Betreff, Text, HTML] */
@@ -320,7 +320,7 @@ function mail_tpl_restposten(array $c, array $def, array $items, string $note): 
     $tdr = 'style="padding:7px 6px;border-bottom:1px solid #eee8e1;text-align:right;white-space:nowrap;vertical-align:top;"';
     $th = 'style="text-align:left;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#777777;"';
     $h = '<p style="margin:0 0 14px;">' . mail_h(mail_greeting($c)) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
-        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #7b1e2b;">' . nl2br(mail_h($note)) . '</p>' : '')
+        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;">' . nl2br(mail_h($note)) . '</p>' : '')
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;margin:0 0 12px;"><tr><th ' . $th . '>Art.-Nr.</th><th ' . $th . '>Artikel</th><th style="text-align:right;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#777777;">Sonderpreis</th></tr>';
     foreach ($items as $it) {
         $h .= '<tr><td ' . $td . '>' . mail_h((string)($it['code'] ?? '')) . '</td><td ' . $td . '>' . mail_h($it['name']) . '</td><td ' . $tdr . '><strong style="color:#b42318;">' . de_num((float)$it['price']['value']) . ' €/kg</strong>'
@@ -328,7 +328,7 @@ function mail_tpl_restposten(array $c, array $def, array $items, string $note): 
     }
     $h .= '</table><p style="margin:0 0 14px;font-size:12.5px;color:#777777;">Solange der Vorrat reicht. Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.</p>';
     if ($login !== '') $h .= mail_button($url, 'Zum Angebot') . '<p style="margin:8px 0 0;font-size:13px;color:#4a443e;">Anmeldung mit Ihrer Benutzerkennung <strong>' . mail_h($login) . '</strong>.</p>';
-    $abBtn = '<p style="margin:0;font-size:12px;"><a href="' . mail_h($ab) . '" style="color:#888888;">Vom Wochenangebot abmelden</a></p>';
+    $abBtn = '<p style="margin:0;font-size:12px;"><a href="' . mail_h($ab) . '" style="color:#8a8178;">Vom Wochenangebot abmelden</a></p>';
     return [$subject, $t, mail_layout($subject, $h, $sig, mail_footer('angebot'), $abBtn)];
 }
 /* Wer bekommt die Sonderposten eines Angebots? Nur Kunden, denen genau dieses Angebot freigeschaltet ist. */
@@ -529,11 +529,11 @@ function mail_tpl_angebot_pdf(array $c, string $note, array $anhaenge, ?array $w
        . "Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.\n\n" . $sig . "\n\n-- \n" . $fuss . "\n"
        . ($abmelden ? "Vom Wochenangebot abmelden: $ab\n" : '');
     $h = '<p style="margin:0 0 14px;">' . mail_h(mail_greeting($c)) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
-        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #7b1e2b;">' . nl2br(mail_h($note)) . '</p>' : '')
-        . '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #cccccc;">Anhang: <strong>' . mail_h($liste) . '</strong></p>'
+        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;">' . nl2br(mail_h($note)) . '</p>' : '')
+        . '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #cfc6b8;">Anhang: <strong>' . mail_h($liste) . '</strong></p>'
         . '<p style="margin:0 0 14px;font-size:12.5px;color:#777777;">Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.</p>';
     if (!$abmelden) return [$subject, $t, mail_layout($subject, $h, $sig, $fuss)];
-    $abBtn = '<p style="margin:0;font-size:12px;"><a href="' . mail_h($ab) . '" style="color:#888888;">Vom Wochenangebot abmelden</a></p>';
+    $abBtn = '<p style="margin:0;font-size:12px;"><a href="' . mail_h($ab) . '" style="color:#8a8178;">Vom Wochenangebot abmelden</a></p>';
     return [$subject, $t, mail_layout($subject, $h, $sig, $fuss, $abBtn)];
 }
 /* Wochenangebot als PDF an gewählte Adressen eines Kunden – Schnittstelle für „Angebot senden“ im CRM (Inhaber 04.12.2026),

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-131 Dateien, 1328 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+131 Dateien, 1329 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -744,10 +744,11 @@ _E-Mail-Versand über einen SMTP-Server (z._
 **Vorlagen**
 
 - `mail_h(s)`
-- `mail_rahmen_html(title, bereich, ueberschrift, bodyHtml, signature, footer, footHtml, zusatz)` – Gemeinsamer Rahmen aller Mails (Inhaber 10.12.2026: wie ein Geschäftsbrief, nicht wie eine App – weißer Grund, Firmenname mit feiner Linie, ruhige …
+- `mail_logo_anhang(html)` – Logo als eingebettetes Bild, wenn das HTML es nutzt (mail_build hängt es dann selbst an)
+- `mail_rahmen_html(title, bereich, ueberschrift, bodyHtml, signature, footer, footHtml, zusatz)`
 - `mail_layout(title, bodyHtml, signature, footer, footHtml)`
-- `mail_layout_einladung(title, bereich, ueberschrift, bodyHtml, signature, footer, schritte)` – Einladungen, Passwort-Links und interne Mails: dazu Bereich (rechts oben), Überschrift und kurze Schritte, nummeriert untereinander (auch auf schmalen …
-- `mail_button_gross(url, label)` – Großer Knopf (Einladung, Portal-Link)
+- `mail_layout_einladung(title, bereich, ueberschrift, bodyHtml, signature, footer, schritte)` – Einladungen, Passwort-Links und interne Mails: dazu Bereich (unter dem Briefkopf), Überschrift und kurze Schritte, nummeriert untereinander (auch auf …
+- `mail_button_gross(url, label)` – Großer Knopf (Einladung, Portal-Link): kantig, Serifenschrift
 - `mail_feld(label, wert)` – Hervorgehobene Angabe (z. B. Benutzerkennung)
 - `mail_button(url, label)`
 - `mail_greeting(c)`

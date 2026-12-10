@@ -114,7 +114,7 @@ function hr_mail_knopf(): array
     $kurz = preg_replace('~^https?://~', '', rtrim($url, '/')) ?? $url;
     return ["\n\nUrlaubsportal: $url",
             mail_button_gross($url, 'Zum Urlaubsportal')
-            . '<p style="margin:0;font-size:13px;line-height:1.5;color:#777777;">Oder im Browser öffnen: <a href="' . mail_h($url) . '" style="color:#7b1e2b;">' . mail_h($kurz) . '</a></p>'];
+            . '<p style="margin:0;font-size:13px;line-height:1.5;color:#777777;">Oder im Browser öffnen: <a href="' . mail_h($url) . '" style="color:#b8151a;">' . mail_h($kurz) . '</a></p>'];
 }
 function hr_zahl_text(float $n): string { return rtrim(rtrim(number_format($n, 1, ',', ''), '0'), ','); }
 function hr_tage_text(float $n): string { return hr_zahl_text($n) . ' ' . (abs($n) == 1.0 ? 'Tag' : 'Tage'); }
@@ -126,7 +126,7 @@ function hr_mail_h2(string $t): string
 /* Hervorgehobener Hinweis (HTML): schlicht mit Randstrich, ohne farbige Fläche */
 function hr_mail_box(string $t): string
 {
-    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;"><tr><td style="border-left:3px solid #7b1e2b;padding:2px 0 2px 12px;font-size:15px;line-height:1.5;color:#222222;"><strong>'
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;"><tr><td style="border-left:1px solid #b8151a;padding:2px 0 2px 16px;font-size:16px;line-height:1.5;color:#222222;"><strong>'
         . mail_h($t) . '</strong></td></tr></table>';
 }
 /* Kurze Tabelle aus Zeilen [Bezeichnung, Wert, fett?, Zusatzzeile?] (HTML) – Werte rechtsbündig, Zusatzzeile klein unter der Bezeichnung */
@@ -183,9 +183,9 @@ function hr_mail_jahr_html(array $m, int $hervor = 0): string
         for ($i = $von; $i < $von + 6; $i++) {
             $n = $m[$i]['genommen'] + $m[$i]['geplant'];
             $farbe = !$n ? '#c9bfb4' : (!$m[$i]['genommen'] ? '#857c72' : '#1d1a17');
-            $box = $i === $hervor ? 'border:2px solid #7b1e2b;background:#fbf4f2;' : 'border:1px solid #eee7df;background:#ffffff;';
+            $box = $i === $hervor ? 'border:2px solid #b8151a;background:#fbf1f0;' : 'border:1px solid #eee7df;background:#ffffff;';
             $h .= '<td width="16%" align="center" valign="top" style="padding:3px;"><div style="' . $box . 'border-radius:8px;padding:6px 0 7px;">'
-                . '<div style="font-size:11px;line-height:1.3;color:' . ($i === $hervor ? '#7b1e2b' : '#857c72') . ';' . ($i === $hervor ? 'font-weight:bold;' : '') . '">' . HR_MONATE_KURZ[$i] . '</div>'
+                . '<div style="font-size:11px;line-height:1.3;color:' . ($i === $hervor ? '#b8151a' : '#857c72') . ';' . ($i === $hervor ? 'font-weight:bold;' : '') . '">' . HR_MONATE_KURZ[$i] . '</div>'
                 . '<div style="font-size:17px;line-height:1.3;font-weight:bold;color:' . $farbe . ';">' . ($n ? hr_zahl_text((float)$n) : '–') . '</div></div></td>';
         }
         return '<tr>' . $h . '</tr>';
