@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 320 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 321 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -46,8 +46,9 @@ _Modul HR · Geburtstage (Inhaber 10.12.2026)_
 - `hr_geburtstag_personen()`
 - `hr_geburtstage(alter, heute)` – Übersicht: nächste Geburtstage ab heute, sortiert.
 - `hr_geburtstag_tag_text(d)` – „Samstag, 12.12.“
-- `hr_geburtstag_gruss_inhalt(p, tag, nachtraeglich)` – Glückwunsch an das Geburtstagskind
-- `hr_geburtstag_vorab_inhalt(liste, heute)` – Erinnerung an einen Kollegen: [[Person, Geburtstag], …] (ohne ihn selbst)
+- `hr_geburtstag_absaetze(absaetze)` – Absatz in der Mail (Text und HTML)
+- `hr_geburtstag_gruss_inhalt(p, tag, nachtraeglich)` – Glückwunsch an das Geburtstagskind (Texte: Inhaber 10.12.2026 – persönlich, nicht nach Vorlage klingend)
+- `hr_geburtstag_vorab_inhalt(liste, heute, an)` – Erinnerung an einen Kollegen $an (Vorname): [[Person, Geburtstag], …] (ohne ihn selbst).
 - `hr_geburtstag_anstossen(jetzt)` – Dienst postausgang: höchstens einmal je Stunde, ab 6 Uhr, nur eingeschaltet und mit Postfach
 - `hr_geburtstag_lauf(heute)` – Ein Durchgang: Fälliges senden, danach vermerken, was rausging (Rückgabe für den Test: gesendete Glückwünsche und Erinnerungen)
 - `hr_geburtstag_vermerken(f)`
@@ -74,13 +75,13 @@ _Modul HR · E-Mails der Urlaubsverwaltung (Inhaber 03.11.2026)._
 
 **Aufbau der HR-Mails (Inhaber 03.11.2026: ordentlich, mit kurzen Tabellen und Link zum Portal)**
 
-- `hr_mail_rahmen(betreff, text, html, ueberschrift, bereich, gruss)`
+- `hr_mail_rahmen(betreff, text, html, ueberschrift, bereich, gruss, mitFirma, fussZeile)`
 - `hr_mail_link()`
 - `hr_mail_knopf()` – Link zum Urlaubsportal: großer Knopf und darunter die Adresse zum Abtippen; Text: Adresse in eigener Zeile
 - `hr_zahl_text(n)`
 - `hr_tage_text(n)`
 - `hr_mail_h2(t)` – Zwischenüberschrift (HTML)
-- `hr_mail_box(t)` – Hervorgehobener Hinweis (HTML)
+- `hr_mail_box(t)` – Hervorgehobener Hinweis (HTML): schlicht mit Randstrich, ohne farbige Fläche
 - `hr_mail_tabelle(zeilen)` – Kurze Tabelle aus Zeilen [Bezeichnung, Wert, fett?, Zusatzzeile?] (HTML) – Werte rechtsbündig, Zusatzzeile klein unter der Bezeichnung
 - `hr_mail_tabelle_text(zeilen)` – Dieselbe Tabelle als Text (Spalten mit Leerzeichen ausgerichtet)
 - `hr_mail_konto_zeilen(k)` – Urlaubskonto eines Jahres als Zeilen für hr_mail_tabelle: Anspruch, Übertrag, Verfallen, Genommen, Geplant, Resturlaub

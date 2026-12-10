@@ -121,13 +121,13 @@ function notify_mail(string $ev, array $items, int $skipped, bool $test = false)
         $when = date('d.m.Y, H:i', strtotime($it['t'])) . ' Uhr';
         $t .= "\n" . $it['title'] . "\n" . str_pad('Zeit:', 18) . $when . "\n";
         foreach ($it['facts'] as [$k, $v]) $t .= str_pad(mb_substr($k, 0, 40) . ':', 18) . $v . "\n";
-        $rows = '<tr><td style="padding:3px 12px 3px 0;color:#857c72;white-space:nowrap;vertical-align:top;">Zeit</td><td style="padding:3px 0;">' . mail_h($when) . '</td></tr>';
-        foreach ($it['facts'] as [$k, $v]) $rows .= '<tr><td style="padding:3px 12px 3px 0;color:#857c72;vertical-align:top;">' . mail_h(mb_substr($k, 0, 40)) . '</td><td style="padding:3px 0;">' . mail_h(mb_substr((string)$v, 0, 300)) . '</td></tr>';
+        $rows = '<tr><td style="padding:3px 12px 3px 0;color:#777777;white-space:nowrap;vertical-align:top;">Zeit</td><td style="padding:3px 0;">' . mail_h($when) . '</td></tr>';
+        foreach ($it['facts'] as [$k, $v]) $rows .= '<tr><td style="padding:3px 12px 3px 0;color:#777777;vertical-align:top;">' . mail_h(mb_substr($k, 0, 40)) . '</td><td style="padding:3px 0;">' . mail_h(mb_substr((string)$v, 0, 300)) . '</td></tr>';
         $h .= '<p style="margin:16px 0 6px;font-weight:bold;">' . mail_h($it['title']) . '</p><table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;">' . $rows . '</table>';
     }
     if ($skipped > 0) {
         $t .= "\nSeit der letzten Benachrichtigung gab es {$skipped} weitere Ereignisse dieser Art (siehe Protokoll).\n";
-        $h .= '<p style="margin:16px 0 0;padding:10px 12px;background:#f7efe9;border-radius:8px;">Seit der letzten Benachrichtigung gab es ' . $skipped . ' weitere Ereignisse dieser Art – Details im Protokoll.</p>';
+        $h .= '<p style="margin:16px 0 0;padding:2px 0 2px 12px;border-left:3px solid #7b1e2b;">Seit der letzten Benachrichtigung gab es ' . $skipped . ' weitere Ereignisse dieser Art – Details im Protokoll.</p>';
     }
     $ziel = alter_zugang_aus() ? eingabe_adresse() : ($base ? $base . '/admin/' : '');   // alter Zugang stillgelegt: neuer Eingabebereich
     if ($ziel) { $t .= "\nEingabebereich: {$ziel}\n"; $h .= '<p style="margin:16px 0 0;"><a href="' . mail_h($ziel) . '" style="color:#7b1e2b;">Eingabebereich öffnen</a></p>'; }

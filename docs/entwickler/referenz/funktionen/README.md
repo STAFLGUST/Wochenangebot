@@ -14,11 +14,11 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Qualitätssicherung](qs.md) | `qs` | 22 | 495 |
 | [Einkauf](einkauf.md) | `einkauf` | 2 | 6 |
 | [Container-Import](containerimport.md) | `containerimport` | 37 | 392 |
-| [HR](hr.md) | `hr` | 14 | 320 |
+| [HR](hr.md) | `hr` | 14 | 321 |
 | [Marketing](marketing.md) | `marketing` | 4 | 76 |
 | [Controlling](controlling.md) | `controlling` | 17 | 258 |
 | [Versand](versand.md) | `versand` | 4 | 31 |
 | [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 242 |
 | [Sicherheit](sicherheit.md) | `sicherheit` | 5 | 108 |
 | [Dashboard](dashboard.md) | `dashboard` | 2 | 44 |
-| [Plattformkern](plattform.md) | `plattform` | 131 | 1327 |
+| [Plattformkern](plattform.md) | `plattform` | 131 | 1328 |

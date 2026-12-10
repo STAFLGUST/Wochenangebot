@@ -150,7 +150,7 @@ switch ($action) {
 
 Ausgelöst von: {$me['name']}
 ";
-            $html = mail_layout($sub, '<p style="margin:0 0 14px;">' . mail_h(strtok($txt, "\n")) . '</p><p style="margin:0;color:#857c72;font-size:13px;">Ausgelöst von: ' . mail_h($me['name']) . '</p>', mail_settings()['signature'], '');
+            $html = mail_layout($sub, '<p style="margin:0 0 14px;">' . mail_h(strtok($txt, "\n")) . '</p><p style="margin:0;color:#777777;font-size:13px;">Ausgelöst von: ' . mail_h($me['name']) . '</p>', mail_settings()['signature'], '');
             $r = mail_send_many($cfg, [['to' => $to, 'name' => '', 'subject' => $sub, 'text' => $txt, 'html' => $html]])[0];
             with_lock('mailversand', function () use ($to, $r, $me, $intern) {
                 $l = store_read('mailversand') ?? [];

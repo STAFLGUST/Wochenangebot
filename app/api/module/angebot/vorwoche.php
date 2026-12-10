@@ -177,14 +177,14 @@ function angebot_vorwoche_block(string $name, int $kw, array $off, array $aend, 
     $zh = [];
     foreach ($zahl as $art => $txt) $zh[] = '<span style="color:' . $farbe[$art] . ';">' . $txt . '</span>';
     $td = 'padding:4px 6px;border-top:1px solid #ece6df;';
-    $th = 'padding:0 6px 3px;font-weight:600;color:#857c72;';
+    $th = 'padding:0 6px 3px;font-weight:600;color:#777777;';
     $rows = '';
-    foreach ($liste as $r) $rows .= '<tr><td style="' . $td . 'color:#857c72;white-space:nowrap;">' . mail_h($r['code']) . '</td><td style="' . $td . '">' . mail_h($r['name']) . '</td>'
-        . '<td style="' . $td . 'text-align:right;color:#857c72;white-space:nowrap;">' . $e($r['alt']) . '</td><td style="' . $td . 'text-align:right;font-weight:600;white-space:nowrap;">' . $e($r['neu']) . '</td>'
+    foreach ($liste as $r) $rows .= '<tr><td style="' . $td . 'color:#777777;white-space:nowrap;">' . mail_h($r['code']) . '</td><td style="' . $td . '">' . mail_h($r['name']) . '</td>'
+        . '<td style="' . $td . 'text-align:right;color:#777777;white-space:nowrap;">' . $e($r['alt']) . '</td><td style="' . $td . 'text-align:right;font-weight:600;white-space:nowrap;">' . $e($r['neu']) . '</td>'
         . '<td style="' . $td . 'text-align:right;white-space:nowrap;color:' . $farbe[$r['d'] < 0 ? 'guenstiger' : 'teurer'] . ';">' . $pfeil($r['d']) . '</td></tr>';
-    $h = '<div style="margin:0 0 10px;padding:12px 14px;border:1px solid #e6e1da;border-radius:8px;">'
+    $h = '<div style="margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid #e3e3e3;">'
         . '<p style="margin:0 0 4px;font-size:13px;color:#4a443e;"><strong>' . mail_h($name) . '</strong> · Veränderung zur KW ' . $kw . '</p>'
-        . '<p style="margin:0;font-size:13px;">' . ($zh ? implode(' &middot; ', $zh) : '<span style="color:#857c72;">keine Preisänderung</span>') . '</p>'
+        . '<p style="margin:0;font-size:13px;">' . ($zh ? implode(' &middot; ', $zh) : '<span style="color:#777777;">keine Preisänderung</span>') . '</p>'
         . ($rows ? '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin-top:8px;border-collapse:collapse;font-size:12.5px;color:#2b2622;">'
             . '<tr><th style="' . $th . 'text-align:left;">Art.-Nr.</th><th style="' . $th . 'text-align:left;">Artikel</th><th style="' . $th . 'text-align:right;">bisher</th><th style="' . $th . 'text-align:right;">neu</th><th style="' . $th . 'text-align:right;">€/kg</th></tr>'
             . $rows . '</table>' : '')

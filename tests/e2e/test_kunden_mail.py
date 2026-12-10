@@ -55,7 +55,7 @@ check('invitation: recipient, sender, reply-to', m['to'] == ['einkauf@example.or
 check('invitation: subject + username + link', 'Zugang' in m['subject'] and 'gasthaus.muster' in m['text'] and tok1 and (B + '/#zugang=' + tok1) in m['text'])
 check('invitation: HTML escapes customer data', '<b>Muster</b>' not in m['html'] and 'Passwort festlegen' in m['html'])
 check('invitation: designed layout (headline, username box, big button, steps, link as text)', 'Willkommen im Angebotsportal' in m['html']
-      and 'Ihre Benutzerkennung' in m['html'] and 'gasthaus.muster' in m['html'] and 'Passwort festlegen &rarr;' in m['html']
+      and 'Ihre Benutzerkennung' in m['html'] and 'gasthaus.muster' in m['html'] and '>Passwort festlegen<' in m['html']
       and 'So geht es weiter' in m['html'] and m['html'].count(B + '/#zugang=' + tok1) == 2, m['html'][:300])
 check('invitation: no images or remote resources (nothing loaded when opened)', '<img' not in m['html'].lower() and 'src=' not in m['html'].lower() and 'url(' not in m['html'].lower())
 check('invitation: plain text with steps and validity', 'So geht es weiter:' in m['text'] and 'nur einmal verwendet' in m['text'] and 'Ihre Benutzerkennung: gasthaus.muster' in m['text'])

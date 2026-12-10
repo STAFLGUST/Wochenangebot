@@ -335,70 +335,67 @@ final class Smtp
 
 /* ---------- Vorlagen ---------- */
 function mail_h(string $s): string { return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
-function mail_layout(string $title, string $bodyHtml, string $signature, string $footer, string $footHtml = ''): string
+/* Gemeinsamer Rahmen aller Mails (Inhaber 10.12.2026: wie ein Geschäftsbrief, nicht wie eine App – weißer Grund, Firmenname mit
+   feiner Linie, ruhige Überschrift, schlichte Knöpfe, kleiner Fuß). Nur Tabellen und Inline-Stile (Outlook, Gmail, Apple Mail),
+   keine Bilder (nichts wird nachgeladen, kein Zählpixel). */
+function mail_rahmen_html(string $title, string $bereich, string $ueberschrift, string $bodyHtml, string $signature, string $footer, string $footHtml = '', string $zusatz = ''): string
 {
-    $sig = nl2br(mail_h($signature));
-    $foot = mail_h($footer);
-    return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . mail_h($title) . '</title></head>'
-        . '<body style="margin:0;padding:0;background:#f4f1ec;font-family:Arial,Helvetica,sans-serif;color:#1d1a17;">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ec;padding:24px 12px;"><tr><td align="center">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e6e0d8;">'
-        . '<tr><td style="padding:22px 28px 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#7b1e2b;font-weight:bold;">' . mail_h(mail_cfg()['fromName'] ?? '') . '</td></tr>'
-        . '<tr><td style="padding:10px 28px 24px;font-size:15px;line-height:1.55;">' . $bodyHtml
-        . ($sig !== '' ? '<p style="margin:22px 0 0;color:#4a443e;">' . $sig . '</p>' : '') . '</td></tr></table>'
-        . ($foot !== '' ? '<p style="max-width:560px;margin:14px auto 0;font-size:12px;line-height:1.5;color:#857c72;">' . $foot . '</p>' : '')
-        . $footHtml
-        . '</td></tr></table></body></html>';
-}
-/* Einladungen und Passwort-Links: gleiche Farben wie mail_layout, dazu dunkles Kopfband, große Überschrift, hervorgehobener
-   Knopf und kurze Schritte. Nur Tabellen und Inline-Stile (Outlook, Gmail, Apple Mail), keine Bilder (nichts wird
-   nachgeladen, kein Zählpixel). $schritte: kurze Texte, nummeriert untereinander (auch auf schmalen Bildschirmen lesbar). */
-function mail_layout_einladung(string $title, string $bereich, string $ueberschrift, string $bodyHtml, string $signature, string $footer, array $schritte = []): string
-{
-    $sig = nl2br(mail_h($signature));
-    $foot = mail_h($footer);
     global $CFG;
     $absender = mail_h((string)((mail_cfg()['fromName'] ?? '') ?: ($CFG['company'] ?? '')));
+    $sig = nl2br(mail_h($signature));
+    $foot = mail_h($footer);
+    $serif = "font-family:Georgia,'Times New Roman',serif;";
+    return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . mail_h($title) . '</title></head>'
+        . '<body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#222222;">'
+        . ($ueberschrift !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' . mail_h($ueberschrift) . '</div>' : '')
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;"><tr><td align="center" style="padding:28px 16px;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">'
+        . '<tr><td style="padding:0 0 10px;border-bottom:2px solid #7b1e2b;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+        . '<td style="' . $serif . 'font-size:20px;color:#7b1e2b;">' . $absender . '</td>'
+        . ($bereich !== '' ? '<td align="right" style="font-size:13px;color:#777777;">' . mail_h($bereich) . '</td>' : '')
+        . '</tr></table></td></tr>'
+        . ($ueberschrift !== '' ? '<tr><td style="padding:28px 0 0;"><h1 style="margin:0;' . $serif . 'font-size:22px;line-height:1.3;font-weight:normal;color:#222222;">' . mail_h($ueberschrift) . '</h1></td></tr>' : '')
+        . '<tr><td style="padding:' . ($ueberschrift !== '' ? '18' : '24') . 'px 0 0;font-size:15px;line-height:1.6;">' . $bodyHtml . '</td></tr>'
+        . $zusatz
+        . ($sig !== '' ? '<tr><td style="padding:18px 0 0;font-size:15px;line-height:1.6;color:#222222;">' . $sig . '</td></tr>' : '')
+        . ($foot !== '' ? '<tr><td style="padding:32px 0 0;"><p style="margin:0;padding-top:12px;border-top:1px solid #e3e3e3;font-size:12px;line-height:1.5;color:#888888;">' . $foot . '</p></td></tr>' : '')
+        . ($footHtml !== '' ? '<tr><td style="padding:8px 0 0;">' . $footHtml . '</td></tr>' : '')
+        . '</table></td></tr></table></body></html>';
+}
+function mail_layout(string $title, string $bodyHtml, string $signature, string $footer, string $footHtml = ''): string
+{
+    return mail_rahmen_html($title, '', '', $bodyHtml, $signature, $footer, $footHtml);
+}
+/* Einladungen, Passwort-Links und interne Mails: dazu Bereich (rechts oben), Überschrift und kurze Schritte, nummeriert
+   untereinander (auch auf schmalen Bildschirmen lesbar). */
+function mail_layout_einladung(string $title, string $bereich, string $ueberschrift, string $bodyHtml, string $signature, string $footer, array $schritte = []): string
+{
     $st = '';
     foreach (array_values($schritte) as $i => $s) {
-        $st .= '<tr><td width="34" valign="top" style="padding:0 0 10px;"><div style="width:24px;height:24px;line-height:24px;border-radius:12px;background:#f1e7e3;color:#7b1e2b;font-size:13px;font-weight:bold;text-align:center;">' . ($i + 1) . '</div></td>'
-            . '<td valign="top" style="padding:2px 0 10px;font-size:14px;line-height:1.45;color:#4a443e;">' . mail_h($s) . '</td></tr>';
+        $st .= '<tr><td width="22" valign="top" style="padding:0 0 6px;font-size:15px;line-height:1.5;color:#7b1e2b;">' . ($i + 1) . '.</td>'
+            . '<td valign="top" style="padding:0 0 6px;font-size:15px;line-height:1.5;color:#333333;">' . mail_h($s) . '</td></tr>';
     }
-    return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . mail_h($title) . '</title></head>'
-        . '<body style="margin:0;padding:0;background:#f4f1ec;font-family:Arial,Helvetica,sans-serif;color:#1d1a17;">'
-        . '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' . mail_h($ueberschrift) . '</div>'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ec;padding:28px 12px;"><tr><td align="center">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;border:1px solid #e6e0d8;overflow:hidden;">'
-        . '<tr><td style="background:#1d1a17;padding:18px 28px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-        . '<td style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#ffffff;font-weight:bold;">' . $absender . '</td>'
-        . '<td align="right" style="font-size:12px;color:#c9bfb4;">' . mail_h($bereich) . '</td></tr></table></td></tr>'
-        . '<tr><td style="height:4px;background:#7b1e2b;font-size:0;line-height:0;">&nbsp;</td></tr>'
-        . '<tr><td style="padding:30px 28px 8px;"><h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:bold;color:#1d1a17;">' . mail_h($ueberschrift) . '</h1></td></tr>'
-        . '<tr><td style="padding:14px 28px 6px;font-size:15px;line-height:1.6;">' . $bodyHtml . '</td></tr>'
-        . ($st !== '' ? '<tr><td style="padding:10px 28px 4px;"><div style="border-top:1px solid #eee7df;padding-top:18px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#857c72;font-weight:bold;margin-bottom:12px;">So geht es weiter</div>'
-            . '<table role="presentation" cellpadding="0" cellspacing="0">' . $st . '</table></td></tr>' : '')
-        . ($sig !== '' ? '<tr><td style="padding:12px 28px 28px;font-size:15px;line-height:1.55;color:#4a443e;">' . $sig . '</td></tr>' : '<tr><td style="height:16px;"></td></tr>')
-        . '</table>'
-        . ($foot !== '' ? '<p style="max-width:560px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#857c72;">' . $foot . '</p>' : '')
-        . '</td></tr></table></body></html>';
+    $zusatz = $st !== '' ? '<tr><td style="padding:18px 0 0;"><p style="margin:0 0 8px;font-size:15px;font-weight:bold;color:#222222;">So geht es weiter:</p>'
+        . '<table role="presentation" cellpadding="0" cellspacing="0">' . $st . '</table></td></tr>' : '';
+    return mail_rahmen_html($title, $bereich, $ueberschrift, $bodyHtml, $signature, $footer, '', $zusatz);
 }
-/* Großer Knopf (Einladung): volle Breite auf schmalen Bildschirmen über max-width, sonst so breit wie der Text */
+/* Großer Knopf (Einladung, Portal-Link) */
 function mail_button_gross(string $url, string $label): string
 {
-    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 10px;"><tr><td style="border-radius:10px;background:#7b1e2b;">'
-        . '<a href="' . mail_h($url) . '" style="display:inline-block;padding:14px 28px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;letter-spacing:.01em;">' . mail_h($label) . ' &rarr;</a></td></tr></table>';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 10px;"><tr><td style="border-radius:4px;background:#7b1e2b;">'
+        . '<a href="' . mail_h($url) . '" style="display:inline-block;padding:12px 24px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;">' . mail_h($label) . '</a></td></tr></table>';
 }
 /* Hervorgehobene Angabe (z. B. Benutzerkennung) */
 function mail_feld(string $label, string $wert): string
 {
-    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 4px;"><tr><td style="background:#f6f3ef;border:1px solid #eee7df;border-radius:10px;padding:12px 16px;">'
-        . '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#857c72;margin-bottom:4px;">' . mail_h($label) . '</div>'
-        . '<div style="font-family:Menlo,Consolas,\'Courier New\',monospace;font-size:17px;font-weight:bold;color:#1d1a17;">' . mail_h($wert) . '</div></td></tr></table>';
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 4px;"><tr><td style="border-left:3px solid #7b1e2b;padding:2px 0 2px 12px;">'
+        . '<div style="font-size:13px;color:#777777;margin-bottom:2px;">' . mail_h($label) . '</div>'
+        . '<div style="font-family:Menlo,Consolas,\'Courier New\',monospace;font-size:16px;font-weight:bold;color:#222222;">' . mail_h($wert) . '</div></td></tr></table>';
 }
 function mail_button(string $url, string $label): string
 {
-    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0;"><tr><td style="border-radius:8px;background:#7b1e2b;">'
-        . '<a href="' . mail_h($url) . '" style="display:inline-block;padding:11px 20px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;">' . mail_h($label) . '</a></td></tr></table>';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0;"><tr><td style="border-radius:4px;background:#7b1e2b;">'
+        . '<a href="' . mail_h($url) . '" style="display:inline-block;padding:10px 20px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;">' . mail_h($label) . '</a></td></tr></table>';
 }
 function mail_greeting(array $c): string
 {
