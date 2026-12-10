@@ -895,9 +895,9 @@
         ${block('Gesperrte Adressen <span class="sub">Firewall</span>', sperren ? `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Adresse</th><th>Grund</th><th>Dauer</th><th class="act"><span class="sr-only">Aktion</span></th></tr></thead><tbody>${sperren}</tbody></table></div>${d.autoGesamt > d.auto.length ? `<p class="sic-hinweis">… und ${d.autoGesamt - d.auto.length} weitere automatische Sperren.</p>` : ''}` : leer('Derzeit ist keine Adresse gesperrt.'))}
         ${block('Anmeldebremse <span class="sub">Fehlversuche je Adresse</span>', bremse ? `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Adresse</th><th>Versuche</th><th>Status</th><th class="act"><span class="sr-only">Aktion</span></th></tr></thead><tbody>${bremse}</tbody></table></div>` : leer('Keine beobachteten oder gesperrten Adressen.'), '', 'sic-bremse')}
       </div>
-      ${laender ? block(`Abgewiesene Zugriffe nach Land <span class="sub">7 Tage: ${zahl(sec.geoBlocked7)}</span>`, `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Land</th><th class="num-s">gesamt</th><th class="num-s">zuletzt</th></tr></thead><tbody>${laender}</tbody></table></div>`, '<button type="button" class="btn sm" data-fw="geo-null">Zurücksetzen</button>') : ''}`;
+      ${laender ? block(`Abgewiesene Zugriffe nach Land <span class="sub">7 Tage: ${zahl(sec.geoBlocked7)}</span>`, `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Land</th><th class="num-s">gesamt</th><th class="num-s">zuletzt</th></tr></thead><tbody>${laender}</tbody></table></div>`, '<button type="button" class="btn sm" data-fw="geo-null">Zurücksetzen</button>') : ''}
       ${block('Live-Verkehr', `<div id="fw-verkehr">${verkehr(d.verkehr)}</div>`, `<div class="sic-filter" role="group" aria-label="Filter">${FILTER.map(([k, l]) => `<button type="button" class="btn sm${S.fwFilter === k ? ' an' : ''}" data-fw-filter="${k}" aria-pressed="${S.fwFilter === k}">${l}</button>`).join('')}</div>
-        <span class="sic-live" aria-live="polite">${d.mitschnitt ? `${icon('eye')}Mitschnitt bis ${esc(sekUhr(d.mitschnitt))}` : '<span class="sic-livepunkt"></span>alle 5 Sekunden'}</span>`)}
+        <span class="sic-live" aria-live="polite">${d.mitschnitt ? `${icon('eye')}Mitschnitt bis ${esc(sekUhr(d.mitschnitt))}` : '<span class="sic-livepunkt"></span>alle 5 Sekunden'}</span>`)}`;
     S.fwLetzte = d.verkehr.length ? d.verkehr[0].t : Math.floor(Date.now() / 1000);
   }
   async function fwLive() {
@@ -982,19 +982,19 @@
     if (!S.sec) host.innerHTML = '<div class="sic-laden"><span class="sic-spinner"></span>Sitzungen werden geladen …</div>';
     S.sec = await api('security_status');
     const d = S.sec;
-    const sitz = d.sessions.map((x) => `<tr><td><div class="sic-nm">${esc(x.name)}</div><div class="sub">${esc(x.username)}${x.role === 'admin' ? ' · Administrator' : ''}</div></td><td class="mono-s">${esc(x.ip)}</td><td>${esc(geraet(x.ua))}</td>
+    const sitz = d.sessions.map((x) => `<tr><td><div class="sic-nm">${esc(x.name)}</div><div class="sub">${esc(x.username)}${x.role === 'admin' ? ' · Administrator' : ''}</div></td><td>${esc(bereich(x.host))}</td><td class="mono-s">${esc(x.ip)}</td><td>${esc(geraet(x.ua))}</td>
       <td class="num-s">${esc(zeit(x.created))}</td><td class="num-s">${esc(zeit(x.seen))}</td><td class="act">${x.current ? '<span class="sub">diese Sitzung</span>' : `<button type="button" class="btn sm" data-si="ende" data-sid="${esc(x.sid)}" data-name="${esc(x.name)}">Beenden</button>`}</td></tr>`).join('');
     const gesperrt = d.users.filter((u) => u.lockedUntil).map((u) => `<tr><td><div class="sic-nm">${esc(u.name)}</div><div class="sub">${esc(u.username)}</div></td><td><span class="sic-pille bad">gesperrt bis ${esc(uhr(new Date(u.lockedUntil * 1000).toISOString()))} Uhr</span></td><td class="act"><button type="button" class="btn sm" data-si="entsperren" data-uid="${esc(u.id)}" data-name="${esc(u.name)}">Entsperren</button></td></tr>`).join('');
     const fehl = d.fails.map((f) => `<tr><td class="num-s">${esc(zeit(f.t))}</td><td>${esc(f.u || '—')}</td><td class="mono-s">${esc(f.ip)}</td><td>${esc(f.s)}</td></tr>`).join('');
-    const ohne = d.users.filter((u) => u.active && u.zugang !== false && !u.twofa && !u.passkeys);
+    const ohne = d.users.filter((u) => u.active && u.zugang !== false && (u.zweiFaktorSicher === undefined ? !u.twofa && !u.passkeys : !u.zweiFaktorSicher));
     host.innerHTML = `
       <div class="sic-karten vier">
-        ${karte('ok', 'Aktive Sitzungen', zahl(d.sessions.length), `${plural(d.customers ? d.customers.online : 0, 'Kunde', 'Kunden')} angemeldet`)}
+        ${karte('ok', 'Aktive Sitzungen', zahl(d.sessions.length), `${plural(new Set(d.sessions.map((x) => x.uid)).size, 'Person', 'Personen')} · ${plural(d.customers ? d.customers.online : 0, 'Kunde', 'Kunden')} angemeldet`)}
         ${karte(d.fails24 >= 20 ? 'bad' : d.fails24 >= 5 ? 'warn' : 'ok', 'Fehlanmeldungen (24\u00a0h)', zahl(d.fails24), `${zahl(d.fails.length)} in 7 Tagen angezeigt`)}
         ${karte(gesperrt ? 'warn' : 'ok', 'Gesperrte Zugänge', zahl(d.users.filter((u) => u.lockedUntil).length), `Kontosperre nach ${d.settings.lockAfter} Fehlversuchen`)}
-        ${karte(ohne.some((u) => u.role === 'admin') ? 'bad' : ohne.length ? 'warn' : 'ok', 'Ohne Zwei-Faktor', zahl(ohne.length), 'aktive Zugänge mit eigenem Passwort', 'konten')}
+        ${karte(ohne.some((u) => u.role === 'admin') ? 'bad' : ohne.length ? 'warn' : 'ok', 'Ohne Zwei-Faktor', zahl(ohne.length), 'Anmeldung ohne Pflicht zum zweiten Faktor', 'konten')}
       </div>
-      ${block(`Aktive Sitzungen <span class="sub">${zahl(d.sessions.length)}</span>`, sitz ? `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Mitarbeiter</th><th>IP-Adresse</th><th>Gerät</th><th class="num-s">angemeldet</th><th class="num-s">zuletzt aktiv</th><th class="act"><span class="sr-only">Aktion</span></th></tr></thead><tbody>${sitz}</tbody></table></div>` : leer('Keine aktiven Sitzungen.'), '', 'sic-sitzungen')}
+      ${block(`Aktive Sitzungen <span class="sub">${zahl(d.sessions.length)}</span>`, sitz ? `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Mitarbeiter</th><th>Bereich</th><th>IP-Adresse</th><th>Gerät</th><th class="num-s">angemeldet</th><th class="num-s">zuletzt aktiv</th><th class="act"><span class="sr-only">Aktion</span></th></tr></thead><tbody>${sitz}</tbody></table></div>` : leer('Keine aktiven Sitzungen.'), '', 'sic-sitzungen')}
       <div class="sic-zwei">
         ${block('Gesperrte Zugänge', gesperrt ? `<div class="sic-tabrahmen"><table class="sic-tabelle"><tbody>${gesperrt}</tbody></table></div>` : leer('Kein Zugang ist gesperrt.'))}
         ${block(`Zugänge ohne Zwei-Faktor <span class="sub">${zahl(ohne.length)}</span>`, ohne.length ? `<p class="sic-chips">${ohne.map((u) => `<span class="sic-chip${u.role === 'admin' ? ' bad' : ''}">${esc(u.name)} · ${esc(u.username)}</span>`).join('')}</p>` : leer('Alle aktiven Zugänge nutzen die Zwei-Faktor-Anmeldung.'))}
@@ -1417,6 +1417,8 @@
     } });
   }
 
+  /* Bereich einer Sitzung: Oberfläche des Hosts (sicherheit.intern → Sicherheit), ältere Einträge ohne Angabe */
+  const bereich = (h) => h ? h.split('.')[0].replace(/^./, (c) => c.toUpperCase()) : '—';
   /* ======================= Konten: privilegierte und ungenutzte ======================= */
   async function kontenTab() {
     const host = $('#tab-konten');

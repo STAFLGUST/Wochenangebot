@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-131 Dateien, 1326 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+131 Dateien, 1327 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -647,6 +647,7 @@ _Sicherheitseinstellungen, Länder-/IP-Sperre, Zwei-Faktor, Sitzungsregister, Wa
 - `ip_allowed(ip, list)`
 - `valid_cidr(c)`
 - `twofa_required(u)` – Pflicht zum zweiten Faktor: nach Sicherheitseinstellung (off\|admins\|all) oder einzeln vom Administrator gesetzt (Nutzerfeld twofaPflicht, optional – fehlt …
+- `sec_zweiter_faktor_sicher(u)` – Zweiter Faktor sicher: eigener Faktor am Konto, oder Keycloak-Konto, für das die Anwendung ihn bei jeder Anmeldung verlangt (oidc_stufe_ok: Administratoren …
 - `is_https()`
 
 **Zwei-Faktor (TOTP, RFC 6238)**

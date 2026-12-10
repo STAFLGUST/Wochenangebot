@@ -311,14 +311,6 @@ function sec_ereignisse(int $tage, string $art = '', string $q = '', int $max = 
 }
 
 /* Lagebild: Kennzahlen, Verlauf, auffällige Adressen, Konfigurationsprüfung, Dateiprüfung, letzte Ereignisse */
-/* Zweiter Faktor sicher: eigener Faktor am Konto, oder Keycloak-Konto, für das die Anwendung ihn bei jeder Anmeldung
-   verlangt (oidc_stufe_ok: Administratoren immer, sonst Pflicht laut Einstellung). Keycloak-Konten ohne Pflicht melden
-   sich dort auch nur mit Passwort an und zählen deshalb nicht als geschützt (Befund Inhaber 10.12.2026). */
-function sec_zweiter_faktor_sicher(array $u): bool
-{
-    if (($u['oidcSub'] ?? '') === '') return has_second_factor($u);
-    return ($u['role'] ?? '') === 'admin' || twofa_required($u);
-}
 function sec_lagebild(array $me): array
 {
     $users = users_load();
@@ -398,7 +390,7 @@ function sec_konten(): array
     $je = [];
     foreach (sess_prune(store_read('sitzungen') ?? []) as $sid => $v) {
         $je[(string)$v['uid']][] = ['sid' => (string)$sid, 'ip' => (string)($v['ip'] ?? ''), 'ua' => (string)($v['ua'] ?? ''), 'created' => $v['created'] ?? null,
-                                    'seen' => gmdate('Y-m-d\TH:i:s\Z', (int)($v['seen'] ?? 0)), 'current' => $sid === ($_SESSION['sid'] ?? '')];
+                                    'seen' => gmdate('Y-m-d\TH:i:s\Z', (int)($v['seen'] ?? 0)), 'host' => (string)($v['host'] ?? ''), 'current' => $sid === ($_SESSION['sid'] ?? '')];
     }
     $out = [];
     foreach ($users as $u) {

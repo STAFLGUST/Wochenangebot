@@ -14,7 +14,7 @@ switch ($action) {
             foreach (sess_prune(store_read('sitzungen') ?? []) as $sid => $v) {
                 $u = $names[$v['uid']] ?? null;
                 $sess[] = ['sid' => $sid, 'uid' => $v['uid'], 'username' => $u['username'] ?? '?', 'name' => $u['name'] ?? '?', 'role' => $u['role'] ?? '',
-                           'ip' => $v['ip'], 'ua' => $v['ua'], 'created' => $v['created'], 'seen' => gmdate('Y-m-d\TH:i:s\Z', (int)$v['seen']), 'current' => $sid === ($_SESSION['sid'] ?? '')];
+                           'ip' => $v['ip'], 'ua' => $v['ua'], 'created' => $v['created'], 'seen' => gmdate('Y-m-d\TH:i:s\Z', (int)$v['seen']), 'host' => (string)($v['host'] ?? ''), 'current' => $sid === ($_SESSION['sid'] ?? '')];
             }
             usort($sess, function ($a, $b) { return strcmp($b['seen'], $a['seen']); });
             $ips = [];
