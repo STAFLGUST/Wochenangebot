@@ -891,13 +891,13 @@
       </div>
       <div class="sic-leiste"><button type="button" class="btn" data-fw="einstellungen">${icon('wand')}Firewall-Einstellungen …</button><button type="button" class="btn" data-fw="sperren-neu">${icon('lock')}Adresse sperren …</button>
         <span class="sub">Ihre Adresse: <span class="mono-s">${esc(d.meineIp)}</span> – interne und freigegebene Adressen werden nie gesperrt.</span></div>
-      ${block('Live-Verkehr', `<div id="fw-verkehr">${verkehr(d.verkehr)}</div>`, `<div class="sic-filter" role="group" aria-label="Filter">${FILTER.map(([k, l]) => `<button type="button" class="btn sm${S.fwFilter === k ? ' an' : ''}" data-fw-filter="${k}" aria-pressed="${S.fwFilter === k}">${l}</button>`).join('')}</div>
-        <span class="sic-live" aria-live="polite">${d.mitschnitt ? `${icon('eye')}Mitschnitt bis ${esc(sekUhr(d.mitschnitt))}` : '<span class="sic-livepunkt"></span>alle 5 Sekunden'}</span>`)}
       <div class="sic-zwei">
         ${block('Gesperrte Adressen <span class="sub">Firewall</span>', sperren ? `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Adresse</th><th>Grund</th><th>Dauer</th><th class="act"><span class="sr-only">Aktion</span></th></tr></thead><tbody>${sperren}</tbody></table></div>${d.autoGesamt > d.auto.length ? `<p class="sic-hinweis">… und ${d.autoGesamt - d.auto.length} weitere automatische Sperren.</p>` : ''}` : leer('Derzeit ist keine Adresse gesperrt.'))}
         ${block('Anmeldebremse <span class="sub">Fehlversuche je Adresse</span>', bremse ? `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Adresse</th><th>Versuche</th><th>Status</th><th class="act"><span class="sr-only">Aktion</span></th></tr></thead><tbody>${bremse}</tbody></table></div>` : leer('Keine beobachteten oder gesperrten Adressen.'), '', 'sic-bremse')}
       </div>
       ${laender ? block(`Abgewiesene Zugriffe nach Land <span class="sub">7 Tage: ${zahl(sec.geoBlocked7)}</span>`, `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Land</th><th class="num-s">gesamt</th><th class="num-s">zuletzt</th></tr></thead><tbody>${laender}</tbody></table></div>`, '<button type="button" class="btn sm" data-fw="geo-null">Zurücksetzen</button>') : ''}`;
+      ${block('Live-Verkehr', `<div id="fw-verkehr">${verkehr(d.verkehr)}</div>`, `<div class="sic-filter" role="group" aria-label="Filter">${FILTER.map(([k, l]) => `<button type="button" class="btn sm${S.fwFilter === k ? ' an' : ''}" data-fw-filter="${k}" aria-pressed="${S.fwFilter === k}">${l}</button>`).join('')}</div>
+        <span class="sic-live" aria-live="polite">${d.mitschnitt ? `${icon('eye')}Mitschnitt bis ${esc(sekUhr(d.mitschnitt))}` : '<span class="sic-livepunkt"></span>alle 5 Sekunden'}</span>`)}
     S.fwLetzte = d.verkehr.length ? d.verkehr[0].t : Math.floor(Date.now() / 1000);
   }
   async function fwLive() {
@@ -1423,7 +1423,7 @@
     if (!S.konten) host.innerHTML = '<div class="sic-laden"><span class="sic-spinner"></span>Konten werden geladen …</div>';
     S.konten = await api('sicherheit_konten', { query: '&tage=' + (S.kontenTage || 90) });
     const d = S.konten, Z = d.zahlen, U = d.ungenutzt;
-    const schutz = (k) => k.zentral ? '<span class="sic-pille ok">zentrale Anmeldung</span>' : k.zweiFaktor ? `<span class="sic-pille ok">${k.passkeys ? 'Passkey' : 'Einmalcode'}</span>` : '<span class="sic-pille bad">nur Passwort</span>';
+    const schutz = (k) => k.zentral ? (k.zweiFaktorSicher === false ? '<span class="sic-pille warn">zentral, ohne Pflicht zum 2. Faktor</span>' : '<span class="sic-pille ok">zentrale Anmeldung, 2. Faktor Pflicht</span>') : k.zweiFaktor ? `<span class="sic-pille ok">${k.passkeys ? 'Passkey' : 'Einmalcode'}</span>` : '<span class="sic-pille bad">nur Passwort</span>';
     const zeilen = d.konten.map((k, i) => `<tr class="sic-klick${k.aktiv ? '' : ' aus'}" data-konto="${i}" tabindex="0"><td><span class="sic-av${k.admin ? ' admin' : ''}" aria-hidden="true">${esc(initialen(k.name))}</span><div class="sic-nm">${esc(k.name)}</div><div class="sub">${esc(k.username)}${k.aktiv ? '' : ' · gesperrt'}</div></td>
       <td>${k.admin ? '<span class="sic-pille warn">Administrator</span>' : esc(k.rollen)}</td><td>${k.admin ? '<span class="sub">alle Rechte</span>' : k.rechte.map((r) => `<span class="sic-chip klein" title="${esc(r.label)}">${esc(r.key)}</span>`).join(' ')}</td>
       <td>${schutz(k)}${k.lockedUntil ? ' <span class="sic-pille bad">gesperrt</span>' : ''}</td><td class="num-s">${k.lastLogin ? esc(zeit(k.lastLogin)) : '<span class="sub">nie</span>'}</td><td class="num-s">${zahl(k.sitzungen.length)}</td></tr>`).join('');
