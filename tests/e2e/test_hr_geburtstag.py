@@ -148,15 +148,15 @@ an = {}
 for m in neu:
     for t in m['to']:
         an.setdefault(t, []).append(m)
-gruss = [m for m in an.get('anna@example.org', []) if 'Glückwunsch' in m['subject']]
-check('Glückwunsch an das Geburtstagskind: Firma gratuliert und dankt für die Leistung', len(gruss) == 1 and gruss[0]['subject'] == 'Herzlichen Glückwunsch zum Geburtstag, Anna!'
+gruss = [m for m in an.get('anna@example.org', []) if 'Alles Gute' in m['subject']]
+check('Glückwunsch an das Geburtstagskind: Firma gratuliert und dankt für die Leistung', len(gruss) == 1 and gruss[0]['subject'] == 'Alles Gute zum Geburtstag, Anna!'
       and 'Leistung' in text(gruss[0]), [m['subject'] for m in an.get('anna@example.org', [])])
 vb = an.get('carla@example.org', [])
 check('Erinnerung an die Kollegen: „Morgen hat Bernd Brot Geburtstag“, ohne Jahrgang', [m['subject'] for m in vb] == ['Morgen hat Bernd Brot Geburtstag']
       and str(GEB['bernd'].year) not in text(vb[0]), [m['subject'] for m in vb])
 check('… auch an Anna und Dora, nicht an Bernd selbst', any(m['subject'] == 'Morgen hat Bernd Brot Geburtstag' for m in an.get('anna@example.org', []))
       and [m['subject'] for m in an.get('dora@example.org', [])] == ['Morgen hat Bernd Brot Geburtstag'] and 'bernd@example.org' not in an, sorted(an))
-check('Dora (vorgestern): kein nachträglicher Glückwunsch – eingeschaltet erst heute', not any('Glückwunsch' in m['subject'] for m in an.get('dora@example.org', [])))
+check('Dora (vorgestern): kein nachträglicher Glückwunsch – eingeschaltet erst heute', not any('Alles Gute' in m['subject'] for m in an.get('dora@example.org', [])))
 d = dokument('hr-einstellungen')
 pid = next(p['id'] for p in A.call('mitarbeiter_hr')[1]['personen'] if p['nutzer'] == ids['anna'])
 check('Vermerk je Person und Verlauf', d['geburtstagVersand'][pid]['gruss'] == GEB['anna'].replace(year=HEUTE.year).isoformat()
@@ -179,7 +179,7 @@ check('Postfach nicht erreichbar: kein Vermerk für Erik', pe not in dokument('h
 smtp = TestSmtp(SMTP_PORT, password='Test-Postfach-1')
 dienst('11:00')
 until(lambda: any('erik@example.org' in m['to'] for m in smtp.messages), timeout=20)
-check('nächste Stunde: Glückwunsch an Erik nachgeholt, danach vermerkt', [m['subject'] for m in smtp.messages if 'erik@example.org' in m['to']] == ['Herzlichen Glückwunsch zum Geburtstag, Erik!']
+check('nächste Stunde: Glückwunsch an Erik nachgeholt, danach vermerkt', [m['subject'] for m in smtp.messages if 'erik@example.org' in m['to']] == ['Alles Gute zum Geburtstag, Erik!']
       and dokument('hr-einstellungen')['geburtstagVersand'][pe]['gruss'] == HEUTE.isoformat())
 # ── Oberfläche ──
 with sync_playwright() as p:

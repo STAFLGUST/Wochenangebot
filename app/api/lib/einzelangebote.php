@@ -572,25 +572,25 @@ function mail_tpl_einzel(array $c, array $e, string $note, string $format = 'lis
     $t .= "\n" . $sig . "\n\n-- \n" . $fuss . "\n";
     $td = 'style="padding:7px 6px;border-bottom:1px solid #eee8e1;vertical-align:top;"';
     $tdr = 'style="padding:7px 6px;border-bottom:1px solid #eee8e1;text-align:right;white-space:nowrap;vertical-align:top;"';
-    $th = 'style="text-align:left;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#857c72;"';
-    $thr = 'style="text-align:right;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#857c72;"';
+    $th = 'style="text-align:left;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#777777;"';
+    $thr = 'style="text-align:right;padding:6px;border-bottom:2px solid #e6e0d8;font-size:12px;color:#777777;"';
     $h = '<p style="margin:0 0 14px;">' . mail_h(mail_greeting($c)) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
-        . ($note !== '' ? '<p style="margin:0 0 14px;padding:12px 14px;background:#f7efe9;border-radius:8px;">' . nl2br(mail_h($note)) . '</p>' : '')
-        . '<p style="margin:0 0 8px;font-weight:600;">' . mail_h($titel) . ($nrZusatz !== '' ? ' <span style="color:#857c72;font-weight:400;">(' . mail_h($e['nr']) . ')</span>' : '') . '</p>';
-    if ($pdf) $h .= '<p style="margin:0 0 14px;padding:10px 14px;border:1px solid #e6e0d8;border-radius:8px;">Anhang: <strong>' . mail_h(einzel_pdf_name($e)) . '</strong>' . ' <span style="color:#857c72;">· '
+        . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;">' . nl2br(mail_h($note)) . '</p>' : '')
+        . '<p style="margin:0 0 8px;font-weight:600;">' . mail_h($titel) . ($nrZusatz !== '' ? ' <span style="color:#777777;font-weight:400;">(' . mail_h($e['nr']) . ')</span>' : '') . '</p>';
+    if ($pdf) $h .= '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #cfc6b8;">Anhang: <strong>' . mail_h(einzel_pdf_name($e)) . '</strong>' . ' <span style="color:#777777;">· '
         . mail_h(plural_de(count($e['positions']), 'Position', 'Positionen')) . '</span></p>';
     else {
     $h .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;margin:0 0 12px;"><tr><th ' . $th . '>Art.-Nr.</th><th ' . $th . '>Artikel</th><th ' . $thr . '>Menge</th><th ' . $thr . '>Preis</th></tr>';
     foreach ($e['positions'] as $p) {
         $menge = isset($p['partie']) ? einzel_partie_menge($p) : $p['qty'];
-        $h .= '<tr><td ' . $td . '>' . mail_h($p['code']) . '</td><td ' . $td . '>' . mail_h($p['name']) . ($p['notiz'] !== '' ? '<br><span style="font-size:12px;color:#857c72;">' . mail_h($p['notiz']) . '</span>' : '')
+        $h .= '<tr><td ' . $td . '>' . mail_h($p['code']) . '</td><td ' . $td . '>' . mail_h($p['name']) . ($p['notiz'] !== '' ? '<br><span style="font-size:12px;color:#777777;">' . mail_h($p['notiz']) . '</span>' : '')
             . (isset($p['partie']) ? '<br><span style="font-size:12px;color:#4a443e;">' . implode(' · ', array_map(fn($t) => '<span style="white-space:nowrap;">' . mail_h($t) . '</span>', einzel_partie_teile($p, false))) . '</span>' : '') . '</td><td ' . $tdr . '>'
             . ($menge !== null ? mail_h(de_qty($menge)) . ' kg' : '') . '</td><td ' . $tdr . '><strong>' . mail_h($pr($p)) . '</strong></td></tr>';
     }
     $h .= '</table>' . ($su['summe'] > 0 ? '<p style="margin:0 0 12px;text-align:right;">Warenwert (ca.): <strong>' . mail_h(de_num($su['summe'])) . ' €</strong></p>' : '');
     }
     $h .= ($e['hinweis'] !== '' ? '<p style="margin:0 0 14px;">' . nl2br(mail_h($e['hinweis'])) . '</p>' : '')
-        . '<p style="margin:0 0 14px;font-size:12.5px;color:#857c72;">Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.</p>';
+        . '<p style="margin:0 0 14px;font-size:12.5px;color:#777777;">Preise freibleibend, netto; abgerechnet wird nach tatsächlichem Gewicht.</p>';
     if ($login !== '' && einzel_sichtbar($e)) $h .= mail_button($url, 'Angebot im Portal ansehen') . '<p style="margin:8px 0 0;font-size:13px;color:#4a443e;">Anmeldung mit Ihrer Benutzerkennung <strong>' . mail_h($login) . '</strong>.</p>';
     return [$subject, $t, mail_layout($subject, $h, $sig, $fuss)];
 }

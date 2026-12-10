@@ -250,18 +250,18 @@ function mhd_mail(array $l, string $png, string $notiz, array $me, array $st, in
     $text .= "\nGesendet von {$me['name']} über die STAFL-Plattform (Bestand). Intern – nicht an Kunden weitergeben.\n";
     $kopf = '<p style="margin:0 0 6px;">Hallo,</p><p style="margin:0 0 14px;">anbei die MHD-Liste vom <strong>' . mail_h($datum) . '</strong> (Bestand vom ' . mail_h($bestand) . '): <strong>' . $n . ' Artikel</strong> mit MHD bis ' . mail_h($bis)
         . ($abgl ? ', davon <strong style="color:#8f1d14;">' . $abgl . ' bereits abgelaufen</strong>' : '') . '; ' . mail_h($kgT) . ' mit dem kürzesten MHD.</p>'
-        . ($notiz !== '' ? '<p style="margin:0 0 14px;padding:10px 12px;background:#f4f1ec;border-radius:8px;"><strong>Hinweis von ' . mail_h($me['name']) . ':</strong><br>' . nl2br(mail_h($notiz)) . '</p>' : '');
+        . ($notiz !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #cccccc;"><strong>Hinweis von ' . mail_h($me['name']) . ':</strong><br>' . nl2br(mail_h($notiz)) . '</p>' : '');
     /* Originalgröße (Schrift wie in der Anwendung), in schmalen Fenstern verkleinert; die feste Breite gilt für Outlook (ohne max-width) */
     $bw = $breite >= 600 && $breite <= 2000 ? $breite : 1100;
-    $bildHtml = '<img src="cid:mhd-liste" alt="MHD-Liste vom ' . mail_h($datum) . '" width="' . $bw . '" style="display:block;width:100%;max-width:' . $bw . 'px;height:auto;border:1px solid #e6e0d8;border-radius:6px;">';
-    $fuss = '<p style="margin:14px 0 0;color:#857c72;font-size:13px;">Die vollständige Liste steht als Excel-Datei im Anhang (' . mail_h($datei) . ').<br>Gesendet von ' . mail_h($me['name']) . ' über die STAFL-Plattform (Bestand). Intern – nicht an Kunden weitergeben.</p>';
+    $bildHtml = '<img src="cid:mhd-liste" alt="MHD-Liste vom ' . mail_h($datum) . '" width="' . $bw . '" style="display:block;width:100%;max-width:' . $bw . 'px;height:auto;border:0;">';
+    $fuss = '<p style="margin:14px 0 0;color:#777777;font-size:13px;">Die vollständige Liste steht als Excel-Datei im Anhang (' . mail_h($datei) . ').<br>Gesendet von ' . mail_h($me['name']) . ' über die STAFL-Plattform (Bestand). Intern – nicht an Kunden weitergeben.</p>';
     /* Eigene, breite Hülle: das Bild braucht mehr Platz als die 560 px der Standardvorlage (Bild + Innenabstand) */
     $html = '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . mail_h($subject) . '</title></head>'
-        . '<body style="margin:0;padding:0;background:#f4f1ec;font-family:Arial,Helvetica,sans-serif;color:#1d1a17;">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ec;padding:20px 8px;"><tr><td align="center">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:' . ($bw + 40) . 'px;background:#ffffff;border-radius:12px;border:1px solid #e6e0d8;">'
-        . '<tr><td style="padding:20px 20px 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#7b1e2b;font-weight:bold;">' . mail_h((string)($CFG['company'] ?? '')) . ' · MHD-Liste</td></tr>'
-        . '<tr><td style="padding:10px 20px 20px;font-size:15px;line-height:1.55;">' . $kopf . $bildHtml . $fuss . '</td></tr></table></td></tr></table></body></html>';
+        . '<body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#222222;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;"><tr><td align="center" style="padding:24px 16px;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:' . $bw . 'px;">'
+        . '<tr><td style="padding:0 0 10px;border-bottom:2px solid #b8151a;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><img src="cid:firmenlogo" width="214" height="48" alt="' . mail_h((string)($CFG['company'] ?? '')) . '" style="display:block;border:0;width:214px;height:48px;"></td><td align="right" style="font-size:13px;color:#777777;">MHD-Liste</td></tr></table></td></tr>'
+        . '<tr><td style="padding:20px 0 0;font-size:15px;line-height:1.6;">' . $kopf . $bildHtml . $fuss . '</td></tr></table></td></tr></table></body></html>';
     $anhaenge = [
         ['name' => 'MHD-Liste_' . $l['heute'] . '.png', 'type' => 'image/png', 'data' => $png, 'cid' => 'mhd-liste'],
         ['name' => $datei, 'type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'data' => mhd_xlsx($l, ($CFG['company'] ?? '') . ' · MHD-Liste vom ' . $datum . ' (Bestand vom ' . $bestand . ')')],

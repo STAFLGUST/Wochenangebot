@@ -111,7 +111,7 @@ check('je Empfänger eine E-Mail', sorted(m['to'][0] for m in neu) == ['leitung@
 m = neu[0]
 msg = m['msg']
 check('Betreff: MHD-Liste mit Datum und Anzahl', re.match(r'MHD-Liste vom \d\d\.\d\d\.\d{4}: 3 Artikel mit MHD bis', m['subject']), m['subject'])
-bilder = teil(msg, 'image/png')
+bilder = [b for b in teil(msg, 'image/png') if b['Content-ID'] != '<firmenlogo>']   # das eingebettete Firmenlogo im Briefkopf zählt nicht mit
 check('Bild eingebettet (multipart/related, Content-ID, inline) und im HTML verwendet', len(bilder) == 1 and bilder[0]['Content-ID'] == '<mhd-liste>'
       and bilder[0].get_content_disposition() == 'inline' and 'cid:mhd-liste' in m['html'] and teil(msg, 'multipart/related'))
 check('Bild unverändert übernommen', bilder and bilder[0].get_content() == png())
@@ -143,7 +143,7 @@ n0 = len(smtp.messages)
 code, r = E.call('stock_mhd_senden', {'codes': IN_LISTE, 'breite': 1344, 'bild': base64.b64encode(png(6000, 60)).decode()})
 until(lambda: len(smtp.messages) >= n0 + 2)
 check('Bild bis 6000 px breit (dreifache Auflösung), Anzeigebreite aus der Oberfläche', code == 200 and 'width="1344"' in smtp.messages[n0]['html']
-      and 'max-width:1344px' in smtp.messages[n0]['html'] and 'max-width:1384px' in smtp.messages[n0]['html'], code)
+      and 'max-width:1344px' in smtp.messages[n0]['html'], code)
 check('Bild breiter als 6000 px → 422', E.call('stock_mhd_senden', {'codes': IN_LISTE, 'bild': base64.b64encode(png(6001, 60)).decode()})[0] == 422)
 
 # ---------- Oberfläche ----------
@@ -202,11 +202,11 @@ with sync_playwright() as p:
     check('E-Mail: feste Breite in Pixeln (Outlook), sonst höchstens Originalgröße', f'max-width:{w}px' in html and 'width:100%' in html, html[:300])
     ansicht = br.new_page(viewport={'width': 1440, 'height': 950})
     ansicht.set_content(html.replace('cid:mhd-liste', 'data:image/png;base64,' + base64.b64encode(bild).decode()))
-    ansicht.wait_for_function("document.querySelector('img').complete && document.querySelector('img').naturalWidth > 0")
+    ansicht.wait_for_function("document.querySelector('img[alt^=MHD]').complete && document.querySelector('img[alt^=MHD]').naturalWidth > 0")
     ansicht.screenshot(path=os.path.join(SH, 'mhd-mail-ansicht-1440.png'))
-    check('E-Mail bei 1440 px: Bild in Originalgröße (Schrift so groß wie in der Anwendung)', abs(ansicht.evaluate("document.querySelector('img').getBoundingClientRect().width") - w) < 1)
+    check('E-Mail bei 1440 px: Bild in Originalgröße (Schrift so groß wie in der Anwendung)', abs(ansicht.evaluate("document.querySelector('img[alt^=MHD]').getBoundingClientRect().width") - w) < 1)
     ansicht.set_viewport_size({'width': 390, 'height': 844})
-    check('E-Mail bei 390 px: Bild passt in die Breite', ansicht.evaluate("document.querySelector('img').getBoundingClientRect().right") <= 390
+    check('E-Mail bei 390 px: Bild passt in die Breite', ansicht.evaluate("document.querySelector('img[alt^=MHD]').getBoundingClientRect().right") <= 390
           and ansicht.evaluate('document.documentElement.scrollWidth') <= 390)
     ansicht.screenshot(path=os.path.join(SH, 'mhd-mail-ansicht-390.png'))
     ansicht.close()

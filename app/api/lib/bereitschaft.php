@@ -417,7 +417,7 @@ function bereit_mail(string $titel, string $einleitung, array $abschnitte, strin
             foreach ($liste as $x) $t .= '    – ' . $x . "\n";
             $h .= '<ul style="margin:6px 0 0;padding-left:20px;font-size:13px;color:#4a443e;">' . implode('', array_map(function ($x) { return '<li style="margin:2px 0;">' . mail_h((string)$x) . '</li>'; }, $liste)) . '</ul>';
         }
-        if (($a['hinweis'] ?? '') !== '') { $t .= '  ' . $a['hinweis'] . "\n"; $h .= '<p style="margin:6px 0 0;font-size:12px;color:#857c72;">' . mail_h((string)$a['hinweis']) . '</p>'; }
+        if (($a['hinweis'] ?? '') !== '') { $t .= '  ' . $a['hinweis'] . "\n"; $h .= '<p style="margin:6px 0 0;font-size:12px;color:#777777;">' . mail_h((string)$a['hinweis']) . '</p>'; }
     }
     $link = bereit_link($reiter);
     if ($link !== '') { $t .= "\nSicherheitszentrale: {$link}\n"; $h .= '<p style="margin:20px 0 0;">' . mail_button($link, 'Sicherheitszentrale öffnen') . '</p>'; }

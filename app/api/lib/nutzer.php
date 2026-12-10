@@ -330,15 +330,15 @@ function mail_tpl_nutzer(array $u, ?string $startPw, string $note = ''): array
        . "Adresse:       $url\nBenutzername:  {$u['username']}\n" . ($startPw !== null ? "Startpasswort: $startPw\n" : '')
        . "\n$pwSatz\nBitte geben Sie Ihr Passwort nicht weiter.\n\n$sig\n\n-- \n$foot\n";
     $row = function (string $k, string $v, bool $mono = false) {
-        return '<tr><td style="padding:6px 14px 6px 0;color:#857c72;white-space:nowrap;vertical-align:top;">' . mail_h($k) . '</td><td style="padding:6px 0;font-weight:600;'
+        return '<tr><td style="padding:6px 14px 6px 0;color:#777777;white-space:nowrap;vertical-align:top;">' . mail_h($k) . '</td><td style="padding:6px 0;font-weight:600;'
             . ($mono ? 'font-family:Consolas,Menlo,monospace;font-size:15px;letter-spacing:.02em;' : '') . '">' . mail_h($v) . '</td></tr>';
     };
     $h = '<p style="margin:0 0 14px;">' . mail_h($gruss) . '</p><p style="margin:0 0 14px;">' . mail_h($intro) . '</p>'
-       . ($note !== '' ? '<p style="margin:0 0 14px;padding:12px 14px;background:#f7efe9;border-radius:8px;">' . nl2br(mail_h($note)) . '</p>' : '')
+       . ($note !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 16px;border-left:1px solid #b8151a;font-style:italic;">' . nl2br(mail_h($note)) . '</p>' : '')
        . '<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 14px;border-collapse:collapse;">'
        . $row('Benutzername', $u['username'], true) . ($startPw !== null ? $row('Startpasswort', $startPw, true) : '') . '</table>'
        . mail_button($url, 'Zum Eingabebereich')
-       . '<p style="margin:12px 0 6px;">' . mail_h($pwSatz) . '</p><p style="margin:0 0 14px;font-size:12.5px;color:#857c72;">Bitte geben Sie Ihr Passwort nicht weiter.</p>';
+       . '<p style="margin:12px 0 6px;">' . mail_h($pwSatz) . '</p><p style="margin:0 0 14px;font-size:12.5px;color:#777777;">Bitte geben Sie Ihr Passwort nicht weiter.</p>';
     return [$subject, $t, mail_layout($subject, $h, $sig, $foot)];
 }
 

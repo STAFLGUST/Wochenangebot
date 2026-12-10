@@ -103,38 +103,66 @@ function hr_geburtstag_tag_text(string $d): string
     return $wt[hr_wochentag($d)] . ', ' . substr(hr_de($d), 0, 6);
 }
 
-/* Glückwunsch an das Geburtstagskind */
-function hr_geburtstag_gruss_inhalt(array $p, string $tag, bool $nachtraeglich): array
+/* Absatz in der Mail (Text und HTML) */
+function hr_geburtstag_absaetze(array $absaetze): array
 {
-    $vor = hr_mail_vorname($p);
-    $betreff = ($nachtraeglich ? 'Nachträglich herzlichen Glückwunsch' : 'Herzlichen Glückwunsch') . " zum Geburtstag, $vor!";
-    $s1 = 'im Namen der ganzen Firma gratulieren wir Ihnen ' . ($nachtraeglich ? 'nachträglich zu Ihrem Geburtstag am ' . substr(hr_de($tag), 0, 6) : 'herzlich zum Geburtstag') . '!';
-    $s2 = 'Vielen Dank für Ihren Einsatz und Ihre Leistung – wir sind froh, Sie im Team zu haben.';
-    $s3 = 'Wir wünschen Ihnen ' . ($nachtraeglich ? 'einen schönen Start in Ihr neues Lebensjahr' : 'einen wunderbaren Tag') . ', Gesundheit und alles Gute.';
-    $html = '<p style="margin:0 0 12px;">Hallo ' . mail_h($vor) . ',</p>' . implode('', array_map(function ($s) { return '<p style="margin:0 0 12px;">' . mail_h($s) . '</p>'; }, [$s1, $s2, $s3]));
-    return hr_mail_rahmen($betreff, "Hallo $vor,\n\n$s1\n\n$s2\n\n$s3", $html, 'Alles Gute zum Geburtstag!', 'Personal', 'Herzliche Grüße');
+    return [implode("\n\n", $absaetze), implode('', array_map(function ($s) { return '<p style="margin:0 0 14px;line-height:1.6;">' . mail_h($s) . '</p>'; }, $absaetze))];
 }
 
-/* Erinnerung an einen Kollegen: [[Person, Geburtstag], …] (ohne ihn selbst) */
-function hr_geburtstag_vorab_inhalt(array $liste, string $heute): array
+/* Glückwunsch an das Geburtstagskind (Texte: Inhaber 10.12.2026 – persönlich, nicht nach Vorlage klingend) */
+function hr_geburtstag_gruss_inhalt(array $p, string $tag, bool $nachtraeglich): array
 {
-    $wann = function (string $b) use ($heute) { return $b === hr_plus($heute, 1) ? 'morgen (' . hr_geburtstag_tag_text($b) . ')' : 'am ' . hr_geburtstag_tag_text($b); };
+    global $CFG;
+    $vor = hr_mail_vorname($p);
+    $firma = (string)($CFG['company'] ?? '');
+    if ($nachtraeglich) {
+        $betreff = "Nachträglich alles Gute zum Geburtstag, $vor!";
+        $kopf = "Nachträglich alles Gute, $vor!";
+        $absaetze = ["Hallo $vor,", 'am ' . explode(',', hr_geburtstag_tag_text($tag))[0] . ' hatten Sie Geburtstag. Dazu gratulieren wir Ihnen nachträglich ganz herzlich und hoffen, Sie hatten einen schönen Tag.',
+                     'Vielen Dank für Ihre Leistung und Ihren Einsatz im vergangenen Jahr. Das wissen wir sehr zu schätzen.',
+                     'Für das neue Lebensjahr wünschen wir Ihnen Gesundheit, Glück und viele gute Momente.'];
+    } else {
+        $betreff = "Alles Gute zum Geburtstag, $vor!";
+        $kopf = "Herzlichen Glückwunsch, $vor!";
+        $absaetze = ["Hallo $vor,", 'heute ist Ihr Geburtstag, und dazu gratulieren wir Ihnen ganz herzlich!',
+                     'Vielen Dank für Ihre Leistung und Ihren Einsatz im vergangenen Jahr. Das wissen wir sehr zu schätzen.',
+                     'Genießen Sie Ihren Tag und lassen Sie sich feiern. Für das neue Lebensjahr wünschen wir Ihnen Gesundheit, Glück und viele gute Momente.'];
+    }
+    [$text, $html] = hr_geburtstag_absaetze($absaetze);
+    return hr_mail_rahmen($betreff, $text, $html, $kopf, 'Personal', "Herzliche Grüße\nIhr Team" . ($firma !== '' ? " von $firma" : ''), false, false);
+}
+
+/* Erinnerung an einen Kollegen $an (Vorname): [[Person, Geburtstag], …] (ohne ihn selbst). Schlicht wie eine Nachricht unter Kollegen. */
+function hr_geburtstag_vorab_inhalt(array $liste, string $heute, string $an = ''): array
+{
+    $morgen = hr_plus($heute, 1);
+    $wann = function (string $b) use ($morgen) { return $b === $morgen ? 'morgen' : 'am ' . hr_geburtstag_tag_text($b); };
+    $mitAbt = function (array $p) { return hr_name($p) . ($p['abteilung'] !== '' ? ' (' . $p['abteilung'] . ')' : ''); };
+    $wochenende = (bool)array_filter($liste, function ($x) { return hr_wochentag($x[1]) > 5; });   // Geburtstag am Sa/So: nicht im Betrieb
+    $schluss = $wochenende ? 'Wer mag, schickt am Wochenende eine kurze Nachricht oder gratuliert am Montag persönlich.' : 'Ein kurzer Glückwunsch freut bestimmt.';
+    $hallo = $an !== '' ? "Hallo $an," : 'Hallo,';
     if (count($liste) === 1) {
         [$p, $b] = $liste[0];
-        $betreff = ($b === hr_plus($heute, 1) ? 'Morgen' : 'Am ' . hr_geburtstag_tag_text($b)) . ' hat ' . hr_name($p) . ' Geburtstag';
-        $satz = 'Kurze Erinnerung: ' . hr_name($p) . ' hat ' . $wann($b) . ' Geburtstag.';
-        $html = hr_mail_box($satz);
-        $text = $satz;
-        $kopf = 'Geburtstag ' . $wann($b);
+        $betreff = ($b === $morgen ? 'Morgen' : 'Am ' . hr_geburtstag_tag_text($b)) . ' hat ' . hr_name($p) . ' Geburtstag';
+        $kopf = hr_mail_vorname($p) . ' hat ' . $wann($b) . ' Geburtstag';
+        [$text, $html] = hr_geburtstag_absaetze([$hallo, 'nur damit es niemand verpasst: ' . $mitAbt($p) . ' hat ' . $wann($b) . ' Geburtstag.', $schluss]);
     } else {
-        $zeilen = array_map(function ($x) use ($wann) { return [hr_name($x[0]), ucfirst($wann($x[1])), false, $x[0]['abteilung']]; }, $liste);
-        $betreff = 'Geburtstage: ' . implode(', ', array_map(function ($x) { return hr_name($x[0]); }, $liste));
-        $html = hr_mail_box('Kurze Erinnerung: Diese Kollegen haben bald Geburtstag.') . hr_mail_tabelle($zeilen);
-        $text = "Kurze Erinnerung: Diese Kollegen haben bald Geburtstag.\n" . hr_mail_tabelle_text($zeilen);
-        $kopf = 'Geburtstage';
+        $betreff = 'Geburtstage: ' . implode(' und ', array_map(function ($x) { return hr_name($x[0]); }, $liste));
+        $kopf = 'Bald wird gefeiert';
+        $zeilen = array_map(function ($x) use ($mitAbt) { return [hr_geburtstag_tag_text($x[1]), $mitAbt($x[0])]; }, $liste);
+        [$t1, $h1] = hr_geburtstag_absaetze([$hallo, 'in den nächsten Tagen haben ' . ([2 => 'zwei', 3 => 'drei', 4 => 'vier'][count($liste)] ?? count($liste)) . ' Kollegen Geburtstag:']);
+        [$t2, $h2] = hr_geburtstag_absaetze([$schluss]);
+        $text = "$t1
+
+" . implode("
+", array_map(function ($z) { return "{$z[0]}: {$z[1]}"; }, $zeilen)) . "
+
+$t2";
+        $html = $h1 . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border-collapse:collapse;">'
+            . implode('', array_map(function ($z) { return '<tr><td style="padding:4px 18px 4px 0;color:#6b6259;white-space:nowrap;">' . mail_h($z[0]) . '</td><td style="padding:4px 0;font-weight:600;">' . mail_h($z[1]) . '</td></tr>'; }, $zeilen))
+            . '</table>' . $h2;
     }
-    return hr_mail_rahmen($betreff, "Hallo,\n\n$text\n\nVielleicht möchten Sie gratulieren.",
-                          '<p style="margin:0 0 6px;">Hallo,</p>' . $html . '<p style="margin:12px 0 0;">Vielleicht möchten Sie gratulieren.</p>', $kopf, 'Personal', 'Herzliche Grüße');
+    return hr_mail_rahmen($betreff, $text, $html, $kopf, 'Personal', 'Viele Grüße');
 }
 
 /* Dienst postausgang: höchstens einmal je Stunde, ab 6 Uhr, nur eingeschaltet und mit Postfach */
@@ -181,7 +209,7 @@ function hr_geburtstag_lauf(string $heute): array
     $jobs = [];
     if ($vorab) foreach ($adresse as $id => [$p, $an]) {
         $liste = array_values(array_filter($vorab, function ($x) use ($id) { return $x[0]['id'] !== $id; }));
-        if ($liste) $jobs[] = $job($p, $an, hr_geburtstag_vorab_inhalt($liste, $heute));
+        if ($liste) $jobs[] = $job($p, $an, hr_geburtstag_vorab_inhalt($liste, $heute, hr_mail_vorname($p)));
     }
     // Teilweise zugestellt zählt als erledigt (sonst bekämen die anderen sie doppelt); ging gar nichts raus: nächste Stunde erneut
     $r = $jobs ? hr_mail_versenden($jobs, 'geburtstag', 'automatisch', null, ['name' => 'Erinnerung: ' . implode(', ', array_map(function ($x) { return hr_name($x[0]); }, $vorab)), 'test' => $test]) : null;

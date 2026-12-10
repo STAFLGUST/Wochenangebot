@@ -97,13 +97,13 @@ function hr_mail_ziel(array $m, string $an, string $name, string $betreff): arra
 /* ---------------- Aufbau der HR-Mails (Inhaber 03.11.2026: ordentlich, mit kurzen Tabellen und Link zum Portal) ----------------
    Rahmen wie die Einladungen der Plattform (mail_layout_einladung: dunkles Kopfband „Urlaubsverwaltung“, große Überschrift,
    nur Tabellen und Inline-Stile – Outlook, Gmail, Apple Mail, Handy). Jede Mail hat dazu eine Textfassung mit denselben Angaben. */
-function hr_mail_rahmen(string $betreff, string $text, string $html, string $ueberschrift = '', string $bereich = 'Urlaubsverwaltung', string $gruss = 'Ihre Personalstelle'): array
+function hr_mail_rahmen(string $betreff, string $text, string $html, string $ueberschrift = '', string $bereich = 'Urlaubsverwaltung', string $gruss = 'Ihre Personalstelle', bool $mitFirma = true, bool $fussZeile = true): array
 {
     global $CFG;
     $firma = (string)($CFG['company'] ?? '');
-    $sig = $gruss . ($firma !== '' ? "\n$firma" : '');
-    $fuss = 'Diese E-Mail kommt automatisch aus der ' . ($bereich === 'Personal' ? 'Personalverwaltung' : $bereich) . ' der STAFL-Plattform.';
-    return [$betreff, $text . "\n\n$sig\n\n-- \n$fuss\n", mail_layout_einladung($betreff, $bereich, $ueberschrift !== '' ? $ueberschrift : $betreff, $html, $sig, $fuss)];
+    $sig = $gruss . ($mitFirma && $firma !== '' ? "\n$firma" : '');   // $mitFirma = false: der Gruß nennt die Firma selbst
+    $fuss = $fussZeile ? 'Diese E-Mail kommt automatisch aus der ' . ($bereich === 'Personal' ? 'Personalverwaltung' : $bereich) . ' der STAFL-Plattform.' : '';   // ohne: persönliche Glückwünsche
+    return [$betreff, $text . "\n\n$sig\n" . ($fuss !== '' ? "\n-- \n$fuss\n" : ''), mail_layout_einladung($betreff, $bereich, $ueberschrift !== '' ? $ueberschrift : $betreff, $html, $sig, $fuss)];
 }
 function hr_mail_link(): string { return (string)(MODULE['hr']['oberflaechen']['intern']['adresse'] ?? ''); }
 /* Link zum Urlaubsportal: großer Knopf und darunter die Adresse zum Abtippen; Text: Adresse in eigener Zeile */
@@ -114,19 +114,19 @@ function hr_mail_knopf(): array
     $kurz = preg_replace('~^https?://~', '', rtrim($url, '/')) ?? $url;
     return ["\n\nUrlaubsportal: $url",
             mail_button_gross($url, 'Zum Urlaubsportal')
-            . '<p style="margin:0;font-size:13px;line-height:1.5;color:#857c72;">Oder im Browser öffnen: <a href="' . mail_h($url) . '" style="color:#7b1e2b;">' . mail_h($kurz) . '</a></p>'];
+            . '<p style="margin:0;font-size:13px;line-height:1.5;color:#777777;">Oder im Browser öffnen: <a href="' . mail_h($url) . '" style="color:#b8151a;">' . mail_h($kurz) . '</a></p>'];
 }
 function hr_zahl_text(float $n): string { return rtrim(rtrim(number_format($n, 1, ',', ''), '0'), ','); }
 function hr_tage_text(float $n): string { return hr_zahl_text($n) . ' ' . (abs($n) == 1.0 ? 'Tag' : 'Tage'); }
 /* Zwischenüberschrift (HTML) */
 function hr_mail_h2(string $t): string
 {
-    return '<div style="margin:24px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#857c72;font-weight:bold;">' . mail_h($t) . '</div>';
+    return '<div style="margin:22px 0 6px;font-size:15px;font-weight:bold;color:#222222;">' . mail_h($t) . '</div>';
 }
-/* Hervorgehobener Hinweis (HTML) */
+/* Hervorgehobener Hinweis (HTML): schlicht mit Randstrich, ohne farbige Fläche */
 function hr_mail_box(string $t): string
 {
-    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;"><tr><td style="background:#fbeee0;border-left:4px solid #b4610f;border-radius:8px;padding:12px 14px;font-size:15px;line-height:1.5;color:#1d1a17;"><strong>'
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;"><tr><td style="border-left:1px solid #b8151a;padding:2px 0 2px 16px;font-size:16px;line-height:1.5;color:#222222;"><strong>'
         . mail_h($t) . '</strong></td></tr></table>';
 }
 /* Kurze Tabelle aus Zeilen [Bezeichnung, Wert, fett?, Zusatzzeile?] (HTML) – Werte rechtsbündig, Zusatzzeile klein unter der Bezeichnung */
@@ -136,7 +136,7 @@ function hr_mail_tabelle(array $zeilen): string
     foreach (array_values($zeilen) as $i => $z) {
         $fett = !empty($z[2]);
         $st = 'padding:8px 0;font-size:15px;' . ($fett ? 'font-weight:bold;border-top:2px solid #1d1a17;' : ($i ? 'border-top:1px solid #eee7df;' : ''));
-        $unter = isset($z[3]) && $z[3] !== '' ? '<div style="font-size:13px;color:#857c72;margin-top:2px;">' . mail_h($z[3]) . '</div>' : '';
+        $unter = isset($z[3]) && $z[3] !== '' ? '<div style="font-size:13px;color:#777777;margin-top:2px;">' . mail_h($z[3]) . '</div>' : '';
         $h .= '<tr><td style="' . $st . 'color:' . ($fett ? '#1d1a17' : '#4a443e') . ';">' . mail_h($z[0]) . $unter . '</td>'
             . '<td align="right" style="' . $st . 'white-space:nowrap;color:#1d1a17;">' . mail_h($z[1]) . '</td></tr>';
     }
@@ -183,15 +183,15 @@ function hr_mail_jahr_html(array $m, int $hervor = 0): string
         for ($i = $von; $i < $von + 6; $i++) {
             $n = $m[$i]['genommen'] + $m[$i]['geplant'];
             $farbe = !$n ? '#c9bfb4' : (!$m[$i]['genommen'] ? '#857c72' : '#1d1a17');
-            $box = $i === $hervor ? 'border:2px solid #7b1e2b;background:#fbf4f2;' : 'border:1px solid #eee7df;background:#ffffff;';
+            $box = $i === $hervor ? 'border:2px solid #b8151a;background:#fbf1f0;' : 'border:1px solid #eee7df;background:#ffffff;';
             $h .= '<td width="16%" align="center" valign="top" style="padding:3px;"><div style="' . $box . 'border-radius:8px;padding:6px 0 7px;">'
-                . '<div style="font-size:11px;line-height:1.3;color:' . ($i === $hervor ? '#7b1e2b' : '#857c72') . ';' . ($i === $hervor ? 'font-weight:bold;' : '') . '">' . HR_MONATE_KURZ[$i] . '</div>'
+                . '<div style="font-size:11px;line-height:1.3;color:' . ($i === $hervor ? '#b8151a' : '#857c72') . ';' . ($i === $hervor ? 'font-weight:bold;' : '') . '">' . HR_MONATE_KURZ[$i] . '</div>'
                 . '<div style="font-size:17px;line-height:1.3;font-weight:bold;color:' . $farbe . ';">' . ($n ? hr_zahl_text((float)$n) : '–') . '</div></div></td>';
         }
         return '<tr>' . $h . '</tr>';
     };
     return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;">' . $reihe(1) . $reihe(7) . '</table>'
-        . '<p style="margin:6px 0 0;font-size:12px;color:#857c72;">Urlaubstage je Monat · grau: geplant</p>';
+        . '<p style="margin:6px 0 0;font-size:12px;color:#777777;">Urlaubstage je Monat · grau: geplant</p>';
 }
 function hr_mail_jahr_text(array $m): string
 {
