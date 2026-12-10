@@ -253,7 +253,7 @@ function mhd_mail(array $l, string $png, string $notiz, array $me, array $st, in
         . ($notiz !== '' ? '<p style="margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid #cccccc;"><strong>Hinweis von ' . mail_h($me['name']) . ':</strong><br>' . nl2br(mail_h($notiz)) . '</p>' : '');
     /* Originalgröße (Schrift wie in der Anwendung), in schmalen Fenstern verkleinert; die feste Breite gilt für Outlook (ohne max-width) */
     $bw = $breite >= 600 && $breite <= 2000 ? $breite : 1100;
-    $bildHtml = '<img src="cid:mhd-liste" alt="MHD-Liste vom ' . mail_h($datum) . '" width="' . $bw . '" style="display:block;width:100%;max-width:' . $bw . 'px;height:auto;border:1px solid #e3e3e3;">';
+    $bildHtml = '<img src="cid:mhd-liste" alt="MHD-Liste vom ' . mail_h($datum) . '" width="' . $bw . '" style="display:block;width:100%;max-width:' . $bw . 'px;height:auto;border:0;">';
     $fuss = '<p style="margin:14px 0 0;color:#777777;font-size:13px;">Die vollständige Liste steht als Excel-Datei im Anhang (' . mail_h($datei) . ').<br>Gesendet von ' . mail_h($me['name']) . ' über die STAFL-Plattform (Bestand). Intern – nicht an Kunden weitergeben.</p>';
     /* Eigene, breite Hülle: das Bild braucht mehr Platz als die 560 px der Standardvorlage (Bild + Innenabstand) */
     $html = '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . mail_h($subject) . '</title></head>'
