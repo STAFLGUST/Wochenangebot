@@ -351,6 +351,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
+| `.storage.lock` | plattform | – |
 | `index.php` | plattform | Schutz des Datenordners: direkter Aufruf liefert 404 (Daten nur über api/storage.php). |
 
 ## `app/datenschutz/`

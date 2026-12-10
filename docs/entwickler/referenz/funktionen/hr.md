@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 319 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 320 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -39,18 +39,18 @@ _Modul HR · Geburtstage (Inhaber 10.12.2026)_
 
 - `hr_geburtsdatum(v, heute)` – Gültiges Geburtsdatum (JJJJ-MM-TT, Jahrgang 1920 bis vor 14 Jahren) oder null
 - `hr_geburtstag_im_jahr(geb, jahr)` – Geburtstag im Jahr $jahr (29.02. in Nicht-Schaltjahren: 28.02.)
-- `hr_gb_ts(d)`
-- `hr_gb_plus(d, n)`
 - `hr_geburtstag_vorab_tag(geburtstag)` – Tag der Erinnerung an die Kollegen: der letzte Arbeitstag (Mo–Fr) vor dem Geburtstag
+- `hr_geburtstag_schalter(alt, an)` – Schalter speichern: beim Einschalten zählt der Tag („ab“) – davor nichts nachträglich
 - `hr_geburtstag_faellig(personen, versand, heute, ab)` – Was ist heute fällig?
-- `hr_geburtstag_personen()` – Aktive Mitarbeiter mit Geburtsdatum
-- `hr_geburtstage(heute)` – Übersicht: nächste Geburtstage ab heute, sortiert (Name, Abteilung, Geburtsdatum, nächster Geburtstag, Alter dann, Tage bis dahin)
+- `hr_geburtstag_aktiv(p)` – Mitarbeiter für Geburtstage: im Urlaubsplan und – mit Anmeldung – nicht gesperrt (ausgetretene Kollegen bekommen nichts)
+- `hr_geburtstag_personen()`
+- `hr_geburtstage(alter, heute)` – Übersicht: nächste Geburtstage ab heute, sortiert.
 - `hr_geburtstag_tag_text(d)` – „Samstag, 12.12.“
-- `hr_geburtstag_rahmen(betreff, text, html, ueberschrift)` – Rahmen der Geburtstagsmails (wie die HR-Mails, Kopfband „Personal“)
-- `hr_geburtstag_gruss_inhalt(p, geburtstag, nachtraeglich)` – Glückwunsch an das Geburtstagskind
-- `hr_geburtstag_vorab_inhalt(liste, heute)` – Erinnerung an einen Kollegen: [[Person, Geburtstag], …] ohne ihn selbst
-- `hr_geburtstag_anstossen()` – Anstoß (Statusabfrage, HR-Aufrufe): prüft höchstens einmal je Stunde, ab 6 Uhr, nur eingeschaltet und mit Postfach
-- `hr_geburtstag_senden(f, personen, heute)` – Versand der fälligen Mails (Testmodus: an die Testadresse)
+- `hr_geburtstag_gruss_inhalt(p, tag, nachtraeglich)` – Glückwunsch an das Geburtstagskind
+- `hr_geburtstag_vorab_inhalt(liste, heute)` – Erinnerung an einen Kollegen: [[Person, Geburtstag], …] (ohne ihn selbst)
+- `hr_geburtstag_anstossen(jetzt)` – Dienst postausgang: höchstens einmal je Stunde, ab 6 Uhr, nur eingeschaltet und mit Postfach
+- `hr_geburtstag_lauf(heute)` – Ein Durchgang: Fälliges senden, danach vermerken, was rausging (Rückgabe für den Test: gesendete Glückwünsche und Erinnerungen)
+- `hr_geburtstag_vermerken(f)`
 
 ## `app/api/module/hr/import.php`
 
@@ -74,7 +74,7 @@ _Modul HR · E-Mails der Urlaubsverwaltung (Inhaber 03.11.2026)._
 
 **Aufbau der HR-Mails (Inhaber 03.11.2026: ordentlich, mit kurzen Tabellen und Link zum Portal)**
 
-- `hr_mail_rahmen(betreff, text, html, ueberschrift)`
+- `hr_mail_rahmen(betreff, text, html, ueberschrift, bereich, gruss)`
 - `hr_mail_link()`
 - `hr_mail_knopf()` – Link zum Urlaubsportal: großer Knopf und darunter die Adresse zum Abtippen; Text: Adresse in eigener Zeile
 - `hr_zahl_text(n)`
@@ -513,6 +513,7 @@ _HR · Geburtstage (Inhaber 10.12.2026, app/api/module/hr/geburtstag.php)._
 - `jahre_vorher(d, n)`
 - `hr(un, **werte)`
 - `text(m)`
+- `dienst(uhrzeit)` – Geburtstagsprüfung wie im Dienst postausgang (eigener PHP-Prozess), mit fester Uhrzeit von heute (deutsche Zeit)
 
 ## `tests/e2e/test_hr_uebersicht.py`
 

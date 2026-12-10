@@ -357,11 +357,11 @@
       <div class="hr-mail-block">
         <h4>Geburtstage</h4>
         <p class="hint">Am Geburtstag gratuliert die Firma dem Mitarbeiter und dankt für seine Leistung. Am Arbeitstag davor bekommen alle anderen Mitarbeiter eine Erinnerung (Geburtstage am Samstag, Sonntag und Montag schon am Freitag) – nur Name, Abteilung und Tag, nie das Alter. ${esc(String(m.geburtstage || 0))} Mitarbeiter mit Geburtsdatum.</p>
-        <label class="check hr-mail-check"><input type="checkbox" id="hrm-geburtstag-an"${e.geburtstag && e.geburtstag.an ? ' checked' : ''}> <span>Geburtstagsmails automatisch${klein('ab 6 Uhr, sobald sich jemand anmeldet; Einschalten verschickt nichts nachträglich')}</span></label>
+        <label class="check hr-mail-check"><input type="checkbox" id="hrm-geburtstag-an"${e.geburtstag && e.geburtstag.an ? ' checked' : ''}> <span>Geburtstagsmails automatisch${klein('ab 6 Uhr, auch am Wochenende; Einschalten verschickt nichts nachträglich')}</span></label>
       </div>
       <div class="hr-mail-block">
         <h4>Testmodus</h4>
-        <label class="check hr-mail-check"><input type="checkbox" id="hrm-test-an"${e.test.an ? ' checked' : ''}> <span>Alle HR-E-Mails nur an die Testadresse${klein('Monatsübersicht, Erinnerung, Steuerberater und Bitte um Erklärung bei unentschuldigtem Fehlen – automatisch und auf Knopfdruck; der Betreff nennt den eigentlichen Empfänger.')}</span></label>
+        <label class="check hr-mail-check"><input type="checkbox" id="hrm-test-an"${e.test.an ? ' checked' : ''}> <span>Alle HR-E-Mails nur an die Testadresse${klein('Monatsübersicht, Erinnerung, Steuerberater, Geburtstagsmails und Bitte um Erklärung bei unentschuldigtem Fehlen – automatisch und auf Knopfdruck; der Betreff nennt den eigentlichen Empfänger.')}</span></label>
         <label class="fld hr-mail-test"><span>Testadresse</span><input type="email" id="hrm-test-adresse" value="${esc(e.test.adresse)}" maxlength="200" autocomplete="off"></label>
       </div>
       ${verlauf ? `<h4 class="hr-mail-vh">Zuletzt gesendet</h4><ul class="hr-mail-verlauf" id="hrm-verlauf">${verlauf}</ul>` : ''}

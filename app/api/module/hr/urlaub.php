@@ -1338,5 +1338,5 @@ function hr_startseite(array $me): array
 }
 
 require_once __DIR__ . '/mail.php';   // E-Mails der Urlaubsverwaltung (Erinnerung, Monatsübersicht, Steuerberater)
-require_once __DIR__ . '/planung.php';
-require_once __DIR__ . '/geburtstag.php';   // Geburtsdatum, Übersicht und Geburtstagsmails   // Jahresplanung (Vorplanung des nächsten Jahres, Konflikte, Jahresübersicht)
+require_once __DIR__ . '/planung.php';   // Jahresplanung (Vorplanung des nächsten Jahres, Konflikte, Jahresübersicht)
+require_once __DIR__ . '/geburtstag.php';   // Geburtsdatum, Übersicht und Geburtstagsmails

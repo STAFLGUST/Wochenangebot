@@ -5,7 +5,7 @@ declare(strict_types=1);
    Geprüft: Erinnerung am Arbeitstag davor (Sa, So, Mo → Freitag; Di → Montag), Glückwunsch am Tag und bis drei Tage
    nachträglich, nie doppelt, nichts vor dem Einschalten, 29.02. in Nicht-Schaltjahren, Jahreswechsel, Geburtsdatum-Prüfung. */
 define('WA_API', true);
-require __DIR__ . '/../../app/api/module/hr/geburtstag.php';
+require __DIR__ . '/../../app/api/module/hr/urlaub.php';   // bringt geburtstag.php und die Datumshelfer mit
 $ok = 0; $fehl = 0;
 function check(string $n, bool $c, $info = ''): void
 {
@@ -14,8 +14,8 @@ function check(string $n, bool $c, $info = ''): void
     echo ($c ? 'PASS ' : 'FAIL ') . $n . ($c || $info === '' ? '' : '  ' . json_encode($info, JSON_UNESCAPED_UNICODE)) . "\n";
 }
 $p = fn(string $id, string $geb) => ['id' => $id, 'geburtsdatum' => $geb];
-$vorab = fn(array $f) => array_map(fn($x) => $x[0] . ' ' . $x[1], $f['vorab']);
-$gruss = fn(array $f) => array_map(fn($x) => $x[0] . ' ' . $x[1] . ($x[2] ? ' spät' : ''), $f['gruss']);
+$vorab = fn(array $f) => array_map(fn($x) => $x['id'] . ' ' . $x['tag'], $f['vorab']);
+$gruss = fn(array $f) => array_map(fn($x) => $x['id'] . ' ' . $x['tag'] . ($x['nachtraeglich'] ? ' spät' : ''), $f['gruss']);
 
 // 2026-12-11 ist ein Freitag
 $leute = [$p('sa', '1990-12-12'), $p('so', '1985-12-13'), $p('mo', '1970-12-14'), $p('di', '1999-12-15'), $p('fr', '1980-12-11')];

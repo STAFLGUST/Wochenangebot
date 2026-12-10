@@ -588,8 +588,10 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
 - **`hr-einstellungen`**: `{"rev": 1, "sperren": [{"von": "…", "bis": "…", "text": "Inventur"}], "ferien": [ … ], "uebertragBis": "03-31", "antraege": true}` – `uebertragBis` (Verfallstag des Resturlaubs, Monat-Tag) ist optional; fehlt es, gilt der 31.03. `antraege` (Schalter „Urlaubsanträge über die Plattform“, Verwaltung → Urlaub, Aktion `hr_antraege_save`) ist optional; nur `false` schaltet Anträge aus, fehlt es, sind sie eingeschaltet. `rev` zählt jede Änderung. `revUrlaub` (seit 23.11.2026, fehlt: 0) zählt nur die Speicherungen des Formulars „Urlaub“ (`hr_einstellungen_save`); `hr_einstellungen_save` mit `rev` (Stand beim Laden = `revUrlaub`, in den Antworten als `einstRev`) lehnt einen veralteten Stand mit 409 ab – ohne `rev` (ältere Oberflächen) wie bisher. Schalter „Urlaubsanträge“ und E-Mail-Einstellungen ändern `revUrlaub` nicht und liefern kein `einstRev`: sonst übernähme die Seite mit ihrer Antwort auch eine fremde Speicherung des Formulars und überschriebe sie danach still.
   Geburtstagsmails (seit 10.12.2026, optional): `mail.geburtstag` `{"an": true, "ab": "JJJJ-MM-TT"}` (Schalter; `ab` = Tag des
   Einschaltens, davor nichts nachträglich), `geburtstagVersand` `{"<Person>": {"gruss": "JJJJ-MM-TT", "vorab": "JJJJ-MM-TT"}}`
-  (zuletzt gefeierter bzw. angekündigter Geburtstag – genau ein Versand) und `geburtstagGeprueft` (`"JJJJ-MM-TT HH"`, höchstens
-  eine Prüfung je Stunde). `hr_mail_save` ohne `geburtstag` lässt den Schalter unverändert (ältere Oberfläche).
+  (zuletzt gefeierter bzw. angekündigter Geburtstag, vermerkt erst nach dem Versand), `geburtstagVersandTest` (dasselbe im Testmodus,
+  damit die echten Empfänger sie danach trotzdem bekommen) und `geburtstagGeprueft` (`"JJJJ-MM-TT HH"`, höchstens eine Prüfung je
+  Stunde). Verschickt im Dienst `postausgang` (`hr_geburtstag_anstossen`). Rückfall: die Vorversion baut `mail` beim Speichern neu
+  und lässt `geburtstag` weg – nach erneutem Einspielen sind die Geburtstagsmails dann aus. `hr_mail_save` ohne `geburtstag` lässt den Schalter unverändert (ältere Oberfläche).
   Seit 03.11.2026 zusätzlich optional: `regelSperren` (Sperren aus den Urlaubsregeln – Ostergeschäft: zwei Wochen vor
   Karfreitag, Weihnachtsgeschäft: 30.11. bis 23.12. (seit 11.11.2026; vorher ab dem Montag der letzten Novemberwoche), ohne
   Sonderregelung Dezember bis 24.12. –

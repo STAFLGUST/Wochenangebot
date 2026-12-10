@@ -97,13 +97,13 @@ function hr_mail_ziel(array $m, string $an, string $name, string $betreff): arra
 /* ---------------- Aufbau der HR-Mails (Inhaber 03.11.2026: ordentlich, mit kurzen Tabellen und Link zum Portal) ----------------
    Rahmen wie die Einladungen der Plattform (mail_layout_einladung: dunkles Kopfband „Urlaubsverwaltung“, große Überschrift,
    nur Tabellen und Inline-Stile – Outlook, Gmail, Apple Mail, Handy). Jede Mail hat dazu eine Textfassung mit denselben Angaben. */
-function hr_mail_rahmen(string $betreff, string $text, string $html, string $ueberschrift = ''): array
+function hr_mail_rahmen(string $betreff, string $text, string $html, string $ueberschrift = '', string $bereich = 'Urlaubsverwaltung', string $gruss = 'Ihre Personalstelle'): array
 {
     global $CFG;
     $firma = (string)($CFG['company'] ?? '');
-    $sig = "Ihre Personalstelle" . ($firma !== '' ? "\n$firma" : '');
-    $fuss = 'Diese E-Mail kommt automatisch aus der Urlaubsverwaltung der STAFL-Plattform.';
-    return [$betreff, $text . "\n\n$sig\n\n-- \n$fuss\n", mail_layout_einladung($betreff, 'Urlaubsverwaltung', $ueberschrift !== '' ? $ueberschrift : $betreff, $html, $sig, $fuss)];
+    $sig = $gruss . ($firma !== '' ? "\n$firma" : '');
+    $fuss = 'Diese E-Mail kommt automatisch aus der ' . ($bereich === 'Personal' ? 'Personalverwaltung' : $bereich) . ' der STAFL-Plattform.';
+    return [$betreff, $text . "\n\n$sig\n\n-- \n$fuss\n", mail_layout_einladung($betreff, $bereich, $ueberschrift !== '' ? $ueberschrift : $betreff, $html, $sig, $fuss)];
 }
 function hr_mail_link(): string { return (string)(MODULE['hr']['oberflaechen']['intern']['adresse'] ?? ''); }
 /* Link zum Urlaubsportal: großer Knopf und darunter die Adresse zum Abtippen; Text: Adresse in eigener Zeile */
@@ -489,7 +489,6 @@ function hr_mail_anstossen(): void
             return [$m['monat']['an'] && $m['monat']['stand'] < $vor,
                     $m['steuerberater']['an'] && $m['steuerberater']['adresse'] !== '' && $tag >= $m['steuerberater']['tag'] && $m['steuerberater']['stand'] < $dies];
         };
-        hr_geburtstag_anstossen();   // Geburtstagsmails (module/hr/geburtstag.php), eigener Vermerk
         [$a, $b] = $faellig($m);
         if (!$a && !$b) return;
         if (mail_cfg_intern() === null) return;   // ohne Postfach nichts vermerken – der Versand kommt, sobald es eingerichtet ist
@@ -545,7 +544,7 @@ function hr_mail_speichern(array $b): array
     $stbAdr = $adresse($st['adresse'] ?? '', 'E-Mail-Adresse des Steuerberaters');
     if ($stbAn && $stbAdr === '') throw new InvalidArgumentException('Steuerberater automatisch: bitte die E-Mail-Adresse des Steuerberaters eintragen.');
     // Geburtstagsmails: ohne Angabe (ältere Oberfläche) bleibt der Schalter, wie er ist
-    $gebAn = array_key_exists('geburtstag', $b) ? $bool(is_array($b['geburtstag']) ? ($b['geburtstag']['an'] ?? false) : $b['geburtstag'], 'Geburtstagsmails') : null;
+    $gebAn = is_array($b['geburtstag'] ?? null) ? $bool($b['geburtstag']['an'] ?? false, 'Geburtstagsmails') : null;
     $tag = $st['tag'] ?? HR_STB_TAG_STANDARD;
     if (!is_int($tag) || $tag < 1 || $tag > 28) throw new InvalidArgumentException('Versandtag für den Steuerberater: bitte einen Tag von 1 bis 28 wählen.');
     return with_lock('hr-einstellungen', function () use ($monatAn, $testAn, $testAdr, $stbAn, $stbAdr, $tag, $gebAn) {
@@ -558,7 +557,7 @@ function hr_mail_speichern(array $b): array
         if ($stbAn && !$alt['steuerberater']['an'] && (int)date('j') >= $tag) $standStb = max($standStb, $dies);
         $d['mail'] = ['monat' => ['an' => $monatAn, 'stand' => $standMonat], 'test' => ['an' => $testAn, 'adresse' => $testAdr],
                       'steuerberater' => ['an' => $stbAn, 'adresse' => $stbAdr, 'tag' => $tag, 'stand' => $standStb],
-                      'geburtstag' => ($gebAn ?? $alt['geburtstag']['an']) ? ['an' => true, 'ab' => $alt['geburtstag']['an'] ? $alt['geburtstag']['ab'] : date('Y-m-d')] : ['an' => false]];
+                      'geburtstag' => hr_geburtstag_schalter($alt['geburtstag'], $gebAn ?? $alt['geburtstag']['an'])];
         $d['rev'] = (int)($d['rev'] ?? 0) + 1;
         store_write('hr-einstellungen', $d);
         return [$alt, hr_mail_einst($d)];

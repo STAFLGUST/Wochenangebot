@@ -110,12 +110,12 @@ switch ($action) {
         }
 
         /* Geburtstage (Inhaber 10.12.2026): nächste Geburtstage aller aktiven Mitarbeiter mit Geburtsdatum – Personalstelle
-           (hr.verwalten) und Urlaubsübersicht (hr.uebersicht); dazu, ob die Geburtstagsmails eingeschaltet sind */
+           (hr.verwalten, mit Alter) und Urlaubsübersicht (hr.uebersicht, nur Tag – kein Jahrgang); dazu, ob die Geburtstagsmails an sind */
         case 'hr_geburtstage': {
             $me = require_auth();
             if (!may($me, 'hr.uebersicht') && !may($me, 'hr.verwalten')) fail('Dafür fehlt Ihnen die Berechtigung. Bitte an einen Administrator wenden.', 403);
             header('Cache-Control: no-store');
-            respond(['ok' => true, 'heute' => hr_heute(), 'zeilen' => hr_geburtstage(), 'mails' => hr_mail_einst()['geburtstag']['an']]);
+            respond(['ok' => true, 'heute' => hr_heute(), 'zeilen' => hr_geburtstage(may($me, 'hr.verwalten')), 'mails' => hr_mail_einst()['geburtstag']['an']]);   // Alter nur für die Personalstelle
         }
 
         /* Monatsplan / Abwesenheitskalender: Kollegen nur „abwesend“, mit hr.kalender bei Kollegen der eigenen Abteilung

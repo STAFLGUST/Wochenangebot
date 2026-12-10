@@ -1006,11 +1006,12 @@
     const r = await api('hr_geburtstage');
     if (r.status !== 200) { $('#gb-tabelle').innerHTML = `<tbody><tr><td class="gedaempft">${esc(fehlerText(r, 'Geburtstage nicht verfügbar'))}</td></tr></tbody>`; return; }
     const d = r.data, dm = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+    const alter = d.zeilen.some((z) => 'alter' in z);   // Alter nur für die Personalstelle (der Server lässt es sonst weg)
     const wann = (n) => (n === 0 ? '<b>heute</b>' : n === 1 ? 'morgen' : `in ${n} Tagen`);
     $('#gb-hinweis').textContent = `Geburtsdatum unter Verwaltung → Mitarbeiter eintragen. Geburtstagsmails ${d.mails ? 'sind eingeschaltet' : 'sind aus (einschalten unter Verwaltung → Urlaub → E-Mails)'}.`;
     $('#gb-tabelle').innerHTML = d.zeilen.length
-      ? `<thead><tr><th>Mitarbeiter</th><th>Abteilung</th><th>Geburtstag</th><th class="zahl">wird</th><th>wann</th></tr></thead><tbody>${d.zeilen.map((z) => `<tr${z.inTagen === 0 ? ' class="hr-gb-heute"' : ''}>
-        <td>${esc(z.name)}</td><td>${esc(z.abteilung || '—')}</td><td>${esc(dm(z.naechster))}</td><td class="zahl">${esc(String(z.alter))}</td><td>${wann(z.inTagen)}</td></tr>`).join('')}</tbody>`
+      ? `<thead><tr><th>Mitarbeiter</th><th>Abteilung</th><th>Geburtstag</th>${alter ? '<th class="zahl">wird</th>' : ''}<th>wann</th></tr></thead><tbody>${d.zeilen.map((z) => `<tr${z.inTagen === 0 ? ' class="hr-gb-heute"' : ''}>
+        <td>${esc(z.name)}</td><td>${esc(z.abteilung || '—')}</td><td>${esc(dm(z.naechster))}</td>${alter ? `<td class="zahl">${esc(String(z.alter))}</td>` : ''}<td>${wann(z.inTagen)}</td></tr>`).join('')}</tbody>`
       : '<tbody><tr><td class="gedaempft">Noch bei keinem Mitarbeiter ein Geburtsdatum eingetragen.</td></tr></tbody>';
   }
 
