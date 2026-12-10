@@ -113,7 +113,26 @@ k = {x['username']: x for x in r.get('konten', [])}
 check('Konten: Administrator, Notfall-, Ansehen- und Kundenrecht; Bearbeiter ohne heikle Rechte nicht', {'admin', 'nele', 'sina', 'karl'} <= set(k) and 'erik' not in k, sorted(k))
 check('Konten: Rechte und Anmeldeschutz je Konto', [x['key'] for x in k['nele']['rechte']] == ['sicherheit.notfall'] and k['admin']['admin'] and k['nele']['zweiFaktor'] is False
       and k['admin']['sitzungen'] and r['zahlen']['notfall'] == 2, (k['nele'], r.get('zahlen')))
-check('Konten: Sitzungen ohne Kennungen anderer Felder (nur sid, ip, Gerät, Zeiten)', set(k['admin']['sitzungen'][0]) == {'sid', 'ip', 'ua', 'created', 'seen', 'current'}, k['admin']['sitzungen'][0])
+check('Konten: Sitzungen ohne Kennungen anderer Felder (nur sid, Bereich, ip, Gerät, Zeiten)', set(k['admin']['sitzungen'][0]) == {'sid', 'host', 'ip', 'ua', 'created', 'seen', 'current'}, k['admin']['sitzungen'][0])
+# Zwei-Faktor-Zählung (Befund Inhaber 10.12.2026): Keycloak-Konten zählen nur als geschützt, wenn die Anwendung den
+# zweiten Faktor verlangt (Administrator oder Pflicht) – ohne Pflicht melden sie sich dort auch nur mit Passwort an
+K0 = A.call('sicherheit_lage')[1]['lage']['kennzahlen']
+nd = doc('nutzer'); alt = json.loads(json.dumps(nd))
+for u in nd['users']:
+    if u['username'] == 'nele': u['oidcSub'] = 'test-sub-nele'; u.pop('twofaPflicht', None)
+    if u['username'] == 'admin': u['oidcSub'] = 'test-sub-admin'
+storage_write('nutzer', nd)
+K1 = A.call('sicherheit_lage')[1]['lage']['kennzahlen']
+kz = {x['username']: x for x in A.call('sicherheit_konten')[1]['konten']}
+check('Zwei-Faktor: Keycloak-Konto ohne Pflicht zählt als ungeschützt, Administrator über Keycloak als geschützt',
+      K1['zugaenge'] == K0['zugaenge'] and kz['nele']['zweiFaktorSicher'] is False and kz['admin']['zweiFaktorSicher'] is True
+      and K1['adminsOhneZweiFaktor'] == 0, (K0, K1))
+for u in nd['users']:
+    if u['username'] == 'nele': u['twofaPflicht'] = True
+storage_write('nutzer', nd)
+check('Zwei-Faktor: mit Einzelpflicht zählt das Keycloak-Konto als geschützt',
+      {x['username']: x for x in A.call('sicherheit_konten')[1]['konten']}['nele']['zweiFaktorSicher'] is True)
+storage_write('nutzer', alt)
 check('Sicherheit → System: betrieb_status nur Administrator', A.call('betrieb_status')[0] == 200 and E.call('betrieb_status')[0] == 403 and N.call('betrieb_status')[0] == 401)
 st, r = A.call('betrieb_status')
 check('betrieb_status: Wartung, Sicherung, Speicher, Versand, Notfall – ohne Sicherheitseinstellungen', {'wartung', 'backup', 'backupExtern', 'storage', 'mail', 'orders', 'notfall'} <= set(r) and 'settings' not in r and 'sessions' not in r, sorted(r))
@@ -170,6 +189,14 @@ with sync_playwright() as p:
     check('Karte führt in den Reiter (Firewall)', pg.url.endswith('#firewall'))
 
     # Firewall
+    reihe = pg.evaluate("""[...document.querySelectorAll('#tab-firewall h2, #tab-firewall h3')].map((h) => h.textContent.trim().split(' ')[0])""")
+    hoch = pg.evaluate("getComputedStyle(document.querySelector('#fw-verkehr .sic-tabrahmen') || document.body).maxHeight")
+    check('Firewall: Live-Verkehr steht unten und ist in der Höhe begrenzt (Inhaber 10.12.2026)', reihe and reihe[-1].startswith('Live') and hoch == '440px', (reihe, hoch))
+    pg.screenshot(path=f'{SH}/sicherheit_firewall_1440.png', full_page=True)
+    tab(pg, 'sitzungen')
+    check('Anmeldung & Sitzungen: Spalte „Bereich“, Kachel nennt Personen', 'Bereich' in pg.text_content('#tab-sitzungen thead') and 'Person' in pg.inner_text('#tab-sitzungen .sic-karten'))
+    pg.screenshot(path=f'{SH}/sicherheit_sitzungen_1440.png', full_page=True)
+    tab(pg, 'firewall')
     fw = pg.inner_text('#tab-firewall')
     check('Firewall: Karten, Live-Verkehr, Sperrlisten', all(t in fw for t in ('Firewall', 'Live-Verkehr', 'Gesperrte Adressen', 'Anmeldebremse')), fw[:300])
     pg.click('[data-fw="sperren-neu"]'); pg.wait_for_selector('#sic-dlg[open] #fs-ip')

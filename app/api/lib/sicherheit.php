@@ -156,6 +156,14 @@ function twofa_required(array $u): bool
     $m = sec()['twofa'];
     return $m === 'all' || ($m === 'admins' && ($u['role'] ?? '') === 'admin');
 }
+/* Zweiter Faktor sicher: eigener Faktor am Konto, oder Keycloak-Konto, für das die Anwendung ihn bei jeder Anmeldung
+   verlangt (oidc_stufe_ok: Administratoren immer, sonst Pflicht laut Einstellung). Keycloak-Konten ohne Pflicht melden
+   sich dort auch nur mit Passwort an und zählen deshalb nicht als geschützt (Befund Inhaber 10.12.2026). */
+function sec_zweiter_faktor_sicher(array $u): bool
+{
+    if (($u['oidcSub'] ?? '') === '') return has_second_factor($u);
+    return ($u['role'] ?? '') === 'admin' || twofa_required($u);
+}
 function is_https(): bool { return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'); }
 
 /* ---------------- Zwei-Faktor (TOTP, RFC 6238) ---------------- */
@@ -212,7 +220,8 @@ function sess_register(array $u): void
     with_lock('sitzungen', function () use ($u) {
         $list = sess_prune(store_read('sitzungen') ?? []);
         $sid = bin2hex(random_bytes(12));
-        $list[$sid] = ['uid' => $u['id'], 'ip' => client_ip(), 'ua' => mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 240), 'created' => now(), 'seen' => time()];
+        $list[$sid] = ['uid' => $u['id'], 'ip' => client_ip(), 'ua' => mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 240), 'created' => now(), 'seen' => time(),
+                       'host' => oidc_einstellung('WA_OBERFLAECHE')];   // Oberfläche (je Host eine Sitzung, GR-108); fehlt bei älteren Einträgen
         store_write('sitzungen', $list);
         $_SESSION['sid'] = $sid;
     });

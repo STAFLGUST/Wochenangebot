@@ -322,7 +322,7 @@ function sec_lagebild(array $me): array
     $n24 = function (array $arten) use ($log, $tag) { return count(array_filter($log, function ($e) use ($arten, $tag) { return in_array($e['a'], $arten, true) && strtotime((string)$e['t']) > $tag; })); };
     $aktiv = array_values(array_filter($users, function ($u) { return !empty($u['active']) && nutzer_hat_zugang($u); }));
     $admins = array_filter($aktiv, function ($u) { return $u['role'] === 'admin'; });
-    $ohne2 = array_filter($aktiv, function ($u) { return !has_second_factor($u) && ($u['oidcSub'] ?? '') === ''; });
+    $ohne2 = array_filter($aktiv, function ($u) { return !sec_zweiter_faktor_sicher($u); });
     $gesperrtIp = 0;
     foreach (logins_alle() as $v) if ((int)($v['until'] ?? 0) > time()) $gesperrtIp++;
     $fw = fw_status();
@@ -390,7 +390,7 @@ function sec_konten(): array
     $je = [];
     foreach (sess_prune(store_read('sitzungen') ?? []) as $sid => $v) {
         $je[(string)$v['uid']][] = ['sid' => (string)$sid, 'ip' => (string)($v['ip'] ?? ''), 'ua' => (string)($v['ua'] ?? ''), 'created' => $v['created'] ?? null,
-                                    'seen' => gmdate('Y-m-d\TH:i:s\Z', (int)($v['seen'] ?? 0)), 'current' => $sid === ($_SESSION['sid'] ?? '')];
+                                    'seen' => gmdate('Y-m-d\TH:i:s\Z', (int)($v['seen'] ?? 0)), 'host' => (string)($v['host'] ?? ''), 'current' => $sid === ($_SESSION['sid'] ?? '')];
     }
     $out = [];
     foreach ($users as $u) {
@@ -401,7 +401,7 @@ function sec_konten(): array
         $out[] = ['id' => (string)$u['id'], 'name' => (string)$u['name'], 'username' => (string)$u['username'], 'admin' => $admin, 'aktiv' => !empty($u['active']),
                   'rollen' => rollen_text($u), 'rechte' => array_map(function ($k) use ($kat) { return ['key' => $k, 'label' => $kat[$k]['l'], 'gruppe' => $kat[$k]['g']]; }, $heikel),
                   'totp' => !empty($u['totp']), 'passkeys' => count((array)($u['passkeys'] ?? [])), 'zentral' => (string)($u['oidcSub'] ?? '') !== '',
-                  'zweiFaktor' => has_second_factor($u), 'lastLogin' => $u['lastLogin'] ?? null, 'mustChange' => !empty($u['mustChange']),
+                  'zweiFaktor' => has_second_factor($u), 'zweiFaktorSicher' => sec_zweiter_faktor_sicher($u), 'lastLogin' => $u['lastLogin'] ?? null, 'mustChange' => !empty($u['mustChange']),
                   'lockedUntil' => (int)($u['lockedUntil'] ?? 0) > time() ? (int)$u['lockedUntil'] : null,
                   'geraete' => count(geraete_public($u)), 'sitzungen' => $je[(string)$u['id']] ?? []];
     }
@@ -409,7 +409,7 @@ function sec_konten(): array
     $aktiv = array_filter($out, function ($k) { return $k['aktiv']; });
     return ['konten' => $out, 'zahlen' => ['admins' => count(array_filter($aktiv, function ($k) { return $k['admin']; })),
             'weitere' => count(array_filter($aktiv, function ($k) { return !$k['admin']; })),
-            'ohneZweiFaktor' => count(array_filter($aktiv, function ($k) { return !$k['zweiFaktor'] && !$k['zentral']; })),
+            'ohneZweiFaktor' => count(array_filter($aktiv, function ($k) { return !$k['zweiFaktorSicher']; })),
             'notfall' => count(array_filter($aktiv, function ($k) { return $k['admin'] || in_array('sicherheit.notfall', array_column($k['rechte'], 'key'), true); }))],
             'rechte' => array_map(function ($k) use ($kat) { return ['key' => $k, 'label' => $kat[$k]['l'] ?? $k]; }, SEC_KONTEN_RECHTE)];
 }

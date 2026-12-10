@@ -44,7 +44,7 @@ function user_public(array $u): array
             'rollen' => function_exists('user_rollen') ? user_rollen($u) : [$u['role']],
             'mustChange' => (bool)($u['mustChange'] ?? false), 'created' => $u['created'] ?? null, 'createdBy' => $u['createdBy'] ?? '',
             'lastLogin' => $u['lastLogin'] ?? null, 'changed' => $u['changed'] ?? null,
-            'twofa' => !empty($u['totp']), 'twofaPflicht' => !empty($u['twofaPflicht']), 'passkeys' => count((array)($u['passkeys'] ?? [])), 'lockedUntil' => (int)($u['lockedUntil'] ?? 0) > time() ? (int)$u['lockedUntil'] : null,
+            'twofa' => !empty($u['totp']), 'twofaPflicht' => !empty($u['twofaPflicht']), 'passkeys' => count((array)($u['passkeys'] ?? [])), 'zweiFaktorSicher' => sec_zweiter_faktor_sicher($u), 'lockedUntil' => (int)($u['lockedUntil'] ?? 0) > time() ? (int)$u['lockedUntil'] : null,
             'geraete' => function_exists('geraete_public') ? geraete_public($u) : [],
             'grant' => array_values((array)($u['grant'] ?? [])), 'deny' => array_values((array)($u['deny'] ?? [])),
             'vertreter' => (string)($u['vertreter'] ?? ''),
