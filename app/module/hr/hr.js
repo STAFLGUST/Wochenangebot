@@ -92,6 +92,7 @@
     if (tab === 'antraege') ladeAntraege();
     if (tab === 'export') zeigeExport();
     if (tab === 'uebersicht') ladeUebersicht();
+    if (tab === 'geburtstage') ladeGeburtstage();
     if (tab === 'planung') ladePlanung();
   }
   $('#hr-tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) zeigeTab(b.dataset.tab); });
@@ -999,6 +1000,19 @@
     if (r.status !== 200) { meldung($('#eintrag-meldung'), fehlerText(r, 'Stornieren fehlgeschlagen')); return; }
     nachEintrag();
   });
+
+  /* ---------- Geburtstage (hr.uebersicht oder Personalstelle): nächste Geburtstage, Geburtsdatum pflegt die Verwaltung ---------- */
+  async function ladeGeburtstage() {
+    const r = await api('hr_geburtstage');
+    if (r.status !== 200) { $('#gb-tabelle').innerHTML = `<tbody><tr><td class="gedaempft">${esc(fehlerText(r, 'Geburtstage nicht verfügbar'))}</td></tr></tbody>`; return; }
+    const d = r.data, dm = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+    const wann = (n) => (n === 0 ? '<b>heute</b>' : n === 1 ? 'morgen' : `in ${n} Tagen`);
+    $('#gb-hinweis').textContent = `Geburtsdatum unter Verwaltung → Mitarbeiter eintragen. Geburtstagsmails ${d.mails ? 'sind eingeschaltet' : 'sind aus (einschalten unter Verwaltung → Urlaub → E-Mails)'}.`;
+    $('#gb-tabelle').innerHTML = d.zeilen.length
+      ? `<thead><tr><th>Mitarbeiter</th><th>Abteilung</th><th>Geburtstag</th><th class="zahl">wird</th><th>wann</th></tr></thead><tbody>${d.zeilen.map((z) => `<tr${z.inTagen === 0 ? ' class="hr-gb-heute"' : ''}>
+        <td>${esc(z.name)}</td><td>${esc(z.abteilung || '—')}</td><td>${esc(dm(z.naechster))}</td><td class="zahl">${esc(String(z.alter))}</td><td>${wann(z.inTagen)}</td></tr>`).join('')}</tbody>`
+      : '<tbody><tr><td class="gedaempft">Noch bei keinem Mitarbeiter ein Geburtsdatum eingetragen.</td></tr></tbody>';
+  }
 
   /* ---------- Urlaubsübersicht (hr.uebersicht oder Personalstelle): nur Summen ---------- */
   async function ladeUebersicht() {

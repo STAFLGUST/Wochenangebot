@@ -46,6 +46,7 @@
         <button type="button" role="tab" data-tab="antraege" aria-selected="false" data-antraege hidden>Anträge <span class="hr-zahl" id="hr-offen" hidden></span></button>
         <button type="button" role="tab" data-tab="planung" aria-selected="false" data-planung hidden>Jahresplanung <span class="hr-zahl" id="hr-planung-offen" hidden></span></button>
         <button type="button" role="tab" data-tab="uebersicht" aria-selected="false" data-uebersicht hidden>Übersicht</button>
+        <button type="button" role="tab" data-tab="geburtstage" aria-selected="false" data-uebersicht hidden>Geburtstage</button>
         <button type="button" role="tab" data-tab="export" aria-selected="false" data-verwalten hidden>Export</button>
       </nav>
 
@@ -218,6 +219,13 @@
         </div>
         <p class="hr-klein">Arbeitstage je Mitarbeiter im Urlaubsplan. Genommen bis heute, geplant ab morgen (genehmigt), beantragt noch offen. Krank und Gleittage: genehmigte Arbeitstage im Jahr. Gleittage-Rest: Konto der gewährten Gleittage (geht ins Folgejahr mit).</p>
         <div class="hr-tabelle-rahmen hr-glas"><table class="hr-tabelle hr-ueb" id="ueb-tabelle"></table></div>
+      </div>
+
+      <!-- Geburtstage (Personalstelle oder Recht hr.uebersicht, Inhaber 10.12.2026): nächste Geburtstage aller aktiven Mitarbeiter -->
+      <div class="hr-tab" id="tab-geburtstage" role="tabpanel" hidden>
+        <h1>Geburtstage</h1>
+        <p class="hr-klein" id="gb-hinweis"></p>
+        <div class="hr-tabelle-rahmen hr-glas"><table class="hr-tabelle hr-gb" id="gb-tabelle"></table></div>
       </div>
 
       <!-- Export (Personalstelle) -->

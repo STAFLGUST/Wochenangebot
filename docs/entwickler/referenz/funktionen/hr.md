@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-11 Dateien, 298 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 319 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -32,6 +32,25 @@ _Modul HR · Excel-Export für den Steuerberater: ein Blatt je Monat in Aufbau u
 - `hr_xlsx(monate)` – Arbeitsmappe aus Monatsplänen (hr_monat mit voller Sicht, aber nur genehmigte Einträge)
 - `hr_export_monat(jahr, monat)` – Monatsplan für den Export: alle aktiven Mitarbeiter, nur genehmigte Einträge, Kürzel U/K/G/x.
 - `hr_export_dateiname(jahr, monate)`
+
+## `app/api/module/hr/geburtstag.php`
+
+_Modul HR · Geburtstage (Inhaber 10.12.2026)_
+
+- `hr_geburtsdatum(v, heute)` – Gültiges Geburtsdatum (JJJJ-MM-TT, Jahrgang 1920 bis vor 14 Jahren) oder null
+- `hr_geburtstag_im_jahr(geb, jahr)` – Geburtstag im Jahr $jahr (29.02. in Nicht-Schaltjahren: 28.02.)
+- `hr_gb_ts(d)`
+- `hr_gb_plus(d, n)`
+- `hr_geburtstag_vorab_tag(geburtstag)` – Tag der Erinnerung an die Kollegen: der letzte Arbeitstag (Mo–Fr) vor dem Geburtstag
+- `hr_geburtstag_faellig(personen, versand, heute, ab)` – Was ist heute fällig?
+- `hr_geburtstag_personen()` – Aktive Mitarbeiter mit Geburtsdatum
+- `hr_geburtstage(heute)` – Übersicht: nächste Geburtstage ab heute, sortiert (Name, Abteilung, Geburtsdatum, nächster Geburtstag, Alter dann, Tage bis dahin)
+- `hr_geburtstag_tag_text(d)` – „Samstag, 12.12.“
+- `hr_geburtstag_rahmen(betreff, text, html, ueberschrift)` – Rahmen der Geburtstagsmails (wie die HR-Mails, Kopfband „Personal“)
+- `hr_geburtstag_gruss_inhalt(p, geburtstag, nachtraeglich)` – Glückwunsch an das Geburtstagskind
+- `hr_geburtstag_vorab_inhalt(liste, heute)` – Erinnerung an einen Kollegen: [[Person, Geburtstag], …] ohne ihn selbst
+- `hr_geburtstag_anstossen()` – Anstoß (Statusabfrage, HR-Aufrufe): prüft höchstens einmal je Stunde, ab 6 Uhr, nur eingeschaltet und mit Postfach
+- `hr_geburtstag_senden(f, personen, heute)` – Versand der fälligen Mails (Testmodus: an die Testadresse)
 
 ## `app/api/module/hr/import.php`
 
@@ -376,6 +395,10 @@ _STAFL-Plattform · HR · Urlaub Gleittage-Konto (02.11.2026)_
 - `mailFeld()` – Unentschuldigt (F): Haken „E-Mail an den Mitarbeiter“ (Standard an); beim Ändern eines F-Eintrags keine neue Mail
 - `nachEintrag()`
 
+**Geburtstage (hr.uebersicht oder Personalstelle): nächste Geburtstage, Geburtsdatum pflegt die Verwaltung**
+
+- `ladeGeburtstage()`
+
 **Urlaubsübersicht (hr.uebersicht oder Personalstelle): nur Summen**
 
 - `ladeUebersicht()`
@@ -481,6 +504,16 @@ _HR · Urlaubsverwaltung (Modul hr, Oberfläche hr.intern unter /module/hr/)._
 - `zr_setzen(i, von, bis)`
 - `anmelden_handy(user, pw, ip, hoehe)` – ── Handy (Prüfung 10.11.2026): echte Mobil-Simulation (390 px, Touch, mobiles Ansichtsfenster, 3-fache Pixeldichte) – im Browser (Höhe 664 mit Leisten) und …
 
+## `tests/e2e/test_hr_geburtstag.py`
+
+_HR · Geburtstage (Inhaber 10.12.2026, app/api/module/hr/geburtstag.php)._
+
+- `check(n, c, i)`
+- `dokument(name)`
+- `jahre_vorher(d, n)`
+- `hr(un, **werte)`
+- `text(m)`
+
 ## `tests/e2e/test_hr_uebersicht.py`
 
 _HR · Urlaubsübersicht aller Mitarbeiter (Recht hr.uebersicht, Personalstelle hr.verwalten sieht sie auch)._
@@ -494,3 +527,9 @@ _HR · Urlaubsübersicht aller Mitarbeiter (Recht hr.uebersicht, Personalstelle 
 - `monat(c, m)`
 - `gewaehren(tage, grund, person, wer)`
 - `anmelden(user, pw, ip, breite)`
+
+## `tests/unit/hr_geburtstag.php`
+
+_Einheitentest: Fälligkeit der Geburtstagsmails (app/api/module/hr/geburtstag.php, hr_geburtstag_faellig) ohne Server._
+
+- `check(n, c, info)`
