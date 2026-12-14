@@ -110,7 +110,7 @@ function hr_geburtstag_absaetze(array $absaetze): array
     return [implode("\n\n", $absaetze), implode('', array_map(function ($s) { return '<p style="margin:0 0 14px;line-height:1.6;">' . mail_h($s) . '</p>'; }, $absaetze))];
 }
 
-/* Glückwunsch an das Geburtstagskind (Texte: Inhaber 10.12.2026 – persönlich, nicht nach Vorlage klingend) */
+/* Glückwunsch an das Geburtstagskind (Texte: Inhaber 10.12.2026 – persönlich, nicht nach Vorlage klingend; durchgehend Du, Inhaber 14.12.2026) */
 function hr_geburtstag_gruss_inhalt(array $p, string $tag, bool $nachtraeglich): array
 {
     global $CFG;
@@ -119,18 +119,18 @@ function hr_geburtstag_gruss_inhalt(array $p, string $tag, bool $nachtraeglich):
     if ($nachtraeglich) {
         $betreff = "Nachträglich alles Gute zum Geburtstag, $vor!";
         $kopf = "Nachträglich alles Gute, $vor!";
-        $absaetze = ["Hallo $vor,", 'am ' . explode(',', hr_geburtstag_tag_text($tag))[0] . ' hatten Sie Geburtstag. Dazu gratulieren wir Ihnen nachträglich ganz herzlich und hoffen, Sie hatten einen schönen Tag.',
-                     'Vielen Dank für Ihre Leistung und Ihren Einsatz im vergangenen Jahr. Das wissen wir sehr zu schätzen.',
-                     'Für das neue Lebensjahr wünschen wir Ihnen Gesundheit, Glück und viele gute Momente.'];
+        $absaetze = ["Hallo $vor,", 'am ' . explode(',', hr_geburtstag_tag_text($tag))[0] . ' hattest du Geburtstag. Dazu gratulieren wir dir nachträglich ganz herzlich und hoffen, du hattest einen schönen Tag.',
+                     'Vielen Dank für deine Leistung und deinen Einsatz im vergangenen Jahr. Das wissen wir sehr zu schätzen.',
+                     'Für das neue Lebensjahr wünschen wir dir Gesundheit, Glück und viele gute Momente.'];
     } else {
         $betreff = "Alles Gute zum Geburtstag, $vor!";
         $kopf = "Herzlichen Glückwunsch, $vor!";
-        $absaetze = ["Hallo $vor,", 'heute ist Ihr Geburtstag, und dazu gratulieren wir Ihnen ganz herzlich!',
-                     'Vielen Dank für Ihre Leistung und Ihren Einsatz im vergangenen Jahr. Das wissen wir sehr zu schätzen.',
-                     'Genießen Sie Ihren Tag und lassen Sie sich feiern. Für das neue Lebensjahr wünschen wir Ihnen Gesundheit, Glück und viele gute Momente.'];
+        $absaetze = ["Hallo $vor,", 'heute ist dein Geburtstag, und dazu gratulieren wir dir ganz herzlich!',
+                     'Vielen Dank für deine Leistung und deinen Einsatz im vergangenen Jahr. Das wissen wir sehr zu schätzen.',
+                     'Genieß deinen Tag und lass dich feiern. Für das neue Lebensjahr wünschen wir dir Gesundheit, Glück und viele gute Momente.'];
     }
     [$text, $html] = hr_geburtstag_absaetze($absaetze);
-    return hr_mail_rahmen($betreff, $text, $html, $kopf, 'Personal', "Herzliche Grüße\nIhr Team" . ($firma !== '' ? " von $firma" : ''), false, false);
+    return hr_mail_rahmen($betreff, $text, $html, $kopf, 'Personal', "Herzliche Grüße\nDein Team" . ($firma !== '' ? " von $firma" : ''), false, false);
 }
 
 /* Erinnerung an einen Kollegen $an (Vorname): [[Person, Geburtstag], …] (ohne ihn selbst). Schlicht wie eine Nachricht unter Kollegen. */
