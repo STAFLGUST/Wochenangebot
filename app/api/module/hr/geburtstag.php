@@ -177,8 +177,9 @@ function hr_geburtstag_anstossen(?DateTimeImmutable $jetzt = null): void
     require_once __DIR__ . '/urlaub.php';
     if (mail_cfg_intern() === null) return;   // ohne Postfach nichts vermerken – es geht los, sobald es eingerichtet ist
     if (modul_wartung('hr', 'intern')) return;   // HR in Wartung (auch Notfallmodus, GR-107): nichts senden, danach geht es weiter
-    hr_geburtstag_lauf($jetzt->format('Y-m-d'));
+    // Stundenmarke vor dem Versand: scheitert danach das Vermerken, wiederholt der Dienst nicht alle 5 s, sondern frühestens nächste Stunde
     hr_geburtstag_vermerken(function (array &$d) use ($stunde) { $d['geburtstagGeprueft'] = $stunde; });
+    hr_geburtstag_lauf($jetzt->format('Y-m-d'));
 }
 
 /* Ein Durchgang: Fälliges senden, danach vermerken, was rausging (Rückgabe für den Test: gesendete Glückwünsche und Erinnerungen) */

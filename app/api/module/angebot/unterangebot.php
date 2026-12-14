@@ -70,7 +70,9 @@ function unterangebot_resolve(array $m, array $def, array $r, bool $ausverkauftA
     if (!$basis) return offer_resolve($m, ['fallback' => 'hidden'] + array_diff_key($def, ['unterangebotVeroeffentlicht' => 1, 'basisDef' => 1]), $ausverkauftAusblenden);
     $a = (float)$r['aufschlag'];
     $plus = function (array $p) use ($a): array {
-        if (($p['status'] ?? '') === 'value') $p['value'] = round((float)$p['value'] + $a, 4);
+        if (($p['status'] ?? '') !== 'value') return $p;
+        $p['value'] = round((float)$p['value'] + $a, 4);
+        unset($p['raw']);   // Zelltext des Uploads = Preis der Basis; verriete den Aufschlag (GR-002)
         return $p;
     };
     $res = offer_resolve($m, $basis, $ausverkauftAusblenden);
