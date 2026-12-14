@@ -65,7 +65,7 @@ FAELLE = [[None, '172.18.0.3', '203.0.113.7'],            # ohne Angabe: private
 TMP = tempfile.mkdtemp(prefix='wa-proxy-')
 with open(os.path.join(TMP, 'wa-proxy-4-' + hashlib.sha256(b'schon-mal-aufgeloest.invalid').hexdigest() + '.json'), 'w') as fh:
     json.dump(['127.0.0.5'], fh)
-env = {k: v for k, v in os.environ.items() if k != 'WA_TRUSTED_PROXIES'}
+env = {k: v for k, v in os.environ.items() if k not in ('WA_TRUSTED_PROXIES', 'WA_DATEN_INTERN')}   # ohne Datenordner: Merkdatei im Temp-Ordner
 env['TMPDIR'] = TMP
 outs = [subprocess.run(['php', '-r', PHP, REPO, json.dumps(f)], capture_output=True, text=True, env=env).stdout.strip() or 'Fehler' for f in FAELLE]
 check('ohne WA_TRUSTED_PROXIES: wie bisher (private Gegenstelle)', outs[0] == '203.0.113.7', outs[0])
@@ -83,6 +83,9 @@ echo json_encode([dummy_kosten([password_hash('x', PASSWORD_BCRYPT, ['cost' => 1
 aus = subprocess.run(['php', '-r', DUMMY, REPO], capture_output=True, text=True).stdout
 check('Vergleichswert für unbekannte Namen mit denselben Kosten wie die gespeicherten Passwörter (z. B. PHP 8.4: 12)', aus == '[12,11,10,10]', aus)
 check('aufgelöste Proxy-Adresse wird gemerkt', any(f.startswith('wa-proxy-') and f.endswith('.json') and f != 'wa-proxy-4-' + hashlib.sha256(b'schon-mal-aufgeloest.invalid').hexdigest() + '.json' for f in os.listdir(TMP)), os.listdir(TMP))
+INTERN = tempfile.mkdtemp(prefix='wa-intern-')
+subprocess.run(['php', '-r', PHP, REPO, json.dumps(FAELLE[4])], capture_output=True, text=True, env={**env, 'WA_DATEN_INTERN': INTERN})
+check('Mitarbeiterseite (WA_DATEN_INTERN) merkt im internen Ordner – die Kundenseite schreibt dort nicht', any(f.startswith('wa-proxy-') for f in os.listdir(INTERN)), os.listdir(INTERN))
 compose = open(os.path.join(REPO, 'docker-compose.yml'), encoding='utf-8').read()
 check('Echtbetrieb vertraut nur Caddy', 'WA_TRUSTED_PROXIES: caddy' in compose)
 
