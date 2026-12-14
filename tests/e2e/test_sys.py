@@ -199,7 +199,10 @@ with sync_playwright() as p:
 
     # discard draft
     row('10601').locator('input[data-f="price"]').fill('99'); row('10601').locator('input[data-f="price"]').press('Tab'); wait_saved()
-    a.click('#btn-more'); a.click('[data-act="discard"]'); a.click('#dlg-confirm [data-v="1"]'); a.wait_for_timeout(300)
+    a.click('#btn-more'); a.click('[data-act="discard"]'); a.click('#dlg-confirm [data-v="1"]')
+    # auf den neu gezeichneten Entwurf warten statt fest 300 ms (unter Last war der Preis sonst noch nicht zurückgesetzt)
+    a.wait_for_function("([c, p]) => { const i = [...document.querySelectorAll('tr[data-id]')].find((r) => (r.querySelector('input[data-f=code]') || {}).value === c); "
+                        "return i && i.querySelector('input[data-f=price]').value === p; }", arg=['10601', de(excel_preis('10601'))], timeout=10000)
     check('discard draft resets (published KW 44 price)', row('10601').locator('input[data-f="price"]').input_value() == de(excel_preis('10601')) and 'Keine Änderungen' in a.inner_text('#save-state'), (row('10601').locator('input[data-f="price"]').input_value(), a.inner_text('#save-state')))
 
     # security: other context without session

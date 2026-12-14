@@ -13,7 +13,8 @@ declare(strict_types=1);
    Anfrage wartet auf den Versand): ab 6 Uhr, höchstens einmal je Stunde geprüft („geburtstagGeprueft“). Vermerkt wird erst nach
    dem Versand („geburtstagVersand“ je Person: Datum des gefeierten bzw. angekündigten Geburtstags); ging nichts raus (Postfach
    gestört, Notfallmodus), versucht es die nächste Stunde erneut, bis drei Tage nach dem Geburtstag. Der Dienst ist der einzige
-   Absender, deshalb braucht der Versand keine Sperre. Im Testmodus der HR-Mails gehen sie an die Testadresse und werden getrennt
+   Absender, deshalb braucht der Versand keine Sperre. Steht HR in Wartung (oder der Notfallmodus), pausiert der Versand; danach
+   holt der Dienst Fälliges nach (Glückwunsch bis drei Tage). Im Testmodus der HR-Mails gehen sie an die Testadresse und werden getrennt
    vermerkt – nach dem Abschalten bekommen die echten Empfänger sie trotzdem. */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php bzw. api/postausgang.php nutzbar
 
@@ -175,6 +176,7 @@ function hr_geburtstag_anstossen(?DateTimeImmutable $jetzt = null): void
     if (($d['mail']['geburtstag']['an'] ?? false) !== true || ($d['geburtstagGeprueft'] ?? '') === $stunde || (int)$jetzt->format('G') < HR_GEBURTSTAG_AB_STUNDE) return;
     require_once __DIR__ . '/urlaub.php';
     if (mail_cfg_intern() === null) return;   // ohne Postfach nichts vermerken – es geht los, sobald es eingerichtet ist
+    if (modul_wartung('hr', 'intern')) return;   // HR in Wartung (auch Notfallmodus, GR-107): nichts senden, danach geht es weiter
     hr_geburtstag_lauf($jetzt->format('Y-m-d'));
     hr_geburtstag_vermerken(function (array &$d) use ($stunde) { $d['geburtstagGeprueft'] = $stunde; });
 }
