@@ -414,6 +414,11 @@ check('„PDF ansehen“ (crm_angebot_pdf): dasselbe PDF wie der Anhang', code =
 check('„PDF ansehen“: ohne Anmeldung bzw. als Kunde 401, ohne Recht, Zugang „Versand“ oder „CRM ansehen“ 403, unbekannt 404',
       hole(Client('198.51.100.9'), 'crm_angebot_pdf&key=' + kid)[0] == 401 and hole(K, 'crm_angebot_pdf&key=' + kid)[0] == 401
       and all(hole(c_, 'crm_angebot_pdf&key=' + kid)[0] == 403 for c_ in (V, VO, E)) and hole(A, 'crm_angebot_pdf&key=kgibtesnicht')[0] == 404)
+A.call('user_save', {'username': 'vona', 'name': 'Vona Ohne Angebot', 'role': 'viewer', 'active': True, 'password': 'Leser-Zugang-56', 'mustChange': False,
+                     'grant': ['crm.zugang', 'crm.sehen', 'kunden.sehen', 'versand.zugang', 'wochenangebot.senden'], 'deny': ['angebot.zugang']})
+VA = Client('198.51.100.7'); assert VA.call('login', {'username': 'vona', 'password': 'Leser-Zugang-56'})[0] == 200
+check('„PDF ansehen“ ohne Zugang „Angebot“: Kundenpreise 403 (wie die Vorschau im Versand, GR-002)', VA.call('offer&angebot=edeka')[0] == 403
+      and hole(VA, 'crm_angebot_pdf&key=' + kid4)[0] == 403 and hole(VA, 'crm_angebot_pdf&key=' + kid)[0] == 403)
 code, typ, data = hole(A, 'crm_angebot_pdf&key=' + kid4)
 inh4_ = pdf_inhalt(data)
 check('Kundenangebot „Edeka“: eigener Kundenpreis statt Wochenpreis, keine Preise anderer Angebote', code == 200 and 'Wochenangebot Edeka' in inh4_ and '19,99' in inh4_

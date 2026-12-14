@@ -192,7 +192,10 @@ switch ($action) {
             require_modulzugang('versand');
             if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
             require_once dirname(__DIR__) . '/module/angebot/pdf.php';
-            $l = angebot_pdf_kunde(crm_angebot_fuer($_GET['key'] ?? ''));
+            $c = crm_angebot_fuer($_GET['key'] ?? '');
+            // anders als die Mail sieht die Vorschau der Mitarbeiter selbst – Kundenpreise nur mit Zugang zum Angebot (wie versand_vorschau, GR-002/GR-103)
+            if (empty($c['ohneZugang']) && !modul_zugang_frei($me, 'angebot')) fail('Die Vorschau nennt Kundenpreise – dafür fehlt Ihnen der Zugang zum Bereich „Angebot“.', 403);
+            $l = angebot_pdf_kunde($c);
             $x = $l[max(0, (int)($_GET['nr'] ?? 0))] ?? $l[0];
             header('Content-Type: application/pdf');
             header('Content-Disposition: inline; filename="' . $x['name'] . '"');
