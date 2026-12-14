@@ -136,7 +136,10 @@ check('… Kopf: Name und ID des Unterangebots, ohne die Werbung der Basis (ihre
 _, w, _, _ = artikel(UW)
 _, std, _, _ = artikel('std')
 check('Basis Wochenangebot: alle Artikel des Wochenangebots, jeder Preis plus 0,50 €/kg', list(w) == list(std) and all(
-    w[i]['price'] == ({**x['price'], 'value': round(x['price']['value'] + 0.5, 4)} if x['price'].get('status') == 'value' else x['price']) for i, x in std.items()), len(w))
+    w[i]['price'] == ({**{k: v for k, v in x['price'].items() if k != 'raw'}, 'value': round(x['price']['value'] + 0.5, 4)} if x['price'].get('status') == 'value' else x['price'])
+    for i, x in std.items()), len(w))
+check('… ohne den Zelltext des Uploads (raw = Preis der Basis, verriete den Aufschlag – GR-002)', any('raw' in x['price'] for x in std.values())
+      and not any('raw' in p for x in w.values() for p in [x['price'], *x.get('altPrices', [])] if p.get('status') == 'value'), next(iter(w.values()), {}))
 
 # ---------- Veröffentlichen, Kunden ----------
 KUNDEN = []
@@ -162,6 +165,9 @@ d = definitionen()
 check('veröffentlicht: Regeln gelten, beide mit eigener Artikelliste, Modul Versand ohne offene Zeile', d[UB].get('unterangebotVeroeffentlicht') == {'basis': BE, 'aufschlag': 0.2}
       and d[UW].get('unterangebotVeroeffentlicht') == {'basis': 'std', 'aufschlag': 0.5} and d[UW]['fallback'] == 'hidden' and not versand_zeilen(), (d[UB], d[UW]))
 check('… Kunde des bestehenden Angebots sieht jetzt die Wochenpreise plus 0,50 €/kg', wert(UW, a['id'], K10, False) == round(std[a['id']]['price']['value'] + 0.5, 4))
+_, w10, _, _ = artikel(UW, K10, False)
+check('… und nicht den Wochenpreis selbst (kein Zelltext raw im Preis mit Wert)', w10 and not any('raw' in p for x in w10.values() for p in [x['price'], *x.get('altPrices', [])]
+      if p.get('status') == 'value'), next(iter(w10.values()), {}))
 ks = K20.call('kunde_status')[1]['kunde']['angebote']
 check('Kunde der Gruppe 20: nur das Unterangebot, nur ID und Name', ks == [{'id': UB, 'name': 'Wochenangebot Bela Plus'}], ks)
 st, its, _, raw = artikel(UB, K20, False)   # nach dem Veröffentlichen
