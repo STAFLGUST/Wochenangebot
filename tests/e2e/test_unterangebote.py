@@ -246,6 +246,8 @@ with sync_playwright() as p:
             zeile = pg.locator('#view-angebote tr[data-oi]:has([data-of=name][value="Wochenangebot Bela Plus"])')
             check('Stammdaten: Unterangebot mit Wahl „Unterangebot von „Bela““ und Aufschlag', zeile.locator('[data-of=fallback]').input_value() == 'basis:' + BE
                   and zeile.locator('[data-of=aufschlag]').input_value() == '0.35', zeile.locator('[data-of=fallback]').input_value())
+            if breite > 600:   # Desktop: das Auswahlfeld zeigt einen Winkel (sonst sieht es wie Text aus)
+                check('Stammdaten: Auswahl „Artikelliste“ mit Winkel auch auf dem Desktop', 'svg' in zeile.locator('[data-of=fallback]').evaluate("e => getComputedStyle(e).backgroundImage"))
             check('… ohne „Kopieren“, Artikelzahl der Basis', zeile.locator('[data-ofa=kopieren]').count() == 0 and zeile.locator('td.num-s').first.inner_text().strip() == '3')
             zeile.locator('[data-of=aufschlag]').fill('0.5'); pg.click('#view-angebote [data-ofa=reset]')
             pg.wait_for_selector('#view-angebote [data-ofa=reset][disabled]')

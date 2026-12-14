@@ -47,7 +47,7 @@ _Modul HR · Geburtstage (Inhaber 10.12.2026)_
 - `hr_geburtstage(alter, heute)` – Übersicht: nächste Geburtstage ab heute, sortiert.
 - `hr_geburtstag_tag_text(d)` – „Samstag, 12.12.“
 - `hr_geburtstag_absaetze(absaetze)` – Absatz in der Mail (Text und HTML)
-- `hr_geburtstag_gruss_inhalt(p, tag, nachtraeglich)` – Glückwunsch an das Geburtstagskind (Texte: Inhaber 10.12.2026 – persönlich, nicht nach Vorlage klingend)
+- `hr_geburtstag_gruss_inhalt(p, tag, nachtraeglich)` – Glückwunsch an das Geburtstagskind (Texte: Inhaber 10.12.2026 – persönlich, nicht nach Vorlage klingend; durchgehend Du, Inhaber 14.12.2026)
 - `hr_geburtstag_vorab_inhalt(liste, heute, an)` – Erinnerung an einen Kollegen $an (Vorname): [[Person, Geburtstag], …] (ohne ihn selbst).
 - `hr_geburtstag_anstossen(jetzt)` – Dienst postausgang: höchstens einmal je Stunde, ab 6 Uhr, nur eingeschaltet und mit Postfach
 - `hr_geburtstag_lauf(heute)` – Ein Durchgang: Fälliges senden, danach vermerken, was rausging (Rückgabe für den Test: gesendete Glückwünsche und Erinnerungen)

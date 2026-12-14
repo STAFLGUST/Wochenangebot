@@ -590,7 +590,7 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   Einschaltens, davor nichts nachträglich), `geburtstagVersand` `{"<Person>": {"gruss": "JJJJ-MM-TT", "vorab": "JJJJ-MM-TT"}}`
   (zuletzt gefeierter bzw. angekündigter Geburtstag, vermerkt erst nach dem Versand), `geburtstagVersandTest` (dasselbe im Testmodus,
   damit die echten Empfänger sie danach trotzdem bekommen) und `geburtstagGeprueft` (`"JJJJ-MM-TT HH"`, höchstens eine Prüfung je
-  Stunde). Verschickt im Dienst `postausgang` (`hr_geburtstag_anstossen`). Rückfall: die Vorversion baut `mail` beim Speichern neu
+  Stunde). Verschickt im Dienst `postausgang` (`hr_geburtstag_anstossen`); steht `hr.intern` in Wartung oder gilt der Notfallmodus, pausiert der Versand. Rückfall: die Vorversion baut `mail` beim Speichern neu
   und lässt `geburtstag` weg – nach erneutem Einspielen sind die Geburtstagsmails dann aus. `hr_mail_save` ohne `geburtstag` lässt den Schalter unverändert (ältere Oberfläche).
   Seit 03.11.2026 zusätzlich optional: `regelSperren` (Sperren aus den Urlaubsregeln – Ostergeschäft: zwei Wochen vor
   Karfreitag, Weihnachtsgeschäft: 30.11. bis 23.12. (seit 11.11.2026; vorher ab dem Montag der letzten Novemberwoche), ohne
