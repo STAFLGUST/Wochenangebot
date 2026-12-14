@@ -317,6 +317,17 @@ check('ohne Kundenrecht: Kundenvorgänge nur als Vorgang (keine Firma, E-Mail, D
 check('… andere Vorgänge bleiben vollständig', any(e['a'] == 'user' and 'Eddi' in e['s'] for e in pl))
 al = json.dumps(A.call('log')[1]['entries'], ensure_ascii=False)
 check('mit Kundenrecht (Administrator) vollständig', 'Kantine Freigabe' in al)
+# Angebotsvorgänge tragen Kundenpreise „alt → neu“: ohne Zugang zum Angebot nur der Text (GR-002, wie draft)
+MON = time.strftime('%Y-%m', time.gmtime())
+storage_write('protokoll/' + MON, (doc('protokoll/' + MON) or []) + [{'t': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'u': 'admin', 'n': 'Administrator',
+              'r': 'admin', 'ip': '', 'a': 'draft', 's': 'Entwurf bearbeitet (Probe)', 'd': [{'f': 'Preis Wochenangebot Edeka', 'from': 'ohne eigenen Preis', 'to': '19,87 €/kg'}]}])
+A.call('user_save', {'username': 'rina', 'name': 'Rina Revision', 'role': 'viewer', 'active': True, 'password': 'Merk-Kennwort-31', 'mustChange': False,
+                     'grant': ['protokoll.sehen'], 'deny': ['angebot.zugang']})
+R = Client('198.51.100.43'); assert R.call('login', {'username': 'rina', 'password': 'Merk-Kennwort-31'})[0] == 200
+probe = lambda c: next((e for e in c.call('log')[1]['entries'] if e['s'] == 'Entwurf bearbeitet (Probe)'), {})
+check('ohne Zugang „Angebot“: Angebotsvorgang mit Text, ohne Kundenpreise (GR-002)', probe(R).get('masked') and 'd' not in probe(R)
+      and R.call('draft')[0] == 403, probe(R))
+check('… mit Zugang „Angebot“ vollständig', probe(P).get('d', [{}])[0].get('to') == '19,87 €/kg', probe(P))
 
 # ---------- Sicherheitsereignisse und Lagebild: dieselbe Maskierung wie die Protokollansicht ----------
 # Konto mit „sicherheit.sehen“ ohne „kunden.sehen“ zuerst anlegen und anmelden (danach schreibt kein Vorgang mehr ins

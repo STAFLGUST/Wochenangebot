@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 495 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 496 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/qs.php`
 
@@ -792,6 +792,7 @@ _Qualitätssicherung – Vorlagen und Nummernstruktur (QM-System Bauabschnitt 3,
 - `schritt(cli, did, s, **extra)`
 - `neu(cli, **b)`
 - `docx_roh(teile)` – Word-Datei aus rohen Textteilen (Name → XML), gepackt – für die Grenzfälle unten
+- `zip_bombe(n)` – xlsx, deren n Verzeichniseinträge alle auf denselben gepackten Eintrag zeigen (je 30 MB entpackt, gepackt ~30 KB)
 - `text(pg, sel)`
 - `anmelden(user, pw, ip, breite, thema, hoehe)`
 - `toast(pg, inhalt)`

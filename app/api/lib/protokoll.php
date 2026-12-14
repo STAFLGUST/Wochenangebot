@@ -115,16 +115,20 @@ const LOG_KUNDENDATEN_TEXT = ['customers' => 'Kundendaten geändert', 'kunde_log
    Vorgangsart aus LOG_KUNDENDATEN) nur den Vorgang – ohne Detailliste (dort stehen z. B. auch Mailserver und Postfach-Benutzer),
    ohne IP und ohne Benutzername/Name des Kundenzugangs. Ohne Recht „HR verwalten“ ebenso die Vorgänge der Urlaubsverwaltung
    (aus Name und Zeitraum ließe sich auf Krankheit schließen), ohne „CRM ansehen“ und ohne „Kunden ansehen“ die Vorgänge des CRM
-   (Kundenblätter tragen Umsatz und Deckungsbeitrag je Kunde). Jeder Leser derselben Daten setzt damit dieselbe Bedingung
-   serverseitig durch (GR-103). */
+   (Kundenblätter tragen Umsatz und Deckungsbeitrag je Kunde). Ohne Zugang zum Angebot zeigen dessen Vorgänge (LOG_ANGEBOT) den
+   Text ohne Detailliste – dort stehen Kundenpreise „alt → neu“ (GR-002, wie draft und versand_vorschau). Jeder Leser derselben
+   Daten setzt damit dieselbe Bedingung serverseitig durch (GR-103). */
+const LOG_ANGEBOT = ['draft', 'import', 'publish', 'offers', 'discard', 'history'];
 function protokoll_maskieren(array $entries, array $me): array
 {
     $kunden = may($me, 'kunden.sehen');
     $hr = may($me, 'hr.verwalten');
     // Vorgangsarten, die dieser Leser nur als Vorgang sieht
     $nur = array_filter(['crm' => $kunden || may($me, 'crm.sehen') ? null : 'Vorgang im CRM', 'hr' => $hr ? null : 'Vorgang der Urlaubsverwaltung']);
-    if ($kunden && !$nur) return $entries;
+    $angebot = modul_zugang_frei($me, 'angebot');
+    if ($kunden && !$nur && $angebot) return $entries;
     foreach ($entries as &$e) {
+        if (!$angebot && isset($e['d']) && in_array($e['a'] ?? '', LOG_ANGEBOT, true)) { unset($e['d']); $e['masked'] = true; }
         if (!$kunden && ((($e['r'] ?? '') === 'kunde') || in_array($e['a'] ?? '', LOG_KUNDENDATEN, true))) {
             $e['s'] = LOG_KUNDENDATEN_TEXT[$e['a'] ?? ''] ?? 'Vorgang mit Kundendaten';
             unset($e['d']);
@@ -353,7 +357,10 @@ function changes_summary(array $d): string
    getrennt nach IPv4/IPv6). Aufgelöst: merken, wenn neu; nicht aufgelöst: die gemerkten zurückgeben (leer = nie aufgelöst). */
 function proxy_adressen_merken(string $name, array $adr, string $familie = '4'): array
 {
-    $dir = !empty($GLOBALS['DATA']) && is_dir($GLOBALS['DATA']) && is_writable($GLOBALS['DATA']) ? $GLOBALS['DATA'] : sys_get_temp_dir();
+    // Mitarbeiterseite im internen Datenordner: die Kundenseite (andere Netze, andere Adresse für „caddy“) schreibt sonst dieselbe Liste
+    $intern = rtrim(trim((string)(getenv('WA_DATEN_INTERN') ?: ($_SERVER['WA_DATEN_INTERN'] ?? ''))), '/');
+    $dir = $intern !== '' && is_dir($intern) && is_writable($intern) ? $intern
+         : (!empty($GLOBALS['DATA']) && is_dir($GLOBALS['DATA']) && is_writable($GLOBALS['DATA']) ? $GLOBALS['DATA'] : sys_get_temp_dir());
     $f = rtrim($dir, '/') . '/wa-proxy-' . $familie . '-' . hash('sha256', $name) . '.json';
     $alt = is_file($f) ? json_decode((string)@file_get_contents($f), true) : null;
     $alt = is_array($alt) ? array_values(array_filter($alt, fn($x) => is_string($x) && filter_var($x, FILTER_VALIDATE_IP))) : [];

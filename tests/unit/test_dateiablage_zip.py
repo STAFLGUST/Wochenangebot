@@ -251,6 +251,8 @@ with tempfile.TemporaryDirectory() as tmp:
         'abgeschnittenes Zusatzfeld': (archiv([H], extra={0: struct.pack('<HH', 0x7075, 20) + b'Rechnung.exe'}), 'beschädigt'),
         'leere Datei': (b'', 'beschädigt'),
         'Großbuchstaben, Unterordner, Punkt und Leerzeichen am Ende': (archiv([(b'Ordner\\RECHNUNG.EXE . .', B[1])]), 'gesperrte Dateiart'),
+        **{f'Windows-Skript bzw. Verknüpfung .{e}': (archiv([H, (b'Rechnung.' + e.encode(), B[1])]), 'gesperrte Dateiart')
+           for e in ('vbe', 'wsf', 'jse', 'pif', 'cpl', 'msc', 'scf', 'chm', 'url', 'iso', 'vhdx', 'xll', 'appref-ms', 'library-ms', 'settingcontent-ms', 'psm1', 'mht')},
     }
     for i, (n, (b, _)) in enumerate(boese.items()):
         with open(f'boese{i}.zip', 'wb') as f:
