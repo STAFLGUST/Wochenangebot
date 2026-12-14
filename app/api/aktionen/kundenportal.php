@@ -353,7 +353,7 @@ switch ($action) {
             if (!is_array($in)) fail('Ungültige Merkliste.', 422);
             $keys = [];
             foreach ($in as $k) {
-                if (!is_string($k) || $k === '' || mb_strlen($k) > 200 || preg_match('/[\x00-\x1f]/', $k)) continue;
+                if (!is_string($k) || $k === '' || strlen($k) > 200 || preg_match('/[\x00-\x1f]/', $k)) continue;
                 $keys[$k] = true;
                 if (count($keys) >= 1000) break;
             }

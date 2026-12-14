@@ -32,7 +32,9 @@ const ABLAGE_RESERVE = 5 * 1024 * 1024 * 1024;
 const ABLAGE_UPLOAD_STUNDEN = 24;               // unvollständige Uploads werden danach entfernt
 const ABLAGE_OFFEN_JE_NUTZER = 10;              // unvollständige Uploads je Nutzer (der Ordner-Import lädt 3 gleichzeitig)
 /* Nie erlaubt, auch nicht als Eintrag eines ZIP-Archivs: Arten, die beim Öffnen Code ausführen – im Browser bzw. unter Windows */
-const ABLAGE_GESPERRT = ['html', 'htm', 'xhtml', 'svg', 'js', 'exe', 'com', 'scr', 'msi', 'bat', 'cmd', 'ps1', 'vbs', 'jar', 'hta', 'lnk', 'reg'];
+const ABLAGE_GESPERRT = ['html', 'htm', 'xhtml', 'svg', 'js', 'exe', 'com', 'scr', 'msi', 'bat', 'cmd', 'ps1', 'vbs', 'jar', 'hta', 'lnk', 'reg',
+                         'mht', 'mhtml', 'vbe', 'jse', 'wsf', 'wsh', 'pif', 'cpl', 'msc', 'scf', 'chm', 'url', 'iso', 'img', 'vhd', 'vhdx', 'xll',
+                         'appref-ms', 'library-ms', 'settingcontent-ms', 'psm1', 'psd1', 'msp', 'dll', 'sys', 'inf', 'gadget', 'application'];
 /* Erlaubte Dateiarten: Endung → [MIME-Typ, Kopfprüfung aus ABLAGE_KOEPFE bzw. „text“/„binaer“]. Unbekannte Endungen bleiben
    abgelehnt. Ein ZIP-Archiv wird nicht entpackt; geprüft werden die Namen seiner Einträge (ablage_zip_pruefen). */
 const ABLAGE_ARTEN = [
@@ -336,11 +338,17 @@ function ablage_teil(string $bereich, string $nutzerId, array $ziel, array $b, b
         fclose($sperre);
     } else {
         if (!preg_match('/^[0-9a-f]{24}$/D', $upload) || !is_file("$ordner/$upload-meta.tmp")) throw new InvalidArgumentException('Der Upload ist abgelaufen. Bitte die Datei erneut hochladen.');
+        // Lesen, Anhängen und Vermerken unter einer Sperre: gleichzeitige Anfragen mit demselben Teil hängten sonst mehrfach an,
+        // gezählt würde nur einer – die Datei wüchse an der Platzreserve vorbei
+        $sperre = @fopen($ordner, 'r');
+        if ($sperre === false || !flock($sperre, LOCK_EX)) throw new RuntimeException('Ablage nicht beschreibbar');
         $meta = json_decode((string)file_get_contents("$ordner/$upload-meta.tmp"), true);
         if (!is_array($meta) || ($meta['nutzer'] ?? '') !== $nutzerId || ($meta['bereich'] ?? '') !== $bereich || ($meta['ziel'] ?? null) !== $ziel)
             throw new InvalidArgumentException('Der Upload gehört zu einer anderen Datei. Bitte erneut hochladen.');
         if ($teil !== (int)$meta['naechster']) throw new InvalidArgumentException('Teile in falscher Reihenfolge. Bitte die Datei erneut hochladen.');
         if (!empty($meta['fertig'])) throw new InvalidArgumentException('Der Upload ist schon vollständig.');
+        clearstatcache(true, "$ordner/$upload.tmp");
+        if ((int)@filesize("$ordner/$upload.tmp") !== (int)$meta['empfangen']) { ablage_upload_verwerfen($upload); throw new InvalidArgumentException('Die Datei kam nicht vollständig an. Bitte erneut hochladen.'); }
     }
     if ($meta['empfangen'] + strlen($roh) > $meta['groesse']) { ablage_upload_verwerfen($upload); throw new InvalidArgumentException('Die Datei ist größer als angegeben.'); }
     $teilPfad = "$ordner/$upload.tmp";

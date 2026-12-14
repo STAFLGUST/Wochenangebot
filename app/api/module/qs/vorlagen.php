@@ -21,6 +21,7 @@ const QS_OFFICE = ['docx' => 'word', 'dotx' => 'word', 'xlsx' => 'excel', 'xltx'
 const QS_OFFICE_DOKUMENT = ['dotx' => 'docx', 'xltx' => 'xlsx'];   // Vorlagendatei → Dokument
 const QS_ZIP_EINTRAEGE = 2000;
 const QS_ZIP_TEIL_MAX = 30 * 1024 * 1024;
+const QS_ZIP_ENTPACKT_MAX = 64 * 1024 * 1024;   // alle entpackten Teile einer Datei zusammen (ZIP-Bombe aus vielen großen Blättern)
 /* Textelemente (<w:t>/<t>) samt Gruppenmarken je Textteil: in der Größenordnung der größten Listengrenzen des Moduls
    (QS_MAX_MASSNAHMEN) und das Zehnfache von QS_ZIP_EINTRAEGE; hält auch preg_match_all unter dem PHP-Vorgabewert
    memory_limit = 128M (gemessen etwa 2 KiB je Element). Darüber behandeln wir die Datei wie eine nicht lesbare. */
@@ -91,7 +92,7 @@ function qs_zip_lesen(string $z): ?array
     $e += $ab;
     $k = unpack('vdisk/vcddisk/vanz1/vanz/Vcdgroesse/Vcdpos', substr($z, $e + 4, 16));
     if ($k['anz'] > QS_ZIP_EINTRAEGE || $k['disk'] !== 0 || $k['cdpos'] >= $n) return null;
-    $pos = $k['cdpos']; $aus = [];
+    $pos = $k['cdpos']; $aus = []; $lokal = [];
     for ($i = 0; $i < $k['anz']; $i++) {
         if (substr($z, $pos, 4) !== "PK\x01\x02") return null;
         $c = unpack('vver/vbraucht/vflags/vmethode/vzeit/vdatum/Vcrc/Vkomp/Vroh/vnamelen/vextralen/vkommlen/vdisknr/vintattr/Vextattr/Vlocal', substr($z, $pos + 4, 42));
@@ -100,7 +101,8 @@ function qs_zip_lesen(string $z): ?array
         if (($c['flags'] & 1) || $c['komp'] === 0xFFFFFFFF || $c['roh'] === 0xFFFFFFFF || $c['local'] === 0xFFFFFFFF) return null;   // verschlüsselt oder Zip64
         if (!in_array($c['methode'], [0, 8], true) || $name === '' || isset($aus[$name])) return null;
         $l = $c['local'];
-        if (substr($z, $l, 4) !== "PK\x03\x04") return null;
+        if (isset($lokal[$l]) || substr($z, $l, 4) !== "PK\x03\x04") return null;   // zwei Einträge auf denselben Daten: ZIP-Bombe
+        $lokal[$l] = true;
         $lh = unpack('vnamelen/vextralen', substr($z, $l + 26, 4));
         $start = $l + 30 + $lh['namelen'] + $lh['extralen'];
         if ($start + $c['komp'] > $n) return null;
@@ -231,13 +233,14 @@ function qs_office_fuellen(string $daten, string $art, array $werte, bool $alsDo
     $z = qs_zip_lesen($daten);
     if ($z === null || !isset($z['[Content_Types].xml'])) return null;
     // Gesamtgrenze: geänderte Textteile bleiben bis qs_zip_bauen im Speicher – zusammen höchstens QS_XML_BYTES_MAX (viele große Kopfzeilen)
-    $n = 0; $offen = []; $geaendert = false; $budget = QS_XML_BYTES_MAX;
+    $n = 0; $offen = []; $geaendert = false; $budget = QS_XML_BYTES_MAX; $entpackt = 0;
     foreach ($z as $name => $e) {
         $word = $typ === 'word' && preg_match('#^word/(document|header\d*|footer\d*)\.xml$#', $name);
         $strings = $typ === 'excel' && $name === 'xl/sharedStrings.xml';
         $blatt = $typ === 'excel' && preg_match('#^xl/worksheets/sheet\d+\.xml$#', $name);
         $typen = $alsDokument && $name === '[Content_Types].xml';
         if (!$word && !$strings && !$blatt && !$typen) continue;
+        if (($entpackt += $e['roh']) > QS_ZIP_ENTPACKT_MAX) return null;   // wie eine nicht lesbare Datei
         $xml = qs_zip_inhalt($daten, $e);
         if ($xml === null) return null;
         $vorher = $n; $neu = $xml;

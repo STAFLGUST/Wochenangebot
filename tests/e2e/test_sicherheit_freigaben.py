@@ -65,7 +65,7 @@ FAELLE = [[None, '172.18.0.3', '203.0.113.7'],            # ohne Angabe: private
 TMP = tempfile.mkdtemp(prefix='wa-proxy-')
 with open(os.path.join(TMP, 'wa-proxy-4-' + hashlib.sha256(b'schon-mal-aufgeloest.invalid').hexdigest() + '.json'), 'w') as fh:
     json.dump(['127.0.0.5'], fh)
-env = {k: v for k, v in os.environ.items() if k != 'WA_TRUSTED_PROXIES'}
+env = {k: v for k, v in os.environ.items() if k not in ('WA_TRUSTED_PROXIES', 'WA_DATEN_INTERN')}   # ohne Datenordner: Merkdatei im Temp-Ordner
 env['TMPDIR'] = TMP
 outs = [subprocess.run(['php', '-r', PHP, REPO, json.dumps(f)], capture_output=True, text=True, env=env).stdout.strip() or 'Fehler' for f in FAELLE]
 check('ohne WA_TRUSTED_PROXIES: wie bisher (private Gegenstelle)', outs[0] == '203.0.113.7', outs[0])
@@ -83,6 +83,9 @@ echo json_encode([dummy_kosten([password_hash('x', PASSWORD_BCRYPT, ['cost' => 1
 aus = subprocess.run(['php', '-r', DUMMY, REPO], capture_output=True, text=True).stdout
 check('Vergleichswert für unbekannte Namen mit denselben Kosten wie die gespeicherten Passwörter (z. B. PHP 8.4: 12)', aus == '[12,11,10,10]', aus)
 check('aufgelöste Proxy-Adresse wird gemerkt', any(f.startswith('wa-proxy-') and f.endswith('.json') and f != 'wa-proxy-4-' + hashlib.sha256(b'schon-mal-aufgeloest.invalid').hexdigest() + '.json' for f in os.listdir(TMP)), os.listdir(TMP))
+INTERN = tempfile.mkdtemp(prefix='wa-intern-')
+subprocess.run(['php', '-r', PHP, REPO, json.dumps(FAELLE[4])], capture_output=True, text=True, env={**env, 'WA_DATEN_INTERN': INTERN})
+check('Mitarbeiterseite (WA_DATEN_INTERN) merkt im internen Ordner – die Kundenseite schreibt dort nicht', any(f.startswith('wa-proxy-') for f in os.listdir(INTERN)), os.listdir(INTERN))
 compose = open(os.path.join(REPO, 'docker-compose.yml'), encoding='utf-8').read()
 check('Echtbetrieb vertraut nur Caddy', 'WA_TRUSTED_PROXIES: caddy' in compose)
 
@@ -317,6 +320,17 @@ check('ohne Kundenrecht: Kundenvorgänge nur als Vorgang (keine Firma, E-Mail, D
 check('… andere Vorgänge bleiben vollständig', any(e['a'] == 'user' and 'Eddi' in e['s'] for e in pl))
 al = json.dumps(A.call('log')[1]['entries'], ensure_ascii=False)
 check('mit Kundenrecht (Administrator) vollständig', 'Kantine Freigabe' in al)
+# Angebotsvorgänge tragen Kundenpreise „alt → neu“: ohne Zugang zum Angebot nur der Text (GR-002, wie draft)
+MON = time.strftime('%Y-%m', time.gmtime())
+storage_write('protokoll/' + MON, (doc('protokoll/' + MON) or []) + [{'t': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'u': 'admin', 'n': 'Administrator',
+              'r': 'admin', 'ip': '', 'a': 'draft', 's': 'Entwurf bearbeitet (Probe)', 'd': [{'f': 'Preis Wochenangebot Edeka', 'from': 'ohne eigenen Preis', 'to': '19,87 €/kg'}]}])
+A.call('user_save', {'username': 'rina', 'name': 'Rina Revision', 'role': 'viewer', 'active': True, 'password': 'Merk-Kennwort-31', 'mustChange': False,
+                     'grant': ['protokoll.sehen'], 'deny': ['angebot.zugang']})
+R = Client('198.51.100.43'); assert R.call('login', {'username': 'rina', 'password': 'Merk-Kennwort-31'})[0] == 200
+probe = lambda c: next((e for e in c.call('log')[1]['entries'] if e['s'] == 'Entwurf bearbeitet (Probe)'), {})
+check('ohne Zugang „Angebot“: Angebotsvorgang mit Text, ohne Kundenpreise (GR-002)', probe(R).get('masked') and 'd' not in probe(R)
+      and R.call('draft')[0] == 403, probe(R))
+check('… mit Zugang „Angebot“ vollständig', probe(P).get('d', [{}])[0].get('to') == '19,87 €/kg', probe(P))
 
 # ---------- Sicherheitsereignisse und Lagebild: dieselbe Maskierung wie die Protokollansicht ----------
 # Konto mit „sicherheit.sehen“ ohne „kunden.sehen“ zuerst anlegen und anmelden (danach schreibt kein Vorgang mehr ins

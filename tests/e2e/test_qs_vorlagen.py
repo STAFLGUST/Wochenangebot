@@ -24,9 +24,12 @@ import io
 import json
 import os
 import re
+import struct
+import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from xml.etree import ElementTree
 
 from playwright.sync_api import sync_playwright
@@ -245,6 +248,25 @@ for vnr, titel, inhalt in (('Vorlage U', 'Unausgeglichen', docx_roh({'word/docum
     schritt(Be, vx['id'], 'einreichen'); schritt(F, vx['id'], 'pruefen_freigeben')
     if vnr == 'Vorlage U': VU = vx
     else: VK = vx
+
+
+def zip_bombe(n):
+    """xlsx, deren n Verzeichniseinträge alle auf denselben gepackten Eintrag zeigen (je 30 MB entpackt, gepackt ~30 KB)"""
+    roh = b' ' * (30 * 1024 * 1024)
+    c = zlib.compressobj(9, zlib.DEFLATED, -15); komp = c.compress(roh) + c.flush()
+    crc = zlib.crc32(roh) & 0xffffffff
+    n0 = b'xl/worksheets/sheet1.xml'
+    lok = b'PK\x03\x04' + struct.pack('<HHHHHIIIHH', 20, 0, 8, 0, 0, crc, len(komp), len(roh), len(n0), 0) + n0 + komp
+    namen = [b'[Content_Types].xml'] + [b'xl/worksheets/sheet%d.xml' % i for i in range(1, n)]
+    vz = b''.join(b'PK\x01\x02' + struct.pack('<HHHHHHIIIHHHHHII', 20, 20, 0, 8, 0, 0, crc, len(komp), len(roh), len(x), 0, 0, 0, 0, 0, 0) + x for x in namen)
+    return lok + vz + b'PK\x05\x06' + struct.pack('<HHHHIIH', 0, 0, len(namen), len(namen), len(vz), len(lok), 0)
+
+
+# Sicherheitsdurchsicht 14.12.2026: ZIP-Bombe aus überlappenden Einträgen – vorher je Upload rund eine Minute Rechenzeit
+st, r = neu(Be, kapitel='1.1', art='V', nr='Vorlage B', titel='Bombe')
+vb = r['dokument']; t0 = time.time()
+st, r = hochladen(Be, vb['id'], vb['versionen'][0]['id'], 'Bombe.xlsx', zip_bombe(2000))
+check('ZIP-Bombe (2000 Einträge auf denselben Daten): sofort als nicht lesbar, keine Minute Rechenzeit', st == 200 and time.time() - t0 < 10, (st, round(time.time() - t0, 1)))
 vorher = blobs(); anzahl = len(L.call('qs_start')[1]['dokumente'])
 for name, b, text in (('unbekannte Vorlage', {'vorlage': 'dnix'}, 'gibt es nicht'), ('kein Vorlagen-Dokument', {'vorlage': ALT['id']}, 'keine Vorlage'),
                       ('Vorlage nur mit PDF', {'vorlage': VP['id']}, 'Word- oder Excel'), ('Vorlage nicht lesbar', {'vorlage': VA['id']}, 'keine lesbare'),

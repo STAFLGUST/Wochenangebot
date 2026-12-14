@@ -573,7 +573,7 @@ _Protokoll, Änderungstexte, Anmeldeversuche_
 - `protokoll_grenze(jetzt)` – Ältester aufbewahrter Monat (JJJJ-MM): laufender Monat minus PROTOKOLL_MONATE
 - `protokoll_monate()` – Monate des Protokolls, die aufbewahrt werden (neueste zuerst) – Protokollansicht bietet nur diese an
 - `protokoll_aufraeumen()` – Monatsdokumente vor der Grenze löschen; liefert die entfernten Monate (aufsteigend).
-- `protokoll_maskieren(entries, me)` – Einträge für einen Leser maskieren – eine Quelle für alle Leser des Protokolls (Aktion „log“, Sicherheitsereignisse und Lagebild im Modul Sicherheit, …
+- `protokoll_maskieren(entries, me)`
 - `audit(a, s, d, who, merge)`
 - `price_text(p)`
 - `sale_text(sale)`

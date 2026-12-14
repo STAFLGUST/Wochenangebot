@@ -221,8 +221,8 @@ check('merkliste: staff session is no customer', A.call('kunde_merkliste')[0] ==
 tok = M.csrf; M.csrf = 'falsch'
 check('merkliste: save needs customer csrf', M.call('kunde_merkliste_save', {'keys': ['a']})[0] == 403)
 M.csrf = tok
-code, r = M.call('kunde_merkliste_save', {'keys': ['10601|roastbeef|x', '10601|roastbeef|x', '', 5, 'a' * 300, 'Kalb|ä|ü#2', 'x\ny']})
-check('merkliste: saved, duplicates + invalid entries dropped', code == 200 and r['count'] == 2, r)
+code, r = M.call('kunde_merkliste_save', {'keys': ['10601|roastbeef|x', '10601|roastbeef|x', '', 5, 'a' * 300, 'Kalb|ä|ü#2', 'x\ny', '😀' * 51]})
+check('merkliste: saved, duplicates + invalid entries dropped (also over 200 bytes in 4-byte characters)', code == 200 and r['count'] == 2, r)
 M2 = Client('198.51.100.51'); M2.call('kunde_login', {'username': 'gasthaus.muster', 'password': 'Neu-Gesetzt-Kennwort-9'})
 check('merkliste: same list on another device', M2.call('kunde_merkliste')[1]['keys'] == ['10601|roastbeef|x', 'Kalb|ä|ü#2'])
 check('merkliste: limited to 1000 entries', M.call('kunde_merkliste_save', {'keys': [f'k{i}' for i in range(1500)]})[1]['count'] == 1000)
