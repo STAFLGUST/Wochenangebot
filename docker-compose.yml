@@ -26,7 +26,7 @@ services:
 
   caddy:
     # Fest über Version und Digest (vorher „caddy:2“ – wechselte unbemerkt); aktualisieren: docs/entwickler/08-betrieb.md, „Images aktualisieren“
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     restart: unless-stopped
     logging:                        # Container-Protokoll begrenzt: höchstens 3 × 10 MB je Dienst (sonst wächst es unbegrenzt)
       driver: json-file
