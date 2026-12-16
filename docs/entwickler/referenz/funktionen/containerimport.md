@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-39 Dateien, 421 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+42 Dateien, 439 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -16,6 +16,17 @@ _Aktionen: Modul Container-Import – Container (im Code „sendung“) mit Lief
 _Aktionen: Modul Container-Import – Kalkulation je Container (Auftrag des Inhabers 20.11.2026; Rechenkern und Fassungen in app/api/module/containerimport/kalkulation.php)._
 
 - `ci_kalk_container(id)` – Container (404) mit dem Schnappschuss, den eine endgültige Fassung festhält
+
+## `app/api/module/containerimport/auswertung.php`
+
+_Container-Import · Auswertung je Lieferant, Schlachthof und Farmer und die Partie eines Containers im Bestand (Auftrag des Inhabers 16.12.2026: sehen, von welchem Lieferanten, Schlachthof und Farmer die Ware kommt …_
+
+- `ci_ausw_tag(s)` – Tag eines Containers für Zeitraum und Filter: Schlachtung (von), sonst der Tag, an dem er angelegt wurde
+- `ci_auswertung(von, bis, archiv)` – Auswertung der Container, deren Tag im Zeitraum liegt ($von, $bis: JJJJ-MM-TT, '' = offen); archivierte nur mit $archiv.
+- `ci_ausw_farmer(b)` – Farmer für Zeilen und Befunde: Kennung (öffnet ihn), Name, eigene Nummer
+- `ci_ausw_dazu(zeilen, schluessel, kopf, c, punkte)` – Einen Container in die Zeile $schluessel zählen.
+- `ci_ausw_ordnen(zeilen)` – Zeilen für die Antwort: Ampel (rot: eine Bewertung „nicht vernachlässigbar“, ein Farmer mit Befund oder ein kritischer Punkt; gelb: offene Punkte oder …
+- `ci_bestand_partie(partie)` – Partie eines Containers im Bestand: alle Zeilen der Bestandsliste mit derselben Partienummer, verglichen wie alle Nummern des Moduls (ci_nummer_norm: ohne …
 
 ## `app/api/module/containerimport/dokumente.php`
 
@@ -302,6 +313,22 @@ _Container-Import · EUDR_
 - `whisp_starten(geometrie)` – Abfrage für einen Umriss starten – die Funktion bekommt nur die Geometrie, Namen kann sie nicht versenden
 - `whisp_stand(token)` – Stand einer gestarteten Abfrage
 - `whisp_ergebnis(daten)` – Eigenschaften der ersten Fläche aus dem Ergebnis – nur einfache Werte mit harmlosen Namen (die Oberfläche maskiert sie zusätzlich); der zurückgelieferte …
+
+## `app/module/containerimport/auswertung.js`
+
+_STAFL-Plattform · Modul Container-Import – Ansicht „Auswertung“ und Bereich „Im Bestand“ im Fenster „Container“ (Auftrag des Inhabers 16.12.2026: je Lieferant, Schlachthof und Farmer sehen, woher die Ware kommt und …_
+
+- `zeitraeume()` – Wählbare Zeiträume ab dem Tag des Servers: [Schlüssel, Text, von, bis]
+- `sicht()`
+- `laden(frage)`
+- `inhalt()`
+- `tabelle()`
+- `zeile(z)`
+
+**Partie im Bestand (Reiter „Daten“ im Fenster „Container“)**
+
+- `bestandZeigen(s)`
+- `bestandHtml(d)`
 
 ## `app/module/containerimport/containerimport.js`
 
@@ -608,6 +635,15 @@ _Modul Container-Import, Reiter EUDR (app/module/containerimport/, Oberfläche c
 **Originale im QM-System (Schnittstelle qs_eingang_hochladen)**
 
 - `original(c, name, inhalt, lieferant, teil)` – Datei in Teilen an containerimport_eudr_original geben; Antwort des letzten Aufrufs.
+
+## `tests/e2e/test_containerimport_auswertung.py`
+
+_Container-Import: Auswertung je Lieferant, Schlachthof und Farmer (Aktion containerimport_auswertung, app/api/module/containerimport/auswertung.php, Oberfläche app/module/containerimport/auswertung.js) und Partie …_
+
+- `auswertung(client, frage)`
+- `zeile(r, je, name)`
+- `farmer(name, kennung, x, **mehr)`
+- `abschliessen(s, ergebnis, begruendung)`
 
 ## `tests/e2e/test_containerimport_dokumente.py`
 

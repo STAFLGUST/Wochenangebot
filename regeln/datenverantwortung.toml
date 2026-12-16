@@ -210,7 +210,7 @@ name = "bestand"
 eigentuemer = "bestand"
 bereich = "intern"
 trennstufe = 2   # Kundenseite liest nur noch den artikelauszug (ADR-007 Stufe 2b)
-leser = ["angebot", "einkauf", "crm"]   # crm: nur die MHD-Liste ohne Preise über mhd_liste_ohne_preise() (lib/bestand-mhd.php), Reiter „MHD-Ware“
+leser = ["angebot", "einkauf", "crm", "containerimport"]   # crm: nur die MHD-Liste ohne Preise über mhd_liste_ohne_preise() (lib/bestand-mhd.php), Reiter „MHD-Ware“ · containerimport: nur Partien ohne Einkaufspreise über bestand_partien() (lib/bestand.php), Partie eines Containers, mit bestand.sehen
 schutz = "vertraulich"
 beschreibung = "Bestandsliste: Partien, Mengen, MHD, Einkaufspreise, erwartete Zugänge (nie öffentlich, GR-001)"
 

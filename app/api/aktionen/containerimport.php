@@ -436,3 +436,4 @@ switch ($action) {
 }
 
 require __DIR__ . '/containerimport_kalkulation.php';   // Kalkulation je Container (eigene Datei)
+require __DIR__ . '/containerimport_auswertung.php';    // Auswertung je Lieferant, Schlachthof, Farmer; Partie im Bestand (eigene Datei)
