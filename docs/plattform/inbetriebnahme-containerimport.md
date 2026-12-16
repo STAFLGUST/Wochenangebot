@@ -604,8 +604,10 @@ eine eigene interne Referenz („Partie“, dann „Partie/2“, „Partie/3“ 
 und Code von TRACES), bleibt am Container nichts hängen. Ist offen, ob die Erklärung angekommen ist (Abbruch, Zeitlimit,
 verlorene Antwort, Fehler ohne Begründung wie „InternalSystemException“ oder Serverfehler 5xx), bleibt der Container gesperrt
 („Ausgang unklar“); „Status bei TRACES abrufen“ sucht dann über die interne Referenz: gefunden (nur, was TRACES nach dem Senden
-angelegt hat) → eingetragen; nicht gefunden → „noch nicht gefunden“, **wieder frei erst 15 Minuten nach dem Senden**
-(TRACES legt mitunter verspätet an). Den Stand fragt der Server höchstens einmal je Minute und Container ab, auch nach einem
+angelegt hat und genau mit dieser internen Referenz; ein Datum ohne Zeitzone mit 14 Stunden Spielraum, damit die eigene
+Erklärung nie übersehen wird) → eingetragen; nicht gefunden → „noch nicht gefunden“, **wieder frei erst 15 Minuten nach dem
+Senden** (TRACES legt mitunter verspätet an). Ein Vorgang der **Produktion** sperrt den Container immer, auch wenn der Server
+inzwischen auf die Testumgebung steht – so entsteht über Hin- und Herstellen nie eine zweite echte Erklärung. Den Stand fragt der Server höchstens einmal je Minute und Container ab, auch nach einem
 fehlgeschlagenen Versuch (TRACES bittet, nicht in kurzer Folge nachzufragen).
 
 **API-Zugang beantragen und einrichten (einmal; nur der Inhaber bzw. mit seiner Freigabe):**
@@ -629,7 +631,11 @@ Seite zeigt dann rot „Produktion“, der Verbindungstest entfällt (gibt es do
 die Übermittlung aus. Erklärungen aus der Testumgebung bleiben am Container mit ihrer Umgebung stehen (auch offene oder schon
 verfügbare); sie blockieren nichts – der Container lässt sich in der Produktion übermitteln, der Testvorgang wandert unter
 „Frühere Übermittlungen“. Ihr Stand lässt sich nach dem Umstellen nicht mehr abrufen (kein Knopf; der Server antwortet mit
-einer klaren Meldung). Container mit einer von Hand eingetragenen Referenznummer bleiben gesperrt.
+einer klaren Meldung). Container mit einer von Hand eingetragenen Referenznummer bleiben gesperrt. Umgekehrt gilt das nicht:
+Wird der Server von der Produktion zurück auf die Testumgebung gestellt, bleiben Container mit einer Erklärung der Produktion
+gesperrt (Meldung: zur Klärung wieder auf die Produktion stellen). Wird eine Erklärung der Produktion in TRACES zurückgezogen,
+storniert oder abgelehnt, nimmt „Status abrufen“ ihre Nummer aus den Feldern der Sorgfaltserklärung (am Vorgang bleibt sie
+sichtbar); danach lässt sich der Container neu übermitteln.
 
 **Abschalten:** die drei Werte in `.env` leeren, Schritt 4. Der Knopf verschwindet; Übermittlungen und Nummern bleiben.
 

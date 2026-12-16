@@ -185,16 +185,20 @@ function ci_traces_uebersicht(DOMXPath $p, DOMNode $o): array
     $status = strtoupper($t('status', 40));
     return ['uuid' => ci_traces_uuid($t('uuid', 40)), 'status' => preg_match('/^[A-Z_]{1,40}$/', $status) ? $status : '',
         'referenz' => preg_match('/^[A-Z0-9]{1,14}$/', $r = strtoupper($t('referenceNumber', 20))) ? $r : '', 'verifikation' => preg_match('/^[A-Z0-9]{5,35}$/', $v = strtoupper($t('verificationNumber', 40))) ? $v : '',
-        'info' => $t('referenceNumberInfo', 300), 'ablehnung' => $t('rejectionReason', 1000), 'mitteilung' => $t('communicationToOperator/c:content', 1000), 'zeit' => $t('date', 40)];
+        'info' => $t('referenceNumberInfo', 300), 'ablehnung' => $t('rejectionReason', 1000), 'mitteilung' => $t('communicationToOperator/c:content', 1000), 'zeit' => $t('date', 40),
+        'interneReferenz' => $t('internalReferenceNumber', 60)];
 }
 /* Hat TRACES diese Erklärung (Datum aus der Übersicht) erst nach dem Senden ($sendet, now()) angelegt? Voller Zeitpunkt mit
-   Spielraum für die Uhren; ohne Uhrzeit der Tag (UTC). Ältere Erklärungen mit derselben internen Referenz (z. B. von Hand in
-   TRACES angelegt) zählen nicht. */
+   Spielraum für die Uhren; ohne Uhrzeit der Tag (UTC); ohne Zeitzone (xs:dateTime erlaubt das, das Format von TRACES ist
+   ungeprüft) mit 14 Stunden Spielraum – sonst fiele die eigene Erklärung bei UTC-Angaben heraus und würde nach der Klärfrist
+   doppelt eingereicht. Ältere Erklärungen mit derselben internen Referenz (z. B. von Hand in TRACES angelegt) zählen nicht;
+   die Referenz ist je Versuch eindeutig (ci_traces_neuer_versuch). */
 function ci_traces_nach_senden(string $datum, string $sendet): bool
 {
     $d = strtotime($datum); $s = strtotime($sendet);
     if ($d === false || $s === false) return false;
-    return strlen($datum) <= 10 ? $datum >= gmdate('Y-m-d', $s) : $d >= $s - CI_TRACES_UHR;
+    if (strlen($datum) <= 10) return $datum >= gmdate('Y-m-d', $s);
+    return $d >= $s - (preg_match('/(Z|[+-]\d{2}:?\d{2})$/i', trim($datum)) ? CI_TRACES_UHR : 14 * 3600 + CI_TRACES_UHR);
 }
 
 /* Hat „traces“ einen Vorgang (vorgemerkt oder mit Kennung)? Sonst stehen dort nur frühere Vorgänge und die Zahl der Versuche. */
@@ -207,9 +211,11 @@ function ci_traces_nummer_vergeben(string $nr, ?array $t): bool
     return false;
 }
 
-/* Darf dieser Container jetzt in dieser Umgebung eingereicht werden? Sonst fail (409). Ein Vorgang der anderen Umgebung
-   (auch vorgemerkt oder schon mit Nummern) blockiert nicht – er wandert beim Einreichen nach „frueher“. Eine von Hand
-   eingetragene Referenznummer (nicht von TRACES in der Produktion vergeben) blockiert immer: die Erklärung liegt dann schon dort. */
+/* Darf dieser Container jetzt in dieser Umgebung eingereicht werden? Sonst fail (409). Ein Vorgang der Testumgebung (auch
+   vorgemerkt oder schon mit Nummern) blockiert die Produktion nicht – er wandert beim Einreichen nach „frueher“. Ein Vorgang der
+   Produktion blockiert immer, auch wenn der Server inzwischen auf die Testumgebung steht (sonst: Produktion → Test → Produktion
+   = zweite echte Erklärung). Eine von Hand eingetragene Referenznummer (nicht von TRACES in der Produktion vergeben) blockiert
+   immer: die Erklärung liegt dann schon dort. */
 function ci_traces_einreichbar(array $s, string $umgebung): void
 {
     if (!($s['aktiv'] ?? true) || ($s['partie'] ?? '') === '') fail('Übermitteln lässt sich nur ein laufender Container mit Partienummer (sie ist die interne Referenz bei TRACES).', 409);
@@ -218,9 +224,12 @@ function ci_traces_einreichbar(array $s, string $umgebung): void
     $nr = $s['dds']['referenz'] ?? '';
     if ($nr !== '' && !ci_traces_nummer_vergeben($nr, $t))
         fail('Am Container steht schon die Referenznummer ' . $nr . ' (von Hand eingetragen) – die Erklärung liegt also schon bei TRACES; eine Übermittlung würde sie doppelt einreichen. Ist die Nummer falsch, sie zuerst im Feld „Referenznummer“ löschen und speichern.', 409);
-    if (!ci_traces_vorgang($t) || ($t['umgebung'] ?? '') !== $umgebung) return;
-    if (!empty($t['sendet'])) fail('Die Erklärung wird gerade übermittelt oder ihr Ausgang ist unklar – bitte „Status bei TRACES abrufen“.', 409);
-    if (!in_array($t['status'] ?? '', CI_TRACES_NEU_MOEGLICH, true)) fail('Für diesen Container ist bereits eine Erklärung bei TRACES eingereicht.', 409);
+    $fremd = ($t['umgebung'] ?? '') !== $umgebung;
+    if (!ci_traces_vorgang($t) || ($fremd && ($t['umgebung'] ?? '') !== 'produktion')) return;
+    $klaeren = $fremd ? ' Zur Klärung den Server wieder auf die Produktion stellen.' : '';
+    if (!empty($t['sendet'])) fail($fremd ? 'Eine Übermittlung in der Produktion ist noch unklar – solange lässt sich der Container nicht erneut übermitteln.' . $klaeren
+        : 'Die Erklärung wird gerade übermittelt oder ihr Ausgang ist unklar – bitte „Status bei TRACES abrufen“.', 409);
+    if (!in_array($t['status'] ?? '', CI_TRACES_NEU_MOEGLICH, true)) fail('Für diesen Container ist bereits eine Erklärung bei TRACES' . ($fremd ? ' in der Produktion' : '') . ' eingereicht.' . $klaeren, 409);
 }
 /* Neuer Versuch: Nummer (jeder Versuch zählt, auch ohne Kennung – so bleibt die interne Referenz eindeutig, selbst wenn TRACES
    die Erklärung eines abgebrochenen Versuchs spät anlegt) und frühere Vorgänge samt dem bisherigen → [versuch, frueher] */
@@ -235,9 +244,12 @@ function ci_traces_neuer_versuch(?array $t): array
 function ci_traces_uebernehmen(array $s, array $u): array
 {
     $s['traces'] = ['status' => $u['status'], 'referenz' => $u['referenz'], 'verifikation' => $u['verifikation'], 'info' => $u['info'], 'ablehnung' => $u['ablehnung'],
-        'mitteilung' => $u['mitteilung'], 'abgefragt' => now()] + $s['traces'];
-    if ($u['referenz'] !== '' && $s['traces']['umgebung'] === 'produktion')
-        $s = ['dds' => ['referenz' => $u['referenz'], 'datum' => ortstag($s['traces']['eingereicht']['t'] ?? now())], 'ddsVerifikation' => $u['verifikation']] + $s;
+        'mitteilung' => $u['mitteilung'], 'zeit' => $u['zeit'], 'abgefragt' => now()] + $s['traces'];   // zeit: Datum laut TRACES, wie geliefert
+    if ($u['referenz'] === '' || $s['traces']['umgebung'] !== 'produktion') return $s;
+    if (!in_array($u['status'], CI_TRACES_NEU_MOEGLICH, true))
+        return ['dds' => ['referenz' => $u['referenz'], 'datum' => ortstag($s['traces']['eingereicht']['t'] ?? now())], 'ddsVerifikation' => $u['verifikation']] + $s;
+    // zurückgezogen, storniert oder abgelehnt: die Nummer gilt nicht mehr für die Zollanmeldung – aus den Feldern nehmen (steht weiter am Vorgang)
+    if (($s['dds']['referenz'] ?? '') === $u['referenz']) $s = ['dds' => ['referenz' => '', 'datum' => ''], 'ddsVerifikation' => ''] + $s;
     return $s;
 }
 /* Nach einer Übermittlung ohne Erklärung bei TRACES: der Vorgang zählt nicht; frühere Vorgänge und die Zahl der Versuche bleiben */

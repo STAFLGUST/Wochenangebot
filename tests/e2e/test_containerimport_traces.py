@@ -51,8 +51,8 @@ kurz = lambda el: el.tag.split('}')[1]
 
 
 # ---------- nachgebautes TRACES (Antworten wie in den Beispielen der Doku, Stand 16.12.2026) ----------
-SPIEL = {'modus': 'ok', 'anfragen': [], 'antworten': [], 'warten': 0, 'vorher': None}   # modus: ok | ablehnen | anmeldung | abbruch (Antwort und Erklärung verloren)
-DDS = {}   # Kennung → {'ref': interne Referenz, 'stand': analyse | fertig | abgelehnt, 'zeit': angelegt (UTC)}
+SPIEL = {'modus': 'ok', 'anfragen': [], 'antworten': [], 'warten': 0, 'vorher': None, 'anfang': False}   # modus: ok | ablehnen | anmeldung | abbruch (Antwort und Erklärung verloren); anfang: Suche nach interner Referenz trifft auch längere
+DDS = {}   # Kennung → {'ref': interne Referenz, 'stand': analyse | fertig | abgelehnt | zurueck, 'zeit': angelegt (UTC)}
 
 
 def jetzt_utc():
@@ -97,7 +97,8 @@ def uebersicht(u):
     d = DDS[u]
     teile = {'analyse': '<ns3:referenceNumberInfo>Under system analysis</ns3:referenceNumberInfo><ns3:status>SUBMITTED</ns3:status>',
              'fertig': '<ns3:referenceNumber>26DE7XTVCZAQ2S</ns3:referenceNumber><ns3:referenceNumberInfo>Assigned</ns3:referenceNumberInfo><ns3:verificationNumber>SFFCB4Y3</ns3:verificationNumber><ns3:status>AVAILABLE</ns3:status>',
-             'abgelehnt': '<ns3:referenceNumberInfo>Rejected</ns3:referenceNumberInfo><ns3:status>REJECTED</ns3:status><ns3:rejectionReason>Geolocation &lt;b&gt;outside&lt;/b&gt; the declared country</ns3:rejectionReason>'}[d['stand']]
+             'abgelehnt': '<ns3:referenceNumberInfo>Rejected</ns3:referenceNumberInfo><ns3:status>REJECTED</ns3:status><ns3:rejectionReason>Geolocation &lt;b&gt;outside&lt;/b&gt; the declared country</ns3:rejectionReason>',
+             'zurueck': '<ns3:referenceNumber>26DE7XTVCZAQ2S</ns3:referenceNumber><ns3:referenceNumberInfo>Withdrawn</ns3:referenceNumberInfo><ns3:verificationNumber>SFFCB4Y3</ns3:verificationNumber><ns3:status>WITHDRAWN</ns3:status>'}[d['stand']]
     return (f'<ns5:ddsOverviewList><ns3:uuid>{u}</ns3:uuid><ns3:internalReferenceNumber>{d["ref"]}</ns3:internalReferenceNumber>{teile}'
             f'<ns3:date>{d["zeit"]}</ns3:date><ns3:updatedBy>User3 User3</ns3:updatedBy><ns3:version>1</ns3:version></ns5:ddsOverviewList>')
 
@@ -144,7 +145,8 @@ class Traces(http.server.BaseHTTPRequestHandler):
             u = body.find('d:uuidList', NS).text
             return self.antwort(200, liste('GetDdsResponse', [u])) if u in DDS else self.antwort(500, nicht_gefunden())
         if a['was'] == 'GetDdsByInternalReferenceRequest':
-            treffer = [u for u, d in DDS.items() if d['ref'] == body.find('d:internalReference', NS).text]
+            ref = body.find('d:internalReference', NS).text
+            treffer = [u for u, d in DDS.items() if d['ref'] == ref or (SPIEL['anfang'] and d['ref'].startswith(ref))]
             return self.antwort(200, liste('GetDdsByInternalReferenceResponse', treffer)) if treffer else self.antwort(500, nicht_gefunden())
         self.antwort(500, fault('unbekannt'))
 
@@ -437,6 +439,33 @@ z = [zugang(WA_TRACES_URL=u) for u in ('http://example.org/tracesnt/', 'http://1
 check('WA_TRACES_URL (nur Tests) nur für http://127.0.0.1 – sonst aus; ohne sie die Testumgebung von TRACES', z[:3] == [None] * 3 and z[3]['basis'] == 'http://127.0.0.1:9/tracesnt/'
       and zugang()['basis'] == 'https://acceptance.eudr.webcloud.ec.europa.eu/tracesnt/' and zugang()['umgebung'] == 'test' and zugang(TRACES_URL='https://example.org/') is None, z)
 
+# ---------- Datum von TRACES: mit und ohne Zeitzone ----------
+def nach_senden(paare):
+    """ci_traces_nach_senden(datum, sendet) je Paar (PHP auf der Kommandozeile, deutsche Zeit wie der Server)"""
+    code = 'define("WA_API", 1); date_default_timezone_set("Europe/Berlin"); require $argv[1]; echo json_encode(array_map(fn($p) => ci_traces_nach_senden($p[0], $p[1]), json_decode($argv[2], true)));'
+    p_ = subprocess.run(['php', '-r', code, '--', os.path.join(REPO, 'app/api/module/containerimport/traces.php'), json.dumps(paare)], capture_output=True, text=True, timeout=30, env={'PATH': os.environ['PATH']})
+    return json.loads(p_.stdout or 'null')
+
+
+g = '2026-12-16T10:00:00Z'
+check('Datum von TRACES: mit Zeitzone 5 Minuten Spielraum; ohne Zeitzone (UTC ohne „Z“ möglich) wird die eigene Erklärung nicht übersehen; nur Tag; Tage davor zählen nicht',
+      nach_senden([['2026-12-16T10:00:01.123Z', g], ['2026-12-16T09:50:00Z', g], ['2026-12-16T10:00:01.123', g], ['2026-12-16T10:00:01+01:00', g],
+                   ['2026-12-16', g], ['2026-12-15T10:00:00', g], ['2026-12-15', g]]) == [True, False, True, False, True, False, False])
+
+# ---------- Suche über die interne Referenz trifft nur genau diese ----------
+tp = abschliessen(neu('TR-P', hs='0201 30', mengeKg=100))
+SPIEL['modus'] = 'abbruch'
+rufe(I, 'containerimport_traces_einreichen', {'id': tp['id']})
+SPIEL['modus'] = 'ok'
+fremd_u = str(uuidlib.uuid4())
+DDS[fremd_u] = {'ref': 'TR-P0', 'stand': 'fertig', 'zeit': jetzt_utc()}   # Erklärung einer anderen Partie, nach dem Senden angelegt
+SPIEL['anfang'] = True
+vor_minuten(tp['id'])
+st, r = status(tp)
+check('Findet die Suche eine Erklärung mit längerer interner Referenz (anderer Partie): nicht übernommen, Container nach der Klärfrist frei',
+      st == 200 and r.get('frei') is True and not vorgang(r, 'TR-P') and fremd_u not in json.dumps(container(r, 'TR-P')), (st, r.get('error'), container(r, 'TR-P').get('traces')))
+SPIEL['anfang'] = False
+
 # ---------- Umstellen auf die Produktion: zweiter Server auf denselben Daten ----------
 # TRACES_URL der Produktion, gesendet wird aber nur an den Nachbau (WA_TRACES_URL ausdrücklich gesetzt, nie geerbt). Port: in dieser Gruppe ohne Mail frei.
 PROD = 'https://eudr.webcloud.ec.europa.eu/tracesnt/'
@@ -498,6 +527,18 @@ check('Von TRACES in der Produktion vergebene Nummern lassen sich von Hand nicht
       and container(r, 'TR-5')['ddsVerifikation'] == 'SFFCB4Y3' and container(r, 'TR-5')['traces'] == t and container(r, 'TR-5')['notiz'] == 'nach TRACES', (st, container(r, 'TR-5').get('dds')))
 st, r = rufe(I, 'containerimport_traces_status', {'id': t5['id']})
 check('Zurück auf dem Server der Testumgebung: Stand eines Vorgangs der Produktion → 409 mit klarer Meldung', st == 409 and 'Produktion von TRACES' in r.get('error', ''), (st, r))
+anfragen = len(SPIEL['anfragen'])
+st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t5['id']})
+check('Nie doppelt über Umstellen: auf dem Server der Testumgebung blockiert die Erklärung der Produktion jede neue Übermittlung (409), nichts geht hinaus',
+      st == 409 and 'in der Produktion eingereicht' in r.get('error', '') and 'auf die Produktion stellen' in r.get('error', '') and len(SPIEL['anfragen']) == anfragen
+      and vorgang(stand(I), 'TR-5')['umgebung'] == 'produktion', (st, r))
+tu = abschliessen(neu('TR-U', hs='0201 30', mengeKg=100))
+SPIEL['modus'] = 'abbruch'
+st, r = rufe(P, 'containerimport_traces_einreichen', {'id': tu['id']})
+SPIEL['modus'] = 'ok'
+st2, r2 = rufe(I, 'containerimport_traces_einreichen', {'id': tu['id']})
+check('Unklare Übermittlung in der Produktion: auch auf dem Server der Testumgebung gesperrt (409), sie bleibt der aktuelle Vorgang',
+      st == 200 and st2 == 409 and 'noch unklar' in r2.get('error', '') and vorgang(stand(I), 'TR-U').get('sendet') and vorgang(stand(I), 'TR-U')['umgebung'] == 'produktion', (st, st2, r2))
 
 # ---------- Oberfläche ----------
 t6 = abschliessen(neu('TR-6', hs='0201 30', mengeKg=18000))
@@ -563,6 +604,17 @@ with sync_playwright() as pw:
     m.context.close()
     br.close()
 check('Keine JavaScript-Fehler', not errs, errs)
+
+# Zurückgezogene Erklärung der Produktion: ihre Nummer gilt nicht mehr für die Zollanmeldung – aus den Feldern, neue Übermittlung möglich
+DDS[vorgang(stand(I), 'TR-5')['uuid']]['stand'] = 'zurueck'
+st, r = status(t5, P)
+s5 = container(r, 'TR-5')
+check('Produktion zurückgezogen: Stand WITHDRAWN mit Nummer am Vorgang, Felder der Sorgfaltserklärung geleert',
+      st == 200 and s5['traces']['status'] == 'WITHDRAWN' and s5['traces']['referenz'] == '26DE7XTVCZAQ2S' and s5['dds'] == {'referenz': '', 'datum': ''} and s5['ddsVerifikation'] == '', (st, r.get('error'), s5.get('dds')))
+st, r = rufe(P, 'containerimport_traces_einreichen', {'id': t5['id']})
+t = vorgang(r, 'TR-5')
+check('Nach dem Zurückziehen: neue Erklärung in der Produktion möglich, die zurückgezogene unter „frueher“', st == 200 and t['umgebung'] == 'produktion' and t['interneReferenz'] == 'TR-5/4'
+      and t['frueher'][-1]['status'] == 'WITHDRAWN', (st, r.get('error'), t))
 check('Die Seite rief TRACES nie selbst ab', not [u for u in fremd if 'traces' in u.lower() or 'europa.eu' in u], fremd)
 
 with open(os.path.join(WORK, 'php-containerimport_traces.log'), encoding='utf-8', errors='replace') as fh:

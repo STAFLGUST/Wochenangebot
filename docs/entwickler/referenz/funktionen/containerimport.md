@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-43 Dateien, 471 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+43 Dateien, 472 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -843,6 +843,12 @@ _Container-Import · EUDR_
 **WA_TRACES_URL nur auf diesem Rechner**
 
 - `zugang(**env)` – ci_traces_zugang() mit diesen Umgebungsvariablen (PHP auf der Kommandozeile, Testzugang)
+
+**Datum von TRACES: mit und ohne Zeitzone**
+
+- `nach_senden(paare)` – ci_traces_nach_senden(datum, sendet) je Paar (PHP auf der Kommandozeile, deutsche Zeit wie der Server)
+
+**Suche über die interne Referenz trifft nur genau diese**
 
 **Umstellen auf die Produktion: zweiter Server auf denselben Daten**
 

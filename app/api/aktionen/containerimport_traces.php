@@ -38,6 +38,7 @@ switch ($action) {
                 $doc = eudr_sendungen();
                 [$i, $jetzt] = eudr_holen($doc, $id);
                 if ($merkmal($jetzt) !== $merkmal($s)) fail('Der Container wurde inzwischen geändert oder schon übermittelt – bitte neu laden.', 409);
+                ci_traces_einreichbar($jetzt, $z['umgebung']);   // inzwischen von Hand eine Nummer eingetragen oder archiviert: nicht senden
                 $doc['liste'][$i]['traces'] = ['umgebung' => $z['umgebung'], 'interneReferenz' => $ref, 'sendet' => eudr_wer($me), 'gesendet' => $gesendet, 'versuch' => $versuch]
                     + ($frueher ? ['frueher' => $frueher] : []);
                 eudr_sendungen_schreiben($doc);
@@ -59,6 +60,7 @@ switch ($action) {
                 if ($uuid !== '') {
                     $neu = ['uuid' => $uuid, 'status' => '', 'eingereicht' => eudr_wer($me)];
                     if ($eigen) $jetzt['traces'] = $neu + array_diff_key($t, ['sendet' => 1, 'unklar' => 1]);
+                    elseif (($t['uuid'] ?? '') === $uuid) return;   // „Status abrufen“ hat sie schon über die interne Referenz eingetragen
                     else {   // inzwischen anders belegt: die Kennung trotzdem sichern (nie verwerfen), der bisherige Stand nach „frueher“
                         [$versuch, $frueher] = ci_traces_neuer_versuch($t);
                         $jetzt['traces'] = $neu + ['umgebung' => $z['umgebung'], 'interneReferenz' => $ref, 'gesendet' => $gesendet, 'versuch' => $versuch] + ($frueher ? ['frueher' => $frueher] : []);
@@ -108,7 +110,8 @@ switch ($action) {
                     . htmlspecialchars($t['interneReferenz'], ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</dds:internalReference></dds:GetDdsByInternalReferenceRequest>');
                 $liste = array_map(fn($o) => ci_traces_uebersicht($p, $o), iterator_to_array($p->query('/s:Envelope/s:Body/*/d:ddsOverviewList')));
                 $liste = array_values(array_filter($liste, fn($x) => $x['uuid'] !== ''   // über die interne Referenz zählt nur, was TRACES nach dem Senden angelegt hat
-                    && (!empty($t['uuid']) ? $x['uuid'] === $t['uuid'] : ci_traces_nach_senden($x['zeit'], $t['sendet']['t']))));
+                    && (!empty($t['uuid']) ? $x['uuid'] === $t['uuid'] : ci_traces_nach_senden($x['zeit'], $t['sendet']['t'])
+                        && in_array($x['interneReferenz'], ['', $t['interneReferenz']], true))));   // nie die Erklärung einer anderen Partie (falls TRACES nach Anfang sucht)
                 usort($liste, fn($a, $b) => strcmp($b['zeit'], $a['zeit']));   // mehrere zur Referenz: die jüngste
                 $u = $liste[0] ?? null;
                 if (!$u && !empty($t['uuid'])) throw new CiTracesFehler('TRACES kennt die Erklärung ' . $t['uuid'] . ' nicht (mehr).');

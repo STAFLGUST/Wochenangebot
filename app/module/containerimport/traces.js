@@ -38,7 +38,8 @@
     if (!el) return;
     const T = S.d.traces || { eingerichtet: false }, t = s.traces || {}, darf = S.d.rechte.bearbeiten;
     const aktiv = !!(t.uuid || t.sendet), hier = aktiv && t.umgebung === T.umgebung, bereit = s.abschluss?.ergebnis === 'vernachlaessigbar';
-    const neu = !hier || (!!t.uuid && NEU_MOEGLICH.includes(t.status));   // ein Vorgang der anderen Umgebung blockiert nicht (ci_traces_einreichbar)
+    // ein Vorgang der Testumgebung blockiert die andere Umgebung nicht, einer der Produktion immer (ci_traces_einreichbar)
+    const neu = !aktiv || (!hier && t.umgebung !== 'produktion') || (!!t.uuid && NEU_MOEGLICH.includes(t.status));
     const [umg, umgKlasse] = umgebung(T.umgebung);
     const knoepfe = [
       darf && T.eingerichtet && bereit && neu ? `<button class="ci-knopf" type="button" id="traces-frage">${aktiv ? 'Neue Erklärung' : 'An TRACES'} übermitteln (${esc(umg)})</button>` : '',
@@ -50,7 +51,7 @@
       ${T.umgebung === 'test' ? '<p class="ci-klein ci-leise">Testumgebung: Nummern von dort gelten nicht für die Zollanmeldung und kommen nicht in die Felder oben.</p>' : ''}
       ${aktiv ? vorgang(t) : ''}
       ${!T.eingerichtet ? '<p class="ci-klein ci-leise">Auf dem Server nicht eingerichtet (Zugangsdaten fehlen) – die Nummern lassen sich oben von Hand eintragen.</p>'
-        : aktiv && !hier ? `<p class="ci-klein ci-leise">Diese Erklärung liegt in der ${esc(umgebung(t.umgebung)[0])} – der Server ist inzwischen auf die ${esc(umg)} eingestellt, ihr Stand lässt sich hier nicht mehr abrufen.</p>`
+        : aktiv && !hier ? `<p class="ci-klein ci-leise">Diese Erklärung liegt in der ${esc(umgebung(t.umgebung)[0])} – der Server ist inzwischen auf die ${esc(umg)} eingestellt, ihr Stand lässt sich hier nicht mehr abrufen.${neu ? '' : ' Solange sie gilt, lässt sich der Container nicht erneut übermitteln.'}</p>`
         : !aktiv && !bereit ? '<p class="ci-klein ci-leise">Übermitteln lässt sich, sobald die Bewertung mit „Risiko vernachlässigbar“ abgeschlossen ist.</p>'
         : t.uuid && !t.referenz && !neu ? '<p class="ci-klein ci-leise">Die Referenznummer vergibt TRACES nach seiner Prüfung – laut TRACES frühestens eine Stunde nach dem Übermitteln nachsehen.</p>' : ''}
       ${knoepfe ? `<p class="ci-traces-knoepfe">${knoepfe}<span id="traces-laeuft" class="ci-klein ci-leise" aria-live="polite"></span></p>` : ''}
