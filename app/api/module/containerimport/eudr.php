@@ -76,6 +76,9 @@ const EUDR_LAENDER = [
 const EUDR_PORTALE = [
     'gnw' => ['name' => 'Global Nature Watch', 'url' => 'https://www.globalnaturewatch.org/', 'hinweis' => 'Fläche als GeoJSON hochladen; Baumverlust seit 2021 und Warnmeldungen ansehen.'],
     'whisp' => ['name' => 'Whisp (FAO)', 'url' => 'https://whisp.openforis.org/', 'hinweis' => 'GeoJSON hochladen; für Rinder gibt Whisp noch kein eigenes Risiko aus – Baumbestand 2020 und Störungen nach 2020 ansehen.'],
+    // Landrechte statt Entwaldung (Auftrag des Inhabers 16.12.2026): zählt nur für das Kriterium „landrechte“, nie für „gegenpruefung“
+    'landmark' => ['name' => 'LandMark (Landrechte)', 'url' => 'https://landmarkmap.org/map', 'thema' => 'landrechte',
+                   'hinweis' => 'Lage der Fläche suchen; Ebenen „Indigenous Peoples’ and Local Community Lands“ und „Indicative Areas“ ansehen. Keine Daten heißt nicht, dass dort keine Rechte bestehen.'],
     'sonst' => ['name' => 'Andere Quelle', 'url' => '', 'hinweis' => ''],
 ];
 
@@ -312,6 +315,9 @@ function eudr_bekannt(array $neu, array $tabelle): ?array
 }
 
 /* Jüngste Gegenprüfung je Portal (nur diese zählt im Risikoprofil) */
+/* Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen) */
+function eudr_portal_thema(string $portal): string { return EUDR_PORTALE[$portal]['thema'] ?? 'entwaldung'; }
+
 function eudr_pruefungen_aktuell(array $b): array
 {
     $aus = [];
@@ -354,14 +360,17 @@ function eudr_betrieb_sicht(array $b): array
    $geoStand = Stand der Geolokalisierung (eudr_betrieb_sicht). */
 function eudr_betrieb_bewertung(array $b, string $geoStand): array
 {
-    $n = $b['bericht']; $pruefungen = eudr_pruefungen_aktuell($b); $gebiete = [$n['schutzgebiet'], $n['indigen']]; $recht = [$n['landnutzung'], $n['umwelt']];
+    $n = $b['bericht']; $alle = eudr_pruefungen_aktuell($b); $gebiete = [$n['schutzgebiet'], $n['indigen']]; $recht = [$n['landnutzung'], $n['umwelt']];
     $stufe = fn(bool $kritisch, bool $offen): string => $kritisch ? 'kritisch' : ($offen ? 'offen' : 'ok');
+    $pruefungen = array_filter($alle, fn($p) => eudr_portal_thema($p['portal']) === 'entwaldung');
+    $land = array_filter($alle, fn($p) => eudr_portal_thema($p['portal']) === 'landrechte');
     return [
         'geo' => $stufe($geoStand === 'fehler', false),
         'entwaldung' => $stufe($n['entwaldung'] === 'nicht_konform' || ($n['entwaldungHa'] ?? 0) > 0, $n['entwaldung'] === 'unbekannt'),
         'gegenpruefung' => $stufe((bool)array_filter($pruefungen, fn($p) => $p['ergebnis'] === 'befund' || ($p['verlustHa'] ?? 0) > 0), !$pruefungen),
         'gebiete' => $stufe(in_array('nicht_konform', $gebiete, true), in_array('unbekannt', $gebiete, true)),
         'legalitaet' => $stufe(in_array('nicht_konform', $recht, true), in_array('unbekannt', $recht, true)),
+        'landrechte' => $stufe((bool)array_filter($land, fn($p) => $p['ergebnis'] === 'befund'), !$land),
     ];
 }
 
@@ -370,11 +379,12 @@ function eudr_pruefung_pruefen(array $b, array $me): array
 {
     $datum = eudr_datum($b['datum'] ?? '', 'Datum der Prüfung', true);
     if ($datum === '') throw new InvalidArgumentException('Datum der Prüfung: bitte angeben.');
+    $portal = eudr_wahl($b['portal'] ?? null, array_keys(EUDR_PORTALE), 'Portal');
     return [
-        'portal' => eudr_wahl($b['portal'] ?? null, array_keys(EUDR_PORTALE), 'Portal'),
+        'portal' => $portal,
         'datum' => $datum,
         'ergebnis' => eudr_wahl($b['ergebnis'] ?? null, ['ohne_befund', 'befund'], 'Ergebnis'),
-        'verlustHa' => eudr_zahl($b['verlustHa'] ?? null, 'Baumverlust seit 2021'),
+        'verlustHa' => eudr_portal_thema($portal) === 'entwaldung' ? eudr_zahl($b['verlustHa'] ?? null, 'Baumverlust seit 2021') : null,
         'bemerkung' => eudr_text($b['bemerkung'] ?? '', 500, 'Bemerkung'),
     ] + eudr_wer($me);
 }
@@ -694,6 +704,15 @@ function eudr_kriterien(): array
             $ohne = eudr_bewertet($bs, 'gebiete', 'offen');
             if ($ohne || !$bs) return eudr_kriterium('gebiete', $titel, 'offen', 'Kein Nachweis, dass die Fläche außerhalb von Schutzgebieten und indigenen Gebieten liegt.', $ohne);
             return eudr_kriterium('gebiete', $titel, 'ok', 'Keine Überschneidung laut Bericht.');
+        },
+        'landrechte' => function (array $s, array $bs): array {
+            $titel = 'Indigenes und Gemeinschaftsland (eigene Prüfung in LandMark)';
+            if (!$bs) return eudr_kriterium('landrechte', $titel, 'offen', 'Ohne Farmer nicht bewertbar.');
+            $befund = eudr_bewertet($bs, 'landrechte', 'kritisch');
+            if ($befund) return eudr_kriterium('landrechte', $titel, 'kritisch', 'Die Fläche überschneidet sich laut LandMark mit Land indigener Völker oder lokaler Gemeinschaften – Landrechte und Zustimmung beim Lieferanten klären.', $befund);
+            $ohne = eudr_bewertet($bs, 'landrechte', 'offen');
+            if ($ohne) return eudr_kriterium('landrechte', $titel, 'offen', 'Noch nicht in LandMark geprüft – Lage der Fläche ansehen und das Ergebnis am Farmer eintragen.', $ohne);
+            return eudr_kriterium('landrechte', $titel, 'ok', 'Laut LandMark keine Überschneidung bekannt (fehlende Daten schließen Rechte nicht aus).');
         },
         'legalitaet' => function (array $s, array $bs): array {
             $titel = 'Legalität nach dem Recht des Erzeugerlands';

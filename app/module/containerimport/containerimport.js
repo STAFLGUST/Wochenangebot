@@ -118,7 +118,7 @@
   const farmerNr = (b) => b.farmerNr || (betrieb(b.id) || {}).farmerNr || '';
   const containerVon = (id) => S.d.sendungen.filter((s) => s.betriebe.includes(id));
   /* Gesamtprüfung der Farmer eines Containers (farmerPruefung vom Server): wie viele in Ordnung und was fehlt */
-  const THEMA = { geo: 'Umriss', entwaldung: 'Entwaldung', gegenpruefung: 'eigene Prüfung', gebiete: 'Schutzgebiete', legalitaet: 'Legalität' };
+  const THEMA = { geo: 'Umriss', entwaldung: 'Entwaldung', gegenpruefung: 'eigene Prüfung', gebiete: 'Schutzgebiete', legalitaet: 'Legalität', landrechte: 'Landrechte' };
   const farmerStand = (p) => (p.gesamt ? `${p.inOrdnung} von ${p.gesamt} in Ordnung` : 'kein Farmer');
   const farmerFehlt = (p) => [p.ohneUnterlagen && `Unterlagen fehlen: ${p.ohneUnterlagen}`,
     ...Object.entries(p.themen).flatMap(([k, stufen]) => Object.entries(stufen).map(([stufe, n]) => `${THEMA[k]} ${stufe}: ${n}`))].filter(Boolean).join(' · ');
@@ -294,8 +294,8 @@
         </div>
         <p class="ci-klein ci-leise">Quelle: ${esc({ bericht: 'Entwaldungsbericht', geojson: 'GeoJSON des Lieferanten', koordinaten: 'eingefügte Koordinaten' }[b.quelle.art])}${b.quelle.datei ? ` „${esc(b.quelle.datei)}“` : ''}${b.quelle.anbieter ? ` · ${esc(b.quelle.anbieter)}` : ''}${b.quelle.lieferant ? ` · von ${esc(b.quelle.lieferant)}` : ''}${b.quelle.bezug ? ` · Bezugssystem ${esc(b.quelle.bezug)}` : ''} · eingelesen ${tag(b.erstellt.t)} von ${esc(b.erstellt.von)}${b.quelle.sha256 ? ` · Prüfsumme <span class="ci-zahlen" title="SHA-256 der Datei: ${esc(b.quelle.sha256)}">${esc(b.quelle.sha256.slice(0, 12))}…</span> · ${b.quelle.qm ? `Original im QM-System, Eingang, Ordner „${esc(b.quelle.qm.pfad)}“` : 'Original nicht im QM-System abgelegt'}` : ''}</p>
 
-        <h3 class="ci-h">Eigene Gegenprüfung der Entwaldung</h3>
-        <p class="ci-klein">Unabhängig vom Bericht des Lieferanten: Fläche herunterladen, im Portal hochladen und das Ergebnis hier eintragen.</p>
+        <h3 class="ci-h">Eigene Gegenprüfung: Entwaldung und Landrechte</h3>
+        <p class="ci-klein">Unabhängig vom Bericht des Lieferanten: Fläche herunterladen, im Portal hochladen und das Ergebnis hier eintragen. LandMark zeigt Land indigener Völker und lokaler Gemeinschaften – es zählt als eigener Punkt im Risikoprofil.</p>
         <div class="ci-auswertung" id="betrieb-auswertung" hidden></div>
         <div class="ci-portale"><button class="ci-knopf klein" type="button" data-export-betrieb="${esc(id)}">${icon('runter')}Fläche als GeoJSON</button>
           ${portale.filter(([, p]) => p.url).map(([, p]) => `<a class="ci-knopf klein" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.hinweis)}">${icon('aus')}${esc(p.name)}</a>`).join('')}
@@ -305,7 +305,7 @@
         ${darf ? `<div class="ci-raster drei ci-neu-pruefung">
           ${feld('Portal', 'p_portal', 'gnw', { wahl: portale.map(([k, p]) => [k, p.name]) })}
           ${feld('Geprüft am', 'p_datum', S.d.heute, { typ: 'date' })}
-          ${feld('Ergebnis', 'p_ergebnis', 'ohne_befund', { wahl: [['ohne_befund', 'ohne Befund'], ['befund', 'Befund: Baumverlust oder Warnmeldung']] })}
+          ${feld('Ergebnis', 'p_ergebnis', 'ohne_befund', { wahl: [['ohne_befund', 'ohne Befund'], ['befund', 'Befund: Baumverlust oder Warnmeldung bzw. Überschneidung mit Landrechten']] })}
           ${feld('Baumverlust seit 2021 (ha)', 'p_verlustHa', '', { zahl: true })}
           ${feld('Bemerkung', 'p_bemerkung', '', { breit: true })}
           <div class="ci-feld ci-unten"><button class="ci-knopf" type="button" id="betrieb-pruefung">${icon('plus')}Gegenprüfung eintragen</button></div>
@@ -315,6 +315,11 @@
       <div class="dlg-foot">${darf ? `<button class="ci-knopf" type="button" id="betrieb-archiv">${b.aktiv ? 'Archivieren' : 'Wiederherstellen'}</button>` : ''}<span class="spacer"></span>
         <button class="ci-knopf" type="button" data-zu>Schließen</button>${darf ? '<button class="ci-knopf primaer" type="submit">Speichern</button>' : ''}</div>`;
     oeffnen($('#dlg-betrieb'));
+    const fm = $('#betrieb-inhalt').elements;
+    if (fm.p_portal) {   // Baumverlust gibt es nur bei Portalen zur Entwaldung, nicht bei LandMark (Landrechte)
+      const umschalten = () => { const land = (S.d.portale[fm.p_portal.value] || {}).thema === 'landrechte'; fm.p_verlustHa.closest('.ci-feld').hidden = land; if (land) fm.p_verlustHa.value = ''; };
+      fm.p_portal.addEventListener('change', umschalten); umschalten();
+    }
     window.EUDR_KARTE.zeichnen($('#betrieb-karte'), { betriebe: [b], einzeln: true });
     auswertungZeigen(b, darf);
   }
