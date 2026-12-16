@@ -1,0 +1,262 @@
+{
+"type": "FeatureCollection",
+"name": "LandMark-Testdaten (erfunden, GR-007)",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"iso_code": "PRY",
+"country": "Paraguay",
+"identity": "Indigenous",
+"form_rec": "Acknowledged by govt",
+"doc_status": "Documented",
+"category": "Tierra Indígena",
+"data_src_s": "TESTQUELLE",
+"layer": "Indigenous Lands",
+"name": "Tierra Ejemplo Uno",
+"landmark_i": "TEST1"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+-58.005,
+-23.995
+],
+[
+-58.005,
+-24.005
+],
+[
+-57.995,
+-24.005
+],
+[
+-57.995,
+-23.995
+],
+[
+-58.005,
+-23.995
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"iso_code": "PRY",
+"country": "Paraguay",
+"identity": "Indigenous",
+"form_rec": "Not acknowledged by govt",
+"doc_status": "Held or used with formal land claim submitted",
+"category": "Tierra Indígena",
+"data_src_s": "TESTQUELLE",
+"layer": "Indigenous Lands",
+"name": "Tierra Ejemplo Dos",
+"landmark_i": "TEST2"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+-58.24,
+-24.0
+],
+[
+-58.24,
+-24.01
+],
+[
+-58.23,
+-24.01
+],
+[
+-58.23,
+-24.0
+],
+[
+-58.24,
+-24.0
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"iso_code": "PRY",
+"country": "Paraguay",
+"identity": "Community",
+"form_rec": "Acknowledged by govt",
+"doc_status": "Not documented",
+"category": "Tierra Indígena",
+"data_src_s": "TESTQUELLE",
+"layer": "Indigenous Lands",
+"name": "Comunidad Ejemplo",
+"landmark_i": "TEST3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.385,
+-24.005
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"iso_code": "PRY",
+"country": "Paraguay",
+"identity": "Indigenous",
+"form_rec": "Unknown",
+"doc_status": "Unknown",
+"category": "Indicative",
+"data_src_s": "TESTQUELLE",
+"layer": "Indicative",
+"name": "Pueblo Ejemplo",
+"landmark_i": "TEST4"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+-58.7,
+-23.9
+],
+[
+-58.7,
+-24.1
+],
+[
+-58.5,
+-24.1
+],
+[
+-58.5,
+-23.9
+],
+[
+-58.7,
+-23.9
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"iso_code": "DEU",
+"country": "Deutschland",
+"identity": "Indigenous",
+"form_rec": "Acknowledged by govt",
+"doc_status": "Documented",
+"category": "Tierra Indígena",
+"data_src_s": "TESTQUELLE",
+"layer": "Indigenous Lands",
+"name": "Anderes Land",
+"landmark_i": "TEST5"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+-58.005,
+-23.995
+],
+[
+-58.005,
+-24.005
+],
+[
+-57.995,
+-24.005
+],
+[
+-57.995,
+-23.995
+],
+[
+-58.005,
+-23.995
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"iso_code": "PRY",
+"country": "Paraguay",
+"identity": "Indigenous",
+"form_rec": "Acknowledged by govt",
+"doc_status": "Documented",
+"category": "Tierra Indígena",
+"data_src_s": "TESTQUELLE",
+"layer": "Indigenous Lands",
+"name": "Tierra Con Hueco",
+"landmark_i": "TEST6"
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-58.85,
+-23.95
+],
+[
+-58.85,
+-24.05
+],
+[
+-58.75,
+-24.05
+],
+[
+-58.75,
+-23.95
+],
+[
+-58.85,
+-23.95
+]
+],
+[
+[
+-58.81,
+-23.99
+],
+[
+-58.81,
+-24.01
+],
+[
+-58.79,
+-24.01
+],
+[
+-58.79,
+-23.99
+],
+[
+-58.81,
+-23.99
+]
+]
+]
+]
+}
+}
+]
+}

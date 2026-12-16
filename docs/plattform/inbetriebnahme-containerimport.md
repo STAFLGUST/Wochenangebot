@@ -527,3 +527,31 @@ offene Punkte sollen sich als Hinweis quittieren lassen.
   bearbeiten, CSRF, nicht nach dem Abschluss; `schluessel` des gesehenen Punkts, sonst 409).
 - **Rückweg:** Vorversion einspielen. Sie lässt `quittungen` unberührt (Speichern behält unbekannte Felder), zeigt sie aber
   nicht: quittierte Punkte sind dort wieder offen.
+
+## 20. LandMark automatisch abgleichen (ab dem Release mit dem Abgleich)
+
+Auftrag des Inhabers 16.12.2026 („geht das nicht automatisch?“): LandMark-Prüfung ohne Suchen auf der Karte.
+
+- **Daten auf dem eigenen Server:** Die Pakete „Indigenous Peoples' and Local Community Lands“ und „Indicative Areas“ von
+  LandMark (landmarkmap.org, Formular unter Data → Access data; Lizenz CC BY 4.0 laut Nutzungsbedingungen, CC BY-SA 4.0
+  laut Download-Seite – beide erlauben die gewerbliche Nutzung mit Quellenangabe). `deploy/landmark-laden.sh` lädt sie,
+  behält nur die Herkunftsländer (wie `EUDR_LAENDER` ohne die Länder mit hohem Risiko) und legt sie als
+  `daten-karte/landmark.sqlite` ab (rund 150 MB, nicht in den Sicherungen, nie ausgeliefert). Beim Abgleich geht nichts
+  an fremde Dienste. Stand 06/2026: Paraguay 866 Flächen und 183 Orte ohne Umriss, Argentinien 193 große Hinweisgebiete und
+  1 873 Orte, Brasilien, Bolivien, Kolumbien, Ecuador, Peru, Mexiko, Neuseeland; Uruguay hat in LandMark keine Daten.
+- **Einmalig auf dem Server** (nur mit Freigabe): `cd /opt/wochenangebot && sh deploy/landmark-laden.sh pruefen`, dann
+  `sh deploy/landmark-laden.sh` (Probe im Container, Download rund 700 MB, Umwandeln wenige Minuten, mindestens 8 GB frei).
+  Neue Fassung (etwa jährlich): Adressen aus dem Formular als `LANDMARK_QUELLEN="… …" sh deploy/landmark-laden.sh`.
+- **Im Reiter „Prüfung“ und im Fenster „Farmer“** steht über den Portalen der Kasten „Abgleich mit LandMark“: Flächen und
+  Orte im Umkreis von 10 km mit Abstand und Beschreibung (indigen/Gemeinschaft, staatlich anerkannt, dokumentiert,
+  Kategorie, Quelle) und ein Vorschlag. „In die Gegenprüfung übernehmen“ füllt das Formular (Portal LandMark, Ergebnis,
+  Bemerkung mit Datenstand) – eingetragen wird erst mit „Gegenprüfung eintragen“. Gespeichert wird beim Abgleich nichts.
+- **Vorschlag** (bewusst vorsichtig): „Befund“ nur bei Überschneidung mit einer eingezeichneten Fläche; „ohne Befund“ nur,
+  wenn keine Fläche und kein Ort näher als 1 km liegt; sonst kein Vorschlag (Grenzlage: Hinweisgebiet überschneidet oder
+  liegt nah, Ort ohne Umriss oder Fläche näher als 1 km) – das Ergebnis bleibt leer, der Bearbeiter entscheidet. Betrifft
+  vor allem Argentinien (Hinweisgebiete oft Zehntausende Hektar groß).
+- **Grenzen:** Fehlt eine Fläche in LandMark, heißt das nicht, dass keine Rechte bestehen. Datenstand nur so aktuell wie
+  der letzte Lauf des Skripts. Flächen über die Datumsgrenze (Chatham-Inseln) werden nicht richtig geprüft.
+- **Ohne geladene Daten** zeigt der Kasten „noch nicht geladen“; LandMark lässt sich wie bisher selbst öffnen.
+- **Neue Aktion** `containerimport_eudr_landmark` (GET, „EUDR ansehen“). **Rückweg:** Vorversion einspielen (der Kasten
+  fehlt dann); Daten entfernen mit `sh deploy/landmark-laden.sh entfernen`.

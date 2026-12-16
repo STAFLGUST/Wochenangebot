@@ -1,0 +1,4 @@
+# pyshp für deploy/karte/landmark.py – nur im Container beim Laden der LandMark-Daten (deploy/landmark-laden.sh).
+# Fest über Prüfsumme (pip --require-hashes), ohne Abhängigkeiten; reines Python, ein Rad für alle Rechner.
+pyshp==3.1.9 \
+    --hash=sha256:e20febdaaef14d153f7eabfb8143edfcf61ca6d454f20ba214076dc994901db1

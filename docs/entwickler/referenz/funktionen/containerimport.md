@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-37 Dateien, 407 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+39 Dateien, 421 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -242,6 +242,22 @@ _STAFL-Plattform · Modul Container-Import – Kalkulation je Container (Auftrag
 - `ci_kalk_sicht(k)` – Kalkulation für die Seite: je Fassung Eingabe und Ergebnis (mit den wirksamen Sätzen) – ein Entwurf frisch gerechnet mit den aktuellen Sätzen, eine …
 - `ci_kalk_uebersicht(doc)` – Übersicht für den Reiter: je Container Stand und Nummer der letzten Fassung
 
+## `app/api/module/containerimport/landmark.php`
+
+_Container-Import · EUDR_
+
+- `ci_landmark_pfad()`
+- `ci_landmark_db()` – Verbindung (nur lesend) oder null, wenn die Datei fehlt oder ein unbekanntes Format hat
+- `ci_landmark_stand()` – Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'erzeugt', 'flaechen', 'punkte'] oder null
+- `ci_landmark_ringe(blob)` – Ringe aus dem Format der Datei: Liste von Ringen [[x, y], …] in Grad × LM_FAKTOR
+- `ci_lm_innen(p, ringe)` – Liegt der Punkt innerhalb der Ringe (gerade/ungerade über alle Ringe: Löcher und Teilflächen zählen richtig)?
+- `ci_lm_punkt_strecke(p, a, b)`
+- `ci_lm_strecken(ring)` – Strecken eines Rings: [a, b, minx, miny, maxx, maxy]; ein Punkt ergibt eine Strecke der Länge 0
+- `ci_lm_abstand(farm, farmStrecken, rahmen, eintrag, punkt, grenze, budget, abbruch)` – Kleinster Abstand in Metern zwischen Farm und Eintrag (0 = Überschneidung oder enthalten), null = weiter als $grenze.
+- `ci_lm_beschreibung(e)` – Beschreibung eines Eintrags auf Deutsch (Art, Anerkennung, Kategorie, Quelle)
+- `ci_landmark_abgleich(geometrie)` – Abgleich einer Farm-Geometrie (normalisiert, WGS84).
+- `ci_landmark_text(stand, treffer, vorschlag, abbruch)` – Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen)
+
 ## `app/api/module/containerimport/schlachthoefe.php`
 
 _STAFL-Plattform · Modul Container-Import – Schlachthöfe_
@@ -325,6 +341,7 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `gegenpruefungHtml(b, darf)` – Eigene Prüfung eines Farmers (Bildauswertung, Portale, Whisp, Einträge, Formular): im Fenster „Farmer“ und im Reiter „Prüfung“ des Containers.
 - `gpEinrichten(b, darf)`
 - `auswertungZeigen(b, darf)` – Bildauswertung im Fenster „Farmer“: Wald Ende 2020 und Waldverlust seit 2021 in der Fläche – eine Schätzung aus den Kartenbildern (eudr-auswertung.js).
+- `landmarkZeigen(b, darf)` – Abgleich mit LandMark auf dem eigenen Server (containerimport_eudr_landmark, landmark.php): Flächen und Orte indigener Völker und lokaler Gemeinschaften im …
 - `vorschlagNehmen(d, portal)` – Vorschlag (Bildauswertung oder Whisp) in das Formular der Gegenprüfung schreiben; der Bearbeiter entscheidet und trägt selbst ein. dataset: ergebnis ('' = …
 - `whispPruefen()` – Whisp für den geöffneten Betrieb abfragen (Server: containerimport_eudr_whisp).
 - `whispZeigen(el, ergebnis, b)` – Ergebnis von Whisp als Vorschlag zeigen (Deutung: eudr-whisp.js); „Übernehmen“ füllt nur das Formular
@@ -703,6 +720,13 @@ _Container-Import: Kalkulation je Container (Aktionen containerimport_kalkulatio
 **Oberfläche**
 
 - `seite(user, vp, schema)`
+
+## `tests/e2e/test_containerimport_landmark.py`
+
+_Container-Import · EUDR_
+
+- `farmer(name, x, y)` – Farmer mit einem Quadrat von rund 1 km (Nordwestecke x/y) – Lage passend zu den Testflächen.
+- `lm(client, name)` – Abgleich eines Farmers (GET mit Kennung in der Adresse) – name: Name eines Testfarmers oder eine Kennung.
 
 ## `tests/e2e/test_containerimport_schlachthof.py`
 

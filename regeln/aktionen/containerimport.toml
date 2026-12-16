@@ -45,6 +45,10 @@ schreibend = true
 oberflaeche = "containerimport.intern"
 schreibend = true
 
+# Abgleich eines Farmers mit den LandMark-Daten auf dem eigenen Server (Land indigener Völker und lokaler Gemeinschaften): nur lesen
+[aktion.containerimport_eudr_landmark]
+oberflaeche = "containerimport.intern"
+
 # VISEC Carne (Argentinien): die DTE-Nummern eines Containers abfragen und die Antworten ablegen (nur die Nummern gehen an VISEC)
 [aktion.containerimport_visec_abfragen]
 oberflaeche = "containerimport.intern"
