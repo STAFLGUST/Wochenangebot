@@ -186,7 +186,7 @@
   const SICHTEN = { sendungen: sendungenSicht, betriebe: betriebeSicht, karte: karteSicht };   // weitere Dateien tragen ihre Ansicht ein (Brücke STAFL_CI)
   /* Haken für weitere Dateien (dokumente.js, visec.js): Zusatz in der Zeile eines Containers, Bereich im Fenster „Container“ –
      jede Datei hängt ihre Funktion an (push), alle laufen */
-  const HAKEN = { zeile: [], fenster: [] };
+  const HAKEN = { zeile: [], fenster: [], pruefung: [] };
 
   /* Suchfeld einer Liste; schluessel = Platz des Suchtexts in S.suche (Vorgabe: die Ansicht). Tippen zeichnet den Reiter neu
      und behält den Fokus (ein Hörer für alle Suchfelder, siehe unten). */
@@ -309,14 +309,15 @@
      „Prüfung“ des Containers. Feste Kennungen (betrieb-…, gp) – deshalb steht sie immer nur einmal im Dokument (gpWeg). */
   function gegenpruefungHtml(b, darf) {
     const portale = Object.entries(S.d.portale), pruefungen = [...(b.pruefungen || [])].sort((x, y) => y.datum.localeCompare(x.datum));
-    return `<div class="ci-gp" id="gp" data-id="${esc(b.id)}">
+    const ungueltig = { alt: `zählt nicht mehr: älter als ${S.d.pruefungMonate} Monate – bitte neu prüfen`, flaeche: 'zählt nicht mehr: die Fläche wurde danach geändert – bitte neu prüfen' };
+    return `<div class="ci-gp" id="gp" data-id="${esc(b.id)}" data-flaeche="${esc(b.flaecheKennung)}">
         <div class="ci-auswertung" id="betrieb-auswertung" hidden></div>
         <div class="ci-auswertung" id="betrieb-landmark" hidden></div>
         <div class="ci-portale"><button class="ci-knopf klein" type="button" data-export-betrieb="${esc(b.id)}">${icon('runter')}Fläche als GeoJSON</button>
           ${portale.filter(([, p]) => p.url).map(([, p]) => `<a class="ci-knopf klein" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.hinweis)}">${icon('aus')}${esc(p.name)}</a>`).join('')}
           ${S.d.rechte.whisp && b.geometrie.type !== 'Point' ? '<button class="ci-knopf klein" type="button" id="betrieb-whisp" title="Schickt den Umriss (ohne Namen) an Whisp und zeigt das Ergebnis hier">In Whisp prüfen</button>' : ''}</div>
         <div class="ci-auswertung" id="betrieb-whisp-ergebnis" hidden></div>
-        ${pruefungen.length ? `<ul class="ci-pruefungen">${pruefungen.map((p) => `<li>${befundMarke(p.ergebnis)}<span><strong>${esc((S.d.portale[p.portal] || { name: p.portal }).name)}</strong> · ${tag(p.datum)}${p.verlustHa === null ? '' : ` · Baumverlust ${ha(p.verlustHa)}`}${p.bemerkung ? `<small>${esc(p.bemerkung)}</small>` : ''}</span><span class="ci-leise ci-klein">${esc(p.von)}</span></li>`).join('')}</ul>` : '<p class="ci-leise ci-klein">Noch keine Gegenprüfung eingetragen.</p>'}
+        ${pruefungen.length ? `<ul class="ci-pruefungen">${pruefungen.map((p) => `<li${p.ungueltig ? ' class="ungueltig"' : ''}>${befundMarke(p.ergebnis)}<span><strong>${esc((S.d.portale[p.portal] || { name: p.portal }).name)}</strong> · ${tag(p.datum)}${p.verlustHa === null ? '' : ` · Baumverlust ${ha(p.verlustHa)}`}${p.ungueltig ? `<small class="ci-ungueltig">${esc(ungueltig[p.ungueltig] || 'zählt nicht mehr')}</small>` : ''}${p.bemerkung ? `<small>${esc(p.bemerkung)}</small>` : ''}</span><span class="ci-leise ci-klein">${esc(p.von)}</span></li>`).join('')}</ul>` : '<p class="ci-leise ci-klein">Noch keine Gegenprüfung eingetragen.</p>'}
         ${darf ? `<div class="ci-raster drei ci-neu-pruefung">
           ${feld('Portal', 'p_portal', 'gnw', { wahl: portale.map(([k, p]) => [k, p.name]) })}
           ${feld('Geprüft am', 'p_datum', S.d.heute, { typ: 'date' })}
@@ -380,12 +381,14 @@
     if (!d.stand) { el.innerHTML = '<p class="ci-klein ci-leise"><strong>Abgleich mit LandMark:</strong> Die Daten sind auf dem Server noch nicht geladen (einmalig durch den Administrator: sh deploy/landmark-laden.sh). Bis dahin bitte LandMark selbst öffnen.</p>'; return; }
     el.dataset.ergebnis = d.vorschlag || ''; el.dataset.verlust = ''; el.dataset.text = d.text;
     const abstand = (t) => (t.abstandM === 0 ? marke('überschneidet', t.ebene === 'iplc' && t.art === 'flaeche' ? 'rot' : 'warn') : t.abstandM <= d.nahM ? marke(km(t.abstandM), 'warn') : esc(km(t.abstandM)));
-    el.innerHTML = `<p><strong>Abgleich mit LandMark</strong> <span class="ci-leise">· Land indigener Völker und lokaler Gemeinschaften, Datenstand ${esc(d.stand.datenstand)}, auf dem eigenen Server</span></p>
+    el.innerHTML = `<p><strong>Abgleich mit LandMark</strong> <span class="ci-leise">· Land indigener Völker und lokaler Gemeinschaften, Datenstand ${esc(d.stand.datenstand)}, auf dem eigenen Server</span></p>${d.stand.alt ? landmarkAltHtml(d.stand) : ''}
       <dl><dt>Im Umkreis von ${km(d.umkreisM)}</dt><dd>${d.treffer.length ? `<ul class="ci-lm-treffer">${d.treffer.map((t) => `<li>${abstand(t)} <strong>${esc(t.name || 'ohne Namen')}</strong> <small>${esc(t.beschreibung)}</small></li>`).join('')}</ul>` : d.unvollstaendig ? marke('nicht vollständig geprüft', 'warn') : marke('nichts eingetragen', 'ok')}</dd>
         <dt>Vorschlag</dt><dd>${d.vorschlag ? befundMarke(d.vorschlag) : marke('kein Vorschlag', 'warn')}${d.grundText ? ` <small>${esc(d.grundText)}</small>` : ''}${d.vorschlag && d.unvollstaendig ? ' <small>Abgleich nicht vollständig – weitere Flächen nicht geprüft.</small>' : ''}</dd></dl>
       <p class="ci-klein ci-leise">Daten: LandMark (landmarkmap.org, CC BY 4.0). Fehlt eine Fläche in LandMark, heißt das nicht, dass dort keine Rechte bestehen. Hinweisgebiete und Orte ohne Umriss haben keine genauen Grenzen.</p>
       ${darf ? '<button class="ci-knopf klein" type="button" id="betrieb-landmark-nehmen">In die Gegenprüfung übernehmen</button>' : ''}`;
   }
+  /* Hinweis, wenn die LandMark-Daten auf dem Server älter als ein Jahr sind (stand.alt, landmark.php) */
+  const landmarkAltHtml = (st) => `<p class="ci-meldung warn ci-klein" data-landmark-alt>Die LandMark-Daten (Datenstand ${esc(st.datenstand)}) sind älter als ein Jahr. Bitte den Administrator eine neue Fassung laden lassen (Adressen auf landmarkmap.org → Data, dann sh deploy/landmark-laden.sh mit LANDMARK_QUELLEN).</p>`;
   /* Vorschlag (Bildauswertung oder Whisp) in das Formular der Gegenprüfung schreiben; der Bearbeiter entscheidet und trägt
      selbst ein. dataset: ergebnis ('' = kein Vorschlag: die Auswahl wird leer, damit nicht still „ohne Befund“ gespeichert wird), verlust (nur mit Befund gefüllt: der Server wertet
      jede Zahl über 0 im Feld „Baumverlust“ als kritisch, eudr_betrieb_bewertung – die Zahlen stehen in der Bemerkung), text. */
@@ -406,7 +409,17 @@
     const warte = (prozent) => { el.innerHTML = `<p class="ci-klein ci-leise" role="status">Whisp wertet die Fläche aus${prozent ? ` (${prozent} %)` : ''} … Das dauert meist unter einer Minute.</p>`; };
     const offen = () => el.isConnected && fenster.open;   // Fenster weder neu aufgebaut noch geschlossen
     knopf.disabled = true; el.hidden = false; warte();
-    let r = await api('containerimport_eudr_whisp', { id: b.id }, '', false);
+    const r = await whispAbfragen(b.id, warte, offen);
+    if (!el.isConnected) return;
+    if (r.status === 200 && r.data.fertig) await whispZeigen(el, r.data.ergebnis, b);
+    else if (!offen()) el.hidden = true;   // geschlossen: beim nächsten Öffnen ist das Fenster ohnehin neu
+    else el.innerHTML = `<p class="ci-klein"><strong>Whisp:</strong> ${esc(r.status === 200 ? 'Die Auswertung dauert ungewöhnlich lange. Bitte später erneut versuchen.' : fehlerText(r, 'Abfrage nicht möglich. Bitte später erneut versuchen.'))}</p>`;
+    knopf.disabled = false;   // erst nach dem Ergebnis: whispZeigen wartet auf den Katalog
+  }
+  /* Whisp für einen Farmer abfragen und nachfragen, bis das Ergebnis da ist, solange offen() gilt; warte(prozent) meldet den
+     Fortschritt. Antwort wie api(): status 200 mit data.fertig und data.ergebnis, sonst die Fehlerantwort. */
+  async function whispAbfragen(id, warte, offen) {
+    let r = await api('containerimport_eudr_whisp', { id }, '', false);
     const token = r.data.token;
     for (let n = 0, fehl = 0; r.status === 200 && !r.data.fertig && n < WHISP_VERSUCHE && offen(); n++) {
       warte(r.data.prozent);
@@ -414,17 +427,18 @@
       const s = await api('containerimport_eudr_whisp', { token }, '', false);
       if (s.status === 200) { r = s; fehl = 0; } else if (++fehl >= WHISP_FEHLVERSUCHE) r = s;
     }
-    if (!el.isConnected) return;
-    if (r.status === 200 && r.data.fertig) await whispZeigen(el, r.data.ergebnis, b);
-    else if (!offen()) el.hidden = true;   // geschlossen: beim nächsten Öffnen ist das Fenster ohnehin neu
-    else el.innerHTML = `<p class="ci-klein"><strong>Whisp:</strong> ${esc(r.status === 200 ? 'Die Auswertung dauert ungewöhnlich lange. Bitte später erneut versuchen.' : fehlerText(r, 'Abfrage nicht möglich. Bitte später erneut versuchen.'))}</p>`;
-    knopf.disabled = false;   // erst nach dem Ergebnis: whispZeigen wartet auf den Katalog
+    return r;
+  }
+  /* Deutung eines Whisp-Ergebnisses mit den Quellen aus dem Geodaten-Katalog: { katalog, e } (eudr-whisp.js) */
+  async function whispDeuten(ergebnis) {
+    const katalog = window.EUDR_WHISP.katalog(ergebnis.felder), quellen = katalog.length ? await G.beleg(katalog.map(([id]) => id)) : '';
+    return { katalog, e: window.EUDR_WHISP.deuten(ergebnis, WALD_AB_HA, quellen) };
   }
   /* Ergebnis von Whisp als Vorschlag zeigen (Deutung: eudr-whisp.js); „Übernehmen“ füllt nur das Formular */
   async function whispZeigen(el, ergebnis, b) {
-    const katalog = window.EUDR_WHISP.katalog(ergebnis.felder), quellen = katalog.length ? await G.beleg(katalog.map(([id]) => id)) : '';
+    const { katalog, e } = await whispDeuten(ergebnis);
     if (!el.isConnected) return;
-    const e = window.EUDR_WHISP.deuten(ergebnis, WALD_AB_HA, quellen), nr = new Map(katalog.flatMap(([id, felder]) => felder.map((f) => [f, id])));
+    const nr = new Map(katalog.flatMap(([id, felder]) => felder.map((f) => [f, id])));
     const passt = e.flaeche === null || Math.abs(e.flaeche - b.flaeche) <= 0.03 * b.flaeche;
     const jaNein = (v, farbeBeiJa) => (v === null ? marke('unbekannt') : marke(v ? 'ja' : 'nein', v ? farbeBeiJa : 'ok'));
     const wert = (v) => `${F.zahl(v, 1, 1)} ${esc(e.einheit)}`;
@@ -457,7 +471,8 @@
   async function pruefungEintragen() {
     const gp = $('#gp'), id = gp.dataset.id, w = werte(gp), imFarmer = !!gp.closest('#dlg-betrieb');
     if (!w.p_ergebnis) { toast('Bitte das Ergebnis wählen – dafür gab es keinen Vorschlag.', true); gpFeld('p_ergebnis').focus(); return; }
-    const r = await api('containerimport_eudr_gegenpruefung', { id, portal: w.p_portal, datum: w.p_datum, ergebnis: w.p_ergebnis, verlustHa: w.p_verlustHa, bemerkung: w.p_bemerkung });
+    const r = await api('containerimport_eudr_gegenpruefung', { id, portal: w.p_portal, datum: w.p_datum, ergebnis: w.p_ergebnis, verlustHa: w.p_verlustHa, bemerkung: w.p_bemerkung, flaeche: gp.dataset.flaeche });
+    if (r.status === 409 && await laden(true)) { if (imFarmer) betriebOeffnen(id); else sendungPruefungNeu(); toast(fehlerText(r, 'Die Fläche wurde inzwischen geändert'), true); return; }
     if (!uebernehmen(r, 'Die Gegenprüfung konnte nicht eingetragen werden')) return;
     toast('Gegenprüfung eingetragen.');
     if (imFarmer) betriebOeffnen(id); else sendungPruefungNeu();
@@ -561,6 +576,7 @@
         ${teil('pruefung')}
         ${neu ? '<p class="ci-meldung neutral">Risikoprofil und Prüfung der Farmer erscheinen, sobald der Container gespeichert ist.</p>' : `<div id="sendung-profil">${profilHtml(s, darf && !zu)}</div>
         <h3 class="ci-h">Prüfung der Farmer <span class="ci-leise">· Bildauswertung, Whisp, Global Nature Watch, LandMark</span></h3>
+        ${zu ? '' : '<section class="ci-alle" id="sendung-alle" aria-label="Alle Farmer auf einmal prüfen"></section>'}
         <div id="sendung-gp"></div>
         <section class="ci-visec" id="sendung-visec" hidden></section>`}
 
@@ -609,6 +625,7 @@
     const el = $('#sendung-gp');
     if (!el) return;
     el.dataset.gezeigt = '1';
+    HAKEN.pruefung.forEach((f) => f(s));   // eudr-alle.js: Kasten „Alle Farmer auf einmal“
     const bs = (s.abschluss ? s.abschluss.betriebe.map((x) => x.id) : s.betriebe).map(betrieb).filter(Boolean);
     if (!bs.length) { el.innerHTML = '<p class="ci-leise ci-klein">Diesem Container ist noch kein Farmer zugeordnet (Reiter „Farmer“).</p>'; return; }
     if (!bs.some((b) => b.id === S.gpFarmer)) S.gpFarmer = (bs.find((b) => b.ampel !== 'gruen') || bs[0]).id;
@@ -632,6 +649,7 @@
     $('#sendung-gesamt').innerHTML = gesamtHtml(s.farmerPruefung);
     $('#sendung-inhalt .ci-dlg-reiter').innerHTML = reiterHtml(s, false);
     if (mitPruefung) gpZeigen(s);   // nach einer Quittung nicht: dort liefe sonst eine Whisp-Abfrage ins Leere
+    else HAKEN.pruefung.forEach((f) => f(s));   // der Kasten „Alle Farmer“ aber mit dem neuen Stand (eudr-alle.js startet kein Whisp)
   }
   /* Offenen Punkt des Profils mit Anmerkung quittieren oder die Quittung aufheben (containerimport_eudr_quittung). Mit dem
      Schlüssel des angezeigten Punkts: Hat er sich inzwischen geändert, lehnt der Server ab (409) und die Seite lädt neu. */
@@ -973,10 +991,11 @@
   $('#abschluss-inhalt').addEventListener('submit', (e) => { e.preventDefault(); abschlussSenden(); });
   $('#lesen-inhalt').addEventListener('submit', (e) => { e.preventDefault(); lesenUebernehmen(); });
 
-  /* Brücke für weitere Dateien des Moduls (schlachthoefe.js, tracking.js, dokumente.js, visec.js): dieselben Hilfen und derselbe Zustand, keine zweite Kopie.
+  /* Brücke für weitere Dateien des Moduls (schlachthoefe.js, tracking.js, dokumente.js, visec.js, eudr-alle.js): dieselben Hilfen und derselbe Zustand, keine zweite Kopie.
      Eine Datei trägt ihre Ansicht in sichten oder ihren Reiter in reiter ein und hängt ihre eigenen Ereignisse an (docs/entwickler/06-oberflaechen.md). */
   window.STAFL_CI = { S, $, esc, icon, SU, feld, kopf, werte, marke, tag, api, uebernehmen, toast, oeffnen, sendung, titel, landName, laenderWahl, lieferantFeld, lieferantAus, suchfeld, fokusBehalten, archivSchalter,
-    hex, fehlerText, pdfjs, teileHochladen, zeigeAnmeldung, herunterladen, sendungOeffnen, sendungSpeichern, nummerVonTraces, HINWEIS_NUMMER, sichten: SICHTEN, reiter: REITER, haken: HAKEN };
+    hex, fehlerText, pdfjs, teileHochladen, zeigeAnmeldung, herunterladen, sendungOeffnen, sendungSpeichern, nummerVonTraces, HINWEIS_NUMMER, sichten: SICHTEN, reiter: REITER, haken: HAKEN,
+    betrieb, befundMarke, PRUEFUNG, whispAbfragen, whispDeuten, landmarkAltHtml, sendungPruefungNeu, laden };
 
   /* ---------- Start (nach dem Laden aller Dateien des Moduls) ---------- */
   document.addEventListener('DOMContentLoaded', async () => {

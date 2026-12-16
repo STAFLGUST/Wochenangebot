@@ -14,6 +14,7 @@ Oberfläche: Bericht als PDF im Browser lesen (pdf.js, erfundener Bericht im Auf
 Koordinaten wird abgewiesen, Übernehmen, Karte, Fenster, Datei für TRACES; Desktop und 390 px, hell und dunkel; nur ansehen.
 Alle Betriebe sind erfunden (GR-007)."""
 import base64
+import datetime
 import hashlib
 import json
 import math
@@ -405,32 +406,34 @@ I.call('containerimport_eudr_betriebe_save', {'betriebe': [{**fb, 'aktiv': False
 I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': s2['id'], 'rev': s2['rev'], 'partie': 'P-260002', 'nummer': 'FB26-002', 'betriebe': [], 'aktiv': False})
 
 # ---------- Eigene Gegenprüfung ----------
-P = {'portal': 'gnw', 'datum': '2026-11-10', 'ergebnis': 'ohne_befund', 'verlustHa': '0', 'bemerkung': 'kein Baumverlust seit 2021'}
+HEUTE = stand()['heute']
+T = lambda n: (datetime.date.fromisoformat(HEUTE) + datetime.timedelta(days=n)).isoformat()   # Gegenprüfungen veralten nach 12 Monaten: Daten relativ zu heute
+P = {'portal': 'gnw', 'datum': T(-37), 'ergebnis': 'ohne_befund', 'verlustHa': '0', 'bemerkung': 'kein Baumverlust seit 2021'}
 check('Gegenprüfung: Datum in der Zukunft und unbekanntes Portal 422, unbekannter Farmer 404', I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'datum': '2099-01-01'})[0] == 422
       and I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'x'})[0] == 422 and I.call('containerimport_eudr_gegenpruefung', {**P, 'id': 'nein'})[0] == 404)
 I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0]})
 st, r = I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[1], 'portal': 'whisp', 'ergebnis': 'befund', 'verlustHa': '2,5', 'bemerkung': 'Risk_Livestock: high'})
 s = r['sendungen'][0]
 check('Gegenprüfung mit Befund: kritisch, Farmer rot', st == 200 and profil(s)['gegenpruefung'] == 'kritisch' and betrieb('Estancia Beispiel')['ampel'] == 'rot' and betrieb('Estancia Beispiel')['pruefungen'][0]['von'] == 'Ina Import', s['profil'])
-r = I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[1], 'portal': 'whisp', 'datum': '2026-11-12', 'bemerkung': 'Fläche war 2020 schon Weide, mit Lieferant geklärt'})[1]
+r = I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[1], 'portal': 'whisp', 'datum': T(-35), 'bemerkung': 'Fläche war 2020 schon Weide, mit Lieferant geklärt'})[1]
 check('jüngere Prüfung desselben Portals ohne Befund zählt; die ältere bleibt stehen', profil(r['sendungen'][0])['gegenpruefung'] == 'ok' and len(betrieb('Estancia Beispiel')['pruefungen']) == 2 and betrieb('Estancia Beispiel')['bewertung']['gegenpruefung'] == 'ok'
       and betrieb('Estancia Beispiel')['ampel'] == 'gelb', betrieb('Estancia Beispiel')['bewertung'])   # gelb: Landnutzungsplan und Umweltgenehmigung ohne Angabe
 
-I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'whisp', 'datum': '2026-11-01', 'ergebnis': 'befund'})
+I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'whisp', 'datum': T(-46), 'ergebnis': 'befund'})
 nb = betrieb('Estancia Ejemplo Norte')
 check('zwei Portale: der ältere Befund des einen bleibt kritisch, bis dasselbe Portal entwarnt', nb['bewertung']['gegenpruefung'] == 'kritisch' and len(nb['pruefungenAktuell']) == 2 and nb['ampel'] == 'rot', nb['pruefungenAktuell'])
-I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'whisp', 'datum': '2026-11-11'})
+I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'whisp', 'datum': T(-36)})
 check('zwei Portale: nach der Entwarnung wieder in Ordnung', betrieb('Estancia Ejemplo Norte')['bewertung']['gegenpruefung'] == 'ok')
 
 # LandMark (Landrechte, Auftrag des Inhabers 16.12.2026): eigener Punkt im Profil, zählt nie als Entwaldung
 s = stand()['sendungen'][0]
 check('LandMark: ohne Prüfung ist der Punkt „Landrechte“ offen', profil(s)['landrechte'] == 'offen' and betrieb('Estancia Beispiel')['bewertung']['landrechte'] == 'offen', s['profil'])
-st, r = I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[1], 'portal': 'landmark', 'datum': '2026-11-13', 'ergebnis': 'befund', 'verlustHa': '3', 'bemerkung': 'überschneidet indigenes Land'})
+st, r = I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[1], 'portal': 'landmark', 'datum': T(-34), 'ergebnis': 'befund', 'verlustHa': '3', 'bemerkung': 'überschneidet indigenes Land'})
 eb = betrieb('Estancia Beispiel')
 check('LandMark mit Befund: Landrechte kritisch, Entwaldung bleibt ok, kein Baumverlust gespeichert', st == 200 and profil(r['sendungen'][0])['landrechte'] == 'kritisch'
       and eb['bewertung']['gegenpruefung'] == 'ok' and eb['ampel'] == 'rot' and next(p for p in eb['pruefungen'] if p['portal'] == 'landmark')['verlustHa'] is None, eb['bewertung'])
 for i in gut[:2]:
-    I.call('containerimport_eudr_gegenpruefung', {**P, 'id': i, 'portal': 'landmark', 'datum': '2026-11-14', 'verlustHa': '', 'bemerkung': 'keine Überschneidung'})
+    I.call('containerimport_eudr_gegenpruefung', {**P, 'id': i, 'portal': 'landmark', 'datum': T(-33), 'verlustHa': '', 'bemerkung': 'keine Überschneidung'})
 check('LandMark ohne Befund: Landrechte in Ordnung', profil(stand()['sendungen'][0])['landrechte'] == 'ok', stand()['sendungen'][0]['profil'])
 
 # Offene Punkte quittieren (Auftrag des Inhabers 16.12.2026): Hinweis statt offen, solange die Lage gleich bleibt
@@ -448,9 +451,9 @@ st, r = I.call('containerimport_eudr_quittung', {**Q, 'schluessel': gesehen('rue
 k = kr(r, 'rueckverfolgung')
 check('Quittieren: offener Punkt zählt als Hinweis mit Anmerkung und Bearbeiter, Container ohne neue Revision', st == 200 and k['stand'] == 'hinweis'
       and k['quittung']['text'] == Q['text'] and k['quittung']['von'] == 'Ina Import' and next(x for x in r['sendungen'] if x['id'] == sid)['rev'] == rev_vor, k)
-I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'landmark', 'datum': '2026-11-15', 'ergebnis': 'befund'})
+I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'landmark', 'datum': T(-32), 'ergebnis': 'befund'})
 check('Quittieren: kritische Punkte nicht (422)', I.call('containerimport_eudr_quittung', {**Q, 'kriterium': 'landrechte'})[0] == 422)
-I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'landmark', 'datum': '2026-11-16', 'bemerkung': 'keine Überschneidung'})
+I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'landmark', 'datum': T(-31), 'bemerkung': 'keine Überschneidung'})
 st, r = speichern(lose='2101, 2109')
 k = kr(r, 'rueckverfolgung')
 check('Quittung gilt nicht mehr, wenn sich die Lage ändert (andere Lose): wieder offen, alte Quittung steht dabei', st == 200 and k['stand'] == 'offen' and 'quittung' not in k and k['quittungAlt']['text'] == Q['text'], k)

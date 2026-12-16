@@ -20,6 +20,7 @@ const LM_FAKTOR = 1000000;            // Koordinaten in der Datei: Grad × 10000
 const LM_NAH_M = 1000;                // näher als das: Grenzlage, kein Vorschlag „ohne Befund“
 const LM_UMKREIS_M = 10000;           // so weit werden Flächen und Orte gezeigt
 const LM_MAX_TREFFER = 8;
+const LM_ALT_MONATE = 12;             // älter als das: Hinweis „neue Fassung laden“ (LandMark erscheint etwa jährlich)
 const LM_MAX_SCHRITTE = 5000000;      // Rechenschritte je Abgleich (Punkte im Innen-Test, Streckenpaare) – sonst „unvollständig“
 const LM_ISO3 = ['PY' => 'PRY', 'AR' => 'ARG', 'BR' => 'BRA', 'BO' => 'BOL', 'CO' => 'COL', 'EC' => 'ECU', 'PE' => 'PER', 'MX' => 'MEX',
     'UY' => 'URY', 'NZ' => 'NZL', 'BY' => 'BLR', 'KP' => 'PRK', 'MM' => 'MMR', 'RU' => 'RUS'];   // Länder von EUDR_LAENDER
@@ -52,8 +53,8 @@ function ci_landmark_db(): ?PDO
     }
     return $db;
 }
-/* Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'erzeugt', 'flaechen', 'punkte', 'laender' => [ISO3…],
-   'ebenen' => ['indikativ', 'iplc']] oder null */
+/* Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'alt' => ci_landmark_alt, 'erzeugt', 'flaechen', 'punkte',
+   'laender' => [ISO3…], 'ebenen' => ['indikativ', 'iplc']] oder null */
 function ci_landmark_stand(): ?array
 {
     $db = ci_landmark_db();
@@ -62,9 +63,16 @@ function ci_landmark_stand(): ?array
     foreach ($db->query('SELECT schluessel, wert FROM info') as $r) $i[(string)$r['schluessel']] = (string)$r['wert'];
     $v = $i['version'] ?? '';
     $liste = fn(string $k): array => array_values(array_filter(explode(',', $i[$k] ?? '')));
-    return ['version' => $v, 'datenstand' => preg_match('/^v(\d{4})(\d{2})$/', $v, $m) ? "$m[2]/$m[1]" : $v,
+    return ['version' => $v, 'datenstand' => preg_match('/^v(\d{4})(\d{2})$/', $v, $m) ? "$m[2]/$m[1]" : $v, 'alt' => ci_landmark_alt($v),
         'erzeugt' => $i['erzeugt'] ?? '', 'flaechen' => (int)($i['flaechen'] ?? 0), 'punkte' => (int)($i['punkte'] ?? 0),
         'laender' => $liste('laender'), 'ebenen' => $liste('ebenen')];
+}
+/* Fassung „vJJJJMM“ mehr als LM_ALT_MONATE Monate vor $jetzt (Unix-Zeit, sonst heute)? Andere Namen gelten nie als alt. */
+function ci_landmark_alt(string $version, ?int $jetzt = null): bool
+{
+    if (!preg_match('/^v(\d{4})(\d{2})$/', $version, $m)) return false;
+    $jetzt ??= time();
+    return (int)date('Y', $jetzt) * 12 + (int)date('n', $jetzt) - ((int)$m[1] * 12 + (int)$m[2]) > LM_ALT_MONATE;
 }
 
 /* Ringe aus dem Format der Datei als flache Listen in Metern um den Mittelpunkt ($x0/$y0 in Grad, $kx/$ky Meter je Grad) */

@@ -300,6 +300,29 @@ body.ci .dlg-foot { border-top: 1px solid var(--r-linie); align-items: center; }
 .ci-gp-farmer small { display: block; font-size: 12px; color: var(--r-text-2); }
 .ci-gp-farmer[aria-pressed="true"] { border-color: var(--r-akzent); box-shadow: inset 0 0 0 1px var(--r-akzent); }
 .ci-gp > .ci-portale { margin-top: 4px; }
+.ci-pruefungen li.ungueltig > span:nth-child(2) > strong, .ci-pruefungen li.ungueltig .ci-marke { opacity: .6; }
+.ci-pruefungen .ci-ungueltig { color: var(--r-warn); font-weight: 600; }
+.ci-meldung.warn { background: var(--r-warn-bg); color: var(--r-warn); }
+/* Kasten „Alle Farmer auf einmal“ (eudr-alle.js) */
+.ci-alle { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--r-linie); border-radius: 12px; background: var(--r-neutral-bg); }
+.ci-alle:empty { display: none; }
+.ci-alle-titel { margin: 0 0 4px; font-size: 14.5px; }
+.ci-alle-tabelle { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13.5px; }
+.ci-alle-tabelle th { padding: 6px 8px 6px 0; text-align: left; font-size: 12px; font-weight: 600; color: var(--r-text-2); }
+.ci-alle-tabelle td { padding: 7px 8px 7px 0; border-top: 1px solid var(--r-linie); vertical-align: top; overflow-wrap: anywhere; }
+.ci-alle-tabelle small { color: var(--r-text-2); }
+@media (max-width: 560px) {
+  .ci-alle-tabelle thead { display: none; }
+  .ci-alle-tabelle tr { display: block; padding: 6px 0; border-top: 1px solid var(--r-linie); }
+  .ci-alle-tabelle td { display: block; padding: 2px 0; border: 0; }
+  .ci-alle-tabelle td[data-titel]::before { content: attr(data-titel) ": "; color: var(--r-text-2); font-size: 12px; }
+}
+.ci-alle-tabelle .ci-link { display: inline-flex; align-items: center; gap: 7px; padding: 0; border: 0; background: none; color: var(--r-akzent-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.ci-alle-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ci-alle-knoepfe:empty { display: none; }
+.ci-alle-bestaetigen { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--r-akzent); border-radius: 10px; background: var(--r-flaeche); font-size: 13.5px; }
+.ci-alle-bestaetigen p { margin: 0 0 6px; }
+.ci-alle-bestaetigen ul { margin: 0 0 10px; padding-left: 18px; }
 /* Quittierte offene Punkte des Risikoprofils */
 .ci-kriterien .ci-quittung { margin-top: 4px; color: var(--r-text); }
 .ci-kriterien .ci-quittung.alt { color: var(--r-warn); }
