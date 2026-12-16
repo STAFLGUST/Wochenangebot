@@ -588,7 +588,9 @@ gespeichert – beide Teile lesen nur.
 - **Partie im Bestand** (Fenster „Container“, Reiter „Daten“, unten „Im Bestand“): sucht die Partienummer des Containers in der
   zuletzt übernommenen Bestandsliste aus WinAB (Bestand → Bestandsliste hochladen) und zeigt jede passende Zeile – eingelagert
   oder erwartet (Status „erfasst“), Artikel, Menge, Kolli, MHD, Ankunft, Marke – mit dem Datum der Liste. Nie Einkaufspreise.
-  Sehen darf das nur, wer zusätzlich „Bestand ansehen“ hat; alle anderen sehen dort nur einen Hinweis.
+  Sehen darf das nur, wer zusätzlich Zugang zum Bereich „Bestand“ und „Bestand ansehen“ hat (wie im Bestand selbst: das
+  Fachrecht allein öffnet keinen Bereich); alle anderen sehen dort nur einen Hinweis. Jeder Treffer nennt die Partie, wie
+  sie in der Bestandsliste steht – verglichen wird ohne Groß-/Kleinschreibung, Leerzeichen, Punkte und Striche.
 - **Wie sicher die Zuordnung ist:** Verglichen wird die Partienummer genau, nur ohne Rücksicht auf Groß- und Kleinschreibung,
   Leerzeichen, Punkte und Striche (wie beim Vergleich der Partienummern im Modul: „AW-1“ = „aw 1“, aber nicht „AW-10“ und
   nicht „0AW-1“). Die Seite zeigt alle Treffer, auch mehrere Artikel derselben Partie, und rechnet nichts um. Ob WinAB die
@@ -598,6 +600,6 @@ gespeichert – beide Teile lesen nur.
 - **Daten des Bestands (GR-101):** Der Container-Import liest den Bestand nur über die Funktion `bestand_partien()` des Moduls
   Bestand (Eintrag `containerimport` unter `leser` des Dokuments `bestand` in `regeln/datenverantwortung.toml`).
 - **Neue Aktionen** `containerimport_auswertung` (GET `von`, `bis`, `archiv`; „EUDR ansehen“) und `containerimport_bestand`
-  (GET `sendung`; „EUDR ansehen“ und „Bestand ansehen“). *Getestet:* Gruppe `containerimport_auswertung` (beide Speicherarten).
+  (GET `sendung`; „EUDR ansehen“, Zugang zum Bereich „Bestand“ und „Bestand ansehen“). *Getestet:* Gruppe `containerimport_auswertung` (beide Speicherarten).
 - **Rückweg:** Vorversion einspielen (`sh /opt/wochenangebot/deploy/release-zurueck.sh`). Ansicht und Bereich fehlen dann;
   es gibt nichts zurückzunehmen, weil nichts gespeichert wurde.

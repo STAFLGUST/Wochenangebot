@@ -16,14 +16,17 @@
   const { S, $, esc, marke, tag, api, archivSchalter, fehlerText, zeigeAnmeldung, fokusBehalten } = C;
   const F = window.STAFL_FORMAT;
   /* je: Gliederung; zeitraum: Schlüssel aus zeitraeume(); daten: Antwort zu frage und dem Stand der Seite stand */
-  const A = { je: 'lieferanten', zeitraum: '', daten: null, frage: '', stand: null };
+  const A = { je: 'lieferanten', zeitraum: '', daten: null, frage: '', stand: null, nr: 0 };
   const JE = [['lieferanten', 'je Lieferant', 'Lieferant'], ['schlachthoefe', 'je Schlachthof', 'Schlachthof'], ['farmer', 'je Farmer', 'Farmer']];
   const ERGEBNIS = [['nicht_vernachlaessigbar', 'nicht vernachlässigbar', 'rot'], ['vernachlaessigbar', 'vernachlässigbar', 'ok'], ['pruefung', 'in Prüfung', '']];
 
   /* Wählbare Zeiträume ab dem Tag des Servers: [Schlüssel, Text, von, bis] */
   function zeitraeume() {
     const h = S.d.heute, j = Number(h.slice(0, 4));
-    const vor = (monate) => { const [y, m, d] = h.split('-').map(Number); return new Date(Date.UTC(y, m - 1 - monate, d)).toISOString().slice(0, 10); };
+    const vor = (monate) => {   // gleicher Tag vor n Monaten, am Monatsende begrenzt (31.05. → 28./29.02.)
+      const [y, m, d] = h.split('-').map(Number), ende = new Date(Date.UTC(y, m - 1 - monate + 1, 0)).getUTCDate();
+      return new Date(Date.UTC(y, m - 1 - monate, Math.min(d, ende))).toISOString().slice(0, 10);
+    };
     return [['', 'Alle Zeiträume', '', ''], ['3', 'Letzte 3 Monate', vor(3), ''], ['12', 'Letzte 12 Monate', vor(12), ''],
       [String(j), `Jahr ${j}`, `${j}-01-01`, `${j}-12-31`], [String(j - 1), `Jahr ${j - 1}`, `${j - 1}-01-01`, `${j - 1}-12-31`]];
   }
@@ -31,13 +34,14 @@
   function sicht() {
     const [, , von, bis] = zeitraeume().find((z) => z[0] === A.zeitraum) || zeitraeume()[0];
     const frage = `&von=${von}&bis=${bis}${S.archiv ? '&archiv=1' : ''}`;
-    if (!A.daten || A.daten.fehler || A.frage !== frage || A.stand !== S.d) laden(frage);
+    if (A.frage !== frage || A.stand !== S.d || (A.daten && A.daten.fehler)) laden(frage);   // läuft schon dieselbe Frage zum selben Stand: nur zeichnen
     inhalt();
   }
   async function laden(frage) {
+    const nr = ++A.nr;
     Object.assign(A, { frage, stand: S.d, daten: null });
     const r = await api('containerimport_auswertung', null, frage);
-    if (A.frage !== frage) return;   // inzwischen ein anderer Filter
+    if (nr !== A.nr) return;   // inzwischen neu gefragt (anderer Filter oder neuer Stand): nur die jüngste Antwort zählt
     if (r.status === 401) { zeigeAnmeldung(); return; }
     A.daten = r.status === 200 && r.data.ok ? r.data : { fehler: fehlerText(r, 'Die Auswertung konnte nicht geladen werden') };
     if (S.reiter === 'eudr' && S.sicht === 'auswertung') fokusBehalten(inhalt);
@@ -89,7 +93,7 @@
     if (r.status === 401) { zeigeAnmeldung(); return; }
     const d = r.data;
     el.innerHTML = `<h3 class="ci-h">Im Bestand${d.stand ? ` <span class="ci-leise">· Bestandsliste vom ${tag(d.stand.datum || d.stand.uebernommen)}</span>` : ''}</h3>`
-      + (r.status === 403 ? '<p class="ci-klein ci-leise">Den Bestand sieht nur, wer „Bestand ansehen“ darf.</p>'
+      + (r.status === 403 ? '<p class="ci-klein ci-leise">Den Bestand sieht nur, wer Zugang zum Bereich „Bestand“ hat und „Bestand ansehen“ darf.</p>'
         : r.status !== 200 || !d.ok ? `<p class="ci-klein">${esc(fehlerText(r, 'Der Bestand konnte nicht nachgesehen werden'))}</p>` : bestandHtml(d));
   }
   function bestandHtml(d) {
@@ -99,7 +103,7 @@
     const ein = summe('eingelagert'), erw = summe('erwartet');
     return `<p class="ci-klein">Partie ${esc(d.partie)}: ${[ein && `${F.kg(ein)} eingelagert`, erw && `${F.kg(erw)} erwartet`].filter(Boolean).join(' · ') || F.kg(0)}</p>
       <ul class="ci-pruefungen" id="bestand-treffer">${d.treffer.map((p) => `<li>${marke(p.status, p.status === 'eingelagert' ? 'ok' : '')}<span><strong>${esc(p.code)} · ${esc(p.name)}</strong>
-        <span class="ci-unter">${[F.kg(p.kg), p.kolli !== null && `${F.zahl(p.kolli)} Kolli`, p.mhd && `MHD ${tag(p.mhd)}`, p.arrival && `Ankunft ${tag(p.arrival)}`, p.marke && `Marke ${esc(p.marke)}`].filter(Boolean).join(' · ')}</span></span></li>`).join('')}</ul>`;
+        <span class="ci-unter">${[`Partie ${esc(p.lot)}`, F.kg(p.kg), p.kolli !== null && `${F.zahl(p.kolli)} Kolli`, p.mhd && `MHD ${tag(p.mhd)}`, p.arrival && `Ankunft ${tag(p.arrival)}`, p.marke && `Marke ${esc(p.marke)}`].filter(Boolean).join(' · ')}</span></span></li>`).join('')}</ul>`;
   }
 
   C.sichten.auswertung = sicht;

@@ -18,10 +18,12 @@ from umgebung import SH, shot
 
 USERS['ole'] = ('Ole Ohne', 'viewer', 'Leser-Zugang-66', [])   # Modulzugang der Standardrolle, aber ohne „EUDR ansehen“
 USERS['bea'] = ('Bea Ohne Bestand', 'viewer', 'Leser-Zugang-77', ['containerimport.eudr_sehen'])   # „Bestand ansehen“ wird unten verboten
+USERS['kai'] = ('Kai Ohne Kachel', 'viewer', 'Leser-Zugang-56', ['containerimport.eudr_sehen'])   # Zugang zum Bereich Bestand wird unten verboten
 A, I, L = nutzer_anlegen()
-nr = next(u['id'] for u in A.call('users')[1]['users'] if u['username'] == 'bea')
-A.call('user_save', {'id': nr, 'name': USERS['bea'][0], 'role': 'viewer', 'active': True, 'grant': USERS['bea'][3], 'deny': ['bestand.sehen']})
-O, B = login('ole'), login('bea')
+for user, verbot in (('bea', 'bestand.sehen'), ('kai', 'bestand.zugang')):
+    nr = next(u['id'] for u in A.call('users')[1]['users'] if u['username'] == user)
+    A.call('user_save', {'id': nr, 'name': USERS[user][0], 'role': 'viewer', 'active': True, 'grant': USERS[user][3], 'deny': [verbot]})
+O, B, K = login('ole'), login('bea'), login('kai')
 tag = kalender(I)
 JAHR = int(tag(0)[:4])
 A.call('lieferanten_save', {'rev': 0, 'groups': [{'nr': '70012', 'name': 'Frigorifico Beispiel S.A.', 'kurz': 'FRIGOBSP'}, {'nr': '70020', 'name': 'Carnes del Sur Ltda.', 'kurz': 'CARNESUR'}], 'quelle': 'Test'})
@@ -71,6 +73,8 @@ check('ohne „EUDR ansehen“: 403 (Auswertung und Bestand)', [O.call(a)[0] for
 check('nur ansehen genügt für die Auswertung', auswertung(L)[0] == 200 and auswertung(B)[0] == 200)
 st, r = B.call('containerimport_bestand&sendung=' + c1['id'])
 check('ohne „Bestand ansehen“: Partie im Bestand 403', st == 403, (st, r))
+st, r = K.call('containerimport_bestand&sendung=' + c1['id'])
+check('„Bestand ansehen“, aber ohne Zugang zum Bereich Bestand (Kachel entzogen): 403', st == 403 and 'Zugang zum Bereich' in r.get('error', ''), (st, r))
 check('Partie im Bestand: unbekannter Container 404', I.call('containerimport_bestand&sendung=gibt-es-nicht')[0] == 404)
 check('Zeitraum ungültig oder „bis“ vor „von“: 422', [auswertung(I, q)[0] for q in ('&von=2026-13-01', '&von=2026-05-01&bis=2026-04-30', '&bis=morgen')] == [422, 422, 422])
 
@@ -168,7 +172,8 @@ with sync_playwright() as p:
     pg.click('[data-sicht="sendungen"]'); pg.fill('#ci-suche', '')
     pg.click(f'tr[data-sendung="{c1["id"]}"]'); pg.wait_for_selector('#bestand-treffer li')
     check('Fenster „Container“: Partie im Bestand mit zwei Treffern und Summen', pg.locator('#bestand-treffer li').count() == 2
-          and 'eingelagert' in pg.text_content('#sendung-bestand') and 'erwartet' in pg.text_content('#sendung-bestand') and '9,87' not in pg.text_content('#sendung-bestand'))
+          and 'eingelagert' in pg.text_content('#sendung-bestand') and 'erwartet' in pg.text_content('#sendung-bestand') and '9,87' not in pg.text_content('#sendung-bestand')
+          and 'Partie aw 1' in pg.text_content('#bestand-treffer'))   # gefundene Schreibweise sichtbar: Trennzeichen zählen beim Vergleich nicht
     pg.eval_on_selector('#sendung-bestand', 'el => el.scrollIntoView()')
     shot(pg, f'{SH}/containerimport-bestand-1280.png')
     pg.click('#dlg-sendung [data-zu]')
