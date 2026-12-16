@@ -43,7 +43,7 @@ const EUDR_BEFUNDE_FASSUNG = 1;          // Fassung von geo_pruefen; hochzählen
 /* Stand eines Containers auf seinem Weg (Reihenfolge = Ablauf); wird von Hand gesetzt, auch nach dem Abschluss der Bewertung */
 const EUDR_STAENDE = ['gekauft' => 'gekauft', 'unterwegs' => 'unterwegs', 'dokumente' => 'Dokumente da', 'angekommen' => 'angekommen'];
 /* Felder, die älteren Einträgen fehlen (vor dem Container als Mittelpunkt, vor den Schlachthöfen) – eudr_sendungen ergänzt sie beim Lesen */
-const EUDR_SENDUNG_VORGABEN = ['partie' => '', 'akte' => '', 'lieferantNr' => '', 'stand' => 'gekauft', 'schlachthof' => '', 'schlachthofName' => '', 'offeneNummern' => [], 'visecDte' => []];
+const EUDR_SENDUNG_VORGABEN = ['partie' => '', 'akte' => '', 'lieferantNr' => '', 'stand' => 'gekauft', 'schlachthof' => '', 'schlachthofName' => '', 'offeneNummern' => [], 'visecDte' => [], 'quittungen' => []];
 const EUDR_NACHWEIS = ['konform', 'nicht_konform', 'unbekannt'];
 const EUDR_DREI = ['ja', 'nein', 'offen'];
 const EUDR_QUELLEN = ['bericht', 'geojson', 'koordinaten'];
@@ -737,6 +737,7 @@ function eudr_kriterien(): array
 function eudr_profil(array $s, array $bs): array
 {
     $kriterien = array_values(array_filter(array_map(fn(callable $k) => $k($s, $bs), eudr_kriterien())));
+    $kriterien = array_map(fn(array $k) => eudr_quittung_anwenden($k, $s['quittungen'] ?? []), $kriterien);
     $staende = array_column($kriterien, 'stand');
     $stand = in_array('kritisch', $staende, true) ? 'kritisch' : (in_array('offen', $staende, true) ? 'offen' : 'ok');
     return [
@@ -748,6 +749,36 @@ function eudr_profil(array $s, array $bs): array
         'vernachlaessigbar' => ['ok' => 'ja', 'offen' => 'begruendung', 'kritisch' => 'nein'][$stand],
         'laenderStand' => EUDR_LAENDER_STAND,
     ];
+}
+
+/* Quittierte offene Punkte (Auftrag des Inhabers 16.12.2026: „ein Hinweis, der quittierbar ist“): ein offenes Kriterium
+   mit gültiger Quittung zählt als Hinweis und nennt Anmerkung, Datum und Bearbeiter. Gültig ist die Quittung nur, solange das
+   Kriterium so offen ist wie beim Quittieren (gleicher Text, gleiche Farmer – eudr_quittung_schluessel); ändert sich die Lage,
+   ist der Punkt wieder offen und die alte Quittung steht als „quittungAlt“ dabei. Kritische Punkte lassen sich nie quittieren. */
+function eudr_quittung_schluessel(array $k): string { return hash('sha256', json_encode([$k['id'], $k['stand'], $k['text'], $k['betriebe']], JSON_UNESCAPED_UNICODE)); }
+function eudr_quittung_anwenden(array $k, array $quittungen): array
+{
+    if ($k['stand'] !== 'offen') return $k;
+    foreach ($quittungen as $q) {
+        if (($q['kriterium'] ?? '') !== $k['id']) continue;
+        $sicht = ['text' => $q['text'], 't' => $q['t'], 'von' => $q['von']];
+        return $q['schluessel'] === eudr_quittung_schluessel($k) ? ['stand' => 'hinweis', 'quittung' => $sicht] + $k : $k + ['quittungAlt' => $sicht];
+    }
+    return $k;
+}
+/* Quittung eines offenen Kriteriums setzen ($text) oder aufheben ($text = null) – unter der Sperre der Sendungen.
+   Neue Liste der Quittungen; prüft Abschluss, Kriterium und Stand. */
+function eudr_quittung_setzen(array $s, string $kriterium, ?string $text, array $me): array
+{
+    if (!empty($s['abschluss'])) fail('Die Bewertung ist abgeschlossen – zum Quittieren erst wieder öffnen.', 409);
+    $liste = array_values(array_filter($s['quittungen'] ?? [], fn($q) => ($q['kriterium'] ?? '') !== $kriterium));
+    if ($text === null) return $liste;
+    $bs = eudr_sendung_betriebe($s, array_map('eudr_betrieb_sicht', eudr_betriebe()['liste']));
+    $roh = array_values(array_filter(eudr_profil(['quittungen' => []] + $s, $bs)['kriterien'], fn($k) => $k['id'] === $kriterium));
+    if (!$roh) fail('Diesen Punkt gibt es im Risikoprofil nicht.', 404);
+    if ($roh[0]['stand'] !== 'offen') fail('Nur offene Punkte lassen sich quittieren – kritische Punkte bitte mit dem Lieferanten klären.', 422);
+    $liste[] = ['kriterium' => $kriterium, 'text' => $text, 'schluessel' => eudr_quittung_schluessel($roh[0])] + eudr_wer($me);
+    return $liste;
 }
 
 /* Betriebe einer Sendung als Sichten: nach dem Abschluss der Schnappschuss (seit 23.11.2026 ohne Umriss, mit Umriss:

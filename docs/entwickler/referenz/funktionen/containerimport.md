@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-37 Dateien, 393 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+37 Dateien, 405 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -124,6 +124,9 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_kriterium(id, titel, stand, text, betriebe)` – Ein Kriterium des Profils: stand ok \| hinweis \| offen \| kritisch
 - `eudr_kriterien()` – Kriterien des Risikoprofils (Art. 10 der Verordnung) als Tabelle: jede Zeile bewertet die Sendung mit ihren Betrieben ($bs = Sichten der Betriebe) und …
 - `eudr_profil(s, bs)` – Risikoprofil einer Sendung: alle Kriterien, Gesamtstand (das schlechteste Kriterium) und ein Vorschlag.
+- `eudr_quittung_schluessel(k)` – Quittierte offene Punkte (Auftrag des Inhabers 16.12.2026: „ein Hinweis, der quittierbar ist“): ein offenes Kriterium mit gültiger Quittung zählt als Hinweis …
+- `eudr_quittung_anwenden(k, quittungen)`
+- `eudr_quittung_setzen(s, kriterium, text, me)` – Quittung eines offenen Kriteriums setzen ($text) oder aufheben ($text = null) – unter der Sperre der Sendungen.
 - `eudr_sendung_betriebe(s, sichten, stelle)` – Betriebe einer Sendung als Sichten: nach dem Abschluss der Schnappschuss (seit 23.11.2026 ohne Umriss, mit Umriss: eudr_schnappschuss_betriebe), sonst der …
 - `eudr_abschluss(s, eingabe, sichten, me)` – Abschluss einer Bewertung aus der Eingabe: Ergebnis, Begründung, Bearbeiter und Schnappschuss von Profil und Betrieben (GR-106).
 - `eudr_schnappschuss_ablegen(sendung, a)` – Farmer eines Abschlusses (eudr_abschluss) mit Umriss in ein eigenes Dokument legen – neue Kennung, nie überschrieben – und den Abschluss für das Dokument der …
@@ -317,6 +320,8 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 **Fenster „Farmer“**
 
 - `betriebOeffnen(id)`
+- `gegenpruefungHtml(b, darf)` – Eigene Prüfung eines Farmers (Bildauswertung, Portale, Whisp, Einträge, Formular): im Fenster „Farmer“ und im Reiter „Prüfung“ des Containers.
+- `gpEinrichten(b, darf)`
 - `auswertungZeigen(b, darf)` – Bildauswertung im Fenster „Farmer“: Wald Ende 2020 und Waldverlust seit 2021 in der Fläche – eine Schätzung aus den Kartenbildern (eudr-auswertung.js).
 - `vorschlagNehmen(d, portal)` – Vorschlag (Bildauswertung oder Whisp) in das Formular der Gegenprüfung schreiben; der Bearbeiter entscheidet und trägt selbst ein. dataset: ergebnis ('' = …
 - `whispPruefen()` – Whisp für den geöffneten Betrieb abfragen (Server: containerimport_eudr_whisp).
@@ -331,6 +336,11 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `nummernPruefen()` – Eingefügte Nummern prüfen lassen (speichert nichts) und als Vorschau zeigen
 - `nummernUebernehmen()` – Vorschau ins Fenster übernehmen; gespeichert wird mit „Speichern“ (der Server löst die Nummern dabei erneut auf)
 - `sendungOeffnen(id)`
+- `reiterHtml(s, neu)` – Reiterleiste des Fensters „Container“ mit Ampel für Farmer und Prüfung (Stand der gespeicherten Angaben)
+- `gpZeigen(s)` – Prüfung der Farmer im Reiter „Prüfung“: Wahl des Farmers, darunter seine eigene Prüfung (gegenpruefungHtml)
+- `sendungPruefungNeu()` – Nach einer Prüfung oder Quittung: Profil, Ampeln und Prüfung im offenen Fenster neu – die übrigen Felder bleiben, wie sie sind (auch ungespeicherte Eingaben)
+- `quittieren(kriterium, aufheben)` – Offenen Punkt des Profils mit Anmerkung quittieren oder die Quittung aufheben (containerimport_eudr_quittung)
+- `sendungReiter(k)` – Reiter im Fenster „Container“ wechseln; die Wahl bleibt für das nächste Öffnen (auch nach Speichern)
 - `schnappschussKarte(id, el)` – Karte einer abgeschlossenen Bewertung: der Stand bringt die Farmer des Schnappschusses ohne Umriss mit, die Umrisse holt erst das Fenster
 - `sendungAusFenster()`
 - `schlachthofWahlNeu()` – Lieferant im Fenster geändert: zur Wahl stehen nur seine Schlachthöfe; der gewählte bleibt, wenn er dazugehört
@@ -531,6 +541,7 @@ _Gemeinsame Hilfen für die Testgruppen des Moduls Container-Import (containerim
 - `kalender(client)` – → tag(n): Datum n Tage ab heute (Datum des Servers) als JJJJ-MM-TT.
 - `container_anlegen(client, partie, **mehr)` – Container mit dieser Partienummer anlegen – muss gelingen.
 - `container(r, partie)` – Container mit dieser Partienummer aus einer Antwort ({} = nicht dabei).
+- `reiter(pg, name)` – Reiter im Fenster „Container“ wählen (daten, farmer, pruefung, dokumente) und warten, bis er sichtbar ist.
 - `seite(br, user, errs, fremd, vp, schema)` – Seite des Moduls für einen Nutzer öffnen; JavaScript-Fehler landen in errs, Anfragen nach außen in fremd.
 
 ## `tests/e2e/test_containerimport.py`
@@ -557,6 +568,7 @@ _Modul Container-Import, Reiter EUDR (app/module/containerimport/, Oberfläche c
 
 - `stand(c)`
 - `profil(s)`
+- `reiter(pg, name)` – Reiter im Fenster „Container“ wählen und warten, bis er sichtbar ist
 - `betrieb(name)`
 
 **Eigene Gegenprüfung**

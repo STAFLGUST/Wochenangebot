@@ -241,6 +241,25 @@ switch ($action) {
             respond(['ok' => true, 'id' => $s['id']] + eudr_stand());
         }
 
+        /* Offenen Punkt des Risikoprofils mit Anmerkung quittieren (zählt dann als Hinweis) oder die Quittung aufheben.
+           Keine neue Revision: ein offenes Fenster „Container“ bleibt speicherbar, sein Speichern behält die Quittungen. */
+        case 'containerimport_eudr_quittung': {
+            $me = eudr_bearbeiter();
+            $b = body();
+            $kriterium = is_string($b['kriterium'] ?? null) ? $b['kriterium'] : '';
+            $text = !empty($b['aufheben']) ? null : eudr_text($b['text'] ?? '', 500, 'Anmerkung', true);
+            if ($text !== null && mb_strlen($text) < 5) fail('Anmerkung: bitte kurz begründen (mindestens 5 Zeichen).', 422);
+            $s = with_lock(EUDR_SPERRE, function () use ($b, $me, $kriterium, $text) {
+                $doc = eudr_sendungen();
+                [$i, $s] = eudr_holen($doc, $b['id'] ?? '');
+                $doc['liste'][$i]['quittungen'] = eudr_quittung_setzen($s, $kriterium, $text, $me);
+                eudr_sendungen_schreiben($doc);
+                return $s;
+            });
+            audit('containerimport', 'EUDR: Punkt „' . substr($kriterium, 0, 30) . '“ im Container „' . eudr_container_name($s) . '“ ' . ($text === null ? 'wieder offen' : 'quittiert'));
+            respond(['ok' => true] + eudr_stand());
+        }
+
         /* Tracking eines Containers pflegen: Schiff, Reederei, Konnossement, Häfen, Abfahrt, Ankunft, dazu Stand und
            Containernummer. Geht auch nach dem Abschluss der Bewertung und ändert nichts an ihr. */
         case 'containerimport_tracking_save': {

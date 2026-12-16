@@ -283,3 +283,30 @@ body.ci .dlg-foot { border-top: 1px solid var(--r-linie); align-items: center; }
 .ci-visec-knopf { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }
 /* Fingerbedienung (Durchsicht 23.11.2026): Knöpfe in Tabellen 36 px, kleine Verweise ≥ 32 px, Kästchen 20 px wie .check (app.css) */
 @media (pointer: coarse) { .ci-check input, .ci-wahl input { width: 20px; height: 20px; } }
+
+/* Fenster „Container“: Reiter Daten · Farmer · Prüfung · Dokumente (Auftrag des Inhabers 16.12.2026) */
+.ci-dlg-reiter { flex: none; padding: 10px 22px; border-bottom: 1px solid var(--r-linie); }
+.ci-dlg-reiter .ci-reiter button { display: inline-flex; align-items: center; }
+.ci-dlg-reiter .ci-ampel { width: 8px; height: 8px; margin-right: 7px; }
+.ci-teil > .ci-h:first-child, .ci-teil > :first-child > .ci-h:first-child { margin-top: 0; }
+.ci-teil > .ci-feld { margin-top: 14px; }
+/* Prüfung der Farmer im Reiter „Prüfung“ */
+.ci-gp-wahl { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.ci-gp-farmer { display: flex; align-items: flex-start; max-width: 100%; padding: 8px 12px; border: 1px solid var(--r-linie); border-radius: 12px; background: var(--r-flaeche);
+  color: var(--r-text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.ci-gp-farmer .ci-ampel { margin-top: 5px; }
+.ci-gp-farmer small { display: block; font-size: 12px; color: var(--r-text-2); }
+.ci-gp-farmer[aria-pressed="true"] { border-color: var(--r-akzent); box-shadow: inset 0 0 0 1px var(--r-akzent); }
+.ci-gp > .ci-portale { margin-top: 4px; }
+/* Quittierte offene Punkte des Risikoprofils */
+.ci-kriterien .ci-quittung { margin-top: 4px; color: var(--r-text); }
+.ci-kriterien .ci-quittung.alt { color: var(--r-warn); }
+.ci-quittieren { margin-top: 6px; }
+.ci-quittieren summary { min-height: 32px; display: inline-flex; align-items: center; cursor: pointer; color: var(--r-akzent-text); font-weight: 600; font-size: 13px; }
+.ci-quittieren textarea { box-sizing: border-box; width: 100%; margin: 4px 0 6px; padding: 8px 11px; border: 1px solid var(--r-feld-rand); border-radius: 10px; background: var(--r-feld);
+  color: var(--r-text); font: inherit; font-size: 16px; resize: vertical; }
+.ci-kriterien .ci-link { margin-top: 4px; padding: 0; border: 0; background: none; color: var(--r-akzent-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+@media (max-width: 520px) {
+  .ci-dlg-reiter { padding: 8px 12px; }
+  .ci-dlg-reiter .ci-reiter button { padding: 0 11px; }
+}

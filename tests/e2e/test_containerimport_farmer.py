@@ -10,7 +10,7 @@ abgeschlossene Container bleiben, wie sie sind (GR-106). Alle Namen und Nummern 
 import json
 import os
 from playwright.sync_api import sync_playwright
-from containerimport_hilfe import check, ende, nutzer_anlegen, seite, container_anlegen, container, stand
+from containerimport_hilfe import check, ende, nutzer_anlegen, seite, container_anlegen, container, stand, reiter
 from kunden_hilfe import Client
 from umgebung import SH, shot, storage_raw, storage_write, _json
 
@@ -177,7 +177,7 @@ with sync_playwright() as pw:
     pg.fill('#ci-suche', 'ak-29-1'); pg.wait_for_function("document.querySelectorAll('#ci-sendungen tbody tr').length === 1")
     pg.fill('#ci-suche', '')
 
-    zeile.click(); pg.wait_for_selector('#dlg-sendung[open]')
+    zeile.click(); pg.wait_for_selector('#dlg-sendung[open]'); reiter(pg, 'farmer')
     check('Fenster „Container“: Überschrift mit Akten- und Partienummer, Gesamtprüfung', pg.inner_text('#sendung-titel') == 'Akte AK-29-1 · Partie P-290001'
           and 'Gesamtprüfung: 1 von 3 in Ordnung' in pg.inner_text('#dlg-sendung'), pg.inner_text('#sendung-titel'))
     check('Fenster „Container“: zugeordnete Farmer mit beiden Nummern', all(t in pg.inner_text('#sendung-farmer') for t in ('F-0001', 'Nr. 12.345', 'Estancia Siete')), pg.inner_text('#sendung-farmer'))
@@ -213,13 +213,13 @@ with sync_playwright() as pw:
     pg.context.close()
 
     le = seite(br, 'lea', errs, fremd)
-    le.click('#ci-sendungen tr:has-text("P-290001")'); le.wait_for_selector('#dlg-sendung[open]')
+    le.click('#ci-sendungen tr:has-text("P-290001")'); le.wait_for_selector('#dlg-sendung[open]'); reiter(le, 'farmer')
     check('nur ansehen: Gesamtprüfung sichtbar, kein Feld zum Einfügen von Nummern', 'Gesamtprüfung' in le.inner_text('#dlg-sendung') and le.locator('#nummern-text').count() == 0)
     le.context.close()
 
     m = seite(br, 'ina', errs, fremd, {'width': 390, 'height': 844}, 'dark')
     check('Handy 390 px: Containerliste ohne waagerechtes Scrollen', m.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
-    m.click('#ci-sendungen tr:has-text("P-290001")'); m.wait_for_selector('#dlg-sendung[open]')
+    m.click('#ci-sendungen tr:has-text("P-290001")'); m.wait_for_selector('#dlg-sendung[open]'); reiter(m, 'farmer')
     m.fill('#nummern-text', 'C-4\nNEU-10'); m.click('#nummern-pruefen'); m.wait_for_selector('#nummern-vorschau li')
     check('Handy 390 px: Fenster „Container“ ohne waagerechtes Scrollen', m.evaluate("document.querySelector('#dlg-sendung form').scrollWidth <= document.querySelector('#dlg-sendung form').clientWidth"))
     shot(m, os.path.join(SH, 'containerimport-farmer-container-390-dunkel.png'))

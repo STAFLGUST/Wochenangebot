@@ -495,3 +495,26 @@ LandMark (World Resources Institute u. a., CC BY 4.0) zeigt Land indigener Völk
   Fehlen dort Daten, heißt das nicht, dass keine Rechte bestehen.
 - **Rückweg:** Vorversion einspielen. Achtung: Die Vorversion kennt das Portal „landmark“ nicht – eingetragene
   LandMark-Prüfungen zählen dort als Gegenprüfung der Entwaldung, und das Fenster „Farmer“ kann sie nicht anzeigen.
+
+## 19. Fenster „Container“ mit Reitern, Prüfung im Container, offene Punkte quittieren (ab dem Release mit den Reitern)
+
+Auftrag des Inhabers 16.12.2026: Das Fenster „Container“ war zu lang; alle Prüfungen sollen direkt im Container laufen, und
+offene Punkte sollen sich als Hinweis quittieren lassen.
+
+- **Reiter** oben im Fenster: **Daten** (Container, Sorgfaltserklärung, Notiz) · **Farmer** (Gesamtprüfung, Farmer, Nummern,
+  Karte) · **Prüfung** (Risikoprofil, Prüfung der Farmer, VISEC, Nachweise des Lieferanten) · **Dokumente**. Farmer und
+  Prüfung tragen eine Ampel. Der gewählte Reiter bleibt beim nächsten Öffnen; ein neuer Container beginnt bei „Daten“.
+  „Speichern“ speichert wie bisher alle Reiter zusammen.
+- **Prüfung der Farmer im Container:** Im Reiter „Prüfung“ den Farmer wählen; darunter stehen Bildauswertung, Fläche als
+  GeoJSON, Global Nature Watch, Whisp, LandMark, „In Whisp prüfen“, die bisherigen Einträge und das Formular – wie im
+  Fenster „Farmer“, das die Prüfung weiter hat (für Farmer ohne Container). Eintragen lässt das Fenster offen; Profil und
+  Ampeln werden neu gezeichnet, ungespeicherte Eingaben in den anderen Reitern bleiben.
+- **Offene Punkte quittieren:** Bei jedem **offenen** Punkt des Risikoprofils „Mit Anmerkung quittieren …“ (mindestens
+  5 Zeichen). Der Punkt zählt dann als Hinweis („quittiert“, mit Anmerkung, Datum und Bearbeiter) und hält die Bewertung
+  „vernachlässigbar“ nicht mehr auf. **Kritische Punkte lassen sich nicht quittieren.** Ändert sich die Lage des Punkts
+  (anderer Text, andere Farmer), gilt die Quittung nicht mehr: der Punkt ist wieder offen, die alte Quittung steht dabei.
+  „Quittung aufheben“ macht den Punkt wieder offen. Quittungen stehen im Schnappschuss des Abschlusses und in der Druckfassung.
+- **Daten:** Container tragen neu `quittungen` (Liste: Kriterium, Anmerkung, Schlüssel der Lage, wann, von wem). Neue Aktion
+  `containerimport_eudr_quittung` (EUDR bearbeiten, CSRF, nicht nach dem Abschluss).
+- **Rückweg:** Vorversion einspielen. Sie lässt `quittungen` unberührt (Speichern behält unbekannte Felder), zeigt sie aber
+  nicht: quittierte Punkte sind dort wieder offen.
