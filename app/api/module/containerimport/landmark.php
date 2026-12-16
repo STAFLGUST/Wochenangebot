@@ -6,12 +6,12 @@ declare(strict_types=1);
    ausgeliefert. Beim Abgleich geht nichts an fremde Dienste. Fehlt die Datei, sagt der Abgleich das – kein Vorschlag.
 
    Ergebnis ist nur ein Vorschlag für das Formular der Gegenprüfung (Portal „LandMark“), gespeichert wird nichts:
-     befund       Überschneidung mit einer eingezeichneten Fläche (Ebene „iplc“)
-     ohne_befund  keine Fläche und kein Ort ohne Umriss näher als LM_NAH_M
-     null         Grenzlage: Hinweisgebiet (Ebene „indikativ“, Grenzen ungefähr) überschneidet oder liegt nah, eine Fläche
-                  oder ein Ort ohne Umriss liegt näher als LM_NAH_M, oder der Abgleich war zu aufwendig – der Bearbeiter
-                  entscheidet selbst.
-   Gerechnet wird in Metern um den Mittelpunkt der Farm (gleichabständig, für Entfernungen bis LM_UMKREIS_M genau genug). */
+     befund       Überschneidung mit einer eingezeichneten Fläche (Ebene „iplc“) – auch wenn der Abgleich danach abbrach
+     ohne_befund  keine Fläche und kein Ort ohne Umriss näher als LM_NAH_M, beide Ebenen und das Land des Farmers geladen,
+                  Lage passt zum Land, Abgleich vollständig
+     null         sonst (grund: grenzlage, keine_daten, lage, unvollstaendig, leer) – der Bearbeiter entscheidet selbst.
+   Gerechnet wird in Metern um den Mittelpunkt der Farm (gleichabständig, für Entfernungen bis LM_UMKREIS_M genau genug).
+   Ringe als flache Zahlenlisten [x0, y0, x1, y1, …]: große Einträge haben über 200 000 Punkte. */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 require_once __DIR__ . '/geometrie.php';
 
@@ -20,7 +20,9 @@ const LM_FAKTOR = 1000000;            // Koordinaten in der Datei: Grad × 10000
 const LM_NAH_M = 1000;                // näher als das: Grenzlage, kein Vorschlag „ohne Befund“
 const LM_UMKREIS_M = 10000;           // so weit werden Flächen und Orte gezeigt
 const LM_MAX_TREFFER = 8;
-const LM_MAX_VERGLEICHE = 600000;     // Streckenvergleiche je Abgleich – sonst „unvollständig“ statt beliebig langer Antwort
+const LM_MAX_SCHRITTE = 5000000;      // Rechenschritte je Abgleich (Punkte im Innen-Test, Streckenpaare) – sonst „unvollständig“
+const LM_ISO3 = ['PY' => 'PRY', 'AR' => 'ARG', 'BR' => 'BRA', 'BO' => 'BOL', 'CO' => 'COL', 'EC' => 'ECU', 'PE' => 'PER', 'MX' => 'MEX',
+    'UY' => 'URY', 'NZ' => 'NZL', 'BY' => 'BLR', 'KP' => 'PRK', 'MM' => 'MMR', 'RU' => 'RUS'];   // Länder von EUDR_LAENDER
 const LM_WORTE = [
     'Indigenous' => 'indigen', 'Community' => 'Gemeinschaft',
     'Acknowledged by govt' => 'staatlich anerkannt', 'Not acknowledged by govt' => 'nicht staatlich anerkannt',
@@ -50,7 +52,8 @@ function ci_landmark_db(): ?PDO
     }
     return $db;
 }
-/* Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'erzeugt', 'flaechen', 'punkte'] oder null */
+/* Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'erzeugt', 'flaechen', 'punkte', 'laender' => [ISO3…],
+   'ebenen' => ['indikativ', 'iplc']] oder null */
 function ci_landmark_stand(): ?array
 {
     $db = ci_landmark_db();
@@ -58,75 +61,94 @@ function ci_landmark_stand(): ?array
     $i = [];
     foreach ($db->query('SELECT schluessel, wert FROM info') as $r) $i[(string)$r['schluessel']] = (string)$r['wert'];
     $v = $i['version'] ?? '';
+    $liste = fn(string $k): array => array_values(array_filter(explode(',', $i[$k] ?? '')));
     return ['version' => $v, 'datenstand' => preg_match('/^v(\d{4})(\d{2})$/', $v, $m) ? "$m[2]/$m[1]" : $v,
-        'erzeugt' => $i['erzeugt'] ?? '', 'flaechen' => (int)($i['flaechen'] ?? 0), 'punkte' => (int)($i['punkte'] ?? 0)];
+        'erzeugt' => $i['erzeugt'] ?? '', 'flaechen' => (int)($i['flaechen'] ?? 0), 'punkte' => (int)($i['punkte'] ?? 0),
+        'laender' => $liste('laender'), 'ebenen' => $liste('ebenen')];
 }
 
-/* Ringe aus dem Format der Datei: Liste von Ringen [[x, y], …] in Grad × LM_FAKTOR */
-function ci_landmark_ringe(string $blob): array
+/* Ringe aus dem Format der Datei als flache Listen in Metern um den Mittelpunkt ($x0/$y0 in Grad, $kx/$ky Meter je Grad) */
+function ci_landmark_ringe(string $blob, float $x0, float $y0, float $kx, float $ky): array
 {
     $ringe = []; $o = 4;
     $n = unpack('V', $blob)[1];
     for ($r = 0; $r < $n; $r++) {
         $k = unpack('V', $blob, $o)[1]; $o += 4;
-        $z = array_values(unpack('l*', substr($blob, $o, 8 * $k)));
-        $o += 8 * $k;
+        $z = unpack('l*', substr($blob, $o, 8 * $k)); $o += 8 * $k;   // Schlüssel ab 1
         $ring = [];
-        for ($i = 0; $i < 2 * $k; $i += 2) $ring[] = [$z[$i], $z[$i + 1]];
+        for ($i = 1; $i < 2 * $k; $i += 2) { $ring[] = ($z[$i] / LM_FAKTOR - $x0) * $kx; $ring[] = ($z[$i + 1] / LM_FAKTOR - $y0) * $ky; }
         $ringe[] = $ring;
     }
     return $ringe;
 }
-/* Liegt der Punkt innerhalb der Ringe (gerade/ungerade über alle Ringe: Löcher und Teilflächen zählen richtig)? */
-function ci_lm_innen(array $p, array $ringe): bool
+/* Liegt der Punkt innerhalb der Ringe (gerade/ungerade über die Ringe EINER Fläche: Löcher zählen richtig)? Zählt die
+   Punkte als Rechenschritte. */
+function ci_lm_innen(float $px, float $py, array $ringe, int &$budget): bool
 {
     $innen = false;
-    foreach ($ringe as $ring) {
-        for ($i = 0, $n = count($ring), $j = $n - 1; $i < $n; $j = $i++) {
-            [$xi, $yi] = $ring[$i]; [$xj, $yj] = $ring[$j];
-            if (($yi > $p[1]) !== ($yj > $p[1]) && $p[0] < ($xj - $xi) * ($p[1] - $yi) / ($yj - $yi) + $xi) $innen = !$innen;
+    foreach ($ringe as $r) {
+        $n = count($r); $budget -= $n >> 1;
+        for ($i = 0, $j = $n - 2; $i < $n; $j = $i, $i += 2) {
+            $yi = $r[$i + 1]; $yj = $r[$j + 1];
+            if (($yi > $py) !== ($yj > $py) && $px < ($r[$j] - $r[$i]) * ($py - $yi) / ($yj - $yi) + $r[$i]) $innen = !$innen;
         }
     }
     return $innen;
 }
-function ci_lm_punkt_strecke(array $p, array $a, array $b): float
+function ci_lm_punkt_strecke(float $px, float $py, float $ax, float $ay, float $bx, float $by): float
 {
-    $dx = $b[0] - $a[0]; $dy = $b[1] - $a[1]; $l = $dx * $dx + $dy * $dy;
-    $t = $l > 0 ? max(0.0, min(1.0, (($p[0] - $a[0]) * $dx + ($p[1] - $a[1]) * $dy) / $l)) : 0.0;
-    return hypot($p[0] - $a[0] - $t * $dx, $p[1] - $a[1] - $t * $dy);
+    $dx = $bx - $ax; $dy = $by - $ay; $l = $dx * $dx + $dy * $dy;
+    $t = $l > 0 ? max(0.0, min(1.0, (($px - $ax) * $dx + ($py - $ay) * $dy) / $l)) : 0.0;
+    return hypot($px - $ax - $t * $dx, $py - $ay - $t * $dy);
 }
-/* Strecken eines Rings: [a, b, minx, miny, maxx, maxy]; ein Punkt ergibt eine Strecke der Länge 0 */
-function ci_lm_strecken(array $ring): array
+/* Strecken eines flachen Rings als [ax, ay, bx, by, minx, miny, maxx, maxy]; ein Punkt ergibt eine Strecke der Länge 0 */
+function ci_lm_strecken(array $r): array
 {
-    if (count($ring) === 1) return [[$ring[0], $ring[0], $ring[0][0], $ring[0][1], $ring[0][0], $ring[0][1]]];
+    $n = count($r);
+    if ($n === 2) return [[$r[0], $r[1], $r[0], $r[1], $r[0], $r[1], $r[0], $r[1]]];
     $s = [];
-    for ($i = 0, $n = count($ring) - 1; $i < $n; $i++) {
-        [$a, $b] = [$ring[$i], $ring[$i + 1]];
-        $s[] = [$a, $b, min($a[0], $b[0]), min($a[1], $b[1]), max($a[0], $b[0]), max($a[1], $b[1])];
+    for ($i = 0; $i + 3 < $n; $i += 2) {
+        [$ax, $ay, $bx, $by] = [$r[$i], $r[$i + 1], $r[$i + 2], $r[$i + 3]];
+        $s[] = [$ax, $ay, $bx, $by, min($ax, $bx), min($ay, $by), max($ax, $bx), max($ay, $by)];
     }
     return $s;
 }
 
-/* Kleinster Abstand in Metern zwischen Farm und Eintrag (0 = Überschneidung oder enthalten), null = weiter als $grenze.
-   $budget: verbleibende Streckenvergleiche; reicht es nicht, wird $abbruch gesetzt. */
-function ci_lm_abstand(array $farm, array $farmStrecken, array $rahmen, array $eintrag, bool $punkt, float $grenze, int &$budget, bool &$abbruch): ?float
+/* Kleinster Abstand in Metern zwischen Farm und Eintrag (0 = Überschneidung oder enthalten), null = weiter als $grenze oder
+   Rechenschritte aufgebraucht ($abbruch). $teile: Flächen der Farm (je Liste flacher Ringe, erster Ring = Umriss) – der
+   Innen-Test läuft je Fläche, damit sich überlappende Teilflächen nicht gegenseitig aufheben. */
+function ci_lm_abstand(array $teile, array $farmStrecken, array $rahmen, array $eintrag, bool $punkt, float $grenze, int &$budget, bool &$abbruch): ?float
 {
-    $flaeche = !(count($farm) === 1 && count($farm[0]) === 1);   // Farm als Umriss (sonst ein Punkt)
-    if (!$punkt) foreach ($farm as $ring) if (ci_lm_innen($ring[0], $eintrag)) return 0.0;
-    if ($flaeche) foreach ($eintrag as $ring) if (ci_lm_innen($ring[0], $farm)) return 0.0;
+    $farmPunkt = count($teile) === 1 && count($teile[0]) === 1 && count($teile[0][0]) === 2;
+    if (!$punkt) foreach ($teile as $teil) {
+        if ($budget < 0) { $abbruch = true; return null; }
+        if (ci_lm_innen($teil[0][0], $teil[0][1], $eintrag, $budget)) return 0.0;
+    }
+    if (!$farmPunkt) foreach ($eintrag as $ring) foreach ($teile as $teil) {
+        if ($budget < 0) { $abbruch = true; return null; }
+        if (ci_lm_innen($ring[0], $ring[1], $teil, $budget)) return 0.0;
+    }
     [$ix, $iy, $ax, $ay] = [$rahmen[0] - $grenze, $rahmen[1] - $grenze, $rahmen[2] + $grenze, $rahmen[3] + $grenze];
     $best = INF;
-    foreach ($eintrag as $ring) {
-        foreach (ci_lm_strecken($ring) as [$c, $d, $sx, $sy, $tx, $ty]) {
+    foreach ($eintrag as $r) {
+        $n = count($r);
+        $budget -= $n >> 1;
+        for ($i = 0; $i < $n; $i += 2) {
+            $j = $n === 2 ? 0 : $i + 2;
+            if ($n > 2 && $j + 1 >= $n) break;
+            [$cx, $cy, $dx, $dy] = [$r[$i], $r[$i + 1], $r[$j], $r[$j + 1]];
+            [$sx, $sy, $tx, $ty] = [min($cx, $dx), min($cy, $dy), max($cx, $dx), max($cy, $dy)];
             if ($tx < $ix || $sx > $ax || $ty < $iy || $sy > $ay) continue;   // Strecke weit weg von der Farm
-            foreach ($farmStrecken as [$a, $b, $fx, $fy, $gx, $gy]) {
-                if (max($sx - $gx, $fx - $tx, $sy - $gy, $fy - $ty) >= $best) continue;   // Rahmen weiter weg als das bisher Beste
+            foreach ($farmStrecken as $f) {
                 if (--$budget < 0) { $abbruch = true; return null; }
-                if (geo_schnitt($a, $b, $c, $d)) return 0.0;
-                $best = min($best, ci_lm_punkt_strecke($a, $c, $d), ci_lm_punkt_strecke($b, $c, $d), ci_lm_punkt_strecke($c, $a, $b), ci_lm_punkt_strecke($d, $a, $b));
+                if (max($sx - $f[6], $f[4] - $tx, $sy - $f[7], $f[5] - $ty) >= $best) continue;   // Rahmen weiter weg als das bisher Beste
+                if (geo_schnitt([$f[0], $f[1]], [$f[2], $f[3]], [$cx, $cy], [$dx, $dy])) return 0.0;
+                $best = min($best, ci_lm_punkt_strecke($f[0], $f[1], $cx, $cy, $dx, $dy), ci_lm_punkt_strecke($f[2], $f[3], $cx, $cy, $dx, $dy),
+                    ci_lm_punkt_strecke($cx, $cy, $f[0], $f[1], $f[2], $f[3]), ci_lm_punkt_strecke($dx, $dy, $f[0], $f[1], $f[2], $f[3]));
             }
         }
     }
+    if ($budget < 0) { $abbruch = true; return null; }
     return $best <= $grenze ? $best : null;
 }
 
@@ -140,48 +162,72 @@ function ci_lm_beschreibung(array $e): string
     return implode(', ', array_unique($teile));
 }
 
-/* Abgleich einer Farm-Geometrie (normalisiert, WGS84). Liefert
+/* Abgleich einer Farm-Geometrie (normalisiert, WGS84). $land: Land des Farmers (Schlüssel von EUDR_LAENDER), $landName für
+   den Text, $lageOk: liegt die Fläche im angegebenen Land (eudr_betrieb_sicht, Befund „lage“)? Liefert
    ['stand' => ci_landmark_stand() | null, 'treffer' => [[name, land, ebene, art, beschreibung, abstandM, lm]…],
-    'vorschlag' => 'befund'|'ohne_befund'|null, 'unvollstaendig' => bool, 'text' => Bemerkung für die Gegenprüfung,
-    'nahM', 'umkreisM'] */
-function ci_landmark_abgleich(array $geometrie): array
+    'vorschlag' => 'befund'|'ohne_befund'|null, 'grund' => null|grenzlage|keine_daten|lage|unvollstaendig|leer,
+    'grundText', 'unvollstaendig' => bool, 'text' => Bemerkung für die Gegenprüfung, 'nahM', 'umkreisM'] */
+function ci_landmark_abgleich(array $geometrie, string $land = '', string $landName = '', bool $lageOk = true, int $budget = LM_MAX_SCHRITTE): array
 {
     $stand = ci_landmark_stand();
-    $leer = ['stand' => $stand, 'treffer' => [], 'vorschlag' => null, 'unvollstaendig' => false, 'text' => '', 'nahM' => LM_NAH_M, 'umkreisM' => LM_UMKREIS_M];
+    $leer = ['stand' => $stand, 'treffer' => [], 'vorschlag' => null, 'grund' => null, 'grundText' => '', 'unvollstaendig' => false, 'text' => '',
+        'nahM' => LM_NAH_M, 'umkreisM' => LM_UMKREIS_M];
     if (!$stand) return $leer;
     $k = geo_kennzahlen($geometrie);
     [$x0, $y0] = $k['mitte'];
     $kx = 111320.0 * cos(deg2rad($y0)); $ky = 110574.0;
-    $meter = fn(array $p): array => [($p[0] / LM_FAKTOR - $x0) * $kx, ($p[1] / LM_FAKTOR - $y0) * $ky];
-    $ringe = $geometrie['type'] === 'Point' ? [[$geometrie['coordinates']]] : array_merge(...geo_polygone($geometrie));
-    $farm = array_map(fn($r) => array_map(fn($p) => [($p[0] - $x0) * $kx, ($p[1] - $y0) * $ky], $r), $ringe);
-    $farmStrecken = array_merge(...array_map('ci_lm_strecken', $farm));
-    $xs = array_merge(...array_map(fn($r) => array_column($r, 0), $farm)); $ys = array_merge(...array_map(fn($r) => array_column($r, 1), $farm));
+    $flach = fn(array $ring): array => array_merge(...array_map(fn($p) => [($p[0] - $x0) * $kx, ($p[1] - $y0) * $ky], $ring));
+    $polygone = $geometrie['type'] === 'Point' ? [[[$geometrie['coordinates']]]] : geo_polygone($geometrie);
+    $teile = [];
+    foreach ($polygone as $poly) {
+        $ringe = array_values(array_filter(array_map($flach, array_filter($poly, fn($r) => is_array($r) && $r !== []))));
+        if ($ringe) $teile[] = $ringe;
+    }
+    if (!$teile) return ['grund' => 'leer', 'grundText' => 'Die Fläche hat keine Punkte.'] + $leer;
+    $farmStrecken = array_merge(...array_map('ci_lm_strecken', array_merge(...$teile)));
+    $xs = []; $ys = [];
+    foreach ($teile as $t) foreach ($t as $r) for ($i = 0, $n = count($r); $i < $n; $i += 2) { $xs[] = $r[$i]; $ys[] = $r[$i + 1]; }
     $rahmen = [min($xs), min($ys), max($xs), max($ys)];
     $grad = fn(float $m, float $f): int => (int)round($m * LM_FAKTOR / $f);
     $st = ci_landmark_db()->prepare('SELECT ebene, art, land, name, identitaet, anerkannt, doku, kategorie, quelle, lm, ringe FROM flaechen
         WHERE minx <= :ax AND maxx >= :ix AND miny <= :ay AND maxy >= :iy');
     $st->execute([':ix' => (int)round($x0 * LM_FAKTOR) + $grad($rahmen[0] - LM_UMKREIS_M, $kx), ':ax' => (int)round($x0 * LM_FAKTOR) + $grad($rahmen[2] + LM_UMKREIS_M, $kx),
         ':iy' => (int)round($y0 * LM_FAKTOR) + $grad($rahmen[1] - LM_UMKREIS_M, $ky), ':ay' => (int)round($y0 * LM_FAKTOR) + $grad($rahmen[3] + LM_UMKREIS_M, $ky)]);
-    $budget = LM_MAX_VERGLEICHE; $abbruch = false; $treffer = [];
+    $abbruch = false; $treffer = [];
     while (($e = $st->fetch(PDO::FETCH_ASSOC)) !== false) {
-        $eintrag = array_map(fn($r) => array_map($meter, $r), ci_landmark_ringe($e['ringe']));
-        $m = ci_lm_abstand($farm, $farmStrecken, $rahmen, $eintrag, $e['art'] === 'punkt', LM_UMKREIS_M, $budget, $abbruch);
+        $m = ci_lm_abstand($teile, $farmStrecken, $rahmen, ci_landmark_ringe($e['ringe'], $x0, $y0, $kx, $ky), $e['art'] === 'punkt', LM_UMKREIS_M, $budget, $abbruch);
         if ($abbruch) break;
         if ($m === null) continue;
         $treffer[] = ['name' => (string)$e['name'], 'land' => (string)$e['land'], 'ebene' => (string)$e['ebene'], 'art' => (string)$e['art'],
             'beschreibung' => ci_lm_beschreibung($e), 'abstandM' => (int)round($m), 'lm' => (string)$e['lm']];
     }
+    $st->closeCursor();
     usort($treffer, fn($a, $b) => [$a['abstandM'], $a['name']] <=> [$b['abstandM'], $b['name']]);
-    $befund = array_filter($treffer, fn($t) => $t['abstandM'] === 0 && $t['ebene'] === 'iplc' && $t['art'] === 'flaeche');
-    $nah = array_filter($treffer, fn($t) => $t['abstandM'] <= LM_NAH_M);
-    $vorschlag = $abbruch ? null : ($befund ? 'befund' : ($nah ? null : 'ohne_befund'));
-    return ['treffer' => array_slice($treffer, 0, LM_MAX_TREFFER), 'vorschlag' => $vorschlag, 'unvollstaendig' => $abbruch,
-        'text' => ci_landmark_text($stand, $treffer, $vorschlag, $abbruch)] + $leer;
+    $befund = (bool)array_filter($treffer, fn($t) => $t['abstandM'] === 0 && $t['ebene'] === 'iplc' && $t['art'] === 'flaeche');
+    $nah = (bool)array_filter($treffer, fn($t) => $t['abstandM'] <= LM_NAH_M);
+    $geladen = in_array(LM_ISO3[$land] ?? '', $stand['laender'], true) && !array_diff(['iplc', 'indikativ'], $stand['ebenen']);
+    $grund = match (true) {
+        $befund => null,
+        $abbruch => 'unvollstaendig',
+        !$lageOk => 'lage',
+        !$geladen => 'keine_daten',
+        $nah => 'grenzlage',
+        default => null,
+    };
+    $vorschlag = $befund ? 'befund' : ($grund === null ? 'ohne_befund' : null);
+    $grundText = match ($grund) {
+        'unvollstaendig' => 'Abgleich zu aufwendig, nicht vollständig – bitte in LandMark selbst ansehen.',
+        'lage' => 'Die Fläche liegt nicht im angegebenen Land – zuerst die Lage prüfen.',
+        'keine_daten' => 'Für ' . ($landName !== '' ? $landName : 'dieses Land') . ' liegen keine LandMark-Daten vor – das heißt nicht, dass dort keine Rechte bestehen.',
+        'grenzlage' => 'Grenzlage (Hinweisgebiet, Ort ohne Umriss oder näher als ' . number_format(LM_NAH_M / 1000, 1, ',', '.') . ' km) – bitte selbst beurteilen.',
+        default => '',
+    };
+    return ['treffer' => array_slice($treffer, 0, LM_MAX_TREFFER), 'vorschlag' => $vorschlag, 'grund' => $grund, 'grundText' => $grundText,
+        'unvollstaendig' => $abbruch, 'text' => ci_landmark_text($stand, $treffer, $vorschlag, $grundText)] + $leer;
 }
 
 /* Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen) */
-function ci_landmark_text(array $stand, array $treffer, ?string $vorschlag, bool $abbruch): string
+function ci_landmark_text(array $stand, array $treffer, ?string $vorschlag, string $grundText): string
 {
     $km = fn(int $m): string => number_format($m / 1000, 1, ',', '.') . ' km';
     $nenne = fn(array $t): string => $t['name'] . ' (' . $t['beschreibung'] . ')';
@@ -189,10 +235,10 @@ function ci_landmark_text(array $stand, array $treffer, ?string $vorschlag, bool
     $kopf = 'Abgleich mit LandMark (landmarkmap.org, Datenstand ' . $stand['datenstand'] . '): ';
     $nah = array_values(array_filter($treffer, fn($t) => $t['abstandM'] <= LM_NAH_M));
     $text = match (true) {
-        $abbruch => 'Abgleich zu aufwendig, nicht vollständig – bitte in LandMark selbst ansehen.',
         $vorschlag === 'befund' => 'Überschneidung mit ' . $liste(array_values(array_filter($nah, fn($t) => $t['abstandM'] === 0)), $nenne) . '.',
         $vorschlag === 'ohne_befund' => 'keine Fläche und kein Ort näher als ' . $km(LM_NAH_M) . ($treffer ? '; nächste: ' . $nenne($treffer[0]) . ' in ' . $km($treffer[0]['abstandM']) : '') . '.',
-        default => 'Grenzlage – ' . $liste($nah, fn($t) => $nenne($t) . ($t['abstandM'] === 0 ? ' überschneidet die Fläche' : ' in ' . $km($t['abstandM']))) . '; Grenzen ungenau, selbst beurteilt.',
+        (bool)$nah => $grundText . ' ' . $liste($nah, fn($t) => $nenne($t) . ($t['abstandM'] === 0 ? ' überschneidet die Fläche' : ' in ' . $km($t['abstandM']))) . '.',
+        default => $grundText,
     };
     $ganz = $kopf . $text;
     return mb_strlen($ganz) <= 500 ? $ganz : mb_substr($ganz, 0, 499) . '…';

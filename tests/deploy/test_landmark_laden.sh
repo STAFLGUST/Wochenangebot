@@ -19,7 +19,8 @@ while [ \$# -gt 0 ]; do
   case "\$1" in -o) ziel=\$2; shift ;; -*I*) kopf=1 ;; http*) url=\$1 ;; esac; shift
 done
 if [ "\$kopf" = 1 ]; then
-  printf 'HTTP/2 200\r\nlast-modified: %s\r\ncontent-length: %s\r\n\r\n' "\$(cat "$T/stand")" "\$(wc -c < "$T/paket")"
+  if [ -f "$T/ohne-datum" ]; then printf 'HTTP/2 200\r\ncontent-length: %s\r\n\r\n' "\$(wc -c < "$T/paket")"
+  else printf 'HTTP/2 200\r\nlast-modified: %s\r\ncontent-length: %s\r\n\r\n' "\$(cat "$T/stand")" "\$(wc -c < "$T/paket")"; fi
   exit 0
 fi
 [ -f "$T/download-fehler" ] && exit 22
@@ -55,10 +56,16 @@ for p in \$pakete; do
   esac
 done
 [ -f "$T/verweis-ziel" ] && case "\$ziel" in /daten/landmark.neu.sqlite) ln -sfn "$T/opfer" "\$daten/landmark.neu.sqlite"; exit 0 ;; esac
-python3 "$REPO/deploy/karte/landmark.py" --json "\$daten/\${ziel#/daten/}" "$REPO/tests/fixtures/karte/landmark.geojson" 2>/dev/null
+# mit \$T/nur-iplc fehlt das Paket der Hinweisgebiete (Testdaten ohne layer = Indicative)
+quelle="$REPO/tests/fixtures/karte/landmark.geojson"
+if [ -f "$T/nur-iplc" ] && ! printf '%s' "\$pakete" | grep -q /probe/; then
+  python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); d["features"] = [f for f in d["features"] if f["properties"].get("layer") != "Indicative"]; json.dump(d, open(sys.argv[2], "w"))' "\$quelle" "$T/nur-iplc.geojson"
+  quelle="$T/nur-iplc.geojson"
+fi
+python3 "$REPO/deploy/karte/landmark.py" --json "\$daten/\${ziel#/daten/}" "\$quelle" 2>/dev/null
 STUB
 chmod +x "$T/docker" "$T/curl"
-export DOCKER="$T/docker" CURL="$T/curl" LANDMARK_MIN=1 LANDMARK_PLATZ_GB=0 AUS CODE
+export DOCKER="$T/docker" CURL="$T/curl" LANDMARK_MIN=1 LANDMARK_PLATZ_GB=0 LANDMARK_LAENDER_PFLICHT=PRY AUS CODE
 mkdir -p "$T/i/deploy/karte" "$T/i/tests/fixtures/karte" && cp "$REPO/deploy/karte/landmark.py" "$REPO/deploy/karte/landmark-requirements.txt" "$T/i/deploy/karte/" \
   && cp "$REPO/tests/fixtures/karte/landmark-probe.zip" "$T/i/tests/fixtures/karte/" && cd "$T/i" && touch .env docker-compose.yml
 
@@ -81,6 +88,7 @@ ok "laden: Probe, beide Pakete geladen und geprüft, Daten an ihrem Platz, Stand
 ok "laden: beide Pakete in einem Container-Lauf umgewandelt" 'grep -q "/daten/landmark.neu.sqlite /daten/landmark-quelle-1.zip /daten/landmark-quelle-2.zip" "$T/aufrufe"'
 ok "laden: Pakete und Zwischenstände danach gelöscht" '[ -z "$(ls daten-karte | grep -v -e "^landmark.sqlite$" -e "^landmark-stand.txt$")" ]'
 ok "laden: Datei für den Webserver lesbar (644)" '[ "$(stat -c %a daten-karte/landmark.sqlite)" = 644 ]'
+ok "laden: Pakete nur über https, auch nach Weiterleitungen" 'grep -q -- "--proto =https --proto-redir =https --retry 3" "$T/aufrufe" && ! grep -- "-o daten-karte/landmark-quelle" "$T/aufrufe" | grep -v -q -- "--proto =https"'
 ok "laden: volles Python-Image mit fester Fassung (bringt unzip mit), pyshp nur über Prüfsumme, ohne Abhängigkeiten" 'grep -q "python:3.12.16-bookworm@sha256:" "$T/aufrufe" && ! grep -q "slim" "$T/aufrufe" && grep -q -- "--require-hashes -r /werkzeug/landmark-requirements.txt" "$T/aufrufe" && grep -q -- "--no-deps --only-binary=:all:" "$T/aufrufe" && grep -q "deploy/karte:/werkzeug:ro" "$T/aufrufe"'
 
 AUS=$(sh "$REPO/deploy/landmark-laden.sh") && CODE=0 || CODE=$?
@@ -97,6 +105,12 @@ ok "Umwandeln fehlgeschlagen: bisherige Daten bleiben" '[ $CODE = 1 ] && echo "$
 rm -f "$T/umwandeln-fehler"
 AUS=$(LANDMARK_MIN=1000 sh "$REPO/deploy/landmark-laden.sh" 2>&1) && CODE=0 || CODE=$?
 ok "zu wenige Flächen: verworfen, bisherige Daten bleiben" '[ $CODE = 1 ] && echo "$AUS" | grep -q "unvollständig oder nicht lesbar" && [ "$(md5sum daten-karte/landmark.sqlite)" = "$alt" ] && [ ! -e daten-karte/landmark.neu.sqlite ]'
+touch "$T/nur-iplc"
+AUS=$(sh "$REPO/deploy/landmark-laden.sh" 2>&1) && CODE=0 || CODE=$?
+ok "Paket der Hinweisgebiete fehlt: verworfen, bisherige Daten bleiben" '[ $CODE = 1 ] && echo "$AUS" | grep -q "beide Ebenen" && [ "$(md5sum daten-karte/landmark.sqlite)" = "$alt" ]'
+rm -f "$T/nur-iplc"
+AUS=$(LANDMARK_LAENDER_PFLICHT="PRY ARG" sh "$REPO/deploy/landmark-laden.sh" 2>&1) && CODE=0 || CODE=$?
+ok "Pflichtland ohne Daten (Argentinien): verworfen, bisherige Daten bleiben" '[ $CODE = 1 ] && echo "$AUS" | grep -q "Daten für PRY ARG" && [ "$(md5sum daten-karte/landmark.sqlite)" = "$alt" ]'
 touch "$T/download-fehler"
 AUS=$(sh "$REPO/deploy/landmark-laden.sh" 2>&1) && CODE=0 || CODE=$?
 ok "Download fehlgeschlagen: bisherige Daten bleiben" '[ $CODE = 1 ] && echo "$AUS" | grep -q "Download fehlgeschlagen" && [ "$(md5sum daten-karte/landmark.sqlite)" = "$alt" ]'
@@ -121,6 +135,12 @@ rm -f "$T/verweis-ziel"
 AUS=$(sh "$REPO/deploy/landmark-laden.sh") && CODE=0 || CODE=$?
 ok "neue Fassung: Daten ersetzt, neuer Stand vermerkt" '[ $CODE = 0 ] && grep -q "Wed, 30 Jun 2027" daten-karte/landmark-stand.txt'
 
+touch "$T/ohne-datum"
+AUS=$(sh "$REPO/deploy/landmark-laden.sh") && CODE=0 || CODE=$?
+ok "ohne Last-Modified: immer neu geladen (nie unverändert)" '[ $CODE = 0 ] && echo "$AUS" | grep -q "geladen:" && grep -q "unbekannt" daten-karte/landmark-stand.txt'
+AUS=$(sh "$REPO/deploy/landmark-laden.sh") && CODE=0 || CODE=$?
+ok "ohne Last-Modified, zweiter Lauf: wieder geladen" '[ $CODE = 0 ] && ! echo "$AUS" | grep -q "unverändert"'
+rm -f "$T/ohne-datum"
 AUS=$(sh "$REPO/deploy/landmark-laden.sh" entfernen) && CODE=0 || CODE=$?
 ok "entfernen: Daten und Stand weg" '[ $CODE = 0 ] && [ ! -e daten-karte/landmark.sqlite ] && [ ! -e daten-karte/landmark-stand.txt ]'
 AUS=$(sh "$REPO/deploy/landmark-laden.sh" falsch 2>&1) && CODE=0 || CODE=$?

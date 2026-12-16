@@ -13,7 +13,7 @@ Behalten werden nur die Länder in LAENDER (EUDR_LAENDER des Container-Imports o
 Shapefiles liegen in Web-Mercator (EPSG:3857) oder in Grad (WGS84); anderes bricht ab. Ebene „indikativ“: Hinweisgebiete
 (Paket „Indicative Areas“, Feld layer = Indicative) – ihre Grenzen sind ungefähr; sonst „iplc“ (eingezeichnete Flächen).
 
-Format (Tabelle info, format = 1): flaechen(id, ebene, art, land, name, identitaet, anerkannt, doku, status, kategorie,
+Format (Tabelle info, format = 1; dazu laender und ebenen mit Daten): flaechen(id, ebene, art, land, name, identitaet, anerkannt, doku, status, kategorie,
 quelle, lm, minx, miny, maxx, maxy, ringe). Koordinaten als ganze Zahlen (Grad × 1000000, etwa 0,1 m). ringe: Zahl der
 Ringe (uint32), je Ring Zahl der Punkte (uint32) und die Punkte (int32 Länge, int32 Breite), alles little-endian.
 art = punkt: ein Ring mit einem Punkt (Orte ohne Umriss). Löcher bleiben eigene Ringe – der Abgleich zählt gerade/ungerade.
@@ -35,6 +35,7 @@ FAKTOR = 1000000
 LAENDER = {'PRY', 'ARG', 'BRA', 'BOL', 'URY', 'COL', 'ECU', 'PER', 'MEX', 'NZL'}
 R_MERCATOR = 6378137.0
 TEILE = re.compile(r'^[A-Za-z0-9_./ -]+\.(shp|shx|dbf|prj|cpg)$', re.I)
+ENDUNGEN = ('.shp', '.shx', '.dbf', '.prj', '.cpg')
 FELDER = (('name', 'name'), ('identitaet', 'identity'), ('anerkannt', 'form_rec'), ('doku', 'doc_status'),
           ('status', 'stat_note'), ('kategorie', 'category'), ('lm', 'landmark_i'))
 
@@ -98,9 +99,10 @@ class Ziel:
         db.execute('CREATE INDEX flaechen_rahmen ON flaechen(minx, maxx)')
         n = dict(db.execute('SELECT art, count(*) FROM flaechen GROUP BY art').fetchall())
         laender = ','.join(r[0] for r in db.execute('SELECT DISTINCT land FROM flaechen ORDER BY land'))
+        ebenen = ','.join(r[0] for r in db.execute('SELECT DISTINCT ebene FROM flaechen ORDER BY ebene'))
         db.executemany('INSERT INTO info VALUES (?, ?)', [
             ('format', str(FORMAT)), ('quelle', ', '.join(quellen)), ('version', ', '.join(sorted(self.versionen)) or 'unbekannt'),
-            ('flaechen', str(n.get('flaeche', 0))), ('punkte', str(n.get('punkt', 0))), ('laender', laender),
+            ('flaechen', str(n.get('flaeche', 0))), ('punkte', str(n.get('punkt', 0))), ('laender', laender), ('ebenen', ebenen),
             ('erzeugt', time.strftime('%Y-%m-%d', time.gmtime()))])
         db.commit()
         if os.path.exists(ziel):
@@ -125,7 +127,9 @@ def aus_shapefile(basis, z):
         nach_grad = umrechner(f.read())
     r = shapefile.Reader(basis, encoding='utf-8', encodingErrors='replace')
     n = 0
-    for i, rec in enumerate(r.iterRecords()):
+    for i, rec in enumerate(r.iterRecords(deleted_as_None=True)):   # gelöschte Sätze als None: sonst verrutscht die Zuordnung zu shape(i)
+        if rec is None:
+            continue
         rec = rec.as_dict()
         if text(rec.get('iso_code'), 3) not in LAENDER:
             continue
@@ -147,7 +151,12 @@ def aus_shapefile(basis, z):
 
 def aus_zip(paket, arbeit, z):
     """Shapefiles eines Pakets entpacken (flach, nur bekannte Endungen) und einlesen."""
-    namen = [m for m in zipfile.ZipFile(paket).namelist() if TEILE.match(m) and '..' not in m]
+    alle = [m for m in zipfile.ZipFile(paket).namelist() if m.lower().endswith(ENDUNGEN)]
+    namen = [m for m in alle if TEILE.match(m) and '..' not in m]
+    if len(namen) != len(alle):   # nie still übergehen: fehlende Teile fielen sonst erst im Abgleich auf
+        raise SystemExit(f'{os.path.basename(paket)}: unerwartete Dateinamen ({", ".join(sorted(set(alle) - set(namen)))[:200]}) – Umwandlung abgebrochen.')
+    if len({os.path.basename(m).lower() for m in namen}) != len(namen):
+        raise SystemExit(f'{os.path.basename(paket)}: ein Dateiname kommt in zwei Ordnern vor – Umwandlung abgebrochen.')
     basen = sorted({os.path.splitext(os.path.basename(m))[0] for m in namen if m.lower().endswith('.shp')})
     if not basen:
         raise SystemExit(f'{os.path.basename(paket)}: keine Shapefiles gefunden – Umwandlung abgebrochen.')

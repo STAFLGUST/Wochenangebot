@@ -381,8 +381,8 @@
     el.dataset.ergebnis = d.vorschlag || ''; el.dataset.verlust = ''; el.dataset.text = d.text;
     const abstand = (t) => (t.abstandM === 0 ? marke('überschneidet', t.ebene === 'iplc' && t.art === 'flaeche' ? 'rot' : 'warn') : t.abstandM <= d.nahM ? marke(km(t.abstandM), 'warn') : esc(km(t.abstandM)));
     el.innerHTML = `<p><strong>Abgleich mit LandMark</strong> <span class="ci-leise">· Land indigener Völker und lokaler Gemeinschaften, Datenstand ${esc(d.stand.datenstand)}, auf dem eigenen Server</span></p>
-      <dl><dt>Im Umkreis von ${km(d.umkreisM)}</dt><dd>${d.treffer.length ? `<ul class="ci-lm-treffer">${d.treffer.map((t) => `<li>${abstand(t)} <strong>${esc(t.name || 'ohne Namen')}</strong> <small>${esc(t.beschreibung)}</small></li>`).join('')}</ul>` : marke('nichts eingetragen', 'ok')}</dd>
-        <dt>Vorschlag</dt><dd>${d.vorschlag ? befundMarke(d.vorschlag) : `${marke('kein Vorschlag', 'warn')} ${d.unvollstaendig ? 'Abgleich zu aufwendig – bitte in LandMark ansehen' : `Grenzlage (Hinweisgebiet, Ort ohne Umriss oder näher als ${km(d.nahM)}) – bitte selbst beurteilen`}`}</dd></dl>
+      <dl><dt>Im Umkreis von ${km(d.umkreisM)}</dt><dd>${d.treffer.length ? `<ul class="ci-lm-treffer">${d.treffer.map((t) => `<li>${abstand(t)} <strong>${esc(t.name || 'ohne Namen')}</strong> <small>${esc(t.beschreibung)}</small></li>`).join('')}</ul>` : d.unvollstaendig ? marke('nicht vollständig geprüft', 'warn') : marke('nichts eingetragen', 'ok')}</dd>
+        <dt>Vorschlag</dt><dd>${d.vorschlag ? befundMarke(d.vorschlag) : marke('kein Vorschlag', 'warn')}${d.grundText ? ` <small>${esc(d.grundText)}</small>` : ''}${d.vorschlag && d.unvollstaendig ? ' <small>Abgleich nicht vollständig – weitere Flächen nicht geprüft.</small>' : ''}</dd></dl>
       <p class="ci-klein ci-leise">Daten: LandMark (landmarkmap.org, CC BY 4.0). Fehlt eine Fläche in LandMark, heißt das nicht, dass dort keine Rechte bestehen. Hinweisgebiete und Orte ohne Umriss haben keine genauen Grenzen.</p>
       ${darf ? '<button class="ci-knopf klein" type="button" id="betrieb-landmark-nehmen">In die Gegenprüfung übernehmen</button>' : ''}`;
   }

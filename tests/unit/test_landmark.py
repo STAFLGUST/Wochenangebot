@@ -52,14 +52,15 @@ def merc(lon, lat):
     return lon * math.pi / 180 * 6378137.0, math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) * 6378137.0
 
 
-def paket(ziel, prj=MERCATOR, ohne=()):
-    """Testdaten als Shapefile-Paket wie bei LandMark: Flächen und Orte getrennt, Web-Mercator, im Unterordner shp/."""
+def paket(ziel, prj=MERCATOR, ohne=(), geloescht=None, name='LandMark_Test'):
+    """Testdaten als Shapefile-Paket wie bei LandMark: Flächen und Orte getrennt, Web-Mercator, im Unterordner shp/.
+    geloescht: Nummer eines Flächensatzes, der in der .dbf als gelöscht markiert wird."""
     import shapefile
     with open(os.path.join(FIX, 'landmark.geojson'), encoding='utf-8') as f:
         features = json.load(f)['features']
     with tempfile.TemporaryDirectory() as t:
         for art, typ in (('poly', shapefile.POLYGON), ('point', shapefile.POINT)):
-            basis = os.path.join(t, f'LandMark_Test_{art}_public_v209912')
+            basis = os.path.join(t, f'{name}_{art}_public_v209912')
             w = shapefile.Writer(basis, shapeType=typ, encoding='utf-8')
             for n in FELDER:
                 w.field(n, 'C', 254)
@@ -74,6 +75,11 @@ def paket(ziel, prj=MERCATOR, ohne=()):
                     w.poly([[list(merc(*p)) for p in ring] for poly in polygone for ring in poly])
                 w.record(*[ft['properties'].get(n, '') for n in FELDER])
             w.close()
+            if geloescht is not None and art == 'poly':
+                with open(basis + '.dbf', 'r+b') as f:
+                    kopf = f.read(12)
+                    f.seek(int.from_bytes(kopf[8:10], 'little') + geloescht * int.from_bytes(kopf[10:12], 'little'))
+                    f.write(b'*')
             with open(basis + '.prj', 'w') as f:
                 f.write(prj)
         with zipfile.ZipFile(ziel, 'w', zipfile.ZIP_DEFLATED) as z:
@@ -83,9 +89,15 @@ def paket(ziel, prj=MERCATOR, ohne=()):
 
 
 def abgleich(db, *farmen):
+    """farmen: GeoJSON-Geometrie (Paraguay) oder {'g': Geometrie, 'land', 'name', 'lage', 'budget'}"""
     env = {**os.environ, 'WA_LANDMARK': db}
-    r = subprocess.run(['php', os.path.join(REPO, 'tests', 'unit', 'landmark.php')], input=json.dumps({'farmen': list(farmen)}), capture_output=True, text=True, env=env, check=True)
+    eingabe = [f if 'g' in f else {'g': f} for f in farmen]
+    r = subprocess.run(['php', os.path.join(REPO, 'tests', 'unit', 'landmark.php')], input=json.dumps({'farmen': eingabe}), capture_output=True, text=True, env=env, check=True)
     return json.loads(r.stdout)
+
+
+def mehrfach(*geometrien):
+    return {'type': 'MultiPolygon', 'coordinates': [g['coordinates'] for g in geometrien]}
 
 
 def quadrat(x, y, km=1.0):
@@ -113,7 +125,8 @@ with tempfile.TemporaryDirectory() as t:
     db = os.path.join(t, 'landmark.sqlite')
     code, aus = bauen(db, os.path.join(FIX, 'landmark.geojson'), json_modus=True)
     i, e = info(db)
-    check('Aufbau aus Testdaten: Flächen und Orte gezählt, Format 1', code == 0 and i['format'] == '1' and i['flaechen'] == '4' and i['punkte'] == '1', (code, aus, i))
+    check('Aufbau aus Testdaten: Flächen und Orte gezählt, Format 1, Länder und Ebenen vermerkt', code == 0 and i['format'] == '1' and i['flaechen'] == '4' and i['punkte'] == '1'
+          and i['ebenen'] == 'indikativ,iplc', (code, aus, i))
     check('nur Länder der Herkunft (Deutschland nicht)', 'TEST5' not in e and i['laender'] == 'PRY', e.keys())
     check('Ebenen: Hinweisgebiet „indikativ“, sonst „iplc“; Orte als „punkt“', e['TEST4'][4] == 'indikativ' and e['TEST1'][4] == 'iplc' and e['TEST3'][5] == 'punkt', e)
     check('Rahmen in Grad × 1000000', e['TEST1'][:4] == (-58005000, -24005000, -57995000, -23995000), e['TEST1'])
@@ -132,6 +145,14 @@ with tempfile.TemporaryDirectory() as t:
         z = os.path.join(t, 'halb.zip'); paket(z, ohne=('.dbf',))
         code, aus = bauen(os.path.join(t, 'x.sqlite'), z)
         check('Paket ohne .dbf: Abbruch', code != 0 and 'unvollständig' in aus, aus)
+        z = os.path.join(t, 'geloescht.zip'); paket(z, geloescht=0)
+        code, aus = bauen(os.path.join(t, 'g.sqlite'), z)
+        e3 = info(os.path.join(t, 'g.sqlite'))[1]
+        check('gelöschter Satz in der .dbf: übersprungen, Umrisse und Merkmale bleiben einander zugeordnet', code == 0 and 'TEST1' not in e3
+              and all(abs(a - b) <= 1 for k in ('TEST2', 'TEST4', 'TEST6') for a, b in zip(e3[k][:4], e[k][:4])), (code, aus, e3))
+        z = os.path.join(t, 'name.zip'); paket(z, name='LandMark_Tést')
+        code, aus = bauen(os.path.join(t, 'x.sqlite'), z)
+        check('Datei mit unerwartetem Namen im Paket: Abbruch statt still übergangen', code != 0 and 'unerwartete Dateinamen' in aus, aus)
         code, aus = bauen(os.path.join(t, 'probe.sqlite'), PROBE)
         check('Probe-Datei von deploy/landmark-laden.sh lässt sich umwandeln', code == 0 and info(os.path.join(t, 'probe.sqlite'))[0]['flaechen'] == '4', aus)
         check('nach dem Umwandeln nichts Entpacktes übrig', not [n for n in os.listdir(t) if n.endswith(('.entpackt', '.arbeit'))], os.listdir(t))
@@ -166,6 +187,27 @@ with tempfile.TemporaryDirectory() as t:
     check('Farm als Punkt in einer Fläche: Überschneidung', a[6]['vorschlag'] == 'befund' and ('Tierra Ejemplo Uno', 0) in namen(a[6]), a[6])
     check('weit weg von allem: „ohne Befund“ ohne Treffer', a[7]['vorschlag'] == 'ohne_befund' and a[7]['treffer'] == [] and 'keine Fläche und kein Ort näher als 1,0 km.' in a[7]['text'], a[7])
     check('Texte höchstens 500 Zeichen (Bemerkung der Gegenprüfung)', all(len(x['text']) <= 500 for x in a))
+
+    gross, klein = quadrat(-58.03, -23.97, 8.0), quadrat(-58.02, -23.98, 5.0)
+    r = abgleich(db,
+                 mehrfach(quadrat(-58.03, -23.97, 6.0), quadrat(-58.03, -23.97, 6.0)),   # 0 dieselbe Teilfläche doppelt um Tierra Ejemplo Uno
+                 mehrfach(gross, klein),                                                    # 1 Koppel innerhalb der Gesamtfläche
+                 mehrfach(quadrat(-58.40, -23.99, 3.0), quadrat(-58.40, -23.99, 3.0)),      # 2 Ort ohne Umriss in doppelter Fläche
+                 {'g': quadrat(-56.0, -32.0), 'land': 'UY', 'name': 'Uruguay'},             # 3 Land ohne LandMark-Daten
+                 {'g': quadrat(-50.0, -20.0), 'lage': False},                               # 4 Lage passt nicht zum Land
+                 {'g': quadrat(-58.26, -23.98, 30.0), 'budget': 7},                         # 5 Befund gefunden, dann Rechenschritte aufgebraucht
+                 {'g': quadrat(-58.20, -24.0), 'budget': 0},                                # 6 sofort aufgebraucht
+                 {'type': 'Polygon', 'coordinates': [[]]})                                  # 7 Fläche ohne Punkte
+    a = r['abgleich']
+    check('überlappende Teilflächen der Farm heben sich nicht auf: Befund', a[0]['vorschlag'] == 'befund' and a[1]['vorschlag'] == 'befund', (a[0]['treffer'], a[1]['treffer']))
+    check('Ort ohne Umriss in doppelter Teilfläche: innerhalb (Grenzlage), nie „ohne Befund“', a[2]['vorschlag'] is None and ('Comunidad Ejemplo', 0) in namen(a[2]), a[2])
+    check('Land ohne LandMark-Daten (Uruguay): kein „ohne Befund“, Grund genannt', a[3]['vorschlag'] is None and a[3]['grund'] == 'keine_daten'
+          and 'Für Uruguay liegen keine LandMark-Daten vor' in a[3]['text'], a[3])
+    check('Lage passt nicht zum Land (vertauschte Länge/Breite): kein Vorschlag', a[4]['vorschlag'] is None and a[4]['grund'] == 'lage', a[4])
+    check('Rechenschritte aufgebraucht nach einem Befund: Befund bleibt, als unvollständig markiert', a[5]['vorschlag'] == 'befund' and a[5]['unvollstaendig'] is True
+          and len(namen(a[5])) == 1 and namen(a[5])[0][1] == 0, a[5])
+    check('Rechenschritte sofort aufgebraucht: kein Vorschlag, Grund „unvollständig“', a[6]['vorschlag'] is None and a[6]['grund'] == 'unvollstaendig' and a[6]['unvollstaendig'] is True, a[6])
+    check('Fläche ohne Punkte: kein Fehler, kein Vorschlag', a[7]['vorschlag'] is None and a[7]['grund'] == 'leer', a[7])
 
     r = abgleich(os.path.join(t, 'fehlt.sqlite'), quadrat(-58.0, -24.0))
     check('ohne Daten: kein Stand, kein Vorschlag, kein Text', r['stand'] is None and r['abgleich'][0]['stand'] is None and r['abgleich'][0]['vorschlag'] is None and r['abgleich'][0]['text'] == '', r)

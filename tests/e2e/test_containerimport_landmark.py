@@ -17,18 +17,23 @@ from umgebung import SH, shot
 A, I, L = nutzer_anlegen()
 
 
-def farmer(name, x, y=-24.0):
+def farmer(name, x, y=-24.0, land='PY'):
     """Farmer mit einem Quadrat von rund 1 km (Nordwestecke x/y) – Lage passend zu den Testflächen."""
     dx, dy = 0.00983, 0.00904
     ring = [[x, y], [x + dx, y], [x + dx, y - dy], [x, y - dy], [x, y]]
-    return {'name': name, 'land': 'PY', 'kennung': 'LM-' + name[-4:], 'geometrie': {'type': 'Polygon', 'coordinates': [ring]}}
+    return {'name': name, 'land': land, 'kennung': 'LM-' + name[-4:], 'geometrie': {'type': 'Polygon', 'coordinates': [ring]}}
 
 
 c = container_anlegen(I, 'LM-1')
 st, r = I.call('containerimport_eudr_betriebe_save', {'sendung': c['id'], 'betriebe': [
     farmer('Estancia Solapada', -58.0), farmer('Estancia Lejana', -58.20), farmer('Estancia Vecina', -58.40), farmer('Estancia Indicativa', -58.60)]})
-ids = {b['name']: b['id'] for b in r.get('betriebe', [])}
-assert st == 200 and len(ids) == 4, (st, r.get('error'))
+st2, r2 = I.call('containerimport_eudr_betriebe_save', {'sendung': '', 'betriebe': [farmer('Estancia Oriental', -56.0, -32.0, 'UY'), farmer('Estancia Perdida', -50.0, -20.0)]})
+ids = {b['name']: b['id'] for b in r2.get('betriebe', [])}
+assert st == 200 and st2 == 200 and len(ids) == 6, (st, r.get('error'), st2, r2.get('error'))
+# Mitarbeiter mit Modulzugang, aber ohne „EUDR ansehen“
+nr = A.call('user_save', {'id': '', 'name': 'Olaf Ohne', 'username': 'olaf', 'role': 'viewer', 'active': True, 'password': 'Leserin-Zugang-1', 'mustChange': False})
+OLAF = Client('198.51.100.40')
+OLAF.call('login', {'username': 'olaf', 'password': 'Leserin-Zugang-1'})
 
 
 def lm(client, name):
@@ -41,6 +46,7 @@ check('ohne Anmeldung: kein Zugriff (401)', lm(Client('198.51.100.99'), 'Estanci
 st, r = lm(L, 'Estancia Solapada')
 check('nur ansehen genügt (nichts wird gespeichert, nichts geht hinaus)', st == 200 and r['stand']['flaechen'] == 4, (st, r))
 check('unbekannter Farmer: 404', lm(I, 'gibt-es-nicht')[0] == 404)
+check('ohne „EUDR ansehen“: 403', lm(OLAF, 'Estancia Solapada')[0] == 403, lm(OLAF, 'Estancia Solapada'))
 check('Überschneidung mit eingezeichneter Fläche: Vorschlag „Befund“, Text nennt sie',
       r['vorschlag'] == 'befund' and r['treffer'][0]['name'] == 'Tierra Ejemplo Uno' and r['treffer'][0]['abstandM'] == 0
       and r['text'].startswith('Abgleich mit LandMark (landmarkmap.org, Datenstand test): Überschneidung mit Tierra Ejemplo Uno'), r)
@@ -51,6 +57,10 @@ st, r = lm(I, 'Estancia Vecina')
 check('Ort ohne Umriss rund 0,5 km entfernt: kein Vorschlag (Grenzlage)', r['vorschlag'] is None and r['treffer'][0]['art'] == 'punkt' and 450 <= r['treffer'][0]['abstandM'] <= 560, r)
 st, r = lm(I, 'Estancia Indicativa')
 check('im Hinweisgebiet: kein Vorschlag', r['vorschlag'] is None and r['treffer'][0]['ebene'] == 'indikativ' and r['treffer'][0]['abstandM'] == 0, r)
+st, r = lm(I, 'Estancia Oriental')
+check('Uruguay (keine LandMark-Daten): kein „ohne Befund“, Grund genannt', r['vorschlag'] is None and r['grund'] == 'keine_daten' and 'Für Uruguay liegen keine LandMark-Daten vor' in r['grundText'], r)
+st, r = lm(I, 'Estancia Perdida')
+check('Fläche nicht im angegebenen Land (Lage): kein Vorschlag', r['vorschlag'] is None and r['grund'] == 'lage', r)
 check('gespeichert wird nichts: keine Gegenprüfung am Farmer', all(not b.get('pruefungen') for b in stand(I)['betriebe']))
 
 # ---------- Oberfläche ----------
@@ -69,7 +79,7 @@ with sync_playwright() as pw:
     check('Übernehmen füllt das Formular: Portal LandMark, Ergebnis Befund, Bemerkung, kein Feld „Baumverlust“',
           p.input_value('#gp [name=p_portal]') == 'landmark' and p.input_value('#gp [name=p_ergebnis]') == 'befund'
           and p.input_value('#gp [name=p_bemerkung]').startswith('Abgleich mit LandMark') and p.locator('#gp [name=p_verlustHa]').is_hidden())
-    p.locator('#betrieb-landmark').scroll_into_view_if_needed(); shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-landmark-1280.png'))
+    p.locator('#betrieb-landmark').scroll_into_view_if_needed(); shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-landmark-abgleich-1280.png'))
     p.click('#betrieb-pruefung')
     p.wait_for_function("(n) => document.querySelectorAll('#sendung-gp .ci-pruefungen li').length === n + 1", arg=vorher)
     b = next(b for b in stand(I)['betriebe'] if b['id'] == ids['Estancia Solapada'])
@@ -91,7 +101,7 @@ with sync_playwright() as pw:
     m.click(f'[data-gp-farmer="{ids["Estancia Indicativa"]}"]')
     m.wait_for_function("document.querySelector('#betrieb-landmark') && document.querySelector('#betrieb-landmark').innerText.includes('Pueblo Ejemplo')")
     check('nur ansehen: Kasten mit Treffern, ohne Knopf zum Übernehmen', m.locator('#betrieb-landmark-nehmen').count() == 0 and 'Hinweisgebiet' in m.inner_text('#betrieb-landmark'))
-    m.locator('#betrieb-landmark').scroll_into_view_if_needed(); shot(m, os.path.join(SH, 'containerimport-landmark-390-dunkel.png'))
+    m.locator('#betrieb-landmark').scroll_into_view_if_needed(); shot(m, os.path.join(SH, 'containerimport-landmark-abgleich-390-dunkel.png'))
     check('390 px: kein waagerechtes Scrollen im Kasten', m.evaluate("(() => { const d = document.querySelector('#betrieb-landmark'); return d.scrollWidth <= d.clientWidth + 1; })()"))
     m.context.close()
     br.close()

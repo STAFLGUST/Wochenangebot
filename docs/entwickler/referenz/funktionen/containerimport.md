@@ -248,15 +248,15 @@ _Container-Import · EUDR_
 
 - `ci_landmark_pfad()`
 - `ci_landmark_db()` – Verbindung (nur lesend) oder null, wenn die Datei fehlt oder ein unbekanntes Format hat
-- `ci_landmark_stand()` – Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'erzeugt', 'flaechen', 'punkte'] oder null
-- `ci_landmark_ringe(blob)` – Ringe aus dem Format der Datei: Liste von Ringen [[x, y], …] in Grad × LM_FAKTOR
-- `ci_lm_innen(p, ringe)` – Liegt der Punkt innerhalb der Ringe (gerade/ungerade über alle Ringe: Löcher und Teilflächen zählen richtig)?
-- `ci_lm_punkt_strecke(p, a, b)`
-- `ci_lm_strecken(ring)` – Strecken eines Rings: [a, b, minx, miny, maxx, maxy]; ein Punkt ergibt eine Strecke der Länge 0
-- `ci_lm_abstand(farm, farmStrecken, rahmen, eintrag, punkt, grenze, budget, abbruch)` – Kleinster Abstand in Metern zwischen Farm und Eintrag (0 = Überschneidung oder enthalten), null = weiter als $grenze.
+- `ci_landmark_stand()` – Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'erzeugt', 'flaechen', 'punkte', 'laender' => [ISO3…], 'ebenen' => ['indikativ', …
+- `ci_landmark_ringe(blob, x0, y0, kx, ky)` – Ringe aus dem Format der Datei als flache Listen in Metern um den Mittelpunkt ($x0/$y0 in Grad, $kx/$ky Meter je Grad)
+- `ci_lm_innen(px, py, ringe, budget)` – Liegt der Punkt innerhalb der Ringe (gerade/ungerade über die Ringe EINER Fläche: Löcher zählen richtig)?
+- `ci_lm_punkt_strecke(px, py, ax, ay, bx, by)`
+- `ci_lm_strecken(r)` – Strecken eines flachen Rings als [ax, ay, bx, by, minx, miny, maxx, maxy]; ein Punkt ergibt eine Strecke der Länge 0
+- `ci_lm_abstand(teile, farmStrecken, rahmen, eintrag, punkt, grenze, budget, abbruch)` – Kleinster Abstand in Metern zwischen Farm und Eintrag (0 = Überschneidung oder enthalten), null = weiter als $grenze oder Rechenschritte aufgebraucht …
 - `ci_lm_beschreibung(e)` – Beschreibung eines Eintrags auf Deutsch (Art, Anerkennung, Kategorie, Quelle)
-- `ci_landmark_abgleich(geometrie)` – Abgleich einer Farm-Geometrie (normalisiert, WGS84).
-- `ci_landmark_text(stand, treffer, vorschlag, abbruch)` – Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen)
+- `ci_landmark_abgleich(geometrie, land, landName, lageOk, budget)` – Abgleich einer Farm-Geometrie (normalisiert, WGS84).
+- `ci_landmark_text(stand, treffer, vorschlag, grundText)` – Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen)
 
 ## `app/api/module/containerimport/schlachthoefe.php`
 
@@ -725,7 +725,7 @@ _Container-Import: Kalkulation je Container (Aktionen containerimport_kalkulatio
 
 _Container-Import · EUDR_
 
-- `farmer(name, x, y)` – Farmer mit einem Quadrat von rund 1 km (Nordwestecke x/y) – Lage passend zu den Testflächen.
+- `farmer(name, x, y, land)` – Farmer mit einem Quadrat von rund 1 km (Nordwestecke x/y) – Lage passend zu den Testflächen.
 - `lm(client, name)` – Abgleich eines Farmers (GET mit Kennung in der Adresse) – name: Name eines Testfarmers oder eine Kennung.
 
 ## `tests/e2e/test_containerimport_schlachthof.py`

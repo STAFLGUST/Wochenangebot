@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-133 Dateien, 1347 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+133 Dateien, 1348 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -2097,8 +2097,9 @@ _LandMark-Abgleich im Container-Import_
 - `bauen(ziel, *quellen, json_modus)`
 - `info(db)`
 - `merc(lon, lat)`
-- `paket(ziel, prj, ohne)` – Testdaten als Shapefile-Paket wie bei LandMark: Flächen und Orte getrennt, Web-Mercator, im Unterordner shp/.
-- `abgleich(db, *farmen)`
+- `paket(ziel, prj, ohne, geloescht, name)` – Testdaten als Shapefile-Paket wie bei LandMark: Flächen und Orte getrennt, Web-Mercator, im Unterordner shp/. geloescht: Nummer eines Flächensatzes, der in …
+- `abgleich(db, *farmen)` – farmen: GeoJSON-Geometrie (Paraguay) oder {'g': Geometrie, 'land', 'name', 'lage', 'budget'}
+- `mehrfach(*geometrien)`
 - `quadrat(x, y, km)` – Quadrat mit Nordwestecke x/y und Kantenlänge km (Länge nach der Breite umgerechnet).
 - `namen(a)`
 

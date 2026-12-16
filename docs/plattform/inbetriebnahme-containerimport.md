@@ -540,16 +540,20 @@ Auftrag des Inhabers 16.12.2026 („geht das nicht automatisch?“): LandMark-Pr
   an fremde Dienste. Stand 06/2026: Paraguay 866 Flächen und 183 Orte ohne Umriss, Argentinien 193 große Hinweisgebiete und
   1 873 Orte, Brasilien, Bolivien, Kolumbien, Ecuador, Peru, Mexiko, Neuseeland; Uruguay hat in LandMark keine Daten.
 - **Einmalig auf dem Server** (nur mit Freigabe): `cd /opt/wochenangebot && sh deploy/landmark-laden.sh pruefen`, dann
-  `sh deploy/landmark-laden.sh` (Probe im Container, Download rund 700 MB, Umwandeln wenige Minuten, mindestens 8 GB frei).
+  `sh deploy/landmark-laden.sh` (Probe im Container, Download rund 700 MB, Umwandeln wenige Minuten, mindestens 8 GB frei;
+  verworfen wird ein Ergebnis ohne beide Ebenen oder ohne Daten für Paraguay, Argentinien, Brasilien und Neuseeland).
   Neue Fassung (etwa jährlich): Adressen aus dem Formular als `LANDMARK_QUELLEN="… …" sh deploy/landmark-laden.sh`.
 - **Im Reiter „Prüfung“ und im Fenster „Farmer“** steht über den Portalen der Kasten „Abgleich mit LandMark“: Flächen und
   Orte im Umkreis von 10 km mit Abstand und Beschreibung (indigen/Gemeinschaft, staatlich anerkannt, dokumentiert,
   Kategorie, Quelle) und ein Vorschlag. „In die Gegenprüfung übernehmen“ füllt das Formular (Portal LandMark, Ergebnis,
   Bemerkung mit Datenstand) – eingetragen wird erst mit „Gegenprüfung eintragen“. Gespeichert wird beim Abgleich nichts.
 - **Vorschlag** (bewusst vorsichtig): „Befund“ nur bei Überschneidung mit einer eingezeichneten Fläche; „ohne Befund“ nur,
-  wenn keine Fläche und kein Ort näher als 1 km liegt; sonst kein Vorschlag (Grenzlage: Hinweisgebiet überschneidet oder
-  liegt nah, Ort ohne Umriss oder Fläche näher als 1 km) – das Ergebnis bleibt leer, der Bearbeiter entscheidet. Betrifft
-  vor allem Argentinien (Hinweisgebiete oft Zehntausende Hektar groß).
+  wenn keine Fläche und kein Ort näher als 1 km liegt, für das Land des Farmers Daten geladen sind (beide Pakete), die
+  Fläche im angegebenen Land liegt und der Abgleich vollständig war. Sonst kein Vorschlag mit Grund – Grenzlage
+  (Hinweisgebiet überschneidet oder liegt nah, Ort ohne Umriss oder Fläche näher als 1 km), keine Daten für das Land
+  (Uruguay: LandMark hat dort keine Daten), Lage passt nicht zum Land, Abgleich zu aufwendig (sehr dichte Gebiete wie
+  Neuseeland bei Farmen mit vielen Punkten; ein schon gefundener Befund bleibt). Das Ergebnis bleibt dann leer, der
+  Bearbeiter entscheidet. Hinweisgebiete betreffen vor allem Argentinien (oft Zehntausende Hektar groß).
 - **Grenzen:** Fehlt eine Fläche in LandMark, heißt das nicht, dass keine Rechte bestehen. Datenstand nur so aktuell wie
   der letzte Lauf des Skripts. Flächen über die Datumsgrenze (Chatham-Inseln) werden nicht richtig geprüft.
 - **Ohne geladene Daten** zeigt der Kasten „noch nicht geladen“; LandMark lässt sich wie bisher selbst öffnen.

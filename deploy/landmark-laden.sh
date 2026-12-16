@@ -24,6 +24,7 @@ CURL=${CURL:-curl}
 WERKZEUG=${LANDMARK_WERKZEUG:-python:3.12.16-bookworm@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7}   # wie deploy/adressen-laden.sh; volles Image: bringt unzip mit (Deflate64)
 QUELLEN=${LANDMARK_QUELLEN:-https://landmark.wridata.org/LandMark/CommunityLevelData/Indigenous_Comm_Lands/v202606/Indigenous_comm_lands_public_202606.zip https://landmark.wridata.org/LandMark/CommunityLevelData/Indicative/v202606/LandMark_Indicative_public_v202606.zip}
 MIN_FLAECHEN=${LANDMARK_MIN:-10000}           # weniger = Pakete unvollständig (Stand 06/2026: rund 66 000 Flächen in den Herkunftsländern)
+PFLICHT=${LANDMARK_LAENDER_PFLICHT:-PRY ARG BRA NZL}   # diese Länder müssen Daten haben (sonst fehlt ein Paket oder die Quelle ist eine andere)
 PLATZ_GB=${LANDMARK_PLATZ_GB:-8}              # Pakete (0,7 GB) + entpackte Shapefiles (bis 4 GB) + neue und alte Zieldatei
 MODUS=${1:-laden}
 abbruch() { echo "Abbruch: $*" >&2; exit 1; }
@@ -61,20 +62,23 @@ umwandeln() {
     -e PIP_DISABLE_PIP_VERSION_CHECK=1 "$WERKZEUG" \
     sh -c 'pip install -q --no-cache-dir --root-user-action=ignore --no-deps --only-binary=:all: --require-hashes -r /werkzeug/landmark-requirements.txt && python3 -I /werkzeug/landmark.py "$@"' sh "$@"
 }
-# Zahl der Flächen einer erzeugten Datei (bekanntes Format, Zählung stimmt mit dem Vermerk überein), sonst -1
+# Zahl der Flächen einer erzeugten Datei, sonst -1: bekanntes Format, Zählung stimmt mit dem Vermerk überein, beide Ebenen
+# (eingezeichnete Flächen und Hinweisgebiete) und die Pflichtländer haben Daten – fehlt ein Paket, schlüge der Abgleich sonst
+# „ohne Befund“ vor, wo Daten fehlen. $2: Pflichtländer (leer bei der Probe)
 anzahl_in() {
   python3 -I -c 'import sqlite3, sys
 d = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
 i = dict(d.execute("SELECT schluessel, wert FROM info"))
 n = d.execute("SELECT count(*) FROM flaechen WHERE art = ?", ("flaeche",)).fetchone()[0]
-print(n if i.get("format") == "1" and str(n) == i.get("flaechen") else -1)' "$1" 2>/dev/null || echo -1
+voll = set(i.get("ebenen", "").split(",")) >= {"iplc", "indikativ"} and set(sys.argv[2].split()) <= set(i.get("laender", "").split(","))
+print(n if i.get("format") == "1" and str(n) == i.get("flaechen") and voll else -1)' "$1" "$2" 2>/dev/null || echo -1
 }
 probe() {
   [ -f tests/fixtures/karte/landmark-probe.zip ] || abbruch "Testdaten für die Probe fehlen (tests/fixtures/karte/landmark-probe.zip)."
   rm -f "$ZIEL/landmark-probe.sqlite"
   umwandeln /daten/landmark-probe.sqlite /probe/landmark-probe.zip || { rm -rf "$ZIEL/landmark-probe.sqlite" "$ZIEL/landmark-probe.sqlite.entpackt"; abbruch "Probe fehlgeschlagen: Umwandeln im Container funktioniert nicht – nichts geladen, nichts geändert."; }
   echt "$ZIEL/landmark-probe.sqlite"
-  n=$(anzahl_in "$ZIEL/landmark-probe.sqlite"); rm -f "$ZIEL/landmark-probe.sqlite"
+  n=$(anzahl_in "$ZIEL/landmark-probe.sqlite" PRY); rm -f "$ZIEL/landmark-probe.sqlite"
   [ "$n" -ge 1 ] || abbruch "Probe fehlgeschlagen: keine Testflächen umgewandelt – nichts geladen, nichts geändert."
   echo "Probe:     Umwandeln im Container funktioniert ($n Testflächen)"
 }
@@ -88,7 +92,7 @@ STAND=""; GESAMT=0; GROESSEN=""; kopf=""
 wert() { printf '%s\n' "$kopf" | tr -d '\r' | awk -F': ' -v k="$1" 'tolower($1) == k { v = $2 } END { print v }'; }
 for q in $QUELLEN; do
   case "$q" in https://*.zip) ;; *) abbruch "Unerwartete Quelle ($q) – erwartet wird eine https-Adresse eines Zip-Pakets." ;; esac
-  kopf=$($CURL -sSfIL --max-time 60 "$q") || abbruch "Quelle nicht erreichbar ($q)."
+  kopf=$($CURL -sSfIL --proto =https --proto-redir =https --max-time 60 "$q") || abbruch "Quelle nicht erreichbar ($q)."
   b=$(wert content-length | tr -cd '0-9'); b=${b:-0}
   [ "$b" -gt 0 ] || abbruch "Größe des Pakets unbekannt ($q) – ohne sie lässt sich der Download nicht prüfen."
   s=$(wert last-modified | tr -cd 'A-Za-z0-9 ,:+-' | cut -c1-64)   # steht später in einer Datei: nur harmlose Zeichen
@@ -106,7 +110,9 @@ if [ "$MODUS" = pruefen ]; then
   exit 0
 fi
 
-[ "$STAND" != "$BISHER" ] || [ ! -s "$ZIEL/landmark.sqlite" ] || { echo "unverändert: LandMark-Daten sind schon auf diesem Stand"; exit 0; }
+case "$STAND" in *unbekannt*) ;;   # ohne Last-Modified lässt sich „unverändert“ nicht feststellen: neu laden
+  *) [ "$STAND" != "$BISHER" ] || [ ! -s "$ZIEL/landmark.sqlite" ] || { echo "unverändert: LandMark-Daten sind schon auf diesem Stand"; exit 0; } ;;
+esac
 [ "$frei_gb" -ge "$PLATZ_GB" ] || abbruch "Zu wenig freier Platz (${frei_gb} GB, nötig mindestens ${PLATZ_GB} GB) – zuerst: sh deploy/speicher.sh"
 trap aufraeumen EXIT
 aufraeumen
@@ -120,7 +126,7 @@ for q in $QUELLEN; do
   echo "lade:      $q …"
   rm -f "$datei"   # curl -o folgt einem Verweis, und der Probelauf des Containers lief schon: Namen unmittelbar vorher freimachen
   [ ! -e "$datei" ] || abbruch "Zwischendatei eines Pakets nicht entfernbar – bitte daten-karte prüfen."
-  $CURL -fSL --retry 3 --max-time 3600 -o "$datei" "$q" || abbruch "Download fehlgeschlagen – die bisherigen Daten bleiben unverändert."
+  $CURL -fSL --proto =https --proto-redir =https --retry 3 --max-time 3600 -o "$datei" "$q" || abbruch "Download fehlgeschlagen – die bisherigen Daten bleiben unverändert."
   echt "$datei"
   ist=$(wc -c < "$datei" | tr -cd '0-9')
   [ "$ist" = "$soll" ] || abbruch "Download unvollständig ($ist von $soll Bytes) – nichts geändert, bitte noch einmal starten."
@@ -135,8 +141,8 @@ umwandeln /daten/landmark.neu.sqlite $PAKETE || abbruch "Umwandeln fehlgeschlage
 
 # 3. Prüfen: echtes Ergebnis des Laufs, lesbar, bekanntes Format, plausible Anzahl
 echt "$ZIEL/landmark.neu.sqlite"
-anzahl=$(anzahl_in "$ZIEL/landmark.neu.sqlite")
-[ "$anzahl" -ge "$MIN_FLAECHEN" ] || abbruch "Neue Daten unvollständig oder nicht lesbar ($anzahl Flächen) – verworfen."
+anzahl=$(anzahl_in "$ZIEL/landmark.neu.sqlite" "$PFLICHT")
+[ "$anzahl" -ge "$MIN_FLAECHEN" ] || abbruch "Neue Daten unvollständig oder nicht lesbar ($anzahl Flächen; nötig: beide Ebenen und Daten für $PFLICHT) – verworfen."
 chmod 644 "$ZIEL/landmark.neu.sqlite"
 mv -fT "$ZIEL/landmark.neu.sqlite" "$ZIEL/landmark.sqlite"   # im selben Ordner: sofortiger Austausch, -T ersetzt auch einen Verweis
 vermerken "$ZIEL/landmark-stand.txt" "$STAND"

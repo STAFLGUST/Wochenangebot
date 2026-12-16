@@ -187,7 +187,9 @@ switch ($action) {
             $i = eudr_stelle($liste, is_string($_GET['id'] ?? null) ? $_GET['id'] : '');
             if ($i === null) fail('Farmer nicht gefunden.', 404);
             header('Cache-Control: no-store');
-            respond(['ok' => true] + ci_landmark_abgleich($liste[$i]['geometrie']));
+            $b = $liste[$i];
+            $lageOk = !in_array('lage', array_column(eudr_betrieb_sicht($b)['befunde'], 'code'), true);   // vertauschte Länge/Breite: kein „ohne Befund“
+            respond(['ok' => true] + ci_landmark_abgleich($b['geometrie'], (string)$b['land'], EUDR_LAENDER[$b['land']]['name'] ?? '', $lageOk));
         }
 
         /* VISEC Carne (Argentinien): die am Container gespeicherten DTE-Nummern abfragen und die Antworten je DTE ablegen
