@@ -39,6 +39,8 @@ const EUDR_MAX_FRUEHERE = 5;             // frühere Abschlüsse je Sendung, die
 const EUDR_MAX_SENDUNGEN = 5000;
 const EUDR_MAX_ORTE_JE_DATEI = 1000;
 const EUDR_MAX_PRUEFUNGEN = 50;          // Gegenprüfungen je Betrieb
+const EUDR_PRUEFUNG_MONATE = 12;         // so lange zählt eine Gegenprüfung (Auftrag des Inhabers 16.12.2026: Daten aktuell halten), danach neu prüfen
+const EUDR_MAX_UEBERNAHME = 200;         // Gegenprüfungen je Aufruf (Übernahme aller Vorschläge eines Containers)
 const EUDR_BEFUNDE_FASSUNG = 1;          // Fassung von geo_pruefen; hochzählen, sobald die Prüfung andere Befunde liefert – dann rechnet der Zwischenspeicher neu
 /* Stand eines Containers auf seinem Weg (Reihenfolge = Ablauf); wird von Hand gesetzt, auch nach dem Abschluss der Bewertung */
 const EUDR_STAENDE = ['gekauft' => 'gekauft', 'unterwegs' => 'unterwegs', 'dokumente' => 'Dokumente da', 'angekommen' => 'angekommen'];
@@ -288,11 +290,11 @@ function eudr_geo_kennung(array $g): string { return sha1((string)json_encode($g
    eudr_betrieb_sicht über ALLE gespeicherten Farmer ab und läuft in jeder Antwort des Moduls; die Prüfung auf
    Selbstüberschneidung kostet je Umriss bis zu GEO_MAX_VERGLEICHE Kantenvergleiche. Geschrieben wird der Zwischenspeicher in
    eudr_betriebe_schreiben; er gilt nur für dieselbe Geometrie und dieselbe Fassung, anders Geschnittenes wird verworfen. */
-function eudr_geo_befunde(array $b): array
+function eudr_geo_befunde(array $b, string $kennung): array
 {
     $c = $b['geoBefunde'] ?? null;
     $gut = fn($x): bool => is_array($x) && is_string($x['stufe'] ?? null) && is_string($x['code'] ?? null) && is_string($x['text'] ?? null);
-    if (is_array($c) && ($c['fassung'] ?? 0) === EUDR_BEFUNDE_FASSUNG && ($c['kennung'] ?? '') === eudr_geo_kennung($b['geometrie'])
+    if (is_array($c) && ($c['fassung'] ?? 0) === EUDR_BEFUNDE_FASSUNG && ($c['kennung'] ?? '') === $kennung
         && is_array($c['befunde'] ?? null) && array_is_list($c['befunde']) && count(array_filter($c['befunde'], $gut)) === count($c['befunde'])) {
         return $c['befunde'];
     }
@@ -314,15 +316,28 @@ function eudr_bekannt(array $neu, array $tabelle): ?array
     return ($k !== '' ? $tabelle['k ' . $k] ?? null : null) ?? $tabelle['g ' . eudr_geo_kennung($neu['geometrie'])] ?? null;
 }
 
-/* Jüngste Gegenprüfung je Portal (nur diese zählt im Risikoprofil) */
 /* Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen) */
 function eudr_portal_thema(string $portal): string { return EUDR_PORTALE[$portal]['thema'] ?? 'entwaldung'; }
 
-function eudr_pruefungen_aktuell(array $b): array
+/* Gegenprüfung mit Befund: Ergebnis „Befund“ oder Baumverlust über 0 (bei LandMark gibt es keinen Baumverlust) */
+function eudr_pruefung_befund(array $p): bool { return $p['ergebnis'] === 'befund' || ($p['verlustHa'] ?? 0) > 0; }
+/* Gegenprüfungen eines Betriebs mit „ungueltig“: warum eine Entwarnung nicht mehr zählt – 'flaeche' (der Umriss wurde
+   seither geändert; $kennung = eudr_geo_kennung des heutigen Umrisses), 'alt' (älter als EUDR_PRUEFUNG_MONATE) oder ''.
+   Ein Befund verfällt nie – weder durch Zeit noch durch einen neuen Umriss (Reihenfolge: eudr_pruefungen_aktuell). Einträge
+   von vor dem 16.12.2026 tragen keine „flaeche“ und gelten für jeden Umriss (GR-006). Nur beim Lesen berechnet, nie gespeichert. */
+function eudr_pruefungen(array $b, string $kennung): array
+{
+    $grenze = date('Y-m-d', strtotime('-' . EUDR_PRUEFUNG_MONATE . ' months'));
+    return array_map(fn($p) => ['ungueltig' => eudr_pruefung_befund($p) ? '' : (isset($p['flaeche']) && $p['flaeche'] !== $kennung ? 'flaeche' : ($p['datum'] < $grenze ? 'alt' : ''))] + $p, $b['pruefungen'] ?? []);
+}
+/* Gegenprüfungen, die im Risikoprofil zählen ($pruefungen aus eudr_pruefungen): je Portal die jüngste, und die nur, solange
+   sie gilt. So bleibt ein älterer Befund, bis dasselbe Portal neu entwarnt; veraltet diese Entwarnung, ist das Portal offen –
+   der ältere Befund lebt nicht wieder auf. */
+function eudr_pruefungen_aktuell(array $pruefungen): array
 {
     $aus = [];
-    foreach ($b['pruefungen'] ?? [] as $p) if (!isset($aus[$p['portal']]) || strcmp($p['datum'], $aus[$p['portal']]['datum']) >= 0) $aus[$p['portal']] = $p;
-    return array_values($aus);
+    foreach ($pruefungen as $p) if (!isset($aus[$p['portal']]) || strcmp($p['datum'], $aus[$p['portal']]['datum']) >= 0) $aus[$p['portal']] = $p;
+    return array_values(array_filter($aus, fn($p) => $p['ungueltig'] === ''));
 }
 
 /* Betrieb für die Oberfläche: gespeicherte Felder plus abgeleitete Kennzahlen und Befunde.
@@ -330,7 +345,8 @@ function eudr_pruefungen_aktuell(array $b): array
 function eudr_betrieb_sicht(array $b): array
 {
     $k = geo_kennzahlen($b['geometrie']);
-    $befunde = eudr_geo_befunde($b);
+    $kennung = eudr_geo_kennung($b['geometrie']);
+    $befunde = eudr_geo_befunde($b, $kennung);
     foreach ($b['quelle']['korrekturen'] ?? [] as $korrektur) $befunde[] = ['stufe' => 'hinweis', 'code' => 'korrektur', 'text' => 'Beim Einlesen korrigiert: ' . GEO_KORREKTUREN[$korrektur] . '.'];
     $land = EUDR_LAENDER[$b['land']] ?? null;
     if (isset($land['rahmen'])) {
@@ -345,11 +361,13 @@ function eudr_betrieb_sicht(array $b): array
     }
     $stufen = array_column($befunde, 'stufe');
     $stand = in_array('fehler', $stufen, true) ? 'fehler' : ($stufen ? 'hinweis' : 'ok');
-    $bewertung = eudr_betrieb_bewertung($b, $stand);
-    return array_diff_key($b, ['geoBefunde' => 1]) + [   // der Zwischenspeicher der Befunde bleibt auf dem Server
+    $pruefungen = eudr_pruefungen($b, $kennung); $aktuell = eudr_pruefungen_aktuell($pruefungen);
+    $bewertung = eudr_betrieb_bewertung($b, $stand, $aktuell);
+    return ['pruefungen' => $pruefungen] + array_diff_key($b, ['geoBefunde' => 1]) + [   // der Zwischenspeicher der Befunde bleibt auf dem Server
         'farmerNr' => isset($b['nr']) ? ci_farmer_nr($b['nr']) : '',   // ohne nr: beim Einlesen ein neuer Farmer, der seine Nummer erst beim Speichern bekommt
         'flaeche' => $k['flaeche'] ?? ($angabe ?: GEO_PUNKT_HA), 'mitte' => $k['mitte'], 'rahmen' => $k['rahmen'], 'punkte' => $k['punkte'],
-        'befunde' => $befunde, 'stand' => $stand, 'bewertung' => $bewertung, 'pruefungenAktuell' => eudr_pruefungen_aktuell($b),
+        'befunde' => $befunde, 'stand' => $stand, 'bewertung' => $bewertung, 'pruefungenAktuell' => $aktuell,
+        'flaecheKennung' => $kennung,   // geht mit einer Gegenprüfung zurück: der Server lehnt sie ab, wenn der Umriss inzwischen ein anderer ist
         'ampel' => in_array('kritisch', $bewertung, true) ? 'rot' : (in_array('offen', $bewertung, true) ? 'gelb' : 'gruen'),
     ];
 }
@@ -357,25 +375,25 @@ function eudr_betrieb_sicht(array $b): array
 /* Bewertung eines Betriebs je Thema (ok | offen | kritisch): das Risikoprofil der Sendung und die Farbe auf der Karte
    lesen sie hier ab. Was erst mit der Sendung zu beurteilen ist (Alter des Berichts und Ende der Satellitenbilder gegen den
    Schlachttag, weitere Nachweise zur Legalität), steht bei den Kriterien (eudr_kriterien).
-   $geoStand = Stand der Geolokalisierung (eudr_betrieb_sicht). */
-function eudr_betrieb_bewertung(array $b, string $geoStand): array
+   $geoStand = Stand der Geolokalisierung, $alle = gültige Gegenprüfungen (eudr_betrieb_sicht). */
+function eudr_betrieb_bewertung(array $b, string $geoStand, array $alle): array
 {
-    $n = $b['bericht']; $alle = eudr_pruefungen_aktuell($b); $gebiete = [$n['schutzgebiet'], $n['indigen']]; $recht = [$n['landnutzung'], $n['umwelt']];
+    $n = $b['bericht']; $gebiete = [$n['schutzgebiet'], $n['indigen']]; $recht = [$n['landnutzung'], $n['umwelt']];
     $stufe = fn(bool $kritisch, bool $offen): string => $kritisch ? 'kritisch' : ($offen ? 'offen' : 'ok');
     $pruefungen = array_filter($alle, fn($p) => eudr_portal_thema($p['portal']) === 'entwaldung');
     $land = array_filter($alle, fn($p) => eudr_portal_thema($p['portal']) === 'landrechte');
     return [
         'geo' => $stufe($geoStand === 'fehler', false),
         'entwaldung' => $stufe($n['entwaldung'] === 'nicht_konform' || ($n['entwaldungHa'] ?? 0) > 0, $n['entwaldung'] === 'unbekannt'),
-        'gegenpruefung' => $stufe((bool)array_filter($pruefungen, fn($p) => $p['ergebnis'] === 'befund' || ($p['verlustHa'] ?? 0) > 0), !$pruefungen),
+        'gegenpruefung' => $stufe((bool)array_filter($pruefungen, 'eudr_pruefung_befund'), !$pruefungen),
         'gebiete' => $stufe(in_array('nicht_konform', $gebiete, true), in_array('unbekannt', $gebiete, true)),
         'legalitaet' => $stufe(in_array('nicht_konform', $recht, true), in_array('unbekannt', $recht, true)),
-        'landrechte' => $stufe((bool)array_filter($land, fn($p) => $p['ergebnis'] === 'befund'), !$land),
+        'landrechte' => $stufe((bool)array_filter($land, 'eudr_pruefung_befund'), !$land),
     ];
 }
 
-/* Eine Gegenprüfung aus der Eingabe prüfen */
-function eudr_pruefung_pruefen(array $b, array $me): array
+/* Eine Gegenprüfung aus der Eingabe prüfen; $kennung = eudr_geo_kennung des geprüften Umrisses (gilt nur für ihn, eudr_pruefungen) */
+function eudr_pruefung_pruefen(array $b, array $me, string $kennung): array
 {
     $datum = eudr_datum($b['datum'] ?? '', 'Datum der Prüfung', true);
     if ($datum === '') throw new InvalidArgumentException('Datum der Prüfung: bitte angeben.');
@@ -386,6 +404,7 @@ function eudr_pruefung_pruefen(array $b, array $me): array
         'ergebnis' => eudr_wahl($b['ergebnis'] ?? null, ['ohne_befund', 'befund'], 'Ergebnis'),
         'verlustHa' => eudr_portal_thema($portal) === 'entwaldung' ? eudr_zahl($b['verlustHa'] ?? null, 'Baumverlust seit 2021') : null,
         'bemerkung' => eudr_text($b['bemerkung'] ?? '', 500, 'Bemerkung'),
+        'flaeche' => $kennung,
     ] + eudr_wer($me);
 }
 
@@ -909,7 +928,7 @@ function eudr_stand(): array
         'laender' => array_map(fn($l) => ['name' => $l['name'], 'klasse' => $l['klasse']], EUDR_LAENDER),
         'schlachthoefe' => $hoefe,
         'hafen' => ci_hafen_sicht($sendungen),
-        'portale' => EUDR_PORTALE, 'staende' => EUDR_STAENDE, 'reedereien' => CI_REEDEREIEN, 'heute' => date('Y-m-d'),
+        'portale' => EUDR_PORTALE, 'staende' => EUDR_STAENDE, 'reedereien' => CI_REEDEREIEN, 'heute' => date('Y-m-d'), 'pruefungMonate' => EUDR_PRUEFUNG_MONATE,
         'dokumente' => (object)ci_dokumente_zahlen_lesen(), 'dokRegeln' => ci_dok_regeln(),
     ];
 }

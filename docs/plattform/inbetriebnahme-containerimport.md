@@ -561,6 +561,47 @@ Auftrag des Inhabers 16.12.2026 („geht das nicht automatisch?“): LandMark-Pr
 - **Neue Aktion** `containerimport_eudr_landmark` (GET, „EUDR ansehen“). **Rückweg:** Vorversion einspielen (der Kasten
   fehlt dann); Daten entfernen mit `sh deploy/landmark-laden.sh entfernen`.
 
+## 21. Alle Farmer auf einmal prüfen, Prüfungen aktuell halten (ab dem Release mit der Sammelprüfung)
+
+Auftrag des Inhabers 16.12.2026 („bitte 2–5 umsetzen“, Punkte 2 und 3): weniger Klicks in der Prüfung, Daten aktuell halten.
+
+- **Kasten „Alle Farmer auf einmal“** im Reiter „Prüfung“ (nur bei offener Bewertung), über der Prüfung des einzelnen
+  Farmers: je Farmer eine Zeile mit Landrechte (LandMark) und Entwaldung (Whisp). Sobald der Reiter offen ist, gleicht der
+  eigene Server jeden Farmer ohne gültige Prüfung der Landrechte mit LandMark ab (nichts geht hinaus, nichts wird gespeichert).
+  **Whisp startet nur auf Knopfdruck** („Whisp für n Farmer starten“, nur mit „EUDR bearbeiten“ und eingerichtetem
+  Schlüssel): dann gehen die Umrisse der Farmer ohne gültige Prüfung der Entwaldung (ohne Namen) an die FAO – je Farmer ein
+  Vorgang wie bisher, höchstens zwei zugleich, jeder Versand im Protokoll. Farmer mit nur einem Punkt gehen nicht an Whisp.
+  Drosselt Whisp oder lehnt es den Schlüssel ab, bricht der Lauf ab (die übrigen Umrisse gehen nicht hinaus); die Aktion
+  `containerimport_eudr_whisp` meldet die Drosselung dafür neu mit 429 statt 502. LandMark prüft nacheinander (Last auf dem
+  eigenen Server).
+  Ein Klick auf den Namen wählt den Farmer für die einzelne Prüfung darunter.
+- **„Alle eindeutigen Vorschläge übernehmen (n)“** zeigt erst die Liste der Einträge („Farmer · Quelle: Befund/ohne Befund“)
+  und trägt sie nach „Jetzt eintragen“ mit heutigem Datum ein – in einem Schritt, alle oder keiner. Übernommen werden nur
+  Vorschläge für Farmer ohne gültige Prüfung zum Thema; Grenzlagen, fehlende Daten und unklare Ergebnisse bleiben ohne
+  Vorschlag und beim Bearbeiter (wie bisher nie still „ohne Befund“). Die Bemerkung ist der Text des Abgleichs bzw. von Whisp.
+- **Gültigkeit einer Gegenprüfung:** Eine Entwarnung („ohne Befund“) zählt im Risikoprofil nur, solange sie **nicht älter
+  als 12 Monate** ist und der **Umriss des Farmers seither nicht geändert** wurde. Danach steht sie weiter am Farmer (mit dem
+  Vermerk „zählt nicht mehr: älter als 12 Monate“ bzw. „die Fläche wurde danach geändert“), der Punkt ist wieder offen und
+  muss neu geprüft werden. **Ein Befund verfällt nie** – weder nach 12 Monaten noch mit einem neuen Umriss (sonst ließe sich
+  ein roter Farmer durch Abwarten oder neues Einlesen grün bzw. quittierbar machen). Er bleibt, bis dasselbe Portal mit einer
+  jüngeren Prüfung entwarnt; veraltet diese Entwarnung, ist der Punkt offen, der ältere Befund lebt nicht wieder auf.
+  (Vorgabe zur Entscheidung des Inhabers: Soll ein Befund am alten Umriss nach einer Korrektur der Fläche wegfallen, ist das
+  eine Zeile in `eudr_pruefungen`.) Prüfungen von vor diesem Release haben keine Kennung der Fläche und gelten für jeden
+  Umriss, Entwarnungen aber ebenfalls nur 12 Monate. Abgeschlossene Bewertungen bleiben, wie sie waren (Schnappschuss).
+- **Quittungen** gelten weiter nur für die Lage beim Quittieren: Wird ein Farmer durch Zeitablauf wieder offen, ändert sich
+  die Lage des Punkts – die Quittung steht dann als frühere Quittung dabei, der Punkt ist neu zu quittieren.
+- **Kennung der Fläche:** Jede neue Gegenprüfung speichert die Kennung des geprüften Umrisses (`flaeche`). Hat sich der
+  Umriss zwischen Prüfen und Eintragen geändert, lehnt der Server ab („inzwischen geändert – bitte neu prüfen“) und die Seite
+  lädt neu.
+- **Datenstand von LandMark:** Sind die LandMark-Daten älter als ein Jahr (Fassung im Namen, z. B. v202606), zeigen der
+  Kasten und der Abgleich am Farmer einen Hinweis: neue Fassung laden (Abschnitt 20, `LANDMARK_QUELLEN`). Die Diagnose des
+  Plattformkerns zeigt den Datenstand bewusst nicht – sie hinge sonst von einem Fachmodul ab.
+- **Daten:** Gegenprüfungen tragen neu `flaeche` (sha1 der Koordinaten). In der Sicht der Farmer neu `flaecheKennung` und je
+  Gegenprüfung `ungueltig` ('', 'alt', 'flaeche') – berechnet, nie gespeichert. Die Aktion `containerimport_eudr_gegenpruefung`
+  nimmt zusätzlich `liste` (bis 200 Einträge) und `flaeche`; ohne beides verhält sie sich wie bisher.
+- **Rückweg:** Vorversion einspielen. Sie liest `flaeche` nicht (Speichern behält das Feld) und zählt dann wieder jede
+  Gegenprüfung ohne Altersgrenze.
+
 ## 23. Auswertung je Lieferant, Schlachthof und Farmer; Partie im Bestand (ab dem Release mit der Auswertung)
 
 Auftrag des Inhabers 16.12.2026: sehen, von welchem Lieferanten, Schlachthof und Farmer die Ware kommt und wie sie bei der

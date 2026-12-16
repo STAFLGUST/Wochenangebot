@@ -140,21 +140,35 @@ switch ($action) {
             respond(['ok' => true, 'fertig' => true, 'status' => $ablage['status'], 'vermerkt' => $n] + eudr_stand());
         }
 
-        /* Eigene Gegenprüfung (Global Nature Watch, Whisp …) an einem Betrieb ergänzen – wird nie geändert oder gelöscht */
+        /* Eigene Gegenprüfung (Global Nature Watch, Whisp …) an einem Betrieb ergänzen – wird nie geändert oder gelöscht.
+           Mit „liste“ mehrere auf einmal (Übernahme aller Vorschläge im Reiter „Prüfung“, eudr-alle.js): alle oder keine.
+           „flaeche“ = flaecheKennung des Farmers, wie ihn der Bearbeiter geprüft hat; ist der Umriss inzwischen ein anderer, 409.
+           Ohne „flaeche“ (ältere Seite) gilt der heutige Umriss. */
         case 'containerimport_eudr_gegenpruefung': {
             $me = eudr_bearbeiter();
             $b = body();
-            $name = with_lock(EUDR_SPERRE, function () use ($b, $me) {
-                $doc = eudr_betriebe();
-                $i = eudr_stelle($doc['liste'], is_string($b['id'] ?? null) ? $b['id'] : '');
-                if ($i === null) fail('Farmer nicht gefunden.', 404);
-                if (count($doc['liste'][$i]['pruefungen'] ?? []) >= EUDR_MAX_PRUEFUNGEN) fail('Zu viele Gegenprüfungen an diesem Farmer.', 422);
-                $doc['liste'][$i]['pruefungen'][] = eudr_pruefung_pruefen($b, $me);
-                $doc['liste'][$i]['rev']++; $doc['liste'][$i]['geaendert'] = eudr_wer($me);
+            $eintraege = array_key_exists('liste', $b) ? $b['liste'] : [$b];
+            if (!is_array($eintraege) || !$eintraege || !array_is_list($eintraege) || count($eintraege) > EUDR_MAX_UEBERNAHME) fail('Ungültige Liste der Gegenprüfungen.', 422);
+            $namen = with_lock(EUDR_SPERRE, function () use ($eintraege, $me) {
+                $doc = eudr_betriebe(); $namen = [];
+                foreach ($eintraege as $e) {
+                    $i = is_array($e) ? eudr_stelle($doc['liste'], is_string($e['id'] ?? null) ? $e['id'] : '') : null;
+                    if ($i === null) fail('Farmer nicht gefunden.', 404);
+                    $f = &$doc['liste'][$i];
+                    $kennung = eudr_geo_kennung($f['geometrie']);
+                    if (isset($e['flaeche']) && $e['flaeche'] !== $kennung) fail('Die Fläche von „' . $f['name'] . '“ wurde inzwischen geändert – bitte neu prüfen.', 409);
+                    if (count($f['pruefungen'] ?? []) >= EUDR_MAX_PRUEFUNGEN) fail('Zu viele Gegenprüfungen an „' . $f['name'] . '“.', 422);
+                    try { $f['pruefungen'][] = eudr_pruefung_pruefen($e, $me, $kennung); }
+                    catch (InvalidArgumentException $x) { fail(count($eintraege) > 1 ? '„' . $f['name'] . '“: ' . $x->getMessage() : $x->getMessage(), 422); }
+                    if (!isset($namen[$i])) $f['rev']++;
+                    $f['geaendert'] = eudr_wer($me); $namen[$i] = $f['name'];
+                    unset($f);
+                }
                 eudr_betriebe_schreiben($doc);
-                return $doc['liste'][$i]['name'];
+                return array_values($namen);
             });
-            audit('containerimport', 'EUDR: Gegenprüfung für „' . $name . '“ eingetragen');
+            audit('containerimport', count($eintraege) === 1 ? 'EUDR: Gegenprüfung für „' . $namen[0] . '“ eingetragen'
+                : 'EUDR: ' . count($eintraege) . ' Gegenprüfungen aus Vorschlägen eingetragen für „' . implode('“, „', $namen) . '“');
             respond(['ok' => true] + eudr_stand());
         }
 
