@@ -287,6 +287,11 @@ def profil(s):
     return {k['id']: k['stand'] for k in s['profil']['kriterien']}
 
 
+def reiter(pg, name):
+    """Reiter im Fenster „Container“ wählen und warten, bis er sichtbar ist"""
+    pg.click(f'#dlg-sendung [data-sendung-reiter="{name}"]'); pg.wait_for_selector(f'#st-{name}:not([hidden])')
+
+
 def betrieb(name):
     return next(b for b in stand()['betriebe'] if b['name'] == name)
 
@@ -425,9 +430,55 @@ for i in gut[:2]:
     I.call('containerimport_eudr_gegenpruefung', {**P, 'id': i, 'portal': 'landmark', 'datum': '2026-11-14', 'verlustHa': '', 'bemerkung': 'keine Überschneidung'})
 check('LandMark ohne Befund: Landrechte in Ordnung', profil(stand()['sendungen'][0])['landrechte'] == 'ok', stand()['sendungen'][0]['profil'])
 
+# Offene Punkte quittieren (Auftrag des Inhabers 16.12.2026): Hinweis statt offen, solange die Lage gleich bleibt
+akt = lambda: next(x for x in stand()['sendungen'] if x['id'] == sid)
+kr = lambda r, kid: next(k for k in next(x for x in r['sendungen'] if x['id'] == sid)['profil']['kriterien'] if k['id'] == kid)
+gesehen = lambda kid: kr(stand(), kid)['schluessel']   # Schlüssel des Punkts, wie das Fenster ihn zeigt
+speichern = lambda **mehr: I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': sid, 'rev': akt()['rev'], 'betriebe': farmer_vor, **mehr})
+Q = {'id': sid, 'kriterium': 'rueckverfolgung', 'text': 'Zuordnung kommt mit den Papieren, mit Lieferant abgestimmt'}
+rev_vor, farmer_vor = akt()['rev'], akt()['betriebe']
+check('Quittieren: nur ansehen 403, ohne Anmerkung 422, unbekannter Punkt 404, ohne Schlüssel des gesehenen Stands 409, Aufheben ohne Quittung 404',
+      L.call('containerimport_eudr_quittung', Q)[0] == 403 and I.call('containerimport_eudr_quittung', {**Q, 'text': 'ok'})[0] == 422
+      and I.call('containerimport_eudr_quittung', {**Q, 'kriterium': 'gibt_es_nicht'})[0] == 404 and I.call('containerimport_eudr_quittung', Q)[0] == 409
+      and I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'rueckverfolgung', 'aufheben': True})[0] == 404)
+st, r = I.call('containerimport_eudr_quittung', {**Q, 'schluessel': gesehen('rueckverfolgung')})
+k = kr(r, 'rueckverfolgung')
+check('Quittieren: offener Punkt zählt als Hinweis mit Anmerkung und Bearbeiter, Container ohne neue Revision', st == 200 and k['stand'] == 'hinweis'
+      and k['quittung']['text'] == Q['text'] and k['quittung']['von'] == 'Ina Import' and next(x for x in r['sendungen'] if x['id'] == sid)['rev'] == rev_vor, k)
+I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'landmark', 'datum': '2026-11-15', 'ergebnis': 'befund'})
+check('Quittieren: kritische Punkte nicht (422)', I.call('containerimport_eudr_quittung', {**Q, 'kriterium': 'landrechte'})[0] == 422)
+I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'landmark', 'datum': '2026-11-16', 'bemerkung': 'keine Überschneidung'})
+st, r = speichern(lose='2101, 2109')
+k = kr(r, 'rueckverfolgung')
+check('Quittung gilt nicht mehr, wenn sich die Lage ändert (andere Lose): wieder offen, alte Quittung steht dabei', st == 200 and k['stand'] == 'offen' and 'quittung' not in k and k['quittungAlt']['text'] == Q['text'], k)
+# Andere Farmer im Container: alle Quittungen ungültig (auch Punkte ohne eigene Farmerliste); wer den alten Stand sah, bekommt 409
+schl_alt = gesehen('haltung')
+I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'erklaerung', 'text': 'Erklärung liegt dem Einkauf vor', 'schluessel': gesehen('erklaerung')})
+st, r = speichern(betriebe=farmer_vor[:1])
+check('Anderer Farmer im Container: Quittung gilt nicht mehr, Quittieren mit dem vorher gesehenen Stand 409', len(farmer_vor) > 1 and st == 200
+      and kr(r, 'erklaerung')['stand'] == 'offen' and 'quittungAlt' in kr(r, 'erklaerung')
+      and I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'haltung', 'text': 'Haltung mit Lieferant geklärt', 'schluessel': schl_alt})[0] == 409, kr(r, 'erklaerung'))
+# Ungültig bleibt ungültig: offen → kritisch → offen bringt die alte Quittung nicht zurück
+speichern()
+I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'haltung', 'text': 'Haltung mit Lieferant geklärt', 'schluessel': gesehen('haltung')})
+hinweis = kr(stand(), 'haltung')['stand']
+speichern(nachweis={**SENDUNG['nachweis'], 'haltung': 'nein'})
+st, r = speichern()
+check('Quittung lebt nach offen → kritisch → offen nicht wieder auf', hinweis == 'hinweis' and st == 200 and kr(r, 'haltung')['stand'] == 'offen' and 'quittungAlt' in kr(r, 'haltung'), kr(r, 'haltung'))
+I.call('containerimport_eudr_quittung', {**Q, 'schluessel': gesehen('rueckverfolgung')})
+st, r = I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'rueckverfolgung', 'aufheben': True})
+check('Quittung aufheben: wieder offen', st == 200 and kr(r, 'rueckverfolgung')['stand'] == 'offen' and 'quittung' not in kr(r, 'rueckverfolgung'), kr(r, 'rueckverfolgung'))
+speichern()   # Lose und Farmer wie vorher
+
 # ---------- Abschluss ----------
 s = stand()['sendungen'][0]
 check('offene Punkte: „vernachlässigbar“ nur mit Begründung (422)', s['profil']['stand'] == 'offen' and s['profil']['vernachlaessigbar'] == 'begruendung' and I.call('containerimport_eudr_sendung_abschluss', {'id': sid, 'rev': s['rev'], 'ergebnis': 'vernachlaessigbar', 'begruendung': 'ok'})[0] == 422)
+I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': sid, 'rev': s['rev'], 'betriebe': gut, 'nachweis': {'erklaerung': '', 'rueckverfolgung': 'ja', 'haltung': 'ja', 'legalitaet': 'ja'}})
+st, r = I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'erklaerung', 'text': 'Erklärung liegt dem Einkauf schriftlich vor', 'schluessel': gesehen('erklaerung')})
+s = next(x for x in r['sendungen'] if x['id'] == sid)
+check('nur quittierte Punkte: Ampel grün, „vernachlässigbar“ beim Abschluss trotzdem nur mit Begründung (422)', st == 200 and s['profil']['stand'] == 'ok'
+      and s['profil']['vernachlaessigbar'] == 'begruendung' and 'quittiert' in s['profil']['vorschlag']
+      and I.call('containerimport_eudr_sendung_abschluss', {'id': sid, 'rev': s['rev'], 'ergebnis': 'vernachlaessigbar', 'begruendung': 'ok'})[0] == 422, s['profil'])
 st, r = I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': sid, 'rev': s['rev'], 'betriebe': gut, 'nachweis': {'erklaerung': '2026-11-12', 'rueckverfolgung': 'ja', 'haltung': 'ja', 'legalitaet': 'ja'}})
 s = r['sendungen'][0]
 check('alle Nachweise da: kein Risiko erkennbar', st == 200 and s['profil']['stand'] == 'ok' and set(profil(s).values()) == {'ok', 'hinweis'} and 'Sorgfaltserklärung kann abgegeben werden' in s['profil']['vorschlag'], s['profil'])
@@ -681,6 +732,9 @@ with sync_playwright() as pw:
     check('Toast nennt die Ablage', 'Original im QM-System abgelegt' in p.inner_text('#ci-toast'), p.inner_text('#ci-toast'))
 
     # Fenster „Sendung“: Risikoprofil, Karte, Datei für TRACES
+    check('Fenster „Container“: Reiter Daten, Farmer, Prüfung, Dokumente', p.eval_on_selector_all('#dlg-sendung [role=tab]', 'ts => ts.map(t => t.textContent.trim())')[0] == 'Daten'
+          and [t.split(' (')[0] for t in p.eval_on_selector_all('#dlg-sendung [role=tab]', 'ts => ts.map(t => t.textContent.trim())')] == ['Daten', 'Farmer', 'Prüfung', 'Dokumente'])
+    reiter(p, 'farmer')
     p.wait_for_function("document.querySelector('#sendung-karte')?.dataset.karte === 'bereit'")
     check('Container: Risikoprofil mit allen Kriterien und Vorschlag, Karte mit zwei Flächen', p.locator('#dlg-sendung .ci-kriterien li').count() == len(stand()['sendungen'][0]['profil']['kriterien']) and p.locator('#dlg-sendung .ci-vorschlag').count() == 1
           and p.locator('#sendung-karte .ci-k-flaeche').count() == 2 and p.locator('#sendung-karte .ci-k-land').count() == 1)
@@ -689,6 +743,17 @@ with sync_playwright() as pw:
         p.click('#dlg-sendung [data-export-sendung]')
     datei = json.load(open(dl.value.path(), encoding='utf-8'))
     check('Container: „GeoJSON für TRACES“ lädt die Datei', dl.value.suggested_filename == 'EUDR_P-260001.geojson' and datei['type'] == 'FeatureCollection' and len(datei['features']) == 2, datei)
+    # Reiter „Prüfung“: Prüfung der Farmer direkt im Container, offene Punkte quittieren
+    reiter(p, 'pruefung'); p.wait_for_selector('#sendung-gp #gp')
+    check('Prüfung im Container: Wahl der Farmer, Portale samt LandMark, Formular', p.locator('#sendung-gp [data-gp-farmer]').count() == 2
+          and 'landmarkmap.org' in p.eval_on_selector_all('#sendung-gp .ci-portale a', 'as => as.map(a => a.hostname).join()') and p.locator('#sendung-gp [name=p_portal]').count() == 1)
+    gp_vorher = len(next(x for x in stand()['betriebe'] if x['id'] == p.evaluate("document.querySelector('#gp').dataset.id"))['pruefungen'])
+    p.select_option('#sendung-gp [name=p_portal]', 'landmark'); p.fill('#sendung-gp [name=p_bemerkung]', 'im Container geprüft'); p.press('#sendung-gp [name=p_bemerkung]', 'Enter')
+    p.wait_for_function("(n) => document.querySelectorAll('#sendung-gp .ci-pruefungen li').length === n + 1", arg=gp_vorher)
+    check('Prüfung im Container eingetragen (Enter im Feld trägt ein, speichert nicht den Container), Fenster bleibt offen und im Reiter „Prüfung“',
+          p.is_visible('#st-pruefung') and p.locator('#dlg-sendung[open]').count() == 1 and 'Gegenprüfung eingetragen' in p.text_content('#ci-toast'))
+    p.locator('#sendung-gp').scroll_into_view_if_needed(); shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-sendung-farmerpruefung-1280.png'))
+    reiter(p, 'daten')
     p.fill('#dlg-sendung [name=d_referenz]', '26DEXYZ000111'); p.click('#dlg-sendung button[type=submit]')
     p.wait_for_function("document.querySelector('#ci-toast').textContent.includes('Container gespeichert')")
     check('Container: Speichern aus dem Fenster', stand()['sendungen'][0]['dds']['referenz'] == '26DEXYZ000111')
@@ -696,6 +761,36 @@ with sync_playwright() as pw:
     druck = p.text_content('#ci-druck')
     check('Risikoprofil drucken: Druckfassung mit Container, Farmern und Kriterien', all(t in druck for t in ('Risikoprofil EUDR · Akte AK-2026-014/2 · Partie P-260001', 'Partienummer', 'AK-2026-014/2', 'MSKU 907032 3', 'Estancia Beispiel', 'Rückverfolgung Los → Farmer', '26DEXYZ000111')), druck[:300])
     p.click('#dlg-sendung .dlg-foot [data-zu]'); p.wait_for_selector('#dlg-sendung', state='hidden')
+    # Offene Punkte im Fenster quittieren: dafür „Haltungsbetriebe“ und „Rückverfolgung“ kurz wieder offen setzen, danach zurück
+    s1 = next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')
+    nachweis_vor, notiz_vor = s1['nachweis'], s1['notiz']
+    felder = lambda x, nw, **mehr: {**{k: x[k] for k in SENDUNG}, 'mengeKg': x['mengeKg'], 'nachweis': {**x['nachweis'], **nw}, **mehr}
+    assert I.call('containerimport_eudr_sendung_save', felder(s1, {'haltung': 'offen', 'rueckverfolgung': 'offen'}))[0] == 200
+    p.reload(); p.wait_for_selector('#ci-app:not([hidden]) #ci-sendungen tr[data-sendung]')
+    p.click('#ci-sendungen tr:has-text("P-260001")'); p.wait_for_selector('#dlg-sendung[open]'); reiter(p, 'pruefung')
+    ko = 'haltung'
+    zeile_ko = f'#sendung-profil li:has([data-quittung-text="{ko}"])'
+    check('Quittieren im Fenster: nur offene Punkte haben „quittieren“', p.locator('#sendung-profil .ci-quittieren').count() == len([k for k in next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')['profil']['kriterien'] if k['stand'] == 'offen']))
+    p.click('#sendung-profil li:has([data-quittung-text="rueckverfolgung"]) summary'); p.fill('[data-quittung-text="rueckverfolgung"]', 'angefangene Anmerkung')
+    p.click(f'{zeile_ko} summary'); p.fill(f'[data-quittung-text="{ko}"]', 'Folgt mit den Papieren, abgestimmt'); p.click(f'[data-quittieren="{ko}"]')
+    p.wait_for_selector('#sendung-profil .ci-quittung:not(.alt)')   # „.alt“: frühere, ungültige Quittung aus den Prüfungen oben
+    check('Quittieren im Fenster: Punkt als „quittiert“ mit Anmerkung, die angefangene Anmerkung eines anderen Punkts bleibt',
+          'Folgt mit den Papieren, abgestimmt' in p.inner_text('#sendung-profil') and p.locator('#sendung-profil li:has(.ci-quittung:not(.alt)) .ci-kr-stand').inner_text() == 'quittiert'
+          and p.input_value('[data-quittung-text="rueckverfolgung"]') == 'angefangene Anmerkung' and p.is_visible('[data-quittung-text="rueckverfolgung"]'))
+    shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-sendung-pruefung-1280.png'))
+    # Jemand anderes ändert den Container, während das Fenster offen ist: Aufheben holt den neuen Stand, Speichern darf ihn
+    # trotzdem nicht mit den alten Feldern überschreiben (409)
+    s1 = next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')
+    assert I.call('containerimport_eudr_sendung_save', felder(s1, {}, notiz='inzwischen anders notiert'))[0] == 200
+    p.click(f'[data-quittung-weg="{ko}"]'); p.wait_for_function("!document.querySelector('#sendung-profil .ci-quittung:not(.alt)')")
+    p.click('#dlg-sendung button[type=submit]')
+    p.wait_for_function("document.querySelector('#ci-toast').textContent.includes('inzwischen von jemand anderem geändert')")
+    check('Fremde Änderung bei offenem Fenster: Speichern nach dem Aufheben einer Quittung 409, nichts überschrieben',
+          next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')['notiz'] == 'inzwischen anders notiert')
+    p.click('#dlg-sendung .dlg-foot [data-zu]'); p.wait_for_selector('#dlg-sendung', state='hidden')
+    s1 = next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')
+    assert I.call('containerimport_eudr_sendung_save', felder(s1, nachweis_vor, notiz=notiz_vor))[0] == 200
+    p.reload(); p.wait_for_selector('#ci-app:not([hidden]) #ci-sendungen tr[data-sendung]')
 
     # Herkunftsbetriebe, Fenster „Betrieb“ mit Umriss, Gegenprüfung
     p.click('[data-sicht="betriebe"]'); p.wait_for_selector('#ci-betriebe tr[data-betrieb]')
@@ -951,13 +1046,17 @@ with sync_playwright() as pw:
     breit = lambda pg: pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1')
     check('390 px: Liste ohne Querlauf', breit(m))
     shot(m, os.path.join(SH, 'containerimport-sendungen-390-dunkel.png'))
-    m.click('#ci-sendungen tr[data-sendung]'); m.wait_for_selector('#dlg-sendung[open]')
+    m.click('#ci-sendungen tr[data-sendung]'); m.wait_for_selector('#dlg-sendung[open]'); reiter(m, 'farmer')
     m.wait_for_function("document.querySelector('#sendung-karte')?.dataset.karte === 'bereit'")
     check('390 px: abgeschlossener Container – Karte mit den Umrissen des Schnappschusses', m.locator('#sendung-karte .ci-k-flaeche').count() == flaechen_zu, m.locator('#sendung-karte .ci-k-flaeche').count())
     check('390 px: Fenster „Container“ passt in die Breite, Tippflächen ab 36 px', m.evaluate("document.querySelector('#dlg-sendung').getBoundingClientRect().width <= window.innerWidth")
           and m.eval_on_selector_all('#dlg-sendung button, #dlg-sendung select, #dlg-sendung input:not([type=checkbox])', 'els => els.filter(e => e.offsetParent).every(e => e.getBoundingClientRect().height >= 36)'))
     shot(m, os.path.join(SH, 'containerimport-sendung-390-dunkel.png'))
     m.locator('#sendung-karte').scroll_into_view_if_needed(); shot(m, os.path.join(SH, 'containerimport-sendung-abgeschlossen-karte-390-dunkel.png'))
+    reiter(m, 'pruefung'); m.wait_for_selector('#sendung-gp #gp')
+    check('390 px: Reiter „Prüfung“ ohne Querlauf', m.evaluate("document.querySelector('#dlg-sendung form').scrollWidth <= document.querySelector('#dlg-sendung form').clientWidth + 1"))
+    shot(m, os.path.join(SH, 'containerimport-sendung-pruefung-390-dunkel.png'))
+    m.locator('#sendung-gp').scroll_into_view_if_needed(); shot(m, os.path.join(SH, 'containerimport-sendung-farmerpruefung-390-dunkel.png'))
     m.keyboard.press('Escape'); m.click('[data-sicht="karte"]'); m.wait_for_function("document.querySelector('#ci-karte')?.dataset.karte === 'bereit'")
     check('390 px: Karte ohne Querlauf', breit(m))
     shot(m, os.path.join(SH, 'containerimport-karte-390-dunkel.png'))
@@ -966,7 +1065,7 @@ with sync_playwright() as pw:
     # Nur ansehen
     v = seite('lea'); v.wait_for_selector('#ci-app:not([hidden]) #ci-sendungen tr[data-sendung]')
     check('nur ansehen: keine Knöpfe „Unterlagen einlesen“ und „Neue Container“', v.locator('#ci-lesen').count() == 0 and v.locator('#ci-sendung-neu').count() == 0)
-    v.click('#ci-sendungen tr[data-sendung]'); v.wait_for_selector('#dlg-sendung[open]')
+    v.click('#ci-sendungen tr[data-sendung]'); v.wait_for_selector('#dlg-sendung[open]'); reiter(v, 'farmer')
     v.wait_for_function("document.querySelector('#sendung-karte')?.dataset.karte === 'bereit'")
     check('nur ansehen: abgeschlossener Container – Karte mit den Umrissen des Schnappschusses', v.locator('#sendung-karte .ci-k-flaeche').count() == flaechen_zu and 'Bewertung abgeschlossen' in v.inner_text('#dlg-sendung'))
     v.locator('#sendung-karte').scroll_into_view_if_needed(); shot(v.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-sendung-abgeschlossen-1280.png'))

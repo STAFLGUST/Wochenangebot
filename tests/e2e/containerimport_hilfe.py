@@ -64,6 +64,11 @@ def container(r, partie):
     return next((s for s in r.get('sendungen', []) if s['partie'] == partie), {})
 
 
+def reiter(pg, name):
+    """Reiter im Fenster „Container“ wählen (daten, farmer, pruefung, dokumente) und warten, bis er sichtbar ist."""
+    pg.click(f'#dlg-sendung [data-sendung-reiter="{name}"]'); pg.wait_for_selector(f'#st-{name}:not([hidden])')
+
+
 def seite(br, user, errs, fremd, vp=None, schema='light'):
     """Seite des Moduls für einen Nutzer öffnen; JavaScript-Fehler landen in errs, Anfragen nach außen in fremd."""
     ctx = br.new_context(viewport=vp or {'width': 1280, 'height': 900}, color_scheme=schema)

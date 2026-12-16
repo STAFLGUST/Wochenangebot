@@ -17,7 +17,7 @@ import os
 import threading
 import time
 from playwright.sync_api import sync_playwright
-from containerimport_hilfe import check, ende, nutzer_anlegen, stand, container_anlegen, container, seite
+from containerimport_hilfe import check, ende, nutzer_anlegen, stand, container_anlegen, container, seite, reiter
 from umgebung import AUX_PORT, SH, shot
 
 TOKEN = 'nur-fuer-den-test-visec'   # wie VISEC_API_TOKEN dieser Gruppe in tests/run_e2e.py
@@ -201,7 +201,7 @@ with sync_playwright() as pw:
     p = seite(br, 'ina', errs, fremd)
     p.click(f'[data-sendung="{py["id"]}"]'); p.wait_for_selector('#dlg-sendung[open]')
     check('Oberfläche: Container aus Paraguay ohne Nummern – Bereich VISEC verborgen', p.is_hidden('#sendung-visec'))
-    p.select_option('#sendung-inhalt [name=land]', 'AR')
+    p.select_option('#sendung-inhalt [name=land]', 'AR'); reiter(p, 'pruefung')
     check('Herkunftsland im Fenster auf Argentinien: Bereich erscheint (Eingabe, Knopf)', p.is_visible('#sendung-visec textarea[name=visecDte]') and p.is_visible('#visec-abfragen'))
     p.click('#sendung-inhalt .ci-zu'); p.wait_for_function("!document.querySelector('#dlg-sendung').open")   # nicht gespeichert
     p.click(f'[data-sendung="{ui["id"]}"]'); p.wait_for_function(f"document.querySelector('#sendung-inhalt').dataset.id === '{ui['id']}'")
@@ -230,7 +230,7 @@ with sync_playwright() as pw:
     p.context.close()
 
     m = seite(br, 'lea', errs, fremd, {'width': 390, 'height': 844}, 'dark')
-    m.click(f'[data-sendung="{ui["id"]}"]'); m.wait_for_selector('#dlg-sendung[open] .ci-visec-dte')
+    m.click(f'[data-sendung="{ui["id"]}"]'); m.wait_for_selector('#dlg-sendung[open]'); reiter(m, 'pruefung'); m.wait_for_selector('#dlg-sendung .ci-visec-dte')
     check('Nur ansehen: Ergebnisse ohne Eingabe und ohne Knopf', m.locator('[name=visecDte]').count() == 0 and m.locator('#visec-abfragen').count() == 0 and 'DTE 300400500' in m.inner_text('#sendung-visec'))
     m.locator('#sendung-visec').scroll_into_view_if_needed(); shot(m, os.path.join(SH, 'containerimport-visec-390-dunkel.png'))
     check('390 px: kein waagerechtes Scrollen im Fenster', m.evaluate("(() => { const d = document.querySelector('#sendung-visec'); return d.scrollWidth <= d.clientWidth + 1; })()"))

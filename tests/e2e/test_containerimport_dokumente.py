@@ -41,7 +41,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from containerimport_hilfe import check, ende, nutzer_anlegen, container, container_anlegen, seite as seite_oeffnen
+from containerimport_hilfe import check, ende, nutzer_anlegen, container, container_anlegen, reiter, seite as seite_oeffnen
 from kunden_hilfe import Client, API
 from umgebung import REPO, SH, ablageordner, shot, storage_raw, storage_write, _json
 
@@ -387,7 +387,7 @@ with sync_playwright() as pw:
     p = seite_oeffnen(br, 'ina', errs, fremd)
     zeile = lambda sid: p.inner_text(f'tr[data-sendung="{sid}"] .ci-dok-zahl')
     check('Liste: Zähler am Container (Dokumente, fehlende Platzhalter)', zeile(c1['id']) == '7 Dokumente · 1 fehlt' and zeile(c2['id']).startswith('1 Dokument · '), [zeile(c1['id']), zeile(c2['id'])])
-    p.click(f'tr[data-sendung="{c2["id"]}"]'); p.wait_for_selector('#dlg-sendung[open] .ci-dok-kachel')
+    p.click(f'tr[data-sendung="{c2["id"]}"]'); p.wait_for_selector('#dlg-sendung[open]'); reiter(p, 'dokumente'); p.wait_for_selector('#dlg-sendung .ci-dok-kachel')
     check('Fenster: Checkliste mit „fehlt“ und „vorhanden“', 'Kaufbestätigung' in p.inner_text('.ci-dok-check') and p.locator('.ci-dok-check .ci-marke.warn').count() == 10
           and p.locator('.ci-dok-check .ci-marke.ok').count() == 1)
     p.set_input_files('#dok-dateien', [{'name': 'DOCS_C9_LOTE.pdf', 'mimeType': 'application/pdf', 'buffer': pdf(3, 'Sammel')},
@@ -463,14 +463,14 @@ with sync_playwright() as pw:
     p.context.close()
 
     le = seite_oeffnen(br, 'lea', errs, fremd)
-    le.click(f'tr[data-sendung="{c1["id"]}"]'); le.wait_for_selector('#dlg-sendung[open] .ci-dok-kachel')
+    le.click(f'tr[data-sendung="{c1["id"]}"]'); le.wait_for_selector('#dlg-sendung[open]'); reiter(le, 'dokumente'); le.wait_for_selector('#dlg-sendung .ci-dok-kachel')
     check('Leser: Kacheln (auch Kalkulation) und ZIP, aber keine Ablage, kein Ändern oder Entfernen', le.locator('#dok-dateien').count() == 0 and le.locator('[data-entfernen], [data-arten], [data-noetig]').count() == 0
           and 'Kalkulation Test.xlsx' in le.inner_text('.ci-dok-kacheln') and le.locator('#dok-zip').count() == 1)
     shot(le, os.path.join(SH, 'containerimport-dokumente-leser-1280.png'))
     le.context.close()
 
     m = seite_oeffnen(br, 'ina', errs, fremd, {'width': 390, 'height': 844}, 'dark')
-    m.click(f'tr[data-sendung="{c1["id"]}"]'); m.wait_for_selector('#dlg-sendung[open] .ci-dok-kachel')
+    m.click(f'tr[data-sendung="{c1["id"]}"]'); m.wait_for_selector('#dlg-sendung[open]'); reiter(m, 'dokumente'); m.wait_for_selector('#dlg-sendung .ci-dok-kachel')
     m.locator('#sendung-dokumente .ci-dok-kachel >> nth=0').scroll_into_view_if_needed()
     m.wait_for_selector('#sendung-dokumente .ci-dok-bild.gezeichnet canvas')
     check('Handy 390 px: Bereich ohne waagerechtes Scrollen, Kacheln einspaltig', m.evaluate("""() => { const d = document.querySelector('#sendung-dokumente'), k = [...d.querySelectorAll('.ci-dok-kachel')];
@@ -478,7 +478,7 @@ with sync_playwright() as pw:
     shot(m, os.path.join(SH, 'containerimport-dokumente-390-dunkel.png'))
     m.context.close()
     h = seite_oeffnen(br, 'lea', errs, fremd, {'width': 390, 'height': 844})
-    h.click(f'tr[data-sendung="{c3["id"]}"]'); h.wait_for_selector('#dlg-sendung[open] .ci-dok-kachel')
+    h.click(f'tr[data-sendung="{c3["id"]}"]'); h.wait_for_selector('#dlg-sendung[open]'); reiter(h, 'dokumente'); h.wait_for_selector('#dlg-sendung .ci-dok-kachel')
     h.locator('#sendung-dokumente .ci-dok-kachel >> nth=0').scroll_into_view_if_needed()
     h.wait_for_selector('#sendung-dokumente .ci-dok-bild.gezeichnet[data-endung=png] canvas')
     check('Handy 390 px hell (Leser): Miniatur des Bildes gezeichnet', h.locator('.ci-dok-bild.gezeichnet').count() >= 1)

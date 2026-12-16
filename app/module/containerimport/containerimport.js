@@ -85,6 +85,7 @@
   const marke = (text, klasse = '') => `<span class="ci-marke ${klasse}">${esc(text)}</span>`;
   const NACHWEIS = { konform: ['konform', 'ok'], nicht_konform: ['nicht konform', 'rot'], unbekannt: ['ohne Angabe', 'warn'] };
   const STAND = { ok: ['in Ordnung', 'ok'], hinweis: ['Hinweis', ''], offen: ['offen', 'warn'], kritisch: ['kritisch', 'rot'] };
+  const AMPEL_STAND = { ok: 'gruen', hinweis: 'gruen', offen: 'gelb', kritisch: 'rot' };
   const GEO = { ok: ['einreichbar', 'ok'], hinweis: ['einreichbar · Hinweis', ''], fehler: ['fehlerhaft', 'rot'] };
   const DREI = [['offen', 'noch offen'], ['ja', 'ja, belegt'], ['nein', 'nein']];
   const ERGEBNIS = { vernachlaessigbar: ['Risiko vernachlässigbar', 'ok'], nicht_vernachlaessigbar: ['Risiko nicht vernachlässigbar', 'rot'] };
@@ -255,13 +256,12 @@
   function betriebOeffnen(id) {
     const b = betrieb(id);
     if (!b) return;
+    gpWeg();
     const darf = S.d.rechte.bearbeiten, aus = !darf;
     const nachweisWahl = Object.entries(NACHWEIS).map(([k, v]) => [k, v[0]]);
     const befunde = b.befunde.length
       ? `<ul class="ci-befunde">${b.befunde.map((f) => `<li class="${f.stufe}">${icon(f.stufe === 'fehler' ? 'warn' : 'info')}<span>${esc(f.text)}</span></li>`).join('')}</ul>`
       : `<p class="ci-meldung ok">${icon('haken')} Der Umriss erfüllt die Regeln des EU-Informationssystems.</p>`;
-    const pruefungen = [...(b.pruefungen || [])].sort((x, y) => y.datum.localeCompare(x.datum));
-    const portale = Object.entries(S.d.portale);
     $('#betrieb-inhalt').dataset.id = id;
     const cs = containerVon(id);
     $('#betrieb-inhalt').innerHTML = kopf('betrieb-titel', b.name, `${esc(b.farmerNr)}${b.kennung ? ` · Papiere ${esc(b.kennung)}` : ''} · ${esc(landName(b.land))} · ${ha(b.flaeche)} · ${plural(b.punkte, 'Punkt', 'Punkte')}`)
@@ -296,12 +296,26 @@
 
         <h3 class="ci-h">Eigene Gegenprüfung: Entwaldung und Landrechte</h3>
         <p class="ci-klein">Unabhängig vom Bericht des Lieferanten: Fläche herunterladen, im Portal hochladen und das Ergebnis hier eintragen. LandMark zeigt Land indigener Völker und lokaler Gemeinschaften – es zählt als eigener Punkt im Risikoprofil.</p>
+        ${gegenpruefungHtml(b, darf)}
+        ${feld('Notiz', 'notiz', b.notiz, { lang: 2, breit: true, aus })}
+      </div>
+      <div class="dlg-foot">${darf ? `<button class="ci-knopf" type="button" id="betrieb-archiv">${b.aktiv ? 'Archivieren' : 'Wiederherstellen'}</button>` : ''}<span class="spacer"></span>
+        <button class="ci-knopf" type="button" data-zu>Schließen</button>${darf ? '<button class="ci-knopf primaer" type="submit">Speichern</button>' : ''}</div>`;
+    oeffnen($('#dlg-betrieb'));
+    window.EUDR_KARTE.zeichnen($('#betrieb-karte'), { betriebe: [b], einzeln: true });
+    gpEinrichten(b, darf);
+  }
+  /* Eigene Prüfung eines Farmers (Bildauswertung, Portale, Whisp, Einträge, Formular): im Fenster „Farmer“ und im Reiter
+     „Prüfung“ des Containers. Feste Kennungen (betrieb-…, gp) – deshalb steht sie immer nur einmal im Dokument (gpWeg). */
+  function gegenpruefungHtml(b, darf) {
+    const portale = Object.entries(S.d.portale), pruefungen = [...(b.pruefungen || [])].sort((x, y) => y.datum.localeCompare(x.datum));
+    return `<div class="ci-gp" id="gp" data-id="${esc(b.id)}">
         <div class="ci-auswertung" id="betrieb-auswertung" hidden></div>
-        <div class="ci-portale"><button class="ci-knopf klein" type="button" data-export-betrieb="${esc(id)}">${icon('runter')}Fläche als GeoJSON</button>
+        <div class="ci-portale"><button class="ci-knopf klein" type="button" data-export-betrieb="${esc(b.id)}">${icon('runter')}Fläche als GeoJSON</button>
           ${portale.filter(([, p]) => p.url).map(([, p]) => `<a class="ci-knopf klein" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.hinweis)}">${icon('aus')}${esc(p.name)}</a>`).join('')}
           ${S.d.rechte.whisp && b.geometrie.type !== 'Point' ? '<button class="ci-knopf klein" type="button" id="betrieb-whisp" title="Schickt den Umriss (ohne Namen) an Whisp und zeigt das Ergebnis hier">In Whisp prüfen</button>' : ''}</div>
         <div class="ci-auswertung" id="betrieb-whisp-ergebnis" hidden></div>
-        ${pruefungen.length ? `<ul class="ci-pruefungen">${pruefungen.map((p) => `<li>${befundMarke(p.ergebnis)}<span><strong>${esc(S.d.portale[p.portal].name)}</strong> · ${tag(p.datum)}${p.verlustHa === null ? '' : ` · Baumverlust ${ha(p.verlustHa)}`}${p.bemerkung ? `<small>${esc(p.bemerkung)}</small>` : ''}</span><span class="ci-leise ci-klein">${esc(p.von)}</span></li>`).join('')}</ul>` : '<p class="ci-leise ci-klein">Noch keine Gegenprüfung eingetragen.</p>'}
+        ${pruefungen.length ? `<ul class="ci-pruefungen">${pruefungen.map((p) => `<li>${befundMarke(p.ergebnis)}<span><strong>${esc((S.d.portale[p.portal] || { name: p.portal }).name)}</strong> · ${tag(p.datum)}${p.verlustHa === null ? '' : ` · Baumverlust ${ha(p.verlustHa)}`}${p.bemerkung ? `<small>${esc(p.bemerkung)}</small>` : ''}</span><span class="ci-leise ci-klein">${esc(p.von)}</span></li>`).join('')}</ul>` : '<p class="ci-leise ci-klein">Noch keine Gegenprüfung eingetragen.</p>'}
         ${darf ? `<div class="ci-raster drei ci-neu-pruefung">
           ${feld('Portal', 'p_portal', 'gnw', { wahl: portale.map(([k, p]) => [k, p.name]) })}
           ${feld('Geprüft am', 'p_datum', S.d.heute, { typ: 'date' })}
@@ -310,17 +324,18 @@
           ${feld('Bemerkung', 'p_bemerkung', '', { breit: true })}
           <div class="ci-feld ci-unten"><button class="ci-knopf" type="button" id="betrieb-pruefung">${icon('plus')}Gegenprüfung eintragen</button></div>
         </div>` : ''}
-        ${feld('Notiz', 'notiz', b.notiz, { lang: 2, breit: true, aus })}
-      </div>
-      <div class="dlg-foot">${darf ? `<button class="ci-knopf" type="button" id="betrieb-archiv">${b.aktiv ? 'Archivieren' : 'Wiederherstellen'}</button>` : ''}<span class="spacer"></span>
-        <button class="ci-knopf" type="button" data-zu>Schließen</button>${darf ? '<button class="ci-knopf primaer" type="submit">Speichern</button>' : ''}</div>`;
-    oeffnen($('#dlg-betrieb'));
-    const fm = $('#betrieb-inhalt').elements;
-    if (fm.p_portal) {   // Baumverlust gibt es nur bei Portalen zur Entwaldung, nicht bei LandMark (Landrechte)
-      const umschalten = () => { const land = (S.d.portale[fm.p_portal.value] || {}).thema === 'landrechte'; fm.p_verlustHa.closest('.ci-feld').hidden = land; if (land) fm.p_verlustHa.value = ''; };
-      fm.p_portal.addEventListener('change', umschalten); umschalten();
+      </div>`;
+  }
+  const gpFeld = (name) => $(`#gp [name="${name}"]`);
+  const gpWeg = () => { const gp = $('#gp'); if (gp) gp.remove(); };
+  function gpEinrichten(b, darf) {
+    const portal = gpFeld('p_portal');
+    if (portal) {   // Baumverlust gibt es nur bei Portalen zur Entwaldung, nicht bei LandMark (Landrechte)
+      const umschalten = () => { const land = (S.d.portale[portal.value] || {}).thema === 'landrechte', v = gpFeld('p_verlustHa'); v.closest('.ci-feld').hidden = land; if (land) v.value = ''; };
+      portal.addEventListener('change', umschalten); umschalten();
+      // Enter in einem Feld der Gegenprüfung trägt sie ein (sonst speicherte das umgebende Formular Container bzw. Farmer)
+      $('#gp').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); pruefungEintragen(); } });
     }
-    window.EUDR_KARTE.zeichnen($('#betrieb-karte'), { betriebe: [b], einzeln: true });
     auswertungZeigen(b, darf);
   }
   const WALD_AB_HA = 0.5;   // ab so viel Verlust auf Wald von 2020 schlägt die Bildauswertung „Befund“ vor (Mindestgröße eines Waldes nach der EUDR)
@@ -354,11 +369,10 @@
      selbst ein. dataset: ergebnis ('' = kein Vorschlag: die Auswahl wird leer, damit nicht still „ohne Befund“ gespeichert wird), verlust (nur mit Befund gefüllt: der Server wertet
      jede Zahl über 0 im Feld „Baumverlust“ als kritisch, eudr_betrieb_bewertung – die Zahlen stehen in der Bemerkung), text. */
   function vorschlagNehmen(d, portal) {
-    const w = $('#betrieb-inhalt').elements;
-    w.p_portal.value = portal;
-    w.p_ergebnis.value = d.ergebnis;
-    w.p_verlustHa.value = zahlText(d.verlust); w.p_bemerkung.value = d.text;
-    w.p_bemerkung.focus();
+    gpFeld('p_portal').value = portal; gpFeld('p_portal').dispatchEvent(new Event('change'));
+    gpFeld('p_ergebnis').value = d.ergebnis;
+    gpFeld('p_verlustHa').value = zahlText(d.verlust); gpFeld('p_bemerkung').value = d.text;
+    gpFeld('p_bemerkung').focus();
   }
   const befundMarke = (ergebnis) => marke(ergebnis === 'befund' ? 'Befund' : 'ohne Befund', ergebnis === 'befund' ? 'rot' : 'ok');
   const WHISP_PAUSE = 3000, WHISP_VERSUCHE = 100, WHISP_FEHLVERSUCHE = 3;   // alle drei Sekunden nachfragen, höchstens fünf Minuten; so viele Aussetzer in Folge sind erlaubt
@@ -367,9 +381,9 @@
      Vorgang nicht. Die Vorgangsnummer geht per POST (nicht in die Adresse: mit ihr lässt sich das Ergebnis bei Whisp ohne
      Anmeldung abrufen) – deshalb ohne die Eingabesperre von api(). */
   async function whispPruefen() {
-    const el = $('#betrieb-whisp-ergebnis'), knopf = $('#betrieb-whisp'), b = betrieb($('#betrieb-inhalt').dataset.id);
+    const el = $('#betrieb-whisp-ergebnis'), knopf = $('#betrieb-whisp'), b = betrieb($('#gp').dataset.id), fenster = el.closest('dialog');
     const warte = (prozent) => { el.innerHTML = `<p class="ci-klein ci-leise" role="status">Whisp wertet die Fläche aus${prozent ? ` (${prozent} %)` : ''} … Das dauert meist unter einer Minute.</p>`; };
-    const offen = () => el.isConnected && $('#dlg-betrieb').open;   // Fenster weder neu aufgebaut noch geschlossen
+    const offen = () => el.isConnected && fenster.open;   // Fenster weder neu aufgebaut noch geschlossen
     knopf.disabled = true; el.hidden = false; warte();
     let r = await api('containerimport_eudr_whisp', { id: b.id }, '', false);
     const token = r.data.token;
@@ -420,17 +434,24 @@
     betriebOeffnen(id);
   }
   async function pruefungEintragen() {
-    const id = $('#betrieb-inhalt').dataset.id, w = werte($('#betrieb-inhalt'));
-    if (!w.p_ergebnis) { toast('Bitte das Ergebnis wählen – dafür gab es keinen Vorschlag.', true); $('#betrieb-inhalt').elements.p_ergebnis.focus(); return; }
+    const gp = $('#gp'), id = gp.dataset.id, w = werte(gp), imFarmer = !!gp.closest('#dlg-betrieb');
+    if (!w.p_ergebnis) { toast('Bitte das Ergebnis wählen – dafür gab es keinen Vorschlag.', true); gpFeld('p_ergebnis').focus(); return; }
     const r = await api('containerimport_eudr_gegenpruefung', { id, portal: w.p_portal, datum: w.p_datum, ergebnis: w.p_ergebnis, verlustHa: w.p_verlustHa, bemerkung: w.p_bemerkung });
     if (!uebernehmen(r, 'Die Gegenprüfung konnte nicht eingetragen werden')) return;
     toast('Gegenprüfung eingetragen.');
-    betriebOeffnen(id);
+    if (imFarmer) betriebOeffnen(id); else sendungPruefungNeu();
   }
 
   /* ---------- Fenster „Container“ ---------- */
-  const kriterien = (p) => `<ul class="ci-kriterien">${p.kriterien.map((k) => `<li class="${k.stand}"><span class="ci-kr-stand">${marke(STAND[k.stand][0], STAND[k.stand][1])}</span>
-    <span><strong>${esc(k.titel)}</strong><small>${esc(k.text)}${k.betriebe.length ? ` <em>${esc(k.betriebe.join(', '))}</em>` : ''}</small></span></li>`).join('')}</ul>`;
+  /* Kriterien des Risikoprofils; quittierbar: offene Punkte mit Anmerkung quittieren (zählen dann als Hinweis) und Quittungen aufheben */
+  const quittText = (q, alt) => `<small class="ci-quittung${alt ? ' alt' : ''}">${alt ? 'Frühere Quittung gilt nicht mehr (die Lage hat sich geändert): ' : 'Quittiert '}${tag(q.t)} von ${esc(q.von)}: „${esc(q.text)}“</small>`;
+  const kriterien = (p, quittierbar = false) => `<ul class="ci-kriterien">${p.kriterien.map((k) => `<li class="${k.stand}"><span class="ci-kr-stand">${k.quittung ? marke('quittiert', '') : marke(STAND[k.stand][0], STAND[k.stand][1])}</span>
+    <span><strong>${esc(k.titel)}</strong><small>${esc(k.text)}${k.betriebe.length ? ` <em>${esc(k.betriebe.join(', '))}</em>` : ''}</small>
+      ${k.quittung ? quittText(k.quittung, false) : ''}${k.quittungAlt ? quittText(k.quittungAlt, true) : ''}
+      ${quittierbar && k.quittung ? `<button class="ci-link" type="button" data-quittung-weg="${esc(k.id)}">Quittung aufheben</button>` : ''}
+      ${quittierbar && k.stand === 'offen' ? `<details class="ci-quittieren"><summary>Mit Anmerkung quittieren …</summary>
+        <textarea rows="2" maxlength="500" data-quittung-text="${esc(k.id)}" aria-label="Anmerkung zu „${esc(k.titel)}“" placeholder="z. B. warum der Punkt hier kein Risiko ist"></textarea>
+        <button class="ci-knopf klein" type="button" data-quittieren="${esc(k.id)}">Quittieren</button></details>` : ''}</span></li>`).join('')}</ul>`;
   /* Farmer im Fenster „Container“: zugeordnete und vermerkte Nummern ohne Unterlagen (angehakt – abhaken und speichern
      entfernt sie), darunter aufgeklappt die übrigen aktiven Farmer zur Wahl. Nach dem Abschluss die Farmer des Schnappschusses. */
   function farmerListe(s, ids, offen, aus) {
@@ -476,8 +497,7 @@
     const darf = S.d.rechte.bearbeiten, zu = !!s.abschluss, aus = !darf || zu;
     const nachtragbar = (wert) => aus && !(darf && wert === '');   // gesperrt – außer es fehlt noch: dann einmal nachtragen (eudr_sendung_nachtrag)
     const gezeigt = zu ? s.abschluss.betriebe : s.betriebe.map(betrieb).filter(Boolean);
-    const p = s.farmerPruefung;
-    const betriebe = (neu ? '' : `<p class="ci-gesamt"><i class="ci-ampel ${p.ampel}" aria-hidden="true"></i><span><strong>Gesamtprüfung: ${farmerStand(p)}</strong><small>${esc(farmerFehlt(p) || (p.gesamt ? 'Alle Farmer geprüft und in Ordnung.' : 'Diesem Container ist noch kein Farmer zugeordnet.'))}</small></span></p>`)
+    const betriebe = (neu ? '' : `<div id="sendung-gesamt">${gesamtHtml(s.farmerPruefung)}</div>`)
       + `<div id="sendung-farmer">${farmerListe(s, s.betriebe, s.offeneNummern, aus)}</div>`
       + (darf && !zu ? `<div class="ci-nummern"><label class="ci-feld breit" for="nummern-text"><span>Farmer-Nummern aus den Papieren einfügen</span>
           <textarea id="nummern-text" rows="3" placeholder="je Zeile eine Nummer, z. B. aus der Liste des Lieferanten"></textarea>
@@ -485,9 +505,15 @@
           <button class="ci-knopf klein" type="button" id="nummern-pruefen">Nummern prüfen</button><div id="nummern-vorschau" aria-live="polite"></div></div>` : '');
     const hofWahl = zu && s.schlachthof ? [[s.schlachthof, s.schlachthofName]] : schlachthofWahl(s, s.schlachthof);   // nach dem Abschluss der Name von damals
     const abschluss = zu ? `<div class="ci-abschluss">${marke(ERGEBNIS[s.abschluss.ergebnis][0], ERGEBNIS[s.abschluss.ergebnis][1])}<span>Bewertung abgeschlossen am ${tag(s.abschluss.wer.t)} von ${esc(s.abschluss.wer.von)}${s.abschluss.begruendung ? `<small>${esc(s.abschluss.begruendung)}</small>` : ''}</span></div>` : '';
-    $('#sendung-inhalt').dataset.id = s.id;
+    // Reiter des Fensters: nur Anzeige – alle Felder bleiben im Formular, Speichern liest sie wie bisher (werte)
+    if (neu || !['daten', 'farmer', 'pruefung', 'dokumente'].includes(S.sendungReiter)) S.sendungReiter = 'daten';   // neuer Container: immer bei den Daten
+    const teil = (k) => `<div class="ci-teil" id="st-${k}" role="tabpanel" aria-labelledby="sr-${k}"${k === S.sendungReiter ? '' : ' hidden'}>`;
+    gpWeg();
+    $('#sendung-inhalt').dataset.id = s.id; $('#sendung-inhalt').dataset.rev = s.rev;
     $('#sendung-inhalt').innerHTML = kopf('sendung-titel', neu ? 'Neuer Container' : titel(s), neu ? '' : `${esc(s.lieferant)} · ${esc(landName(s.land))}`)
-      + `<div class="dlg-body">${abschluss}
+      + `<div class="ci-dlg-reiter">${reiterHtml(s, neu)}</div>
+      <div class="dlg-body">${abschluss}
+        ${teil('daten')}
         <div class="ci-raster drei">
           ${feld('Partienummer', 'partie', s.partie, { aus: nachtragbar(s.partie), platz: 'interne Referenz des Einkaufs' })}${feld('Aktennummer', 'akte', s.akte, { aus: !darf })}${feld('Containernummer', 'container', s.container, { aus: !darf, platz: 'z. B. MSKU 907032 3', hinweis: HINWEIS_NUMMER[s.containerPruefung] })}
           ${lieferantFeld(s, aus, neu, 'ci-lieferanten')}${feld('Schlachthof', 'schlachthof', s.schlachthof, { wahl: hofWahl, aus: nachtragbar(s.schlachthof) })}${feld('Herkunftsland', 'land', s.land, { wahl: laenderWahl(s.land), aus })}
@@ -496,12 +522,21 @@
           ${feld('Auftragsnummer des Lieferanten', 'nummer', s.nummer, { aus, platz: 'z. B. FB26-001' })}
           ${feld('Schlachtlose', 'lose', s.lose, { aus, zwei: true, platz: 'z. B. 2101, 2102, 2103' })}
         </div>
-        ${neu ? '' : '<section class="ci-dok" id="sendung-dokumente" aria-labelledby="dok-titel"></section>'}
+        <h3 class="ci-h">Sorgfaltserklärung im EU-Informationssystem (TRACES)</h3>
+        <div class="ci-raster">${feld('Referenznummer', 'd_referenz', s.dds.referenz, { aus: !darf })}${feld('Abgegeben am', 'd_datum', s.dds.datum, { typ: 'date', aus: !darf })}</div>
+        ${feld('Notiz', 'notiz', s.notiz, { lang: 2, breit: true, aus: !darf })}
+        </div>
 
+        ${teil('farmer')}
         <h3 class="ci-h">Farmer dieses Containers</h3>${betriebe}
         ${!neu && gezeigt.length ? '<div class="ci-k-wrap flach" id="sendung-karte"></div>' : ''}
+        </div>
 
-        ${neu ? '' : '<section class="ci-visec" id="sendung-visec" hidden></section>'}
+        ${teil('pruefung')}
+        ${neu ? '<p class="ci-meldung neutral">Risikoprofil und Prüfung der Farmer erscheinen, sobald der Container gespeichert ist.</p>' : `<div id="sendung-profil">${profilHtml(s, darf && !zu)}</div>
+        <h3 class="ci-h">Prüfung der Farmer <span class="ci-leise">· Bildauswertung, Whisp, Global Nature Watch, LandMark</span></h3>
+        <div id="sendung-gp"></div>
+        <section class="ci-visec" id="sendung-visec" hidden></section>`}
 
         <h3 class="ci-h">Nachweise des Lieferanten</h3>
         <div class="ci-raster">
@@ -510,14 +545,9 @@
           ${feld('Alle Haltungsbetriebe erfasst (Geburt, Aufzucht, Mast)?', 'n_haltung', s.nachweis.haltung, { wahl: DREI, aus })}
           ${feld('Nachweise zur Legalität liegen vor (Landtitel, Genehmigungen)?', 'n_legalitaet', s.nachweis.legalitaet, { wahl: DREI, aus })}
         </div>
+        </div>
 
-        ${neu ? '' : `<h3 class="ci-h">Risikoprofil ${zu ? '<span class="ci-leise">· Stand beim Abschluss</span>' : '<span class="ci-leise">· Stand der gespeicherten Angaben</span>'}</h3>
-        <p class="ci-vorschlag ${s.profil.stand}">${icon(s.profil.stand === 'ok' ? 'haken' : 'warn')}<span>${esc(s.profil.vorschlag)}</span></p>${kriterien(s.profil)}
-        <p class="ci-klein ci-leise">Einstufung der Länder nach ${esc(s.profil.laenderStand)}.</p>`}
-
-        <h3 class="ci-h">Sorgfaltserklärung im EU-Informationssystem (TRACES)</h3>
-        <div class="ci-raster">${feld('Referenznummer', 'd_referenz', s.dds.referenz, { aus: !darf })}${feld('Abgegeben am', 'd_datum', s.dds.datum, { typ: 'date', aus: !darf })}</div>
-        ${feld('Notiz', 'notiz', s.notiz, { lang: 2, breit: true, aus: !darf })}
+        ${neu ? '' : `${teil('dokumente')}<section class="ci-dok" id="sendung-dokumente" aria-labelledby="dok-titel"></section></div>`}
       </div>
       <div class="dlg-foot">${neu ? '' : `<button class="ci-knopf" type="button" data-export-sendung="${esc(s.id)}">${icon('runter')}GeoJSON für TRACES</button><button class="ci-knopf" type="button" id="sendung-druck" title="Risikoprofil drucken">${icon('druck')}Drucken</button>`}
         <span class="spacer"></span>
@@ -525,8 +555,77 @@
         <button class="ci-knopf" type="button" data-zu>Schließen</button>${darf ? '<button class="ci-knopf primaer" type="submit">Speichern</button>' : ''}</div>`;
     oeffnen($('#dlg-sendung'));
     if (!neu) HAKEN.fenster.forEach((f) => f(s));
-    const karte = $('#sendung-karte');
-    if (karte) { if (zu) schnappschussKarte(s.id, karte); else window.EUDR_KARTE.zeichnen(karte, { betriebe: gezeigt }); }
+    // Karte und Prüfung der Farmer erst, wenn ihr Reiter sichtbar ist: versteckt hätte die Karte keine Größe, und die
+    // Bildauswertung lädt Kartenbilder
+    S.teilZeigen = () => {
+      const karte = $('#sendung-karte'), gp = $('#sendung-gp');
+      if (karte && !karte.dataset.gezeichnet && !$('#st-farmer').hidden) {
+        karte.dataset.gezeichnet = '1';
+        if (zu) schnappschussKarte(s.id, karte); else window.EUDR_KARTE.zeichnen(karte, { betriebe: gezeigt });
+      }
+      if (gp && !gp.dataset.gezeigt && !$('#st-pruefung').hidden) gpZeigen(s);
+    };
+    S.teilZeigen();
+  }
+  const gesamtHtml = (p) => `<p class="ci-gesamt"><i class="ci-ampel ${p.ampel}" aria-hidden="true"></i><span><strong>Gesamtprüfung: ${farmerStand(p)}</strong><small>${esc(farmerFehlt(p) || (p.gesamt ? 'Alle Farmer geprüft und in Ordnung.' : 'Diesem Container ist noch kein Farmer zugeordnet.'))}</small></span></p>`;
+  /* Reiterleiste des Fensters „Container“ mit Ampel für Farmer und Prüfung (Stand der gespeicherten Angaben) */
+  function reiterHtml(s, neu) {
+    const zahl = (s.abschluss ? s.abschluss.betriebe.length : s.betriebe.length) + s.offeneNummern.length;
+    const teile = [['daten', 'Daten', ''], ['farmer', neu ? 'Farmer' : `Farmer (${zahl})`, neu ? '' : s.farmerPruefung.ampel],
+      ['pruefung', 'Prüfung', neu ? '' : AMPEL_STAND[s.profil.stand]], ...(neu ? [] : [['dokumente', 'Dokumente', '']])];
+    return `<div class="ci-reiter" role="tablist" aria-label="Bereiche des Containers">${teile.map(([k, t, a]) => `<button type="button" role="tab" id="sr-${k}" aria-controls="st-${k}" aria-selected="${k === S.sendungReiter}" data-sendung-reiter="${k}">${a ? `<i class="ci-ampel ${a}" aria-hidden="true"></i>` : ''}${esc(t)}</button>`).join('')}</div>`;
+  }
+  const profilHtml = (s, quittierbar) => `<h3 class="ci-h">Risikoprofil ${s.abschluss ? '<span class="ci-leise">· Stand beim Abschluss</span>' : '<span class="ci-leise">· Stand der gespeicherten Angaben</span>'}</h3>
+    <p class="ci-vorschlag ${s.profil.stand}">${icon(s.profil.stand === 'ok' ? 'haken' : 'warn')}<span>${esc(s.profil.vorschlag)}</span></p>${kriterien(s.profil, quittierbar)}
+    <p class="ci-klein ci-leise">Einstufung der Länder nach ${esc(s.profil.laenderStand)}.${quittierbar ? ' Offene Punkte lassen sich mit einer Anmerkung quittieren – sie zählen dann als Hinweis. Kritische Punkte nicht.' : ''}</p>`;
+  /* Prüfung der Farmer im Reiter „Prüfung“: Wahl des Farmers, darunter seine eigene Prüfung (gegenpruefungHtml) */
+  function gpZeigen(s) {
+    const el = $('#sendung-gp');
+    if (!el) return;
+    el.dataset.gezeigt = '1';
+    const bs = (s.abschluss ? s.abschluss.betriebe.map((x) => x.id) : s.betriebe).map(betrieb).filter(Boolean);
+    if (!bs.length) { el.innerHTML = '<p class="ci-leise ci-klein">Diesem Container ist noch kein Farmer zugeordnet (Reiter „Farmer“).</p>'; return; }
+    if (!bs.some((b) => b.id === S.gpFarmer)) S.gpFarmer = (bs.find((b) => b.ampel !== 'gruen') || bs[0]).id;
+    const b = betrieb(S.gpFarmer), darf = S.d.rechte.bearbeiten;
+    const lage = (v) => v.toLocaleString('de-DE', { maximumFractionDigits: 5 });
+    gpWeg();
+    el.innerHTML = `<div class="ci-gp-wahl" role="group" aria-label="Farmer zur Prüfung wählen">${bs.map((x) => `<button type="button" class="ci-gp-farmer" data-gp-farmer="${esc(x.id)}" aria-pressed="${x.id === b.id}">
+        <i class="ci-ampel ${x.ampel}" aria-hidden="true"></i><span><strong>${esc(x.name)}</strong><small>Entwaldung ${esc(PRUEFUNG[x.bewertung.gegenpruefung][0])} · Landrechte ${esc(PRUEFUNG[x.bewertung.landrechte][0])}</small></span></button>`).join('')}</div>
+      <p class="ci-klein ci-leise">${esc(b.name)} · ${esc(farmerNr(b))}${b.kennung ? ` · Papiere ${esc(b.kennung)}` : ''} · ${ha(b.flaeche)} · Mittelpunkt ${lage(b.mitte[1])}° / ${lage(b.mitte[0])}° (für LandMark und Global Nature Watch)</p>
+      ${gegenpruefungHtml(b, darf)}`;
+    gpEinrichten(b, darf);
+  }
+  /* Nach einer Prüfung oder Quittung: Profil, Ampeln und Prüfung im offenen Fenster neu – die übrigen Felder bleiben, wie sie
+     sind (auch ungespeicherte Eingaben) */
+  function sendungPruefungNeu(mitPruefung = true) {
+    const s = sendung($('#sendung-inhalt').dataset.id);
+    if (!s || !$('#dlg-sendung').open || !$('#sendung-profil')) return;
+    const getippt = $$('[data-quittung-text]').filter((t) => t.value).map((t) => [t.dataset.quittungText, t.value]);   // angefangene Anmerkungen behalten
+    $('#sendung-profil').innerHTML = profilHtml(s, S.d.rechte.bearbeiten && !s.abschluss);
+    for (const [k, v] of getippt) { const t = $(`[data-quittung-text="${k}"]`); if (t) { t.value = v; t.closest('details').open = true; } }
+    $('#sendung-gesamt').innerHTML = gesamtHtml(s.farmerPruefung);
+    $('#sendung-inhalt .ci-dlg-reiter').innerHTML = reiterHtml(s, false);
+    if (mitPruefung) gpZeigen(s);   // nach einer Quittung nicht: dort liefe sonst eine Whisp-Abfrage ins Leere
+  }
+  /* Offenen Punkt des Profils mit Anmerkung quittieren oder die Quittung aufheben (containerimport_eudr_quittung). Mit dem
+     Schlüssel des angezeigten Punkts: Hat er sich inzwischen geändert, lehnt der Server ab (409) und die Seite lädt neu. */
+  async function quittieren(kriterium, aufheben) {
+    const id = $('#sendung-inhalt').dataset.id, text = aufheben ? '' : ($(`[data-quittung-text="${kriterium}"]`) || { value: '' }).value.trim();
+    if (!aufheben && text.length < 5) { toast('Bitte kurz begründen, warum der Punkt quittiert wird.', true); return; }
+    const k = (sendung(id) || { profil: { kriterien: [] } }).profil.kriterien.find((x) => x.id === kriterium) || {};
+    const r = await api('containerimport_eudr_quittung', aufheben ? { id, kriterium, aufheben: true } : { id, kriterium, text, schluessel: k.schluessel || '' });
+    if (r.status === 409 && !aufheben && await laden(true)) { sendungPruefungNeu(false); toast(fehlerText(r, 'Der Punkt hat sich geändert'), true); return; }
+    if (!uebernehmen(r, aufheben ? 'Die Quittung konnte nicht aufgehoben werden' : 'Der Punkt konnte nicht quittiert werden')) return;
+    toast(aufheben ? 'Quittung aufgehoben – der Punkt ist wieder offen.' : 'Punkt quittiert.');
+    sendungPruefungNeu(false);
+  }
+  /* Reiter im Fenster „Container“ wechseln; die Wahl bleibt für das nächste Öffnen (auch nach Speichern) */
+  function sendungReiter(k) {
+    S.sendungReiter = k;
+    for (const b of $$('[data-sendung-reiter]')) b.setAttribute('aria-selected', String(b.dataset.sendungReiter === k));
+    for (const t of $$('#sendung-inhalt .ci-teil')) t.hidden = t.id !== `st-${k}`;
+    $('#sendung-inhalt .dlg-body').scrollTop = 0;
+    S.teilZeigen();
   }
   /* Karte einer abgeschlossenen Bewertung: der Stand bringt die Farmer des Schnappschusses ohne Umriss mit, die Umrisse holt erst das Fenster */
   async function schnappschussKarte(id, el) {
@@ -539,7 +638,9 @@
   function sendungAusFenster() {
     const f = $('#sendung-inhalt'), w = werte(f), alt = sendung(f.dataset.id);
     return {
-      id: f.dataset.id, rev: alt ? alt.rev : 0, aktiv: alt ? alt.aktiv : true, partie: w.partie, akte: w.akte, container: w.container, stand: w.stand, nummer: w.nummer,
+      // Revision beim Öffnen des Fensters, nicht die aus S.d: eine Prüfung oder Quittung im offenen Fenster holt den neuen
+      // Stand, die Felder zeigen aber weiter den alten – eine fremde Änderung dazwischen muss 409 ergeben
+      id: f.dataset.id, rev: Number(f.dataset.rev) || 0, aktiv: alt ? alt.aktiv : true, partie: w.partie, akte: w.akte, container: w.container, stand: w.stand, nummer: w.nummer,
       ...lieferantAus(w.lieferant, alt), schlachthof: w.schlachthof, land: w.land, ware: w.ware, hs: w.hs, mengeKg: w.mengeKg,
       schlachtVon: w.schlachtVon, schlachtBis: w.schlachtBis, lose: w.lose, betriebe: w.betriebe || [], offeneNummern: w.offeneNummern || [], notiz: w.notiz,
       nachweis: { erklaerung: w.n_erklaerung, rueckverfolgung: w.n_rueckverfolgung, haltung: w.n_haltung, legalitaet: w.n_legalitaet }, dds: { referenz: w.d_referenz, datum: w.d_datum },
@@ -581,7 +682,7 @@
         <p class="ci-vorschlag ${p.stand}">${icon(p.stand === 'ok' ? 'haken' : 'warn')}<span>${esc(p.vorschlag)}</span></p>
         ${feld('Ergebnis der Risikobewertung', 'ergebnis', p.vernachlaessigbar === 'ja' ? 'vernachlaessigbar' : 'nicht_vernachlaessigbar', { breit: true, wahl: [
           ...(p.vernachlaessigbar === 'nein' ? [] : [['vernachlaessigbar', 'Risiko vernachlässigbar – Sorgfaltserklärung wird abgegeben']]), ['nicht_vernachlaessigbar', 'Risiko nicht vernachlässigbar – Ware wird nicht in Verkehr gebracht']] })}
-        ${feld('Begründung', 'begruendung', '', { lang: 4, breit: true, hinweis: { ja: 'Was wurde geprüft, was wurde unternommen?', begruendung: 'Für „vernachlässigbar“ Pflicht, weil noch Punkte offen sind: Warum ist das Risiko trotzdem vernachlässigbar?',
+        ${feld('Begründung', 'begruendung', '', { lang: 4, breit: true, hinweis: { ja: 'Was wurde geprüft, was wurde unternommen?', begruendung: 'Für „vernachlässigbar“ Pflicht, weil noch Punkte offen oder quittiert sind: Warum ist das Risiko trotzdem vernachlässigbar?',
           nein: 'Solange ein Kriterium kritisch ist, kann das Risiko nicht als vernachlässigbar bewertet werden.' }[p.vernachlaessigbar] })}
         <p class="ci-klein ci-leise">Mit dem Abschluss werden Risikoprofil und Farmer so festgehalten, wie sie jetzt sind. Spätere Änderungen an den Farmern ändern diese Bewertung nicht. Stand, Container- und Aktennummer lassen sich weiter pflegen.</p></div>
         <div class="dlg-foot"><button class="ci-knopf" type="button" data-zu>Abbrechen</button><button class="ci-knopf primaer" type="submit">Abschließen</button></div>`;
@@ -623,7 +724,7 @@
       <table class="ci-d-tab"><thead><tr><th>Farmer</th><th>Erzeuger</th><th>Lage</th><th>Nummern</th><th>Fläche</th><th>Geolokalisierung</th><th>Bericht</th><th>Eigene Prüfung</th></tr></thead><tbody>
         ${bs.map((b) => `<tr><td>${esc(b.name)}</td><td>${esc(b.erzeuger)}</td><td>${esc([landName(b.land), b.region, b.ort].filter(Boolean).join(', '))}<br>${b.mitte[1]}° / ${b.mitte[0]}°</td><td>${esc([farmerNr(b), b.kennung].filter(Boolean).join(' / '))}</td><td>${ha(b.flaeche)}</td><td>${esc(GEO[b.stand][0])}</td><td>${esc(NACHWEIS[b.bericht.entwaldung][0])}${b.bericht.datum ? `, ${tag(b.bericht.datum)}` : ''}</td><td>${esc(PRUEFUNG[b.bewertung.gegenpruefung][0])}${b.pruefungenAktuell.length ? `<br>${esc(pruefungText(b))}` : ''}</td></tr>`).join('') || '<tr><td colspan="8">Keine Farmer zugeordnet.</td></tr>'}</tbody></table>
       <h2>Kriterien</h2>
-      <table class="ci-d-tab"><thead><tr><th>Kriterium</th><th>Stand</th><th>Feststellung</th></tr></thead><tbody>${s.profil.kriterien.map((k) => `<tr><td>${esc(k.titel)}</td><td>${esc(STAND[k.stand][0])}</td><td>${esc(k.text)}${k.betriebe.length ? ` (${esc(k.betriebe.join(', '))})` : ''}</td></tr>`).join('')}</tbody></table>
+      <table class="ci-d-tab"><thead><tr><th>Kriterium</th><th>Stand</th><th>Feststellung</th></tr></thead><tbody>${s.profil.kriterien.map((k) => `<tr><td>${esc(k.titel)}</td><td>${esc(k.quittung ? 'quittiert' : STAND[k.stand][0])}</td><td>${esc(k.text)}${k.betriebe.length ? ` (${esc(k.betriebe.join(', '))})` : ''}${k.quittung ? `<br>Quittiert ${tag(k.quittung.t)} von ${esc(k.quittung.von)}: „${esc(k.quittung.text)}“` : ''}</td></tr>`).join('')}</tbody></table>
       <h2>Ergebnis</h2>
       <p>${s.abschluss ? `<strong>${esc(ERGEBNIS[s.abschluss.ergebnis][0])}</strong> – abgeschlossen am ${tag(s.abschluss.wer.t)} von ${esc(s.abschluss.wer.von)}.${s.abschluss.begruendung ? `<br>${esc(s.abschluss.begruendung)}` : ''}` : `Bewertung noch nicht abgeschlossen. Vorschlag: ${esc(s.profil.vorschlag)}`}</p>
       <p class="ci-d-fuss">Einstufung der Länder nach ${esc(s.profil.laenderStand)}. Stichtag für Entwaldung: 31.12.2020.</p>`;
@@ -805,6 +906,12 @@
     if (t.closest('#sendung-druck')) { drucken(sid); return; }
     if (t.closest('#sendung-abschliessen')) { abschlussOeffnen(sid, false); return; }
     if (t.closest('#sendung-oeffnen')) { abschlussOeffnen(sid, true); return; }
+    const sr = t.closest('[data-sendung-reiter]');
+    if (sr) { sendungReiter(sr.dataset.sendungReiter); return; }
+    const gpf = t.closest('[data-gp-farmer]');
+    if (gpf) { S.gpFarmer = gpf.dataset.gpFarmer; gpZeigen(sendung(sid)); return; }
+    const qu = t.closest('[data-quittieren], [data-quittung-weg]');
+    if (qu) { quittieren(qu.dataset.quittieren || qu.dataset.quittungWeg, !qu.dataset.quittieren); return; }
     if (t.closest('#sendung-archiv')) { sendungSpeichern({ aktiv: !sendung(sid).aktiv }).then((ok) => ok && $('#dlg-sendung').close()); return; }
     if (t.closest('#betrieb-archiv')) { betriebSpeichern({ aktiv: !betrieb($('#betrieb-inhalt').dataset.id).aktiv }); return; }
     if (t.closest('#betrieb-pruefung')) { pruefungEintragen(); return; }
