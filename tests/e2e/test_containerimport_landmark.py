@@ -85,6 +85,20 @@ check('Umriss geändert: frühere Prüfungen stehen da, zählen nicht mehr („f
       st == 200 and b['flaecheKennung'] != alt['flaecheKennung'] and [p['ungueltig'] for p in b['pruefungen']] == ['flaeche', 'flaeche'] and b['bewertung']['gegenpruefung'] == 'offen', (st, r.get('error'), b['pruefungen']))
 st, r = gp('Estancia Perdida', datum=tag(0), flaeche=alt['flaecheKennung'])
 check('Eintrag mit der Kennung von vorher (Prüfung am alten Umriss): 409', st == 409, (st, r))
+# Ein Befund verfällt nie: weder nach 12 Monaten noch mit neuem Umriss – bis dasselbe Portal neu entwarnt
+st, _ = gp('Estancia Oriental', portal='whisp', datum=tag(-400), ergebnis='befund', verlustHa='2'); gp('Estancia Oriental', portal='gnw', datum=tag(-10))
+b = farm('Estancia Oriental')
+check('Befund älter als 12 Monate bleibt kritisch (andere Portale entwarnen nicht), ohne Vermerk „zählt nicht mehr“',
+      st == 200 and b['bewertung']['gegenpruefung'] == 'kritisch' and [p['ungueltig'] for p in b['pruefungen']] == ['', ''], b['pruefungen'])
+o = farm('Estancia Oriental')
+I.call('containerimport_eudr_betriebe_save', {'betriebe': [{'id': o['id'], 'rev': o['rev'], 'geometrie': farmer('x', -56.01, -32.0, 'UY')['geometrie']}]})
+b = farm('Estancia Oriental')
+check('Befund am alten Umriss bleibt kritisch; die Entwarnung des anderen Portals zählt nicht mehr („flaeche“)',
+      b['bewertung']['gegenpruefung'] == 'kritisch' and [p['ungueltig'] for p in b['pruefungen']] == ['', 'flaeche'], b['pruefungen'])
+gp('Estancia Oriental', portal='whisp', datum=tag(-370))
+b = farm('Estancia Oriental')
+check('Entwarnung desselben Portals, aber veraltet: offen – der ältere Befund lebt nicht wieder auf',
+      b['bewertung']['gegenpruefung'] == 'offen' and [p['ungueltig'] for p in b['pruefungen']] == ['', 'flaeche', 'alt'], b['pruefungen'])
 # mehrere auf einmal: alle oder keine
 eintrag = lambda name, **x: {'id': ids[name], 'portal': 'landmark', 'datum': tag(0), 'ergebnis': 'ohne_befund', 'bemerkung': 'Sammel', **x}
 vorher = {n: len(farm(n)['pruefungen'] or []) for n in ('Estancia Oriental', 'Estancia Perdida')}

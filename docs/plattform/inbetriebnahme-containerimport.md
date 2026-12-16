@@ -570,16 +570,25 @@ Auftrag des Inhabers 16.12.2026 („bitte 2–5 umsetzen“, Punkte 2 und 3): we
   **Whisp startet nur auf Knopfdruck** („Whisp für n Farmer starten“, nur mit „EUDR bearbeiten“ und eingerichtetem
   Schlüssel): dann gehen die Umrisse der Farmer ohne gültige Prüfung der Entwaldung (ohne Namen) an die FAO – je Farmer ein
   Vorgang wie bisher, höchstens zwei zugleich, jeder Versand im Protokoll. Farmer mit nur einem Punkt gehen nicht an Whisp.
+  Drosselt Whisp oder lehnt es den Schlüssel ab, bricht der Lauf ab (die übrigen Umrisse gehen nicht hinaus); die Aktion
+  `containerimport_eudr_whisp` meldet die Drosselung dafür neu mit 429 statt 502. LandMark prüft nacheinander (Last auf dem
+  eigenen Server).
   Ein Klick auf den Namen wählt den Farmer für die einzelne Prüfung darunter.
 - **„Alle eindeutigen Vorschläge übernehmen (n)“** zeigt erst die Liste der Einträge („Farmer · Quelle: Befund/ohne Befund“)
   und trägt sie nach „Jetzt eintragen“ mit heutigem Datum ein – in einem Schritt, alle oder keiner. Übernommen werden nur
   Vorschläge für Farmer ohne gültige Prüfung zum Thema; Grenzlagen, fehlende Daten und unklare Ergebnisse bleiben ohne
   Vorschlag und beim Bearbeiter (wie bisher nie still „ohne Befund“). Die Bemerkung ist der Text des Abgleichs bzw. von Whisp.
-- **Gültigkeit einer Gegenprüfung:** Sie zählt im Risikoprofil nur, solange sie **nicht älter als 12 Monate** ist und der
-  **Umriss des Farmers seither nicht geändert** wurde. Danach steht sie weiter am Farmer (mit dem Vermerk „zählt nicht mehr:
-  älter als 12 Monate“ bzw. „die Fläche wurde danach geändert“), der Punkt ist wieder offen und muss neu geprüft werden.
-  Prüfungen von vor diesem Release haben keine Kennung der Fläche und zählen für jeden Umriss, aber ebenfalls nur 12 Monate.
-  Abgeschlossene Bewertungen bleiben, wie sie waren (Schnappschuss).
+- **Gültigkeit einer Gegenprüfung:** Eine Entwarnung („ohne Befund“) zählt im Risikoprofil nur, solange sie **nicht älter
+  als 12 Monate** ist und der **Umriss des Farmers seither nicht geändert** wurde. Danach steht sie weiter am Farmer (mit dem
+  Vermerk „zählt nicht mehr: älter als 12 Monate“ bzw. „die Fläche wurde danach geändert“), der Punkt ist wieder offen und
+  muss neu geprüft werden. **Ein Befund verfällt nie** – weder nach 12 Monaten noch mit einem neuen Umriss (sonst ließe sich
+  ein roter Farmer durch Abwarten oder neues Einlesen grün bzw. quittierbar machen). Er bleibt, bis dasselbe Portal mit einer
+  jüngeren Prüfung entwarnt; veraltet diese Entwarnung, ist der Punkt offen, der ältere Befund lebt nicht wieder auf.
+  (Vorgabe zur Entscheidung des Inhabers: Soll ein Befund am alten Umriss nach einer Korrektur der Fläche wegfallen, ist das
+  eine Zeile in `eudr_pruefungen`.) Prüfungen von vor diesem Release haben keine Kennung der Fläche und gelten für jeden
+  Umriss, Entwarnungen aber ebenfalls nur 12 Monate. Abgeschlossene Bewertungen bleiben, wie sie waren (Schnappschuss).
+- **Quittungen** gelten weiter nur für die Lage beim Quittieren: Wird ein Farmer durch Zeitablauf wieder offen, ändert sich
+  die Lage des Punkts – die Quittung steht dann als frühere Quittung dabei, der Punkt ist neu zu quittieren.
 - **Kennung der Fläche:** Jede neue Gegenprüfung speichert die Kennung des geprüften Umrisses (`flaeche`). Hat sich der
   Umriss zwischen Prüfen und Eintragen geändert, lehnt der Server ab („inzwischen geändert – bitte neu prüfen“) und die Seite
   lädt neu.

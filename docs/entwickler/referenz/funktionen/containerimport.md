@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-40 Dateien, 434 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+40 Dateien, 435 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -91,8 +91,9 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_bekannt_tabelle(liste)` – Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren bzw. Umriss → Betrieb
 - `eudr_bekannt(neu, tabelle)` – Gespeicherter Betrieb, der zu einem eingelesenen passt: gleiche Nummer aus den Papieren im selben Land, sonst dieselbe Geometrie
 - `eudr_portal_thema(portal)` – Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen)
-- `eudr_pruefungen(b, kennung)` – Gegenprüfungen eines Betriebs mit „ungueltig“: warum sie nicht mehr zählt – 'flaeche' (der Umriss wurde seither geändert; $kennung = eudr_geo_kennung des …
-- `eudr_pruefungen_aktuell(pruefungen)` – Jüngste gültige Gegenprüfung je Portal (nur diese zählt im Risikoprofil); $pruefungen aus eudr_pruefungen
+- `eudr_pruefung_befund(p)` – Gegenprüfung mit Befund: Ergebnis „Befund“ oder Baumverlust über 0 (bei LandMark gibt es keinen Baumverlust)
+- `eudr_pruefungen(b, kennung)` – Gegenprüfungen eines Betriebs mit „ungueltig“: warum eine Entwarnung nicht mehr zählt – 'flaeche' (der Umriss wurde seither geändert; $kennung = …
+- `eudr_pruefungen_aktuell(pruefungen)` – Gegenprüfungen, die im Risikoprofil zählen ($pruefungen aus eudr_pruefungen): je Portal die jüngste, und die nur, solange sie gilt.
 - `eudr_betrieb_sicht(b)` – Betrieb für die Oberfläche: gespeicherte Felder plus abgeleitete Kennzahlen und Befunde. stand: „fehler“ (Geolokalisierung so nicht einreichbar), „hinweis“ …
 - `eudr_betrieb_bewertung(b, geoStand, alle)` – Bewertung eines Betriebs je Thema (ok \| offen \| kritisch): das Risikoprofil der Sendung und die Farbe auf der Karte lesen sie hier ab. Was erst mit der …
 - `eudr_pruefung_pruefen(b, me, kennung)` – Eine Gegenprüfung aus der Eingabe prüfen; $kennung = eudr_geo_kennung des geprüften Umrisses (gilt nur für ihn, eudr_pruefungen)
@@ -435,11 +436,11 @@ _STAFL-Plattform · Modul Container-Import – Bereich „Dokumente“ im Fenste
 
 _STAFL-Plattform · Modul Container-Import – Kasten „Alle Farmer auf einmal“ im Reiter „Prüfung“ eines Containers (Auftrag des Inhabers 16.12.2026: weniger Klicks in der Prüfung, Daten aktuell halten)._
 
-- `abarbeiten(liste, weiter, arbeit)` – Arbeit für eine Liste, höchstens GLEICHZEITIG zugleich, solange weiter() gilt (Fenster offen, derselbe Container)
+- `abarbeiten(liste, n, weiter, arbeit)` – Arbeit für eine Liste, höchstens n zugleich, solange weiter() gilt (Fenster offen, derselbe Container)
 - `landmarkEiner(l, b)`
 - `whispEiner(l, b)`
 - `whispAlle()`
-- `alleEintragen()`
+- `alleEintragen()` – Genau die Liste eintragen, die zur Bestätigung stand (l.bestaetigen) – später eintreffende Ergebnisse nicht
 - `zelle(l, b, q)`
 - `zeigen()`
 - `pruefung(s)` – Haken „pruefung“ (gpZeigen): beim Zeigen des Reiters und nach jeder Prüfung.

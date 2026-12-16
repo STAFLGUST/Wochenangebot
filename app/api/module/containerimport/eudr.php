@@ -319,20 +319,25 @@ function eudr_bekannt(array $neu, array $tabelle): ?array
 /* Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen) */
 function eudr_portal_thema(string $portal): string { return EUDR_PORTALE[$portal]['thema'] ?? 'entwaldung'; }
 
-/* Gegenprüfungen eines Betriebs mit „ungueltig“: warum sie nicht mehr zählt – 'flaeche' (der Umriss wurde seither geändert;
-   $kennung = eudr_geo_kennung des heutigen Umrisses), 'alt' (älter als EUDR_PRUEFUNG_MONATE) oder '' (zählt). Einträge von
-   vor dem 16.12.2026 tragen keine „flaeche“ und zählen für jeden Umriss (GR-006). Nur beim Lesen berechnet, nie gespeichert. */
+/* Gegenprüfung mit Befund: Ergebnis „Befund“ oder Baumverlust über 0 (bei LandMark gibt es keinen Baumverlust) */
+function eudr_pruefung_befund(array $p): bool { return $p['ergebnis'] === 'befund' || ($p['verlustHa'] ?? 0) > 0; }
+/* Gegenprüfungen eines Betriebs mit „ungueltig“: warum eine Entwarnung nicht mehr zählt – 'flaeche' (der Umriss wurde
+   seither geändert; $kennung = eudr_geo_kennung des heutigen Umrisses), 'alt' (älter als EUDR_PRUEFUNG_MONATE) oder ''.
+   Ein Befund verfällt nie – weder durch Zeit noch durch einen neuen Umriss (Reihenfolge: eudr_pruefungen_aktuell). Einträge
+   von vor dem 16.12.2026 tragen keine „flaeche“ und gelten für jeden Umriss (GR-006). Nur beim Lesen berechnet, nie gespeichert. */
 function eudr_pruefungen(array $b, string $kennung): array
 {
     $grenze = date('Y-m-d', strtotime('-' . EUDR_PRUEFUNG_MONATE . ' months'));
-    return array_map(fn($p) => ['ungueltig' => isset($p['flaeche']) && $p['flaeche'] !== $kennung ? 'flaeche' : ($p['datum'] < $grenze ? 'alt' : '')] + $p, $b['pruefungen'] ?? []);
+    return array_map(fn($p) => ['ungueltig' => eudr_pruefung_befund($p) ? '' : (isset($p['flaeche']) && $p['flaeche'] !== $kennung ? 'flaeche' : ($p['datum'] < $grenze ? 'alt' : ''))] + $p, $b['pruefungen'] ?? []);
 }
-/* Jüngste gültige Gegenprüfung je Portal (nur diese zählt im Risikoprofil); $pruefungen aus eudr_pruefungen */
+/* Gegenprüfungen, die im Risikoprofil zählen ($pruefungen aus eudr_pruefungen): je Portal die jüngste, und die nur, solange
+   sie gilt. So bleibt ein älterer Befund, bis dasselbe Portal neu entwarnt; veraltet diese Entwarnung, ist das Portal offen –
+   der ältere Befund lebt nicht wieder auf. */
 function eudr_pruefungen_aktuell(array $pruefungen): array
 {
     $aus = [];
-    foreach ($pruefungen as $p) if ($p['ungueltig'] === '' && (!isset($aus[$p['portal']]) || strcmp($p['datum'], $aus[$p['portal']]['datum']) >= 0)) $aus[$p['portal']] = $p;
-    return array_values($aus);
+    foreach ($pruefungen as $p) if (!isset($aus[$p['portal']]) || strcmp($p['datum'], $aus[$p['portal']]['datum']) >= 0) $aus[$p['portal']] = $p;
+    return array_values(array_filter($aus, fn($p) => $p['ungueltig'] === ''));
 }
 
 /* Betrieb für die Oberfläche: gespeicherte Felder plus abgeleitete Kennzahlen und Befunde.
@@ -380,10 +385,10 @@ function eudr_betrieb_bewertung(array $b, string $geoStand, array $alle): array
     return [
         'geo' => $stufe($geoStand === 'fehler', false),
         'entwaldung' => $stufe($n['entwaldung'] === 'nicht_konform' || ($n['entwaldungHa'] ?? 0) > 0, $n['entwaldung'] === 'unbekannt'),
-        'gegenpruefung' => $stufe((bool)array_filter($pruefungen, fn($p) => $p['ergebnis'] === 'befund' || ($p['verlustHa'] ?? 0) > 0), !$pruefungen),
+        'gegenpruefung' => $stufe((bool)array_filter($pruefungen, 'eudr_pruefung_befund'), !$pruefungen),
         'gebiete' => $stufe(in_array('nicht_konform', $gebiete, true), in_array('unbekannt', $gebiete, true)),
         'legalitaet' => $stufe(in_array('nicht_konform', $recht, true), in_array('unbekannt', $recht, true)),
-        'landrechte' => $stufe((bool)array_filter($land, fn($p) => $p['ergebnis'] === 'befund'), !$land),
+        'landrechte' => $stufe((bool)array_filter($land, 'eudr_pruefung_befund'), !$land),
     ];
 }
 

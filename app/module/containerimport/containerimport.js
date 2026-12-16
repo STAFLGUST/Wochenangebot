@@ -644,6 +644,7 @@
     $('#sendung-gesamt').innerHTML = gesamtHtml(s.farmerPruefung);
     $('#sendung-inhalt .ci-dlg-reiter').innerHTML = reiterHtml(s, false);
     if (mitPruefung) gpZeigen(s);   // nach einer Quittung nicht: dort liefe sonst eine Whisp-Abfrage ins Leere
+    else HAKEN.pruefung.forEach((f) => f(s));   // der Kasten „Alle Farmer“ aber mit dem neuen Stand (eudr-alle.js startet kein Whisp)
   }
   /* Offenen Punkt des Profils mit Anmerkung quittieren oder die Quittung aufheben (containerimport_eudr_quittung). Mit dem
      Schlüssel des angezeigten Punkts: Hat er sich inzwischen geändert, lehnt der Server ab (409) und die Seite lädt neu. */

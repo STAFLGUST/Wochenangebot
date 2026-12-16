@@ -15,7 +15,7 @@
   'use strict';
   const C = window.STAFL_CI;
   const { S, $, esc, marke, api, uebernehmen, toast, fehlerText, betrieb, befundMarke, PRUEFUNG } = C;
-  const GLEICHZEITIG = 2;   // so viele Abfragen je Quelle laufen nebeneinander (Last auf dem eigenen Server bzw. bei Whisp)
+  const GLEICHZEITIG = { landmark: 1, whisp: 2 };   // so viele Abfragen laufen nebeneinander: LandMark rechnet auf dem eigenen Server, Whisp wartet meist auf die FAO
   const QUELLEN = { landmark: { name: 'LandMark', thema: 'landrechte' }, whisp: { name: 'Whisp', thema: 'gegenpruefung' } };   // thema = Schlüssel in b.bewertung
   let lauf = null;   // { id: Container, landmark: Map(Farmer → Ergebnis), whisp: Map, bestaetigen, abbruch }
 
@@ -24,16 +24,16 @@
   const aktiv = (l) => lauf === l && $('#dlg-sendung').open && $('#sendung-inhalt').dataset.id === l.id;
   const farmer = (s) => s.betriebe.map(betrieb).filter(Boolean);
 
-  /* Arbeit für eine Liste, höchstens GLEICHZEITIG zugleich, solange weiter() gilt (Fenster offen, derselbe Container) */
-  async function abarbeiten(liste, weiter, arbeit) {
+  /* Arbeit für eine Liste, höchstens n zugleich, solange weiter() gilt (Fenster offen, derselbe Container) */
+  async function abarbeiten(liste, n, weiter, arbeit) {
     const rest = [...liste];
-    await Promise.all(Array.from({ length: Math.min(GLEICHZEITIG, rest.length) }, async () => {
+    await Promise.all(Array.from({ length: Math.min(n, rest.length) }, async () => {
       while (rest.length && weiter()) await arbeit(rest.shift());
     }));
   }
 
   async function landmarkEiner(l, b) {
-    const flaeche = b.flaecheKennung;
+    const flaeche = (betrieb(b.id) || b).flaecheKennung;   // Stand beim Abruf, nicht beim Einreihen
     const r = await api('containerimport_eudr_landmark', null, '&id=' + encodeURIComponent(b.id), false);
     if (lauf !== l) return;
     const d = r.data;
@@ -52,7 +52,7 @@
       l.whisp.set(b.id, { flaeche, vorschlag: e.vorschlag, verlust: e.verlustHa, text: e.text, grund: e.vorschlag ? '' : 'bitte selbst beurteilen' });
     } else if (!aktiv(l)) l.whisp.delete(b.id);   // Fenster zu: beim nächsten Mal neu starten
     else {
-      if (r.status === 503 || r.status === 429) l.abbruch = true;   // Schlüssel abgelehnt oder gedrosselt: die übrigen scheiterten genauso
+      if (r.status === 503 || r.status === 429) l.abbruch = true;   // Schlüssel abgelehnt oder gedrosselt (whisp.php): die übrigen scheiterten genauso
       l.whisp.set(b.id, { flaeche, fehler: r.status === 200 ? 'dauert ungewöhnlich lange' : fehlerText(r, 'nicht möglich') });
     }
     zeigen();
@@ -64,7 +64,7 @@
     const liste = farmer(s).filter((b) => whispFehlt(l, b));
     liste.forEach((b) => l.whisp.set(b.id, { flaeche: b.flaecheKennung, laeuft: true }));
     zeigen();
-    await abarbeiten(liste, () => aktiv(l) && !l.abbruch, (b) => whispEiner(l, b));
+    await abarbeiten(liste, GLEICHZEITIG.whisp, () => aktiv(l) && !l.abbruch, (b) => whispEiner(l, b));
     for (const b of liste) if ((l.whisp.get(b.id) || {}).laeuft) l.whisp.delete(b.id);   // nicht mehr gestartet
     zeigen();
   }
@@ -73,11 +73,12 @@
   /* Eindeutige Vorschläge für Farmer ohne gültige Prüfung zum Thema: [[Farmer, Quelle, Ergebnis]] */
   const vorschlaege = (l, bs) => bs.flatMap((b) => Object.keys(QUELLEN).map((q) => [b, q, ergebnis(l, q, b)])).filter(([b, q, e]) => e && e.vorschlag && offenBei(b, q));
 
+  /* Genau die Liste eintragen, die zur Bestätigung stand (l.bestaetigen) – später eintreffende Ergebnisse nicht */
   async function alleEintragen() {
-    const l = lauf, s = l && C.sendung(l.id);
-    if (!s) return;
-    const liste = vorschlaege(l, farmer(s)).map(([b, q, e]) => ({ id: b.id, portal: q, datum: S.d.heute, ergebnis: e.vorschlag, verlustHa: e.verlust ?? null, bemerkung: e.text, flaeche: e.flaeche }));
-    l.bestaetigen = false; zeigen();
+    const l = lauf;
+    if (!l || !l.bestaetigen) return;
+    const liste = l.bestaetigen.map(([b, q, e]) => ({ id: b.id, portal: q, datum: S.d.heute, ergebnis: e.vorschlag, verlustHa: e.verlust ?? null, bemerkung: e.text, flaeche: e.flaeche }));
+    l.bestaetigen = null; zeigen();
     if (!liste.length) return;
     const r = await api('containerimport_eudr_gegenpruefung', { liste });
     if (r.status === 409 && await C.laden(true)) { C.sendungPruefungNeu(); toast(fehlerText(r, 'Eine Fläche wurde inzwischen geändert'), true); return; }
@@ -101,7 +102,7 @@
     if (!el || !s || $('#sendung-inhalt').dataset.id !== l.id) return;
     const bs = farmer(s);
     if (!bs.length) { el.innerHTML = ''; return; }
-    const darf = S.d.rechte.bearbeiten, liste = vorschlaege(l, bs), fehlen = bs.filter((b) => whispFehlt(l, b));
+    const darf = S.d.rechte.bearbeiten, liste = vorschlaege(l, bs), fehlen = bs.filter((b) => whispFehlt(l, b)), fest = l.bestaetigen;
     const laeuft = (q) => bs.some((b) => (ergebnis(l, q, b) || {}).laeuft);
     const stand = bs.map((b) => (ergebnis(l, 'landmark', b) || {}).stand).find(Boolean);
     const lm = bs.filter((b) => offenBei(b, 'landmark')), lmFertig = lm.filter((b) => ergebnis(l, 'landmark', b)).length;
@@ -113,10 +114,10 @@
           <td data-titel="LandMark" data-quelle="landmark">${zelle(l, b, 'landmark')}</td><td data-titel="Whisp" data-quelle="whisp">${zelle(l, b, 'whisp')}</td></tr>`).join('')}</tbody></table>
       ${darf ? `<div class="ci-alle-knoepfe">
         ${S.d.rechte.whisp && fehlen.length ? `<button class="ci-knopf klein" type="button" id="alle-whisp"${laeuft('whisp') ? ' disabled' : ''}>${fehlen.length === 1 ? 'Whisp für 1 Farmer starten' : `Whisp für ${fehlen.length} Farmer starten`}</button>` : ''}
-        ${liste.length && !l.bestaetigen ? `<button class="ci-knopf klein primaer" type="button" id="alle-nehmen">Alle eindeutigen Vorschläge übernehmen (${liste.length})</button>` : ''}
+        ${liste.length && !fest ? `<button class="ci-knopf klein primaer" type="button" id="alle-nehmen">Alle eindeutigen Vorschläge übernehmen (${liste.length})</button>` : ''}
       </div>
-      ${l.bestaetigen && liste.length ? `<div class="ci-alle-bestaetigen" role="group" aria-label="Übernahme bestätigen"><p><strong>Diese ${liste.length === 1 ? 'Gegenprüfung wird' : `${liste.length} Gegenprüfungen werden`} mit heutigem Datum eingetragen:</strong></p>
-        <ul>${liste.map(([b, q, e]) => `<li>${esc(b.name)} · ${QUELLEN[q].name}: ${befundMarke(e.vorschlag)}</li>`).join('')}</ul>
+      ${fest ? `<div class="ci-alle-bestaetigen" role="group" aria-label="Übernahme bestätigen"><p><strong>Diese ${fest.length === 1 ? 'Gegenprüfung wird' : `${fest.length} Gegenprüfungen werden`} mit heutigem Datum eingetragen:</strong></p>
+        <ul>${fest.map(([b, q, e]) => `<li>${esc(b.name)} · ${QUELLEN[q].name}: ${befundMarke(e.vorschlag)}</li>`).join('')}</ul>
         <button class="ci-knopf klein primaer" type="button" id="alle-ja">Jetzt eintragen</button> <button class="ci-knopf klein" type="button" id="alle-nein">Abbrechen</button></div>` : ''}` : ''}`;
   }
 
@@ -124,15 +125,14 @@
      LandMark für Farmer ohne gültige Prüfung und ohne Ergebnis zum heutigen Umriss nachholen. */
   function pruefung(s) {
     if (s.abschluss || !$('#sendung-alle')) return;
-    if (!lauf || lauf.id !== s.id) lauf = { id: s.id, landmark: new Map(), whisp: new Map(), bestaetigen: false, abbruch: false };
+    if (!lauf || lauf.id !== s.id) lauf = { id: s.id, landmark: new Map(), whisp: new Map(), bestaetigen: null, abbruch: false };
     const l = lauf, neu = farmer(s).filter((b) => offenBei(b, 'landmark') && !ergebnis(l, 'landmark', b) && !(l.landmark.get(b.id) || {}).laeuft);
     neu.forEach((b) => l.landmark.set(b.id, { flaeche: b.flaecheKennung, laeuft: true }));
     zeigen();
     if (!neu.length) return;
-    abarbeiten(neu, () => aktiv(l), (b) => landmarkEiner(l, b)).then(() => {   // Fenster zwischendurch zu: Übriges vergessen, beim Zeigen neu
-      const liegen = neu.filter((b) => (l.landmark.get(b.id) || {}).laeuft);
-      liegen.forEach((b) => l.landmark.delete(b.id));
-      if (liegen.length && aktiv(l)) pruefung(C.sendung(l.id));
+    abarbeiten(neu, GLEICHZEITIG.landmark, () => aktiv(l), (b) => landmarkEiner(l, b)).then(() => {
+      neu.filter((b) => (l.landmark.get(b.id) || {}).laeuft).forEach((b) => l.landmark.delete(b.id));   // Fenster zwischendurch zu: beim Zeigen neu
+      if (aktiv(l)) pruefung(C.sendung(l.id));   // nachholen, was inzwischen offen ist oder einen anderen Umriss hat
     });
   }
 
@@ -140,8 +140,13 @@
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('#alle-whisp')) { whispAlle(); return; }
-    if (t.closest('#alle-nehmen')) { lauf.bestaetigen = true; zeigen(); $('#alle-ja').focus(); return; }
-    if (t.closest('#alle-nein')) { lauf.bestaetigen = false; zeigen(); return; }
+    if (t.closest('#alle-nehmen')) {
+      const s = C.sendung(lauf.id), liste = s ? vorschlaege(lauf, farmer(s)) : [];
+      lauf.bestaetigen = liste.length ? liste : null; zeigen();
+      const ja = $('#alle-ja'); if (ja) ja.focus();
+      return;
+    }
+    if (t.closest('#alle-nein')) { lauf.bestaetigen = null; zeigen(); return; }
     if (t.closest('#alle-ja')) alleEintragen();
   });
   // Farmer in der Tabelle gewählt (das Wählen selbst macht containerimport.js und baut dabei den Kasten neu): zur Prüfung darunter
