@@ -576,10 +576,16 @@ steht der Bereich „Übermittlung an TRACES“ mit der Umgebung (gelb „Testum
    Rinder-Positionen, z. B. 0201 30) und „Menge netto (kg)“ müssen am Container stehen; fehlen sie, lassen sie sich nach dem
    Abschluss **einmal** nachtragen.
 2. „An TRACES übermitteln (Testumgebung)“ → die Bestätigung nennt, was hinausgeht → „Jetzt übermitteln“. Der Container wird
-   vorher gespeichert; während der Übermittlung (bis rund eine Minute) ist das Fenster gesperrt.
+   vorher gespeichert; während der Übermittlung (bis rund eine Minute) ist das Fenster gesperrt. Steht im Feld
+   „Referenznummer“ schon eine Nummer **von Hand**, übermittelt der Server nicht (die Erklärung liegt dann schon bei TRACES);
+   die Bestätigung weist darauf hin. Ist die Nummer falsch: erst löschen und speichern.
 3. TRACES vergibt die Referenznummer erst nach seiner Prüfung – laut TRACES frühestens eine Stunde nach dem Übermitteln
-   nachsehen. „Status bei TRACES abrufen“ holt Stand, Referenz- und Verifikationsnummer und trägt beide in die Felder der
-   Sorgfaltserklärung ein (Datum = Tag der Übermittlung). Danach lassen sich diese Felder nicht mehr von Hand ändern.
+   nachsehen. „Status bei TRACES abrufen“ holt Stand, Referenz- und Verifikationsnummer.
+   - **Testumgebung:** die Nummern stehen nur im Bereich „Übermittlung an TRACES“, gekennzeichnet als „Nummern der
+     Testumgebung (nicht für die Zollanmeldung)“. Sie kommen **nie** in die Felder der Sorgfaltserklärung und sperren nichts –
+     dort bleibt, was die Importabteilung von Hand einträgt (Testphase parallel zum bisherigen Weg).
+   - **Produktion:** die Nummern kommen in die Felder der Sorgfaltserklärung (Datum = Tag der Übermittlung in deutscher Zeit);
+     danach lassen sich diese Felder nicht mehr von Hand ändern.
 4. Lehnt TRACES ab, steht der Grund am Container; dann kann eine neue Erklärung übermittelt werden (interne Referenz
    „Partie/2“ usw.), die abgelehnte bleibt unter „Frühere Übermittlungen“ sichtbar.
 
@@ -593,10 +599,14 @@ freiwillig), Kommentar, gruppierte Erklärungen. Zolltarifnummern nur Rinder nac
 `app/api/module/containerimport/traces.php`, vor Verwendung prüfen.
 
 **Nie doppelt:** Der Server merkt sich die Übermittlung unter der Sperre der Container vor, sendet und trägt dann die Kennung
-von TRACES ein. Lehnt TRACES ab (Fehlermeldung mit Feld und Code von TRACES), bleibt am Container nichts hängen. Geht die
-Antwort verloren (Abbruch, Zeitlimit), bleibt der Container gesperrt („Ausgang unklar“); „Status bei TRACES abrufen“ sucht dann
-über die interne Referenz: gefunden → eingetragen, nicht gefunden → wieder frei. Den Stand fragt der Server höchstens einmal
-je Minute und Container ab (TRACES bittet, nicht in kurzer Folge nachzufragen).
+von TRACES ein – auch wenn sich der Container währenddessen geändert hat (die Kennung geht nie verloren). Jeder Versuch hat
+eine eigene interne Referenz („Partie“, dann „Partie/2“, „Partie/3“ …). Lehnt TRACES mit Fehlern laut XSD ab (Meldung mit Feld
+und Code von TRACES), bleibt am Container nichts hängen. Ist offen, ob die Erklärung angekommen ist (Abbruch, Zeitlimit,
+verlorene Antwort, Fehler ohne Begründung wie „InternalSystemException“ oder Serverfehler 5xx), bleibt der Container gesperrt
+(„Ausgang unklar“); „Status bei TRACES abrufen“ sucht dann über die interne Referenz: gefunden (nur, was TRACES nach dem Senden
+angelegt hat) → eingetragen; nicht gefunden → „noch nicht gefunden“, **wieder frei erst 15 Minuten nach dem Senden**
+(TRACES legt mitunter verspätet an). Den Stand fragt der Server höchstens einmal je Minute und Container ab, auch nach einem
+fehlgeschlagenen Versuch (TRACES bittet, nicht in kurzer Folge nachzufragen).
 
 **API-Zugang beantragen und einrichten (einmal; nur der Inhaber bzw. mit seiner Freigabe):**
 
@@ -616,8 +626,10 @@ je Minute und Container ab (TRACES bittet, nicht in kurzer Folge nachzufragen).
 **Produktion (nur auf ausdrückliche Entscheidung des Inhabers):** Zugang in der Produktion von TRACES genauso holen, in `.env`
 die drei Werte der Produktion eintragen und `TRACES_URL=https://eudr.webcloud.ec.europa.eu/tracesnt/` setzen, Schritt 4. Die
 Seite zeigt dann rot „Produktion“, der Verbindungstest entfällt (gibt es dort nicht). Andere Adressen als diese beiden schalten
-die Übermittlung aus. Erklärungen aus der Testumgebung bleiben am Container mit ihrer Umgebung stehen; ihr Stand lässt sich
-nach dem Umstellen nicht mehr abrufen.
+die Übermittlung aus. Erklärungen aus der Testumgebung bleiben am Container mit ihrer Umgebung stehen (auch offene oder schon
+verfügbare); sie blockieren nichts – der Container lässt sich in der Produktion übermitteln, der Testvorgang wandert unter
+„Frühere Übermittlungen“. Ihr Stand lässt sich nach dem Umstellen nicht mehr abrufen (kein Knopf; der Server antwortet mit
+einer klaren Meldung). Container mit einer von Hand eingetragenen Referenznummer bleiben gesperrt.
 
 **Abschalten:** die drei Werte in `.env` leeren, Schritt 4. Der Knopf verschwindet; Übermittlungen und Nummern bleiben.
 
@@ -627,13 +639,15 @@ nach dem Umstellen nicht mehr abrufen.
   Erzeuger und Flächen der Farmer.
 - **Gespeichert** am Container (Dokument `containerimport-eudr-sendungen`, nur erweitert): `traces` (Umgebung, interne Referenz,
   Kennung, Stand, Referenz- und Verifikationsnummer, Hinweis und Ablehnungsgrund von TRACES, Mitteilung der Behörde, wer wann
-  übermittelt und abgefragt hat, was gesendet wurde samt Kennung des Schnappschusses, frühere Übermittlungen) und
-  `ddsVerifikation` (neben `dds`, damit die Vorversion sie beim Speichern behält). Neue Aktionen: `containerimport_traces_einreichen`, `containerimport_traces_status` („EUDR bearbeiten“,
+  übermittelt und abgefragt hat, letzter Abfrageversuch, Zahl der Versuche, was gesendet wurde samt Kennung des Schnappschusses,
+  frühere Übermittlungen) und `ddsVerifikation` (neben `dds`, damit die Vorversion sie beim Speichern behält; nur aus der
+  Produktion). Neue Aktionen: `containerimport_traces_einreichen`, `containerimport_traces_status` („EUDR bearbeiten“,
   CSRF), `containerimport_traces_echo` (Administratoren).
 - **Grenzen:** eine Ware je Erklärung (Nummer des Containers); höchstens 1 000 Erzeuger und 25 MB; Ändern oder Zurückziehen
   einer übermittelten Erklärung (72 Stunden) nur in TRACES selbst. Wird eine Bewertung nach der Übermittlung wieder geöffnet,
   bleibt die Erklärung bei TRACES unverändert.
-- *Getestet* mit nachgebautem SOAP-Dienst (Gruppe `containerimport_traces`); die gesendete Erklärung wurde gegen die XSD von
+- *Getestet* mit nachgebautem SOAP-Dienst (Gruppe `containerimport_traces`, das Umstellen auf die Produktion mit einem zweiten
+  Server auf denselben Daten – gesendet wird auch dort nur an den Nachbau); die gesendete Erklärung wurde gegen die XSD von
   TRACES geprüft. **Ein echter Aufruf von TRACES ist noch nicht geprüft** (Schritt 5) – es fehlen die Zugangsdaten.
 - **Rückfall:** `sh /opt/wochenangebot/deploy/release-zurueck.sh`. Die Vorversion liest alle Container weiter, behält `traces`
   und die Verifikationsnummer beim Speichern (unbekannte Felder bleiben), zeigt beides aber nicht; die von TRACES vergebene

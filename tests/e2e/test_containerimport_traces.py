@@ -6,28 +6,39 @@ Geprüft: Stand der Seite (eingerichtet, Testumgebung, Verbindungstest nur für 
 Rechte (nur mit „EUDR bearbeiten“, CSRF, kein GET; Verbindungstest nur Administratoren); nicht vor dem Abschluss, nicht nach
 „nicht vernachlässigbar“, fehlende oder falsche Zolltarifnummer, fehlende Menge (beide einmal nachtragbar); WS-Security-Kopf
 wie im Beispiel von TRACES mit Digest = Base64(SHA-1(Nonce + Created + Schlüssel)), Client-ID, SOAPAction; Aufbau der Erklärung
-in der Reihenfolge der XSD (Erzeuger mit Land, Name und GeoJSON des Abschlusses); nie doppelt; Statusabfrage mit Abstand,
-„in Prüfung“ und „verfügbar“ mit Referenz- und Verifikationsnummer (dann in den Feldern der Sorgfaltserklärung, von Hand nicht
-mehr änderbar); Ablehnung durch TRACES und abgelehnte Anmeldung als verständliche Meldung (nichts bleibt hängen); unklarer
-Ausgang (Abbruch nach dem Senden) gesperrt, bis „Status abrufen“ ihn über die interne Referenz klärt – gefunden oder frei;
-neue Erklärung nach einer Ablehnung (frühere bleibt); Verbindungstest; kein Schlüssel in Antworten, Aktivitätsprotokoll und
-Serverprotokoll. Oberfläche: Bereich im Reiter „Daten“ mit Umgebung, Bestätigung, gesperrtes Fenster während des Sendens,
-Stand und Nummern, nur ansehen ohne Knöpfe, 390 px dunkel.
+in der Reihenfolge der XSD (Erzeuger mit Land, Name und GeoJSON des Abschlusses); nie doppelt (auch nicht mit einer von Hand
+eingetragenen Referenznummer; nur laufende Container mit Partienummer); Statusabfrage mit Abstand (auch nach einem
+fehlgeschlagenen Versuch), „in Prüfung“ und „verfügbar“: Nummern der Testumgebung nur im Vorgang, nie in den Feldern der
+Sorgfaltserklärung (eine von Hand eingetragene Nummer bleibt und bleibt änderbar); Ablehnung mit Fehlern laut XSD als
+verständliche Meldung (nichts bleibt hängen); InternalSystemException und verlorene Antwort = unklarer Ausgang, gesperrt, bis
+„Status abrufen“ ihn über die interne Referenz klärt – gefunden (auch verspätet angelegt; ältere Erklärung mit derselben
+Referenz zählt nicht) oder erst 15 Minuten nach dem Senden frei; jeder Versuch mit eigener interner Referenz; Eintragsschritt
+sichert die Kennung, auch wenn die Vormerkung inzwischen weg oder ersetzt ist; neue Erklärung nach einer Ablehnung (frühere
+bleibt). Umstellen auf die Produktion (zweiter Server auf denselben Daten mit TRACES_URL der Produktion, Nachbau über
+WA_TRACES_URL): Vorgänge der Testumgebung (vorgemerkt, eingereicht, verfügbar) blockieren nicht, Stand dort 409 mit klarer
+Meldung, Nummern der Produktion in den Feldern (Datum = Ortstag, dann gesperrt); WA_TRACES_URL nur auf 127.0.0.1.
+Verbindungstest; kein Schlüssel in Antworten, Aktivitätsprotokoll und Serverprotokoll. Oberfläche: Bereich im Reiter „Daten“
+mit Umgebung, Bestätigung (Hinweis bei Nummer von Hand), gesperrtes Fenster während des Sendens, Testnummern gekennzeichnet und
+nicht in den Feldern, Vorgang der anderen Umgebung ohne „Status abrufen“, nur ansehen ohne Knöpfe, 390 px dunkel.
 Die Anfrage einer Übermittlung liegt nach dem Lauf in tests/.arbeit/traces-anfrage.xml (zum Prüfen gegen die XSD).
 Alle Namen, Nummern und Flächen sind erfunden (GR-007)."""
+import atexit
 import base64
 import hashlib
 import http.server
 import json
 import os
+import socket
+import subprocess
 import threading
 import time
 import uuid as uuidlib
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from playwright.sync_api import sync_playwright
-from containerimport_hilfe import check, ende, nutzer_anlegen, stand, container_anlegen, container, seite, reiter
-from umgebung import AUX_PORT, SH, WORK, shot
+import kunden_hilfe
+from containerimport_hilfe import USERS, check, ende, nutzer_anlegen, stand, container_anlegen, container, seite, reiter
+from umgebung import AUX_PORT, REPO, SH, SMTP_PORT2, WORK, _json, shot, storage_raw, storage_write, until
 
 BENUTZER, SCHLUESSEL, CLIENT = 'stafl-test', 'Gut-Passwort-2026', 'eudr-test'   # wie in tests/run_e2e.py
 NS = {'s': 'http://schemas.xmlsoap.org/soap/envelope/', 'wsse': 'http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd',
@@ -40,8 +51,12 @@ kurz = lambda el: el.tag.split('}')[1]
 
 
 # ---------- nachgebautes TRACES (Antworten wie in den Beispielen der Doku, Stand 16.12.2026) ----------
-SPIEL = {'modus': 'ok', 'anfragen': [], 'antworten': [], 'warten': 0}   # modus: ok | ablehnen | anmeldung | abbruch | abbruch_angekommen
-DDS = {}   # Kennung → {'ref': interne Referenz, 'stand': analyse | fertig | abgelehnt}
+SPIEL = {'modus': 'ok', 'anfragen': [], 'antworten': [], 'warten': 0, 'vorher': None}   # modus: ok | ablehnen | anmeldung | abbruch (Antwort und Erklärung verloren)
+DDS = {}   # Kennung → {'ref': interne Referenz, 'stand': analyse | fertig | abgelehnt, 'zeit': angelegt (UTC)}
+
+
+def jetzt_utc():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
 
 
 def kopf_fehler(root):
@@ -84,7 +99,7 @@ def uebersicht(u):
              'fertig': '<ns3:referenceNumber>26DE7XTVCZAQ2S</ns3:referenceNumber><ns3:referenceNumberInfo>Assigned</ns3:referenceNumberInfo><ns3:verificationNumber>SFFCB4Y3</ns3:verificationNumber><ns3:status>AVAILABLE</ns3:status>',
              'abgelehnt': '<ns3:referenceNumberInfo>Rejected</ns3:referenceNumberInfo><ns3:status>REJECTED</ns3:status><ns3:rejectionReason>Geolocation &lt;b&gt;outside&lt;/b&gt; the declared country</ns3:rejectionReason>'}[d['stand']]
     return (f'<ns5:ddsOverviewList><ns3:uuid>{u}</ns3:uuid><ns3:internalReferenceNumber>{d["ref"]}</ns3:internalReferenceNumber>{teile}'
-            f'<ns3:date>2026-12-16T09:55:01.000Z</ns3:date><ns3:updatedBy>User3 User3</ns3:updatedBy><ns3:version>1</ns3:version></ns5:ddsOverviewList>')
+            f'<ns3:date>{d["zeit"]}</ns3:date><ns3:updatedBy>User3 User3</ns3:updatedBy><ns3:version>1</ns3:version></ns5:ddsOverviewList>')
 
 
 def liste(element, uuids):
@@ -116,12 +131,14 @@ class Traces(http.server.BaseHTTPRequestHandler):
                 return self.antwort(500, fault('BusinessRulesValidationException', f'<detail><ns5:BusinessRulesValidationException xmlns:ns5="{NS["d"]}" xmlns:ns6="http://ec.europa.eu/sanco/tracesnt/error/v01">'
                                                 '<ns6:Error><ns6:ID>EUDR-COMMODITIES-PRODUCER-GEO-EMPTY</ns6:ID><ns6:Message>Geolocation is empty</ns6:Message><ns6:Field>commodities[0].producers[0]</ns6:Field></ns6:Error>'
                                                 '</ns5:BusinessRulesValidationException></detail>'))
-            u = str(uuidlib.uuid4())
-            if SPIEL['modus'] != 'abbruch':
-                DDS[u] = {'ref': body.find('d:statement/d:internalReferenceNumber', NS).text, 'stand': 'analyse'}
-            if SPIEL['modus'].startswith('abbruch'):   # Antwort geht verloren
+            if SPIEL['modus'] == 'abbruch':   # Antwort geht verloren, die Erklärung kommt nicht an (verspätet: der Test legt sie an)
                 self.close_connection = True
                 return
+            u = str(uuidlib.uuid4())
+            DDS[u] = {'ref': body.find('d:statement/d:internalReferenceNumber', NS).text, 'stand': 'analyse', 'zeit': jetzt_utc()}
+            if SPIEL['vorher']:   # gezielter Ablauf: während TRACES antwortet, ändert sich der Container
+                f, SPIEL['vorher'] = SPIEL['vorher'], None
+                f()
             return self.antwort(200, umschlag(f'<ns5:SubmitDdsResponse xmlns:ns3="{NS["c"]}" xmlns:ns5="{NS["d"]}"><ns5:uuid>{u}</ns5:uuid></ns5:SubmitDdsResponse>'))
         if a['was'] == 'GetDdsRequest':
             u = body.find('d:uuidList', NS).text
@@ -146,11 +163,11 @@ def rufe(client, aktion, daten=None):
     return st, r
 
 
-def status(s, frist=15):
+def status(s, c=None, frist=15):
     """Stand abrufen; solange TRACES-Abstand (WA_TRACES_ABSTAND) nicht vorbei ist, erneut (429 ändert nichts)"""
     bis = time.time() + frist
     while True:
-        st, r = rufe(I, 'containerimport_traces_status', {'id': s['id']})
+        st, r = rufe(c or I, 'containerimport_traces_status', {'id': s['id']})
         if st != 429 or time.time() > bis:
             return st, r
         time.sleep(0.2)
@@ -169,6 +186,29 @@ def abschliessen(s, ergebnis='vernachlaessigbar'):
 
 def neu(partie, **mehr):
     return container_anlegen(I, partie, betriebe=FARMER, ware='Rindfleisch, gekühlt, ohne Knochen', **mehr)
+
+
+def aendern(cid, fn):
+    """Gespeicherten Container direkt ändern (Zeitablauf, Zustände, die keine Aktion herstellt)"""
+    doc = _json(storage_raw('containerimport-eudr-sendungen'))
+    fn(next(x for x in doc['liste'] if x['id'] == cid))
+    storage_write('containerimport-eudr-sendungen', doc)
+
+
+def vor_minuten(cid, minuten=16):
+    """Die Vormerkung eines Containers so stellen, als sei vor so vielen Minuten gesendet worden"""
+    aendern(cid, lambda x: x['traces']['sendet'].update(t=(datetime.now(timezone.utc) - timedelta(minutes=minuten)).strftime('%Y-%m-%dT%H:%M:%SZ')))
+
+
+def vorgang(r, partie):
+    """Vorgang bei TRACES eines Containers aus einer Antwort ({} = keiner; sonst nur frühere Vorgänge oder Zahl der Versuche)"""
+    t = container(r, partie).get('traces') or {}
+    return t if t.get('uuid') or t.get('sendet') else {}
+
+
+def ortstag(t):
+    """Kalendertag in deutscher Zeit zu einem Zeitstempel des Servers (UTC) – wie ortstag() in app/api/lib/kern.php"""
+    return datetime.fromisoformat(t.replace('Z', '+00:00')).astimezone().date().isoformat()
 
 
 # ---------- Stand der Seite ----------
@@ -209,6 +249,17 @@ st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t5['id']})
 check('ohne Menge: 422 mit Hinweis', st == 422 and 'Nettomasse' in r.get('error', ''), (st, r))
 st, r = I.call('containerimport_eudr_sendung_save', {**t5, 'mengeKg': '500'})
 check('Menge nach dem Abschluss einmal nachgetragen', container(r, 'TR-5')['mengeKg'] == 500, container(r, 'TR-5').get('mengeKg'))
+t7 = abschliessen(neu('TR-7', hs='0201 30', mengeKg=700, dds={'referenz': '26DE0000000007', 'datum': ''}))
+st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t7['id']})
+check('Referenznummer schon von Hand eingetragen (ohne Übermittlung): 409 mit Erklärung – sonst läge die Erklärung doppelt bei TRACES',
+      st == 409 and '26DE0000000007' in r.get('error', '') and 'von Hand' in r.get('error', '') and not vorgang(stand(I), 'TR-7'), (st, r))
+aendern(t2['id'], lambda x: x.update(aktiv=False))
+code_aus = I.call('containerimport_traces_einreichen', {'id': t2['id']})
+aendern(t2['id'], lambda x: x.update(aktiv=True, partie=''))
+code_leer = I.call('containerimport_traces_einreichen', {'id': t2['id']})
+aendern(t2['id'], lambda x: x.update(partie='TR-2'))
+check('Nur laufende Container mit Partienummer (interne Referenz): archiviert bzw. ohne Partie 409', [code_aus[0], code_leer[0]] == [409, 409]
+      and 'Partienummer' in code_aus[1].get('error', '') and 'Partienummer' in code_leer[1].get('error', ''), (code_aus, code_leer))
 check('bis hierher ging nichts an TRACES', SPIEL['anfragen'] == [], [a['was'] for a in SPIEL['anfragen']])
 
 # ---------- Übermitteln ----------
@@ -218,7 +269,7 @@ s = container(r, 'TR-1')
 t = s.get('traces', {})
 check('Übermittelt: 200, Kennung, Bearbeiter, Testumgebung, interne Referenz = Partienummer, gesendete Angaben festgehalten',
       st == 200 and r.get('hinweis') == '' and t['uuid'] in DDS and t['status'] == '' and t['eingereicht']['von'] == 'Ina Import' and t['umgebung'] == 'test'
-      and t['interneReferenz'] == 'TR-1' and 'sendet' not in t
+      and t['interneReferenz'] == 'TR-1' and t['versuch'] == 1 and 'sendet' not in t
       and t['gesendet'] == {'hs': '020130', 'kg': 21000.5, 'ware': 'Rindfleisch, gekühlt, ohne Knochen', 'erzeuger': 2, 'ausgelassen': [], 'vertraulich': True,
                             'schnappschuss': s['abschluss']['schnappschuss']['id']} and s['dds']['referenz'] == '', (st, r.get('error'), t))
 a = SPIEL['anfragen'][-1]
@@ -260,54 +311,103 @@ a = SPIEL['anfragen'][-1]
 check('In Prüfung: getDds mit der Kennung, Stand eingereicht, Hinweis von TRACES, noch keine Nummern',
       st == 200 and a['was'] == 'GetDdsRequest' and a['root'].find('s:Body/d:GetDdsRequest/d:uuidList', NS).text == t['uuid'] and a['kopf'] == ''
       and a['aktion'].endswith('/getDds"') and t['status'] == 'SUBMITTED' and t['info'] == 'Under system analysis' and t['referenz'] == '' and t['abgefragt'], (st, r.get('error'), t))
+# Testphase: die Importabteilung trägt die Nummer ihrer von Hand abgegebenen Erklärung ein
+st, r = I.call('containerimport_eudr_sendung_save', {**container(r, 'TR-1'), 'dds': {'referenz': '26DE0000000001', 'datum': ''}, 'ddsVerifikation': 'HANDNR01'})
+assert st == 200, (st, r)
 DDS[t['uuid']]['stand'] = 'fertig'
 st, r = status(t1)
 s = container(r, 'TR-1')
 t = s['traces']
-check('Verfügbar: Referenz- und Verifikationsnummer am Container und in den Feldern der Sorgfaltserklärung (Datum = Tag der Übermittlung)',
+check('Testumgebung verfügbar: Nummern nur im Vorgang, nie in den Feldern der Sorgfaltserklärung – die von Hand eingetragene Nummer bleibt',
       st == 200 and t['status'] == 'AVAILABLE' and t['referenz'] == '26DE7XTVCZAQ2S' and t['verifikation'] == 'SFFCB4Y3'
-      and s['dds'] == {'referenz': '26DE7XTVCZAQ2S', 'datum': t['eingereicht']['t'][:10]} and s['ddsVerifikation'] == 'SFFCB4Y3', (st, r.get('error'), s.get('dds')))
-st, r = I.call('containerimport_eudr_sendung_save', {**s, 'dds': {'referenz': 'VON-HAND', 'datum': ''}, 'ddsVerifikation': 'XXXXX', 'notiz': 'nach TRACES'})
-check('Von TRACES vergebene Nummern lassen sich von Hand nicht überschreiben; Speichern behält die Übermittlung', st == 200 and container(r, 'TR-1')['dds'] == s['dds'] and container(r, 'TR-1')['ddsVerifikation'] == 'SFFCB4Y3'
-      and container(r, 'TR-1')['traces'] == t and container(r, 'TR-1')['notiz'] == 'nach TRACES', (st, container(r, 'TR-1').get('dds')))
+      and s['dds'] == {'referenz': '26DE0000000001', 'datum': ''} and s['ddsVerifikation'] == 'HANDNR01', (st, r.get('error'), s.get('dds'), s.get('ddsVerifikation')))
+st, r = I.call('containerimport_eudr_sendung_save', {**s, 'dds': {'referenz': '26DE0000000011', 'datum': ''}, 'ddsVerifikation': 'HANDNR11', 'notiz': 'nach TRACES'})
+check('Nummern aus der Testumgebung sperren nichts: von Hand weiter änderbar; Speichern behält die Übermittlung', st == 200 and container(r, 'TR-1')['dds']['referenz'] == '26DE0000000011'
+      and container(r, 'TR-1')['ddsVerifikation'] == 'HANDNR11' and container(r, 'TR-1')['traces'] == t and container(r, 'TR-1')['notiz'] == 'nach TRACES', (st, container(r, 'TR-1').get('dds')))
 st, r = I.call('containerimport_eudr_sendung_save', {**t3, 'dds': {'referenz': '26DE0000000001', 'datum': ''}, 'ddsVerifikation': 'ABCDEFGH'})
 ohne = {k: v for k, v in container(r, 'TR-3').items() if k != 'ddsVerifikation'}
 st, r = I.call('containerimport_eudr_sendung_save', {**ohne, 'notiz': 'ältere Seite'})
 check('Ohne TRACES: Verifikationsnummer von Hand (neben „dds“); ohne das Feld (ältere Seite) bleibt sie', st == 200 and container(r, 'TR-3')['ddsVerifikation'] == 'ABCDEFGH'
       and container(r, 'TR-3')['dds'] == {'referenz': '26DE0000000001', 'datum': ''}, container(r, 'TR-3'))
 
-# ---------- Fehler von TRACES ----------
+# ---------- Fehler von TRACES, unklarer Ausgang ----------
 t4 = abschliessen(neu('TR-4', hs='0202 30', mengeKg=1000))
-for modus, text in (('ablehnen', 'TRACES lehnt ab: Geolocation is empty (Feld commodities[0].producers[0]) [EUDR-COMMODITIES-PRODUCER-GEO-EMPTY]'), ('anmeldung', 'Anmeldung')):
-    SPIEL['modus'] = modus
-    st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t4['id']})
-    check(f'TRACES {modus}: 502 mit verständlicher Meldung, am Container bleibt nichts hängen', st == 502 and text in r.get('error', '') and not container(stand(I), 'TR-4').get('traces'), (st, r))
-SPIEL['modus'] = 'abbruch'
+SPIEL['modus'] = 'ablehnen'
 st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t4['id']})
-t = container(r, 'TR-4').get('traces', {})
-check('Antwort geht verloren: 200 mit Hinweis „offen“, Container gesperrt (sendet, unklar)', st == 200 and 'offen' in r.get('hinweis', '') and t.get('sendet') and t.get('unklar') and not t.get('uuid'), (st, r.get('error'), t))
+check('TRACES lehnt mit Fehlern laut XSD ab: 502 mit verständlicher Meldung, am Container bleibt kein Vorgang hängen',
+      st == 502 and 'TRACES lehnt ab: Geolocation is empty (Feld commodities[0].producers[0]) [EUDR-COMMODITIES-PRODUCER-GEO-EMPTY]' in r.get('error', '') and not vorgang(stand(I), 'TR-4'), (st, r))
+SPIEL['modus'] = 'anmeldung'
+st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t4['id']})
+t = vorgang(r, 'TR-4')
+check('InternalSystemException (Fault ohne Fehler laut XSD, HTTP 500) gilt als unklar, nicht als Ablehnung: 200 mit Hinweis, Container gesperrt, neue interne Referenz je Versuch',
+      st == 200 and 'InternalSystemException' in r.get('hinweis', '') and 'offen' in r.get('hinweis', '') and t.get('sendet') and t.get('unklar') and t['interneReferenz'] == 'TR-4/2', (st, r.get('error'), t))
+anfragen = len(SPIEL['anfragen'])
+st, r = status(t4)
+check('Stand abrufen, solange die Anmeldung abgelehnt wird: 502 mit Hinweis, Container bleibt gesperrt', st == 502 and 'Anmeldung' in r.get('error', '') and vorgang(stand(I), 'TR-4').get('sendet'), (st, r))
+st, r = rufe(I, 'containerimport_traces_status', {'id': t4['id']})
+check('Der Abstand zählt auch den fehlgeschlagenen Versuch: gleich danach 429, nichts geht hinaus', st == 429 and len(SPIEL['anfragen']) == anfragen + 1, (st, r, len(SPIEL['anfragen']) - anfragen))
 SPIEL['modus'] = 'ok'
 check('Ausgang unklar: erneut übermitteln 409', I.call('containerimport_traces_einreichen', {'id': t4['id']})[0] == 409)
 st, r = status(t4)
 a = SPIEL['anfragen'][-1]
-check('Stand klärt über die interne Referenz: TRACES kennt sie nicht → wieder frei', st == 200 and r.get('frei') is True and a['was'] == 'GetDdsByInternalReferenceRequest'
-      and a['root'].find('s:Body/d:GetDdsByInternalReferenceRequest/d:internalReference', NS).text == 'TR-4' and not container(r, 'TR-4').get('traces'), (st, r.get('error')))
-SPIEL['modus'] = 'abbruch_angekommen'
-rufe(I, 'containerimport_traces_einreichen', {'id': t4['id']})
+check('Klärung über die interne Referenz: TRACES kennt sie nicht, aber noch keine 15 Minuten seit dem Senden → 409 „noch nicht“, Container bleibt gesperrt',
+      st == 409 and 'noch nicht' in r.get('error', '') and '15 Minuten' in r.get('error', '') and a['was'] == 'GetDdsByInternalReferenceRequest'
+      and a['root'].find('s:Body/d:GetDdsByInternalReferenceRequest/d:internalReference', NS).text == 'TR-4/2' and vorgang(stand(I), 'TR-4').get('sendet'), (st, r))
+vor_minuten(t4['id'])
+st, r = status(t4)
+check('… 15 Minuten nach dem Senden immer noch unbekannt → wieder frei (die Zahl der Versuche bleibt)',
+      st == 200 and r.get('frei') is True and not vorgang(r, 'TR-4') and container(r, 'TR-4')['traces'] == {'versuch': 2}, (st, r.get('error'), container(r, 'TR-4').get('traces')))
+alt_u = str(uuidlib.uuid4())
+DDS[alt_u] = {'ref': 'TR-4/3', 'stand': 'fertig', 'zeit': '2026-01-05T08:00:00.000Z'}   # von Hand in TRACES angelegt, lange vor dem Senden
+SPIEL['modus'] = 'abbruch'
+st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t4['id']})
+t = vorgang(r, 'TR-4')
+check('Antwort geht verloren: 200 mit Hinweis „offen“, Container gesperrt; nach einem Versuch ohne Kennung wieder eine neue interne Referenz',
+      st == 200 and 'offen' in r.get('hinweis', '') and t.get('sendet') and t.get('unklar') and not t.get('uuid') and t['interneReferenz'] == 'TR-4/3', (st, r.get('error'), t))
 SPIEL['modus'] = 'ok'
 st, r = status(t4)
-t = container(r, 'TR-4')['traces']
-check('Antwort verloren, Erklärung aber angekommen: Stand findet sie über die interne Referenz und trägt Kennung und Stand ein',
-      st == 200 and r.get('frei') is False and t['uuid'] in DDS and DDS[t['uuid']]['ref'] == 'TR-4' and t['status'] == 'SUBMITTED' and t['eingereicht']['von'] == 'Ina Import'
+check('Eine ältere Erklärung mit derselben internen Referenz (vor dem Senden angelegt) zählt nicht: 409 „noch nicht“', st == 409 and 'noch nicht' in r.get('error', '')
+      and vorgang(stand(I), 'TR-4').get('sendet'), (st, r))
+spaet = str(uuidlib.uuid4())
+DDS[spaet] = {'ref': 'TR-4/3', 'stand': 'analyse', 'zeit': jetzt_utc()}   # TRACES legt die Erklärung verspätet an
+st, r = status(t4)
+t = vorgang(r, 'TR-4')
+check('Verspätet angelegt: der nächste Abruf findet sie über die interne Referenz und trägt Kennung und Stand ein',
+      st == 200 and r.get('frei') is False and t['uuid'] == spaet and t['status'] == 'SUBMITTED' and t['eingereicht']['von'] == 'Ina Import'
       and 'sendet' not in t and 'unklar' not in t, (st, r.get('error'), t))
-DDS[t['uuid']]['stand'] = 'abgelehnt'
+DDS[spaet]['stand'] = 'abgelehnt'
 st, r = status(t4)
 t = container(r, 'TR-4')['traces']
 check('Abgelehnt: Stand und Grund von TRACES (als Text), keine Nummern', st == 200 and t['status'] == 'REJECTED' and t['ablehnung'] == 'Geolocation <b>outside</b> the declared country' and t['referenz'] == '', t)
 st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t4['id']})
 t2_ = container(r, 'TR-4')['traces']
 check('Nach der Ablehnung: neue Erklärung mit eigener interner Referenz, die abgelehnte bleibt unter „frueher“',
-      st == 200 and t2_['uuid'] != t['uuid'] and t2_['interneReferenz'] == 'TR-4/2' and [f['status'] for f in t2_['frueher']] == ['REJECTED'] and t2_['frueher'][0]['uuid'] == t['uuid'], (st, r.get('error'), t2_))
+      st == 200 and t2_['uuid'] != t['uuid'] and t2_['interneReferenz'] == 'TR-4/4' and [f['status'] for f in t2_['frueher']] == ['REJECTED'] and t2_['frueher'][0]['uuid'] == spaet, (st, r.get('error'), t2_))
+
+# ---------- Eintragsschritt: die Vormerkung ist nicht mehr die eigene ----------
+t8 = abschliessen(neu('TR-8', hs='0201 30', mengeKg=800))
+SPIEL['vorher'] = lambda: aendern(t8['id'], lambda x: x.pop('traces', None))
+st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t8['id']})
+t = vorgang(r, 'TR-8')
+check('Vormerkung während des Sendens verschwunden: die Kennung wird trotzdem gesichert (Vorgang mit Umgebung, interner Referenz und Gesendetem)',
+      st == 200 and t.get('uuid') in DDS and DDS[t['uuid']]['ref'] == 'TR-8' and t['umgebung'] == 'test' and t['interneReferenz'] == 'TR-8' and t['gesendet']['hs'] == '020130'
+      and 'sendet' not in t and not t.get('frueher'), (st, r.get('error'), t))
+anderer = {'umgebung': 'produktion', 'uuid': str(uuidlib.uuid4()), 'status': 'SUBMITTED', 'interneReferenz': 'TR-5', 'eingereicht': {'t': '2026-12-16T08:00:00Z', 'von': 'Ina Import'}}
+SPIEL['vorher'] = lambda: aendern(t5['id'], lambda x: x.update(traces=dict(anderer)))
+st, r = rufe(I, 'containerimport_traces_einreichen', {'id': t5['id']})
+t = vorgang(r, 'TR-5')
+check('Vormerkung während des Sendens durch einen anderen Vorgang ersetzt: eigene Kennung als neuer Vorgang, der andere unter „frueher“',
+      st == 200 and t['uuid'] in DDS and DDS[t['uuid']]['ref'] == 'TR-5' and t['umgebung'] == 'test' and t['interneReferenz'] == 'TR-5' and t['frueher'] == [anderer]
+      and t['versuch'] >= 2, (st, r.get('error'), t))
+DDS[vorgang(stand(I), 'TR-8')['uuid']]['stand'] = 'fertig'
+st, r = status(t8)
+s = container(r, 'TR-8')
+check('Testumgebung verfügbar ohne Nummer von Hand: Felder der Sorgfaltserklärung bleiben leer', st == 200 and s['traces']['status'] == 'AVAILABLE' and s['traces']['referenz'] == '26DE7XTVCZAQ2S'
+      and s['dds'] == {'referenz': '', 'datum': ''} and s.get('ddsVerifikation', '') == '', (st, r.get('error'), s.get('dds')))
+t9 = abschliessen(neu('TR-9', hs='0201 30', mengeKg=900))
+SPIEL['modus'] = 'abbruch'
+rufe(I, 'containerimport_traces_einreichen', {'id': t9['id']})
+SPIEL['modus'] = 'ok'
 
 # ---------- Verbindungstest ----------
 st, r = rufe(A, 'containerimport_traces_echo', {})
@@ -321,7 +421,83 @@ SPIEL['modus'] = 'ok'
 
 protokoll = json.dumps(A.call('log')[1], ensure_ascii=False)
 check('Protokoll: Übermittlung, Ergebnis, Stand und Verbindungstest vermerkt', 'Sorgfaltserklärung des Containers „TR-1“ an TRACES (Testumgebung) gesendet (2 Erzeuger)' in protokoll
-      and 'eingereicht (Kennung ' in protokoll and 'Referenznummer 26DE7XTVCZAQ2S' in protokoll and ': abgelehnt' in protokoll and 'Verbindung zu TRACES (Testumgebung) getestet: OK' in protokoll, protokoll[:300])
+      and 'eingereicht (Kennung ' in protokoll and 'Referenznummer 26DE7XTVCZAQ2S' in protokoll and ': abgelehnt' in protokoll and 'Verbindung zu TRACES (Testumgebung) getestet: OK' in protokoll
+      and 'Ausgang unklar (interne Referenz TR-4/2)' in protokoll and 'abgerufen: noch nicht gefunden' in protokoll and 'nicht eingegangen, Container wieder frei' in protokoll, protokoll[:300])
+
+# ---------- WA_TRACES_URL nur auf diesem Rechner ----------
+def zugang(**env):
+    """ci_traces_zugang() mit diesen Umgebungsvariablen (PHP auf der Kommandozeile, Testzugang)"""
+    code = 'define("WA_API", 1); require $argv[1]; echo json_encode(ci_traces_zugang());'
+    p_ = subprocess.run(['php', '-r', code, '--', os.path.join(REPO, 'app/api/module/containerimport/traces.php')], capture_output=True, text=True, timeout=30,
+                        env={'PATH': os.environ['PATH'], 'TRACES_API_BENUTZER': BENUTZER, 'TRACES_API_SCHLUESSEL': SCHLUESSEL, 'TRACES_CLIENT_ID': CLIENT, **env})
+    return json.loads(p_.stdout or 'false')
+
+
+z = [zugang(WA_TRACES_URL=u) for u in ('http://example.org/tracesnt/', 'http://127.0.0.1:9@example.org/', 'https://127.0.0.1:9/', 'http://127.0.0.1:9/tracesnt/')]
+check('WA_TRACES_URL (nur Tests) nur für http://127.0.0.1 – sonst aus; ohne sie die Testumgebung von TRACES', z[:3] == [None] * 3 and z[3]['basis'] == 'http://127.0.0.1:9/tracesnt/'
+      and zugang()['basis'] == 'https://acceptance.eudr.webcloud.ec.europa.eu/tracesnt/' and zugang()['umgebung'] == 'test' and zugang(TRACES_URL='https://example.org/') is None, z)
+
+# ---------- Umstellen auf die Produktion: zweiter Server auf denselben Daten ----------
+# TRACES_URL der Produktion, gesendet wird aber nur an den Nachbau (WA_TRACES_URL ausdrücklich gesetzt, nie geerbt). Port: in dieser Gruppe ohne Mail frei.
+PROD = 'https://eudr.webcloud.ec.europa.eu/tracesnt/'
+umgebung2 = {**{k: v for k, v in os.environ.items() if not k.startswith('MAIL_') and k not in ('WA_URL', 'DOMAIN')}, 'TRACES_API_BENUTZER': BENUTZER, 'TRACES_API_SCHLUESSEL': SCHLUESSEL,
+             'TRACES_CLIENT_ID': CLIENT, 'TRACES_URL': PROD, 'WA_TRACES_URL': f'http://127.0.0.1:{AUX_PORT}/tracesnt/', 'WA_TRACES_ABSTAND': '2'}
+srv2 = subprocess.Popen(['php', '-d', 'session.save_path=' + os.environ['WA_SESSION_DIR'], '-S', f'127.0.0.1:{SMTP_PORT2}'], cwd=os.path.dirname(os.environ['UDATA']), env=umgebung2,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+atexit.register(srv2.terminate)
+
+
+def offen(port):
+    with socket.socket() as so:
+        return so.connect_ex(('127.0.0.1', port)) == 0
+
+
+until(lambda: offen(SMTP_PORT2), 10)
+
+
+class Produktion(kunden_hilfe.Client):
+    """Client gegen den zweiten Server (eingestellt auf die Produktion von TRACES)"""
+    def call(self, action, data=None, raw=False):
+        api, kunden_hilfe.API = kunden_hilfe.API, f'http://127.0.0.1:{SMTP_PORT2}/api/?action='
+        try:
+            return super().call(action, data, raw)
+        finally:
+            kunden_hilfe.API = api
+
+
+P = Produktion('198.51.100.30')
+check('Zweiter Server: Anmeldung, eingestellt auf die Produktion (ohne Verbindungstest)', P.call('login', {'username': 'ina', 'password': USERS['ina'][2]})[0] == 200
+      and stand(P)['traces']['umgebung'] == 'produktion' and stand(P)['traces']['echo'] is False, stand(P).get('traces', {}).get('umgebung'))
+anfragen = len(SPIEL['anfragen'])
+st, r = rufe(P, 'containerimport_traces_einreichen', {'id': t1['id']})
+check('Produktion: Referenznummer von Hand (neben einem Vorgang der Testumgebung) → 409, nichts geht hinaus', st == 409 and 'von Hand' in r.get('error', '') and len(SPIEL['anfragen']) == anfragen, (st, r))
+st, r = rufe(P, 'containerimport_traces_status', {'id': t1['id']})
+check('Produktion: Stand eines Vorgangs der Testumgebung → 409 mit klarer Meldung statt Sackgasse', st == 409 and 'Testumgebung von TRACES' in r.get('error', '')
+      and 'nicht mehr abrufen' in r.get('error', '') and 'in der Produktion übermitteln' in r.get('error', '') and len(SPIEL['anfragen']) == anfragen, (st, r))
+st, r = rufe(P, 'containerimport_traces_einreichen', {'id': t9['id']})
+t = vorgang(r, 'TR-9')
+check('Produktion: offene Vormerkung der Testumgebung blockiert nicht – Erklärung in der Produktion, die Vormerkung unter „frueher“',
+      st == 200 and t['umgebung'] == 'produktion' and t['uuid'] in DDS and t['interneReferenz'] == 'TR-9/2' and [(f['umgebung'], bool(f.get('sendet'))) for f in t['frueher']] == [('test', True)], (st, r.get('error'), t))
+st, r = rufe(P, 'containerimport_traces_einreichen', {'id': t8['id']})
+t = vorgang(r, 'TR-8')
+check('Produktion: verfügbare Erklärung der Testumgebung blockiert nicht', st == 200 and t['umgebung'] == 'produktion' and t['interneReferenz'] == 'TR-8/2'
+      and [(f['umgebung'], f['status']) for f in t['frueher']] == [('test', 'AVAILABLE')], (st, r.get('error'), t))
+st, r = rufe(P, 'containerimport_traces_einreichen', {'id': t5['id']})
+t = vorgang(r, 'TR-5')
+check('Produktion: eingereichte Erklärung der Testumgebung blockiert nicht', st == 200 and t['umgebung'] == 'produktion' and t['interneReferenz'] == 'TR-5/3'
+      and [f['umgebung'] for f in t['frueher']] == ['produktion', 'test'], (st, r.get('error'), t))
+check('Produktion: gleich noch einmal → 409 (nie doppelt)', rufe(P, 'containerimport_traces_einreichen', {'id': t5['id']})[0] == 409)
+DDS[t['uuid']]['stand'] = 'fertig'
+st, r = status(t5, P)
+s = container(r, 'TR-5')
+t = s['traces']
+check('Produktion verfügbar: Referenz- und Verifikationsnummer in den Feldern der Sorgfaltserklärung (Datum = Tag der Übermittlung in deutscher Zeit)',
+      st == 200 and t['status'] == 'AVAILABLE' and s['dds'] == {'referenz': '26DE7XTVCZAQ2S', 'datum': ortstag(t['eingereicht']['t'])} and s['ddsVerifikation'] == 'SFFCB4Y3', (st, r.get('error'), s.get('dds')))
+st, r = P.call('containerimport_eudr_sendung_save', {**s, 'dds': {'referenz': 'VON-HAND', 'datum': ''}, 'ddsVerifikation': 'XXXXX', 'notiz': 'nach TRACES'})
+check('Von TRACES in der Produktion vergebene Nummern lassen sich von Hand nicht überschreiben; Speichern behält die Übermittlung', st == 200 and container(r, 'TR-5')['dds'] == s['dds']
+      and container(r, 'TR-5')['ddsVerifikation'] == 'SFFCB4Y3' and container(r, 'TR-5')['traces'] == t and container(r, 'TR-5')['notiz'] == 'nach TRACES', (st, container(r, 'TR-5').get('dds')))
+st, r = rufe(I, 'containerimport_traces_status', {'id': t5['id']})
+check('Zurück auf dem Server der Testumgebung: Stand eines Vorgangs der Produktion → 409 mit klarer Meldung', st == 409 and 'Produktion von TRACES' in r.get('error', ''), (st, r))
 
 # ---------- Oberfläche ----------
 t6 = abschliessen(neu('TR-6', hs='0201 30', mengeKg=18000))
@@ -351,21 +527,37 @@ with sync_playwright() as pw:
     check('Übermittelt: vorher gespeichert, Stand im Bereich, Knopf zum Übermitteln weg, Abrufen da', s['notiz'] == 'vor dem Übermitteln' and s['traces']['uuid'] in DDS
           and p.locator('#traces-frage').count() == 0 and p.is_visible('#traces-status') and not p.evaluate("document.querySelector('#sendung-inhalt .dlg-body').inert"), p.inner_text('#sendung-traces'))
     p.locator('#sendung-traces').scroll_into_view_if_needed(); shot(p, os.path.join(SH, 'containerimport-traces-1280.png'))
-    p.click('#sendung-inhalt .ci-zu'); p.wait_for_function("!document.querySelector('#dlg-sendung').open")
-    DDS[container(stand(I), 'TR-4')['traces']['uuid']]['stand'] = 'fertig'
-    p.click(f'[data-sendung="{t4["id"]}"]'); p.wait_for_function(f"document.querySelector('#sendung-inhalt').dataset.id === '{t4['id']}'"); reiter(p, 'daten')
+    def oeffnen(c):
+        if p.locator('#dlg-sendung[open]').count():
+            p.click('#sendung-inhalt .ci-zu'); p.wait_for_function("!document.querySelector('#dlg-sendung').open")
+        p.click(f'[data-sendung="{c["id"]}"]'); p.wait_for_function(f"document.querySelector('#sendung-inhalt').dataset.id === '{c['id']}'"); reiter(p, 'daten')
+    DDS[vorgang(stand(I), 'TR-4')['uuid']]['stand'] = 'fertig'
+    oeffnen(t4)
     check('Frühere (abgelehnte) Übermittlung sichtbar, Grund maskiert', 'Frühere Übermittlungen (1)' in p.inner_text('#sendung-traces') and p.locator('#sendung-traces b').count() == 0)
     p.fill('[name=notiz]', 'ungespeichert')
-    p.click('#traces-status'); p.wait_for_function("document.querySelector('[name=d_referenz]').value === '26DE7XTVCZAQ2S'")
-    check('Status abrufen: Nummern in den Feldern (gesperrt), Stand verfügbar, andere Eingaben bleiben',
-          p.input_value('[name=d_verifikation]') == 'SFFCB4Y3' and p.is_disabled('[name=d_referenz]') and 'verfügbar' in p.inner_text('#sendung-traces') and p.input_value('[name=notiz]') == 'ungespeichert')
+    p.click('#traces-status'); p.wait_for_function("document.querySelector('#sendung-traces').innerText.includes('verfügbar')")
+    text = p.inner_text('#sendung-traces')
+    check('Status abrufen in der Testumgebung: Nummern nur im Bereich, als Test gekennzeichnet; Felder leer und änderbar; andere Eingaben bleiben',
+          'Nummern der Testumgebung (nicht für die Zollanmeldung)' in text and '26DE7XTVCZAQ2S' in text and 'gelten nicht für die Zollanmeldung' in text
+          and p.input_value('[name=d_referenz]') == '' and p.is_enabled('[name=d_referenz]') and p.input_value('[name=notiz]') == 'ungespeichert', text)
+    p.locator('#sendung-traces').scroll_into_view_if_needed(); shot(p, os.path.join(SH, 'containerimport-traces-testnummern-1280.png'))
+    oeffnen(t7)
+    p.click('#traces-frage')
+    check('Nummer von Hand: die Bestätigung weist darauf hin und bietet kein Übermitteln an', 'schon die Referenznummer 26DE0000000007' in p.inner_text('#traces-bestaetigen')
+          and 'doppelt' in p.inner_text('#traces-bestaetigen') and p.locator('#traces-senden').count() == 0, p.inner_text('#traces-bestaetigen'))
+    oeffnen(t5)
+    text = p.inner_text('#sendung-traces')
+    check('Vorgang der Produktion auf dem Server der Testumgebung: Umgebung genannt, Hinweis, kein „Status abrufen“; Nummern der Produktion in den Feldern (gesperrt)',
+          'Produktion' in text and 'nicht mehr abrufen' in text and p.locator('#traces-status').count() == 0 and p.input_value('[name=d_referenz]') == '26DE7XTVCZAQ2S'
+          and p.is_disabled('[name=d_referenz]') and p.input_value('[name=d_verifikation]') == 'SFFCB4Y3', text)
+    p.locator('#sendung-traces').scroll_into_view_if_needed(); shot(p, os.path.join(SH, 'containerimport-traces-andere-umgebung-1280.png'))
     p.context.close()
 
     m = seite(br, 'lea', errs, fremd, {'width': 390, 'height': 844}, 'dark')
     m.click(f'[data-sendung="{t1["id"]}"]'); m.wait_for_selector('#dlg-sendung[open]'); reiter(m, 'daten')
     text = m.inner_text('#sendung-traces')
-    check('Nur ansehen: Stand und Nummern, keine Knöpfe', '26DE7XTVCZAQ2S' in text and 'verfügbar' in text and m.locator('#sendung-traces button').count() == 0
-          and m.input_value('[name=d_verifikation]') == 'SFFCB4Y3', text)
+    check('Nur ansehen: Stand und Testnummern (gekennzeichnet), keine Knöpfe; in den Feldern die Nummern von Hand', '26DE7XTVCZAQ2S' in text and 'verfügbar' in text and 'Testumgebung' in text
+          and m.locator('#sendung-traces button').count() == 0 and m.input_value('[name=d_referenz]') == '26DE0000000011' and m.input_value('[name=d_verifikation]') == 'HANDNR11', text)
     m.locator('#sendung-traces').scroll_into_view_if_needed(); shot(m, os.path.join(SH, 'containerimport-traces-390-dunkel.png'))
     check('390 px: kein waagerechtes Scrollen im Bereich', m.evaluate("(() => { const d = document.querySelector('#sendung-traces'); return d.scrollWidth <= d.clientWidth + 1; })()"))
     m.context.close()

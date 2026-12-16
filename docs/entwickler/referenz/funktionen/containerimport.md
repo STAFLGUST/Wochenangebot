@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-43 Dateien, 458 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+43 Dateien, 471 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -290,9 +290,13 @@ _Container-Import · EUDR_
 - `ci_traces_fehlertext(p, fault)` – Verständliche Meldung aus einem SOAP-Fault: je Fehler Text, Feld und Kennung (Error laut XSD), sonst die Meldung des Fehlers oder faultstring.
 - `ci_traces_uuid(v)` – Kennung einer Erklärung (UUID) prüfen; sonst ''
 - `ci_traces_uebersicht(p, o)` – Übersicht einer Erklärung aus getDds/getDdsByInternalReference (OverviewType) → Felder für „traces“ am Container
-- `ci_traces_einreichbar(s)` – Darf dieser Container jetzt eingereicht werden?
-- `ci_traces_uebernehmen(s, u)` – Ergebnis einer Statusabfrage am Container eintragen; mit Referenznummer auch in „dds“ (Datum = Tag der Übermittlung) und „ddsVerifikation“
-- `ci_traces_verwerfen(s)` – Nach einer Übermittlung ohne Erklärung bei TRACES: der Vorgang zählt nicht, frühere Erklärungen bleiben
+- `ci_traces_nach_senden(datum, sendet)` – Hat TRACES diese Erklärung (Datum aus der Übersicht) erst nach dem Senden ($sendet, now()) angelegt?
+- `ci_traces_vorgang(t)` – Hat „traces“ einen Vorgang (vorgemerkt oder mit Kennung)?
+- `ci_traces_nummer_vergeben(nr, t)` – Hat TRACES in der Produktion diese Referenznummer vergeben (aktueller oder früherer Vorgang)?
+- `ci_traces_einreichbar(s, umgebung)` – Darf dieser Container jetzt in dieser Umgebung eingereicht werden?
+- `ci_traces_neuer_versuch(t)` – Neuer Versuch: Nummer (jeder Versuch zählt, auch ohne Kennung – so bleibt die interne Referenz eindeutig, selbst wenn TRACES die Erklärung eines …
+- `ci_traces_uebernehmen(s, u)` – Ergebnis einer Statusabfrage am Container eintragen.
+- `ci_traces_verwerfen(s)` – Nach einer Übermittlung ohne Erklärung bei TRACES: der Vorgang zählt nicht; frühere Vorgänge und die Zahl der Versuche bleiben
 
 ## `app/api/module/containerimport/tracking.php`
 
@@ -562,7 +566,7 @@ _STAFL-Plattform · Modul Container-Import – Sorgfaltserklärung an TRACES üb
 - `zeichnen(s)`
 - `fragen()` – Bestätigung vor dem Übermitteln: was hinausgeht (Werte des Fensters – es wird vorher gespeichert)
 - `gesperrt(text, aufruf)` – Während eines Aufrufs (bis rund eine Minute) ist das Fenster gesperrt; Schließen geht weiter
-- `zeigen(id)` – Neuen Stand im offenen Fenster zeigen, ohne andere Eingaben zu verwerfen: Bereich neu, Nummern von TRACES in die Felder
+- `zeigen(id)` – Neuen Stand im offenen Fenster zeigen, ohne andere Eingaben zu verwerfen: Bereich neu, Nummern von TRACES (nur Produktion) in die Felder
 - `senden()`
 - `status()`
 - `echo()`
@@ -802,6 +806,7 @@ _Container-Import · EUDR_
 
 **nachgebautes TRACES (Antworten wie in den Beispielen der Doku, Stand 16.12.2026)**
 
+- `jetzt_utc()`
 - `kopf_fehler(root)` – WS-Security und WebServiceClientId wie im Beispiel von TRACES prüfen → Fehlertext oder ''
 - `umschlag(inhalt)`
 - `fault(text, detail)`
@@ -812,10 +817,41 @@ _Container-Import · EUDR_
 - `antwort(status, roh, art)`
 - `do_POST()`
 - `rufe(client, aktion, daten)` – Aktion aufrufen; die rohe Antwort wird gemerkt (kein Schlüssel darf darin stehen)
-- `status(s, frist)` – Stand abrufen; solange TRACES-Abstand (WA_TRACES_ABSTAND) nicht vorbei ist, erneut (429 ändert nichts)
+- `status(s, c, frist)` – Stand abrufen; solange TRACES-Abstand (WA_TRACES_ABSTAND) nicht vorbei ist, erneut (429 ändert nichts)
 - `farmer(name, x, **mehr)`
 - `abschliessen(s, ergebnis)`
 - `neu(partie, **mehr)`
+- `aendern(cid, fn)` – Gespeicherten Container direkt ändern (Zeitablauf, Zustände, die keine Aktion herstellt)
+- `vor_minuten(cid, minuten)` – Die Vormerkung eines Containers so stellen, als sei vor so vielen Minuten gesendet worden
+- `vorgang(r, partie)` – Vorgang bei TRACES eines Containers aus einer Antwort ({} = keiner; sonst nur frühere Vorgänge oder Zahl der Versuche)
+- `ortstag(t)` – Kalendertag in deutscher Zeit zu einem Zeitstempel des Servers (UTC) – wie ortstag() in app/api/lib/kern.php
+
+**Stand der Seite**
+
+**Rechte und Voraussetzungen**
+
+**Übermitteln**
+
+**Stand abrufen**
+
+**Fehler von TRACES, unklarer Ausgang**
+
+**Eintragsschritt: die Vormerkung ist nicht mehr die eigene**
+
+**Verbindungstest**
+
+**WA_TRACES_URL nur auf diesem Rechner**
+
+- `zugang(**env)` – ci_traces_zugang() mit diesen Umgebungsvariablen (PHP auf der Kommandozeile, Testzugang)
+
+**Umstellen auf die Produktion: zweiter Server auf denselben Daten**
+
+- `offen(port)`
+- `call(action, data, raw)`
+
+**Oberfläche**
+
+- `oeffnen(c)`
 
 ## `tests/e2e/test_containerimport_tracking.py`
 

@@ -1144,9 +1144,12 @@ Caddy setzt auf allen Hosts `script-src 'self'` (ohne `'unsafe-inline'`), `conne
   `containerimport.js`). Den Stand der Einrichtung (`eingerichtet`, `umgebung`, `echo`, Auswahl `hs` der Zolltarifnummern)
   liefert `containerimport_start` als `traces`; die Auswahl hängt `containerimport.js` als `<datalist id="ci-hs">` an das Feld
   „Zolltarifnummer“. Übermitteln speichert zuerst (`sendungSpeichern`), dann `containerimport_traces_einreichen` – gesendet
-  wird der gespeicherte Stand. „Status bei TRACES abrufen“ öffnet das Fenster nicht neu (andere Eingaben bleiben): `zeigen`
-  zeichnet nur den Bereich und setzt die Nummern in die Felder `d_referenz`, `d_verifikation` (Feld `ddsVerifikation` des
-  Containers) und `d_datum`, die danach gesperrt sind. Alles, was hinausgeht, baut der Server
+  wird der gespeicherte Stand; steht im Feld „Referenznummer“ schon eine Nummer von Hand, weist die Bestätigung darauf hin
+  und bietet kein Übermitteln an. „Status bei TRACES abrufen“ öffnet das Fenster nicht neu (andere Eingaben bleiben): `zeigen`
+  zeichnet nur den Bereich und setzt – nur in der Produktion – die Nummern in die Felder `d_referenz`, `d_verifikation` (Feld
+  `ddsVerifikation` des Containers) und `d_datum`, die danach gesperrt sind (`nummerVonTraces` der Brücke, wie
+  `ci_traces_nummer_vergeben` auf dem Server). Nummern der Testumgebung stehen nur im Bereich, als Test gekennzeichnet. Ein
+  Vorgang der anderen Umgebung blockiert nichts und hat keinen Knopf „Status abrufen“. Alles, was hinausgeht, baut der Server
   (`app/api/module/containerimport/traces.php`, Aktionen in `app/api/aktionen/containerimport_traces.php`); Zugangsdaten
   kommen nie in den Browser. Tests: Gruppe `containerimport_traces` mit nachgebautem SOAP-Dienst.
   **Reiter „Kalkulation“** (Auftrag des Inhabers 20.11.2026): `kalkulation.js`/`kalkulation.css`, Aktionen in eigener Datei

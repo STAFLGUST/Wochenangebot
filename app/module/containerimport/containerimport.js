@@ -510,6 +510,8 @@
     $('#nummern-text').value = ''; S.nummern = [];
     $('#nummern-vorschau').innerHTML = `<p class="ci-meldung neutral">${icon('info')} Übernommen – zum Festhalten den Container speichern.</p>`;
   }
+  /* Hat TRACES in der Produktion diese Referenznummer vergeben (aktueller oder früherer Vorgang)? Wie ci_traces_nummer_vergeben (traces.php) */
+  const nummerVonTraces = (nr, t) => !!nr && [t || {}, ...(t?.frueher || [])].some((v) => v.umgebung === 'produktion' && v.referenz === nr);
   function sendungOeffnen(id) {
     const neu = !id;
     const s = neu ? { id: '', rev: 0, partie: '', akte: '', container: '', stand: 'gekauft', nummer: '', lieferant: '', lieferantNr: '', land: 'PY', ware: '', hs: '', mengeKg: null, schlachtVon: '', schlachtBis: '', lose: '', betriebe: [], offeneNummern: [],
@@ -517,6 +519,7 @@
     if (!s) return;
     const darf = S.d.rechte.bearbeiten, zu = !!s.abschluss, aus = !darf || zu;
     const nachtragbar = (wert) => aus && !(darf && wert === '');   // gesperrt – außer es fehlt noch: dann einmal nachtragen (eudr_sendung_nachtrag)
+    const vonTraces = nummerVonTraces(s.dds.referenz, s.traces);   // von TRACES (nur Produktion) vergeben: nicht von Hand änderbar (eudr_dds_pruefen)
     const gezeigt = zu ? s.abschluss.betriebe : s.betriebe.map(betrieb).filter(Boolean);
     const betriebe = (neu ? '' : `<div id="sendung-gesamt">${gesamtHtml(s.farmerPruefung)}</div>`)
       + `<div id="sendung-farmer">${farmerListe(s, s.betriebe, s.offeneNummern, aus)}</div>`
@@ -545,7 +548,7 @@
           ${feld('Schlachtlose', 'lose', s.lose, { aus, zwei: true, platz: 'z. B. 2101, 2102, 2103' })}
         </div>
         <h3 class="ci-h">Sorgfaltserklärung im EU-Informationssystem (TRACES)</h3>
-        <div class="ci-raster">${feld('Referenznummer', 'd_referenz', s.dds.referenz, { aus: !darf || !!s.traces?.referenz })}${feld('Verifikationsnummer', 'd_verifikation', s.ddsVerifikation || '', { aus: !darf || !!s.traces?.referenz })}${feld('Abgegeben am', 'd_datum', s.dds.datum, { typ: 'date', aus: !darf || !!s.traces?.referenz })}</div>
+        <div class="ci-raster">${feld('Referenznummer', 'd_referenz', s.dds.referenz, { aus: !darf || vonTraces })}${feld('Verifikationsnummer', 'd_verifikation', s.ddsVerifikation || '', { aus: !darf || vonTraces })}${feld('Abgegeben am', 'd_datum', s.dds.datum, { typ: 'date', aus: !darf || vonTraces })}</div>
         <div id="sendung-traces"></div>
         ${feld('Notiz', 'notiz', s.notiz, { lang: 2, breit: true, aus: !darf })}
         </div>
@@ -973,7 +976,7 @@
   /* Brücke für weitere Dateien des Moduls (schlachthoefe.js, tracking.js, dokumente.js, visec.js): dieselben Hilfen und derselbe Zustand, keine zweite Kopie.
      Eine Datei trägt ihre Ansicht in sichten oder ihren Reiter in reiter ein und hängt ihre eigenen Ereignisse an (docs/entwickler/06-oberflaechen.md). */
   window.STAFL_CI = { S, $, esc, icon, SU, feld, kopf, werte, marke, tag, api, uebernehmen, toast, oeffnen, sendung, titel, landName, laenderWahl, lieferantFeld, lieferantAus, suchfeld, fokusBehalten, archivSchalter,
-    hex, fehlerText, pdfjs, teileHochladen, zeigeAnmeldung, herunterladen, sendungOeffnen, sendungSpeichern, HINWEIS_NUMMER, sichten: SICHTEN, reiter: REITER, haken: HAKEN };
+    hex, fehlerText, pdfjs, teileHochladen, zeigeAnmeldung, herunterladen, sendungOeffnen, sendungSpeichern, nummerVonTraces, HINWEIS_NUMMER, sichten: SICHTEN, reiter: REITER, haken: HAKEN };
 
   /* ---------- Start (nach dem Laden aller Dateien des Moduls) ---------- */
   document.addEventListener('DOMContentLoaded', async () => {

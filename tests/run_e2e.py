@@ -384,6 +384,7 @@ def run_in(name, slot):
     php_env = {k: v for k, v in os.environ.items() if not k.startswith('MAIL_') and k not in ('WA_URL', 'DOMAIN')}
     php_env['WA_HAFEN_HH_URL'] = 'http://127.0.0.1:9/kein-abruf-in-tests'   # keine Gruppe ruft je den echten Hafen ab (Container-Import, hafen.php); geschlossener Port
     php_env['WA_VISEC_URL'] = 'http://127.0.0.1:9/kein-abruf-in-tests'      # ebenso nie das echte VISEC, auch mit einem Token in der Umgebung (visec.php)
+    php_env['WA_TRACES_URL'] = 'http://127.0.0.1:9/kein-abruf-in-tests'     # ebenso nie das echte TRACES (traces.php); containerimport_traces setzt den Nachbau
     php_env.update(extra[0] if extra else {})
     if 'MAIL_SMTP_PORT' in php_env: php_env['MAIL_SMTP_PORT'] = str(smtp1)
     if 'WA_URL' in php_env: php_env['WA_URL'] = base
@@ -436,6 +437,7 @@ def run_in(name, slot):
         env = {**os.environ, 'TZ': 'Europe/Berlin', 'UDATA': data, 'UINTERN': intern, 'WA_WORK': WORK, 'WA_SESSION_DIR': sessions,   # Tests rechnen wie der Server in deutscher Zeit
                **({'WA_DATEN_INTERN': php_env['WA_DATEN_INTERN']} if 'WA_DATEN_INTERN' in php_env else {}),   # Server-Werkzeuge der Tests wie der Server
                'WA_HAFEN_HH_URL': php_env['WA_HAFEN_HH_URL'],   # auch Zweitserver, die ein Test selbst startet, rufen den echten Hafen nie ab
+               'WA_TRACES_URL': php_env['WA_TRACES_URL'],       # ebenso nie das echte TRACES (containerimport_traces: der Nachbau)
                'WA_BASE': base, 'WA_AUX_PORT': str(aux), 'WA_SMTP_PORT': str(smtp1), 'WA_SMTP_PORT2': str(smtp2)}
         t0 = time.time()
         p = subprocess.run([sys.executable, os.path.join(REPO, 'tests', 'e2e', f'test_{name}.py')], cwd=os.path.join(REPO, 'tests', 'e2e'),
