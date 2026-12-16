@@ -230,6 +230,7 @@ switch ($action) {
                     // „+ $alt“ am Ende: Felder, die dieser Stand nicht kennt (nach einem Rückfall von einer neueren Version), bleiben erhalten
                     $neu = ['id' => $alt['id'] ?? eudr_id('s')] + eudr_sendung_pruefen($b, eudr_betriebe()['liste'], $alt)
                         + ['abschluss' => null, 'fruehere' => $alt['fruehere'] ?? [], 'erstellt' => $alt['erstellt'] ?? eudr_wer($me)] + ($alt ?? []);
+                    if (!empty($neu['quittungen'])) $neu['quittungen'] = eudr_quittungen_nachfuehren($neu['quittungen'], eudr_kriterien_roh($neu));
                 }
                 if (eudr_partie_vergeben($doc['liste'], $neu['partie'], $i)) fail('Die Partienummer „' . $neu['partie'] . '“ ist schon bei einem anderen Container vergeben (archivierte zählen mit).', 422);
                 $neu['rev'] = (int)($alt['rev'] ?? 0) + 1; $neu['geaendert'] = eudr_wer($me);
@@ -242,21 +243,23 @@ switch ($action) {
         }
 
         /* Offenen Punkt des Risikoprofils mit Anmerkung quittieren (zählt dann als Hinweis) oder die Quittung aufheben.
+           „schluessel“ = Schlüssel des Punkts, wie der Bearbeiter ihn gesehen hat (409, wenn er sich inzwischen geändert hat).
            Keine neue Revision: ein offenes Fenster „Container“ bleibt speicherbar, sein Speichern behält die Quittungen. */
         case 'containerimport_eudr_quittung': {
             $me = eudr_bearbeiter();
             $b = body();
             $kriterium = is_string($b['kriterium'] ?? null) ? $b['kriterium'] : '';
+            $gesehen = is_string($b['schluessel'] ?? null) ? $b['schluessel'] : '';
             $text = !empty($b['aufheben']) ? null : eudr_text($b['text'] ?? '', 500, 'Anmerkung', true);
             if ($text !== null && mb_strlen($text) < 5) fail('Anmerkung: bitte kurz begründen (mindestens 5 Zeichen).', 422);
-            $s = with_lock(EUDR_SPERRE, function () use ($b, $me, $kriterium, $text) {
+            $s = with_lock(EUDR_SPERRE, function () use ($b, $me, $kriterium, $gesehen, $text) {
                 $doc = eudr_sendungen();
                 [$i, $s] = eudr_holen($doc, $b['id'] ?? '');
-                $doc['liste'][$i]['quittungen'] = eudr_quittung_setzen($s, $kriterium, $text, $me);
+                $doc['liste'][$i]['quittungen'] = eudr_quittung_setzen($s, $kriterium, $text, $gesehen, $me);
                 eudr_sendungen_schreiben($doc);
                 return $s;
             });
-            audit('containerimport', 'EUDR: Punkt „' . substr($kriterium, 0, 30) . '“ im Container „' . eudr_container_name($s) . '“ ' . ($text === null ? 'wieder offen' : 'quittiert'));
+            audit('containerimport', 'EUDR: Punkt „' . $kriterium . '“ im Container „' . eudr_container_name($s) . '“ ' . ($text === null ? 'wieder offen' : 'quittiert'));
             respond(['ok' => true] + eudr_stand());
         }
 

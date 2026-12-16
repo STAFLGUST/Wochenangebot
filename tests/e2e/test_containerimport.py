@@ -431,31 +431,54 @@ for i in gut[:2]:
 check('LandMark ohne Befund: Landrechte in Ordnung', profil(stand()['sendungen'][0])['landrechte'] == 'ok', stand()['sendungen'][0]['profil'])
 
 # Offene Punkte quittieren (Auftrag des Inhabers 16.12.2026): Hinweis statt offen, solange die Lage gleich bleibt
+akt = lambda: next(x for x in stand()['sendungen'] if x['id'] == sid)
 kr = lambda r, kid: next(k for k in next(x for x in r['sendungen'] if x['id'] == sid)['profil']['kriterien'] if k['id'] == kid)
+gesehen = lambda kid: kr(stand(), kid)['schluessel']   # Schlüssel des Punkts, wie das Fenster ihn zeigt
+speichern = lambda **mehr: I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': sid, 'rev': akt()['rev'], 'betriebe': farmer_vor, **mehr})
 Q = {'id': sid, 'kriterium': 'rueckverfolgung', 'text': 'Zuordnung kommt mit den Papieren, mit Lieferant abgestimmt'}
-rev_vor = next(x for x in stand()['sendungen'] if x['id'] == sid)['rev']
-check('Quittieren: nur ansehen 403, ohne Anmerkung 422, unbekannter Punkt 404', L.call('containerimport_eudr_quittung', Q)[0] == 403
-      and I.call('containerimport_eudr_quittung', {**Q, 'text': 'ok'})[0] == 422 and I.call('containerimport_eudr_quittung', {**Q, 'kriterium': 'gibt_es_nicht'})[0] == 404)
-st, r = I.call('containerimport_eudr_quittung', Q)
+rev_vor, farmer_vor = akt()['rev'], akt()['betriebe']
+check('Quittieren: nur ansehen 403, ohne Anmerkung 422, unbekannter Punkt 404, ohne Schlüssel des gesehenen Stands 409, Aufheben ohne Quittung 404',
+      L.call('containerimport_eudr_quittung', Q)[0] == 403 and I.call('containerimport_eudr_quittung', {**Q, 'text': 'ok'})[0] == 422
+      and I.call('containerimport_eudr_quittung', {**Q, 'kriterium': 'gibt_es_nicht'})[0] == 404 and I.call('containerimport_eudr_quittung', Q)[0] == 409
+      and I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'rueckverfolgung', 'aufheben': True})[0] == 404)
+st, r = I.call('containerimport_eudr_quittung', {**Q, 'schluessel': gesehen('rueckverfolgung')})
 k = kr(r, 'rueckverfolgung')
 check('Quittieren: offener Punkt zählt als Hinweis mit Anmerkung und Bearbeiter, Container ohne neue Revision', st == 200 and k['stand'] == 'hinweis'
       and k['quittung']['text'] == Q['text'] and k['quittung']['von'] == 'Ina Import' and next(x for x in r['sendungen'] if x['id'] == sid)['rev'] == rev_vor, k)
 I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'landmark', 'datum': '2026-11-15', 'ergebnis': 'befund'})
 check('Quittieren: kritische Punkte nicht (422)', I.call('containerimport_eudr_quittung', {**Q, 'kriterium': 'landrechte'})[0] == 422)
 I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'landmark', 'datum': '2026-11-16', 'bemerkung': 'keine Überschneidung'})
-s = next(x for x in stand()['sendungen'] if x['id'] == sid)
-st, r = I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': sid, 'rev': s['rev'], 'betriebe': s['betriebe'], 'lose': '2101, 2109'})
+st, r = speichern(lose='2101, 2109')
 k = kr(r, 'rueckverfolgung')
 check('Quittung gilt nicht mehr, wenn sich die Lage ändert (andere Lose): wieder offen, alte Quittung steht dabei', st == 200 and k['stand'] == 'offen' and 'quittung' not in k and k['quittungAlt']['text'] == Q['text'], k)
-I.call('containerimport_eudr_quittung', Q)
+# Andere Farmer im Container: alle Quittungen ungültig (auch Punkte ohne eigene Farmerliste); wer den alten Stand sah, bekommt 409
+schl_alt = gesehen('haltung')
+I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'erklaerung', 'text': 'Erklärung liegt dem Einkauf vor', 'schluessel': gesehen('erklaerung')})
+st, r = speichern(betriebe=farmer_vor[:1])
+check('Anderer Farmer im Container: Quittung gilt nicht mehr, Quittieren mit dem vorher gesehenen Stand 409', len(farmer_vor) > 1 and st == 200
+      and kr(r, 'erklaerung')['stand'] == 'offen' and 'quittungAlt' in kr(r, 'erklaerung')
+      and I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'haltung', 'text': 'Haltung mit Lieferant geklärt', 'schluessel': schl_alt})[0] == 409, kr(r, 'erklaerung'))
+# Ungültig bleibt ungültig: offen → kritisch → offen bringt die alte Quittung nicht zurück
+speichern()
+I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'haltung', 'text': 'Haltung mit Lieferant geklärt', 'schluessel': gesehen('haltung')})
+hinweis = kr(stand(), 'haltung')['stand']
+speichern(nachweis={**SENDUNG['nachweis'], 'haltung': 'nein'})
+st, r = speichern()
+check('Quittung lebt nach offen → kritisch → offen nicht wieder auf', hinweis == 'hinweis' and st == 200 and kr(r, 'haltung')['stand'] == 'offen' and 'quittungAlt' in kr(r, 'haltung'), kr(r, 'haltung'))
+I.call('containerimport_eudr_quittung', {**Q, 'schluessel': gesehen('rueckverfolgung')})
 st, r = I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'rueckverfolgung', 'aufheben': True})
 check('Quittung aufheben: wieder offen', st == 200 and kr(r, 'rueckverfolgung')['stand'] == 'offen' and 'quittung' not in kr(r, 'rueckverfolgung'), kr(r, 'rueckverfolgung'))
-s = next(x for x in stand()['sendungen'] if x['id'] == sid)
-I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': sid, 'rev': s['rev'], 'betriebe': s['betriebe']})   # Lose wie vorher
+speichern()   # Lose und Farmer wie vorher
 
 # ---------- Abschluss ----------
 s = stand()['sendungen'][0]
 check('offene Punkte: „vernachlässigbar“ nur mit Begründung (422)', s['profil']['stand'] == 'offen' and s['profil']['vernachlaessigbar'] == 'begruendung' and I.call('containerimport_eudr_sendung_abschluss', {'id': sid, 'rev': s['rev'], 'ergebnis': 'vernachlaessigbar', 'begruendung': 'ok'})[0] == 422)
+I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': sid, 'rev': s['rev'], 'betriebe': gut, 'nachweis': {'erklaerung': '', 'rueckverfolgung': 'ja', 'haltung': 'ja', 'legalitaet': 'ja'}})
+st, r = I.call('containerimport_eudr_quittung', {'id': sid, 'kriterium': 'erklaerung', 'text': 'Erklärung liegt dem Einkauf schriftlich vor', 'schluessel': gesehen('erklaerung')})
+s = next(x for x in r['sendungen'] if x['id'] == sid)
+check('nur quittierte Punkte: Ampel grün, „vernachlässigbar“ beim Abschluss trotzdem nur mit Begründung (422)', st == 200 and s['profil']['stand'] == 'ok'
+      and s['profil']['vernachlaessigbar'] == 'begruendung' and 'quittiert' in s['profil']['vorschlag']
+      and I.call('containerimport_eudr_sendung_abschluss', {'id': sid, 'rev': s['rev'], 'ergebnis': 'vernachlaessigbar', 'begruendung': 'ok'})[0] == 422, s['profil'])
 st, r = I.call('containerimport_eudr_sendung_save', {**SENDUNG, 'id': sid, 'rev': s['rev'], 'betriebe': gut, 'nachweis': {'erklaerung': '2026-11-12', 'rueckverfolgung': 'ja', 'haltung': 'ja', 'legalitaet': 'ja'}})
 s = r['sendungen'][0]
 check('alle Nachweise da: kein Risiko erkennbar', st == 200 and s['profil']['stand'] == 'ok' and set(profil(s).values()) == {'ok', 'hinweis'} and 'Sorgfaltserklärung kann abgegeben werden' in s['profil']['vorschlag'], s['profil'])
@@ -725,9 +748,10 @@ with sync_playwright() as pw:
     check('Prüfung im Container: Wahl der Farmer, Portale samt LandMark, Formular', p.locator('#sendung-gp [data-gp-farmer]').count() == 2
           and 'landmarkmap.org' in p.eval_on_selector_all('#sendung-gp .ci-portale a', 'as => as.map(a => a.hostname).join()') and p.locator('#sendung-gp [name=p_portal]').count() == 1)
     gp_vorher = len(next(x for x in stand()['betriebe'] if x['id'] == p.evaluate("document.querySelector('#gp').dataset.id"))['pruefungen'])
-    p.select_option('#sendung-gp [name=p_portal]', 'landmark'); p.fill('#sendung-gp [name=p_bemerkung]', 'im Container geprüft'); p.click('#betrieb-pruefung')
+    p.select_option('#sendung-gp [name=p_portal]', 'landmark'); p.fill('#sendung-gp [name=p_bemerkung]', 'im Container geprüft'); p.press('#sendung-gp [name=p_bemerkung]', 'Enter')
     p.wait_for_function("(n) => document.querySelectorAll('#sendung-gp .ci-pruefungen li').length === n + 1", arg=gp_vorher)
-    check('Prüfung im Container eingetragen, Fenster bleibt offen und im Reiter „Prüfung“', p.is_visible('#st-pruefung') and p.locator('#dlg-sendung[open]').count() == 1)
+    check('Prüfung im Container eingetragen (Enter im Feld trägt ein, speichert nicht den Container), Fenster bleibt offen und im Reiter „Prüfung“',
+          p.is_visible('#st-pruefung') and p.locator('#dlg-sendung[open]').count() == 1 and 'Gegenprüfung eingetragen' in p.text_content('#ci-toast'))
     p.locator('#sendung-gp').scroll_into_view_if_needed(); shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-sendung-farmerpruefung-1280.png'))
     reiter(p, 'daten')
     p.fill('#dlg-sendung [name=d_referenz]', '26DEXYZ000111'); p.click('#dlg-sendung button[type=submit]')
@@ -737,23 +761,35 @@ with sync_playwright() as pw:
     druck = p.text_content('#ci-druck')
     check('Risikoprofil drucken: Druckfassung mit Container, Farmern und Kriterien', all(t in druck for t in ('Risikoprofil EUDR · Akte AK-2026-014/2 · Partie P-260001', 'Partienummer', 'AK-2026-014/2', 'MSKU 907032 3', 'Estancia Beispiel', 'Rückverfolgung Los → Farmer', '26DEXYZ000111')), druck[:300])
     p.click('#dlg-sendung .dlg-foot [data-zu]'); p.wait_for_selector('#dlg-sendung', state='hidden')
-    # Offenen Punkt im Fenster quittieren: dafür „Haltungsbetriebe“ kurz wieder offen setzen, danach zurück
+    # Offene Punkte im Fenster quittieren: dafür „Haltungsbetriebe“ und „Rückverfolgung“ kurz wieder offen setzen, danach zurück
     s1 = next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')
-    felder = lambda x, n: {**{k: x[k] for k in SENDUNG}, 'mengeKg': x['mengeKg'], 'nachweis': {**x['nachweis'], 'haltung': n}}
-    assert I.call('containerimport_eudr_sendung_save', felder(s1, 'offen'))[0] == 200
+    nachweis_vor, notiz_vor = s1['nachweis'], s1['notiz']
+    felder = lambda x, nw, **mehr: {**{k: x[k] for k in SENDUNG}, 'mengeKg': x['mengeKg'], 'nachweis': {**x['nachweis'], **nw}, **mehr}
+    assert I.call('containerimport_eudr_sendung_save', felder(s1, {'haltung': 'offen', 'rueckverfolgung': 'offen'}))[0] == 200
     p.reload(); p.wait_for_selector('#ci-app:not([hidden]) #ci-sendungen tr[data-sendung]')
     p.click('#ci-sendungen tr:has-text("P-260001")'); p.wait_for_selector('#dlg-sendung[open]'); reiter(p, 'pruefung')
     ko = 'haltung'
     zeile_ko = f'#sendung-profil li:has([data-quittung-text="{ko}"])'
     check('Quittieren im Fenster: nur offene Punkte haben „quittieren“', p.locator('#sendung-profil .ci-quittieren').count() == len([k for k in next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')['profil']['kriterien'] if k['stand'] == 'offen']))
+    p.click('#sendung-profil li:has([data-quittung-text="rueckverfolgung"]) summary'); p.fill('[data-quittung-text="rueckverfolgung"]', 'angefangene Anmerkung')
     p.click(f'{zeile_ko} summary'); p.fill(f'[data-quittung-text="{ko}"]', 'Folgt mit den Papieren, abgestimmt'); p.click(f'[data-quittieren="{ko}"]')
-    p.wait_for_selector('#sendung-profil .ci-quittung')
-    check('Quittieren im Fenster: Punkt als „quittiert“ mit Anmerkung', 'Folgt mit den Papieren, abgestimmt' in p.inner_text('#sendung-profil') and p.locator('#sendung-profil li:has(.ci-quittung) .ci-kr-stand').inner_text() == 'quittiert')
+    p.wait_for_selector('#sendung-profil .ci-quittung:not(.alt)')   # „.alt“: frühere, ungültige Quittung aus den Prüfungen oben
+    check('Quittieren im Fenster: Punkt als „quittiert“ mit Anmerkung, die angefangene Anmerkung eines anderen Punkts bleibt',
+          'Folgt mit den Papieren, abgestimmt' in p.inner_text('#sendung-profil') and p.locator('#sendung-profil li:has(.ci-quittung:not(.alt)) .ci-kr-stand').inner_text() == 'quittiert'
+          and p.input_value('[data-quittung-text="rueckverfolgung"]') == 'angefangene Anmerkung' and p.is_visible('[data-quittung-text="rueckverfolgung"]'))
     shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-sendung-pruefung-1280.png'))
-    p.click(f'[data-quittung-weg="{ko}"]'); p.wait_for_function("!document.querySelector('#sendung-profil .ci-quittung')")
+    # Jemand anderes ändert den Container, während das Fenster offen ist: Aufheben holt den neuen Stand, Speichern darf ihn
+    # trotzdem nicht mit den alten Feldern überschreiben (409)
+    s1 = next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')
+    assert I.call('containerimport_eudr_sendung_save', felder(s1, {}, notiz='inzwischen anders notiert'))[0] == 200
+    p.click(f'[data-quittung-weg="{ko}"]'); p.wait_for_function("!document.querySelector('#sendung-profil .ci-quittung:not(.alt)')")
+    p.click('#dlg-sendung button[type=submit]')
+    p.wait_for_function("document.querySelector('#ci-toast').textContent.includes('inzwischen von jemand anderem geändert')")
+    check('Fremde Änderung bei offenem Fenster: Speichern nach dem Aufheben einer Quittung 409, nichts überschrieben',
+          next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')['notiz'] == 'inzwischen anders notiert')
     p.click('#dlg-sendung .dlg-foot [data-zu]'); p.wait_for_selector('#dlg-sendung', state='hidden')
     s1 = next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')
-    assert I.call('containerimport_eudr_sendung_save', felder(s1, 'ja'))[0] == 200
+    assert I.call('containerimport_eudr_sendung_save', felder(s1, nachweis_vor, notiz=notiz_vor))[0] == 200
     p.reload(); p.wait_for_selector('#ci-app:not([hidden]) #ci-sendungen tr[data-sendung]')
 
     # Herkunftsbetriebe, Fenster „Betrieb“ mit Umriss, Gegenprüfung

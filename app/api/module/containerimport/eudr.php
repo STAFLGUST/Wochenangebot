@@ -737,47 +737,76 @@ function eudr_kriterien(): array
 function eudr_profil(array $s, array $bs): array
 {
     $kriterien = array_values(array_filter(array_map(fn(callable $k) => $k($s, $bs), eudr_kriterien())));
-    $kriterien = array_map(fn(array $k) => eudr_quittung_anwenden($k, $s['quittungen'] ?? []), $kriterien);
+    $kriterien = array_map(fn(array $k) => eudr_quittung_anwenden($k, $s), $kriterien);
     $staende = array_column($kriterien, 'stand');
     $stand = in_array('kritisch', $staende, true) ? 'kritisch' : (in_array('offen', $staende, true) ? 'offen' : 'ok');
+    // quittierte Punkte: Ampel grün, aber „vernachlässigbar“ weiter nur mit Begründung beim Abschluss wie bei offenen Punkten
+    $quittiert = $stand === 'ok' ? count(array_filter($kriterien, fn($k) => isset($k['quittung']))) : 0;
     return [
         'kriterien' => $kriterien, 'stand' => $stand,
-        'vorschlag' => ['ok' => 'Kein Risiko erkennbar – die Sorgfaltserklärung kann abgegeben werden.',
+        'vorschlag' => $quittiert ? ($quittiert === 1 ? 'Ein offener Punkt ist' : "$quittiert offene Punkte sind") . ' quittiert – beim Abschluss bitte kurz begründen, warum das Risiko vernachlässigbar ist.'
+            : ['ok' => 'Kein Risiko erkennbar – die Sorgfaltserklärung kann abgegeben werden.',
             'offen' => 'Noch nicht bewertbar – offene Angaben beim Lieferanten anfordern.',
             'kritisch' => 'Risiko nicht vernachlässigbar – Ware nicht in Verkehr bringen, bis die Punkte geklärt sind.'][$stand],
         // Darf die Bewertung „Risiko vernachlässigbar“ lauten? ja | begruendung (nur mit Begründung) | nein
-        'vernachlaessigbar' => ['ok' => 'ja', 'offen' => 'begruendung', 'kritisch' => 'nein'][$stand],
+        'vernachlaessigbar' => $quittiert ? 'begruendung' : ['ok' => 'ja', 'offen' => 'begruendung', 'kritisch' => 'nein'][$stand],
         'laenderStand' => EUDR_LAENDER_STAND,
     ];
 }
 
 /* Quittierte offene Punkte (Auftrag des Inhabers 16.12.2026: „ein Hinweis, der quittierbar ist“): ein offenes Kriterium
    mit gültiger Quittung zählt als Hinweis und nennt Anmerkung, Datum und Bearbeiter. Gültig ist die Quittung nur, solange das
-   Kriterium so offen ist wie beim Quittieren (gleicher Text, gleiche Farmer – eudr_quittung_schluessel); ändert sich die Lage,
-   ist der Punkt wieder offen und die alte Quittung steht als „quittungAlt“ dabei. Kritische Punkte lassen sich nie quittieren. */
-function eudr_quittung_schluessel(array $k): string { return hash('sha256', json_encode([$k['id'], $k['stand'], $k['text'], $k['betriebe']], JSON_UNESCAPED_UNICODE)); }
-function eudr_quittung_anwenden(array $k, array $quittungen): array
+   Kriterium so offen ist wie beim Quittieren (gleicher Text, gleiche Farmer des Punkts und des Containers –
+   eudr_quittung_schluessel); ändert sich die Lage, ist der Punkt wieder offen und die alte Quittung steht als „quittungAlt“
+   dabei. Einmal ungültig bleibt sie es (eudr_quittungen_nachfuehren), auch wenn die Lage zurückkehrt. Kritische Punkte lassen
+   sich nie quittieren. Offene Punkte tragen ihren „schluessel“: Der Browser schickt ihn beim Quittieren mit, damit die
+   Quittung nur den Stand deckt, den der Bearbeiter gesehen hat. */
+function eudr_quittung_schluessel(array $k, array $s): string
+{
+    $farmer = $s['betriebe']; sort($farmer);
+    return hash('sha256', json_encode([$k['id'], $k['stand'], $k['text'], $k['betriebe'], $farmer], JSON_UNESCAPED_UNICODE));
+}
+function eudr_quittung_anwenden(array $k, array $s): array
 {
     if ($k['stand'] !== 'offen') return $k;
-    foreach ($quittungen as $q) {
+    $k['schluessel'] = eudr_quittung_schluessel($k, $s);
+    foreach ($s['quittungen'] ?? [] as $q) {
         if (($q['kriterium'] ?? '') !== $k['id']) continue;
         $sicht = ['text' => $q['text'], 't' => $q['t'], 'von' => $q['von']];
-        return $q['schluessel'] === eudr_quittung_schluessel($k) ? ['stand' => 'hinweis', 'quittung' => $sicht] + $k : $k + ['quittungAlt' => $sicht];
+        return empty($q['ungueltig']) && $q['schluessel'] === $k['schluessel'] ? ['stand' => 'hinweis', 'quittung' => $sicht] + $k : $k + ['quittungAlt' => $sicht];
     }
     return $k;
 }
-/* Quittung eines offenen Kriteriums setzen ($text) oder aufheben ($text = null) – unter der Sperre der Sendungen.
-   Neue Liste der Quittungen; prüft Abschluss, Kriterium und Stand. */
-function eudr_quittung_setzen(array $s, string $kriterium, ?string $text, array $me): array
+/* Kriterien des Profils ohne Quittungen (aktueller Stand der Farmer), nach Kennung */
+function eudr_kriterien_roh(array $s): array
+{
+    $bs = eudr_sendung_betriebe($s, array_map('eudr_betrieb_sicht', eudr_betriebe()['liste']));
+    return array_column(eudr_profil(['quittungen' => []] + $s, $bs)['kriterien'], null, 'id');
+}
+/* Quittungen, deren Punkt nicht mehr so offen ist wie beim Quittieren, als ungültig markieren – beim Speichern des Containers
+   und bei jeder Quittung. Änderungen an Farmern allein markieren nicht; dort schützt der Schlüssel. */
+function eudr_quittungen_nachfuehren(array $quittungen, array $roh): array
+{
+    return array_map(fn($q) => ($roh[$q['kriterium'] ?? '']['schluessel'] ?? null) === $q['schluessel'] ? $q : ['ungueltig' => true] + $q, $quittungen);
+}
+/* Quittung eines offenen Kriteriums setzen ($text, $gesehen = Schlüssel des angezeigten Punkts) oder aufheben ($text = null)
+   – unter der Sperre der Sendungen. Neue Liste der Quittungen; prüft Abschluss, Kriterium, Stand und ob der Punkt noch so
+   aussieht wie beim Bearbeiter (409). */
+function eudr_quittung_setzen(array $s, string $kriterium, ?string $text, string $gesehen, array $me): array
 {
     if (!empty($s['abschluss'])) fail('Die Bewertung ist abgeschlossen – zum Quittieren erst wieder öffnen.', 409);
-    $liste = array_values(array_filter($s['quittungen'] ?? [], fn($q) => ($q['kriterium'] ?? '') !== $kriterium));
-    if ($text === null) return $liste;
-    $bs = eudr_sendung_betriebe($s, array_map('eudr_betrieb_sicht', eudr_betriebe()['liste']));
-    $roh = array_values(array_filter(eudr_profil(['quittungen' => []] + $s, $bs)['kriterien'], fn($k) => $k['id'] === $kriterium));
-    if (!$roh) fail('Diesen Punkt gibt es im Risikoprofil nicht.', 404);
-    if ($roh[0]['stand'] !== 'offen') fail('Nur offene Punkte lassen sich quittieren – kritische Punkte bitte mit dem Lieferanten klären.', 422);
-    $liste[] = ['kriterium' => $kriterium, 'text' => $text, 'schluessel' => eudr_quittung_schluessel($roh[0])] + eudr_wer($me);
+    $alt = $s['quittungen'] ?? [];
+    $roh = eudr_kriterien_roh($s);
+    $liste = array_values(array_filter(eudr_quittungen_nachfuehren($alt, $roh), fn($q) => ($q['kriterium'] ?? '') !== $kriterium));
+    if ($text === null) {
+        if (count($liste) === count($alt)) fail('Zu diesem Punkt gibt es keine Quittung.', 404);
+        return $liste;
+    }
+    $k = $roh[$kriterium] ?? null;
+    if (!$k) fail('Diesen Punkt gibt es im Risikoprofil nicht.', 404);
+    if ($k['stand'] !== 'offen') fail('Nur offene Punkte lassen sich quittieren – kritische Punkte bitte mit dem Lieferanten klären.', 422);
+    if (!hash_equals($k['schluessel'], $gesehen)) fail('Der Punkt hat sich inzwischen geändert – bitte neu ansehen und dann quittieren.', 409);
+    $liste[] = ['kriterium' => $kriterium, 'text' => $text, 'schluessel' => $k['schluessel']] + eudr_wer($me);
     return $liste;
 }
 
@@ -805,7 +834,7 @@ function eudr_abschluss(array $s, array $eingabe, array $sichten, array $me): ar
     $profil = eudr_profil($s, $bs);
     if ($ergebnis === 'vernachlaessigbar' && $profil['vernachlaessigbar'] === 'nein') throw new InvalidArgumentException('Solange ein Kriterium kritisch ist, kann das Risiko nicht als vernachlässigbar bewertet werden.');
     if ($ergebnis === 'vernachlaessigbar' && $profil['vernachlaessigbar'] === 'begruendung' && mb_strlen($begruendung) < 20)
-        throw new InvalidArgumentException('Es sind noch Punkte offen. Bitte begründen, warum das Risiko trotzdem vernachlässigbar ist (mindestens 20 Zeichen).');
+        throw new InvalidArgumentException('Es sind noch Punkte offen oder quittiert. Bitte begründen, warum das Risiko trotzdem vernachlässigbar ist (mindestens 20 Zeichen).');
     return ['ergebnis' => $ergebnis, 'begruendung' => $begruendung, 'wer' => eudr_wer($me), 'profil' => $profil, 'betriebe' => $bs]
         + ($s['visecDte'] ? ['visec' => ci_visec_zu($s)['visec']] : []);   // Antworten von VISEC, wie sie beim Abschluss galten (visec.php)
 }

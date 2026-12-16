@@ -510,11 +510,20 @@ offene Punkte sollen sich als Hinweis quittieren lassen.
   Fenster „Farmer“, das die Prüfung weiter hat (für Farmer ohne Container). Eintragen lässt das Fenster offen; Profil und
   Ampeln werden neu gezeichnet, ungespeicherte Eingaben in den anderen Reitern bleiben.
 - **Offene Punkte quittieren:** Bei jedem **offenen** Punkt des Risikoprofils „Mit Anmerkung quittieren …“ (mindestens
-  5 Zeichen). Der Punkt zählt dann als Hinweis („quittiert“, mit Anmerkung, Datum und Bearbeiter) und hält die Bewertung
-  „vernachlässigbar“ nicht mehr auf. **Kritische Punkte lassen sich nicht quittieren.** Ändert sich die Lage des Punkts
-  (anderer Text, andere Farmer), gilt die Quittung nicht mehr: der Punkt ist wieder offen, die alte Quittung steht dabei.
-  „Quittung aufheben“ macht den Punkt wieder offen. Quittungen stehen im Schnappschuss des Abschlusses und in der Druckfassung.
-- **Daten:** Container tragen neu `quittungen` (Liste: Kriterium, Anmerkung, Schlüssel der Lage, wann, von wem). Neue Aktion
-  `containerimport_eudr_quittung` (EUDR bearbeiten, CSRF, nicht nach dem Abschluss).
+  5 Zeichen). Der Punkt zählt dann als Hinweis („quittiert“, mit Anmerkung, Datum und Bearbeiter), die Ampel wird grün.
+  **Kritische Punkte lassen sich nicht quittieren.** Beim Abschluss mit „Risiko vernachlässigbar“ bleibt eine Begründung
+  (mindestens 20 Zeichen) Pflicht, solange ein Punkt quittiert ist – wie bei offenen Punkten.
+- **Wann eine Quittung gilt:** nur für die Lage, die der Bearbeiter gesehen hat. Hat sich der Punkt inzwischen geändert,
+  lehnt der Server das Quittieren ab und die Seite lädt neu. Ändert sich die Lage später (anderer Text, andere Farmer des
+  Punkts oder des Containers), gilt die Quittung nicht mehr: der Punkt ist wieder offen, die alte Quittung steht dabei – und
+  sie lebt auch nicht wieder auf, wenn die Lage zurückkehrt (Speichern des Containers und jede Quittung markieren sie als
+  ungültig). „Quittung aufheben“ macht den Punkt wieder offen. Quittungen stehen im Schnappschuss des Abschlusses und in der
+  Druckfassung.
+- **Konflikte:** Wer im offenen Fenster prüft oder quittiert, während jemand anderes den Container speichert, bekommt beim
+  Speichern des Fensters wie bisher „inzwischen von jemand anderem geändert“ – die fremde Änderung wird nicht überschrieben.
+  Enter in einem Feld der Gegenprüfung trägt die Prüfung ein (speichert nicht den Container bzw. Farmer).
+- **Daten:** Container tragen neu `quittungen` (Liste: Kriterium, Anmerkung, Schlüssel der Lage, wann, von wem, ggf.
+  `ungueltig`). Offene Punkte im Profil tragen ihren `schluessel`. Neue Aktion `containerimport_eudr_quittung` (EUDR
+  bearbeiten, CSRF, nicht nach dem Abschluss; `schluessel` des gesehenen Punkts, sonst 409).
 - **Rückweg:** Vorversion einspielen. Sie lässt `quittungen` unberührt (Speichern behält unbekannte Felder), zeigt sie aber
   nicht: quittierte Punkte sind dort wieder offen.

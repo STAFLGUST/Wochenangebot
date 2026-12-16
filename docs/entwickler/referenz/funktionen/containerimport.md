@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-37 Dateien, 405 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+37 Dateien, 407 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -124,9 +124,11 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_kriterium(id, titel, stand, text, betriebe)` – Ein Kriterium des Profils: stand ok \| hinweis \| offen \| kritisch
 - `eudr_kriterien()` – Kriterien des Risikoprofils (Art. 10 der Verordnung) als Tabelle: jede Zeile bewertet die Sendung mit ihren Betrieben ($bs = Sichten der Betriebe) und …
 - `eudr_profil(s, bs)` – Risikoprofil einer Sendung: alle Kriterien, Gesamtstand (das schlechteste Kriterium) und ein Vorschlag.
-- `eudr_quittung_schluessel(k)` – Quittierte offene Punkte (Auftrag des Inhabers 16.12.2026: „ein Hinweis, der quittierbar ist“): ein offenes Kriterium mit gültiger Quittung zählt als Hinweis …
-- `eudr_quittung_anwenden(k, quittungen)`
-- `eudr_quittung_setzen(s, kriterium, text, me)` – Quittung eines offenen Kriteriums setzen ($text) oder aufheben ($text = null) – unter der Sperre der Sendungen.
+- `eudr_quittung_schluessel(k, s)` – Quittierte offene Punkte (Auftrag des Inhabers 16.12.2026: „ein Hinweis, der quittierbar ist“): ein offenes Kriterium mit gültiger Quittung zählt als Hinweis …
+- `eudr_quittung_anwenden(k, s)`
+- `eudr_kriterien_roh(s)` – Kriterien des Profils ohne Quittungen (aktueller Stand der Farmer), nach Kennung
+- `eudr_quittungen_nachfuehren(quittungen, roh)` – Quittungen, deren Punkt nicht mehr so offen ist wie beim Quittieren, als ungültig markieren – beim Speichern des Containers und bei jeder Quittung.
+- `eudr_quittung_setzen(s, kriterium, text, gesehen, me)` – Quittung eines offenen Kriteriums setzen ($text, $gesehen = Schlüssel des angezeigten Punkts) oder aufheben ($text = null) – unter der Sperre der Sendungen.
 - `eudr_sendung_betriebe(s, sichten, stelle)` – Betriebe einer Sendung als Sichten: nach dem Abschluss der Schnappschuss (seit 23.11.2026 ohne Umriss, mit Umriss: eudr_schnappschuss_betriebe), sonst der …
 - `eudr_abschluss(s, eingabe, sichten, me)` – Abschluss einer Bewertung aus der Eingabe: Ergebnis, Begründung, Bearbeiter und Schnappschuss von Profil und Betrieben (GR-106).
 - `eudr_schnappschuss_ablegen(sendung, a)` – Farmer eines Abschlusses (eudr_abschluss) mit Umriss in ein eigenes Dokument legen – neue Kennung, nie überschrieben – und den Abschluss für das Dokument der …
@@ -338,8 +340,8 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `sendungOeffnen(id)`
 - `reiterHtml(s, neu)` – Reiterleiste des Fensters „Container“ mit Ampel für Farmer und Prüfung (Stand der gespeicherten Angaben)
 - `gpZeigen(s)` – Prüfung der Farmer im Reiter „Prüfung“: Wahl des Farmers, darunter seine eigene Prüfung (gegenpruefungHtml)
-- `sendungPruefungNeu()` – Nach einer Prüfung oder Quittung: Profil, Ampeln und Prüfung im offenen Fenster neu – die übrigen Felder bleiben, wie sie sind (auch ungespeicherte Eingaben)
-- `quittieren(kriterium, aufheben)` – Offenen Punkt des Profils mit Anmerkung quittieren oder die Quittung aufheben (containerimport_eudr_quittung)
+- `sendungPruefungNeu(mitPruefung)` – Nach einer Prüfung oder Quittung: Profil, Ampeln und Prüfung im offenen Fenster neu – die übrigen Felder bleiben, wie sie sind (auch ungespeicherte Eingaben)
+- `quittieren(kriterium, aufheben)` – Offenen Punkt des Profils mit Anmerkung quittieren oder die Quittung aufheben (containerimport_eudr_quittung).
 - `sendungReiter(k)` – Reiter im Fenster „Container“ wechseln; die Wahl bleibt für das nächste Öffnen (auch nach Speichern)
 - `schnappschussKarte(id, el)` – Karte einer abgeschlossenen Bewertung: der Stand bringt die Farmer des Schnappschusses ohne Umriss mit, die Umrisse holt erst das Fenster
 - `sendungAusFenster()`

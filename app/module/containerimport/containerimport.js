@@ -333,6 +333,8 @@
     if (portal) {   // Baumverlust gibt es nur bei Portalen zur Entwaldung, nicht bei LandMark (Landrechte)
       const umschalten = () => { const land = (S.d.portale[portal.value] || {}).thema === 'landrechte', v = gpFeld('p_verlustHa'); v.closest('.ci-feld').hidden = land; if (land) v.value = ''; };
       portal.addEventListener('change', umschalten); umschalten();
+      // Enter in einem Feld der Gegenprüfung trägt sie ein (sonst speicherte das umgebende Formular Container bzw. Farmer)
+      $('#gp').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); pruefungEintragen(); } });
     }
     auswertungZeigen(b, darf);
   }
@@ -507,7 +509,7 @@
     if (neu || !['daten', 'farmer', 'pruefung', 'dokumente'].includes(S.sendungReiter)) S.sendungReiter = 'daten';   // neuer Container: immer bei den Daten
     const teil = (k) => `<div class="ci-teil" id="st-${k}" role="tabpanel" aria-labelledby="sr-${k}"${k === S.sendungReiter ? '' : ' hidden'}>`;
     gpWeg();
-    $('#sendung-inhalt').dataset.id = s.id;
+    $('#sendung-inhalt').dataset.id = s.id; $('#sendung-inhalt').dataset.rev = s.rev;
     $('#sendung-inhalt').innerHTML = kopf('sendung-titel', neu ? 'Neuer Container' : titel(s), neu ? '' : `${esc(s.lieferant)} · ${esc(landName(s.land))}`)
       + `<div class="ci-dlg-reiter">${reiterHtml(s, neu)}</div>
       <div class="dlg-body">${abschluss}
@@ -595,22 +597,27 @@
   }
   /* Nach einer Prüfung oder Quittung: Profil, Ampeln und Prüfung im offenen Fenster neu – die übrigen Felder bleiben, wie sie
      sind (auch ungespeicherte Eingaben) */
-  function sendungPruefungNeu() {
+  function sendungPruefungNeu(mitPruefung = true) {
     const s = sendung($('#sendung-inhalt').dataset.id);
     if (!s || !$('#dlg-sendung').open || !$('#sendung-profil')) return;
+    const getippt = $$('[data-quittung-text]').filter((t) => t.value).map((t) => [t.dataset.quittungText, t.value]);   // angefangene Anmerkungen behalten
     $('#sendung-profil').innerHTML = profilHtml(s, S.d.rechte.bearbeiten && !s.abschluss);
+    for (const [k, v] of getippt) { const t = $(`[data-quittung-text="${k}"]`); if (t) { t.value = v; t.closest('details').open = true; } }
     $('#sendung-gesamt').innerHTML = gesamtHtml(s.farmerPruefung);
     $('#sendung-inhalt .ci-dlg-reiter').innerHTML = reiterHtml(s, false);
-    gpZeigen(s);
+    if (mitPruefung) gpZeigen(s);   // nach einer Quittung nicht: dort liefe sonst eine Whisp-Abfrage ins Leere
   }
-  /* Offenen Punkt des Profils mit Anmerkung quittieren oder die Quittung aufheben (containerimport_eudr_quittung) */
+  /* Offenen Punkt des Profils mit Anmerkung quittieren oder die Quittung aufheben (containerimport_eudr_quittung). Mit dem
+     Schlüssel des angezeigten Punkts: Hat er sich inzwischen geändert, lehnt der Server ab (409) und die Seite lädt neu. */
   async function quittieren(kriterium, aufheben) {
     const id = $('#sendung-inhalt').dataset.id, text = aufheben ? '' : ($(`[data-quittung-text="${kriterium}"]`) || { value: '' }).value.trim();
     if (!aufheben && text.length < 5) { toast('Bitte kurz begründen, warum der Punkt quittiert wird.', true); return; }
-    const r = await api('containerimport_eudr_quittung', aufheben ? { id, kriterium, aufheben: true } : { id, kriterium, text });
+    const k = (sendung(id) || { profil: { kriterien: [] } }).profil.kriterien.find((x) => x.id === kriterium) || {};
+    const r = await api('containerimport_eudr_quittung', aufheben ? { id, kriterium, aufheben: true } : { id, kriterium, text, schluessel: k.schluessel || '' });
+    if (r.status === 409 && !aufheben && await laden(true)) { sendungPruefungNeu(false); toast(fehlerText(r, 'Der Punkt hat sich geändert'), true); return; }
     if (!uebernehmen(r, aufheben ? 'Die Quittung konnte nicht aufgehoben werden' : 'Der Punkt konnte nicht quittiert werden')) return;
     toast(aufheben ? 'Quittung aufgehoben – der Punkt ist wieder offen.' : 'Punkt quittiert.');
-    sendungPruefungNeu();
+    sendungPruefungNeu(false);
   }
   /* Reiter im Fenster „Container“ wechseln; die Wahl bleibt für das nächste Öffnen (auch nach Speichern) */
   function sendungReiter(k) {
@@ -631,7 +638,9 @@
   function sendungAusFenster() {
     const f = $('#sendung-inhalt'), w = werte(f), alt = sendung(f.dataset.id);
     return {
-      id: f.dataset.id, rev: alt ? alt.rev : 0, aktiv: alt ? alt.aktiv : true, partie: w.partie, akte: w.akte, container: w.container, stand: w.stand, nummer: w.nummer,
+      // Revision beim Öffnen des Fensters, nicht die aus S.d: eine Prüfung oder Quittung im offenen Fenster holt den neuen
+      // Stand, die Felder zeigen aber weiter den alten – eine fremde Änderung dazwischen muss 409 ergeben
+      id: f.dataset.id, rev: Number(f.dataset.rev) || 0, aktiv: alt ? alt.aktiv : true, partie: w.partie, akte: w.akte, container: w.container, stand: w.stand, nummer: w.nummer,
       ...lieferantAus(w.lieferant, alt), schlachthof: w.schlachthof, land: w.land, ware: w.ware, hs: w.hs, mengeKg: w.mengeKg,
       schlachtVon: w.schlachtVon, schlachtBis: w.schlachtBis, lose: w.lose, betriebe: w.betriebe || [], offeneNummern: w.offeneNummern || [], notiz: w.notiz,
       nachweis: { erklaerung: w.n_erklaerung, rueckverfolgung: w.n_rueckverfolgung, haltung: w.n_haltung, legalitaet: w.n_legalitaet }, dds: { referenz: w.d_referenz, datum: w.d_datum },
@@ -673,7 +682,7 @@
         <p class="ci-vorschlag ${p.stand}">${icon(p.stand === 'ok' ? 'haken' : 'warn')}<span>${esc(p.vorschlag)}</span></p>
         ${feld('Ergebnis der Risikobewertung', 'ergebnis', p.vernachlaessigbar === 'ja' ? 'vernachlaessigbar' : 'nicht_vernachlaessigbar', { breit: true, wahl: [
           ...(p.vernachlaessigbar === 'nein' ? [] : [['vernachlaessigbar', 'Risiko vernachlässigbar – Sorgfaltserklärung wird abgegeben']]), ['nicht_vernachlaessigbar', 'Risiko nicht vernachlässigbar – Ware wird nicht in Verkehr gebracht']] })}
-        ${feld('Begründung', 'begruendung', '', { lang: 4, breit: true, hinweis: { ja: 'Was wurde geprüft, was wurde unternommen?', begruendung: 'Für „vernachlässigbar“ Pflicht, weil noch Punkte offen sind: Warum ist das Risiko trotzdem vernachlässigbar?',
+        ${feld('Begründung', 'begruendung', '', { lang: 4, breit: true, hinweis: { ja: 'Was wurde geprüft, was wurde unternommen?', begruendung: 'Für „vernachlässigbar“ Pflicht, weil noch Punkte offen oder quittiert sind: Warum ist das Risiko trotzdem vernachlässigbar?',
           nein: 'Solange ein Kriterium kritisch ist, kann das Risiko nicht als vernachlässigbar bewertet werden.' }[p.vernachlaessigbar] })}
         <p class="ci-klein ci-leise">Mit dem Abschluss werden Risikoprofil und Farmer so festgehalten, wie sie jetzt sind. Spätere Änderungen an den Farmern ändern diese Bewertung nicht. Stand, Container- und Aktennummer lassen sich weiter pflegen.</p></div>
         <div class="dlg-foot"><button class="ci-knopf" type="button" data-zu>Abbrechen</button><button class="ci-knopf primaer" type="submit">Abschließen</button></div>`;
