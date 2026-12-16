@@ -476,3 +476,22 @@ Kriterium bleiben.
   Schnittstelle bei VISEC; **ein echter Abruf ist noch nicht geprüft** (Schritt 4).
 - **Rückfall:** `sh /opt/wochenangebot/deploy/release-zurueck.sh`. Die Vorversion liest alle Container weiter und behält die
   DTE-Nummern beim Speichern; sie zeigt Bereich und Kriterium nicht.
+
+## 18. Landrechte: eigene Prüfung in LandMark (ab dem Release mit LandMark)
+
+Auftrag des Inhabers 16.12.2026: [LandMark](https://landmarkmap.org/map) als eigenen Punkt in der EUDR-Prüfung.
+LandMark (World Resources Institute u. a., CC BY 4.0) zeigt Land indigener Völker und lokaler Gemeinschaften.
+
+- **Im Fenster „Farmer“** steht unter „Eigene Gegenprüfung: Entwaldung und Landrechte“ ein Verweis auf LandMark. Lage der
+  Fläche dort ansehen (Ebenen „Indigenous Peoples’ and Local Community Lands“ und „Indicative Areas“) und das Ergebnis
+  mit dem Portal „LandMark (Landrechte)“ eintragen: „ohne Befund“ = keine Überschneidung, „Befund“ = Überschneidung.
+  Ein Feld „Baumverlust“ gibt es dafür nicht.
+- **Neuer Punkt im Risikoprofil** „Indigenes und Gemeinschaftsland (eigene Prüfung in LandMark)“: offen, solange ein
+  Farmer nicht in LandMark geprüft ist; kritisch bei einem Befund (jüngster Eintrag zählt); sonst in Ordnung. Ein
+  LandMark-Eintrag zählt nie für die Gegenprüfung der Entwaldung und umgekehrt.
+- **Folge ab dem Release:** Farmer ohne LandMark-Prüfung zeigen Gelb, Container mit offener Bewertung einen offenen Punkt
+  mehr. Abgeschlossene Bewertungen bleiben unverändert (Schnappschuss, GR-106).
+- **Nichts geht an LandMark:** Es gibt keinen Abruf vom Server und keine Kartenebene; LandMark öffnet der Bearbeiter selbst.
+  Fehlen dort Daten, heißt das nicht, dass keine Rechte bestehen.
+- **Rückweg:** Vorversion einspielen. Achtung: Die Vorversion kennt das Portal „landmark“ nicht – eingetragene
+  LandMark-Prüfungen zählen dort als Gegenprüfung der Entwaldung, und das Fenster „Farmer“ kann sie nicht anzeigen.

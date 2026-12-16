@@ -143,7 +143,7 @@ check('Stand: Lieferanten der Stammdaten zur Auswahl – nur Nummer und Name, na
       and L.call('containerimport_start')[1]['lieferanten'] == [] and list(r['staende']) == ['gekauft', 'unterwegs', 'dokumente', 'angekommen'] and 'Asunción' not in json.dumps(r, ensure_ascii=False) and '1.234.567' not in json.dumps(r), r.get('lieferanten'))
 check('bearbeiten: Stand mit Ländern und Portalen', st == 200 and r['rechte']['bearbeiten'] and r['laender']['PY'] == {'name': 'Paraguay', 'klasse': 'standard'}
       and r['laender']['NZ'] == {'name': 'Neuseeland', 'klasse': None}   # wählbar, Einstufung nicht hinterlegt
-      and set(r['portale']) == {'gnw', 'whisp', 'sonst'} and r['portale']['gnw']['name'] == 'Global Nature Watch', (st, r))
+      and set(r['portale']) == {'gnw', 'whisp', 'landmark', 'sonst'} and r['portale']['landmark']['thema'] == 'landrechte' and r['portale']['gnw']['name'] == 'Global Nature Watch', (st, r))
 
 # ---------- Dateien prüfen (ohne zu speichern) ----------
 st, r = L.call('containerimport_eudr_pruefen', {'dateien': [DATEI, BERICHT]})
@@ -414,6 +414,17 @@ check('zwei Portale: der ältere Befund des einen bleibt kritisch, bis dasselbe 
 I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[0], 'portal': 'whisp', 'datum': '2026-11-11'})
 check('zwei Portale: nach der Entwarnung wieder in Ordnung', betrieb('Estancia Ejemplo Norte')['bewertung']['gegenpruefung'] == 'ok')
 
+# LandMark (Landrechte, Auftrag des Inhabers 16.12.2026): eigener Punkt im Profil, zählt nie als Entwaldung
+s = stand()['sendungen'][0]
+check('LandMark: ohne Prüfung ist der Punkt „Landrechte“ offen', profil(s)['landrechte'] == 'offen' and betrieb('Estancia Beispiel')['bewertung']['landrechte'] == 'offen', s['profil'])
+st, r = I.call('containerimport_eudr_gegenpruefung', {**P, 'id': gut[1], 'portal': 'landmark', 'datum': '2026-11-13', 'ergebnis': 'befund', 'verlustHa': '3', 'bemerkung': 'überschneidet indigenes Land'})
+eb = betrieb('Estancia Beispiel')
+check('LandMark mit Befund: Landrechte kritisch, Entwaldung bleibt ok, kein Baumverlust gespeichert', st == 200 and profil(r['sendungen'][0])['landrechte'] == 'kritisch'
+      and eb['bewertung']['gegenpruefung'] == 'ok' and eb['ampel'] == 'rot' and next(p for p in eb['pruefungen'] if p['portal'] == 'landmark')['verlustHa'] is None, eb['bewertung'])
+for i in gut[:2]:
+    I.call('containerimport_eudr_gegenpruefung', {**P, 'id': i, 'portal': 'landmark', 'datum': '2026-11-14', 'verlustHa': '', 'bemerkung': 'keine Überschneidung'})
+check('LandMark ohne Befund: Landrechte in Ordnung', profil(stand()['sendungen'][0])['landrechte'] == 'ok', stand()['sendungen'][0]['profil'])
+
 # ---------- Abschluss ----------
 s = stand()['sendungen'][0]
 check('offene Punkte: „vernachlässigbar“ nur mit Begründung (422)', s['profil']['stand'] == 'offen' and s['profil']['vernachlaessigbar'] == 'begruendung' and I.call('containerimport_eudr_sendung_abschluss', {'id': sid, 'rev': s['rev'], 'ergebnis': 'vernachlaessigbar', 'begruendung': 'ok'})[0] == 422)
@@ -660,7 +671,7 @@ with sync_playwright() as pw:
     b = betrieb('Estancia Beispiel')
     check('Einlesen: Farmer aktualisiert (kein Doppelter), Quelle mit Dateiname und Prüfsumme, dem Container zugeordnet', len(stand()['betriebe']) == 6 and b['quelle']['datei'] == 'Compliance_Report_Estancia_Beispiel.pdf'
           and len(b['quelle']['sha256']) == 64 and b['quelle']['sha256'] != 'a' * 64 and b['region'] == 'BEISPIELDEPARTAMENTO' and b['ort'] == 'MUSTERORT' and b['bericht']['datum'] == '2026-11-04'
-          and b['bericht']['bilderBis'] == 2025 and len(b['pruefungen']) == 2 and b['id'] in stand()['sendungen'][0]['betriebe'], b)
+          and b['bericht']['bilderBis'] == 2025 and len(b['pruefungen']) == 4 and b['id'] in stand()['sendungen'][0]['betriebe'], b)
 
     # Original im QM-System: nur die übernommene Datei, im Eingang unter „EUDR/<Lieferant>“ (Schrägstrich im Namen ist kein Ordner)
     eingang = [f for f in _json(storage_raw('qs-ablage'))['liste'] if f.get('ziel') == 'eingang']
@@ -696,12 +707,15 @@ with sync_playwright() as pw:
           p.evaluate("""() => { const t = document.createElement('span'); t.style.color = 'var(--r-akzent-text)'; document.querySelector('#dlg-betrieb').append(t); const soll = getComputedStyle(t).color; t.remove();
             return getComputedStyle(document.querySelector('#dlg-betrieb a[href*="openstreetmap"]')).color === soll; }"""))
     p.wait_for_function("document.querySelector('#betrieb-karte')?.dataset.karte === 'bereit'")
-    check('Farmer: Umriss mit vier Eckpunkten, Maßstab, Lage im Land; Verweise auf Global Nature Watch und Whisp', p.locator('#betrieb-karte .ci-k-ecke').count() == 4 and p.inner_text('#betrieb-karte .ci-k-massstab').strip() in ('500 m', '1 km')
-          and p.locator('#betrieb-karte .ci-k-lage svg').count() == 1 and p.eval_on_selector_all('#dlg-betrieb .ci-portale a', 'as => as.map(a => a.hostname)') == ['www.globalnaturewatch.org', 'whisp.openforis.org']
+    check('Farmer: Umriss mit vier Eckpunkten, Maßstab, Lage im Land; Verweise auf Global Nature Watch, Whisp und LandMark', p.locator('#betrieb-karte .ci-k-ecke').count() == 4 and p.inner_text('#betrieb-karte .ci-k-massstab').strip() in ('500 m', '1 km')
+          and p.locator('#betrieb-karte .ci-k-lage svg').count() == 1 and p.eval_on_selector_all('#dlg-betrieb .ci-portale a', 'as => as.map(a => a.hostname)') == ['www.globalnaturewatch.org', 'whisp.openforis.org', 'landmarkmap.org']
           and p.eval_on_selector_all('#dlg-betrieb a[target=_blank]', 'as => as.every(a => a.rel.includes("noopener"))'))
+    p.select_option('#dlg-betrieb [name=p_portal]', 'landmark')
+    check('Farmer: bei LandMark (Landrechte) kein Feld „Baumverlust“', p.locator('#dlg-betrieb [name=p_verlustHa]').is_hidden())
+    p.locator('#dlg-betrieb .ci-portale').scroll_into_view_if_needed(); shot(p, os.path.join(SH, 'containerimport-landmark-1280.png'))
     p.select_option('#dlg-betrieb [name=p_portal]', 'gnw'); p.fill('#dlg-betrieb [name=p_bemerkung]', 'ohne Auffälligkeit'); p.click('#betrieb-pruefung')
-    p.wait_for_function("document.querySelectorAll('#dlg-betrieb .ci-pruefungen li').length === 3")
-    check('Farmer: Gegenprüfung aus dem Fenster eingetragen', len(betrieb('Estancia Beispiel')['pruefungen']) == 3)
+    p.wait_for_function("document.querySelectorAll('#dlg-betrieb .ci-pruefungen li').length === 5")
+    check('Farmer: Gegenprüfung aus dem Fenster eingetragen', len(betrieb('Estancia Beispiel')['pruefungen']) == 5)
     shot(p.locator('#dlg-betrieb'), os.path.join(SH, 'containerimport-betrieb-1280.png'))
     p.keyboard.press('Escape'); p.wait_for_selector('#dlg-betrieb', state='hidden')
 

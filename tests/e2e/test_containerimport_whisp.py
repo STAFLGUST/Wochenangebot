@@ -277,6 +277,7 @@ with sync_playwright() as pw:
     m.click('#betrieb-whisp'); m.wait_for_selector('#betrieb-whisp-nehmen', timeout=30000)
     check('Handy 390 px: Ergebnis ohne waagerechtes Scrollen', m.evaluate("document.querySelector('#betrieb-whisp-ergebnis').scrollWidth <= document.querySelector('#betrieb-whisp-ergebnis').clientWidth + 1"))
     m.locator('#betrieb-whisp-ergebnis').scroll_into_view_if_needed(); shot(m, os.path.join(SH, 'containerimport-whisp-390-dunkel.png'))
+    m.locator('#dlg-betrieb .ci-portale').scroll_into_view_if_needed(); shot(m, os.path.join(SH, 'containerimport-landmark-390-dunkel.png'))
     m.context.close()
     br.close()
 

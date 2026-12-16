@@ -39,6 +39,8 @@ check('eigene Farmer-Nummer: fortlaufend in der Reihenfolge des Anlegens, neben 
       st == 200 and [(b['farmerNr'], b['kennung']) for b in r['betriebe']] == [('F-0001', '12.345'), ('F-0002', 'PY-2002')], (st, r.get('error')))
 uno, dos = betrieb('Estancia Uno', r), betrieb('Estancia Dos', r)
 I.call('containerimport_eudr_gegenpruefung', {'id': uno['id'], 'portal': 'gnw', 'datum': stand(I)['heute'], 'ergebnis': 'ohne_befund'})
+check('Farmer ohne Prüfung in LandMark bleibt gelb (Landrechte offen)', betrieb('Estancia Uno')['ampel'] == 'gelb' and betrieb('Estancia Uno')['bewertung']['landrechte'] == 'offen')
+I.call('containerimport_eudr_gegenpruefung', {'id': uno['id'], 'portal': 'landmark', 'datum': stand(I)['heute'], 'ergebnis': 'ohne_befund'})
 check('Farmer mit Bericht und eigener Prüfung ohne Befund ist grün', betrieb('Estancia Uno')['ampel'] == 'gruen', betrieb('Estancia Uno')['bewertung'])
 
 st, r = speichern(farmer('Estancia Doppelt', '12 345', -57.3))
