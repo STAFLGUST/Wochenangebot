@@ -53,7 +53,7 @@ function whisp_antwort(int $status, ?array $json): array
         $code === 'validation_plot_too_large' => 'Die Fläche ist für Whisp zu groß (Grenze von Whisp: 100.000 ha, Stand 11/2026).',
         str_starts_with($code, 'validation_') => 'Whisp nimmt diesen Umriss nicht an (' . $code . ').',
         default => 'Whisp meldet einen Fehler. Bitte später erneut versuchen.',
-    }, $status === 401 ? 503 : 502);
+    }, $status === 401 ? 503 : ($status === 429 ? 429 : 502));   // 429: die Oberfläche bricht eine Abfrage für alle Farmer ab (eudr-alle.js)
 }
 
 /* Abfrage für einen Umriss starten – die Funktion bekommt nur die Geometrie, Namen kann sie nicht versenden */

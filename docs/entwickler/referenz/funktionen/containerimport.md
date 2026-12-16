@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-39 Dateien, 421 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+40 Dateien, 435 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -87,14 +87,16 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_betrieb_pruefen(b, alt)` – Felder eines Betriebs aus der Eingabe prüfen (ohne id, rev, Zeitstempel und Gegenprüfungen).
 - `eudr_original_vermerken(liste, ablage, me)` – An allen Betrieben, die aus der Datei mit dieser Prüfsumme stammen, vermerken, wo ihr Original im QM-System liegt ($ablage = Antwort von qs_eingang_hochladen).
 - `eudr_geo_kennung(g)` – Kennung der Geometrie zum Wiedererkennen derselben Fläche
-- `eudr_geo_befunde(b)` – Befunde des Umrisses eines Betriebs.
+- `eudr_geo_befunde(b, kennung)` – Befunde des Umrisses eines Betriebs.
 - `eudr_bekannt_tabelle(liste)` – Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren bzw. Umriss → Betrieb
 - `eudr_bekannt(neu, tabelle)` – Gespeicherter Betrieb, der zu einem eingelesenen passt: gleiche Nummer aus den Papieren im selben Land, sonst dieselbe Geometrie
 - `eudr_portal_thema(portal)` – Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen)
-- `eudr_pruefungen_aktuell(b)`
+- `eudr_pruefung_befund(p)` – Gegenprüfung mit Befund: Ergebnis „Befund“ oder Baumverlust über 0 (bei LandMark gibt es keinen Baumverlust)
+- `eudr_pruefungen(b, kennung)` – Gegenprüfungen eines Betriebs mit „ungueltig“: warum eine Entwarnung nicht mehr zählt – 'flaeche' (der Umriss wurde seither geändert; $kennung = …
+- `eudr_pruefungen_aktuell(pruefungen)` – Gegenprüfungen, die im Risikoprofil zählen ($pruefungen aus eudr_pruefungen): je Portal die jüngste, und die nur, solange sie gilt.
 - `eudr_betrieb_sicht(b)` – Betrieb für die Oberfläche: gespeicherte Felder plus abgeleitete Kennzahlen und Befunde. stand: „fehler“ (Geolokalisierung so nicht einreichbar), „hinweis“ …
-- `eudr_betrieb_bewertung(b, geoStand)` – Bewertung eines Betriebs je Thema (ok \| offen \| kritisch): das Risikoprofil der Sendung und die Farbe auf der Karte lesen sie hier ab. Was erst mit der …
-- `eudr_pruefung_pruefen(b, me)` – Eine Gegenprüfung aus der Eingabe prüfen
+- `eudr_betrieb_bewertung(b, geoStand, alle)` – Bewertung eines Betriebs je Thema (ok \| offen \| kritisch): das Risikoprofil der Sendung und die Farbe auf der Karte lesen sie hier ab. Was erst mit der …
+- `eudr_pruefung_pruefen(b, me, kennung)` – Eine Gegenprüfung aus der Eingabe prüfen; $kennung = eudr_geo_kennung des geprüften Umrisses (gilt nur für ihn, eudr_pruefungen)
 
 **Dateien einlesen**
 
@@ -248,7 +250,8 @@ _Container-Import · EUDR_
 
 - `ci_landmark_pfad()`
 - `ci_landmark_db()` – Verbindung (nur lesend) oder null, wenn die Datei fehlt oder ein unbekanntes Format hat
-- `ci_landmark_stand()` – Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'erzeugt', 'flaechen', 'punkte', 'laender' => [ISO3…], 'ebenen' => ['indikativ', …
+- `ci_landmark_stand()` – Stand der Daten: ['version' => 'v202606', 'datenstand' => '06/2026', 'alt' => ci_landmark_alt, 'erzeugt', 'flaechen', 'punkte', 'laender' => [ISO3…], …
+- `ci_landmark_alt(version, jetzt)` – Fassung „vJJJJMM“ mehr als LM_ALT_MONATE Monate vor $jetzt (Unix-Zeit, sonst heute)?
 - `ci_landmark_ringe(blob, x0, y0, kx, ky)` – Ringe aus dem Format der Datei als flache Listen in Metern um den Mittelpunkt ($x0/$y0 in Grad, $kx/$ky Meter je Grad)
 - `ci_lm_innen(px, py, ringe, budget)` – Liegt der Punkt innerhalb der Ringe (gerade/ungerade über die Ringe EINER Fläche: Löcher zählen richtig)?
 - `ci_lm_punkt_strecke(px, py, ax, ay, bx, by)`
@@ -344,6 +347,8 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `landmarkZeigen(b, darf)` – Abgleich mit LandMark auf dem eigenen Server (containerimport_eudr_landmark, landmark.php): Flächen und Orte indigener Völker und lokaler Gemeinschaften im …
 - `vorschlagNehmen(d, portal)` – Vorschlag (Bildauswertung oder Whisp) in das Formular der Gegenprüfung schreiben; der Bearbeiter entscheidet und trägt selbst ein. dataset: ergebnis ('' = …
 - `whispPruefen()` – Whisp für den geöffneten Betrieb abfragen (Server: containerimport_eudr_whisp).
+- `whispAbfragen(id, warte, offen)` – Whisp für einen Farmer abfragen und nachfragen, bis das Ergebnis da ist, solange offen() gilt; warte(prozent) meldet den Fortschritt.
+- `whispDeuten(ergebnis)` – Deutung eines Whisp-Ergebnisses mit den Quellen aus dem Geodaten-Katalog: { katalog, e } (eudr-whisp.js)
 - `whispZeigen(el, ergebnis, b)` – Ergebnis von Whisp als Vorschlag zeigen (Deutung: eudr-whisp.js); „Übernehmen“ füllt nur das Formular
 - `betriebAusFenster(b, w)` – Felder des Fensters als Betrieb für den Server
 - `betriebSpeichern(zusatz)`
@@ -426,6 +431,19 @@ _STAFL-Plattform · Modul Container-Import – Bereich „Dokumente“ im Fenste
 **Arten ändern, Entfernen, Checkliste**
 
 - `senden(action, body, erfolg)`
+
+## `app/module/containerimport/eudr-alle.js`
+
+_STAFL-Plattform · Modul Container-Import – Kasten „Alle Farmer auf einmal“ im Reiter „Prüfung“ eines Containers (Auftrag des Inhabers 16.12.2026: weniger Klicks in der Prüfung, Daten aktuell halten)._
+
+- `abarbeiten(liste, n, weiter, arbeit)` – Arbeit für eine Liste, höchstens n zugleich, solange weiter() gilt (Fenster offen, derselbe Container)
+- `landmarkEiner(l, b)`
+- `whispEiner(l, b)`
+- `whispAlle()`
+- `alleEintragen()` – Genau die Liste eintragen, die zur Bestätigung stand (l.bestaetigen) – später eintreffende Ergebnisse nicht
+- `zelle(l, b, q)`
+- `zeigen()`
+- `pruefung(s)` – Haken „pruefung“ (gpZeigen): beim Zeigen des Reiters und nach jeder Prüfung.
 
 ## `app/module/containerimport/eudr-auswertung.js`
 
@@ -812,6 +830,7 @@ _Container-Import · EUDR_
 **Fehler von Whisp**
 
 - `seite(user, vp, schema)`
+- `quadrat(name, x)` – Alle Farmer eines Containers auf einmal (eudr-alle.js): Whisp nur auf Knopfdruck, dann alle Vorschläge übernehmen
 
 ## `tests/unit/test_ci_kalkulation.py`
 

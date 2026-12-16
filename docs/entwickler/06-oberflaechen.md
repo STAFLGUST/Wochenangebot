@@ -1139,6 +1139,19 @@ Caddy setzt auf allen Hosts `script-src 'self'` (ohne `'unsafe-inline'`), `conne
   (`app/api/module/containerimport/visec.php`), der Token `VISEC_API_TOKEN` kommt nie in den Browser; die Antworten liegen
   je Container und DTE im Dokument `containerimport-visec` und stehen als `visec` am Container im Stand. Tests: Gruppe
   `containerimport_visec` mit nachgebautem Dienst.
+  **Alle Farmer auf einmal** (Reiter „Prüfung“, Auftrag des Inhabers 16.12.2026): `eudr-alle.js` hängt sich an den Haken
+  `pruefung` (`gpZeigen` ruft ihn beim Zeigen des Reiters, nach jeder Prüfung und beim Wechsel des Farmers) und zeichnet in
+  `#sendung-alle`. LandMark läuft von selbst für Farmer mit `bewertung.landrechte === 'offen'`, Whisp nur auf Knopfdruck
+  (`STAFL_CI.whispAbfragen` und `whispDeuten` – dieselben Funktionen wie „In Whisp prüfen“), wenige
+  Anfragen zugleich (`GLEICHZEITIG`: LandMark 1, Whisp 2; Abbruch bei 429/503 von `containerimport_eudr_whisp`). Ergebnisse liegen nur im Browser (`lauf`, je Container) und gelten nur für die `flaecheKennung`, an der
+  sie entstanden sind. „Alle eindeutigen Vorschläge übernehmen“ schickt sie nach Bestätigung als `liste` an
+  `containerimport_eudr_gegenpruefung` (alle oder keine, jede mit `flaeche`; 409, wenn ein Umriss inzwischen ein anderer ist).
+  **Gültigkeit** entscheidet nur der Server: `eudr_pruefungen` vermerkt je Entwarnung `ungueltig` ('alt' = älter als
+  `EUDR_PRUEFUNG_MONATE`, 'flaeche' = anderer Umriss als beim Eintragen; ein Befund – `eudr_pruefung_befund` – nie),
+  `eudr_pruefungen_aktuell` nimmt je Portal die jüngste und nur, wenn sie gilt, und daraus rechnet `eudr_betrieb_bewertung`. Die Oberfläche liest `bewertung` und `pruefungenAktuell`, nie selbst das Datum.
+  Den Datenstand von LandMark meldet `ci_landmark_stand()['alt']` (älter als `LM_ALT_MONATE`); die Seite zeigt dann
+  `landmarkAltHtml`. Tests: Gruppen `containerimport_landmark` (Gültigkeit, Sammeleintrag, Kasten, alter Datenstand) und
+  `containerimport_whisp` (Whisp für alle, Übernahme), Unit-Test `tests/unit/test_landmark.py` (`ci_landmark_alt`).
   **Reiter „Kalkulation“** (Auftrag des Inhabers 20.11.2026): `kalkulation.js`/`kalkulation.css`, Aktionen in eigener Datei
   `app/api/aktionen/containerimport_kalkulation.php` (eingebunden am Ende von `aktionen/containerimport.php`), Regeln in
   `app/api/module/containerimport/kalkulation.php`. Gerechnet wird nur auf dem Server: `ci_kalkulation_rechnen(eingabe, saetze)`
