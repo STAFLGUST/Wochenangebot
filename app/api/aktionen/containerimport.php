@@ -34,7 +34,7 @@ switch ($action) {
             header('Cache-Control: no-store');
             $darf = may($me, 'containerimport.eudr_bearbeiten');
             respond(['ok' => true, 'name' => $me['name'], 'rechte' => ['bearbeiten' => $darf, 'whisp' => $darf && whisp_eingerichtet(), 'visec' => $darf && ci_visec_eingerichtet()],
-                'lieferanten' => $darf ? eudr_lieferanten() : []] + eudr_stand());   // Stammdaten nur zum Auswählen und nur hier, nicht in jeder Antwort
+                'lieferanten' => $darf ? eudr_lieferanten() : [], 'traces' => ci_traces_stand($me)] + eudr_stand());   // Stammdaten nur zum Auswählen und nur hier, nicht in jeder Antwort; traces: Übermittlung an TRACES (traces.php)
         }
 
         /* Geodaten-Katalog GEOS-EUDR (Thünen-Institut, MIT-Lizenz): öffentliche Metadaten offener Geodatensätze zu Wald, nur
@@ -436,3 +436,4 @@ switch ($action) {
 }
 
 require __DIR__ . '/containerimport_kalkulation.php';   // Kalkulation je Container (eigene Datei)
+require __DIR__ . '/containerimport_traces.php';        // Sorgfaltserklärung an TRACES (eigene Datei)

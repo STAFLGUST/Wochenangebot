@@ -559,3 +559,82 @@ Auftrag des Inhabers 16.12.2026 („geht das nicht automatisch?“): LandMark-Pr
 - **Ohne geladene Daten** zeigt der Kasten „noch nicht geladen“; LandMark lässt sich wie bisher selbst öffnen.
 - **Neue Aktion** `containerimport_eudr_landmark` (GET, „EUDR ansehen“). **Rückweg:** Vorversion einspielen (der Kasten
   fehlt dann); Daten entfernen mit `sh deploy/landmark-laden.sh entfernen`.
+
+## 22. Sorgfaltserklärung an TRACES übermitteln (ab dem Release mit der TRACES-Anbindung)
+
+Auftrag des Inhabers 16.12.2026: Die Sorgfaltserklärung (DDS) eines Containers soll direkt aus dem Dashboard an das
+EU-Informationssystem TRACES gehen, statt sie dort von Hand abzutippen; Referenz- und Verifikationsnummer stehen danach am
+Container (die Importabteilung braucht die Referenznummer für die Zollanmeldung). **Gebaut und getestet nur gegen die
+Testumgebung von TRACES (Acceptance).** Produktion erst, wenn der Inhaber das ausdrücklich in `.env` umstellt. Ohne Zugangsdaten
+auf dem Server gibt es den Knopf nicht; die Nummern lassen sich wie bisher von Hand eintragen. Weil sich die
+Container-Beschreibung ändert (neue Umgebungsvariablen), startet dieses Release alle Container neu (kurze Unterbrechung).
+
+**So arbeitet man damit:** Fenster „Container“ → Reiter „Daten“ → unter „Sorgfaltserklärung im EU-Informationssystem (TRACES)“
+steht der Bereich „Übermittlung an TRACES“ mit der Umgebung (gelb „Testumgebung“, rot „Produktion“).
+
+1. Bewertung mit „Risiko vernachlässigbar“ abschließen (vorher gibt es keinen Knopf). Zolltarifnummer (Auswahl der
+   Rinder-Positionen, z. B. 0201 30) und „Menge netto (kg)“ müssen am Container stehen; fehlen sie, lassen sie sich nach dem
+   Abschluss **einmal** nachtragen.
+2. „An TRACES übermitteln (Testumgebung)“ → die Bestätigung nennt, was hinausgeht → „Jetzt übermitteln“. Der Container wird
+   vorher gespeichert; während der Übermittlung (bis rund eine Minute) ist das Fenster gesperrt.
+3. TRACES vergibt die Referenznummer erst nach seiner Prüfung – laut TRACES frühestens eine Stunde nach dem Übermitteln
+   nachsehen. „Status bei TRACES abrufen“ holt Stand, Referenz- und Verifikationsnummer und trägt beide in die Felder der
+   Sorgfaltserklärung ein (Datum = Tag der Übermittlung). Danach lassen sich diese Felder nicht mehr von Hand ändern.
+4. Lehnt TRACES ab, steht der Grund am Container; dann kann eine neue Erklärung übermittelt werden (interne Referenz
+   „Partie/2“ usw.), die abgelehnte bleibt unter „Frühere Übermittlungen“ sichtbar.
+
+**Was übermittelt wird** (Schnittstelle V4, `EUDRDueDiligenceStatementServiceV4`, aufgebaut nach WSDL/XSD von TRACES und den
+offiziellen Beispielen): Rolle OPERATOR, Tätigkeit IMPORT, interne Referenz = Partienummer, eine Ware mit Bezeichnung („Ware“,
+höchstens 150 Zeichen), Nettomasse in kg und Zolltarifnummer, je Farmer des **Abschlusses** mit einreichbarer Fläche ein Erzeuger
+(Land, Name des Erzeugers bzw. Farmers, Fläche als GeoJSON wie in der Datei „GeoJSON für TRACES“), Geolokalisierung
+**vertraulich** (wird nicht an Abnehmer weitergegeben). Nicht übermittelt: Land der Tätigkeit und Eingangsland (laut XSD
+freiwillig), Kommentar, gruppierte Erklärungen. Zolltarifnummern nur Rinder nach Anhang I der EUDR (0102, 0201, 0202,
+0206 10/22/29, 1602 50; Häute und Leder seit der Delegierten VO (EU) 2026/2102 nicht mehr) – Liste `CI_TRACES_HS` in
+`app/api/module/containerimport/traces.php`, vor Verwendung prüfen.
+
+**Nie doppelt:** Der Server merkt sich die Übermittlung unter der Sperre der Container vor, sendet und trägt dann die Kennung
+von TRACES ein. Lehnt TRACES ab (Fehlermeldung mit Feld und Code von TRACES), bleibt am Container nichts hängen. Geht die
+Antwort verloren (Abbruch, Zeitlimit), bleibt der Container gesperrt („Ausgang unklar“); „Status bei TRACES abrufen“ sucht dann
+über die interne Referenz: gefunden → eingetragen, nicht gefunden → wieder frei. Den Stand fragt der Server höchstens einmal
+je Minute und Container ab (TRACES bittet, nicht in kurzer Folge nachzufragen).
+
+**API-Zugang beantragen und einrichten (einmal; nur der Inhaber bzw. mit seiner Freigabe):**
+
+1. In der **Testumgebung** von TRACES (https://acceptance.eudr.webcloud.ec.europa.eu/tracesnt/) anmelden – der Betreiber
+   (Standard-Fleisch) muss dort angelegt und der Nutzer verknüpft sein (Testumgebung und Produktion sind getrennt).
+2. Profil → „Edit Profile“: der Wert „username“ ist der **Benutzername**. Abschnitt „Web Services Access“ → „Active“ →
+   „Authentication Key“ (40 Zeichen, 2 Jahre gültig, Verlängerung ab 180 Tage vor Ablauf) ist der **Schlüssel**; dort steht auch
+   die **Client-ID** (WebServiceClientId). Fehlt der Abschnitt oder der Knopf: Zugang per E-Mail an SANTE-TRACES@ec.europa.eu
+   beantragen (Betreff beginnt mit „EUDR API“, Entwurf im PR).
+3. In `.env` auf dem Server ergänzen (nie ins Repository, nie in einen Chat):
+   `TRACES_API_BENUTZER=…`, `TRACES_API_SCHLUESSEL=…`, `TRACES_CLIENT_ID=…`; `TRACES_URL` leer lassen (= Testumgebung).
+4. `docker compose up -d app-mitarbeiter`
+5. Prüfen: als Administrator einen Container öffnen → „Verbindung testen“ (Echo-Dienst, nur Testumgebung) muss „OK“ melden.
+   Danach einen Test-Container übermitteln und nach einer Stunde den Stand abrufen. Das ist der erste echte Aufruf –
+   weicht etwas ab, bitte Bildschirmfoto und Meldung zurückmelden.
+
+**Produktion (nur auf ausdrückliche Entscheidung des Inhabers):** Zugang in der Produktion von TRACES genauso holen, in `.env`
+die drei Werte der Produktion eintragen und `TRACES_URL=https://eudr.webcloud.ec.europa.eu/tracesnt/` setzen, Schritt 4. Die
+Seite zeigt dann rot „Produktion“, der Verbindungstest entfällt (gibt es dort nicht). Andere Adressen als diese beiden schalten
+die Übermittlung aus. Erklärungen aus der Testumgebung bleiben am Container mit ihrer Umgebung stehen; ihr Stand lässt sich
+nach dem Umstellen nicht mehr abrufen.
+
+**Abschalten:** die drei Werte in `.env` leeren, Schritt 4. Der Knopf verschwindet; Übermittlungen und Nummern bleiben.
+
+- **Was an TRACES geht:** der Inhalt oben, Benutzername und Client-ID; der Schlüssel nie, nur sein Hash (WS-Security
+  PasswordDigest mit Zeitstempel). Jede Übermittlung, ihr Ergebnis, jede Statusabfrage und jeder Verbindungstest steht im
+  Aktivitätsprotokoll. Für das Verzeichnis der Verarbeitungstätigkeiten: EU-Kommission (TRACES) als Empfänger von Namen der
+  Erzeuger und Flächen der Farmer.
+- **Gespeichert** am Container (Dokument `containerimport-eudr-sendungen`, nur erweitert): `traces` (Umgebung, interne Referenz,
+  Kennung, Stand, Referenz- und Verifikationsnummer, Hinweis und Ablehnungsgrund von TRACES, Mitteilung der Behörde, wer wann
+  übermittelt und abgefragt hat, was gesendet wurde samt Kennung des Schnappschusses, frühere Übermittlungen) und
+  `ddsVerifikation` (neben `dds`, damit die Vorversion sie beim Speichern behält). Neue Aktionen: `containerimport_traces_einreichen`, `containerimport_traces_status` („EUDR bearbeiten“,
+  CSRF), `containerimport_traces_echo` (Administratoren).
+- **Grenzen:** eine Ware je Erklärung (Nummer des Containers); höchstens 1 000 Erzeuger und 25 MB; Ändern oder Zurückziehen
+  einer übermittelten Erklärung (72 Stunden) nur in TRACES selbst. Wird eine Bewertung nach der Übermittlung wieder geöffnet,
+  bleibt die Erklärung bei TRACES unverändert.
+- *Getestet* mit nachgebautem SOAP-Dienst (Gruppe `containerimport_traces`); die gesendete Erklärung wurde gegen die XSD von
+  TRACES geprüft. **Ein echter Aufruf von TRACES ist noch nicht geprüft** (Schritt 5) – es fehlen die Zugangsdaten.
+- **Rückfall:** `sh /opt/wochenangebot/deploy/release-zurueck.sh`. Die Vorversion liest alle Container weiter, behält `traces`
+  und die Verifikationsnummer beim Speichern (unbekannte Felder bleiben), zeigt beides aber nicht; die von TRACES vergebene
+  Referenznummer ist dort wieder von Hand änderbar.

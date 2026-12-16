@@ -80,7 +80,7 @@ Agent: `einkauf` · hängt ab von `plattform`, `verwaltung`, `bestand` · Testgr
 
 Import von Ware aus Drittländern: Container (Lieferant, Partie-, Akten- und Containernummer, Stand) mit ihren Farmern; EUDR (Geolokalisierung, Risikoprofil, GeoJSON für TRACES); später Schlachthöfe, Tracking, Verzollung, Dokumente
 
-Agent: `containerimport` · hängt ab von `plattform`, `qs`, `verwaltung` · Testgruppen: `containerimport`, `containerimport_whisp`, `containerimport_schlachthof`, `containerimport_tracking`, `containerimport_hafen`, `containerimport_farmer`, `containerimport_geodaten`, `containerimport_kalkulation`, `containerimport_dokumente`, `containerimport_visec`, `containerimport_landmark`
+Agent: `containerimport` · hängt ab von `plattform`, `qs`, `verwaltung` · Testgruppen: `containerimport`, `containerimport_whisp`, `containerimport_schlachthof`, `containerimport_tracking`, `containerimport_hafen`, `containerimport_farmer`, `containerimport_geodaten`, `containerimport_kalkulation`, `containerimport_dokumente`, `containerimport_visec`, `containerimport_landmark`, `containerimport_traces`
 
 | Oberfläche | Art | Adresse | Entwicklung | Freigabe |
 | --- | --- | --- | --- | --- |

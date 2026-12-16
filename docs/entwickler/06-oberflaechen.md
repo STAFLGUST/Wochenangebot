@@ -1139,6 +1139,16 @@ Caddy setzt auf allen Hosts `script-src 'self'` (ohne `'unsafe-inline'`), `conne
   (`app/api/module/containerimport/visec.php`), der Token `VISEC_API_TOKEN` kommt nie in den Browser; die Antworten liegen
   je Container und DTE im Dokument `containerimport-visec` und stehen als `visec` am Container im Stand. Tests: Gruppe
   `containerimport_visec` mit nachgebautem Dienst.
+  **Sorgfaltserklärung an TRACES** (Auftrag des Inhabers 16.12.2026, Bereich unter den Feldern der Sorgfaltserklärung im
+  Reiter „Daten“): `traces.js` hängt sich an den Haken `fenster` und zeichnet in `#sendung-traces` (Platzhalter in
+  `containerimport.js`). Den Stand der Einrichtung (`eingerichtet`, `umgebung`, `echo`, Auswahl `hs` der Zolltarifnummern)
+  liefert `containerimport_start` als `traces`; die Auswahl hängt `containerimport.js` als `<datalist id="ci-hs">` an das Feld
+  „Zolltarifnummer“. Übermitteln speichert zuerst (`sendungSpeichern`), dann `containerimport_traces_einreichen` – gesendet
+  wird der gespeicherte Stand. „Status bei TRACES abrufen“ öffnet das Fenster nicht neu (andere Eingaben bleiben): `zeigen`
+  zeichnet nur den Bereich und setzt die Nummern in die Felder `d_referenz`, `d_verifikation` (Feld `ddsVerifikation` des
+  Containers) und `d_datum`, die danach gesperrt sind. Alles, was hinausgeht, baut der Server
+  (`app/api/module/containerimport/traces.php`, Aktionen in `app/api/aktionen/containerimport_traces.php`); Zugangsdaten
+  kommen nie in den Browser. Tests: Gruppe `containerimport_traces` mit nachgebautem SOAP-Dienst.
   **Reiter „Kalkulation“** (Auftrag des Inhabers 20.11.2026): `kalkulation.js`/`kalkulation.css`, Aktionen in eigener Datei
   `app/api/aktionen/containerimport_kalkulation.php` (eingebunden am Ende von `aktionen/containerimport.php`), Regeln in
   `app/api/module/containerimport/kalkulation.php`. Gerechnet wird nur auf dem Server: `ci_kalkulation_rechnen(eingabe, saetze)`

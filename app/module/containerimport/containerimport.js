@@ -538,13 +538,15 @@
         <div class="ci-raster drei">
           ${feld('Partienummer', 'partie', s.partie, { aus: nachtragbar(s.partie), platz: 'interne Referenz des Einkaufs' })}${feld('Aktennummer', 'akte', s.akte, { aus: !darf })}${feld('Containernummer', 'container', s.container, { aus: !darf, platz: 'z. B. MSKU 907032 3', hinweis: HINWEIS_NUMMER[s.containerPruefung] })}
           ${lieferantFeld(s, aus, neu, 'ci-lieferanten')}${feld('Schlachthof', 'schlachthof', s.schlachthof, { wahl: hofWahl, aus: nachtragbar(s.schlachthof) })}${feld('Herkunftsland', 'land', s.land, { wahl: laenderWahl(s.land), aus })}
-          ${feld('Stand', 'stand', s.stand, { wahl: Object.entries(S.d.staende), aus: !darf })}${feld('Ware', 'ware', s.ware, { aus, platz: 'z. B. Rindfleisch, gekühlt, ohne Knochen' })}${feld('Zolltarifnummer', 'hs', s.hs, { aus, platz: 'z. B. 0201' })}
-          ${feld('Menge netto (kg)', 'mengeKg', zahlText(s.mengeKg), { zahl: true, aus })}${feld('Schlachtung von', 'schlachtVon', s.schlachtVon, { typ: 'date', aus })}${feld('Schlachtung bis', 'schlachtBis', s.schlachtBis, { typ: 'date', aus })}
+          ${feld('Stand', 'stand', s.stand, { wahl: Object.entries(S.d.staende), aus: !darf })}${feld('Ware', 'ware', s.ware, { aus, platz: 'z. B. Rindfleisch, gekühlt, ohne Knochen' })}${feld('Zolltarifnummer', 'hs', s.hs, { aus: nachtragbar(s.hs), platz: 'z. B. 0201 30', liste: 'ci-hs' })}
+          <datalist id="ci-hs">${(S.d.traces?.hs || []).map(([nr, text]) => `<option value="${esc(nr)}">${esc(text)}</option>`).join('')}</datalist>
+          ${feld('Menge netto (kg)', 'mengeKg', zahlText(s.mengeKg), { zahl: true, aus: nachtragbar(zahlText(s.mengeKg)) })}${feld('Schlachtung von', 'schlachtVon', s.schlachtVon, { typ: 'date', aus })}${feld('Schlachtung bis', 'schlachtBis', s.schlachtBis, { typ: 'date', aus })}
           ${feld('Auftragsnummer des Lieferanten', 'nummer', s.nummer, { aus, platz: 'z. B. FB26-001' })}
           ${feld('Schlachtlose', 'lose', s.lose, { aus, zwei: true, platz: 'z. B. 2101, 2102, 2103' })}
         </div>
         <h3 class="ci-h">Sorgfaltserklärung im EU-Informationssystem (TRACES)</h3>
-        <div class="ci-raster">${feld('Referenznummer', 'd_referenz', s.dds.referenz, { aus: !darf })}${feld('Abgegeben am', 'd_datum', s.dds.datum, { typ: 'date', aus: !darf })}</div>
+        <div class="ci-raster">${feld('Referenznummer', 'd_referenz', s.dds.referenz, { aus: !darf || !!s.traces?.referenz })}${feld('Verifikationsnummer', 'd_verifikation', s.ddsVerifikation || '', { aus: !darf || !!s.traces?.referenz })}${feld('Abgegeben am', 'd_datum', s.dds.datum, { typ: 'date', aus: !darf || !!s.traces?.referenz })}</div>
+        <div id="sendung-traces"></div>
         ${feld('Notiz', 'notiz', s.notiz, { lang: 2, breit: true, aus: !darf })}
         </div>
 
@@ -664,7 +666,7 @@
       id: f.dataset.id, rev: Number(f.dataset.rev) || 0, aktiv: alt ? alt.aktiv : true, partie: w.partie, akte: w.akte, container: w.container, stand: w.stand, nummer: w.nummer,
       ...lieferantAus(w.lieferant, alt), schlachthof: w.schlachthof, land: w.land, ware: w.ware, hs: w.hs, mengeKg: w.mengeKg,
       schlachtVon: w.schlachtVon, schlachtBis: w.schlachtBis, lose: w.lose, betriebe: w.betriebe || [], offeneNummern: w.offeneNummern || [], notiz: w.notiz,
-      nachweis: { erklaerung: w.n_erklaerung, rueckverfolgung: w.n_rueckverfolgung, haltung: w.n_haltung, legalitaet: w.n_legalitaet }, dds: { referenz: w.d_referenz, datum: w.d_datum },
+      nachweis: { erklaerung: w.n_erklaerung, rueckverfolgung: w.n_rueckverfolgung, haltung: w.n_haltung, legalitaet: w.n_legalitaet }, dds: { referenz: w.d_referenz, datum: w.d_datum }, ddsVerifikation: w.d_verifikation,
       visecDte: w.visecDte,   // Feld aus visec.js; fehlt es (undefined, nicht gesendet), bleiben die gespeicherten Nummern
     };
   }

@@ -312,3 +312,13 @@ body.ci .dlg-foot { border-top: 1px solid var(--r-linie); align-items: center; }
   .ci-dlg-reiter { padding: 8px 12px; }
   .ci-dlg-reiter .ci-reiter button { padding: 0 11px; }
 }
+
+/* Fenster „Container“: Übermittlung der Sorgfaltserklärung an TRACES (traces.js, Auftrag des Inhabers 16.12.2026) */
+.ci-traces { margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--r-linie); border-radius: 12px; overflow-wrap: anywhere; }
+.ci-traces p { margin: 4px 0 0; }
+.ci-traces-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.ci-traces-vorgang { margin-top: 8px; }
+.ci-traces-frueher .ci-traces-vorgang { padding-top: 8px; border-top: 1px solid var(--r-linie); }
+.ci-traces-frueher summary { margin-top: 8px; cursor: pointer; }
+.ci-traces-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px !important; }
+.ci-traces-frage { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--r-neutral-bg); }

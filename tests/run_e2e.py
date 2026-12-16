@@ -89,6 +89,9 @@ SUITES['containerimport_visec'] = (8790, 'data-seed', True, {   # Abfrage von VI
 # LandMark-Daten des Abgleichs (containerimport/landmark.php) aus erfundenen Testflächen, vor dem Lauf erzeugt (karte_test)
 LANDMARK_TEST = os.path.join(WORK, 'landmark-test.sqlite')
 SUITES['containerimport_landmark'] = (8790, 'data-seed', True, {'WA_LANDMARK': LANDMARK_TEST})   # Abgleich der Farmer mit LandMark (Inhaber 16.12.2026)
+SUITES['containerimport_traces'] = (8790, 'data-seed', True, {   # Sorgfaltserklärung an TRACES (nachgebauter SOAP-Dienst auf dem Hilfsport, Testzugang)
+    'WA_TRACES_URL': 'http://127.0.0.1:{AUX}/tracesnt/', 'TRACES_API_BENUTZER': 'stafl-test', 'TRACES_API_SCHLUESSEL': 'Gut-Passwort-2026',
+    'TRACES_CLIENT_ID': 'eudr-test', 'WA_TRACES_ABSTAND': '2'})
 SUITES['angebotsliste'] = (8790, 'data-seed', True)
 SUITES['rechte'] = SUITES['kunden_mail']
 SUITES['web_app'] = (8790, 'data-seed', True)

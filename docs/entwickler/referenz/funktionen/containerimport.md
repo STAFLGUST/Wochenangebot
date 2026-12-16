@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-39 Dateien, 421 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+43 Dateien, 458 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -16,6 +16,13 @@ _Aktionen: Modul Container-Import – Container (im Code „sendung“) mit Lief
 _Aktionen: Modul Container-Import – Kalkulation je Container (Auftrag des Inhabers 20.11.2026; Rechenkern und Fassungen in app/api/module/containerimport/kalkulation.php)._
 
 - `ci_kalk_container(id)` – Container (404) mit dem Schnappschuss, den eine endgültige Fassung festhält
+
+## `app/api/aktionen/containerimport_traces.php`
+
+_Aktionen: Modul Container-Import – Sorgfaltserklärung eines Containers an TRACES übermitteln, ihren Stand abrufen und die Verbindung testen (Auftrag des Inhabers 16.12.2026; Aufbau und Versand in …_
+
+- `ci_traces_bereit()` – Zugang oder 503; Sitzung freigeben, damit weitere Anfragen nicht warten, solange TRACES antwortet
+- `ci_traces_umgebung_name(u)`
 
 ## `app/api/module/containerimport/dokumente.php`
 
@@ -115,7 +122,7 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_partie_vergeben(liste, partie, ausser)` – Ist die Partienummer schon bei einem anderen Container vergeben (auch bei einem archivierten)?
 - `eudr_container_name(s)` – Wie ein Container heißt: seine Partienummer; ältere Einträge ohne Partienummer nach der Auftragsnummer
 - `eudr_containernummer(text)` – Containernummer nach ISO 6346 (vier Buchstaben, sechs Ziffern, Prüfziffer) einordnen: '' leer, 'ok', 'pruefziffer' (Tippfehler?) oder 'format'.
-- `eudr_dds_pruefen(dds)` – Angaben zur Sorgfaltserklärung im EU-Informationssystem (auch nach dem Abschluss änderbar)
+- `eudr_dds_pruefen(b, alt)` – Angaben zur Sorgfaltserklärung im EU-Informationssystem (auch nach dem Abschluss änderbar) → Felder „dds“ und „ddsVerifikation“.
 
 **Risikoprofil**
 
@@ -268,6 +275,24 @@ _STAFL-Plattform · Modul Container-Import – Schlachthöfe_
 - `ci_schlachthof_speichern(b, me)` – Schlachthof anlegen oder ändern (innerhalb der Sperre EUDR_SPERRE aufrufen).
 - `ci_schlachthof_lieferant_wechseln(alt, neu)` – Folgen eines Lieferantenwechsels am Schlachthof für seine Container (Regel siehe ci_schlachthof_speichern).
 - `ci_schlachthof_am_container(b, lieferant, bisher)` – Schlachthof eines Containers aus der Eingabe: leer oder ein Schlachthof desselben Lieferanten ($lieferant = Eintrag mit lieferantNr und lieferant).
+
+## `app/api/module/containerimport/traces.php`
+
+_Container-Import · EUDR_
+
+- `__construct(text, art)`
+- `ci_traces_zugang()` – Zugang aus .env → [benutzer, schluessel, client, basis, umgebung] oder null (nicht eingerichtet)
+- `ci_traces_stand(me)` – Für den Stand der Seite: eingerichtet, Umgebung, Verbindungstest (nur Administratoren, nur Testumgebung), Auswahl der Nummern
+- `ci_traces_hs(text)` – Zolltarifnummer für TRACES: nur Ziffern, 4 bis 10 (gerade Zahl), aus Anhang I/Rinder – sonst InvalidArgumentException
+- `ci_traces_erklaerung(s, bs, interneReferenz)` – Inhalt von SubmitDdsRequest (Reihenfolge der Elemente laut XSD) aus Container und Farmern des Abschlusses (mit Umriss) → [XML, gesendet].
+- `ci_traces_kopf(z)` – Kopf mit WS-Security wie im Beispiel von TRACES: Zeitstempel (5 Minuten gültig) und UsernameToken mit PasswordDigest = Base64(SHA-1(Nonce + Created + …
+- `ci_traces_rufen(z, dienst, operation, praefix, rumpf)` – Eine Operation aufrufen ($dienst: CI_TRACES_DDS oder CI_TRACES_ECHO, $operation: Name laut WSDL, $rumpf: Inhalt des Body, $praefix: Kürzel des Namensraums) → …
+- `ci_traces_fehlertext(p, fault)` – Verständliche Meldung aus einem SOAP-Fault: je Fehler Text, Feld und Kennung (Error laut XSD), sonst die Meldung des Fehlers oder faultstring.
+- `ci_traces_uuid(v)` – Kennung einer Erklärung (UUID) prüfen; sonst ''
+- `ci_traces_uebersicht(p, o)` – Übersicht einer Erklärung aus getDds/getDdsByInternalReference (OverviewType) → Felder für „traces“ am Container
+- `ci_traces_einreichbar(s)` – Darf dieser Container jetzt eingereicht werden?
+- `ci_traces_uebernehmen(s, u)` – Ergebnis einer Statusabfrage am Container eintragen; mit Referenznummer auch in „dds“ (Datum = Tag der Übermittlung) und „ddsVerifikation“
+- `ci_traces_verwerfen(s)` – Nach einer Übermittlung ohne Erklärung bei TRACES: der Vorgang zählt nicht, frühere Erklärungen bleiben
 
 ## `app/api/module/containerimport/tracking.php`
 
@@ -529,6 +554,19 @@ _STAFL-Plattform · Modul Container-Import – Schlachthöfe_
 - `fenster(id)`
 - `speichern(zusatz)`
 
+## `app/module/containerimport/traces.js`
+
+_STAFL-Plattform · Modul Container-Import – Sorgfaltserklärung an TRACES übermitteln (Auftrag des Inhabers 16.12.2026: nicht mehr von Hand in TRACES abtippen)._
+
+- `vorgang(t)` – Eine Übermittlung (die aktuelle oder eine frühere)
+- `zeichnen(s)`
+- `fragen()` – Bestätigung vor dem Übermitteln: was hinausgeht (Werte des Fensters – es wird vorher gespeichert)
+- `gesperrt(text, aufruf)` – Während eines Aufrufs (bis rund eine Minute) ist das Fenster gesperrt; Schließen geht weiter
+- `zeigen(id)` – Neuen Stand im offenen Fenster zeigen, ohne andere Eingaben zu verwerfen: Bereich neu, Nummern von TRACES in die Felder
+- `senden()`
+- `status()`
+- `echo()`
+
 ## `app/module/containerimport/tracking.js`
 
 _STAFL-Plattform · Modul Container-Import – Reiter „Tracking“: wo ist der Container, wann kommt er an (Auftrag des Inhabers 19.11.2026)._
@@ -757,6 +795,27 @@ _Container-Import: Schlachthöfe als Stammdaten unter dem Lieferanten (Aktion co
 **Oberfläche**
 
 - `seite(user, vp, schema)`
+
+## `tests/e2e/test_containerimport_traces.py`
+
+_Container-Import · EUDR_
+
+**nachgebautes TRACES (Antworten wie in den Beispielen der Doku, Stand 16.12.2026)**
+
+- `kopf_fehler(root)` – WS-Security und WebServiceClientId wie im Beispiel von TRACES prüfen → Fehlertext oder ''
+- `umschlag(inhalt)`
+- `fault(text, detail)`
+- `nicht_gefunden()`
+- `uebersicht(u)`
+- `liste(element, uuids)`
+- `log_message(*a)`
+- `antwort(status, roh, art)`
+- `do_POST()`
+- `rufe(client, aktion, daten)` – Aktion aufrufen; die rohe Antwort wird gemerkt (kein Schlüssel darf darin stehen)
+- `status(s, frist)` – Stand abrufen; solange TRACES-Abstand (WA_TRACES_ABSTAND) nicht vorbei ist, erneut (429 ändert nichts)
+- `farmer(name, x, **mehr)`
+- `abschliessen(s, ergebnis)`
+- `neu(partie, **mehr)`
 
 ## `tests/e2e/test_containerimport_tracking.py`
 

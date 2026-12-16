@@ -146,3 +146,18 @@ schreibend = true
 [aktion.containerimport_kalkulation_festschreiben]
 oberflaeche = "containerimport.intern"
 schreibend = true
+
+# Sorgfaltserklärung eines Containers an TRACES übermitteln (app/api/aktionen/containerimport_traces.php; nur nach Abschluss mit „vernachlässigbar“)
+[aktion.containerimport_traces_einreichen]
+oberflaeche = "containerimport.intern"
+schreibend = true
+
+# Stand der übermittelten Erklärung bei TRACES abrufen (Referenz- und Verifikationsnummer) und am Container eintragen
+[aktion.containerimport_traces_status]
+oberflaeche = "containerimport.intern"
+schreibend = true
+
+# Verbindungstest mit dem Echo-Dienst von TRACES (nur Administratoren, nur Testumgebung)
+[aktion.containerimport_traces_echo]
+oberflaeche = "containerimport.intern"
+schreibend = true
