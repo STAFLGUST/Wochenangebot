@@ -86,6 +86,9 @@ SUITES['containerimport_whisp'] = (8790, 'data-seed', True, {   # Abfrage von Wh
     'WA_WHISP_URL': 'http://127.0.0.1:{AUX}/api', 'WHISP_API_KEY': 'nur-fuer-den-test'})
 SUITES['containerimport_visec'] = (8790, 'data-seed', True, {   # Abfrage von VISEC Carne, Argentinien (nachgebauter Dienst auf dem Hilfsport, Testtoken)
     'WA_VISEC_URL': 'http://127.0.0.1:{AUX}/api/Visec', 'VISEC_API_TOKEN': 'nur-fuer-den-test-visec'})
+# LandMark-Daten des Abgleichs (containerimport/landmark.php) aus erfundenen Testflächen, vor dem Lauf erzeugt (karte_test)
+LANDMARK_TEST = os.path.join(WORK, 'landmark-test.sqlite')
+SUITES['containerimport_landmark'] = (8790, 'data-seed', True, {'WA_LANDMARK': LANDMARK_TEST})   # Abgleich der Farmer mit LandMark (Inhaber 16.12.2026)
 SUITES['angebotsliste'] = (8790, 'data-seed', True)
 SUITES['rechte'] = SUITES['kunden_mail']
 SUITES['web_app'] = (8790, 'data-seed', True)
@@ -150,7 +153,7 @@ SUITES['einheit'] = (8790, 'data-seed', True)   # einheitliches Erscheinungsbild
 SUITES['stilllegung'] = (8790, 'data-seed', True, {'WA_EIGENE_ANMELDUNG': 'aus'})   # alter Eingabebereich angebot-stafl.de/admin/ stillgelegt
 # Host der Anmeldeseite in der Anwendung (wie login.dashboard-stafl.de in apache-oidc.conf): Prüfung vor Keycloak (Caddy forward_auth)
 SUITES['anmeldeseite'] = (8790, 'data-seed', True, {'WA_OIDC': '1', 'WA_OIDC_ISSUER': 'https://login.example/realms/mitarbeiter', 'WA_OBERFLAECHE': 'plattform.anmeldung', 'WA_EIGENE_ANMELDUNG': 'aus'})
-# Adressverzeichnis der CRM-Karte (lib/adressen.php) aus erfundenen Testadressen, vor dem Lauf erzeugt (adressen_test)
+# Adressverzeichnis der CRM-Karte (lib/adressen.php) aus erfundenen Testadressen, vor dem Lauf erzeugt (karte_test)
 ADRESSEN_TEST = os.path.join(WORK, 'adressen-test.sqlite')
 SUITES['crm'] = (8790, 'data-seed', True, {'WA_ADRESSEN': ADRESSEN_TEST})   # CRM · Vertrieb (app/module/crm/, Oberfläche crm.intern)
 SUITES['crm_akquise'] = (8790, 'data-seed', True)   # CRM · Akquise: Pool, ziehen, Interessen, Übernahme ins CRM, Import
@@ -186,7 +189,7 @@ GEWICHT = {
     'passkeys': 28, 'kunden': 28, 'revert': 26, 'hist': 25, 'master': 25, 'sidenav': 24, 'gemeinsam': 22,
     'geo': 21, 'einzelangebote': 20, 'stock': 18, 'editor_aux': 18, 'bestellung': 18, 'frontend': 18,
     'vkgruppen': 16, 'restposten': 15, 'kunden_mail': 15, 'p0': 15, 'schutz': 15, 'rechte': 14,
-    'fehlerpruefung': 14, 'kundengruppen': 13, 'importzentrale': 13, 'versand': 12, 'containerimport': 10, 'containerimport_whisp': 30, 'containerimport_visec': 20, 'containerimport_schlachthof': 20, 'containerimport_tracking': 20, 'containerimport_farmer': 20, 'containerimport_hafen': 20, 'containerimport_geodaten': 15, 'containerimport_dokumente': 25, 'containerimport_kalkulation': 20, 'preisaenderung': 20, 'kundenimport': 12,
+    'fehlerpruefung': 14, 'kundengruppen': 13, 'importzentrale': 13, 'versand': 12, 'containerimport': 10, 'containerimport_whisp': 30, 'containerimport_visec': 20, 'containerimport_schlachthof': 20, 'containerimport_tracking': 20, 'containerimport_farmer': 20, 'containerimport_hafen': 20, 'containerimport_geodaten': 15, 'containerimport_dokumente': 25, 'containerimport_kalkulation': 20, 'containerimport_landmark': 15, 'preisaenderung': 20, 'kundenimport': 12,
     'sicherheit_druck': 11, 'angebotsliste': 11, 'stock_overview': 11, 'sicherheit_it': 10, 'auswertung': 9,
     'benachrichtigung': 9, 'vertreter': 9, 'admin_confirmation': 8, 'einkauf': 8, 'wartung': 7,
     'order_management_ui': 7, 'bestellung_archiv': 8, 'nutzer_anlegen': 7, 'mhd_mail': 6, 'mail_intern': 5, 'postausgang': 9, 'datentrennung': 6, 'auth_hardening': 7, 'web_app': 7, 'dashboard': 6, 'designs': 75,
@@ -456,10 +459,13 @@ def run_in(name, slot):
         wait_port(port, up=False)
 
 
-def adressen_test():
-    """Adressverzeichnis der Tests aus tests/fixtures/karte/adressen.json (deploy/karte/adressen.py, ohne pyosmium)."""
+def karte_test():
+    """Adressverzeichnis und LandMark-Daten der Tests aus tests/fixtures/karte (deploy/karte/adressen.py und landmark.py mit
+    --json, ohne pyosmium und pyshp)."""
     subprocess.run([sys.executable, os.path.join(REPO, 'deploy', 'karte', 'adressen.py'), '--json',
                     os.path.join(FIX, 'karte', 'adressen.json'), ADRESSEN_TEST], check=True, capture_output=True)
+    subprocess.run([sys.executable, os.path.join(REPO, 'deploy', 'karte', 'landmark.py'), '--json',
+                    LANDMARK_TEST, os.path.join(FIX, 'karte', 'landmark.geojson')], check=True, capture_output=True)
 
 
 def main():
@@ -475,7 +481,7 @@ def main():
     if unknown: sys.exit('Unbekannte Testgruppe: ' + ', '.join(unknown))
     if not names: sys.exit('Keine Testgruppe ausgewählt')
     os.makedirs(WORK, exist_ok=True)
-    adressen_test()
+    karte_test()
     jobs = max(1, min(int(os.environ.get('WA_JOBS') or min(4, max(2, os.cpu_count() or 2))), len(names)))
     for i in range(jobs): SLOTS.put(i)
     t0 = time.time()

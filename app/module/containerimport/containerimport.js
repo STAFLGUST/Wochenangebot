@@ -311,6 +311,7 @@
     const portale = Object.entries(S.d.portale), pruefungen = [...(b.pruefungen || [])].sort((x, y) => y.datum.localeCompare(x.datum));
     return `<div class="ci-gp" id="gp" data-id="${esc(b.id)}">
         <div class="ci-auswertung" id="betrieb-auswertung" hidden></div>
+        <div class="ci-auswertung" id="betrieb-landmark" hidden></div>
         <div class="ci-portale"><button class="ci-knopf klein" type="button" data-export-betrieb="${esc(b.id)}">${icon('runter')}Fläche als GeoJSON</button>
           ${portale.filter(([, p]) => p.url).map(([, p]) => `<a class="ci-knopf klein" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.hinweis)}">${icon('aus')}${esc(p.name)}</a>`).join('')}
           ${S.d.rechte.whisp && b.geometrie.type !== 'Point' ? '<button class="ci-knopf klein" type="button" id="betrieb-whisp" title="Schickt den Umriss (ohne Namen) an Whisp und zeigt das Ergebnis hier">In Whisp prüfen</button>' : ''}</div>
@@ -337,6 +338,7 @@
       $('#gp').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); pruefungEintragen(); } });
     }
     auswertungZeigen(b, darf);
+    landmarkZeigen(b, darf);
   }
   const WALD_AB_HA = 0.5;   // ab so viel Verlust auf Wald von 2020 schlägt die Bildauswertung „Befund“ vor (Mindestgröße eines Waldes nach der EUDR)
   /* Bildauswertung im Fenster „Farmer“: Wald Ende 2020 und Waldverlust seit 2021 in der Fläche – eine Schätzung aus den
@@ -364,6 +366,25 @@
         <dt>Verlust bis 2020 (vor dem Stichtag)</dt><dd>${h(e.vorherHa)}</dd></dl>
       <p class="ci-klein ci-leise">Ausgewertet ${h(e.flaecheHa)} (berechnete Fläche ${ha(b.flaeche)})${passt ? '' : ' – <strong>weicht ab, Ergebnis mit Vorsicht lesen</strong>'}. Quellen: Wald 2020 der EU-Kommission (JRC, 10 m ${G.verweis('FNF01')}), Baumverlust der Universität Maryland über Global Forest Watch (30 m ${G.verweis('FNF17')}). Baumverlust ist nicht immer Entwaldung (Brand, Ernte von Plantagen); kleine Werte können Rauschen sein.</p>
       ${darf ? '<button class="ci-knopf klein" type="button" id="betrieb-auswertung-nehmen">Werte in die Gegenprüfung übernehmen</button>' : ''}`;
+  }
+  /* Abgleich mit LandMark auf dem eigenen Server (containerimport_eudr_landmark, landmark.php): Flächen und Orte indigener
+     Völker und lokaler Gemeinschaften im Umkreis. Vorschlag nur bei klarer Lage; „Übernehmen“ füllt das Formular (Portal
+     LandMark), eingetragen wird erst mit dessen Knopf. Ohne geladene Daten nur ein Hinweis. */
+  async function landmarkZeigen(b, darf) {
+    const el = $('#betrieb-landmark');
+    const r = await api('containerimport_eudr_landmark', null, '&id=' + encodeURIComponent(b.id), false);
+    if (!el.isConnected) return;   // Fenster inzwischen neu aufgebaut
+    el.hidden = false;
+    if (r.status !== 200) { el.innerHTML = `<p class="ci-klein ci-leise"><strong>Abgleich mit LandMark:</strong> ${esc(fehlerText(r, 'gerade nicht möglich.'))}</p>`; return; }
+    const d = r.data, km = (m) => `${F.zahl(m / 1000, 1, 1)} km`;
+    if (!d.stand) { el.innerHTML = '<p class="ci-klein ci-leise"><strong>Abgleich mit LandMark:</strong> Die Daten sind auf dem Server noch nicht geladen (einmalig durch den Administrator: sh deploy/landmark-laden.sh). Bis dahin bitte LandMark selbst öffnen.</p>'; return; }
+    el.dataset.ergebnis = d.vorschlag || ''; el.dataset.verlust = ''; el.dataset.text = d.text;
+    const abstand = (t) => (t.abstandM === 0 ? marke('überschneidet', t.ebene === 'iplc' && t.art === 'flaeche' ? 'rot' : 'warn') : t.abstandM <= d.nahM ? marke(km(t.abstandM), 'warn') : esc(km(t.abstandM)));
+    el.innerHTML = `<p><strong>Abgleich mit LandMark</strong> <span class="ci-leise">· Land indigener Völker und lokaler Gemeinschaften, Datenstand ${esc(d.stand.datenstand)}, auf dem eigenen Server</span></p>
+      <dl><dt>Im Umkreis von ${km(d.umkreisM)}</dt><dd>${d.treffer.length ? `<ul class="ci-lm-treffer">${d.treffer.map((t) => `<li>${abstand(t)} <strong>${esc(t.name || 'ohne Namen')}</strong> <small>${esc(t.beschreibung)}</small></li>`).join('')}</ul>` : d.unvollstaendig ? marke('nicht vollständig geprüft', 'warn') : marke('nichts eingetragen', 'ok')}</dd>
+        <dt>Vorschlag</dt><dd>${d.vorschlag ? befundMarke(d.vorschlag) : marke('kein Vorschlag', 'warn')}${d.grundText ? ` <small>${esc(d.grundText)}</small>` : ''}${d.vorschlag && d.unvollstaendig ? ' <small>Abgleich nicht vollständig – weitere Flächen nicht geprüft.</small>' : ''}</dd></dl>
+      <p class="ci-klein ci-leise">Daten: LandMark (landmarkmap.org, CC BY 4.0). Fehlt eine Fläche in LandMark, heißt das nicht, dass dort keine Rechte bestehen. Hinweisgebiete und Orte ohne Umriss haben keine genauen Grenzen.</p>
+      ${darf ? '<button class="ci-knopf klein" type="button" id="betrieb-landmark-nehmen">In die Gegenprüfung übernehmen</button>' : ''}`;
   }
   /* Vorschlag (Bildauswertung oder Whisp) in das Formular der Gegenprüfung schreiben; der Bearbeiter entscheidet und trägt
      selbst ein. dataset: ergebnis ('' = kein Vorschlag: die Auswahl wird leer, damit nicht still „ohne Befund“ gespeichert wird), verlust (nur mit Befund gefüllt: der Server wertet
@@ -918,6 +939,7 @@
     if (t.closest('#betrieb-auswertung-nehmen')) { vorschlagNehmen($('#betrieb-auswertung').dataset, 'sonst'); return; }
     if (t.closest('#betrieb-whisp')) { whispPruefen(); return; }
     if (t.closest('#betrieb-whisp-nehmen')) { vorschlagNehmen($('#betrieb-whisp-ergebnis').dataset, 'whisp'); return; }
+    if (t.closest('#betrieb-landmark-nehmen')) { vorschlagNehmen($('#betrieb-landmark').dataset, 'landmark'); return; }
     if (t.closest('#lesen-pruefen')) { lesenPruefen(); return; }
     if (t.closest('#nummern-pruefen')) { nummernPruefen(); return; }
     if (t.closest('#nummern-ok')) { nummernUebernehmen(); return; }

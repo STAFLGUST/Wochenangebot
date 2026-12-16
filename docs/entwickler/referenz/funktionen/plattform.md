@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-131 Dateien, 1329 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+133 Dateien, 1348 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -1121,6 +1121,21 @@ _Adressverzeichnis für die CRM-Karte aus OpenStreetMap (ODbL)_
 - `aus_json(quelle, z)` – Testdaten: Liste von {strasse, nr, plz, ort, lat, lon} (wie addr:* in OpenStreetMap).
 - `main(argv)`
 
+## `deploy/karte/landmark.py`
+
+_LandMark-Daten (Land indigener Völker und lokaler Gemeinschaften, landmarkmap.org, CC BY 4.0) für den Abgleich der Farmer im Container-Import_
+
+- `text(v, n)`
+- `__init__(arbeit)`
+- `aufnehmen(rec, ebene, art, ringe_grad)` – rec: Eigenschaften wie in LandMark; ringe_grad: Liste von Ringen [(Länge, Breite), …] in Grad.
+- `schreiben()`
+- `fertig(ziel, quellen)`
+- `umrechner(prj)` – Koordinatensystem aus der .prj-Datei: Funktion (x, y) → (Länge, Breite) in Grad.
+- `aus_shapefile(basis, z)`
+- `aus_zip(paket, arbeit, z)` – Shapefiles eines Pakets entpacken (flach, nur bekannte Endungen) und einlesen.
+- `aus_json(quelle, z)` – Testdaten: GeoJSON-FeatureCollection in Grad; properties wie in LandMark (iso_code, name, layer, …).
+- `main(argv)`
+
 ## `deploy/protokoll-pruefen.php`
 
 _Protokoll-Prüfung, Teil im Container (Server-Werkzeug zu deploy/protokoll-pruefen.sh, Inhaber 30.11.2026)._
@@ -1983,7 +1998,7 @@ _Startet für jede Testgruppe einen frischen PHP-Server mit Testdaten und führt
 - `liste_im_angebot_einschalten(app)`
 - `register_anpassen(app, aenderungen)`
 - `run_in(name, slot)`
-- `adressen_test()` – Adressverzeichnis der Tests aus tests/fixtures/karte/adressen.json (deploy/karte/adressen.py, ohne pyosmium).
+- `karte_test()` – Adressverzeichnis und LandMark-Daten der Tests aus tests/fixtures/karte (deploy/karte/adressen.py und landmark.py mit --json, ohne pyosmium und pyshp).
 - `main()`
 - `worker(items)`
 
@@ -2073,6 +2088,20 @@ _Sicherheitsupdates der Container-Images (werkzeuge/images_aktualisieren.py) –
 - `ok(name, cond, info)`
 - `kopie()`
 - `lauf(*args)`
+
+## `tests/unit/test_landmark.py`
+
+_LandMark-Abgleich im Container-Import_
+
+- `check(name, ok, info)`
+- `bauen(ziel, *quellen, json_modus)`
+- `info(db)`
+- `merc(lon, lat)`
+- `paket(ziel, prj, ohne, geloescht, name)` – Testdaten als Shapefile-Paket wie bei LandMark: Flächen und Orte getrennt, Web-Mercator, im Unterordner shp/. geloescht: Nummer eines Flächensatzes, der in …
+- `abgleich(db, *farmen)` – farmen: GeoJSON-Geometrie (Paraguay) oder {'g': Geometrie, 'land', 'name', 'lage', 'budget'}
+- `mehrfach(*geometrien)`
+- `quadrat(x, y, km)` – Quadrat mit Nordwestecke x/y und Kantenlänge km (Länge nach der Breite umgerechnet).
+- `namen(a)`
 
 ## `tests/unit/test_run_e2e_teile.py`
 
