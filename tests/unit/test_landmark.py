@@ -216,5 +216,11 @@ with tempfile.TemporaryDirectory() as t:
         d.execute('CREATE TABLE info(schluessel TEXT PRIMARY KEY, wert TEXT)'); d.execute("INSERT INTO info VALUES ('format', '2')")
     check('fremdes Format: wie ohne Daten', abgleich(fremd, quadrat(-58.0, -24.0))['stand'] is None)
 
+    # Datenstand: Hinweis „neue Fassung laden“ erst nach mehr als 12 Monaten; Namen ohne Monat (Testdaten) nie
+    env = {**os.environ, 'WA_LANDMARK': fremd}
+    paare = [['v202606', '2027-06-30'], ['v202606', '2027-07-01'], ['v202612', '2026-12-16'], ['test', '2040-01-01'], ['v2026', '2040-01-01']]
+    r = json.loads(subprocess.run(['php', os.path.join(REPO, 'tests', 'unit', 'landmark.php')], input=json.dumps({'alt': paare}), capture_output=True, text=True, env=env, check=True).stdout)
+    check('Datenstand 06/2026: im Juni 2027 noch aktuell, ab Juli 2027 alt; andere Fassungsnamen nie alt', r['alt'] == [False, True, False, False, False], r['alt'])
+
 print(f'\n{PASS} bestanden, {FAIL} fehlgeschlagen')
 sys.exit(1 if FAIL else 0)

@@ -273,6 +273,53 @@ with sync_playwright() as pw:
     SPIEL['modus'] = 'sofort'; SPIEL['felder'] = FELDER
     p.context.close()
 
+    # Alle Farmer eines Containers auf einmal (eudr-alle.js): Whisp nur auf Knopfdruck, dann alle Vorschläge übernehmen
+    def quadrat(name, x):
+        ring = [[x, -24.0], [x + 0.01, -24.0], [x + 0.01, -24.01], [x, -24.01], [x, -24.0]]
+        return {'name': name, 'land': 'PY', 'kennung': 'WA-' + name[-3:], 'geometrie': {'type': 'Polygon', 'coordinates': [ring]}}
+    st, r = I.call('containerimport_eudr_betriebe_save', {'betriebe': [quadrat('Estancia Alle Uno', -57.5), quadrat('Estancia Alle Dos', -57.6)]})
+    alle = {b['name']: b for b in r.get('betriebe', []) if b['name'].startswith('Estancia Alle')}
+    st2, r2 = I.call('containerimport_eudr_sendung_save', {'id': '', 'rev': 0, 'partie': 'WH-ALLE', 'lieferant': 'Frigorifico Beispiel', 'land': 'PY',
+                                                          'betriebe': [nord['id'], punkt['id'], *[b['id'] for b in alle.values()]]})
+    sid = next((x['id'] for x in r2.get('sendungen', []) if x['partie'] == 'WH-ALLE'), '')
+    check('Alle auf einmal: Container mit vier Farmern (einer schon geprüft, ein Punkt, zwei offen)', st == 200 and st2 == 200 and len(alle) == 2 and sid, (st, st2, r2.get('error')))
+    SPIEL['modus'] = 'ok'
+    p = seite('ina'); p.keyboard.press('Escape')
+    p.click('[data-sicht="sendungen"]'); p.click(f'[data-sendung="{sid}"]'); p.wait_for_selector('#dlg-sendung[open]')
+    p.click('#dlg-sendung [data-sendung-reiter="pruefung"]'); p.wait_for_selector('#sendung-alle #alle-whisp')
+    zelle = lambda b, q: p.inner_text(f'#sendung-alle tr[data-alle="{b["id"]}"] td[data-quelle="{q}"]')
+    check('Kasten: Knopf „Whisp für 2 Farmer starten“; geprüfter Farmer „eingetragen“, Punkt ohne Abfrage; LandMark ohne Daten kein Vorschlag',
+          p.inner_text('#alle-whisp') == 'Whisp für 2 Farmer starten' and 'eingetragen' in zelle(nord, 'whisp') and 'braucht einen Umriss' in zelle(punkt, 'whisp')
+          and 'nicht abgefragt' in zelle(alle['Estancia Alle Uno'], 'whisp') and p.locator('#alle-nehmen').count() == 0, p.inner_text('#sendung-alle'))
+    p.wait_for_function("document.querySelector('#sendung-alle').innerText.includes('Daten auf dem Server noch nicht geladen')")
+    check('ohne LandMark-Daten: Hinweis statt Vorschlag, kein Knopf zum Übernehmen', 'Vorschlag' not in zelle(alle['Estancia Alle Uno'], 'landmark') and p.locator('#alle-nehmen').count() == 0)
+    vorher = len(SPIEL['anfragen'])
+    p.click('#alle-whisp')
+    p.wait_for_function("document.querySelectorAll('#sendung-alle td[data-quelle=whisp]').length === 4 && [...document.querySelectorAll('#sendung-alle td[data-quelle=whisp]')].filter((td) => td.innerText.includes('Vorschlag')).length === 2", timeout=60000)
+    starts = [x for x in SPIEL['anfragen'][vorher:] if x['methode'] == 'POST']
+    check('Whisp für alle: genau zwei Umrisse gesendet, ohne Namen', len(starts) == 2 and not any('Alle' in json.dumps(x['inhalt']) for x in starts)
+          and sorted(json.dumps(x['inhalt']['features'][0]['geometry']) for x in starts) == sorted(json.dumps(b['geometrie']) for b in alle.values()), starts)
+    check('Ergebnis je Farmer: Vorschlag „Befund“; Knopf „Alle eindeutigen Vorschläge übernehmen (2)“; noch nichts gespeichert',
+          'Befund' in zelle(alle['Estancia Alle Uno'], 'whisp') and p.inner_text('#alle-nehmen') == 'Alle eindeutigen Vorschläge übernehmen (2)'
+          and not any(b.get('pruefungen') for b in I.call('containerimport_start')[1]['betriebe'] if b['id'] in [x['id'] for x in alle.values()]), p.inner_text('#sendung-alle'))
+    p.click('#alle-nehmen'); p.wait_for_selector('.ci-alle-bestaetigen')
+    liste = p.inner_text('.ci-alle-bestaetigen')
+    check('Bestätigung nennt jeden Eintrag', 'Diese 2 Gegenprüfungen werden mit heutigem Datum eingetragen' in liste and 'Estancia Alle Uno · Whisp' in liste and 'Estancia Alle Dos · Whisp' in liste, liste)
+    p.locator('#sendung-alle').scroll_into_view_if_needed(); shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-alle-whisp-1280.png'))
+    p.click('#alle-nein'); p.wait_for_selector('.ci-alle-bestaetigen', state='detached')
+    check('Abbrechen: nichts gespeichert', not any(b.get('pruefungen') for b in I.call('containerimport_start')[1]['betriebe'] if b['id'] in [x['id'] for x in alle.values()]))
+    p.click('#alle-nehmen'); p.click('#alle-ja')
+    p.wait_for_function("[...document.querySelectorAll('#sendung-alle td[data-quelle=whisp]')].filter((td) => td.innerText.includes('eingetragen')).length === 3")
+    nach = {b['id']: b for b in I.call('containerimport_start')[1]['betriebe']}
+    eingetragen = [nach[b['id']]['pruefungen'] for b in alle.values()]
+    check('Übernommen: je Farmer Whisp „Befund“ mit Baumverlust und Bemerkung, gilt für den geprüften Umriss; Entwaldung kritisch',
+          all(len(x) == 1 and x[0]['portal'] == 'whisp' and x[0]['ergebnis'] == 'befund' and x[0]['verlustHa'] == 12.34 and x[0]['bemerkung'].startswith('Whisp (FAO')
+              and x[0]['flaeche'] == nach[b['id']]['flaecheKennung'] and x[0]['ungueltig'] == '' for x, b in zip(eingetragen, alle.values()))
+          and all(nach[b['id']]['bewertung']['gegenpruefung'] == 'kritisch' for b in alle.values()), eingetragen)
+    log = json.dumps(A.call('log')[1], ensure_ascii=False)
+    check('Protokoll: ein Eintrag für die Übernahme mit beiden Farmern', 'EUDR: 2 Gegenprüfungen aus Vorschlägen eingetragen für „Estancia Alle' in log, log[:300])
+    p.context.close()
+
     m = seite('ina', {'width': 390, 'height': 844}, 'dark')
     m.click('#betrieb-whisp'); m.wait_for_selector('#betrieb-whisp-nehmen', timeout=30000)
     check('Handy 390 px: Ergebnis ohne waagerechtes Scrollen', m.evaluate("document.querySelector('#betrieb-whisp-ergebnis').scrollWidth <= document.querySelector('#betrieb-whisp-ergebnis').clientWidth + 1"))
