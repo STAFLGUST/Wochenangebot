@@ -161,3 +161,11 @@ schreibend = true
 [aktion.containerimport_traces_echo]
 oberflaeche = "containerimport.intern"
 schreibend = true
+
+# Auswertung je Lieferant, Schlachthof und Farmer (app/api/aktionen/containerimport_auswertung.php): nur lesen, Zeitraum als GET
+[aktion.containerimport_auswertung]
+oberflaeche = "containerimport.intern"
+
+# Partie eines Containers im Bestand (Schnittstelle bestand_partien des Moduls Bestand; zusätzlich „Bestand ansehen“, nie EK)
+[aktion.containerimport_bestand]
+oberflaeche = "containerimport.intern"

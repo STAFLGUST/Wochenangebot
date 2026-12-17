@@ -1202,6 +1202,15 @@ Caddy setzt auf allen Hosts `script-src 'self'` (ohne `'unsafe-inline'`), `conne
   sind Fremddaten: maskieren, Verweise nur mit `http(s)`, `rel="noopener noreferrer"`. Tests: Gruppe
   `containerimport_geodaten` (Oberfläche mit erfundenem Katalog `tests/fixtures/containerimport/geodatenkatalog/katalog-test.json`,
   an der echten Datei nur der Aufbau), Unit-Test `tests/unit/test_eudr_geodatenkatalog.py`.
+  **Auswertung und Partie im Bestand** (Auftrag des Inhabers 16.12.2026): `auswertung.js` (nicht verwechseln mit der
+  Bildauswertung `eudr-auswertung.js`) trägt die Ansicht `auswertung` über die Brücke ein (Chip in `eudrZeichnen`) und hängt
+  sich an den Haken `fenster` (Bereich `#sendung-bestand` am Ende von `#st-daten`). Gerechnet wird nur auf dem Server
+  (`app/api/module/containerimport/auswertung.php`: `ci_auswertung` aus `eudr_sendung_sicht`/`eudr_sendung_betriebe`, also
+  mit dem Schnappschuss abgeschlossener Container); die Seite holt neu bei anderem Filter und sobald `S.d` ein neuer Stand ist
+  (Vergleich der Objekte). Klick auf Lieferant/Schlachthof setzt `S.suche.sendungen` und zeichnet über `STAFL_CI.reiter` neu,
+  Farmer öffnen über `data-betrieb` (Hörer in `containerimport.js`; der eigene Hörer übergeht Klicks darin). Die Partie im
+  Bestand liest der Server über `bestand_partien()` des Moduls Bestand (GR-101) und prüft `bestand.sehen`; 403 zeigt die Seite
+  als Hinweis. Tests: Gruppe `containerimport_auswertung`.
 - **Zweite Kartendatei „herkunft“** (Südamerika und Neuseeland, `/karte/herkunft.pmtiles`; Laden und Auslieferung: Kapitel Betrieb):
   `STAFLKarte.verfuegbar('herkunft')` und `erstellen(el, { karte: 'herkunft', … })`; Punkte können eine eigene Farbe tragen
   (`farbe: '#rrggbb'`). Genutzt vom Container-Import (`app/module/containerimport/eudr-karte.js`), der ohne die Datei selbst

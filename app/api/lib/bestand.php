@@ -125,6 +125,23 @@ function stock_ohne_ek(?array $st): ?array
     return $st;
 }
 
+/* Schnittstelle für andere Module (regeln/datenverantwortung.toml, Container-Import: Partie eines Containers im Bestand):
+   jede Zeile der gespeicherten Bestandsliste – eingelagerte Partien und erwartete Zugänge (Status „erfasst“) – mit Artikel,
+   Bezeichnung (wie in der Bestandsliste, bestand_mit_stammdaten), Partie, Marke, Ankunft, MHD, Kolli, kg und status
+   „eingelagert“ | „erwartet“; nie der Einkaufspreis (GR-008). „stand“: Datum, Quelle und Übernahme der Liste (null = noch
+   keine Bestandsliste). Das Recht „Bestand ansehen“ prüft der Aufrufer. */
+function bestand_partien(): array
+{
+    $st = bestand_mit_stammdaten(store_read('bestand'));
+    if (!is_array($st)) return ['stand' => null, 'partien' => []];
+    $zeile = fn(array $a, array $l, string $status): array => ['code' => (string)$a['code'], 'name' => (string)($a['name'] ?? ''), 'lot' => (string)($l['lot'] ?? ''),
+        'marke' => (string)($l['marke'] ?? ''), 'arrival' => $l['arrival'] ?? null, 'mhd' => $l['mhd'] ?? null, 'kolli' => $l['kolli'] ?? null, 'kg' => (float)($l['kg'] ?? 0), 'status' => $status];
+    $partien = [];
+    foreach ($st['articles'] ?? [] as $a) foreach ($a['lots'] ?? [] as $l) $partien[] = $zeile($a, $l, 'eingelagert');
+    foreach ($st['incoming'] ?? [] as $z) $partien[] = $zeile($z, $z, 'erwartet');
+    return ['stand' => ['datum' => $st['date'] ?? null, 'quelle' => (string)($st['source'] ?? ''), 'uebernommen' => $st['importedAt'] ?? null], 'partien' => $partien];
+}
+
 /* Bezeichnung und VK-Gruppe aus den Artikelstammdaten (Eigentümer Verwaltung, hier nur lesen – regeln/datenverantwortung.toml).
    Gilt für Ansicht, Druck, PDF, CSV und MHD-Mail; gespeichert bleibt der Bestand unverändert (Name aus der Importdatei).
    Ohne Stammdatensatz oder mit leerer Bezeichnung bleibt der Name der Importdatei. „nameImport“ nur, wenn er abweicht

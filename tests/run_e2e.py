@@ -92,6 +92,7 @@ SUITES['containerimport_landmark'] = (8790, 'data-seed', True, {'WA_LANDMARK': L
 SUITES['containerimport_traces'] = (8790, 'data-seed', True, {   # Sorgfaltserklärung an TRACES (nachgebauter SOAP-Dienst auf dem Hilfsport, Testzugang)
     'WA_TRACES_URL': 'http://127.0.0.1:{AUX}/tracesnt/', 'TRACES_API_BENUTZER': 'stafl-test', 'TRACES_API_SCHLUESSEL': 'Gut-Passwort-2026',
     'TRACES_CLIENT_ID': 'eudr-test', 'WA_TRACES_ABSTAND': '2'})
+SUITES['containerimport_auswertung'] = SUITES['containerimport']   # Auswertung je Lieferant, Schlachthof, Farmer; Partie im Bestand (Inhaber 16.12.2026)
 SUITES['angebotsliste'] = (8790, 'data-seed', True)
 SUITES['rechte'] = SUITES['kunden_mail']
 SUITES['web_app'] = (8790, 'data-seed', True)
@@ -192,7 +193,7 @@ GEWICHT = {
     'passkeys': 28, 'kunden': 28, 'revert': 26, 'hist': 25, 'master': 25, 'sidenav': 24, 'gemeinsam': 22,
     'geo': 21, 'einzelangebote': 20, 'stock': 18, 'editor_aux': 18, 'bestellung': 18, 'frontend': 18,
     'vkgruppen': 16, 'restposten': 15, 'kunden_mail': 15, 'p0': 15, 'schutz': 15, 'rechte': 14,
-    'fehlerpruefung': 14, 'kundengruppen': 13, 'importzentrale': 13, 'versand': 12, 'containerimport': 10, 'containerimport_whisp': 30, 'containerimport_visec': 20, 'containerimport_schlachthof': 20, 'containerimport_tracking': 20, 'containerimport_farmer': 20, 'containerimport_hafen': 20, 'containerimport_geodaten': 15, 'containerimport_dokumente': 25, 'containerimport_kalkulation': 20, 'containerimport_landmark': 15, 'containerimport_traces': 18, 'preisaenderung': 20, 'kundenimport': 12,
+    'fehlerpruefung': 14, 'kundengruppen': 13, 'importzentrale': 13, 'versand': 12, 'containerimport': 10, 'containerimport_whisp': 30, 'containerimport_visec': 20, 'containerimport_schlachthof': 20, 'containerimport_tracking': 20, 'containerimport_farmer': 20, 'containerimport_hafen': 20, 'containerimport_geodaten': 15, 'containerimport_dokumente': 25, 'containerimport_kalkulation': 20, 'containerimport_landmark': 15, 'containerimport_auswertung': 10, 'containerimport_traces': 18, 'preisaenderung': 20, 'kundenimport': 12,
     'sicherheit_druck': 11, 'angebotsliste': 11, 'stock_overview': 11, 'sicherheit_it': 10, 'auswertung': 9,
     'benachrichtigung': 9, 'vertreter': 9, 'admin_confirmation': 8, 'einkauf': 8, 'wartung': 7,
     'order_management_ui': 7, 'bestellung_archiv': 8, 'nutzer_anlegen': 7, 'mhd_mail': 6, 'mail_intern': 5, 'postausgang': 9, 'datentrennung': 6, 'auth_hardening': 7, 'web_app': 7, 'dashboard': 6, 'designs': 75,

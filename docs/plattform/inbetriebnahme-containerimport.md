@@ -138,7 +138,8 @@ Lieferanten mit genau einer Partienummer. Kein Schritt auf dem Server, keine Mig
   Speichern erhalten, sodass ein Rückfall von einem späteren Schritt auf diesen nichts mehr verliert.
 - **Inzwischen umgesetzt:** Schlachthöfe unter dem Lieferanten (Abschnitt 9), Tracking der Container (Abschnitte 10 und 11),
   Farmer je Container (Abschnitt 12).
-- **Geplant, je eigener Schritt:** Verbindung zum Bestand über die Partienummer, Auswertung je Lieferant.
+- **Inzwischen auch umgesetzt:** Verbindung zum Bestand über die Partienummer und Auswertung je Lieferant, Schlachthof
+  und Farmer (Abschnitt 23).
 
 ## 9. Schlachthöfe unter dem Lieferanten (ab dem Release mit den Schlachthöfen)
 
@@ -699,3 +700,46 @@ sichtbar); danach lässt sich der Container neu übermitteln.
 - **Rückfall:** `sh /opt/wochenangebot/deploy/release-zurueck.sh`. Die Vorversion liest alle Container weiter, behält `traces`
   und die Verifikationsnummer beim Speichern (unbekannte Felder bleiben), zeigt beides aber nicht; die von TRACES vergebene
   Referenznummer ist dort wieder von Hand änderbar.
+
+## 23. Auswertung je Lieferant, Schlachthof und Farmer; Partie im Bestand (ab dem Release mit der Auswertung)
+
+Auftrag des Inhabers 16.12.2026: sehen, von welchem Lieferanten, Schlachthof und Farmer die Ware kommt und wie sie bei der
+EUDR-Prüfung abschneidet – Grundlage, Lieferanten nach ihrem Risiko zu steuern; dazu den Container über die Partienummer mit
+dem Bestand verbinden. Kein Schritt auf dem Server, keine Migration, keine neuen Rechte, kein neues Dokument. Es wird nichts
+gespeichert – beide Teile lesen nur.
+
+- **Ansicht „Auswertung“** (Reiter EUDR, neben „Farmer“): umschaltbar je Lieferant, je Schlachthof, je Farmer, dazu der
+  Zeitraum (alle, letzte 3 bzw. 12 Monate, dieses Jahr, Vorjahr) und wie überall „Archivierte anzeigen“. Je Zeile: Zahl der
+  Container und ihr Zeitraum, Menge (Summe „Menge netto“, Container ohne Menge werden genannt), Bewertungen (nicht
+  vernachlässigbar, vernachlässigbar, in Prüfung), die drei häufigsten offenen oder kritischen Punkte des Risikoprofils und
+  die Farmer mit Befund. Die Ampel vorn: rot bei einer Bewertung „nicht vernachlässigbar“, einem Farmer mit Befund oder einem
+  kritischen Punkt; gelb bei offenen Punkten oder Containern in Prüfung; sonst grün. Die riskantesten stehen oben.
+- **Klick:** auf einen Lieferanten oder Schlachthof → Liste der Container mit seinem Namen als Suche; auf einen Farmer (Zeile
+  oder Knopf bei „Farmer mit Befund“) → Fenster „Farmer“.
+- **Welcher Tag zählt:** das Schlachtdatum („Schlachtung von“), ohne Schlachtdatum der Tag, an dem der Container angelegt
+  wurde.
+- **Schnappschuss (GR-106):** Abgeschlossene Container zählen mit dem Stand beim Abschluss – Risikoprofil, Farmer mit ihrer
+  Bewertung von damals, Name des Schlachthofs. Bekommt ein Farmer später einen Befund, ändert das die abgeschlossenen
+  Container nicht, nur offene. Name und Nummer eines Farmers in der Zeile sind die von heute (der Klick öffnet ihn).
+- **Grenzen:** Ein Farmer trägt die Menge seiner ganzen Container (die Papiere nennen keine Menge je Farmer). „Farmer mit
+  Befund“ heißt: mindestens ein Thema seiner Bewertung ist kritisch (rote Ampel – Entwaldung, eigene Gegenprüfung,
+  Schutzgebiete, Legalität, Landrechte oder Geolokalisierung). Rechte: wie die übrige EUDR-Ansicht („EUDR ansehen“); die
+  Ansicht zeigt nur, was diese Nutzer im Modul ohnehin sehen.
+- **Partie im Bestand** (Fenster „Container“, Reiter „Daten“, unten „Im Bestand“): sucht die Partienummer des Containers in der
+  zuletzt übernommenen Bestandsliste aus WinAB (Bestand → Bestandsliste hochladen) und zeigt jede passende Zeile – eingelagert
+  oder erwartet (Status „erfasst“), Artikel, Menge, Kolli, MHD, Ankunft, Marke – mit dem Datum der Liste. Nie Einkaufspreise.
+  Sehen darf das nur, wer zusätzlich Zugang zum Bereich „Bestand“ und „Bestand ansehen“ hat (wie im Bestand selbst: das
+  Fachrecht allein öffnet keinen Bereich); alle anderen sehen dort nur einen Hinweis. Jeder Treffer nennt die Partie, wie
+  sie in der Bestandsliste steht – verglichen wird ohne Groß-/Kleinschreibung, Leerzeichen, Punkte und Striche.
+- **Wie sicher die Zuordnung ist:** Verglichen wird die Partienummer genau, nur ohne Rücksicht auf Groß- und Kleinschreibung,
+  Leerzeichen, Punkte und Striche (wie beim Vergleich der Partienummern im Modul: „AW-1“ = „aw 1“, aber nicht „AW-10“ und
+  nicht „0AW-1“). Die Seite zeigt alle Treffer, auch mehrere Artikel derselben Partie, und rechnet nichts um. Ob WinAB die
+  Partienummer des Einkaufs so führt wie am Container eingetragen, ist nicht geprüft – **bitte an einem echten Container
+  einmal vergleichen**. „Steht nicht in der Bestandsliste“ heißt: noch nicht erfasst, schon verkauft oder in WinAB anders
+  geschrieben. Lagerorte kennt die Bestandsliste nicht.
+- **Daten des Bestands (GR-101):** Der Container-Import liest den Bestand nur über die Funktion `bestand_partien()` des Moduls
+  Bestand (Eintrag `containerimport` unter `leser` des Dokuments `bestand` in `regeln/datenverantwortung.toml`).
+- **Neue Aktionen** `containerimport_auswertung` (GET `von`, `bis`, `archiv`; „EUDR ansehen“) und `containerimport_bestand`
+  (GET `sendung`; „EUDR ansehen“, Zugang zum Bereich „Bestand“ und „Bestand ansehen“). *Getestet:* Gruppe `containerimport_auswertung` (beide Speicherarten).
+- **Rückweg:** Vorversion einspielen (`sh /opt/wochenangebot/deploy/release-zurueck.sh`). Ansicht und Bereich fehlen dann;
+  es gibt nichts zurückzunehmen, weil nichts gespeichert wurde.
