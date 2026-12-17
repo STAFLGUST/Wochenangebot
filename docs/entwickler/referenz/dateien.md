@@ -82,6 +82,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `auswertung.php` | verwaltung | Aktionen: Auswertung (Karte der Kunden-Anmeldungen) und Aktualisieren der Ortsdaten Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). |
 | `bestand.php` | bestand | Aktionen: Bestand und Stammdaten Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). |
 | `containerimport.php` | containerimport | Aktionen: Modul Container-Import – Container (im Code „sendung“) mit Lieferant, Partie-, Akten- und Containernummer und Stand; Reiter EUDR – Farmer (im Code „betrieb“) mit Geolokalisierung, Risikoprofil und … |
+| `containerimport_auswertung.php` | containerimport | Aktionen: Modul Container-Import – Auswertung je Lieferant, Schlachthof und Farmer und Partie eines Containers im Bestand (Auftrag des Inhabers 16.12.2026; Funktionen in app/api/module/containerimport/auswertung.php). |
 | `containerimport_kalkulation.php` | containerimport | Aktionen: Modul Container-Import – Kalkulation je Container (Auftrag des Inhabers 20.11.2026; Rechenkern und Fassungen in app/api/module/containerimport/kalkulation.php). |
 | `controlling.php` | controlling | Aktionen: Controlling (Oberfläche controlling.intern, Fachlogik in app/api/module/controlling/) Rechte (GR-103): controlling.zugang – Modul öffnen (Register, standardmäßig niemand); controlling.umsatz_sehen – … |
 | `crm.php` | crm | Aktionen: CRM · Vertrieb (Oberfläche crm.intern, Daten und Regeln in app/api/module/crm/crm.php) Rechte (GR-103): crm.sehen – Kunden, Kundenblätter, Wiedervorlagen, Auswertung, Karte ansehen (crm_karte); … |
@@ -179,6 +180,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
+| `auswertung.php` | containerimport | Container-Import · Auswertung je Lieferant, Schlachthof und Farmer und die Partie eines Containers im Bestand (Auftrag des Inhabers 16.12.2026: sehen, von welchem Lieferanten, Schlachthof und Farmer die Ware kommt … |
 | `dokumente.php` | containerimport | STAFL-Plattform · Modul Container-Import – Dokumente je Container (Auftrag des Inhabers 20.11.2026: alle Unterlagen eines Containerordners – Kaufbestätigung, Rechnungen, Zertifikate, B/L, Versicherung, Spedition, … |
 | `eudr.php` | containerimport | Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienummer) mit ihren Farmern und der Prüfung nach der EUDR (Verordnung (EU) 2023/1115, entwaldungsfreie Lieferketten) |
 | `farmer.php` | containerimport | STAFL-Plattform · Modul Container-Import – Farmer-Nummern am Container (Auftrag des Inhabers 19.11.2026). |
@@ -404,6 +406,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
+| `auswertung.js` | containerimport | STAFL-Plattform · Modul Container-Import – Ansicht „Auswertung“ und Bereich „Im Bestand“ im Fenster „Container“ (Auftrag des Inhabers 16.12.2026: je Lieferant, Schlachthof und Farmer sehen, woher die Ware kommt und … |
 | `containerimport.css` | containerimport | STAFL-Plattform · Modul Container-Import (Reiter EUDR) – Gestaltung „C2“ Rahmen, Seitenleiste und alle Farben kommen aus ../../assets/rahmen.css (--r-*), Schrift und die Grundform der Fenster (dialog.modal, … |
 | `containerimport.js` | containerimport | STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem Lieferanten, eine Partienummer) mit ihren Farmern; Reiter EUDR |
 | `dokumente.css` | containerimport | STAFL-Plattform · Modul Container-Import – Bereich „Dokumente“ im Fenster eines Containers (dokumente.js) |
@@ -850,6 +853,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_bestellung.py` | angebot | Bestellwunsch aus dem Portal |
 | `test_bestellung_archiv.py` | plattform | Testgruppe bestellung_archiv |
 | `test_containerimport.py` | containerimport | Modul Container-Import, Reiter EUDR (app/module/containerimport/, Oberfläche containerimport.intern, Auftrag des Inhabers 18.11.2026) |
+| `test_containerimport_auswertung.py` | containerimport | Container-Import: Auswertung je Lieferant, Schlachthof und Farmer (Aktion containerimport_auswertung, app/api/module/containerimport/auswertung.php, Oberfläche app/module/containerimport/auswertung.js) und Partie … |
 | `test_containerimport_dokumente.py` | containerimport | Container-Import: Dokumente je Container (app/api/module/containerimport/dokumente.php, Oberfläche dokumente.js; Auftrag des Inhabers 20.11.2026). |
 | `test_containerimport_farmer.py` | containerimport | Container-Import: Farmer je Container (Auftrag des Inhabers 19.11.2026) – eigene fortlaufende Farmer-Nummer neben der Nummer aus den Papieren (Kennung), Farmer über die Nummern aus den Papieren einem Container … |
 | `test_containerimport_geodaten.py` | containerimport | Container-Import · EUDR |

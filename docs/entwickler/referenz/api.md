@@ -6,7 +6,7 @@ Aufruf: `/api/?action=<aktion>` (GET lesend, POST mit JSON und `X-CSRF-Token` sc
 
 Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST schreibt); **Kennzeichen** – öffentlich (ohne Mitarbeiteranmeldung), Kunden-Wartung, wartungsfrei, fremde Herkunft, eigene Anmeldung (siehe [regeln/aktionen/LIESMICH.md](../../../regeln/aktionen/LIESMICH.md)).
 
-360 Aktionen in 17 Modulen.
+362 Aktionen in 17 Modulen.
 
 ## Angebot (`angebot`)
 
@@ -214,6 +214,8 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 
 | Aktion | Oberfläche | Art | Kennzeichen | Prüfung im Code | Datei |
 | --- | --- | --- | --- | --- | --- |
+| `containerimport_auswertung` | `containerimport.intern` | lesend | – | – | `app/api/aktionen/containerimport_auswertung.php` |
+| `containerimport_bestand` | `containerimport.intern` | lesend | – | Recht bestand.sehen | `app/api/aktionen/containerimport_auswertung.php` |
 | `containerimport_dokument` | `containerimport.intern` | lesend | – | – | `app/api/aktionen/containerimport.php` |
 | `containerimport_dokument_arten` | `containerimport.intern` | schreibend | – | – | `app/api/aktionen/containerimport.php` |
 | `containerimport_dokument_checkliste` | `containerimport.intern` | schreibend | – | – | `app/api/aktionen/containerimport.php` |

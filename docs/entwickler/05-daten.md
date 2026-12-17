@@ -1280,6 +1280,7 @@ diese Tabelle. Was ein Modul besitzt und liest: `python3 werkzeuge/regeln.py mod
 | Marketing | `users_load()`, `may()` (Verantwortliche = Mitarbeiter mit `marketing.bearbeiten`) | Plattformkern |
 | Controlling | `vertreter_load()`, `gruppen_load()` (Kundengruppen, VK-Gruppen), `customers_load()` (Firma, Ort, Vertreter, Kundengruppe), Artikelstammdaten (Name, VK-Gruppe, Fleischart) – nur lesend für Umsatzstatistik und Umsatzauswertung | Verwaltung |
 | Bestand (`master_save`) | `stammdaten_speichern()` (`module/verwaltung/import.php`) | Verwaltung |
+| Container-Import | `bestand_partien()` (`lib/bestand.php`): Zeilen der Bestandsliste mit Partie, Menge, Kolli, MHD, Ankunft, Status – nie EK; Aufrufer prüft `bestand.sehen` | Bestand |
 | Importzentrale | Importverträge `module/<modul>/import.php` der Eigentümer | jeweiliges Modul |
 
 Regeln für eigene Änderungen:
