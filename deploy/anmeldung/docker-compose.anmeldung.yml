@@ -153,6 +153,13 @@ services:
       # Container-Import: Abfrage von VISEC Carne (Argentinien, DTE-Nummern) – Token aus dem Profil bei VISEC, nur in diesem
       # Container; leer = Abfrage aus (docs/plattform/inbetriebnahme-containerimport.md)
       VISEC_API_TOKEN: ${VISEC_API_TOKEN:-}
+      # Container-Import: Sorgfaltserklärung an TRACES (EU-Informationssystem der EUDR) – Benutzername, Authentifizierungsschlüssel
+      # und Client-ID aus dem Profil bei TRACES, nur in diesem Container; leer = Übermittlung aus. TRACES_URL leer = Testumgebung
+      # (Acceptance); Produktion nur auf ausdrückliche Entscheidung des Inhabers (docs/plattform/inbetriebnahme-containerimport.md, Abschnitt 22)
+      TRACES_API_BENUTZER: ${TRACES_API_BENUTZER:-}
+      TRACES_API_SCHLUESSEL: ${TRACES_API_SCHLUESSEL:-}
+      TRACES_CLIENT_ID: ${TRACES_CLIENT_ID:-}
+      TRACES_URL: ${TRACES_URL:-}
       # Mitarbeiterkonten aus der Verwaltung (Stand 8, lib/anmeldekonten.php): Client „konten“ nur mit Service-Account; Keycloak im
       # internen Netz (nicht über Caddy). Ohne Geheimnis zeigt die Verwaltung „noch nicht eingerichtet“ – die Anwendung startet trotzdem
       OIDC_SECRET_KONTEN: ${OIDC_SECRET_KONTEN:-noch-nicht-eingerichtet}

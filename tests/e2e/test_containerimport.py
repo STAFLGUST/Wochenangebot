@@ -139,6 +139,9 @@ st, r = I.call('containerimport_start')
 check('Whisp und VISEC ohne Zugangsschlüssel bzw. Token auf dem Server: nicht angeboten, Aktion 503', r['rechte'] == {'bearbeiten': True, 'whisp': False, 'visec': False}
       and I.call('containerimport_eudr_whisp', {'id': 'x'})[0] == 503 and L.call('containerimport_eudr_whisp', {'id': 'x'})[0] == 403
       and I.call('containerimport_visec_abfragen', {'id': 'x'})[0] == 503 and L.call('containerimport_visec_abfragen', {'id': 'x'})[0] == 403, r.get('rechte'))
+check('TRACES ohne Zugangsdaten auf dem Server: nicht eingerichtet, kein Verbindungstest, Aktionen 503 (nur ansehen 403)', r['traces']['eingerichtet'] is False and r['traces']['echo'] is False
+      and I.call('containerimport_traces_einreichen', {'id': 'x'})[0] == 503 and I.call('containerimport_traces_status', {'id': 'x'})[0] == 503
+      and L.call('containerimport_traces_einreichen', {'id': 'x'})[0] == 403, r.get('traces'))
 check('Stand: Lieferanten der Stammdaten zur Auswahl – nur Nummer und Name, nach Name sortiert, nur für Bearbeiter; Stände des Containers',
       r['lieferanten'] == [{'nr': '70020', 'name': 'Carnes del Sur Ltda.'}, {'nr': '70012', 'name': 'Frigorifico Beispiel S.A.'}, {'nr': '70031', 'name': 'OHNENAME'}]
       and L.call('containerimport_start')[1]['lieferanten'] == [] and list(r['staende']) == ['gekauft', 'unterwegs', 'dokumente', 'angekommen'] and 'Asunción' not in json.dumps(r, ensure_ascii=False) and '1.234.567' not in json.dumps(r), r.get('lieferanten'))
@@ -757,6 +760,8 @@ with sync_playwright() as pw:
           p.is_visible('#st-pruefung') and p.locator('#dlg-sendung[open]').count() == 1 and 'Gegenprüfung eingetragen' in p.text_content('#ci-toast'))
     p.locator('#sendung-gp').scroll_into_view_if_needed(); shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-sendung-farmerpruefung-1280.png'))
     reiter(p, 'daten')
+    check('TRACES nicht eingerichtet: Hinweis statt Knopf, Nummern von Hand', 'nicht eingerichtet' in p.inner_text('#sendung-traces') and p.locator('#sendung-traces button').count() == 0
+          and p.is_enabled('#dlg-sendung [name=d_verifikation]'), p.inner_text('#sendung-traces'))
     p.fill('#dlg-sendung [name=d_referenz]', '26DEXYZ000111'); p.click('#dlg-sendung button[type=submit]')
     p.wait_for_function("document.querySelector('#ci-toast').textContent.includes('Container gespeichert')")
     check('Container: Speichern aus dem Fenster', stand()['sendungen'][0]['dds']['referenz'] == '26DEXYZ000111')

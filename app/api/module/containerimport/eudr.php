@@ -24,6 +24,7 @@ require __DIR__ . '/hafen.php';           // Tracking: Ankunft in Hamburg aus de
 require __DIR__ . '/farmer.php';          // Farmer-Nummern am Container und Gesamtprüfung der Farmer
 require __DIR__ . '/dokumente.php';       // Dokumente je Container (Dateiablage, GoBD)
 require __DIR__ . '/visec.php';           // Argentinien: Tiere der DTE-Nummern laut VISEC Carne (Kriterium im Risikoprofil)
+require __DIR__ . '/traces.php';          // Sorgfaltserklärung an TRACES übermitteln (Ergebnis „traces“ am Container)
 
 const EUDR_SPERRE = 'containerimport-eudr-betriebe';   // eine Sperre für beide Dokumente (Sendungen verweisen auf Betriebe)
 const EUDR_MAX_BETRIEBE = 2000;
@@ -554,7 +555,7 @@ function eudr_sendung_laufend(array $b, ?array $alt): array
     return [
         ...ci_reise($b, $alt),
         'akte' => eudr_text($b['akte'] ?? $alt['akte'], 40, 'Aktennummer'),
-        'dds' => eudr_dds_pruefen(is_array($b['dds'] ?? null) ? $b['dds'] : []),
+        ...eudr_dds_pruefen($b, $alt),
         'notiz' => eudr_text($b['notiz'] ?? '', 2000, 'Notiz'),
     ];
 }
@@ -568,11 +569,14 @@ function ci_reise(array $b, array $alt): array
     ];
 }
 /* Was einem älteren Eintrag noch fehlt, lässt sich auch nach dem Abschluss der Bewertung nachtragen – einmal, solange das
-   Feld leer ist: die Partienummer (Einträge von vor dem Container als Mittelpunkt) und der Schlachthof. */
+   Feld leer ist: die Partienummer (Einträge von vor dem Container als Mittelpunkt), der Schlachthof und – für die
+   Übermittlung an TRACES (traces.php) – Zolltarifnummer und Menge; beide zählen nicht für das Risikoprofil. */
 function eudr_sendung_nachtrag(array $b, array $alt): array
 {
     return ($alt['partie'] === '' ? ['partie' => eudr_text($b['partie'] ?? '', 20, 'Partienummer')] : [])
-        + ($alt['schlachthof'] === '' ? ci_schlachthof_am_container($b, $alt, '') : []);
+        + ($alt['schlachthof'] === '' ? ci_schlachthof_am_container($b, $alt, '') : [])
+        + (($alt['hs'] ?? '') === '' ? ['hs' => eudr_text($b['hs'] ?? '', 12, 'Zolltarifnummer')] : [])
+        + (($alt['mengeKg'] ?? null) === null ? ['mengeKg' => eudr_zahl($b['mengeKg'] ?? null, 'Menge')] : []);
 }
 /* Schlüssel des Lieferanten eines Eintrags (Container, Schlachthof): mit Nummer der Stammdaten die Nummer, sonst der Name
    ohne Rücksicht auf Groß- und Kleinschreibung. Gleicher Schlüssel = gleicher Lieferant; dieselbe Regel filtert in
@@ -634,10 +638,17 @@ function eudr_containernummer(string $text): string
     }
     return $summe % 11 % 10 === (int)$n[10] ? 'ok' : 'pruefziffer';
 }
-/* Angaben zur Sorgfaltserklärung im EU-Informationssystem (auch nach dem Abschluss änderbar) */
-function eudr_dds_pruefen(array $dds): array
+/* Angaben zur Sorgfaltserklärung im EU-Informationssystem (auch nach dem Abschluss änderbar) → Felder „dds“ und
+   „ddsVerifikation“. Die Verifikationsnummer steht neben „dds“, nicht darin: eine Vorversion schreibt „dds“ nur mit Referenz
+   und Datum zurück, unbekannte Felder des Containers behält sie (GR-006); ohne sie in der Eingabe (ältere Seite) bleibt die
+   gespeicherte. Hat TRACES die Nummern über die Übermittlung in der Produktion vergeben (traces.php), bleiben sie, wie sie
+   sind; Nummern der Testumgebung sperren nichts (sie stehen nur in „traces“). */
+function eudr_dds_pruefen(array $b, array $alt): array
 {
-    return ['referenz' => eudr_text($dds['referenz'] ?? '', 60, 'Referenznummer der Sorgfaltserklärung'), 'datum' => eudr_datum($dds['datum'] ?? '', 'Datum der Sorgfaltserklärung', true)];
+    if (ci_traces_nummer_vergeben($alt['dds']['referenz'] ?? '', $alt['traces'] ?? null)) return ['dds' => $alt['dds'], 'ddsVerifikation' => $alt['ddsVerifikation'] ?? ''];
+    $dds = is_array($b['dds'] ?? null) ? $b['dds'] : [];
+    return ['dds' => ['referenz' => eudr_text($dds['referenz'] ?? '', 60, 'Referenznummer der Sorgfaltserklärung'), 'datum' => eudr_datum($dds['datum'] ?? '', 'Datum der Sorgfaltserklärung', true)],
+        'ddsVerifikation' => array_key_exists('ddsVerifikation', $b) ? eudr_text($b['ddsVerifikation'], 35, 'Verifikationsnummer der Sorgfaltserklärung') : ($alt['ddsVerifikation'] ?? '')];
 }
 
 /* ---------- Risikoprofil ---------- */

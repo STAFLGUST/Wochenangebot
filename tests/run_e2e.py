@@ -89,6 +89,9 @@ SUITES['containerimport_visec'] = (8790, 'data-seed', True, {   # Abfrage von VI
 # LandMark-Daten des Abgleichs (containerimport/landmark.php) aus erfundenen Testflächen, vor dem Lauf erzeugt (karte_test)
 LANDMARK_TEST = os.path.join(WORK, 'landmark-test.sqlite')
 SUITES['containerimport_landmark'] = (8790, 'data-seed', True, {'WA_LANDMARK': LANDMARK_TEST})   # Abgleich der Farmer mit LandMark (Inhaber 16.12.2026)
+SUITES['containerimport_traces'] = (8790, 'data-seed', True, {   # Sorgfaltserklärung an TRACES (nachgebauter SOAP-Dienst auf dem Hilfsport, Testzugang)
+    'WA_TRACES_URL': 'http://127.0.0.1:{AUX}/tracesnt/', 'TRACES_API_BENUTZER': 'stafl-test', 'TRACES_API_SCHLUESSEL': 'Gut-Passwort-2026',
+    'TRACES_CLIENT_ID': 'eudr-test', 'WA_TRACES_ABSTAND': '2'})
 SUITES['containerimport_auswertung'] = SUITES['containerimport']   # Auswertung je Lieferant, Schlachthof, Farmer; Partie im Bestand (Inhaber 16.12.2026)
 SUITES['angebotsliste'] = (8790, 'data-seed', True)
 SUITES['rechte'] = SUITES['kunden_mail']
@@ -190,7 +193,7 @@ GEWICHT = {
     'passkeys': 28, 'kunden': 28, 'revert': 26, 'hist': 25, 'master': 25, 'sidenav': 24, 'gemeinsam': 22,
     'geo': 21, 'einzelangebote': 20, 'stock': 18, 'editor_aux': 18, 'bestellung': 18, 'frontend': 18,
     'vkgruppen': 16, 'restposten': 15, 'kunden_mail': 15, 'p0': 15, 'schutz': 15, 'rechte': 14,
-    'fehlerpruefung': 14, 'kundengruppen': 13, 'importzentrale': 13, 'versand': 12, 'containerimport': 10, 'containerimport_whisp': 30, 'containerimport_visec': 20, 'containerimport_schlachthof': 20, 'containerimport_tracking': 20, 'containerimport_farmer': 20, 'containerimport_hafen': 20, 'containerimport_geodaten': 15, 'containerimport_dokumente': 25, 'containerimport_kalkulation': 20, 'containerimport_landmark': 15, 'containerimport_auswertung': 10, 'preisaenderung': 20, 'kundenimport': 12,
+    'fehlerpruefung': 14, 'kundengruppen': 13, 'importzentrale': 13, 'versand': 12, 'containerimport': 10, 'containerimport_whisp': 30, 'containerimport_visec': 20, 'containerimport_schlachthof': 20, 'containerimport_tracking': 20, 'containerimport_farmer': 20, 'containerimport_hafen': 20, 'containerimport_geodaten': 15, 'containerimport_dokumente': 25, 'containerimport_kalkulation': 20, 'containerimport_landmark': 15, 'containerimport_auswertung': 10, 'containerimport_traces': 18, 'preisaenderung': 20, 'kundenimport': 12,
     'sicherheit_druck': 11, 'angebotsliste': 11, 'stock_overview': 11, 'sicherheit_it': 10, 'auswertung': 9,
     'benachrichtigung': 9, 'vertreter': 9, 'admin_confirmation': 8, 'einkauf': 8, 'wartung': 7,
     'order_management_ui': 7, 'bestellung_archiv': 8, 'nutzer_anlegen': 7, 'mhd_mail': 6, 'mail_intern': 5, 'postausgang': 9, 'datentrennung': 6, 'auth_hardening': 7, 'web_app': 7, 'dashboard': 6, 'designs': 75,
@@ -382,6 +385,7 @@ def run_in(name, slot):
     php_env = {k: v for k, v in os.environ.items() if not k.startswith('MAIL_') and k not in ('WA_URL', 'DOMAIN')}
     php_env['WA_HAFEN_HH_URL'] = 'http://127.0.0.1:9/kein-abruf-in-tests'   # keine Gruppe ruft je den echten Hafen ab (Container-Import, hafen.php); geschlossener Port
     php_env['WA_VISEC_URL'] = 'http://127.0.0.1:9/kein-abruf-in-tests'      # ebenso nie das echte VISEC, auch mit einem Token in der Umgebung (visec.php)
+    php_env['WA_TRACES_URL'] = 'http://127.0.0.1:9/kein-abruf-in-tests'     # ebenso nie das echte TRACES (traces.php); containerimport_traces setzt den Nachbau
     php_env.update(extra[0] if extra else {})
     if 'MAIL_SMTP_PORT' in php_env: php_env['MAIL_SMTP_PORT'] = str(smtp1)
     if 'WA_URL' in php_env: php_env['WA_URL'] = base
@@ -434,6 +438,7 @@ def run_in(name, slot):
         env = {**os.environ, 'TZ': 'Europe/Berlin', 'UDATA': data, 'UINTERN': intern, 'WA_WORK': WORK, 'WA_SESSION_DIR': sessions,   # Tests rechnen wie der Server in deutscher Zeit
                **({'WA_DATEN_INTERN': php_env['WA_DATEN_INTERN']} if 'WA_DATEN_INTERN' in php_env else {}),   # Server-Werkzeuge der Tests wie der Server
                'WA_HAFEN_HH_URL': php_env['WA_HAFEN_HH_URL'],   # auch Zweitserver, die ein Test selbst startet, rufen den echten Hafen nie ab
+               'WA_TRACES_URL': php_env['WA_TRACES_URL'],       # ebenso nie das echte TRACES (containerimport_traces: der Nachbau)
                'WA_BASE': base, 'WA_AUX_PORT': str(aux), 'WA_SMTP_PORT': str(smtp1), 'WA_SMTP_PORT2': str(smtp2)}
         t0 = time.time()
         p = subprocess.run([sys.executable, os.path.join(REPO, 'tests', 'e2e', f'test_{name}.py')], cwd=os.path.join(REPO, 'tests', 'e2e'),
