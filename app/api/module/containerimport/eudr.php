@@ -324,10 +324,11 @@ function eudr_bekannt_sicher(array $neu, array $tabelle): array
     return $tabelle['gn ' . eudr_geo_kennung($neu['geometrie']) . ' ' . $neu['name']] ?? [];
 }
 /* Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids,
-   $vorbehalt: ids, die ein Ort des Durchgangs sicher trifft – eudr_bekannt_sicher). Nummer: immer dieser Betrieb (ein
-   zweiter Ort mit derselben Nummer meldet ci_doppelte_nummern_melden). Umriss mit Name: der erste noch freie – sind alle
-   vergeben, ist der Ort neu (gleiche Fläche zweimal in der Datei = zwei Farmer, wie beim ersten Einlesen). Umriss allein
-   (Name geändert, Ersatzname verschoben): der erste weder vergebene noch vorbehaltene, sonst neu. */
+   $vorbehalt: ids, die ein Ort des Durchgangs sicher trifft – eudr_bekannt_sicher). Nummer: immer dieser Betrieb. Umriss
+   mit Name: der erste noch freie (gespeicherte Zwillinge eins zu eins), sonst der erste – derselbe Ort zweimal meldet dann
+   ci_doppelte_nummern_melden. Umriss allein (Name geändert, Ersatzname verschoben): der erste weder vergebene noch
+   vorbehaltene, sonst neu – zwei Flächen mit gleichem Umriss und verschiedenen Namen werden zwei Farmer, beim ersten
+   Einlesen wie bei jedem weiteren. */
 function eudr_bekannt(array $neu, array $tabelle, array $vergeben = [], array $vorbehalt = []): ?array
 {
     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
@@ -335,7 +336,7 @@ function eudr_bekannt(array $neu, array $tabelle, array $vergeben = [], array $v
     $g = eudr_geo_kennung($neu['geometrie']);
     $gleich = $tabelle['gn ' . $g . ' ' . $neu['name']] ?? [];
     foreach ($gleich as $b) if (!isset($vergeben[$b['id']])) return $b;
-    if ($gleich) return null;
+    if ($gleich) return $gleich[0];   // alle vergeben: derselbe Ort noch einmal – meldet ci_doppelte_nummern_melden
     foreach ($tabelle['g ' . $g] ?? [] as $b) if (!isset($vergeben[$b['id']]) && !isset($vorbehalt[$b['id']])) return $b;
     return null;
 }

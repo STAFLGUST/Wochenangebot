@@ -5,8 +5,8 @@ selbsttätig zugeordnet), Gesamtprüfung je Container aus allen Farmern, Gesamt�
 Akten- und Partienummer gleichrangig vorn, zuletzt benutzter Schlachthof des Lieferanten als Vorschlag.
 Geprüft auch: Nummer aus den Papieren je Land eindeutig, auch zweimal in einem Einlese-Durchgang; dieselbe Fläche zweimal
 (gespeicherte Zwillinge am Namen erkannt, ein weiterer Zwilling wird eigener Farmer mit Hinweis und nimmt keinem
-gleichnamigen seinen weg, getauschte Namen und nachrückende Ersatznamen weiter am Umriss erkannt, zwei Orte mit der
-Nummer desselben Farmers gemeldet, nie „von jemand anderem geändert“); Nummern ohne Inhalt („-“)
+gleichnamigen seinen weg, getauschte Namen und nachrückende Ersatznamen weiter am Umriss erkannt, derselbe Ort zweimal
+(auch über zwei Dateien) und Nummern bekannter Orte gemeldet, nie „von jemand anderem geändert“); Nummern ohne Inhalt („-“)
 lassen keine Farmer zusammenfallen; die eigene Nummer wird nie gespeichert; Gesamtprüfung je Thema nach kritisch und offen;
 archivierte Container werden nicht selbsttätig zugeordnet; ältere Einträge ohne die neuen Felder (GR-006, Rückfall);
 abgeschlossene Container bleiben, wie sie sind (GR-106). Alle Namen und Nummern sind erfunden (GR-007)."""
@@ -147,12 +147,28 @@ ohne = [o['id'] for o in r['betriebe'] if o['name'].endswith('aus ohne-namen.geo
 v = I.call('containerimport_eudr_pruefen', {'dateien': [geojson('ohne-namen.geojson', (None, -53.05), (None, -53.1), (None, -53.0))]})[1]
 check('Datei ohne Namen, vorn eine Fläche eingefügt (Ersatznamen verschieben sich): die beiden bekannten werden weiter erkannt',
       st == 200 and len(ohne) == 2 and [b for _, b in zuordnung(v)] == ['', ohne[0], ohne[1]], (st, ohne, zuordnung(v)))
-v, st, r = einlesen(geojson('zweimal.geojson', ('Allein', -53.9), ('Allein', -53.9)))
-check('Dieselbe Fläche mit demselben Namen zweimal: die zweite wird ein eigener Farmer (wie beim ersten Einlesen), gespeichert wird alles',
-      zuordnung(v) == [('Allein', ids['Allein']), ('Allein', '')] and not v['dateien'][0]['fehler'] and st == 200, (zuordnung(v), v['dateien'][0]['fehler'], st, r.get('error')))
+v, st, r = einlesen(geojson('zweimal.geojson', ('Allein', -53.9), ('Allein', -53.9), ('Rest', -52.5)))
+check('Dieselbe Fläche mit demselben Namen zweimal in einer Datei: die Vorschau meldet die zweite, der Rest wird gespeichert',
+      zuordnung(v) == [('Allein', ids['Allein']), ('Rest', '')] and v['dateien'][0]['fehler'] == ['Allein: passt auf denselben gespeicherten Farmer wie „Allein“ in dieser Auswahl – nicht übernommen.']
+      and st == 200, (zuordnung(v), v['dateien'][0]['fehler'], st, r.get('error')))
+v = L.call('containerimport_eudr_pruefen', {'dateien': [geojson('tag1.geojson', ('Allein', -53.9)), geojson('tag2.geojson', ('Allein', -53.9))]})[1]
+check('… ebenso über zwei Dateien einer Auswahl (z. B. eine Datei je Schlachttag): kein doppelter Farmer',
+      zuordnung(v) == [('Allein', ids['Allein'])] and v['dateien'][1]['fehler'] == ['Allein: passt auf denselben gespeicherten Farmer wie „Allein“ in dieser Auswahl – nicht übernommen.'],
+      (zuordnung(v), [d['fehler'] for d in v['dateien']]))
 v = L.call('containerimport_eudr_pruefen', {'dateien': [ort('Kenn Eins', '12-345', -52.0), ort('Kenn Zwei', '12 345', -51.9)]})[1]
 check('Zwei Orte mit der Nummer desselben gespeicherten Farmers: die Vorschau meldet den zweiten und übernimmt ihn nicht',
       zuordnung(v) == [('Kenn Eins', uno['id'])] and v['dateien'][1]['fehler'] == ['Kenn Zwei: passt auf denselben gespeicherten Farmer wie „Kenn Eins“ in dieser Auswahl – nicht übernommen.'],
+      (zuordnung(v), [d['fehler'] for d in v['dateien']]))
+v = I.call('containerimport_eudr_pruefen', {'dateien': [ort('Punkt Farm', '', -51.5)]})[1]
+st, r = speichern(*[o['eingabe'] for d in v['dateien'] for o in d['orte']])
+punkt = betrieb('Punkt Farm', r)
+v = L.call('containerimport_eudr_pruefen', {'dateien': [ort('Punkt Farm', 'K-77', -51.5), {**ort('Punkt Farm', 'K-77', -51.5), 'datei': 'zweiter Bericht.txt'}]})[1]
+check('Zwei Berichte desselben gespeicherten Farmers (gleicher Name und Ort, neue Nummer): der zweite wird gemeldet, nicht neu angelegt',
+      zuordnung(v) == [('Punkt Farm', punkt['id'])] and v['dateien'][1]['fehler'] == ['Punkt Farm: passt auf denselben gespeicherten Farmer wie „Punkt Farm“ in dieser Auswahl – nicht übernommen.'],
+      (zuordnung(v), [d['fehler'] for d in v['dateien']]))
+v = L.call('containerimport_eudr_pruefen', {'dateien': [ort('Punkt Farm', 'K-78', -51.5), ort('Anders', 'K-78', -51.4)]})[1]
+check('Ein bekannter Farmer bringt eine Nummer mit, ein neuer Ort hat dieselbe: die Vorschau meldet den neuen (sonst scheiterte das Speichern)',
+      zuordnung(v) == [('Punkt Farm', punkt['id'])] and v['dateien'][1]['fehler'] == ['Anders: gleiche Nummer „K-78“ aus den Papieren wie „Punkt Farm“ in dieser Auswahl – nicht übernommen.'],
       (zuordnung(v), [d['fehler'] for d in v['dateien']]))
 alt = betrieb('Allein')
 st, r = speichern({**alt, 'notiz': 'eins'}, {**alt, 'notiz': 'zwei'})

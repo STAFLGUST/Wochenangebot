@@ -216,12 +216,14 @@ Rechte.
   „12 345“ gelten als dieselbe, „-“ oder „.“ gelten als keine Nummer. Die eigene Nummer ergibt sich aus der Reihenfolge, in
   der die Farmer angelegt wurden, und wird nicht gespeichert – auch bestehende Farmer haben sie sofort. Stehen beim Einlesen
   zwei neue Farmer mit derselben Nummer aus den Papieren in einer Auswahl, meldet die Vorschau den zweiten als Fehler und
-  übernimmt nur den ersten – ebenso bei zwei Orten mit der Nummer desselben gespeicherten Farmers. Wiedererkannt wird ein
+  übernimmt nur den ersten – ebenso bei einem bekannten Farmer, der eine Nummer mitbringt, die ein anderer Ort der Auswahl
+  trägt, und bei zwei Orten, die auf denselben gespeicherten Farmer passen (gleiche Nummer oder gleicher Name und Umriss,
+  auch über mehrere Dateien). Wiedererkannt wird ein
   gespeicherter Farmer an der Nummer aus den Papieren, sonst am Umriss mit gleichem Namen, sonst am Umriss allein (z. B.
   wenn der Lieferant einen Namen ändert) – über die ganze Auswahl entschieden: Jeder gespeicherte Farmer wird höchstens
   einmal zugeordnet, und einen Farmer, den ein Ort über Nummer oder Umriss mit Namen trifft, nimmt ihm kein anderer nur am
-  Umriss weg. Zwei Flächen mit gleichem Umriss in einer Datei werden deshalb zwei Farmer, beim ersten wie bei jedem
-  weiteren Einlesen; die Vorschau nennt dann „gleicher Umriss wie der gespeicherte Farmer …“. (Fix 21.12.2026: vorher
+  Umriss weg. Zwei Flächen mit gleichem Umriss und verschiedenen Namen werden deshalb zwei Farmer, beim ersten wie bei
+  jedem weiteren Einlesen; die Vorschau nennt dann „gleicher Umriss wie der gespeicherte Farmer …“. (Fix 21.12.2026: vorher
   scheiterte das Übernehmen in diesen Fällen mit „… wurde inzwischen von jemand anderem geändert“.)
 - **Farmer einem Container zuordnen:** Fenster „Container“ → „Farmer-Nummern aus den Papieren einfügen“ (je Zeile eine
   Nummer, auch aus Excel kopiert) → „Nummern prüfen“ → Vorschau → „In den Container übernehmen“ → „Speichern“. Bekannte
