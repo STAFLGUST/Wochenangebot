@@ -98,18 +98,26 @@ function ci_offene_nummern_zuordnen(array $liste, array $betriebe, array $me): a
     }
     return [$liste, $n];
 }
-/* Neue Farmer eines Einlese-Durchgangs (alle Dateien, $dateien = Ergebnisse von eudr_datei_pruefen) mit derselben Nummer aus
-   den Papieren: das zweite Vorkommen wird als Fehler seiner Datei gemeldet und nicht übernommen – beim Speichern scheiterte
-   sonst der ganze Durchgang. Bekannte Farmer zählen nicht (sie werden zusammengeführt). */
+/* Doppelte eines Einlese-Durchgangs (alle Dateien, Ergebnis von eudr_dateien_pruefen): Orte, die auf denselben
+   gespeicherten Farmer passen, und Orte mit derselben Nummer aus den Papieren (neue wie bekannte – ein bekannter bringt
+   seine Nummer mit). Das zweite Vorkommen wird als Fehler seiner Datei gemeldet und nicht übernommen – beim Speichern
+   scheiterte sonst der ganze Durchgang. */
 function ci_doppelte_nummern_melden(array $dateien): array
 {
     $gesehen = [];
     foreach ($dateien as $d => $datei) {
         foreach ($datei['orte'] as $o => $ort) {
-            $k = $ort['bekannt'] === '' ? ci_nummer_schluessel($ort['land'], $ort['kennung']) : '';
-            if ($k === '') continue;
-            if (!isset($gesehen[$k])) { $gesehen[$k] = $ort['name']; continue; }
-            $dateien[$d]['fehler'][] = $ort['name'] . ': gleiche Nummer „' . $ort['kennung'] . '“ aus den Papieren wie „' . $gesehen[$k] . '“ in dieser Auswahl – nicht übernommen.';
+            $k = ci_nummer_schluessel($ort['land'], $ort['kennung']);
+            if ($ort['bekannt'] !== '' && isset($gesehen['b ' . $ort['bekannt']]))
+                $fehler = 'passt auf denselben gespeicherten Farmer wie „' . $gesehen['b ' . $ort['bekannt']] . '“';
+            elseif ($k !== '' && isset($gesehen[$k]))
+                $fehler = 'gleiche Nummer „' . $ort['kennung'] . '“ aus den Papieren wie „' . $gesehen[$k] . '“';
+            else {
+                if ($ort['bekannt'] !== '') $gesehen['b ' . $ort['bekannt']] = $ort['name'];
+                if ($k !== '') $gesehen[$k] = $ort['name'];
+                continue;
+            }
+            $dateien[$d]['fehler'][] = $ort['name'] . ': ' . $fehler . ' in dieser Auswahl – nicht übernommen.';
             unset($dateien[$d]['orte'][$o]);
         }
         $dateien[$d]['orte'] = array_values($dateien[$d]['orte']);

@@ -47,16 +47,13 @@ switch ($action) {
         }
 
         /* Dateien prüfen, ohne zu speichern: Lieferanten-GeoJSON, gelesene Berichte, eingefügte Koordinaten (POST wegen Inhalt).
-           Steht eine Nummer aus den Papieren in diesem Durchgang bei zwei neuen Farmern, ist das zweite Vorkommen ein Fehler. */
+           Steht eine Nummer aus den Papieren in diesem Durchgang bei zwei neuen Farmern oder passen zwei Orte auf denselben
+           gespeicherten Farmer, ist das zweite Vorkommen ein Fehler (ci_doppelte_nummern_melden). */
         case 'containerimport_eudr_pruefen': {
             eudr_leser(true);
             $dateien = body()['dateien'] ?? null;
             if (!is_array($dateien) || !$dateien || !array_is_list($dateien) || count($dateien) > 50) fail('Bitte 1 bis 50 Dateien auswählen.', 422);
-            $bekannt = eudr_bekannt_tabelle(eudr_betriebe()['liste']);
-            $punkte = 0;   // EUDR_MAX_PUNKTE_ANFRAGE prüft eudr_datei_pruefen je Ort mit – nicht erst, wenn alle Dateien geprüft sind
-            $ergebnis = [];
-            foreach ($dateien as $d) $ergebnis[] = eudr_datei_pruefen(is_array($d) ? $d : [], $bekannt, $punkte);
-            $ergebnis = ci_doppelte_nummern_melden($ergebnis);
+            $ergebnis = eudr_dateien_pruefen($dateien, eudr_betriebe()['liste']);
             respond(['ok' => true, 'dateien' => $ergebnis]);
         }
 
@@ -76,7 +73,7 @@ switch ($action) {
                     [$ziel, $s] = eudr_holen($sendungen, $b['sendung']);
                     if (!empty($s['abschluss'])) fail('Die Bewertung dieses Containers ist abgeschlossen. Bitte zuerst wieder öffnen.', 409);
                 }
-                $gespeichert = [];
+                $gespeichert = []; $schon = [];   // $schon: ids dieses Durchgangs
                 $vorher = count($doc['liste']);   // Farmer ab dieser Stelle legt erst dieser Durchgang an
                 $index = ci_nummern_index($doc['liste']);
                 foreach ($eingaben as $e) {
@@ -84,6 +81,8 @@ switch ($action) {
                     $i = ($e['id'] ?? '') !== '' ? eudr_stelle($doc['liste'], (string)$e['id']) : null;
                     if (($e['id'] ?? '') !== '' && $i === null) fail('Farmer nicht gefunden.', 404);
                     $alt = $i !== null ? $doc['liste'][$i] : null;
+                    // zweimal derselbe: ohne diese Prüfung meldete das zweite Vorkommen „von jemand anderem geändert“ (eigene rev schon erhöht)
+                    if ($alt && isset($schon[$alt['id']])) fail('Der Farmer „' . $alt['name'] . '“ steht in dieser Auswahl zweimal. Bitte nur einmal übernehmen.', 422);
                     if ($alt) eudr_rev_pruefen($e, $alt, 'Der Farmer „' . $alt['name'] . '“');
                     elseif (count($doc['liste']) >= EUDR_MAX_BETRIEBE) fail('Zu viele Farmer.', 422);
                     $neu = ['id' => $alt['id'] ?? eudr_id('b')] + eudr_betrieb_pruefen($e, $alt)
@@ -98,6 +97,7 @@ switch ($action) {
                     $i ??= count($doc['liste']);
                     $doc['liste'][$i] = ['nr' => $i + 1] + $neu;   // nr nur für Meldungen und Zuordnung, gespeichert wird sie nie
                     $gespeichert[] = $doc['liste'][$i];
+                    $schon[$neu['id']] = true;
                     if (!$alt) { if ($k !== '') $index[$k] ??= $i; }
                     elseif ($geaendert) $index = ci_nummern_index($doc['liste']);   // selten: Nummer eines Farmers geändert
                 }

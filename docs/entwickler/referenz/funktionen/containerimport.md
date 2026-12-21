@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 504 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 508 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -106,8 +106,9 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_original_vermerken(liste, ablage, me)` – An allen Betrieben, die aus der Datei mit dieser Prüfsumme stammen, vermerken, wo ihr Original im QM-System liegt ($ablage = Antwort von qs_eingang_hochladen).
 - `eudr_geo_kennung(g)` – Kennung der Geometrie zum Wiedererkennen derselben Fläche
 - `eudr_geo_befunde(b, kennung)` – Befunde des Umrisses eines Betriebs.
-- `eudr_bekannt_tabelle(liste)` – Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren bzw. Umriss → Betrieb
-- `eudr_bekannt(neu, tabelle)` – Gespeicherter Betrieb, der zu einem eingelesenen passt: gleiche Nummer aus den Papieren im selben Land, sonst dieselbe Geometrie
+- `eudr_bekannt_tabelle(liste)` – Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren → Betrieb, Umriss mit Name bzw. Umriss allein → …
+- `eudr_bekannt_sicher(neu, tabelle)` – Gespeicherte Betriebe, die ein eingelesener sicher trifft: gleiche Nummer aus den Papieren im selben Land, sonst gleicher Umriss mit gleichem Namen ([] = …
+- `eudr_bekannt(neu, tabelle, vergeben, vorbehalt)` – Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids, $vorbehalt: ids, die ein Ort des …
 - `eudr_portal_thema(portal)` – Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen)
 - `eudr_pruefung_befund(p)` – Gegenprüfung mit Befund: Ergebnis „Befund“ oder Baumverlust über 0 (bei LandMark gibt es keinen Baumverlust)
 - `eudr_pruefungen(b, kennung)` – Gegenprüfungen eines Betriebs mit „ungueltig“: warum eine Entwarnung nicht mehr zählt – 'flaeche' (der Umriss wurde seither geändert; $kennung = …
@@ -120,7 +121,7 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 
 - `eudr_eigenschaft(eigenschaften, name, falsch)` – Eigenschaft eines GeoJSON-Features lesen.
 - `eudr_geojson_lesen(text, datei)` – Lieferanten-GeoJSON lesen: je Feature ein Produktionsort (MultiPoint wird in Punkte zerlegt).
-- `eudr_datei_pruefen(d, bekannt, punkte)` – Eine hochgeladene Datei prüfen, ohne zu speichern: Lieferanten-GeoJSON („text“) oder ein vom Browser gelesener Produktionsort („ort“: Bericht oder eingefügte …
+- `eudr_dateien_pruefen(dateien, liste)` – Hochgeladene Dateien eines Durchgangs prüfen, ohne zu speichern: Lieferanten-GeoJSON („text“) oder ein vom Browser gelesener Produktionsort („ort“: Bericht …
 
 **Sendungen**
 
@@ -178,7 +179,7 @@ _STAFL-Plattform · Modul Container-Import – Farmer-Nummern am Container (Auft
 - `ci_nummern_aufloesen(nummern, land, ids, offen, betriebe, index)` – Farmer-Nummern eines Containers im Land $land auflösen – dieselbe Regel für die Vorschau und das Speichern.
 - `ci_nummern_anwenden(ids, zeilen)` – Aufgelöste Nummern ($zeilen) an einem Container mit den Farmern $ids übernehmen: gefundene Farmer kommen dazu, vermerkt bleiben nur die unbekannten Nummern → …
 - `ci_offene_nummern_zuordnen(liste, betriebe, me)` – Gespeicherte Farmer ($betriebe) den Containern zuordnen, die ihre Nummer aus den Papieren vermerkt haben – nur Container mit offener Bewertung, die nicht …
-- `ci_doppelte_nummern_melden(dateien)` – Neue Farmer eines Einlese-Durchgangs (alle Dateien, $dateien = Ergebnisse von eudr_datei_pruefen) mit derselben Nummer aus den Papieren: das zweite Vorkommen …
+- `ci_doppelte_nummern_melden(dateien)` – Doppelte eines Einlese-Durchgangs (alle Dateien, Ergebnis von eudr_dateien_pruefen): Orte, die auf denselben gespeicherten Farmer passen, und Orte mit …
 - `ci_farmer_pruefung(bs, offen)` – Gesamtprüfung der Farmer eines Containers ($bs = Sichten, nach dem Abschluss der Schnappschuss): wie viele in Ordnung (Ampel grün), wie viele Nummern ohne …
 - `ci_offene_nummern(sendungen, index)` – Vermerkte Nummern aller Container für die Gesamtübersicht: je Nummer (im Land) einmal, mit den Containern, die sie nennen.
 
@@ -757,6 +758,12 @@ _Container-Import: Farmer je Container (Auftrag des Inhabers 19.11.2026) – eig
 **Eigene Farmer-Nummer, Nummer aus den Papieren**
 
 - `ort(name, kennung, x)`
+
+**Dieselbe Fläche zweimal (GeoJSON ohne Nummern: Wiedererkennen nur am Umriss)**
+
+- `geojson(datei, *flaechen)` – Lieferanten-GeoJSON: (Name oder None, Westecke x) je Fläche – gleiches x = gleicher Umriss.
+- `einlesen(*dateien)` – Prüfen und alles Gezeigte übernehmen wie die Seite → (Vorschau, Status, Antwort des Speicherns).
+- `zuordnung(v)`
 
 ## `tests/e2e/test_containerimport_geodaten.py`
 
