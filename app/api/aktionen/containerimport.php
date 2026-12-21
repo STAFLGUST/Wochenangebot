@@ -47,16 +47,13 @@ switch ($action) {
         }
 
         /* Dateien prüfen, ohne zu speichern: Lieferanten-GeoJSON, gelesene Berichte, eingefügte Koordinaten (POST wegen Inhalt).
-           Steht eine Nummer aus den Papieren in diesem Durchgang bei zwei neuen Farmern, ist das zweite Vorkommen ein Fehler. */
+           Steht eine Nummer aus den Papieren in diesem Durchgang bei zwei neuen Farmern oder passen zwei Orte auf denselben
+           gespeicherten Farmer, ist das zweite Vorkommen ein Fehler (ci_doppelte_nummern_melden). */
         case 'containerimport_eudr_pruefen': {
             eudr_leser(true);
             $dateien = body()['dateien'] ?? null;
             if (!is_array($dateien) || !$dateien || !array_is_list($dateien) || count($dateien) > 50) fail('Bitte 1 bis 50 Dateien auswählen.', 422);
-            $bekannt = eudr_bekannt_tabelle(eudr_betriebe()['liste']);
-            $punkte = 0;   // EUDR_MAX_PUNKTE_ANFRAGE prüft eudr_datei_pruefen je Ort mit – nicht erst, wenn alle Dateien geprüft sind
-            $ergebnis = [];
-            foreach ($dateien as $d) $ergebnis[] = eudr_datei_pruefen(is_array($d) ? $d : [], $bekannt, $punkte);
-            $ergebnis = ci_doppelte_nummern_melden($ergebnis);
+            $ergebnis = eudr_dateien_pruefen($dateien, eudr_betriebe()['liste']);
             respond(['ok' => true, 'dateien' => $ergebnis]);
         }
 

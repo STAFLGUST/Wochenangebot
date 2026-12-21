@@ -302,26 +302,32 @@ function eudr_geo_befunde(array $b, string $kennung): array
     return geo_pruefen($b['geometrie']);
 }
 
-/* Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren, Umriss mit
-   Name bzw. Umriss allein → Betrieb */
+/* Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren bzw.
+   Umriss mit Name → Betrieb, Umriss allein → alle Betriebe mit diesem Umriss */
 function eudr_bekannt_tabelle(array $liste): array
 {
     $tabelle = [];
     foreach (ci_nummern_index($liste) as $k => $i) $tabelle['k ' . $k] = $liste[$i];
     foreach ($liste as $b) {
         $g = eudr_geo_kennung($b['geometrie']);
-        $tabelle['g ' . $g] ??= $b;
+        $tabelle['g ' . $g][] = $b;
         $tabelle['gn ' . $g . ' ' . $b['name']] ??= $b;
     }
     return $tabelle;
 }
-/* Gespeicherter Betrieb, der zu einem eingelesenen passt: gleiche Nummer aus den Papieren im selben Land, sonst dieselbe
-   Geometrie – bei mehreren mit derselben Geometrie (zwei Flächen einer Datei mit gleichem Umriss) der mit gleichem Namen */
-function eudr_bekannt(array $neu, array $tabelle): ?array
+/* Gespeicherter Betrieb, der zu einem eingelesenen passt: gleiche Nummer aus den Papieren im selben Land, sonst gleicher
+   Umriss mit gleichem Namen, sonst gleicher Umriss – dann aber nur ein Betrieb, den der Durchgang noch nicht vergeben hat
+   ($vergeben: id → true) und den kein Ort des Durchgangs über Nummer oder Namen beansprucht ($vorbehalt). Sonst ist er neu:
+   zwei Flächen mit gleichem Umriss in einer Datei werden zwei Farmer – beim ersten Einlesen wie bei jedem weiteren. */
+function eudr_bekannt(array $neu, array $tabelle, array $vergeben = [], array $vorbehalt = []): ?array
 {
     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
     $g = eudr_geo_kennung($neu['geometrie']);
-    return ($k !== '' ? $tabelle['k ' . $k] ?? null : null) ?? $tabelle['gn ' . $g . ' ' . $neu['name']] ?? $tabelle['g ' . $g] ?? null;
+    $treffer = ($k !== '' ? $tabelle['k ' . $k] ?? null : null) ?? $tabelle['gn ' . $g . ' ' . $neu['name']] ?? null;
+    if ($treffer) return $treffer;
+    foreach ($tabelle['g ' . $g] ?? [] as $b)
+        if (!isset($vergeben[$b['id']]) && !isset($vorbehalt['n ' . $b['name']]) && !isset($vorbehalt['k ' . ci_nummer_schluessel($b['land'], $b['kennung'] ?? '')])) return $b;
+    return null;
 }
 
 /* Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen) */
@@ -467,49 +473,67 @@ function eudr_geojson_lesen(string $text, string $datei): array
     return $aus;
 }
 
-/* Eine hochgeladene Datei prüfen, ohne zu speichern: Lieferanten-GeoJSON („text“) oder ein vom Browser gelesener
-   Produktionsort („ort“: Bericht oder eingefügte Koordinaten). Liefert die Orte so, wie sie gespeichert würden, mit
-   Kennzahlen und Befunden ($bekannt = eudr_bekannt_tabelle der gespeicherten Betriebe), ob es den Betrieb schon gibt („bekannt“ = id – dann zusammengeführt mit dem gespeicherten Stand)
-   und als „eingabe“ genau das, was beim Übernehmen an containerimport_eudr_betriebe_save geht.
-   $punkte zählt die Punkte aller Orte des ganzen Durchgangs (über alle Dateien) mit und bricht mit 422 ab, sobald
-   EUDR_MAX_PUNKTE_ANFRAGE überschritten ist – geprüft wird je Ort vor der Prüfung seines Umrisses, nicht erst, wenn alle
-   Dateien durch sind. */
-function eudr_datei_pruefen(array $d, array $bekannt, int &$punkte): array
+/* Hochgeladene Dateien eines Durchgangs prüfen, ohne zu speichern: Lieferanten-GeoJSON („text“) oder ein vom Browser
+   gelesener Produktionsort („ort“: Bericht oder eingefügte Koordinaten); $liste = gespeicherte Betriebe. Liefert je Datei
+   die Orte so, wie sie gespeichert würden, mit Kennzahlen und Befunden, ob es den Betrieb schon gibt („bekannt“ = id – dann
+   zusammengeführt mit dem gespeicherten Stand) und als „eingabe“ genau das, was beim Übernehmen an
+   containerimport_eudr_betriebe_save geht. Wiedererkannt wird über den ganzen Durchgang (eudr_bekannt): erst werden alle
+   Orte gelesen, dann zugeordnet – so nimmt eine Fläche, die nur am Umriss passt, keinem Ort desselben Durchgangs mit
+   gleicher Nummer oder gleichem Namen „seinen“ Farmer weg. Die Punkte aller Orte zählen zusammen: über
+   EUDR_MAX_PUNKTE_ANFRAGE bricht die Prüfung mit 422 ab, vor der Prüfung des Umrisses (eudr_betrieb_sicht → geo_pruefen). */
+function eudr_dateien_pruefen(array $dateien, array $liste): array
 {
-    $datei = eudr_text($d['datei'] ?? '', 200, 'Dateiname');
-    $land = isset($d['land']) && $d['land'] !== '' ? eudr_land($d['land']) : '';
-    $quelle = ['art' => eudr_wahl($d['art'] ?? null, EUDR_QUELLEN, 'Art der Datei'), 'datei' => $datei, 'sha256' => $d['sha256'] ?? '',
-        'lieferant' => $d['lieferant'] ?? '', 'anbieter' => $d['anbieter'] ?? '', 'bezug' => $d['bezug'] ?? ''];
-    if ($quelle['art'] === 'geojson') {
-        if (!is_string($d['text'] ?? null)) throw new InvalidArgumentException('GeoJSON: Inhalt der Datei fehlt.');
-        $gelesen = eudr_geojson_lesen($d['text'], $datei);
-        $quelle['bezug'] = 'WGS84';
-    } else {
-        $gelesen = ['orte' => [is_array($d['ort'] ?? null) ? $d['ort'] : []], 'fehler' => [], 'hinweise' => []];
-    }
-    $aus = ['datei' => $datei, 'art' => $quelle['art'], 'orte' => [], 'fehler' => $gelesen['fehler'], 'hinweise' => $gelesen['hinweise']];
+    $aus = []; $orte = [];   // $orte: je lesbarem Ort [Datei, Eingabe aus der Datei, Betrieb ohne Zuordnung, Ersatzname]
     $leer = fn($v): bool => $v === '' || $v === null;
-    foreach ($gelesen['orte'] as $ort) {
-        // Nur was die Datei wirklich nennt, geht in die Eingabe – der Rest bleibt bei einem bekannten Betrieb, wie er ist
-        $ersatz = $ort['nameErsatz'] ?? 'Betrieb aus ' . ($datei !== '' ? $datei : 'der Koordinatenliste');
-        if (is_array($ort['bericht'] ?? null)) $ort['bericht'] = array_filter($ort['bericht'], fn($v) => !$leer($v));
-        $ort = array_filter(array_diff_key($ort, ['nameErsatz' => 1]), fn($v) => !$leer($v)) + ['land' => $land, 'quelle' => $quelle];
-        try {
-            if ($ort['land'] === '') throw new InvalidArgumentException('Das Land fehlt – bitte das Herkunftsland wählen.');
-            $b = eudr_betrieb_pruefen($ort + ['name' => $ersatz], null);
-            $alt = eudr_bekannt($b, $bekannt);
-            $eingabe = ['geometrie' => $b['geometrie'], 'quelle' => $b['quelle']] + array_diff_key($ort, ['koordinaten' => 1]) + ($alt ? [] : ['name' => $ersatz]);
-            if ($alt) $b = ['nr' => $alt['nr']] + eudr_betrieb_pruefen($eingabe, $alt);
-        } catch (InvalidArgumentException $e) {
-            $aus['fehler'][] = (is_string($ort['name'] ?? null) ? $ort['name'] . ': ' : '') . $e->getMessage();
-            continue;
+    foreach ($dateien as $n => $d) {
+        $d = is_array($d) ? $d : [];
+        $datei = eudr_text($d['datei'] ?? '', 200, 'Dateiname');
+        $land = isset($d['land']) && $d['land'] !== '' ? eudr_land($d['land']) : '';
+        $quelle = ['art' => eudr_wahl($d['art'] ?? null, EUDR_QUELLEN, 'Art der Datei'), 'datei' => $datei, 'sha256' => $d['sha256'] ?? '',
+            'lieferant' => $d['lieferant'] ?? '', 'anbieter' => $d['anbieter'] ?? '', 'bezug' => $d['bezug'] ?? ''];
+        if ($quelle['art'] === 'geojson') {
+            if (!is_string($d['text'] ?? null)) throw new InvalidArgumentException('GeoJSON: Inhalt der Datei fehlt.');
+            $gelesen = eudr_geojson_lesen($d['text'], $datei);
+            $quelle['bezug'] = 'WGS84';
+        } else {
+            $gelesen = ['orte' => [is_array($d['ort'] ?? null) ? $d['ort'] : []], 'fehler' => [], 'hinweise' => []];
+        }
+        $aus[$n] = ['datei' => $datei, 'art' => $quelle['art'], 'orte' => [], 'fehler' => $gelesen['fehler'], 'hinweise' => $gelesen['hinweise']];
+        foreach ($gelesen['orte'] as $ort) {
+            // Nur was die Datei wirklich nennt, geht in die Eingabe – der Rest bleibt bei einem bekannten Betrieb, wie er ist
+            $ersatz = $ort['nameErsatz'] ?? 'Betrieb aus ' . ($datei !== '' ? $datei : 'der Koordinatenliste');
+            if (is_array($ort['bericht'] ?? null)) $ort['bericht'] = array_filter($ort['bericht'], fn($v) => !$leer($v));
+            $ort = array_filter(array_diff_key($ort, ['nameErsatz' => 1]), fn($v) => !$leer($v)) + ['land' => $land, 'quelle' => $quelle];
+            try {
+                if ($ort['land'] === '') throw new InvalidArgumentException('Das Land fehlt – bitte das Herkunftsland wählen.');
+                $orte[] = [$n, $ort, eudr_betrieb_pruefen($ort + ['name' => $ersatz], null), $ersatz];
+            } catch (InvalidArgumentException $e) {
+                $aus[$n]['fehler'][] = (is_string($ort['name'] ?? null) ? $ort['name'] . ': ' : '') . $e->getMessage();
+            }
+        }
+    }
+    $vorbehalt = [];   // Namen und Nummern aus den Papieren aller Orte des Durchgangs
+    foreach ($orte as [, , $b]) {
+        $vorbehalt['n ' . $b['name']] = true;
+        $k = ci_nummer_schluessel($b['land'], $b['kennung']);
+        if ($k !== '') $vorbehalt['k ' . $k] = true;
+    }
+    $bekannt = eudr_bekannt_tabelle($liste);
+    $vergeben = []; $punkte = 0;
+    foreach ($orte as [$n, $ort, $b, $ersatz]) {
+        $alt = eudr_bekannt($b, $bekannt, $vergeben, $vorbehalt);
+        $eingabe = ['geometrie' => $b['geometrie'], 'quelle' => $b['quelle']] + array_diff_key($ort, ['koordinaten' => 1]) + ($alt ? [] : ['name' => $ersatz]);
+        if ($alt) {
+            try { $b = ['nr' => $alt['nr']] + eudr_betrieb_pruefen($eingabe, $alt); }
+            catch (InvalidArgumentException $e) { $aus[$n]['fehler'][] = (is_string($ort['name'] ?? null) ? $ort['name'] . ': ' : '') . $e->getMessage(); continue; }
+            $vergeben[$alt['id']] = true;
         }
         // Budget des Durchgangs halten, bevor die teure Prüfung des Umrisses läuft (eudr_betrieb_sicht → geo_pruefen)
         $punkte += geo_punktzahl($b['geometrie']);
         if ($punkte > EUDR_MAX_PUNKTE_ANFRAGE) fail('Zu viele Punkte in einem Durchgang – bitte die Dateien einzeln einlesen.', 422);
-        $aus['orte'][] = eudr_betrieb_sicht($b) + ['bekannt' => $alt['id'] ?? '', 'bekanntRev' => $alt['rev'] ?? 0, 'eingabe' => $eingabe];
+        $aus[$n]['orte'][] = eudr_betrieb_sicht($b) + ['bekannt' => $alt['id'] ?? '', 'bekanntRev' => $alt['rev'] ?? 0, 'eingabe' => $eingabe];
     }
-    return $aus;
+    return ci_doppelte_nummern_melden($aus);
 }
 
 /* ---------- Sendungen ---------- */

@@ -4,7 +4,8 @@ containerimport_eudr_nummern; bekannte verknüpft, unbekannte als „Unterlagen 
 selbsttätig zugeordnet), Gesamtprüfung je Container aus allen Farmern, Gesamtübersicht der Farmer mit ihren Containern,
 Akten- und Partienummer gleichrangig vorn, zuletzt benutzter Schlachthof des Lieferanten als Vorschlag.
 Geprüft auch: Nummer aus den Papieren je Land eindeutig, auch zweimal in einem Einlese-Durchgang; dieselbe Fläche zweimal
-(gespeicherte Zwillinge am Namen erkannt, zweiter Treffer auf denselben Farmer gemeldet, nie „von jemand anderem geändert“); Nummern ohne Inhalt („-“)
+(gespeicherte Zwillinge am Namen erkannt, ein weiterer Zwilling wird eigener Farmer und nimmt keinem gleichnamigen seinen weg,
+derselbe Ort zweimal gemeldet, nie „von jemand anderem geändert“); Nummern ohne Inhalt („-“)
 lassen keine Farmer zusammenfallen; die eigene Nummer wird nie gespeichert; Gesamtprüfung je Thema nach kritisch und offen;
 archivierte Container werden nicht selbsttätig zugeordnet; ältere Einträge ohne die neuen Felder (GR-006, Rückfall);
 abgeschlossene Container bleiben, wie sie sind (GR-106). Alle Namen und Nummern sind erfunden (GR-007)."""
@@ -120,10 +121,23 @@ check('Dieselbe Datei noch einmal: jeder Zwilling wird an seinem Namen wiedererk
       [o['bekannt'] for o in v['dateien'][0]['orte']] == [ids['Zwilling Eins'], ids['Zwilling Zwei'], ids['Allein']] and st == 200,
       (st, r.get('error'), [(o['name'], o['bekannt']) for o in v['dateien'][0]['orte']]))
 v, st, r = einlesen(geojson('kopie.geojson', ('Allein', -53.9), ('Allein Kopie', -53.9), ('Neu daneben', -53.8)))
-check('Zwei Flächen derselben Auswahl passen auf denselben gespeicherten Farmer: die Vorschau meldet die zweite und übernimmt sie nicht',
-      [o['name'] for o in v['dateien'][0]['orte']] == ['Allein', 'Neu daneben'] and 'Allein Kopie: passt auf denselben gespeicherten Farmer wie „Allein“ in dieser Auswahl – nicht übernommen.' in v['dateien'][0]['fehler'],
-      ([o['name'] for o in v['dateien'][0]['orte']], v['dateien'][0]['fehler']))
-check('… der Rest der Auswahl wird gespeichert', st == 200 and betrieb('Neu daneben', r)['id'] not in ids.values(), (st, r.get('error')))
+orte = v['dateien'][0]['orte']
+check('Gleicher Umriss unter anderem Namen neben dem gespeicherten Farmer: wird ein eigener Farmer (wie beim ersten Einlesen), keiner fällt weg',
+      [(o['name'], o['bekannt']) for o in orte] == [('Allein', ids['Allein']), ('Allein Kopie', ''), ('Neu daneben', '')] and not v['dateien'][0]['fehler'],
+      ([(o['name'], o['bekannt']) for o in orte], v['dateien'][0]['fehler']))
+check('… und alles wird gespeichert', st == 200 and betrieb('Allein Kopie', r)['id'] not in ids.values() and betrieb('Allein', r)['id'] == ids['Allein'], (st, r.get('error')))
+einlesen(geojson('solo.geojson', ('Solo', -53.7)))
+solo = betrieb('Solo')
+v, st, r = einlesen(geojson('davor.geojson', ('Davor', -53.7), ('Solo', -53.7)))
+check('Steht der Zwilling vor dem gespeicherten Farmer, nimmt er ihm nichts weg: „Solo“ bleibt „Solo“, „Davor“ wird neu',
+      [(o['name'], o['bekannt']) for o in v['dateien'][0]['orte']] == [('Davor', ''), ('Solo', solo['id'])] and st == 200
+      and betrieb('Solo', r)['id'] == solo['id'] and betrieb('Davor', r)['id'] != solo['id'], ([(o['name'], o['bekannt']) for o in v['dateien'][0]['orte']], st, r.get('error')))
+o = I.call('containerimport_eudr_pruefen', {'dateien': [geojson('umbenannt.geojson', ('Neuer Name', -53.8))]})[1]['dateien'][0]['orte'][0]
+check('Ein einzelner Ort mit bekanntem Umriss unter neuem Namen wird weiter am Umriss erkannt (wie bisher)', o['bekannt'] == betrieb('Neu daneben')['id'], o.get('bekannt'))
+v, st, r = einlesen(geojson('zweimal.geojson', ('Allein', -53.9), ('Allein', -53.9)))
+check('Dieselbe Fläche mit demselben Namen zweimal: die Vorschau meldet die zweite und übernimmt sie nicht, der Rest wird gespeichert',
+      [o['name'] for o in v['dateien'][0]['orte']] == ['Allein'] and v['dateien'][0]['fehler'] == ['Allein: passt auf denselben gespeicherten Farmer wie „Allein“ in dieser Auswahl – nicht übernommen.']
+      and st == 200, ([o['name'] for o in v['dateien'][0]['orte']], v['dateien'][0]['fehler'], st, r.get('error')))
 alt = betrieb('Allein')
 st, r = speichern({**alt, 'notiz': 'eins'}, {**alt, 'notiz': 'zwei'})
 check('Speichern: derselbe Farmer zweimal in einem Durchgang nennt die Auswahl, nicht „von jemand anderem geändert“',

@@ -98,7 +98,7 @@ function ci_offene_nummern_zuordnen(array $liste, array $betriebe, array $me): a
     }
     return [$liste, $n];
 }
-/* Doppelte eines Einlese-Durchgangs (alle Dateien, $dateien = Ergebnisse von eudr_datei_pruefen): neue Farmer mit derselben
+/* Doppelte eines Einlese-Durchgangs (alle Dateien, Ergebnis von eudr_dateien_pruefen): neue Farmer mit derselben
    Nummer aus den Papieren und Orte, die auf denselben gespeicherten Farmer passen (z. B. zwei Flächen mit gleichem Umriss).
    Das zweite Vorkommen wird als Fehler seiner Datei gemeldet und nicht übernommen – beim Speichern scheiterte sonst der ganze
    Durchgang. */
