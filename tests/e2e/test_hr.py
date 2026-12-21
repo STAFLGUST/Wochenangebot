@@ -2315,6 +2315,7 @@ with sync_playwright() as p:
     PO = PE   # aktiv im Urlaubsplan, ohne Einträge in diesen Wochen
     st, r = P.call('hr_eintrag_save', {'person': PO, 'art': 'K', 'von': iso(grenze - dt.timedelta(days=3)), 'bis': iso(grenze + dt.timedelta(days=3))})
     check('Krankheit über den Monatswechsel eingetragen', st == 200, r)
+    KRANK_WECHSEL = r['eintrag']['id'] if st == 200 else None
     pg.click('[data-tab="kalender"]'); pg.wait_for_selector('#kal-plan tbody tr')
     pg.screenshot(path=os.path.join(SH, 'hr_kalender_1280.png'), full_page=True)
     # Abteilungen als durchgehender, dunklerer Balken mit Anzahl
@@ -2378,6 +2379,8 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'hr_kalender_1280_dunkel.png'), full_page=True)
     check('dunkles Design: dunkler Grund', pg.evaluate('getComputedStyle(document.body).backgroundColor') == 'rgb(18, 16, 17)', pg.evaluate('getComputedStyle(document.body).backgroundColor'))
     pg.emulate_media(color_scheme='light')
+    # aufräumen: im Dezember reicht die Krankheit über den 31.12. und nähme Erika dort den Betriebsurlaub (Prüfung „Resturlaub verfällt bald“)
+    if KRANK_WECHSEL: assert P.call('hr_eintrag_save', {'id': KRANK_WECHSEL, 'stornieren': True})[0] == 200
     pg.click('#tab-kalender [data-monat="1"]'); pg.wait_for_function(f"document.querySelector('#kal-plan thead th:nth-child(2)').title.startsWith('{de_(heute_ - dt.timedelta(days=7))}')")
     check('± 2 Wochen: Pfeil verschiebt um eine Woche', erster() == de_(heute_ - dt.timedelta(days=7)))
     pg.click('#kal-heute'); pg.wait_for_function(f"document.querySelector('#kal-plan thead th:nth-child(2)').title.startsWith('{de_(heute_ - dt.timedelta(days=14))}')")
