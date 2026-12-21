@@ -302,19 +302,26 @@ function eudr_geo_befunde(array $b, string $kennung): array
     return geo_pruefen($b['geometrie']);
 }
 
-/* Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren bzw. Umriss → Betrieb */
+/* Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren, Umriss mit
+   Name bzw. Umriss allein → Betrieb */
 function eudr_bekannt_tabelle(array $liste): array
 {
     $tabelle = [];
     foreach (ci_nummern_index($liste) as $k => $i) $tabelle['k ' . $k] = $liste[$i];
-    foreach ($liste as $b) $tabelle['g ' . eudr_geo_kennung($b['geometrie'])] ??= $b;
+    foreach ($liste as $b) {
+        $g = eudr_geo_kennung($b['geometrie']);
+        $tabelle['g ' . $g] ??= $b;
+        $tabelle['gn ' . $g . ' ' . $b['name']] ??= $b;
+    }
     return $tabelle;
 }
-/* Gespeicherter Betrieb, der zu einem eingelesenen passt: gleiche Nummer aus den Papieren im selben Land, sonst dieselbe Geometrie */
+/* Gespeicherter Betrieb, der zu einem eingelesenen passt: gleiche Nummer aus den Papieren im selben Land, sonst dieselbe
+   Geometrie – bei mehreren mit derselben Geometrie (zwei Flächen einer Datei mit gleichem Umriss) der mit gleichem Namen */
 function eudr_bekannt(array $neu, array $tabelle): ?array
 {
     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
-    return ($k !== '' ? $tabelle['k ' . $k] ?? null : null) ?? $tabelle['g ' . eudr_geo_kennung($neu['geometrie'])] ?? null;
+    $g = eudr_geo_kennung($neu['geometrie']);
+    return ($k !== '' ? $tabelle['k ' . $k] ?? null : null) ?? $tabelle['gn ' . $g . ' ' . $neu['name']] ?? $tabelle['g ' . $g] ?? null;
 }
 
 /* Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen) */

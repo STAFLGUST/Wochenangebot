@@ -3,7 +3,8 @@ Nummer aus den Papieren (Kennung), Farmer über die Nummern aus den Papieren ein
 containerimport_eudr_nummern; bekannte verknüpft, unbekannte als „Unterlagen fehlen“ am Container vermerkt und später
 selbsttätig zugeordnet), Gesamtprüfung je Container aus allen Farmern, Gesamtübersicht der Farmer mit ihren Containern,
 Akten- und Partienummer gleichrangig vorn, zuletzt benutzter Schlachthof des Lieferanten als Vorschlag.
-Geprüft auch: Nummer aus den Papieren je Land eindeutig, auch zweimal in einem Einlese-Durchgang; Nummern ohne Inhalt („-“)
+Geprüft auch: Nummer aus den Papieren je Land eindeutig, auch zweimal in einem Einlese-Durchgang; dieselbe Fläche zweimal
+(gespeicherte Zwillinge am Namen erkannt, zweiter Treffer auf denselben Farmer gemeldet, nie „von jemand anderem geändert“); Nummern ohne Inhalt („-“)
 lassen keine Farmer zusammenfallen; die eigene Nummer wird nie gespeichert; Gesamtprüfung je Thema nach kritisch und offen;
 archivierte Container werden nicht selbsttätig zugeordnet; ältere Einträge ohne die neuen Felder (GR-006, Rückfall);
 abgeschlossene Container bleiben, wie sie sind (GR-106). Alle Namen und Nummern sind erfunden (GR-007)."""
@@ -93,6 +94,40 @@ o = L.call('containerimport_eudr_pruefen', {'dateien': [ort('Strich Drei', '-', 
 check('… und Einlesen erkennt keinen Farmer an „-“', o['bekannt'] == '', o.get('bekannt'))
 st, r = L.call('containerimport_eudr_nummern', {'land': 'PY', 'betriebe': [], 'offeneNummern': [], 'nummern': '-\n.\nE-600'})
 check('… und als Farmer-Nummer am Container fällt sie weg', st == 200 and [z['nummer'] for z in r['zeilen']] == ['E-600'], (st, r))
+
+
+# ---------- Dieselbe Fläche zweimal (GeoJSON ohne Nummern: Wiedererkennen nur am Umriss) ----------
+def geojson(datei, *flaechen):
+    """Lieferanten-GeoJSON: (Name, Westecke x) je Fläche – gleiches x = gleicher Umriss."""
+    text = json.dumps({'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {'ProducerCountry': 'PY', 'ProductionPlace': n},
+        'geometry': farmer(n, '', x, y=-25.0)['geometrie']} for n, x in flaechen]})
+    return {'art': 'geojson', 'datei': datei, 'sha256': 'c' * 64, 'land': 'PY', 'lieferant': 'Frigorifico Beispiel', 'text': text}
+
+
+def einlesen(*dateien):
+    """Prüfen und alles Gezeigte übernehmen wie die Seite → (Vorschau, Status, Antwort des Speicherns)."""
+    v = I.call('containerimport_eudr_pruefen', {'dateien': list(dateien)})[1]
+    st, r = speichern(*[{**o['eingabe'], 'id': o['bekannt'], 'rev': o['bekanntRev']} for d in v['dateien'] for o in d['orte']])
+    return v, st, r
+
+
+ZWILLINGE = geojson('zwillinge.geojson', ('Zwilling Eins', -54.0), ('Zwilling Zwei', -54.0), ('Allein', -53.9))
+v, st, r = einlesen(ZWILLINGE)
+check('Erstes Einlesen: zwei Flächen mit gleichem Umriss werden zwei Farmer', st == 200 and betrieb('Zwilling Eins', r)['id'] != betrieb('Zwilling Zwei', r)['id'], (st, r.get('error')))
+ids = {n: betrieb(n, r)['id'] for n in ('Zwilling Eins', 'Zwilling Zwei', 'Allein')}
+v, st, r = einlesen(ZWILLINGE)
+check('Dieselbe Datei noch einmal: jeder Zwilling wird an seinem Namen wiedererkannt, Übernehmen gelingt (kein „von jemand anderem geändert“)',
+      [o['bekannt'] for o in v['dateien'][0]['orte']] == [ids['Zwilling Eins'], ids['Zwilling Zwei'], ids['Allein']] and st == 200,
+      (st, r.get('error'), [(o['name'], o['bekannt']) for o in v['dateien'][0]['orte']]))
+v, st, r = einlesen(geojson('kopie.geojson', ('Allein', -53.9), ('Allein Kopie', -53.9), ('Neu daneben', -53.8)))
+check('Zwei Flächen derselben Auswahl passen auf denselben gespeicherten Farmer: die Vorschau meldet die zweite und übernimmt sie nicht',
+      [o['name'] for o in v['dateien'][0]['orte']] == ['Allein', 'Neu daneben'] and 'Allein Kopie: passt auf denselben gespeicherten Farmer wie „Allein“ in dieser Auswahl – nicht übernommen.' in v['dateien'][0]['fehler'],
+      ([o['name'] for o in v['dateien'][0]['orte']], v['dateien'][0]['fehler']))
+check('… der Rest der Auswahl wird gespeichert', st == 200 and betrieb('Neu daneben', r)['id'] not in ids.values(), (st, r.get('error')))
+alt = betrieb('Allein')
+st, r = speichern({**alt, 'notiz': 'eins'}, {**alt, 'notiz': 'zwei'})
+check('Speichern: derselbe Farmer zweimal in einem Durchgang nennt die Auswahl, nicht „von jemand anderem geändert“',
+      st == 422 and r.get('error') == 'Der Farmer „Allein“ steht in dieser Auswahl zweimal. Bitte nur einmal übernehmen.' and betrieb('Allein')['notiz'] == alt['notiz'], (st, r))
 
 # ---------- Nummern einem Container zuordnen ----------
 c = container_anlegen(I, 'P-290001', akte='AK-29-1', lieferantNr='70012')
