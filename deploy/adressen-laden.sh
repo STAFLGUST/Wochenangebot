@@ -18,7 +18,7 @@
 set -eu
 DOCKER=${DOCKER:-docker}
 CURL=${CURL:-curl}
-WERKZEUG=${ADRESSEN_WERKZEUG:-python:3.12.16-bookworm@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7}
+WERKZEUG=${ADRESSEN_WERKZEUG:-python:3.12.16-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3}
 QUELLE=${ADRESSEN_QUELLE:-https://download.geofabrik.de/europe/germany-latest.osm.pbf}
 MIN_ADRESSEN=${ADRESSEN_MIN:-1000000}        # weniger = Quelle unvollständig (Deutschland: viele Millionen)
 PLATZ_GB=${ADRESSEN_PLATZ_GB:-12}            # Quelle (ca. 4,5 GB) + Arbeitsdatei + neue und alte Zieldatei

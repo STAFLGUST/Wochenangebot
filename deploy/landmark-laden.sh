@@ -21,7 +21,7 @@
 set -eu
 DOCKER=${DOCKER:-docker}
 CURL=${CURL:-curl}
-WERKZEUG=${LANDMARK_WERKZEUG:-python:3.12.16-bookworm@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7}   # wie deploy/adressen-laden.sh; volles Image: bringt unzip mit (Deflate64)
+WERKZEUG=${LANDMARK_WERKZEUG:-python:3.12.16-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3}   # wie deploy/adressen-laden.sh; volles Image: bringt unzip mit (Deflate64)
 QUELLEN=${LANDMARK_QUELLEN:-https://landmark.wridata.org/LandMark/CommunityLevelData/Indigenous_Comm_Lands/v202606/Indigenous_comm_lands_public_202606.zip https://landmark.wridata.org/LandMark/CommunityLevelData/Indicative/v202606/LandMark_Indicative_public_v202606.zip}
 MIN_FLAECHEN=${LANDMARK_MIN:-10000}           # weniger = Pakete unvollständig (Stand 06/2026: rund 66 000 Flächen in den Herkunftsländern)
 PFLICHT=${LANDMARK_LAENDER_PFLICHT:-PRY ARG BRA NZL}   # diese Länder müssen Daten haben (sonst fehlt ein Paket oder die Quelle ist eine andere)

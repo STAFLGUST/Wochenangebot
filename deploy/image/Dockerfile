@@ -10,7 +10,7 @@
 # Grundimage fest über den Digest (Mehrplattform-Index) – neue Digests trägt der wöchentliche Lauf „Sicherheitsupdates“
 # per Pull Request ein (werkzeuge/images_aktualisieren.py, überall gleich); CI (Bau, Vergleich mit dem Grundimage,
 # Schwachstellen-Scan) muss grün sein.
-FROM php:8.3-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd
+FROM php:8.3-apache@sha256:dc07abfeed4c3b80ab0e1d73a12f1823b0078b762d1976e31b58105ab1695fe4
 
 RUN set -eux; \
     apt-get update; \
