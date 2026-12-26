@@ -99,9 +99,9 @@
     + (wert && !finde(liste, wert) ? `<option value="${esc(wert)}" selected>${esc(wert)} (entfernt)</option>` : '');
 
   /* ---------- Filter ---------- */
-  function passt(e, ohneStatus = false) {
+  function passt(e, ohneStatus = false) {   // ohneStatus: Kalender und Board haben keinen Statusfilter
     const f = S.f;
-    if (!f.verworfen && e.status === 'verworfen' && f.status !== 'verworfen') return false;
+    if (!f.verworfen && e.status === 'verworfen' && (ohneStatus || f.status !== 'verworfen')) return false;
     if (f.marke && e.marke !== f.marke) return false;
     if (f.kanal && !e.kanaele.includes(f.kanal)) return false;
     if (f.verantwortlich && e.verantwortlich !== f.verantwortlich) return false;
@@ -121,7 +121,7 @@
       <select data-f="verantwortlich" aria-label="Verantwortlich"><option value="">Alle Verantwortlichen</option>${S.d.team.map((t) => `<option value="${esc(t.id)}"${t.id === f.verantwortlich ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
       <select data-f="kampagne" aria-label="Kampagne">${opts(S.d.kampagnen.filter((k) => !k.archiviert || k.id === f.kampagne), f.kampagne, 'Alle Kampagnen')}</select>
       <label class="mkt-check-z"><input type="checkbox" data-f="meine"${f.meine ? ' checked' : ''}> nur meine</label>
-      ${Object.values(f).some((v) => v) ? '<button type="button" class="btn mkt-klein-btn" data-filter-leeren>Filter zurücksetzen</button>' : ''}
+      ${Object.entries(f).some(([k, v]) => v && (mitStatus || k !== 'status')) ? '<button type="button" class="btn mkt-klein-btn" data-filter-leeren>Filter zurücksetzen</button>' : ''}
     </div>`;
   }
   document.addEventListener('input', (e) => {
@@ -283,7 +283,7 @@
       <div data-ergebnis>${inhalt}</div>`;
   }
   function tagesEintraege(tag) {
-    const B = S.d.beitraege.filter((e) => passt(e));
+    const B = S.d.beitraege.filter((e) => passt(e, true));
     const pub = B.filter((e) => datumVon(e) === tag).sort((a, b) => (zeitVon(a) || '99').localeCompare(zeitVon(b) || '99'));
     const ter = S.kal.termine ? [...B.filter((e) => e.drehtermin === tag).map((e) => [e, 'Dreh']), ...B.filter((e) => e.produktionBis === tag && !['geplant', 'veroeffentlicht'].includes(e.status)).map((e) => [e, 'Produktion bis'])] : [];
     return [pub, ter];
@@ -295,7 +295,7 @@
   }
   function terminChip([e, art]) { return `<button type="button" class="mkt-chip termin" data-oeffnen="${esc(e.id)}" title="${esc(art + ': ' + e.titel)}">${icon(art === 'Dreh' ? 'kamera' : 'uhr')}<span class="t">${esc(art)}: ${esc(e.titel)}</span></button>`; }
   function kalenderInhalt() {
-    const ohne = S.d.beitraege.filter((e) => passt(e) && !e.veroeffentlichung && !['veroeffentlicht', 'verworfen'].includes(e.status));
+    const ohne = S.d.beitraege.filter((e) => passt(e, true) && !e.veroeffentlichung && !['veroeffentlicht', 'verworfen'].includes(e.status));
     const seite = `<aside class="mkt-ohne mkt-glas" data-ablage><h3>Ohne Termin <span class="mkt-klein">${ohne.length}</span></h3>
       ${darfBearbeiten() ? '<p class="mkt-klein mkt-zieh-hinweis">In den Kalender ziehen, um einen Termin zu setzen.</p>' : ''}
       <div class="mkt-ohne-liste">${ohne.map((e) => karte(e, true)).join('') || '<p class="mkt-leer">Alle Beiträge haben einen Termin.</p>'}</div></aside>`;

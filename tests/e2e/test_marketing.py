@@ -567,6 +567,12 @@ with sync_playwright() as p:
     pg.click('#mkt-neu'); pg.fill('#bt-titel', 'Beitrag neben den Einstellungen'); pg.click('#bt-speichern'); fertig('#bt-meldung', 'Gespeichert')
     pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
     check('Einstellungen in Arbeit bleiben ebenso stehen', pg.locator('[data-liste="kanaele"] .mkt-einst-zeile').last.locator('input[data-k="name"]').input_value() == 'Neuer Kanal')
+    # Statusfilter der Liste gilt nicht im Kalender
+    st, r = A.call('marketing_beitrag_save', {'felder': {'titel': 'Heute im Kalender', 'veroeffentlichung': HEUTE.isoformat()}}); heute_ = r['beitrag']
+    st, r = A.call('marketing_beitrag_save', {'felder': {'titel': 'Heute verworfen', 'veroeffentlichung': HEUTE.isoformat()}}); assert A.call('marketing_beitrag_save', {'id': r['beitrag']['id'], 'rev': r['beitrag']['rev'], 'felder': {}, 'status': 'verworfen'})[0] == 200
+    pg.reload(); pg.click('#mkt-tabs button[data-tab="liste"]'); pg.select_option('#tab-liste [data-f="status"]', 'verworfen'); pg.click('#mkt-tabs button[data-tab="kalender"]'); pg.wait_for_selector('.mkt-monat')
+    check('Kalender: Statusfilter der Liste blendet nichts aus, Verworfenes bleibt draußen, kein „Filter zurücksetzen“ ohne Filter', pg.locator('.mkt-chip:has-text("Heute im Kalender")').count() == 1
+          and pg.locator('.mkt-chip:has-text("Heute verworfen")').count() == 0 and pg.locator('#tab-kalender [data-filter-leeren]').count() == 0)
     ctx.close()
 
     # nur ansehen
