@@ -35,6 +35,10 @@ vermerk_lesen() { # nur unter der Sperre; setzt V_ALT V_NEU V_RICHTUNG V_BILD V_
   rm -f "$VERMERK"; return 1
 }
 
+# Neue Commits holen, mit Frist: eine Gegenstelle, die annimmt und nie antwortet, hielte sonst jeden weiteren Lauf auf. Ohne die
+# Sperre (8>&-), denn git räumt danach manchmal im Hintergrund auf und hielte sie weiter
+abholen() { timeout "${WA_FRIST:-300}" git fetch -q origin main 8>&- || { echo "Abruf von GitHub gescheitert oder ohne Antwort – nächster Versuch beim nächsten Lauf"; exit 1; }; }
+
 # Commit nicht erneut automatisch einspielen. Sperrt .release-abgelehnt schon einen neueren (z. B. nach einem automatischen
 # Rückfall), bleibt diese Sperre: sonst spielte der nächste Lauf ihn wieder ein. Immer genau eine Zeile (ältere Stände lesen sie so)
 nicht_erneut() { git merge-base --is-ancestor "$1" "$(cat .release-abgelehnt 2>/dev/null || true)" 2>/dev/null || echo "$1" > .release-abgelehnt; }

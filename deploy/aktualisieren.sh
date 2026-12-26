@@ -11,6 +11,12 @@ if ! systemctl is-enabled --quiet wochenangebot-sicherung.timer 2>/dev/null; the
 fi
 . deploy/release-gemeinsam.sh
 sperren -n || { echo "Ein anderer Lauf wechselt gerade den Stand – nächster Versuch beim nächsten Lauf"; exit 0; }
+# Gesamtfrist der Unit (einrichten.sh) auf älteren Servern nachtragen, kein Konsolenschritt nötig: ohne sie hielte ein hängender
+# Lauf alle weiteren auf. Bricht systemd ihn ab, bringt der nächste einen begonnenen Wechsel zu Ende (release-gemeinsam.sh)
+UNIT=${WA_UNITS:-/etc/systemd/system}/wochenangebot-update.service
+if [ -f "$UNIT" ] && ! grep -q '^TimeoutStartSec=' "$UNIT"; then
+  { sed -i 's/^\[Service\]$/&\nTimeoutStartSec=2h/' "$UNIT" && systemctl daemon-reload; } || echo "Hinweis: Frist in $UNIT nicht eingetragen"
+fi
 # Bereitstellung des aktiven Stands sicherstellen (Versionsnummern, Prüfliste der Dateiprüfung aus dem Commit). Schreibt
 # nur, wenn etwas fehlt – z. B. nach dem ersten Release mit deploy/bereitstellen.py, den noch das alte Skript eingespielt
 # hat, oder nach einem „git reset“ von Hand. Eine anders veränderte Datei bleibt unangetastet (meldet die Dateiprüfung).
@@ -22,7 +28,7 @@ if [ -f .release-modus ]; then
   exec 8>&-   # freigabe-einspielen.sh sperrt selbst
   exec sh deploy/freigabe-einspielen.sh
 fi
-git fetch -q origin main
+abholen
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && exit 0
 ALT=$(git rev-parse HEAD)
 git reset -q --hard origin/main

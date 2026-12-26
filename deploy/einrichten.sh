@@ -12,6 +12,8 @@ After=network-online.target docker.service
 [Service]
 Type=oneshot
 ExecStart=/opt/wochenangebot/deploy/aktualisieren.sh
+# Gesamtfrist: ein hängender Lauf wird beendet, sonst startet der Timer keinen neuen und kein Release kommt mehr an
+TimeoutStartSec=2h
 UNIT
 cat > /etc/systemd/system/wochenangebot-update.timer <<'UNIT'
 [Unit]

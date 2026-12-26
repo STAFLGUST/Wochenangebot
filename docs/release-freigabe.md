@@ -118,7 +118,9 @@ weitere Lauf versucht ihn erneut. Ein Vermerk zu anderen Ständen oder von vor d
 (er kann nach einem Rückfall auf einen Stand liegen bleiben, dessen Skripte ihn noch nicht kennen).
 
 **Nie zwei Wechsel gleichzeitig:** `freigabe-einspielen.sh`, `release-zurueck.sh` und `aktualisieren.sh` teilen sich eine Sperre
-(`.release-sperre`). Der Timer lässt einen Lauf aus, der Notfall-Rückfall wartet (siehe unten).
+(`.release-sperre`). Der Timer lässt einen Lauf aus, der Notfall-Rückfall wartet (siehe unten). Damit ein hängender Lauf die
+folgenden nicht aufhält, endet der Abruf von GitHub nach 5 Minuten und der ganze Lauf nach 2 Stunden (`TimeoutStartSec` der
+Unit `wochenangebot-update`; auf älteren Servern trägt `aktualisieren.sh` sie selbst nach).
 
 Vermerk, Sperre und Container-Auswahl stehen in `deploy/release-gemeinsam.sh`. Die Skripte spielen sich selbst mit ein; das ist
 unkritisch, weil Git Dateien ersetzt statt überschreibt und ein laufendes Skript so seine alte Fassung zu Ende liest.

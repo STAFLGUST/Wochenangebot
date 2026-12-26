@@ -227,6 +227,17 @@ rm -f "$B/.release-abgelehnt"
 # Lauf mitten im Wechsel abgebrochen (Neustart des Servers, Stromausfall): der nächste holt Container und Prüfung nach
 AB_SHA=$(commit abbruch x "echo '# ab' >> '$T/src/docker-compose.yml'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$AB_SHA" "$AB_SHA" > "$T/state.json"
+# Gegenstelle nimmt die Verbindung an und antwortet nie: der Abruf hat eine Frist
+python3 -c "
+import socket, sys
+s = socket.create_server(('127.0.0.1', 0)); open(sys.argv[1], 'w').write(str(s.getsockname()[1])); s.settimeout(30)
+offen = []
+while True: offen.append(s.accept())" "$T/haenger-port" 2>/dev/null & HAENGER=$!
+i=0; while [ ! -s "$T/haenger-port" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+git -C "$B" remote set-url origin "http://127.0.0.1:$(cat "$T/haenger-port")/x.git"
+RC=0; WA_FRIST=2 lauf || RC=$?
+ok "Abruf hängt: Lauf endet nach der Frist, Release nicht gesperrt" '[ "$RC" = 1 ] && [ "$(kopf)" = "$O_SHA" ] && grep -q "ohne Antwort" "$T/out.txt" && [ ! -e "$B/.release-abgelehnt" ]'
+kill "$HAENGER" 2>/dev/null || true; git -C "$B" remote set-url origin "$T/origin.git"
 echo "up -d --force-recreate" > "$T/abbruch"; RC=0; lauf || RC=$?
 ok "Testvoraussetzung: Lauf beim Neuerstellen der Container hart beendet, neuer Stand schon aktiv, kein Status" '[ "$RC" = 137 ] && [ "$(kopf)" = "$AB_SHA" ] && [ "$(st sha)" != "$AB_SHA" ]'
 touch "$B/.git/index.lock"   # bleibt nach einem Stromausfall während „git reset“ liegen
@@ -403,10 +414,12 @@ RC=0; zurueck || RC=$?
 ok "… erneuter Aufruf erstellt die Container neu" '[ "$RC" = 0 ] && [ "$(kopf)" = "$E_SHA" ] && grep -qx "compose up -d --force-recreate" "$T/out.txt" && grep -q "Zurückgesetzt auf" "$T/out.txt" \
   && [ "$(cat "$B/.release-abgelehnt")" = "$ZC_SHA" ] && [ ! -e "$B/.release-laeuft" ]'
 zurueck_lage "$ZC_SHA" "$E_SHA"; touch "$T/up-fehler-einmal" "$B/.release-modus"; zurueck || true
-printf '#!/bin/sh\nexit 0\n' > "$T/systemctl"; chmod +x "$T/systemctl"
+printf '#!/bin/sh\necho "$*" >> "%s/systemctl.txt"\n' "$T" > "$T/systemctl"; chmod +x "$T/systemctl"
+printf '[Unit]\nDescription=x\n\n[Service]\nType=oneshot\nExecStart=/x\n' > "$T/wochenangebot-update.service"; export WA_UNITS="$T"
 RC=0; PATH="$T:$PATH" SKRIPT=aktualisieren.sh lauf || RC=$?
 ok "… oder der nächste Lauf des Timers (aktualisieren.sh)" '[ "$RC" = 1 ] && [ "$(kopf)" = "$E_SHA" ] && grep -qx "compose up -d --force-recreate" "$T/out.txt" \
   && [ "$(cat "$B/.release-abgelehnt")" = "$ZC_SHA" ] && [ ! -e "$B/.release-laeuft" ]'
+ok "aktualisieren.sh trägt die Gesamtfrist in eine ältere Unit nach" '[ "$(sed -n "/^\[Service\]/,\$p" "$T/wochenangebot-update.service" | grep -cx "TimeoutStartSec=2h")" = 1 ] && grep -qx daemon-reload "$T/systemctl.txt"'
 # Notfall-Rückfall, während ein Release noch geprüft wird: wartet dessen Ende ab
 PA_SHA=$(commit parallel x "echo '<!-- parallel -->' >> '$T/src/app/index.html'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$PA_SHA" "$PA_SHA" > "$T/state.json"
@@ -414,6 +427,7 @@ im_test() { i=0; while [ "$(kopf)" != "$PA_SHA" ] && [ $i -lt 600 ]; do sleep 0.
 zurueck_lage "$E_SHA" "$OA_SHA"
 AUS="$T/lauf.txt" PAUSE_TEST=0.5 MA_URL_TEST="http://127.0.0.1:9" lauf & LAUF=$!
 im_test; RC=0; PATH="$T:$PATH" SKRIPT=aktualisieren.sh lauf || RC=$?
+ok "Gesamtfrist nur einmal eingetragen" '[ "$(grep -c "^TimeoutStartSec=" "$T/wochenangebot-update.service")" = 1 ] && [ "$(grep -cx daemon-reload "$T/systemctl.txt")" = 1 ]'
 ok "zweiter Lauf des Timers während eines Release: tut nichts" '[ "$RC" = 0 ] && grep -q "Ein anderer Lauf" "$T/out.txt"'
 RC=0; zurueck || RC=$?; wait "$LAUF" || true
 ok "Notfall-Rückfall, während ein Release geprüft und dann selbst zurückgenommen wird: kein zweiter Schritt zurück" '[ "$RC" = 1 ] && [ "$(kopf)" = "$E_SHA" ] \

@@ -31,10 +31,11 @@
 #
 # Zwei Anwendungs-Container (ADR-007): Mit aktiver Ergänzungsdatei der Anmeldung laufen die Kundenseite („app“) und die
 # Mitarbeiter-Hosts („app-mitarbeiter“) getrennt aus demselben Image. Welche Container neu entstehen, entscheidet
-# container_erneuern (release-gemeinsam.sh). Die Prüfung nach dem Einspielen fragt dann zusätzlich die Mitarbeiter-Hosts ab (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
+# container_erneuern (release-gemeinsam.sh). Die Prüfung nach dem Einspielen fragt dann zusätzlich die Mitarbeiter-Hosts ab
+# (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
 #
 # Für Tests überschreibbar: WA_BASIS, WA_API (GitHub-API), WA_HEALTH_URL, WA_HEALTH_HOST, WA_HEALTH_MA_URL, WA_HEALTH_MA_HOST,
-# WA_COMPOSE, WA_DOCKER, WA_SICHERN, WA_PAUSE (alle Pausen, Sekunden)
+# WA_COMPOSE, WA_DOCKER, WA_SICHERN, WA_PAUSE (alle Pausen), WA_FRIST (Abruf; Sekunden)
 set -eu
 BASIS=${WA_BASIS:-/opt/wochenangebot}
 cd "$BASIS"
@@ -203,7 +204,7 @@ while :; do
 done
 
 # 3. Commit holen und prüfen, dass er auf main liegt
-git fetch -q origin main
+abholen
 git cat-file -e "$SHA^{commit}" 2>/dev/null || ablehnen "Commit $SHA liegt nicht auf main – nicht eingespielt"
 git merge-base --is-ancestor "$SHA" origin/main || ablehnen "Commit $SHA liegt nicht auf main – nicht eingespielt"
 # SQLite aktiv, der Release kennt aber nur Dateien: vor Bau, Sicherung und Umtaggen ablehnen (beim Einspielen liefe sonst ein
