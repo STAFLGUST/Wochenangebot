@@ -837,7 +837,7 @@
   $('#qm-p-csv').addEventListener('click', () => ladeCsv('pruefplan', `QM-Pruefplan_${S.d.heute}.csv`));
   $('#qm-p-neu').addEventListener('click', () => oeffnePruefForm(''));
   function oeffnePruefung(id) { if (!S.d.pruefungen.some((p) => p.id === id)) return; S.pruefung = id; renderPruefung(); oeffne($('#dlg-pruefung')); }
-  const periodeText = (k) => (k.length === 10 ? datum(k) : k.includes('-W') ? `KW ${Number(k.split('-W')[1])}/${k.slice(0, 4)}` : `${monatName(k)} ${k.slice(0, 4)}`);
+  const periodeText = (k) => (k.length === 10 ? datum(k) : k.includes('-W') ? `KW ${Number(k.split('-W')[1])}/${k.slice(0, 4)}` : `${MONATE[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`);
   function renderPruefung() {
     const p = S.d.pruefungen.find((x) => x.id === S.pruefung);
     if (!p) { $('#dlg-pruefung').close(); return; }

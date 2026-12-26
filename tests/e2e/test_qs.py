@@ -678,7 +678,7 @@ with sync_playwright() as p:
         r = route.fetch(); j = r.json()
         for x in j.get('pruefungen', []):
             if x.get('titel') == 'Wareneingangsprüfung':
-                x['faellig']['versaeumtAb'] = '2024-02-27'
+                x['faellig']['versaeumtAb'] = '2024-02-27'; x['faellig']['versaeumt'] = ['2026-01', '2025-12']
         route.fulfill(response=r, json=j)
     pg2 = ctx.new_page(); pg2.route('**/api/?action=qs_start*', ab_setzen)
     pg2.goto(B + '/module/qs/#pruefplan'); pg2.wait_for_selector(f'{we} .qm-plan-titel')
@@ -686,6 +686,7 @@ with sync_playwright() as p:
     pg2.click(f'{we} .qm-plan-titel'); pg2.wait_for_selector('#dlg-pruefung[open] #pr-versaeumt .qm-chip.rot')
     check('nur die letzten 1000 Perioden gezählt: „versäumt seit 27.02.2024“ in Zeile und Prüfung', 'versäumt seit 27.02.2024' in zeile
           and 'seit 27.02.2024 (frühere nicht gezählt)' in text(pg2, '#pr-versaeumt'), (zeile, text(pg2, '#pr-versaeumt')))
+    check('versäumte Monate: „Jan 2026“ ohne doppeltes Jahr', 'Jan 2026 · Dez 2025' in text(pg2, '#pr-versaeumt'), text(pg2, '#pr-versaeumt'))
     pg2.screenshot(path=os.path.join(SH, 'qs_versaeumt_seit_1280.png'))
     pg2.set_viewport_size({'width': 390, 'height': 844})
     pg2.wait_for_function('document.documentElement.scrollWidth <= window.innerWidth + 1')
