@@ -103,20 +103,21 @@ rev_v = r.get('rev', rev_v + 1)
 storage_write('kunden', {'rev': 1, 'customers': [{'id': 'k1', 'nr': 'K1', 'firma': 'Eins', 'vertreter': 'V1', 'active': True, 'angebote': []},
                                                   {'id': 'k2', 'nr': 'K2', 'firma': 'Zwei', 'vertreter': 'V2', 'active': True, 'angebote': []},
                                                   {'id': 'k3', 'nr': 'K3', 'firma': 'Drei ohne Vertreter', 'vertreter': '', 'active': True, 'angebote': []},
-                                                  {'id': 'k4', 'nr': 'K4', 'firma': 'Vier', 'vertreter': 'V99', 'active': True, 'angebote': []}]})
+                                                  {'id': 'k4', 'nr': 'K4', 'firma': 'Vier', 'vertreter': 'V99', 'active': True, 'angebote': []},
+                                                  {'id': 'k5', 'nr': 'K5', 'firma': 'Fünf, nur 2025', 'vertreter': 'V55', 'active': True, 'angebote': []}]})
 # Zeile: [Tag, Kunde, Artikel, Kolli, Menge (1/1000), Umsatz (Cent), EK-Wert (Cent), Umsatz mit EK (Cent), Positionen, berechnet]
 MONATE_D = {'2026-01': [[5, 'K1', 'A1', 10, 1250500, 2500000, 2150000, 2500000, 3, 1], [5, 'K1', 'L1', 0, 20000, 0, 0, 0, 2, 0],
                         [6, 'K2', 'A1', 4, 400000, 1200000, 1140000, 1200000, 2, 1], [7, 'K3', 'A2', 1, 50000, 100000, 0, 0, 1, 1],
                         [8, 'K4', 'A2', 1, 25000, 50000, 40000, 50000, 1, 1], [9, 'K9', 'A2', 1, 10000, 30000, 20000, 30000, 1, 1]],
             '2026-02': [[3, 'K1', 'A1', 1, 100000, 100000, 90000, 100000, 1, 1]],
-            '2025-12': [[1, 'K1', 'A1', 2, 800000, 2000000, 1800000, 2000000, 2, 1]]}
+            '2025-12': [[1, 'K1', 'A1', 2, 800000, 2000000, 1800000, 2000000, 2, 1], [2, 'K5', 'A1', 1, 200000, 500000, 450000, 500000, 1, 1]]}
 if not storage_sqlite():
     os.makedirs(os.path.join(os.environ['UDATA'], 'controlling-umsatzdaten'), exist_ok=True)
 for m, z in MONATE_D.items():
     storage_write('controlling-umsatzdaten/' + m, {'monat': m, 'hash': '0' * 64, 'zeilen': z})
 storage_write('controlling-umsatzdaten', {'rev': 1, 'monate': {m: {'hash': '0' * 64, 'zeilen': len(z), 'pos': 1, 'umsatz': 1, 'menge': 1, 'posOhne': 0, 'kunden': 1, 'artikel': 1,
                                                                    'ersterTag': z[0][0], 'letzterTag': z[-1][0]} for m, z in sorted(MONATE_D.items())},
-                                          'kunden': ['K1', 'K2', 'K3', 'K4', 'K9'], 'artikel': ['A1', 'A2', 'L1'],
+                                          'kunden': ['K1', 'K2', 'K3', 'K4', 'K5', 'K9'], 'artikel': ['A1', 'A2', 'L1'],
                                           'importe': [{'t': '2026-11-01T10:00:00Z', 'vonName': 'Ina Import', 'quelle': 'Test.csv', 'zeitraum': ['2025-12-01', '2026-02-03']}]})
 
 st, d = L.call('controlling_umsatz')
@@ -206,6 +207,11 @@ with sync_playwright() as p:
     pg.select_option('#ctl-u-jahr', '2025')
     pg.wait_for_function("document.querySelector('#ctl-u-kpis').textContent.includes('20.000,00')")
     check('Jahreswechsel lädt 2025 vom Server', '20.000,00 €' in text(pg, '#ctl-u-kpis') and pg.input_value('#ctl-u-jahr') == '2025')
+    pg.select_option('#ctl-u-jahr', '2026'); pg.wait_for_function("document.querySelector('#ctl-u-tabelle-titel').textContent.includes('2026')")
+    pg.click('#ctl-u-vertreterfilter summary'); pg.check('#ctl-u-vertreteroptionen [data-alle-vertreter]'); pg.keyboard.press('Escape')
+    pg.select_option('#ctl-u-jahr', '2025'); pg.wait_for_function("document.querySelector('#ctl-u-tabelle-titel').textContent.includes('2025')")
+    check('„Alle Vertreter“ bleibt beim Jahreswechsel „Alle“: Vertreter mit Umsatz nur im anderen Jahr zählen mit', text(pg, '#ctl-u-vertreterfilter-titel') == 'Alle Vertreter'
+          and '25.000,00 €' in text(pg, '#ctl-u-kpis') and 'V55' in text(pg, '#ctl-u-vertreterzeilen'), text(pg, '#ctl-u-kpis'))
     ctx.close()
 
     for breite, thema in ((390, 'light'), (390, 'dark'), (1280, 'dark')):
