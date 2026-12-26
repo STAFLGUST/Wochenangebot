@@ -92,7 +92,7 @@ function notify_from_audit(string $a, string $s, array $d, ?array $who): void
     // Empfänger einer Benachrichtigung haben keine geprüften Rechte, darum gilt der Leser ohne Rechte: bei Kundenvorgängen also
     // ohne IP-Adresse (die der Protokolleintrag selbst nicht speichert), ohne Namen des Kundenzugangs und ohne Änderungsliste.
     $w = is_array($who) ? $who : [];
-    $e = protokoll_maskieren([['a' => $a, 's' => $s, 'r' => (string)($w['role'] ?? ''), 'ip' => client_ip(),
+    $e = protokoll_maskieren([['a' => $a, 's' => $s, 'r' => (string)($w['role'] ?? ''), 'ip' => (string)($w['ip'] ?? client_ip()),
                               'n' => (string)($w['name'] ?? ''), 'u' => (string)($w['username'] ?? ''), 'd' => $d]], [])[0];
     $ch = is_array($e['d'] ?? null) ? $e['d'] : [];
     $facts = [];

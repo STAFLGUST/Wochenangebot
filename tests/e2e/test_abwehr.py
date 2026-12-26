@@ -294,6 +294,14 @@ check('angeklickter Link (Seitenaufruf): auch bei „hoch“ gilt die eingestell
 roh('198.19.52.1', 'waf_probe&p=/wp-login.php', kopf={'Sec-Fetch-Site': 'none', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document'})
 check('… und die eingestellte Dauer, gemerkt wird nichts', until(lambda: '198.19.52.1' in doc('sperrliste')['auto'], timeout=8) and minuten('198.19.52.1') <= 60 and '198.19.52.1' not in doc('abwehr-gedaechtnis')['adr'],
       doc('sperrliste')['auto'].get('198.19.52.1'))
+# Bilder in einer E-Mail: Mailprogramme rufen sie ohne Sec-Fetch-Angaben ab, auch wenn die Adresse schon einmal gesperrt war
+storage_write('abwehr-gedaechtnis', {'adr': {'198.19.53.1': {'n': 4, 'e': int(time.time()), 't': int(time.time()), 'g': 'Test'}}})
+for _ in range(4):
+    roh('198.19.53.1', 'waf_probe&p=/wp-login.php')
+check('Falle: vier Bilder einer E-Mail sperren auch eine schon einmal gesperrte Adresse nicht', '198.19.53.1' not in doc('sperrliste')['auto'])
+roh('198.19.53.1', 'waf_probe&p=/wp-login.php')
+check('… fünf: eingestellte Dauer, nicht länger als beim ersten Mal', until(lambda: '198.19.53.1' in doc('sperrliste')['auto'], timeout=8) and minuten('198.19.53.1') <= 60, minuten('198.19.53.1'))
+storage_write('abwehr-gedaechtnis', {})
 check('beide Seiten erfahren nur Stufe und Ablauf', set(doc('abwehr-stufe')) == {'stufe', 'bis'} and doc('abwehr-stufe')['stufe'] == 2, doc('abwehr-stufe'))
 check('… Vorfälle und Konten bleiben innen', trennstufe() < 3 or _storage_raw(os.environ['UDATA'], 'abwehr-lage') is None)
 lage_schreiben({**doc('abwehr-lage'), 'bis': int(time.time()) - 1})
@@ -435,11 +443,13 @@ if storage_sqlite():
     innen = os.environ['UINTERN'] if trennstufe() else os.environ['UDATA']
     with sqlite3.connect(innen + '/.sqlite/store.sqlite', isolation_level=None) as db:
         db.execute('BEGIN IMMEDIATE')
-        t0 = time.time()
-        roh('198.18.80.1', 'log')
-        dauer = time.time() - t0
+        dauer = {}
+        for q in ('log', 'user_save', 'gibt_es_nicht', MUSTER):   # 401, 405, 410, Angriffsmuster
+            t0 = time.time()
+            st = roh('198.18.80.1', q)[0]
+            dauer[q[:20]] = (st, round(time.time() - t0, 1))
         db.execute('ROLLBACK')
-    check('abgewiesene Anfrage wartet nicht auf eine belegte Datenbank', dauer < 3, round(dauer, 1))
+    check('abgewiesene Anfragen warten nicht auf eine belegte Datenbank', all(d < 3 for _, d in dauer.values()) and dauer[MUSTER[:20]][0] == 403, dauer)
 
 # ---------- Oberfläche ----------
 lage_schreiben({'ueblich': {'angriff': 12, 'anmeldung': 3, 'zugriff': 8, 'anfrage': 40}, 'gelernt': int(time.time()), 'geprueft': int(time.time()), 'stufe': 1, 'bis': int(time.time()) + 3000,

@@ -134,15 +134,17 @@ function abwehr_nachher(): void
             if (!$ohne && $n > 1) $zeilen[] = ['q' => '', 'x' => 'weitere Anfragen dieser Adresse', 'n' => $n - 1] + $z;
         }
         if (!$zeilen) return;
-        $sql = store_mode(store_bereich($dok = abwehr_dokument(gmdate('Y-m-d')))) === 'sqlite' ? store_db(store_bereich($dok)) : null;
-        try {
-            $sql?->exec('PRAGMA busy_timeout=' . ABWEHR_WARTEN);
-            abwehr_schreiben($zeilen);
-        } catch (PDOException $ex) {   // Datenbank belegt: nicht warten, beim nächsten Ereignis dieser Adresse mitzählen
-            store_rollback();
+        if (!abwehr_kurz_warten(abwehr_dokument(gmdate('Y-m-d')), fn() => abwehr_schreiben($zeilen)))   // beim nächsten Ereignis dieser Adresse mitzählen
             foreach ($zeilen as $z) abwehr_buendeln($z['a'] . '|' . fw_key($ip), ABWEHR_BUENDEL, 0, $z['n']);
-        } finally { $sql?->exec('PRAGMA busy_timeout=10000'); }
     } catch (Throwable $ex) { store_rollback(); error_log('[wochenangebot] abwehr: ' . $ex->getMessage()); }
+}
+/* Schreiben nach einer abgewiesenen Anfrage: Ist die Datenbank von $dok belegt, nicht warten – false, nichts geschrieben */
+function abwehr_kurz_warten(string $dok, callable $fn): bool
+{
+    $sql = store_mode(store_bereich($dok)) === 'sqlite' ? store_db(store_bereich($dok)) : null;
+    try { $sql?->exec('PRAGMA busy_timeout=' . ABWEHR_WARTEN); $fn(); return true; }
+    catch (PDOException) { store_rollback(); return false; }
+    finally { $sql?->exec('PRAGMA busy_timeout=10000'); }
 }
 /* Fremder Text für Speicher und Anzeige: gültiges UTF-8 ohne Steuerzeichen, begrenzt */
 function abwehr_klartext(string $s, int $max): string

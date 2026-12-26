@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-137 Dateien, 1412 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+137 Dateien, 1416 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -95,9 +95,11 @@ _Wächter der Abwehrzentrale (Plattformkern): bewertet die gesammelten Ereigniss
 _Zentrale Anmeldung (Keycloak) im Sicherheitszentrum (Plattformkern, docs/plattform/modul-sicherheit.md Abschnitt 11)_
 
 - `abwehr_zentral_abholen()`
-- `abwehr_zentral_lesen(pfad, ab, arten)` – Ereignisse ab $ab (Millisekunden), älteste zuerst; nur Felder, die gebraucht werden
+- `abwehr_zentral_fehlversuch(x)` – Ein Fehlversuch auf der Anmeldeseite.
+- `abwehr_zentral_lesen(pfad, ab, arten)` – Ereignisse ab $ab (Millisekunden): [älteste zuerst und nur mit den Feldern, die gebraucht werden, alle gelesen?]
 - `abwehr_zentral_eintragen(neu, fenster, jetzt)` – Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach Adressen bewerten ($fenster: alle geholten Ereignisse)
-- `abwehr_zentral_adresse(ip, fenster, konto, jetzt)` – Eine Adresse mit Fehlversuchen: sperren, wenn sie Namen oder Passwörter durchprobiert; melden, wenn danach eine Anmeldung gelang.
+- `abwehr_zentral_protokoll(versuche)` – Fehlversuche ins Protokoll, höchstens ABWEHR_ZENTRAL_TAG Einträge am Tag; gezählt und bewertet werden sie immer alle
+- `abwehr_zentral_adresse(ip, fenster, konto, jetzt)` – Eine Adresse (IPv6: das /64 des Anschlusses) mit Fehlversuchen: sperren, wenn sie Namen oder Passwörter durchprobiert; melden, wenn danach eine Anmeldung …
 - `abwehr_zentral_verwaltung(neu)` – Änderungen an Keycloak, die nicht über den Client der Anwendung liefen (Serverkonsole, Verwaltungskonto): je Abruf ein Eintrag
 - `abwehr_zentral_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] oder null ohne zentrale Anmeldung
 
@@ -112,6 +114,7 @@ _Abwehrzentrale (Plattformkern, Oberfläche_
 - `abwehr_einordnen(status, code, aktion, angemeldet, sitzung)` – Antwort einordnen, wenn keine Prüfung selbst gemeldet hat: Art oder null (unauffällig).
 - `abwehr_beginnen()` – Als Allerletztes nach der Antwort einsortieren – auch was andere Abschlussfunktionen (fw_nachher) noch melden
 - `abwehr_nachher()` – Fehler hier stören nie die Antwort
+- `abwehr_kurz_warten(dok, fn)` – Schreiben nach einer abgewiesenen Anfrage: Ist die Datenbank von $dok belegt, nicht warten – false, nichts geschrieben
 - `abwehr_klartext(s, max)` – Fremder Text für Speicher und Anzeige: gültiges UTF-8 ohne Steuerzeichen, begrenzt
 - `abwehr_aktion_text(a)` – Unbekannter Funktionsname für die Anzeige: nur harmlose Zeichen
 - `abwehr_buendeln(schluessel, sek, einzeln, nachtrag)` – Wie viele gleiche Ereignisse jetzt zu speichern sind: die ersten $einzeln je Zeitraum ($sek Sekunden) sofort (1), weitere zählt eine kleine Datei im …
@@ -425,6 +428,7 @@ _Antworten, Eingaben, Datenprüfung_
 - `testumgebung()` – Testumgebung (test.<Domain>): nur Testdaten; E-Mails gehen in das Testpostfach statt an echte Empfänger
 - `__construct(daten, status)`
 - `respond(data, status)`
+- `danach(fn)` – Arbeit, auf die der Besucher nicht warten soll: läuft, wenn respond() die Antwort vollständig gesendet hat
 - `fail(msg, status)`
 - `body()`
 - `now()`

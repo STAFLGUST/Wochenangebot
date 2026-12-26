@@ -229,7 +229,8 @@ Seitenprüfung (CSRF), fremde Seite, ungültige Anfrage, interner Fehler.
 
 Ein Merkmal sperrt **nie allein**, und **weniger als drei Treffer** sperren nie (außer die Einstellung ist strenger). Der Grund:
 Mailprogramme laden Bilder ohne Herkunftsangabe. Mit einer präparierten E-Mail ließe sich sonst ihr Empfänger aussperren. Aus
-demselben Grund sperrt die Automatik höchstens einen Tag, und für angeklickte Links gelten immer nur die eingestellten Werte.
+demselben Grund sperrt die Automatik höchstens einen Tag, und für angeklickte Links und Fallen gelten immer nur die eingestellten
+Werte: Eine E-Mail mit Bildern kann im Mailprogramm jeden Pfad aufrufen lassen.
 Länger sperrt ein Administrator („Mehrfach gesperrt“ → „Sperren …“).
 
 Gewöhnliche Browser, Mailprogramme und Suchmaschinen werden nicht gelernt, auch nicht, wenn jemand sie in das Gedächtnis schreibt.
@@ -280,16 +281,26 @@ Teil „Abwehr“ weiter. Umgekehrt erfährt die Kundenseite nur `abwehr-stufe` 
 **Fehlversuche bei Keycloak.** Mitarbeiter geben ihr Passwort nur bei Keycloak ein. Bis Dezember 2026 sah das Sicherheitszentrum
 deshalb keinen einzigen Fehlversuch und konnte „0“ zeigen, während jemand Passwörter durchprobierte. `lib/abwehr-zentral.php` holt
 die Ereignisse ab: vor jeder Seite der Anmeldung (Aktion `anmeldung_pruefen`, Caddy fragt sie ohnehin) und mit der Statusabfrage,
-höchstens alle 20 Sekunden. Wer Passwörter probiert, löst den Abruf also selbst aus.
+höchstens alle 20 Sekunden. Wer Passwörter probiert, löst den Abruf also selbst aus. Der Abruf läuft erst, wenn die Antwort vollständig
+gesendet ist (`danach()` in `lib/kern.php`); ein langsames Keycloak hält die Anmeldeseite nicht auf.
 
 - Ins Protokoll kommen Fehlversuche (`login_fail`), selbst geänderte Passwörter, eingerichtete und entfernte zweite Faktoren und je
   Abruf ein Eintrag über Änderungen an Keycloak, die nicht über die Anwendung liefen (Serverkonsole). Lagebild, Verlauf, auffällige
   Adressen, Wochenbericht und Benachrichtigung zählen sie damit ohne weitere Änderung mit.
 - Eingetippte Namen, die kein Mitarbeiterkonto sind, werden **nie gespeichert** – dort landet auch einmal ein Passwort.
-- Gesperrt wird eine Adresse nach fünf unbekannten Namen oder 20 Fehlversuchen in zehn Minuten. Gelang von dort im selben Zeitraum
-  eine Anmeldung, gilt das Doppelte (Büro hinter einer Adresse). Keycloak selbst sperrt nur je Konto.
+- Es zählen nur Versuche auf der Anmeldeseite (Keycloak nennt dann `code_id`). Den Token-Endpunkt erreicht auch eine fremde Webseite im
+  Browser ihrer Besucher; zählte er mit, könnte sie diese bei uns aussperren.
+- Gesperrt wird eine Adresse (IPv6: der Anschluss, /64) nach fünf unbekannten Namen oder 20 Fehlversuchen in zehn Minuten, immer mit der
+  eingestellten Dauer. Gelang von dort im selben Zeitraum eine Anmeldung, gilt das Doppelte (Büro hinter einer Adresse). Die
+  Abwehrstufe ändert daran nichts, sonst träfe sie Mitarbeiter, die sich vertippen. Keycloak selbst sperrt nur je Konto.
+- Eine Flut verdrängt nichts: Ab 25 Fehlversuchen je Abruf steht je Adresse, Konto und Grund eine Zeile, Mitarbeiterkonten zuerst. Nach 300
+  Einträgen am Tag schreibt nur noch die Abwehrzentrale, ein Vorfall sagt das. Sind mehr als 2.500 Ereignisse aufgelaufen, meldet ein
+  Vorfall die Lücke und die Quelle wird gelb.
+- Nach einer Pause werden bis zu 30 Tage nachgetragen (so lange bewahrt Keycloak die Ereignisse auf), mit Datum und Uhrzeit des Versuchs.
 - „Anmeldung nach vielen Fehlversuchen“ (zehn und mehr, danach erfolgreich) ist ein Vorfall: Passwort möglicherweise erraten.
-- Fällt Keycloak aus, wartet die Anmeldeseite höchstens drei Sekunden, danach fünf Minuten Pause.
+- Fällt Keycloak aus, bleibt die Anmeldeseite davon unberührt; der nächste Abruf folgt nach fünf Minuten.
+
+Nicht gesammelt werden Anfragen ohne Anmeldung an `/api/` der Mitarbeiter-Adressen: Apache weist sie schon vor der Anwendung mit 401 ab.
 
 **Einrichten (einmalig, Serverkonsole):** `sh deploy/anmeldung/konten.sh realm-aktualisieren` gibt dem Client `konten` das Leserecht
 `view-events` (Stand 20). Vorher zeigt „Was hier zusammenläuft“ die Quelle „Zentrale Anmeldung“ rot; alles andere läuft weiter.
