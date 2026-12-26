@@ -145,6 +145,8 @@ def hilfe(x):
     (d / 'leer.js').write_text('/* Nur Daten. */\nconst x = 1;\n', encoding='utf-8')
     ok('Datei ohne Funktionen erscheint nicht', doku.funktionen(d / 'leer.js') == [])
 ok('Kurztext: höchstens 160 Zeichen', len(doku._kurz('Wort ' * 100)) <= 160 and doku._kurz('Wort ' * 100).endswith('…'))
+ok('API: zusammengelegte Aktionen (case … case …) zeigen die gemeinsame Rechteprüfung', all(any(z.startswith(f'| `{a}` |') and 'Recht stammdaten.bearbeiten' in z for z in ref['docs/entwickler/referenz/api.md'].split('\n'))
+   for a in ('kundengruppen_save', 'lieferanten_save')))
 fu = {k: v for k, v in ref.items() if '/funktionen/' in k}
 ok('Funktionsübersicht: eine Datei je Modul mit Funktionen, alle in der Übersicht verlinkt', all(f'({Path(k).name})' in fu['docs/entwickler/referenz/funktionen/README.md']
    for k in fu if not k.endswith('README.md')) and len(fu) >= 10)
@@ -171,6 +173,8 @@ with tempfile.TemporaryDirectory() as g:
     git('checkout', '-qb', 'zweig'); (g / 'a.txt').write_text('2\n'); git('commit', '-qam', 'b')
     git('checkout', '-q', 'main'); (g / 'a.txt').write_text('3\n'); git('commit', '-qam', 'c'); git('merge', 'zweig')
     ok('Dateiliste bei Konflikt eindeutig', rg.dateien(g) == ['a.txt'], rg.dateien(g))
+    git('merge', '--abort'); (g / 'neu').mkdir(); git('mv', 'a.txt', 'neu/prüfung.txt')
+    ok('Änderungsfolgen: verschobene Datei zählt am alten und am neuen Ort, Umlaut lesbar', rg.geaenderte_dateien(g, 'main') == ['a.txt', 'neu/prüfung.txt'], rg.geaenderte_dateien(g, 'main'))
 
 print(f'{PASS}/{PASS + FAIL} passed')
 sys.exit(1 if FAIL else 0)

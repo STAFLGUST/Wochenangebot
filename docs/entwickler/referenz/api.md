@@ -117,7 +117,7 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | `crm_akquise_stand` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_akquise_uebernehmen` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_akquise_ziehen` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
-| `crm_akquise_zusammenfassen` | `crm.intern` | schreibend | – | – | `app/api/aktionen/crm.php` |
+| `crm_akquise_zusammenfassen` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_akquise_zuweisen` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_aktivitaet` | `crm.intern` | schreibend | – | Recht crm.bearbeiten | `app/api/aktionen/crm.php` |
 | `crm_angebot_pdf` | `crm.intern` | lesend | – | Recht wochenangebot.senden | `app/api/aktionen/crm.php` |
@@ -172,7 +172,7 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | `qs_abschnitt_save` | `qs.intern` | schreibend | – | Recht qs.freigeben | `app/api/aktionen/qs.php` |
 | `qs_archiv` | `qs.intern` | lesend | – | Recht qs.sehen | `app/api/aktionen/qs.php` |
 | `qs_archiv_zip` | `qs.intern` | lesend | – | Recht qs.sehen | `app/api/aktionen/qs.php` |
-| `qs_bericht` | `qs.intern` | lesend | – | – | `app/api/aktionen/qs.php` |
+| `qs_bericht` | `qs.intern` | lesend | – | Recht qs.sehen | `app/api/aktionen/qs.php` |
 | `qs_bericht_excel` | `qs.intern` | lesend | – | Recht qs.sehen | `app/api/aktionen/qs.php` |
 | `qs_datei` | `qs.intern` | lesend | – | Recht qs.sehen | `app/api/aktionen/qs.php` |
 | `qs_datei_entfernen` | `qs.intern` | schreibend | – | Recht qs.bearbeiten | `app/api/aktionen/qs.php` |
@@ -349,19 +349,19 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | `kunde_save` | `angebot.eingabe` | schreibend | – | Recht kunden.bearbeiten + Bestätigung | `app/api/aktionen/kundenverwaltung.php` |
 | `kunden` | `angebot.eingabe` | lesend | – | Recht kunden.sehen | `app/api/aktionen/kundenverwaltung.php` |
 | `kunden_import` | `angebot.eingabe` | schreibend | – | Recht kunden.bearbeiten + Bestätigung, Recht kunden.bearbeiten | `app/api/aktionen/kundenverwaltung.php` |
-| `kundengruppen` | `angebot.eingabe` | lesend | – | – | `app/api/aktionen/kundengruppen.php` |
-| `kundengruppen_save` | `angebot.eingabe` | schreibend | – | – | `app/api/aktionen/kundengruppen.php` |
-| `lieferanten` | `angebot.eingabe` | lesend | – | – | `app/api/aktionen/kundengruppen.php` |
-| `lieferanten_save` | `angebot.eingabe` | schreibend | – | – | `app/api/aktionen/kundengruppen.php` |
+| `kundengruppen` | `angebot.eingabe` | lesend | – | angemeldet | `app/api/aktionen/kundengruppen.php` |
+| `kundengruppen_save` | `angebot.eingabe` | schreibend | – | Recht stammdaten.bearbeiten | `app/api/aktionen/kundengruppen.php` |
+| `lieferanten` | `angebot.eingabe` | lesend | – | angemeldet | `app/api/aktionen/kundengruppen.php` |
+| `lieferanten_save` | `angebot.eingabe` | schreibend | – | Recht stammdaten.bearbeiten | `app/api/aktionen/kundengruppen.php` |
 | `master` | `angebot.eingabe` | lesend | – | Recht stammdaten.sehen | `app/api/aktionen/bestand.php` |
 | `master_save` | `angebot.eingabe` | schreibend | – | Recht stammdaten.bearbeiten | `app/api/aktionen/bestand.php` |
 | `ort_update` | `angebot.eingabe` | schreibend | – | Administrator + Bestätigung | `app/api/aktionen/auswertung.php` |
-| `versandarten` | `angebot.eingabe` | lesend | – | – | `app/api/aktionen/kundengruppen.php` |
-| `versandarten_save` | `angebot.eingabe` | schreibend | – | – | `app/api/aktionen/kundengruppen.php` |
-| `vertreter` | `angebot.eingabe` | lesend | – | – | `app/api/aktionen/kundengruppen.php` |
-| `vertreter_save` | `angebot.eingabe` | schreibend | – | – | `app/api/aktionen/kundengruppen.php` |
-| `vkgruppen` | `angebot.eingabe` | lesend | – | – | `app/api/aktionen/kundengruppen.php` |
-| `vkgruppen_save` | `angebot.eingabe` | schreibend | – | – | `app/api/aktionen/kundengruppen.php` |
+| `versandarten` | `angebot.eingabe` | lesend | – | angemeldet | `app/api/aktionen/kundengruppen.php` |
+| `versandarten_save` | `angebot.eingabe` | schreibend | – | Recht stammdaten.bearbeiten | `app/api/aktionen/kundengruppen.php` |
+| `vertreter` | `angebot.eingabe` | lesend | – | angemeldet | `app/api/aktionen/kundengruppen.php` |
+| `vertreter_save` | `angebot.eingabe` | schreibend | – | Recht stammdaten.bearbeiten | `app/api/aktionen/kundengruppen.php` |
+| `vkgruppen` | `angebot.eingabe` | lesend | – | angemeldet | `app/api/aktionen/kundengruppen.php` |
+| `vkgruppen_save` | `angebot.eingabe` | schreibend | – | Recht stammdaten.bearbeiten | `app/api/aktionen/kundengruppen.php` |
 
 ## Sicherheit (`sicherheit`)
 
