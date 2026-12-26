@@ -1861,12 +1861,22 @@
   }
 
   /* Kopfdaten */
+  /* KW und Jahr sind zwei Felder, gemeint ist eine Woche: Wechselt die KW über Silvester (53 → 1 oder zurück), geht das Jahr mit.
+     Nicht, wenn die Woche schon auf der richtigen Seite der veröffentlichten liegt – dann wurde das Jahr zuerst geändert. */
+  function jahrMitziehen(alt, neu) {
+    const m = model.meta, v = published && published.meta;
+    if (!alt || !neu || !m.year || Math.abs(neu - alt) <= 26) return;
+    const danach = v && v.week ? m.year * 100 + neu > v.year * 100 + v.week : neu > alt;
+    if (neu < alt && !danach) m.year += 1;
+    else if (neu > alt && danach) m.year -= 1;
+  }
   for (const [id, f] of [['#m-week', 'week'], ['#m-year', 'year'], ['#m-notice', 'notice']]) {
     $(id).addEventListener('change', (e) => {
       pushUndo();
       if (f === 'notice') model.meta.notice = C.clean(e.target.value);
       else {
-        const n = parseInt(e.target.value, 10); model.meta[f] = Number.isInteger(n) ? n : null;
+        const n = parseInt(e.target.value, 10), alt = model.meta[f]; model.meta[f] = Number.isInteger(n) ? n : null;
+        if (f === 'week') { jahrMitziehen(alt, model.meta.week); $('#m-year').value = model.meta.year ?? ''; }
         if (model.meta.title) model.meta.title = C.titelMitKw(model.meta);   // Titel aus dem Import nennt sonst die alte KW
       }
       changed();

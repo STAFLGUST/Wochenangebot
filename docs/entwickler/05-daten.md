@@ -229,7 +229,9 @@ Weitere Dokumente des Kerns (Firewall, Mailversand, Benachrichtigungen, Integrit
 `savedAt`, `savedBy`, `rev`; das veröffentlichte Angebot `publishedAt` (streng steigend mit Millisekunden,
 `JJJJ-MM-TTThh:mm:ss.mmmZ`; ältere Stände ohne Millisekunden bleiben gültig – verglichen wird nur auf Gleichheit).
 `meta.week` ist eine ISO-Kalenderwoche: KW 53 nur in Jahren mit 53 Wochen (`kw_gueltig`); der Entwurf behält eine
-ungültige Angabe, Veröffentlichen lehnt sie ab. Jede Veröffentlichung legt das vorige Angebot
+ungültige Angabe, Veröffentlichen lehnt sie ab. Wechselt die KW im Editor über Silvester (53 → 1 oder zurück), geht das
+Jahr mit. Liegt die Woche des Entwurfs vor der veröffentlichten, antwortet `versand_veroeffentlichen` mit 409
+`woche_zurueck`; erst mit `frueher: true` (Knopf „Trotzdem veröffentlichen“) geht sie online. Jede Veröffentlichung legt das vorige Angebot
 als `versionen/<JJJJMMTT-hhmmss>-<hex>` ab (höchstens `keep_versions`) und den Preisverlauf `historie/<id>`.
 Der Preisverlauf führt **keine Kundenpreise** (`variants`) – nur Artikel, Gruppe, Kategorie und den Wochenpreis
 (`history_from_model`, dieselbe Form wie `clean_history_items()` auf dem Importweg; GR-002). Gelesen wird er nur über
@@ -388,10 +390,11 @@ Entwurf genügt eine offene Regel zum Veröffentlichen; bis dahin eine Zeile „
 `angebot_aenderungen`); mit dem Veröffentlichen setzt `unterangebote_veroeffentlichen` `"fallback": "hidden"`, bis dahin bleibt
 der alte Wert. Basis ist `std` oder ein Kundenangebot, das selbst kein Unter- oder
 Sonderangebot ist. Sie haben keine eigenen Einträge in `items`: `offer_resolve` löst die Basis so auf, wie deren Kunden sie
-sehen (ohne ihre Werbung), und erhöht jeden Preis mit Wert (Grundpreis, `altPrices`, Sonderposten, `regular`) um den
+sehen (ohne ihre Werbung und ohne Zelltexte `raw`), und erhöht jeden Preis mit Wert (Grundpreis, `altPrices`, Sonderposten, `regular`) um den
 Aufschlag – unter Name und ID des Unterangebots. Den Entwurf löst `unterangebot_entwurf($def)` mit der eingestellten Regel
 auf (Vorschau, Artikelzahl im Modul Versand). `offers_save`: `unterangebot: null` hebt es auf, ohne Angabe bleibt es (Übernahme
-unbekannter Felder); abgelehnt werden eigene, fehlende oder verkettete Basis (eine Basis lässt sich deshalb nicht löschen)
+unbekannter Felder); abgelehnt werden eigene, fehlende oder verkettete Basis (eine Basis lässt sich deshalb nicht löschen,
+auch nicht, solange sie nur noch in `unterangebotVeroeffentlicht` steht – erst veröffentlichen)
 und ein Angebot mit eigenen Artikeln. Einträge, die doch unter der ID eines Unterangebots im Entwurf stehen (veraltetes
 Fenster, Entwurf einer älteren Fassung), nimmt `unterangebote_bereinigen` beim Veröffentlichen heraus. Die geltende Regel steht in der Definition, nicht im veröffentlichten Angebot:
 ältere Fassungen geben das Angebotsmodell fast ungefiltert an Kunden weiter, die Definitionen nie. Rückfall: ältere Fassungen
@@ -663,7 +666,11 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Felder (`array_merge` mit dem gespeicherten Blatt); fehlende liefert beim Lesen `crm_standard()`. Alle Felder mit Prüfung: `crm_felder()`.
   `status` (Inhaber 01.12.2026, ersetzt `phase`): `Aktiv`, `Interessent` oder `Inaktiv`; ohne Eintrag gilt der Aktiv-Stand der
   Verwaltung (`active`, Aktiv-Regel des WinAB-Imports) bzw. des Interessenten (`aktiv`) – `crm_blatt()`. „Aktiv in der
-  Wiedervorlage“ (`anrufAktiv`) folgt ohne Eintrag dem Status. Ältere Einträge mit `phase` bleiben unverändert gespeichert
+  Wiedervorlage“ (`anrufAktiv`) folgt ohne Eintrag dem Status. „Erledigt“ (`anrufStatus`) gilt für den aktuellen Termin:
+  `crm_kunde_save` speichert dazu den Tag (`anrufErledigtAm`, seit 26.12.2026), `crm_blatt()` liefert ab dem nächsten Termin laut
+  `rhythmus1`/`rhythmus2` wieder `Offen` (`crm_erledigt_gilt`). Ohne festen Wochentag bleibt es erledigt; ohne Datum (ältere
+  Einträge) gilt es mit Rhythmus als abgelaufen. `wiedervorlage` erinnert auch ohne `naechsterSchritt` („Heute dran“, Startseite).
+  Ältere Einträge mit `phase` bleiben unverändert gespeichert
   (Rückfall auf die Vorversion), werden aber nicht mehr gezeigt. Die Liste (`crm_liste`) liefert dazu `aktiv` (= Status nicht
   Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren);
   die Oberfläche nennt die Felder „Telefon 1“ und „Telefon 2“ (seit 02.12.2026) und fragt Vorwahl und Rufnummer getrennt ab;
@@ -693,6 +700,8 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Akquise übernommen wurden (Blatt ohne den Schlüssel `website`), liefert `crm_liste` die Website aus `akquise.website`, bis im
   Kundenblatt eine eingetragen oder gelöscht wird; `akq_uebernehmen` schreibt sie seitdem gleich ins Feld.
 - **`crm-interessenten`**: `{"rev": 2, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "vertreter": "", "vertreter2": "", "aktiv": true, "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
+  `crm_interessent_save` prüft mit `vorher` (Angaben beim Öffnen), ob inzwischen jemand anderes gespeichert hat: 409 mit den
+  betroffenen Feldern und der neuen Fassung; ohne `vorher` wird nicht geprüft.
   Für aus der Akquise übernommene Interessenten steht die Herkunft im **Kundenblatt** (`crm-kunden[id].akquise`:
   `{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03", "website": "…", "hinweis": "…", "hist": […]}`),
   nicht in der Zeile des Interessenten: `crm_kunde_save` ändert nur mitgeschickte Felder, auch in der Vorversion – ein Rückfall
@@ -762,8 +771,11 @@ Eigene Dokumente, alle unter der Sperre `marketing-beitraege`:
   `rev` je Beitrag schützt vor stillem Überschreiben (409 mit aktuellem Beitrag). Ein Kommentar erhöht `rev` ebenfalls; der offene
   Dialog zählt seine Basis nur um den eigenen Kommentar weiter (hat dazwischen jemand gespeichert, meldet das nächste Speichern 409). `marketing_beitrag_save` prüft und ändert nur
   mitgeschickte, geänderte Felder (`mkt_felder_pruefen`); fehlende ergänzt beim Lesen `mkt_beitrag_leer()`, unbekannte bleiben.
+  In den Einstellungen entfernte Kanäle bleiben bei Beiträgen, die sie schon haben, wählbar – mit Link und Kennzahlen.
   Namen in `freigabe`, `kommentare`, `verlauf` und `verantwortlichSchnappschuss` sind Schnappschüsse (GR-106).
-- **`marketing-kampagnen`**: `{"rev": 2, "liste": [{"id": "k…", "name": "…", "ziel": "…", "von": "…", "bis": "…", "marke": "", "farbe": "#c27a1a", "archiviert": false, "erstellt": {…}}]}`.
+- **`marketing-kampagnen`**: `{"rev": 2, "liste": [{"id": "k…", "name": "…", "ziel": "…", "von": "…", "bis": "…", "marke": "", "farbe": "#c27a1a", "archiviert": false, "erstellt": {…}, "rev": 1, "geaendert": {"t": "…", "von": "…"}}]}`.
+  `rev` und `geaendert` je Kampagne seit 26.12.2026 (fehlt: 0). Kampagnen und Einstellungen prüfen ein mitgeschicktes `rev` wie
+  Beiträge: 409 mit der neuen Fassung, ohne `rev` keine Prüfung.
 - **`marketing-einstellungen`**: `{"marken": [{"id": "standard-fleisch", "name": "…", "farbe": "#8c1d2c", "aktiv": true}], "kanaele": [{"id": "instagram", "name": "Instagram", "limit": 2200, "hashtags": 30, "aktiv": true}], "formate": […], "saeulen": […]}`.
   Ohne Dokument gelten die Grundwerte `mkt_grundwerte()`. Kennungen bleiben beim Umbenennen; neue entstehen aus dem Namen und
   belegen nie eine frühere Kennung (`mkt_liste_pruefen`).

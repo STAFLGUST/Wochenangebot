@@ -63,7 +63,7 @@
     const c = K.c, l = [];
     for (const k of liste) {
       const akq = ausAkquise(k), t = k.crm.wiedervorlage ? c.tageBis(k.crm.wiedervorlage) : null;
-      if (t !== null && t <= 0 && (k.crm.naechsterSchritt || akq)) l.push({ art: akq ? 'akq' : 'wv', k, t });
+      if (t !== null && t <= 0) l.push({ art: akq ? 'akq' : 'wv', k, t });
       else if (akq && !k.crm.wiedervorlage && !k.crm.letzterKontakt && !k.aktivitaeten) l.push({ art: 'akq', k, t: 0 });   // noch nie angesprochen
       else if (c.heuteAnrufen(k) && k.crm.anrufStatus !== 'Erledigt') l.push({ art: 'anruf', k });
     }
@@ -136,7 +136,7 @@
   function heuteZeile(h) {
     const c = K.c, k = h.k;
     let text = '', wann = '', cls = '';
-    if (h.art === 'wv') { text = k.crm.naechsterSchritt; wann = h.t < 0 ? `überfällig ${plural(-h.t, 'Tag', 'Tage')}` : 'heute'; cls = h.t < 0 ? 'ueber' : ''; }
+    if (h.art === 'wv') { text = k.crm.naechsterSchritt || 'Wiedervorlage'; wann = h.t < 0 ? `überfällig ${plural(-h.t, 'Tag', 'Tage')}` : 'heute'; cls = h.t < 0 ? 'ueber' : ''; }
     if (h.art === 'akq') {   // Interessent aus der Akquise: nächster Schritt, sonst „noch nicht angesprochen“; dazu, wer ihn zugewiesen hat
       const zu = k.herkunft.zugewiesen;
       text = [k.crm.naechsterSchritt || 'noch nicht angesprochen', zu && zu.von ? `zugewiesen von ${zu.von}` : ''].filter(Boolean).join(' · ');
@@ -342,13 +342,13 @@
   }
   function vergleich(d) {
     const c = K.c, D = c.daten(), eu = d.rechte.euro, m = d.rechte.kg;
-    // Heute dran und überfällig je Vertreter (Kunden mit zwei Vertretern zählen bei beiden)
+    // Heute dran und überfällig je Vertreter wie die Kachel seiner Ansicht: ohne heute schon Erreichte und ohne Bestellpausen (diese
+    // stehen unter „Signale“); Kunden mit zwei Vertretern zählen bei beiden
     const je = {};
     const zu = (k) => { const v = [k.vertreter, k.vertreter2].filter(Boolean); return v.length ? [...new Set(v)] : ['_']; };
-    for (const k of D.kunden) {
-      const wvT = k.crm.naechsterSchritt && k.crm.wiedervorlage ? c.tageBis(k.crm.wiedervorlage) : Infinity;
-      const dran = wvT <= 0 || (c.heuteAnrufen(k) && k.crm.anrufStatus !== 'Erledigt');
-      for (const v of zu(k)) { je[v] = je[v] || { heute: 0, ueber: 0 }; if (dran) je[v].heute++; if (wvT < 0) je[v].ueber++; }
+    for (const h of heuteDran(D.kunden, null)) {
+      if (kontaktHeute(h.k)) continue;
+      for (const v of zu(h.k)) { je[v] = je[v] || { heute: 0, ueber: 0 }; je[v].heute++; if (h.t < 0) je[v].ueber++; }
     }
     const zeilen = d.vergleich.map((v) => {
       const x = je[v.nr] || { heute: 0, ueber: 0 };
@@ -356,7 +356,7 @@
       const dx = eu ? veraend(v.monat.umsatz, v.vjMonat.umsatz) : m ? veraend(v.monat.menge, v.vjMonat.menge) : null;
       return `<tr><td class="name"><b>${c.esc(v.nr === '_' ? 'ohne Vertreter' : `${v.nr} – ${v.name}`)}</b></td><td class="zahl" data-label="Kunden">${v.kunden}</td>
         ${eu ? `<td class="zahl" data-label="Umsatz">${euro(v.monat.umsatz)}</td>` : ''}${eu || m ? `<td class="zahl crm-ck-d ${richtung(dx)}" data-label="± VJ">${c.esc(prozent(dx))}</td>` : ''}${m ? `<td class="zahl" data-label="Menge">${kg(v.monat.menge)}</td>` : ''}
-        <td class="zahl" data-label="Heute dran">${x.heute + s.pause}</td><td class="zahl${x.ueber ? ' crm-ueber' : ''}" data-label="Überfällig">${x.ueber}</td><td class="zahl" data-label="Signale">${nSig ? `<span class="crm-pille warn" title="${s.pause} Pausen · ${s.weniger} weniger · ${s.weg} Artikel weg">${nSig}</span>` : '0'}</td>
+        <td class="zahl" data-label="Heute dran">${x.heute}</td><td class="zahl${x.ueber ? ' crm-ueber' : ''}" data-label="Überfällig">${x.ueber}</td><td class="zahl" data-label="Signale">${nSig ? `<span class="crm-pille warn" title="${s.pause} Pausen · ${s.weniger} weniger · ${s.weg} Artikel weg">${nSig}</span>` : '0'}</td>
         <td class="knopf"><button type="button" class="btn" data-ck-wahl="${c.esc(v.nr)}">Ansicht öffnen</button></td></tr>`;
     }).join('');
     return `<section class="crm-karte crm-glas crm-ck-vergleich"><div class="crm-karte-kopf"><h3>Vertreter im Vergleich</h3></div>

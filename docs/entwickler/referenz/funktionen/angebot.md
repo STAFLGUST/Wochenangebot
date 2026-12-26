@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-65 Dateien, 1025 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+65 Dateien, 1027 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -43,7 +43,7 @@ _Angebote, Kundenpreise, Sonderpreise, Datenmodell, gemeinsames Bearbeiten_
 
 **Veröffentlichen und Änderungsliste (Schnittstelle des Angebots)**
 
-- `angebot_veroeffentlichen(modell, revision)`
+- `angebot_veroeffentlichen(modell, revision, wocheFragen)`
 - `angebot_aufbau_geaendert(pub, neu)` – Weicht der Aufbau (Reihenfolge der Gruppen, Bereich je Gruppe, Gruppe und Reihenfolge der Artikel) vom veröffentlichten Stand ab? Gleiche Regel wie …
 - `angebot_aenderungen(pub, dr)` – Unveröffentlichte Änderungen des Entwurfs als Zeilen für die Liste „Veröffentlichen“ (Modul Versand).
 - `angebot_stand()` – Stand des Angebots für das Modul Versand – nur Zahlen und Namen, keine Preise: veröffentlichter Stand und Entwurf (Woche, Zeitpunkt, wer zuletzt gespeichert …
@@ -643,6 +643,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `applyField(it, f, el)`
 - `newItem(groupId, after)` – Neue (freie) Position im gewählten Angebot – in anderen Angeboten erscheint sie nicht
 - `ausAngebot(id)` – Artikel aus dem gewählten Angebot entfernen (andere Angebote bleiben unverändert)
+- `jahrMitziehen(alt, neu)` – KW und Jahr sind zwei Felder, gemeint ist eine Woche: Wechselt die KW über Silvester (53 → 1 oder zurück), geht das Jahr mit.
 
 **Artikel-Dialog**
 
@@ -1869,6 +1870,7 @@ _Setup_
 **Manual price edit**
 
 - `sichtbar(n)` – search/filter in editor – auf das erwartete Ergebnis warten statt fester Wartezeit (Filter greift verzögert)
+- `kopfdaten(feld, wert)`
 
 ## `tests/e2e/test_unterangebote.py`
 

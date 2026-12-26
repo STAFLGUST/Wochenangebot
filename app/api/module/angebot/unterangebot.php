@@ -70,9 +70,8 @@ function unterangebot_resolve(array $m, array $def, array $r, bool $ausverkauftA
     if (!$basis) return offer_resolve($m, ['fallback' => 'hidden'] + array_diff_key($def, ['unterangebotVeroeffentlicht' => 1, 'basisDef' => 1]), $ausverkauftAusblenden);
     $a = (float)$r['aufschlag'];
     $plus = function (array $p) use ($a): array {
-        if (($p['status'] ?? '') !== 'value') return $p;
-        $p['value'] = round((float)$p['value'] + $a, 4);
-        unset($p['raw']);   // Zelltext des Uploads = Preis der Basis; verriete den Aufschlag (GR-002)
+        unset($p['raw']);   // Zelltext des Uploads = Preis der Basis; verriete den Aufschlag (GR-002), auch bei „ohne Preis“
+        if (($p['status'] ?? '') === 'value') $p['value'] = round((float)$p['value'] + $a, 4);
         return $p;
     };
     $res = offer_resolve($m, $basis, $ausverkauftAusblenden);
@@ -99,7 +98,8 @@ function unterangebot_clean($v, string $name): array
 
 /* offers_save, unter der Sperre „angebote“, nach der Übernahme der Felder aus der alten Fassung (eine Zeile ohne
    „unterangebot“ behält es so, null hebt es auf): prüft und bereinigt. Abgelehnt: eigene, fehlende oder verkettete Basis – so
-   lässt sich ein Basisangebot auch nicht löschen, solange ein Unterangebot darauf zeigt – und ein Angebot mit eigenen Artikeln,
+   lässt sich ein Basisangebot auch nicht löschen, solange ein Unterangebot darauf zeigt, eingestellt oder veröffentlicht (die
+   Kunden sähen sonst bis zum nächsten Veröffentlichen ein leeres Angebot) – und ein Angebot mit eigenen Artikeln,
    das erst jetzt Unterangebot wird. fallback: 'hidden', sobald die Regel gilt (neue Angebote gleich); bis dahin die gespeicherte
    Einstellung, auch gegen ältere Fenster (die rev steigt beim Veröffentlichen nicht). */
 function unterangebote_pruefen(array $list, array $old): array
@@ -108,6 +108,8 @@ function unterangebote_pruefen(array $list, array $old): array
     $modell = null;
     foreach ($list as $i => $o) {
         $r = unterangebot_regel($o, eingestellt: true);
+        $pb = unterangebot_regel($o)['basis'] ?? OFFER_STD;
+        if (isset($old[$pb]) && !isset($nach[$pb]) && $pb !== ($r['basis'] ?? null)) throw new InvalidArgumentException("„{$old[$pb]['name']}“ ist für die Kunden noch das Basisangebot von „{$o['name']}“. Bitte zuerst das Angebot veröffentlichen, dann löschen.");
         if (!$r) { unset($list[$i]['unterangebot']); continue; }
         $list[$i]['fallback'] = unterangebot_regel($o) || !isset($old[$o['id']]) ? 'hidden' : ($old[$o['id']]['fallback'] ?? 'standard');
         $b = $r['basis'];

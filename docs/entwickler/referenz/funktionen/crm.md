@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 333 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 338 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -121,6 +121,8 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_website(v)` – Website im Kundenblatt: eine Adresse wie www.firma.de oder https://firma.de/shop – ohne Leerzeichen, mit Punkt im Namen, nur http(s).
 - `crm_felder()` – Felder eines Kundenblatts: Name => [Bezeichnung, Prüfung, im Protokoll mit Wert]
 - `crm_standard(status)` – Standardwerte eines Kundenblatts (nichts gespeichert = Standard); „Aktiv in der Wiedervorlage“ folgt dem Status
+- `crm_termin_nach(rhythmus, tag)` – Erster Termin eines Anruf-Rhythmus nach dem Tag $tag (JJJJ-MM-TT), Regel wie naechsterAnruf() in crm.js; null ohne festen Wochentag (kein Rhythmus, „Monatlich“)
+- `crm_erledigt_gilt(e)` – „Erledigt“ gilt für den aktuellen Termin, also bis zum nächsten laut Wann/Wann 2; ohne festen Wochentag unbegrenzt.
 - `crm_blatt(e, interessent, aktiv)` – Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006).
 
 **Interessenten**
@@ -509,6 +511,9 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `summe(kunden, von, bis)`
 - `kennzahlen_auf(pg)`
 - `seite(user, pw, ip, breite, thema, kennzahlen, adresse)`
+- `anruf_nach(rhythmus, am, **felder)`
+- `cockpit(user, pw, ip, breite)`
+- `neu_laden(pg)`
 
 ## `tests/e2e/test_crm_akquise.py`
 

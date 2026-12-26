@@ -689,7 +689,8 @@ Leiste senkrecht, schmal ist sie eine waagerechte Spur. Mit `body.bereich-import
   geneigt, teurer nach oben; Prozent nur im `title`/`sr-only`; Legende „↑ teurer ↓ günstiger · steiler = stärker (ab 2 % /
   ab 5 %)“ mit den Grenzen aus `stufen`), `?vergleich=aenderungen` zeigt
   dieselbe Ansicht nur mit diesen Artikeln („Nur Änderungen“; ohne Vorwoche bzw. ohne Änderung ein Hinweis statt des ganzen
-  Angebots). `assets/angebot-vorwoche.js` (`window.Vorwoche`) schlägt nur nach: `Vorwoche.html(it)` ist der Hinweis
+  Angebots). Das ist ein Anzeigefilter (`DATA.sicht` in `frontend.js`: Liste, Druck, CSV); Bestellwunsch und Merkliste rechnen
+  mit dem ganzen Angebot (`DATA.items`). `assets/angebot-vorwoche.js` (`window.Vorwoche`) schlägt nur nach: `Vorwoche.html(it)` ist der Hinweis
   „▼ 2,00“ / „▲ 1,00“ / „neu“, `Vorwoche.legende()` die Legende – beide `''` ohne Vergleich (Farben `--vw-g`/`--vw-t`/`--vw-n`
   in `app.css`, hell und dunkel; im Druck die hellen Werte an `.pl-doc`). Der Hinweis steht immer am Ende der Namenszelle;
   Angebotsansicht: per CSS rechts in der Bezeichnung (Name einzeilig abgeschnitten); Karten und Tabelle (auch Bestellansicht):

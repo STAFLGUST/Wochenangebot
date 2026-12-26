@@ -274,6 +274,38 @@ with sync_playwright() as p:
     check('… Druck der Kurzfassung: eine Seite mit den vier Artikeln', s2['seiten'] == 1 and s2['zeilen'] == 4, (s2['seiten'], s2['zeilen']))
     shot(pg.locator('#print-root .pl-page').first, SH + '/preisaenderung-druck-aenderungen.png')
     zurueck(pg)
+    # „Nur Änderungen“ ist nur ein Anzeigefilter: Bestellwunsch und Merkliste behalten unveränderte Artikel (U)
+    assert A.call('bestell_settings_save', {'enabled': True, 'to': 'bestellung@example.org', 'copy': False})[0] == 200
+    kc = br.new_context(viewport={'width': 1280, 'height': 900}, color_scheme='light', locale='de-DE')
+    k = kc.new_page(); k.on('pageerror', lambda ex: errors.append(str(ex)))
+    k.goto(BASE + '/'); k.click('#btn-kunde-login'); k.fill('#kl-form [name=username]', 'alpha'); k.fill('#kl-form [name=password]', 'Kunden-Kennwort-5')
+    k.click('#kl-form [type=submit]'); k.wait_for_selector('#btn-kunde')
+    k.goto(BASE + '/?angebot=kunde-a#ansicht=tabelle'); k.wait_for_selector(f'#list .qty[data-qty="{ID["U"]}"]')
+    for wer, kg in (('U', '120'), ('G', '50')):
+        k.fill(f'#list .qty[data-qty="{ID[wer]}"]', kg); k.press(f'#list .qty[data-qty="{ID[wer]}"]', 'Tab')
+        k.click(f'#list tr[data-id="{ID[wer]}"] .star')
+    korb = lambda: k.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([n]) => n.includes('bestellung')))")   # noqa: E731
+    korb0, leiste0 = korb(), k.inner_text('#orderbar .ob-sum')
+    until(lambda: len(KA.call('kunde_merkliste')[1]['keys']) == 2, 10)
+    merk0 = KA.call('kunde_merkliste')[1]['keys']
+    laden(k, '/?angebot=kunde-a&vergleich=aenderungen#ansicht=tabelle'); k.wait_for_selector('#btn-kunde')
+    check('Kunde in „Nur Änderungen“: Liste und Artikelzahl nur mit den vier geänderten Artikeln (G, T, D, N)', k.locator(f'#list tr[data-id="{ID["U"]}"]').count() == 0
+          and k.locator('#list tr.row').count() == int(k.inner_text('#hits strong')) == int(k.inner_text('#subbar .opt-sm strong')) == 4, (k.inner_text('#hits'), k.inner_text('#subbar')))
+    check('… Bestellwunsch unverändert (2 Positionen, 170 kg), nichts entfernt', '2 Positionen' in leiste0 and '170,00 kg' in leiste0 and k.inner_text('#orderbar .ob-sum') == leiste0 and korb() == korb0,
+          (leiste0, k.locator('#orderbar').inner_text(), korb0, korb()))
+    k.click('#orderbar [data-order="open"]'); k.wait_for_selector('#dlg-order[open]')
+    check('… „Bestellwunsch prüfen“ zeigt auch den unveränderten Artikel', k.locator(f'#dlg-order .qty[data-qty="{ID["U"]}"]').input_value() == '120', k.inner_text('#dlg-order')[:400])
+    k.keyboard.press('Escape'); k.wait_for_selector('#dlg-order', state='hidden')
+    k.click('#tab-fav')
+    check('… Merkliste vollständig, kein „nicht im Angebot“', k.locator('#list tr.row').count() == 2 and '2 Artikel auf Ihrer Merkliste' in k.inner_text('#favbar') and 'nicht im Angebot' not in k.inner_text('#favbar')
+          and k.inner_text('#fav-count') == '2', k.inner_text('#favbar'))
+    k.screenshot(path=SH + '/preisaenderung-nur-aenderungen-merkliste.png')
+    k.click('#tab-all'); k.screenshot(path=SH + '/preisaenderung-nur-aenderungen-kunde.png')
+    k.set_viewport_size({'width': 390, 'height': 844}); k.screenshot(path=SH + '/preisaenderung-nur-aenderungen-kunde-390.png'); k.set_viewport_size({'width': 1280, 'height': 900})
+    laden(k, '/?angebot=kunde-a#ansicht=tabelle'); k.wait_for_selector('#orderbar:not([hidden])')
+    check('… zurück im ganzen Angebot: Mengen und Merkliste wie vorher', k.locator(f'#list .qty[data-qty="{ID["U"]}"]').input_value() == '120' and k.inner_text('#orderbar .ob-sum') == leiste0
+          and sorted(KA.call('kunde_merkliste')[1]['keys']) == sorted(merk0))
+    kc.close()
     # Handy: Karten mit Pille unter dem Preis
     m390 = br.new_context(viewport={'width': 390, 'height': 844}, color_scheme='light', is_mobile=True, has_touch=True)
     h = m390.new_page(); h.on('pageerror', lambda ex: errors.append(str(ex)))

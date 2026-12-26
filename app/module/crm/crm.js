@@ -155,7 +155,7 @@
       default: return true;
     }
   }
-  const faellig = () => S.d.kunden.filter((k) => k.crm.naechsterSchritt && k.crm.wiedervorlage && tageBis(k.crm.wiedervorlage) <= 0);
+  const faellig = () => S.d.kunden.filter((k) => k.crm.wiedervorlage && tageBis(k.crm.wiedervorlage) <= 0);
 
   /* ---------- Kopf, Anmeldung, Thema ---------- */
   function fehler(text) { $('#crm-login').hidden = true; $('#crm-app').hidden = true; $('#crm-err').hidden = false; $('#crm-err').textContent = text; }
@@ -982,9 +982,9 @@
     const b = darf(), s = k.crm.naechsterSchritt;
     const t = k.crm.wiedervorlage ? tageBis(k.crm.wiedervorlage) : null;
     const rh = [k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean).join(' und ');
-    return `<section class="crm-ku-karte" id="ku-schritt"><h3>Nächster Schritt</h3>${s ? `<b class="crm-ku-schritt">${esc(s)}</b>` : '<p class="crm-leer">Kein nächster Schritt geplant.</p>'}
+    return `<section class="crm-ku-karte" id="ku-schritt"><h3>Nächster Schritt</h3>${s || t !== null ? `<b class="crm-ku-schritt">${esc(s || 'Wiedervorlage')}</b>` : '<p class="crm-leer">Kein nächster Schritt geplant.</p>'}
       <small class="crm-klein">${k.crm.wiedervorlage ? `<span class="${t < 0 ? 'crm-ueber' : ''}">Wiedervorlage ${de(k.crm.wiedervorlage)}</span>` : ''}${k.crm.wiedervorlage && rh ? ' · ' : ''}${rh ? 'Rhythmus: ' + esc(rh) : ''}</small>
-      ${b && s ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
+      ${b && (s || t !== null) ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
         <div class="crm-ku-verschieben" hidden><label>Neue Wiedervorlage<input type="date" id="ku-wv" value="${esc(plusTage(k.crm.wiedervorlage && t > 0 ? k.crm.wiedervorlage : heute(), 7))}"></label><button type="button" class="btn primary" data-ku-wv-speichern>Übernehmen</button></div>` : ''}</section>`;
   }
   /* Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale;
@@ -1207,9 +1207,11 @@
     else interessentDialog();
   }
   const INT_FELDER =['firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'vertreter', 'vertreter2'];
+  const intStand = (k) => Object.fromEntries(INT_FELDER.map((f) => [f, k[f]]));
+  let intVorher = null;   // Angaben beim Öffnen: der Server erkennt daran, dass inzwischen jemand anderes gespeichert hat
   function interessentDialog(k = null) {
     const d = $('#dlg-interessent');
-    d.dataset.id = k ? k.key : '';
+    d.dataset.id = k ? k.key : ''; intVorher = k && intStand(k);
     $('#interessent-titel').textContent = k ? 'Interessent bearbeiten' : 'Neuer Interessent';
     $('#int-vertreter').innerHTML = vOpts(k ? k.vertreter : '', '— kein Vertreter —');
     $('#int-vertreter2').innerHTML = vOpts(k ? k.vertreter2 : '', '— kein Vertreter —');
@@ -1219,9 +1221,15 @@
     $('#int-firma').focus();
   }
   async function speichereInteressent() {
-    const d = $('#dlg-interessent'), b = { id: d.dataset.id || '' };
+    const d = $('#dlg-interessent'), b = { id: d.dataset.id || '', ...(intVorher ? { vorher: intVorher } : {}) };
     for (const f of INT_FELDER) b[f] = $('#int-' + f).value;
     const r = await api('crm_interessent_save', b);
+    if (r.status === 409 && r.data.kunde) {   // fremde Änderungen ins Formular, eigene Eingaben bleiben stehen
+      ersetze(r.data.kunde);
+      const neu = intStand(r.data.kunde);
+      for (const f of INT_FELDER) if (b[f] === intVorher[f]) $('#int-' + f).value = neu[f];
+      intVorher = neu;
+    }
     if (r.status !== 200) { const m = $('#interessent-meldung'); m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     ersetze(r.data.kunde);
     d.close();
