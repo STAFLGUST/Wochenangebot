@@ -932,6 +932,19 @@ with sync_playwright() as p:
         pg.goto(B + '/module/leergut/'); pg.wait_for_selector(ziel)
         return ctx, pg
 
+    def zurueckhalten(pg, muster, anzahl=1):
+        """Hält die ersten Anfragen an; liefert die Liste der gehaltenen (route.continue_() lässt sie später weiterlaufen)."""
+        halten = []
+        pg.route(muster, lambda x: halten.append(x) if len(halten) < anzahl else x.continue_())
+        return halten
+
+    def verspaetet(pg, route):
+        """Gehaltene Anfrage beantworten lassen und warten, bis die Seite die Antwort verarbeitet hat."""
+        with pg.expect_response(lambda x: x.request == route.request) as antwort:
+            route.continue_()
+        antwort.value.finished()
+        pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+
     def zu(pg, sel):
         pg.wait_for_selector(sel + '[open]', state='hidden')
 
@@ -1076,6 +1089,17 @@ with sync_playwright() as p:
     # Bilanz, Inventur, CSV
     pg.click('#lg-tabs [data-tab="bilanz"]'); pg.wait_for_selector('#lg-b-tabelle table')
     check('Bilanz: Stichtag heute, je Firma, Gesamt', pg.input_value('#lg-b-tag') == HEUTE and 'Matthies Fleischwaren' in text(pg, '#lg-b-tabelle') and 'Gesamt' in text(pg, '#lg-b-tabelle'))
+    check('Bilanz: Tabelle nennt ihren Stichtag', f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle'))
+    halten = zurueckhalten(pg, '**/api/?action=leergut_bilanz*')
+    pg.fill('#lg-b-tag', '2026-02-28'); pg.wait_for_timeout(50); pg.fill('#lg-b-tag', HEUTE)
+    pg.wait_for_function("performance.getEntriesByType('resource').some((x) => x.name.includes('leergut_bilanz'))")
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_bilanz*')
+    check('Bilanz: verspätete Antwort eines früheren Stichtags wird verworfen', f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle') and pg.input_value('#lg-b-tag') == HEUTE, text(pg, '#lg-b-tabelle')[:200])
+    pg.focus('#lg-b-tag'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight')   # Jahr (letzter Teil des Feldes)
+    pg.keyboard.type('202'); pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('Bilanz: angefangene Jahreszahl zeigt keine Fehlermeldung', pg.input_value('#lg-b-tag').startswith('0202-') and pg.locator('#lg-b-tabelle .lg-meldung').count() == 0
+          and f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle'), (pg.input_value('#lg-b-tag'), text(pg, '#lg-b-tabelle')[:200]))
+    pg.fill('#lg-b-tag', HEUTE); pg.wait_for_selector('#lg-b-tabelle table')
     n_inv = len(V.call('leergut_start')[1]['inventur'])
     pg.click('#lg-i-neu'); pg.wait_for_selector('#dlg-inventur[open]')
     check('Inventur: drei Positionen wie in der Excel-Liste', pg.locator('#iv-zeilen tr').count() == 3)

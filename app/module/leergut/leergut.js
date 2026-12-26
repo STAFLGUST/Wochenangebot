@@ -705,8 +705,11 @@
   async function ladeBilanz() {
     const feld = $('#lg-b-tag');
     if (!feld.value) feld.value = S.d.heute;
-    const r = await api('leergut_bilanz', null, '&stichtag=' + encodeURIComponent(feld.value));
+    const tag = feld.value;
+    if (tag < '2000') return;   // die Jahreszahl wird noch getippt (0002, 0020 …)
+    const r = await api('leergut_bilanz', null, '&stichtag=' + encodeURIComponent(tag));
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (tag !== feld.value) return;   // inzwischen anderer Stichtag gewählt
     if (r.status !== 200 || !r.data.ok) { $('#lg-b-tabelle').innerHTML = `<p class="lg-meldung">${esc(fehlerText(r, 'Bilanz konnte nicht berechnet werden'))}</p>`; return; }
     const b = S.bilanz = r.data.bilanz;
     const ids = new Set(); b.zeilen.forEach((z) => Object.keys(obj(z.saldo)).forEach((k) => ids.add(k))); Object.keys(obj(b.bestand)).forEach((k) => ids.add(k));
@@ -737,7 +740,7 @@
     html += zeile('Summe aller Konten', b.summe, b.euro.konten);
     if (b.inventur) html += zeile(`Eigener Bestand (Inventur ${esc(datum(b.inventur.stichtag))})`, b.bestand, b.euro.bestand);
     html += zeile('<b>Gesamt</b>', b.gesamt, b.euro.gesamt);
-    $('#lg-b-tabelle').innerHTML = b.zeilen.length || b.inventur ? `<table class="lg-tabelle lg-karten"><thead><tr><th>Konto</th><th>Art</th>${lms.map((id) => `<th class="lg-zahl">${esc(kurz(id))}</th>`).join('')}<th class="lg-zahl">Wert</th><th>Letzte Abstimmung</th></tr></thead><tbody>${html}</tbody></table>`
+    $('#lg-b-tabelle').innerHTML = b.zeilen.length || b.inventur ? `<p class="lg-hilfe">Stichtag ${esc(datum(b.stichtag))}</p><table class="lg-tabelle lg-karten"><thead><tr><th>Konto</th><th>Art</th>${lms.map((id) => `<th class="lg-zahl">${esc(kurz(id))}</th>`).join('')}<th class="lg-zahl">Wert</th><th>Letzte Abstimmung</th></tr></thead><tbody>${html}</tbody></table>`
       : '<p class="lg-leerzeile">Zum Stichtag gibt es noch keine Salden.</p>';
     const ohneWert = S.d.lademittel.filter((l) => ids.has(l.id) && (l.wert === null || l.wert === undefined)).map((l) => l.name);
     $('#lg-b-fuss').textContent = `Bewertung: ${S.d.lademittel.filter((l) => l.wert !== null && l.wert !== undefined).map((l) => `${l.name} ${euro(l.wert)}`).join(', ') || 'keine Werte hinterlegt'}.`
