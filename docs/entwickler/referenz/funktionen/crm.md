@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 340 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 341 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -129,6 +129,7 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 
 - `crm_land_de(land)` – Anschrift in Deutschland: Land leer oder eine der üblichen Schreibweisen (PLZ-Prüfung, Karte, Import der Akquise)
 - `crm_plz_pruefen(plz, land, alt)`
+- `crm_fremd_geaendert(b, alt, felder)` – Hat inzwischen jemand anderes gespeichert?
 - `crm_interessent_pruefen(b, alt)`
 
 **Liste für die Oberfläche**
