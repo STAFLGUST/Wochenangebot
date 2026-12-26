@@ -197,6 +197,8 @@ jobs:
         run: |
           /tmp/trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL tests/requirements.txt
           /tmp/trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL deploy/karte/requirements.txt   # pyosmium (Adressverzeichnis)
+          # pyshp (LandMark-Karte): Trivy erkennt nur Dateien, die genau requirements.txt heißen – ohne das Muster prüfte es still nichts
+          /tmp/trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --file-patterns 'pip:landmark-requirements\.txt' deploy/karte/landmark-requirements.txt
       - name: Container-Images auf bekannte Lücken prüfen (Bericht)
         # Kundenseite und Caddy (docker-compose.yml) sowie Keycloak und PostgreSQL der zentralen Anmeldung; das selbst gebaute
         # Anwendungs-Image (stafl-app) prüft der Auftrag „image“ (kritisch blockiert)
