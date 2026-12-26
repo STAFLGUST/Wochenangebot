@@ -825,9 +825,16 @@ with sync_playwright() as pw:
         _pz.wait_for_selector('#fertig', timeout=10000)
         _zahl[_mit] = (len(_ankunft), list(_ankunft))
         _pz.close()
+    # Seitenwechsel abgebrochen (schlechtes Netz): nach acht Sekunden ist das Formular samt Knopf wieder bedienbar
+    _seite['html'] = _form % f'<script>{_skript}</script>'
+    _pz = br.new_page(); _pz.clock.install(); _pz.goto(f'http://127.0.0.1:{_srv.server_address[1]}/'); _pz.fill('#otp', '123456')
+    _pz.evaluate("() => { document.querySelector('#f').requestSubmit(); setTimeout(() => window.stop(), 100); }"); _pz.clock.run_for(200)
+    _gesperrt = _pz.is_disabled('#kc-login'); _pz.clock.run_for(8000); _frei = _pz.is_enabled('#kc-login'); _pz.close()
     _srv.shutdown()
     check('Skript: dreimal kurz nacheinander abgeschickt → beim Server genau einmal, Code ohne Leerzeichen', _zahl[True][0] == 1 and 'otp=123456' in _zahl[True][1][0], _zahl[True])
     check('… Gegenprobe ohne Skript: alle Absendungen kommen an (so entstand die Sperre)', _zahl[False][0] >= 2, _zahl[False])
+
+    check('Skript: nach einem abgebrochenen Seitenwechsel ist „Anmelden“ wieder bedienbar', _gesperrt and _frei, (_gesperrt, _frei))
 
     # ── Anmeldeseite im Plattform-Design: hell und dunkel, 390 px, keine JavaScript-Fehler ──
     login_fehler = []

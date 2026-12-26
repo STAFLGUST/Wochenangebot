@@ -67,15 +67,14 @@
         return;
       }
       form.dataset.staflGesendet = '1';
-      setTimeout(function () { delete form.dataset.staflGesendet; }, 8000);
+      setTimeout(function () { freigeben(form); }, 8000);
     });
   }
 
-  function freigeben() {
-    Array.prototype.forEach.call(document.querySelectorAll('form[data-stafl-gesendet]'), function (f) {
-      delete f.dataset.staflGesendet;
-      Array.prototype.forEach.call(f.querySelectorAll('[type=submit]'), function (k) { k.disabled = false; });
-    });
+  /* Keycloaks Vorlage sperrt beim Absenden auch den Knopf selbst (onsubmit) – beides zurücknehmen */
+  function freigeben(form) {
+    delete form.dataset.staflGesendet;
+    Array.prototype.forEach.call(form.querySelectorAll('[type=submit]'), function (k) { k.disabled = false; });
   }
 
   function start() {
@@ -85,7 +84,7 @@
 
   window.addEventListener('pageshow', function (e) {
     if (e.persisted) {
-      freigeben();
+      Array.prototype.forEach.call(document.querySelectorAll('form[data-stafl-gesendet]'), freigeben);
     }
   });
 
