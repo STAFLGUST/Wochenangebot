@@ -1017,6 +1017,8 @@ _Rechenkern der Kalkulation je Container (app/api/module/containerimport/kalkula
 
 **VK vollständig → Gesamtertrag**
 
+**Mercosur-Kontingent erst ab dem 01.05.2026: davor kein Vergleich und keine Ersparnis**
+
 **Gekühlt / gefroren, EU-Ursprung, falsche Länder, Stichtag**
 
 - `fehler_an(r, pos, text)` – unvollständig (nicht festschreibbar) mit genau diesem Fehler an der Position

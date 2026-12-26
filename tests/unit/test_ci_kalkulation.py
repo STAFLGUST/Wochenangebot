@@ -165,6 +165,14 @@ check('VK überall: Teil B und Gesamt mit Rohertrag; Gesamt-Rohgewinn = Summe Ro
       nahe(r8['teile'][1]['vkWert'], vkB) and nahe(r8['gesamt']['vkWert'], 22000 + vkB) and nahe(r8['gesamt']['rohertrag'], 22000 + vkB - r8['gesamt']['ist'])
       and nahe(r8['gesamt']['rohgewinn'], r8['gesamt']['rohertrag'] - 220 - 100) and nahe(r8['gesamt']['rueckverguetung'], 220))
 
+# ---------- Mercosur-Kontingent erst ab dem 01.05.2026: davor kein Vergleich und keine Ersparnis ----------
+drittland = {2: {'regime': 'drittland'}}
+vor, ab = (fall(kopf={'datum': d}, pos=drittland) for d in ('2026-04-30', '2026-05-01'))
+moeglich = lambda r: sum('wäre das Mercosur-Kontingent möglich' in t for t in texte(r))
+check('Zollanmeldung am 30.04.2026: kein Vergleich mit dem Kontingent, kein Hinweis „wäre möglich“', vor['ergebnis']['vollstaendig'] and vor['ergebnis']['vergleich'] is None and moeglich(vor) == 0,
+      (vor['ergebnis'].get('vergleich'), texte(vor)))
+check('… am 01.05.2026: beides für die 2.500 kg Ursprung Mercosur', ab['ergebnis']['vergleich']['kg'] == 2500 and ab['ergebnis']['vergleich']['ersparnis'] > 0 and moeglich(ab) == 2, (ab['ergebnis']['vergleich'], texte(ab)))
+
 # ---------- Gekühlt / gefroren, EU-Ursprung, falsche Länder, Stichtag ----------
 r9 = fall(pos={3: {'kn': '0201 30 00'}})['ergebnis']
 check('Drittland gekühlt (0201 30 00): 303,4 €/100 kg statt 304,1', r9['positionen'][3]['satz'] == 'drittland_frisch' and nahe(r9['positionen'][3]['zollKg'], 8.5374 * 0.128 + 3.034))
