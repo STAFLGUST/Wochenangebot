@@ -1097,13 +1097,13 @@
     const anzahl = (id) => S.maerkte.filter((m) => m.zustaendig === id).length;
     const ohne = S.maerkte.filter((m) => !m.zustaendig).length;
     const kandidat = $('#rw-z-kandidat') ? $('#rw-z-kandidat').value : '';
-    const haken = {};   // noch nicht gespeicherte Häkchen bleiben beim Neuzeichnen (Filter, Auswahl, Hinzufügen) erhalten
-    $$('#rw-z-personen [data-person]').forEach((k) => { haken[k.dataset.person] = { alle: $('[data-team="alle"]', k).checked, export: $('[data-team="export"]', k).checked }; });
+    const haken = {};   // selbst geänderte, noch nicht gespeicherte Häkchen bleiben beim Neuzeichnen (Filter, Auswahl, Hinzufügen) erhalten
+    $$('#rw-z-personen [data-team]').forEach((c) => { if (c.checked !== c.defaultChecked) (haken[c.closest('[data-person]').dataset.person] ??= {})[c.dataset.team] = c.checked; });
     $('#rw-z-personen').innerHTML = S.d.personen.map((p) => personKarte(p, anzahl(p.id))).join('') + neuKarte()
       + `<div class="rw-kpi"><span>Ohne Zuständigkeit</span><b>${ohne} <small>${ohne === 1 ? 'Markt' : 'Märkte'}</small></b><button class="btn sm" type="button" id="rw-team-speichern">Team speichern</button></div>`;
     $$('#rw-z-personen [data-person]').forEach((k) => {
       const h = haken[k.dataset.person];
-      if (h) $$('[data-team]', k).forEach((c) => { if (!c.disabled) c.checked = h[c.dataset.team]; });
+      if (h) $$('[data-team]', k).forEach((c) => { if (!c.disabled) c.checked = h[c.dataset.team] ?? c.checked; });
     });
     if (kandidat && (S.d.kandidaten || []).some((p) => p.id === kandidat)) $('#rw-z-kandidat').value = kandidat;
     if (S.zWer && S.zWer !== '-' && !S.d.personen.some((p) => p.id === S.zWer)) S.zWer = '';
@@ -1185,9 +1185,11 @@
       const alle = $('[data-team="alle"]', k), ex = $('[data-team="export"]', k);
       team[p.id] = { alle: alle.checked && !alle.disabled, export: ex.checked && !ex.disabled };
     });
-    const r = await api('rewe_team_save', { team });
+    const vorher = Object.fromEntries(S.d.personen.map((p) => [p.id, { alle: p.teamAlle, export: p.teamExport }]));
+    const r = await api('rewe_team_save', { team, vorher });
+    if (r.status === 409) { toast(r.data.error, true); await neuStart(); renderZuweisung(); return; }   // die eigenen Häkchen bleiben
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); return; }
-    toast('Team gespeichert'); await neuStart();
+    toast('Team gespeichert'); await neuStart(); renderZuweisung();
   });
 
   /* ================= Wochenabschluss ================= */

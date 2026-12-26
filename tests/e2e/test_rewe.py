@@ -1398,6 +1398,22 @@ with sync_playwright() as p:
         halten[0].continue_()
     pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
     check('Marktakte: verspätete Antwort des vorigen Marktes ändert nichts', pg.inner_text('#rw-akte h1') == 'Neustadt', pg.inner_text('#rw-akte h1'))
+    # Team: Häkchen eines zweiten Bearbeiters gehen nicht verloren
+    pg.click('#rw-tabs [data-tab="zuweisung"]'); pg.wait_for_selector('#rw-z-personen [data-person]')
+    team_ = lambda: {p_['name']: (p_['teamAlle'], p_['teamExport']) for p_ in LE.call('rewe_start')[1]['personen']}   # noqa: E731
+    alt_ = team_()
+    karte_ = lambda name, was: f'#rw-z-personen [data-person="{ids[name]}"] [data-team="{was}"]'   # noqa: E731
+    fremd = {p_['id']: {'alle': p_['teamAlle'], 'export': p_['teamExport']} for p_ in LE.call('rewe_start')[1]['personen']}
+    fremd[ids['evi']]['alle'] = not alt_['Evi Eins'][0]
+    check('Team speichern ohne „vorher“ (ältere Oberfläche) geht weiter', LE.call('rewe_team_save', {'team': fremd})[0] == 200)
+    pg.click(karte_('mark', 'export')); pg.click('#rw-team-speichern')
+    ok = warte_auf(pg, "document.querySelector('#rw-toast').textContent.includes('inzwischen geändert (Evi Eins)')")
+    check('Team: zweiter Bearbeiter mit altem Stand bekommt 409, nichts überschrieben', ok and team_()['Evi Eins'][0] is not alt_['Evi Eins'][0] and team_()['Mark Markt'] == alt_['Mark Markt'], (alt_, team_()))
+    ok = warte_auf(pg, f"document.querySelector('{karte_('evi', 'alle')}').checked === {str(not alt_['Evi Eins'][0]).lower()}")
+    check('… fremdes Häkchen erscheint, das eigene bleibt stehen', ok and pg.is_checked(karte_('mark', 'export')) is not alt_['Mark Markt'][1])
+    pg.click('#rw-team-speichern')
+    ok, wert = bis(lambda: (team_()['Mark Markt'][1] is not alt_['Mark Markt'][1] and team_()['Evi Eins'][0] is not alt_['Evi Eins'][0], team_()))
+    check('… erneut gespeichert: beide Änderungen da', ok, wert)
     ctx.close()
 
     ctx, pg = anmelden('otto', 'Ohne-Konto-66', '198.51.100.15', ziel='#rw-err:not([hidden])')
