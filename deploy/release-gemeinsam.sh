@@ -2,7 +2,8 @@
 # Gemeinsames der Skripte, die den Stand wechseln (freigabe-einspielen.sh, release-zurueck.sh, aktualisieren.sh): Sperre, Vermerk
 # des laufenden Wechsels, Status und welche Container ein Codewechsel betrifft. Nur einbinden (im Installationsordner), nicht aufrufen.
 #
-# .release-sperre  flock: nie wechseln zwei Skripte gleichzeitig den Stand
+# .release-sperre  flock: nie wechseln zwei Skripte gleichzeitig den Stand, auch nicht während daten-trennen.sh oder
+#                  datenbank-umschalten.sh die Anwendung angehalten hat
 # .release-laeuft  Vermerk „<alt> <neu> <vor|zurueck> <Image 0|1> <Release-Lauf>“, vom Codewechsel bis zum geprüften Ende. Findet ihn
 #                  ein späterer Lauf vor, brach der Wechsel ab (Neustart, Stromausfall, Docker-Fehler) und wird wiederholt:
 #                  „vor“ = <neu> einspielen und prüfen, „zurueck“ = Rückfall auf <alt>. Jeder Schritt verträgt die Wiederholung.

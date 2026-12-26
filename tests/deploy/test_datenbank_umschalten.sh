@@ -14,7 +14,7 @@ chmod +x "$T/docker"
 export DOCKER="$T/docker" AUS CODE
 neu() {   # frische Installation: Skript, Platzhalter für Sicherung und Datenbankwerkzeug
   rm -rf "$T/i"; mkdir -p "$T/i/deploy" "$T/i/daten"; : > "$T/aufrufe"
-  cp "$REPO/deploy/datenbank-umschalten.sh" "$T/i/deploy/"
+  cp "$REPO/deploy/datenbank-umschalten.sh" "$REPO/deploy/release-gemeinsam.sh" "$T/i/deploy/"
   printf '#!/bin/sh\necho "sichern $*" >> "%s/aufrufe"\n' "$T" > "$T/i/deploy/sichern.sh"
   cat > "$T/i/deploy/datenbank.py" <<PY
 import pathlib, sys
@@ -44,6 +44,10 @@ ok "alte Datenbank ohne Marker: Abbruch vor dem Stoppen" '[ $CODE = 1 ] && echo 
 neu
 lauf rollback
 ok "Rückfall ohne aktives SQLite: nichts zu tun, kein Stopp" '[ $CODE = 0 ] && echo "$AUS" | grep -q "nicht aktiv" && [ ! -s "$T/aufrufe" ]'
+
+neu
+flock "$T/i/.release-sperre" sleep 4 & sleep 0.5; WA_WARTEN=0 lauf migrate; wait
+ok "Release läuft gerade: Abbruch, keine Sicherung, kein Stopp" '[ $CODE = 1 ] && echo "$AUS" | grep -q "nichts geändert" && [ ! -s "$T/aufrufe" ]'
 
 neu
 lauf migrate
