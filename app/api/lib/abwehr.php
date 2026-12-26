@@ -143,7 +143,7 @@ function abwehr_kurz_warten(string $dok, callable $fn): bool
 {
     $sql = store_mode(store_bereich($dok)) === 'sqlite' ? store_db(store_bereich($dok)) : null;
     try { $sql?->exec('PRAGMA busy_timeout=' . ABWEHR_WARTEN); $fn(); return true; }
-    catch (PDOException) { store_rollback(); return false; }
+    catch (PDOException) { return false; }   // with_lock hat schon zurückgesetzt; ein weiteres store_rollback() verwürfe vorgemerkte Warn-E-Mails
     finally { $sql?->exec('PRAGMA busy_timeout=10000'); }
 }
 /* Fremder Text für Speicher und Anzeige: gültiges UTF-8 ohne Steuerzeichen, begrenzt */
@@ -357,8 +357,13 @@ function abwehr_ua_merkmal(string $ua): string
     $ua = trim(preg_replace('/[^\x20-\x7e]/', '', $ua) ?? '');
     if ($ua === '' || $ua === '(ohne Angabe)') return '(ohne Angabe)';
     if (preg_match('~^Mozilla/5\.0 \((?:Windows|Macintosh|X11|iPhone|iPad|iPod|Linux|Android)[^)]*\).*(?:Gecko|WebKit)~', $ua)) return '';
-    if (preg_match('/Googlebot|bingbot|DuckDuckBot|Applebot|Outlook|Microsoft Office|Thunderbird|ImageProxy|YahooMailProxy|AppleMail|\bMail\b/i', $ua)) return '';
+    if (abwehr_mailprogramm($ua) || preg_match('/Googlebot|bingbot|DuckDuckBot|Applebot|ImageProxy|YahooMailProxy/i', $ua)) return '';
     return mb_substr(preg_replace('/\d+(?:\.\d+)*/', '#', $ua) ?? '', 0, 80);
+}
+/* Mailprogramm nach seiner Kennung? Apple Mail nennt sich nicht, seiner Kennung fehlt nur das „Safari“ des Browsers */
+function abwehr_mailprogramm(string $ua): bool
+{
+    return preg_match('~Outlook|Microsoft Office|ms-?office|Thunderbird|AppleMail|\bMail\b|AppleWebKit/[\d.]+ \(KHTML, like Gecko\)(?: Mobile/\w+)?$~i', trim($ua)) === 1;
 }
 function abwehr_aktion_merkmal(string $a): string
 {

@@ -229,8 +229,10 @@ Seitenprüfung (CSRF), fremde Seite, ungültige Anfrage, interner Fehler.
 
 Ein Merkmal sperrt **nie allein**, und **weniger als drei Treffer** sperren nie (außer die Einstellung ist strenger). Der Grund:
 Mailprogramme laden Bilder ohne Herkunftsangabe. Mit einer präparierten E-Mail ließe sich sonst ihr Empfänger aussperren. Aus
-demselben Grund sperrt die Automatik höchstens einen Tag, und für angeklickte Links und Fallen gelten immer nur die eingestellten
-Werte: Eine E-Mail mit Bildern kann im Mailprogramm jeden Pfad aufrufen lassen.
+demselben Grund sperrt die Automatik höchstens einen Tag, und für angeklickte Links und Abrufe von Mailprogrammen (erkannt an ihrer
+Kennung, `abwehr_mailprogramm()`) gelten immer nur die eingestellten Werte; gemerkt wird davon nichts. Für Fallen gelten ebenfalls die
+eingestellten Werte, aber Adresse und Programm merkt sich die Abwehr: Dort suchen Scanner nach Schwachstellen. Ein Mailprogramm mit
+der Kennung eines gewöhnlichen Browsers lässt sich nicht erkennen; es trifft dann die gelernte Grenze.
 Länger sperrt ein Administrator („Mehrfach gesperrt“ → „Sperren …“).
 
 Gewöhnliche Browser, Mailprogramme und Suchmaschinen werden nicht gelernt, auch nicht, wenn jemand sie in das Gedächtnis schreibt.
@@ -294,8 +296,12 @@ gesendet ist (`danach()` in `lib/kern.php`); ein langsames Keycloak hält die An
   eingestellten Dauer. Gelang von dort im selben Zeitraum eine Anmeldung, gilt das Doppelte (Büro hinter einer Adresse). Die
   Abwehrstufe ändert daran nichts, sonst träfe sie Mitarbeiter, die sich vertippen. Keycloak selbst sperrt nur je Konto.
 - Eine Flut verdrängt nichts: Ab 25 Fehlversuchen je Abruf steht je Adresse, Konto und Grund eine Zeile, Mitarbeiterkonten zuerst. Nach 300
-  Einträgen am Tag schreibt nur noch die Abwehrzentrale, ein Vorfall sagt das. Sind mehr als 2.500 Ereignisse aufgelaufen, meldet ein
-  Vorfall die Lücke und die Quelle wird gelb.
+  Einträgen am Tag schreibt nur noch die Abwehrzentrale, ein Vorfall sagt das. Diese Versuche stehen dann mit Konto und Adresse unter
+  „Ereignisse“, Art „Abwehr“.
+- Eine Flut verdeckt nichts: Gelesen wird der Reihe nach, älteste zuerst, höchstens 5.000 Ereignisse je Abruf; der nächste macht dort
+  weiter. Bis der Rückstand aufgeholt ist, ist die Quelle gelb und ein Vorfall sagt es. Sperren kommen so lange später.
+- Für die Bewertung merkt sich `abwehr-zentral` die Anmeldungen und Fehlversuche der letzten zehn Minuten: Zeit, Anschluss, Art und bei
+  Anmeldungen das Konto. Von unbekannten Namen bleiben 16 Bit eines Prüfwerts, genug zum Zählen, zu wenig zum Erraten.
 - Nach einer Pause werden bis zu 30 Tage nachgetragen (so lange bewahrt Keycloak die Ereignisse auf), mit Datum und Uhrzeit des Versuchs.
 - „Anmeldung nach vielen Fehlversuchen“ (zehn und mehr, danach erfolgreich) ist ein Vorfall: Passwort möglicherweise erraten.
 - Fällt Keycloak aus, bleibt die Anmeldeseite davon unberührt; der nächste Abruf folgt nach fünf Minuten.
