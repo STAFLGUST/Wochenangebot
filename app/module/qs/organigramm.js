@@ -38,7 +38,7 @@
       return entwurf ? `<section class="qm-karte og-karte"><h3>Organigramm</h3><p class="qm-hilfe">Stellen, Personen, Vertretungen und Beauftragte im QM-System zeichnen statt eine Datei abzulegen – die Freigabe legt die PDF-Fassung ab.</p>
         <div class="qm-knopfreihe">${knopf('bearbeiten', 'Organigramm im System zeichnen')}</div></section>` : '';
     }
-    const stellen = (v) => `${v.organigramm.knoten.length} Stellen`;
+    const stellen = (v) => Q.mehrzahl(v.organigramm.knoten.length, 'Stelle', 'Stellen');
     return `<section class="qm-karte og-karte"><h3>Organigramm${og(g) ? chip(`Version ${g.nr}: ${stellen(g)}`, 'gruen') : ''}${og(o) ? chip(`Entwurf: ${stellen(o)}`, 'gelb') : ''}</h3>
       <div class="qm-knopfreihe">${og(g) ? knopf('ansehen', `Version ${esc(g.nr)} ansehen`) : ''}${entwurf ? knopf('bearbeiten', 'Im Entwurf bearbeiten', true) : sehen ? knopf('entwurf', 'Entwurf ansehen') : ''}${
         sehen ? knopf('vorschau', `${icon('dokument')}PDF-Vorschau`) : ''}</div></section>`;
@@ -133,9 +133,9 @@
     [G.knoten[a], G.knoten[b]] = [G.knoten[b], G.knoten[a]];
     geaendert(); felder();
   }
-  function loeschen(k) {
+  async function loeschen(k) {
     const weg = new Set([k.id, ...nachkommen(k.id)]);
-    if (weg.size > 1 && !confirm(`„${k.titel}“ mit ${weg.size - 1} untergeordneten Stellen löschen?`)) return;
+    if (weg.size > 1 && !(await Q.frage('Stelle löschen?', `„${k.titel}“ mit ${Q.mehrzahl(weg.size - 1, 'untergeordneten Stelle', 'untergeordneten Stellen')} löschen?`, 'Löschen'))) return;
     G.knoten = G.knoten.filter((x) => !weg.has(x.id)); G.wahl = '';
     geaendert(); felder();
   }
@@ -197,7 +197,7 @@
     </div></dialog>`);
     const d = $('#dlg-og');
     // Esc selbst behandeln: Chrome schließt beim zweiten Esc ohne neue Nutzeraktion, ohne „cancel“ abzuwarten
-    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && d.open) { ev.preventDefault(); schliessen(); } });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && d.open && !$('#dlg-frage').open) { ev.preventDefault(); schliessen(); } });
     d.addEventListener('cancel', (ev) => { ev.preventDefault(); schliessen(); });
     d.addEventListener('click', (ev) => { const b = ev.target.closest('[data-og-tat]'); if (b) TATEN[b.dataset.ogTat](knoten(G.wahl), b); });
     const feld = (ev) => { const k = knoten(G.wahl), f = ev.target.dataset.feld; if (!k || !f) return false; FELDER[f](k, ev.target.value); geaendert(); return true; };
@@ -229,10 +229,10 @@
     if (!d.open) d.showModal();
     zeichnen(); felder(); einpassen();
   }
-  function schliessen() {
+  async function schliessen() {
     if (G.speichert) return;   // erst nach Antwort und Konfliktbehandlung, sonst fragte ein 409 bei geschlossenem Fenster nach
     if (G.geaendert) {
-      if (!confirm('Ungespeicherte Änderungen am Organigramm verwerfen?')) return;
+      if (!(await Q.frage('Änderungen verwerfen?', 'Ungespeicherte Änderungen am Organigramm verwerfen?', 'Verwerfen'))) return;
       sicherungWeg();
     }
     G.geaendert = false;
@@ -256,7 +256,7 @@
     if (r.status === 409 && r.data.code === 'konflikt') {
       if (!(await Q.neuLaden())) return ['Der neue Stand ließ sich nicht laden – bitte erneut speichern.'];
       const x = dok();
-      if (!confirm(`Inzwischen geändert von ${(x.geaendert || {}).von || 'jemand anderem'} – Ihre Fassung trotzdem speichern?`)) return ['Nicht gespeichert. Ihre Fassung steht weiter hier; „Schließen“ verwirft sie.'];
+      if (!(await Q.frage('Inzwischen geändert', `Inzwischen geändert von ${(x.geaendert || {}).von || 'jemand anderem'} – Ihre Fassung trotzdem speichern?`, 'Trotzdem speichern'))) return ['Nicht gespeichert. Ihre Fassung steht weiter hier; „Schließen“ verwirft sie.'];
       G.rev = x.rev;
       return uebertragen(tokenHolen);
     }

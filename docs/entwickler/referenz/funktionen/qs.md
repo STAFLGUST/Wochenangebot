@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 501 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 502 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/qs.php`
 
@@ -589,6 +589,7 @@ _STAFL-Plattform · Qualitätssicherung (QM-System) – Oberfläche nach dem Des
 
 - `oeffne(dlg)`
 - `senden(form, action, body)`
+- `frage(titel, text, ja)` – Rückfrage im eigenen Fenster → true/false; „Abbrechen“ (dort liegt der Fokus) und Escape heißen nein
 - `frageGrund(titel, text, label, pflicht)` – Grund abfragen → Text oder null (abgebrochen)
 - `ladeCsv(liste, dateiname)` – CSV vom Server herunterladen – der Server vermerkt es im Protokoll
 
@@ -754,7 +755,7 @@ _Qualitätssicherung – Organigramm im QM-System (app/api/module/qs/organigramm
 - `schritt(cli, s, **mehr)`
 - `vorschau(cli, did)`
 - `fehler_bei(name, liste, teil)`
-- `antwort(ja)`
+- `antworten(pg, ja)` – Rückfrage im eigenen Fenster (#dlg-frage, nie das Fenster des Browsers): Text merken, bestätigen oder abbrechen
 - `baum(pg)`
 - `lage(pg)`
 - `meldung(pg, teil)`
