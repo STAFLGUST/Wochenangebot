@@ -183,6 +183,16 @@ kw = '%04d-%02d' % (pub['meta']['year'], pub['meta']['week'])
 damals = next((x for x in doc('angebot-woche/' + kw)['angebote'] if x['id'] == UB), {})
 check('Wochenablage hält die veröffentlichte Regel fest (GR-106)', damals.get('unterangebotVeroeffentlicht') == {'basis': BE, 'aufschlag': 0.2}, damals)
 
+# Kundenverwaltung ohne Modulzugang Angebot: Liste der Angebote für die Zuordnung, ohne Basis und Aufschlag
+assert A.call('user_save', {'id': '', 'name': 'Kai Kunden', 'username': 'kai', 'role': 'viewer', 'active': True, 'password': 'Leser-Zugang-55', 'mustChange': False})[0] == 200
+kai = next(u['id'] for u in A.call('users')[1]['users'] if u['username'] == 'kai')
+assert A.call('user_save', {'id': kai, 'name': 'Kai Kunden', 'role': 'viewer', 'active': True, 'grant': ['verwaltung.zugang', 'kunden.sehen'], 'deny': ['angebot.zugang']})[0] == 200
+V = Client('198.51.100.62')
+assert V.call('login', {'username': 'kai', 'password': 'Leser-Zugang-55'})[0] == 200
+st, r, raw = V.call('offers', raw=True)
+check('Angebotsliste ohne Modulzugang Angebot: Name und Kundengruppen, kein Aufschlag, keine Basis', st == 200
+      and next((o for o in r['offers'] if o['id'] == UB), None) == {'id': UB, 'name': 'Wochenangebot Bela Plus', 'fallback': 'hidden', 'gruppen': ['20']} and 'aufschlag' not in raw and 'unterangebot' not in raw, raw[:600])
+
 # ---------- Aufschlag ändern: gilt erst mit dem Veröffentlichen ----------
 check('Aufschlag auf 0,35 €/kg geändert', speichern([{**definitionen()[UB], 'unterangebot': {'basis': BE, 'aufschlag': 0.35}}])[0] == 200)
 check('… Kunde sieht weiter den veröffentlichten Preis, Vorschau den neuen', wert(UB, a['id'], K20, False) == 10.2 and wert(UB, a['id']) == 10.35)
