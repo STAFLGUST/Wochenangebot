@@ -31,9 +31,9 @@ const EUDR_MAX_BETRIEBE = 2000;
 const EUDR_MAX_PUNKTE = 150000;          // Punkte aller Betriebe zusammen: jede Antwort rechnet und liefert alle Umrisse (Speichergrenze 128 MB)
 const EUDR_MAX_PUNKTE_ANFRAGE = 100000;  // Punkte aller Flächen einer Prüfung
 /* Umrisse abgeschlossener Bewertungen (seit 23.11.2026): je Abschluss ein eigenes Dokument EUDR_SCHNAPPSCHUSS . <Kennung>,
-   einmal geschrieben, nie geändert. Am Container stehen nur die Farmer ohne Umriss und der Verweis mit Prüfsumme – jede Aktion
-   des Moduls liest das ganze Dokument der Container, mit eingebetteten Umrissen brach store_read ab rund 400 000 Punkten ab
-   (HTTP 500 für das ganze Modul). Ein Schnappschuss hält höchstens EUDR_MAX_PUNKTE Punkte: seine Farmer sind eine Teilmenge
+   einmal geschrieben, nie geändert. Am Container stehen nur die Farmer gekürzt (eudr_farmer_kurz) und der Verweis mit
+   Prüfsumme – jede Aktion des Moduls liest das ganze Dokument der Container, mit eingebetteten Umrissen brach store_read ab
+   rund 400 000 Punkten ab (HTTP 500 für das ganze Modul). Ein Schnappschuss hält höchstens EUDR_MAX_PUNKTE Punkte: seine Farmer sind eine Teilmenge
    aller Farmer. Ältere Abschlüsse tragen ihre Umrisse weiter eingebettet (GR-006, keine Migration). */
 const EUDR_SCHNAPPSCHUSS = 'containerimport-eudr-schnappschuss/';
 const EUDR_MAX_FRUEHERE = 5;             // frühere Abschlüsse je Sendung, die ihre Farmerliste behalten (das Schnappschuss-Dokument bleibt immer)
@@ -919,14 +919,14 @@ function eudr_abschluss(array $s, array $eingabe, array $sichten, array $me): ar
         + ($s['visecDte'] ? ['visec' => ci_visec_zu($s)['visec']] : []);   // Antworten von VISEC, wie sie beim Abschluss galten (visec.php)
 }
 /* Farmer eines Abschlusses (eudr_abschluss) mit Umriss in ein eigenes Dokument legen – neue Kennung, nie überschrieben – und
-   den Abschluss für das Dokument der Container liefern: Farmer ohne Umriss, dazu „schnappschuss“ (Kennung, SHA-256 der Farmer).
+   den Abschluss für das Dokument der Container liefern: Farmer gekürzt (eudr_farmer_kurz), dazu „schnappschuss“ (Kennung, SHA-256 der Farmer).
    Rückfall auf eine Vorversion: Daten bleiben unbeschädigt, aber bei Abschlüssen ab diesem Stand liefert ihr Export
    "geometry": null (nicht bei TRACES einreichen) und ihre Karte bricht mit einem TypeError ab. */
 function eudr_schnappschuss_ablegen(string $sendung, array $a): array
 {
     $id = eudr_id('a');
     store_write(EUDR_SCHNAPPSCHUSS . $id, ['sendung' => $sendung, 'wer' => $a['wer'], 'betriebe' => $a['betriebe']]);
-    return ['betriebe' => eudr_ohne_umriss($a['betriebe'])] + $a + ['schnappschuss' => ['id' => $id, 'sha256' => eudr_schnappschuss_summe($a['betriebe'])]];
+    return ['betriebe' => eudr_farmer_kurz($a['betriebe'])] + $a + ['schnappschuss' => ['id' => $id, 'sha256' => eudr_schnappschuss_summe($a['betriebe'])]];
 }
 /* Farmer eines Abschlusses samt Umriss: aus seinem Dokument, nur wenn die Prüfsumme stimmt; Abschlüsse von vor dem
    23.11.2026 tragen sie eingebettet */
@@ -940,7 +940,16 @@ function eudr_schnappschuss_betriebe(array $a): array
 }
 /* Prüfsumme über die gespeicherte Form: −0 schreibt json_encode als „-0“, gelesen wird daraus 0 (Fläche am Äquator) */
 function eudr_schnappschuss_summe(array $betriebe): string { $f = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR; return hash('sha256', json_encode(json_decode(json_encode($betriebe, $f), true), $f)); }
-function eudr_ohne_umriss(array $betriebe): array { return array_map(fn($b) => array_diff_key($b, ['geometrie' => 1]), $betriebe); }
+/* Farmer eines Abschlusses für das Dokument der Container und den Stand der Seite: nur, was Liste, Druck, Gesamtprüfung und
+   Auswertung lesen. Alles Übrige (Umriss, Gegenprüfungen mit Bemerkung, Quelle, Befunde …) hält das Schnappschuss-Dokument.
+   Jede Aktion liest alle Container ganz – mit den vollen Farmern fiel das Modul ab rund 400 Abschlüssen mit je 14 Farmern aus. */
+function eudr_farmer_kurz(array $betriebe): array
+{
+    $nur = fn(array $x, string ...$felder): array => array_intersect_key($x, array_flip($felder));
+    return array_map(fn($b) => $nur($b, 'id', 'farmerNr', 'name', 'erzeuger', 'land', 'kennung', 'region', 'ort', 'flaeche', 'mitte', 'stand', 'bewertung', 'ampel') + [
+        'bericht' => $nur($b['bericht'], 'datum', 'entwaldung'),
+        'pruefungenAktuell' => array_map(fn($p) => $nur($p, 'portal', 'datum'), $b['pruefungenAktuell'] ?? [])], $betriebe);
+}
 
 /* Sendung für die Oberfläche: mit Profil – bei abgeschlossener Bewertung dem gespeicherten Schnappschuss, dessen Farmer ohne
    Umriss (die Karte holt ihn mit containerimport_eudr_schnappschuss); frühere Abschlüsse nur mit Ergebnis, Begründung und
@@ -950,7 +959,7 @@ function eudr_sendung_sicht(array $s, array $betriebe, array $hofNamen, array $s
 {
     $s = ci_visec_zu($s);   // Antworten von VISEC je DTE-Nummer für die Anzeige (das Kriterium liest sie selbst)
     $s['fruehere'] = array_map(fn($f) => array_diff_key($f, ['profil' => 1, 'betriebe' => 1, 'visec' => 1]), $s['fruehere'] ?? []);   // Schnappschüsse bleiben gespeichert
-    if (!empty($s['abschluss'])) $s['abschluss']['betriebe'] = eudr_ohne_umriss($s['abschluss']['betriebe']);
+    if (!empty($s['abschluss'])) $s['abschluss']['betriebe'] = eudr_farmer_kurz($s['abschluss']['betriebe']);
     if (empty($s['abschluss'])) $s['schlachthofName'] = $hofNamen[$s['schlachthof']] ?? $s['schlachthofName'];
     $bs = eudr_sendung_betriebe($s, $betriebe, $stelle);
     return $s + ['name' => eudr_container_name($s), 'containerPruefung' => eudr_containernummer($s['container']), 'profil' => !empty($s['abschluss']) ? $s['abschluss']['profil'] : eudr_profil($s, $bs),

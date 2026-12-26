@@ -156,7 +156,7 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_schnappschuss_ablegen(sendung, a)` – Farmer eines Abschlusses (eudr_abschluss) mit Umriss in ein eigenes Dokument legen – neue Kennung, nie überschrieben – und den Abschluss für das Dokument der …
 - `eudr_schnappschuss_betriebe(a)` – Farmer eines Abschlusses samt Umriss: aus seinem Dokument, nur wenn die Prüfsumme stimmt; Abschlüsse von vor dem 23.11.2026 tragen sie eingebettet
 - `eudr_schnappschuss_summe(betriebe)` – Prüfsumme über die gespeicherte Form: −0 schreibt json_encode als „-0“, gelesen wird daraus 0 (Fläche am Äquator)
-- `eudr_ohne_umriss(betriebe)`
+- `eudr_farmer_kurz(betriebe)` – Farmer eines Abschlusses für das Dokument der Container und den Stand der Seite: nur, was Liste, Druck, Gesamtprüfung und Auswertung lesen.
 - `eudr_sendung_sicht(s, betriebe, hofNamen, stelle)` – Sendung für die Oberfläche: mit Profil – bei abgeschlossener Bewertung dem gespeicherten Schnappschuss, dessen Farmer ohne Umriss (die Karte holt ihn mit …
 
 **GeoJSON für das EU-Informationssystem**
