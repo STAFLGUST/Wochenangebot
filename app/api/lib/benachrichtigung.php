@@ -172,34 +172,44 @@ function notify_flush(): void
             if ($q) postausgang_ablegen('benachrichtigung', ['items' => $q]);
             return;
         }
-        notify_verarbeiten($q, true);
+        // Mailserver nicht erreichbar: Sicherheitsereignisse holt der Dienst „postausgang“ nach, wenn es ihn gibt
+        $offen = array_values(array_filter(notify_verarbeiten($q, true), fn($it) => $it['ev'] === 'sicherheit'));
+        if ($offen && (int)(postausgang_stand()['t'] ?? 0) > time() - POSTAUSGANG_BEREIT) postausgang_ablegen('benachrichtigung', ['items' => $offen]);
     } catch (Throwable $e) {
         error_log('[wochenangebot] Benachrichtigung: ' . $e->getMessage());
     }
 }
-/* Ereignisse versenden (am Ende einer Anfrage oder im Dienst „postausgang“): je Art bündeln, Pause beachten */
-function notify_verarbeiten(array $q, bool $nachAntwort = false): void
+/* Ereignisse versenden (am Ende einer Anfrage oder im Dienst „postausgang“): je Art bündeln, Pause beachten. Liefert die Ereignisse,
+   die sicher niemanden erreicht haben (Mailserver nicht erreichbar oder lehnt ab) – für sie hat die Pause nicht begonnen. */
+function notify_verarbeiten(array $q, bool $nachAntwort = false): array
 {
-    $by = [];
+    $by = $offen = [];
     foreach ($q as $it) if (is_array($it) && isset(NOTIFY_EVENTS[$it['ev'] ?? '']) && notify_targets($it['ev'])) $by[$it['ev']][] = $it;
-    if (!$by || !mail_cfg_intern()) return;
+    if (!$by || !mail_cfg_intern()) return [];
     if ($nachAntwort && function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     ignore_user_abort(true);
     foreach ($by as $ev => $items) {
         $pause = (int)NOTIFY_EVENTS[$ev]['pause'];
-        $skipped = with_lock('benachrichtigung-stand', function () use ($ev, $items, $pause) {
+        [$skipped, $last] = with_lock('benachrichtigung-stand', function () use ($ev, $items, $pause) {
             $st = store_read('benachrichtigung-stand') ?? [];
             $e = is_array($st[$ev] ?? null) ? $st[$ev] : ['last' => 0, 'skipped' => 0];
             if ($pause > 0 && (int)$e['last'] > time() - $pause) {
                 $e['skipped'] = (int)$e['skipped'] + count($items);
                 $st[$ev] = $e; store_write('benachrichtigung-stand', $st);
-                return -1;
+                return [-1, 0];
             }
             $n = (int)$e['skipped'];
             $st[$ev] = ['last' => time(), 'skipped' => 0]; store_write('benachrichtigung-stand', $st);
-            return $n;
+            return [$n, (int)$e['last']];
         });
         if ($skipped < 0) continue;
-        notify_send($ev, notify_targets($ev), $items, $skipped, false, 'Benachrichtigung');
+        $res = notify_send($ev, notify_targets($ev), $items, $skipped, false, 'Benachrichtigung');
+        if (!$res || array_filter($res, fn($x) => $x['ok'] || !postausgang_nicht_zugestellt($x['error']))) continue;
+        with_lock('benachrichtigung-stand', function () use ($ev, $skipped, $last) {
+            $st = store_read('benachrichtigung-stand') ?? [];
+            $st[$ev] = ['last' => $last, 'skipped' => $skipped + (int)($st[$ev]['skipped'] ?? 0)]; store_write('benachrichtigung-stand', $st);
+        });
+        array_push($offen, ...$items);
     }
+    return $offen;
 }
