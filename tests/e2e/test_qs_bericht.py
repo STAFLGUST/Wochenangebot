@@ -238,6 +238,35 @@ b = bericht([], [], '2026-01-01', '2026-11-15', '2026-11-15', dokumente=DV)
 check('Verlauf im Bericht 2026: Überprüfung vom 12.03. einmal (Feld und Verlauf), keine Einziehung',
       [(x['datum'], x['vorgang']) for x in b['dokumente']['vorgaenge']] == [('2026-03-12', 'ueberprueft')] and b['kennzahlen']['dokumente']['eingezogen'] == 0, b.get('dokumente'))
 
+# ── Intervall geändert: die Zeit davor zählt mit dem damaligen Intervall ──
+FR = [{'intervall': 'monatlich', 'start': '2026-01-01', 'bis': '2026-12-25'}]
+W = {'id': 'pW', 'kapitel': '1.4', 'titel': 'Temperaturaufzeichnung', 'intervall': 'woechentlich', 'start': '2026-01-01', 'aktiv': True}
+NW = [nw('pW', f'2026-{m:02d}-05') for m in range(1, 13)]
+f = kern({'faellig': {'p': {**W, 'frueher': FR}, 'n': NW, 'heute': '2026-12-26'}}).get('faellig', {})
+check('monatlich → wöchentlich am 26.12.: nichts versäumt, diese Woche fällig (gelb), Quote aus den Monaten, Jahresplan je Monat 1/1',
+      (f.get('versaeumtAnzahl'), f.get('ampel'), f.get('offen'), f.get('naechste'), f.get('quote')) == (0, 'gelb', True, '2026-12-27', {'erfuellt': 3, 'faellig': 3})
+      and [(m['m'], m['faellig'], m['erfuellt']) for m in f['monate']] == [(f'2026-{m:02d}', 1, 1) for m in range(6, 12)] + [('2026-12', 0, 0)], f)
+f = kern({'faellig': {'p': {**W, 'frueher': FR}, 'n': NW[:-2] + [nw('pW', '2026-12-29')], 'heute': '2027-01-12'}}).get('faellig', {})
+check('… danach zählen versäumte Wochen, davor nur der versäumte Monat November (Dezember galt monatlich nur bis zum 25.)',
+      f.get('versaeumt') == ['2027-W01', '2026-W52', '2026-11'] and f.get('ampel') == 'rot', f)
+f = kern({'faellig': {'p': W, 'n': NW, 'heute': '2026-12-26'}}).get('faellig', {})
+check('Gegenprobe ohne Verlauf wie bisher: die ganze Zeit mit dem heutigen Intervall', f.get('versaeumtAnzahl') == 39, f.get('versaeumtAnzahl'))
+XW = os.path.join(SH, 'qs_bericht_intervall.xlsx')
+b = bericht([{**W, 'frueher': FR}], NW, '2026-01-01', '2026-12-26', '2026-12-26', xlsx=XW)
+check('Audit-Bericht 2026: eine Zeile je Intervall, 12 von 12 erfüllt, eine Prüfung', [(x['intervall'], x['gilt'], x['faellig'], x['erfuellt'], x['nachweise']) for x in b['pruefungen']]
+      == [('monatlich', 'bis 25.12.2026', 12, 12, 12), ('woechentlich', 'ab 26.12.2026', 0, 0, 0)]
+      and [b['kennzahlen']['pruefplan'][x] for x in ('faellig', 'erfuellt', 'versaeumt', 'quote', 'pruefungen', 'nachweise')] == [12, 12, 0, 1, 1, 12], (b['pruefungen'], b['kennzahlen']['pruefplan']))
+check('Excel: Prüfplan nennt den Geltungsbereich des Intervalls', [row[2] for row in openpyxl.load_workbook(XW)['Prüfplan'].iter_rows(min_row=2, values_only=True) if row[1] == 'Temperaturaufzeichnung']
+      == ['monatlich, bis 25.12.2026', 'wöchentlich, ab 26.12.2026'])
+b = bericht([{**W, 'frueher': FR}], NW, '2026-01-01', '2026-06-30', '2026-12-26')
+check('Bericht über die Zeit vor der Änderung: nur das damalige Intervall', [(x['intervall'], x['faellig'], x['erfuellt']) for x in b['pruefungen']] == [('monatlich', 6, 6)], b['pruefungen'])
+H = {**R('HQ', 'Kalibrierung', 'quartal', '2026-02-01'), 'frueher': [{'intervall': 'halbjahr', 'start': '2026-02-01', 'bis': '2026-12-25'}]}
+f = kern({'faellig': {'p': H, 'n': [nw('HQ', '2026-08-01')], 'heute': '2026-12-26'}}).get('faellig', {})
+check('halbjährlich → vierteljährlich, letzter Nachweis 01.08.: fällig am Tag der Änderung, nicht rückwirkend überfällig', (f.get('naechste'), f.get('ampel')) == ('2026-12-26', 'gelb'), f)
+b = bericht([H], [nw('HQ', '2026-02-01'), nw('HQ', '2026-08-01')], '2026-01-01', '2026-12-26', '2026-12-26')
+check('… im Bericht zwei eingehaltene Fristen halbjährlich, keine überfällig', [(x['gilt'], [y['status'] for y in x['fristen']]) for x in b['pruefungen']]
+      == [('bis 25.12.2026', ['eingehalten', 'eingehalten']), ('ab 26.12.2026', ['offen'])], b['pruefungen'])
+
 # ── Schnittstelle ──
 A = Client('198.51.100.2')
 check('Administrator angemeldet', A.call('login', {'username': 'admin', 'password': 'Sicheres-Passwort-1'})[0] == 200)
@@ -397,6 +426,43 @@ with sync_playwright() as pw:
         breit = pg.evaluate('() => document.documentElement.scrollWidth - window.innerWidth')
         check(f'{breite} px {thema}: Bericht ohne waagerechtes Scrollen der Seite', breit <= 0, breit)
         pg.screenshot(path=os.path.join(SH, f'qs_bericht_{breite}_{thema}.png'), full_page=True)
+        ctx.close()
+
+    # Intervall über die Oberfläche ändern: monatlich mit lückenlosen Nachweisen → wöchentlich
+    m3 = [HEUTE.replace(day=1)]
+    for _ in range(3):
+        m3.insert(0, (m3[0] - datetime.timedelta(days=1)).replace(day=1))
+    wp = Q.call('qs_pruefung_save', {**P, 'titel': 'Wasserprobe', 'intervall': 'monatlich', 'start': m3[0].isoformat()})[1]['pruefung']
+    st, r = Q.call('qs_pruefung_save', {**P, 'id': wp['id'], 'titel': 'Wasserprobe', 'intervall': 'quartal', 'start': m3[0].isoformat()})
+    st2, r2 = Q.call('qs_pruefung_save', {**P, 'id': wp['id'], 'titel': 'Wasserprobe', 'intervall': 'monatlich', 'start': m3[0].isoformat()})
+    check('Intervall gleich nach der Anlage geändert: Korrektur, kein früheres Intervall', st == st2 == 200 and 'frueher' not in r['pruefung'] and 'frueher' not in r2['pruefung'], (r, r2))
+    assert all(Be.call('qs_nachweis_save', {'pruefung': wp['id'], 'datum': d.isoformat(), 'ergebnis': 'io', 'bemerkung': '', 'durch': ''})[0] == 200 for d in m3)
+    ctx, pg = anmelden('quinn', 'Freigabe-Konto-56', '198.51.100.12')
+    pg.goto(B + '/module/qs/#pruefplan'); pg.click('#qm-p-liste .qm-plan-zeile:has-text("Wasserprobe") .qm-plan-titel'); pg.wait_for_selector('#dlg-pruefung[open]')
+    pg.click('#pr-knoepfe [data-pr="aendern"]'); pg.wait_for_selector('#dlg-pruefform[open]')
+    vorher = pg.is_hidden('#pf-intervall-hilfe')
+    pg.select_option('#pf-intervall', 'woechentlich')
+    check('Formular: beim Ändern des Intervalls Hinweis „Gilt ab heute“', vorher and pg.is_visible('#pf-intervall-hilfe') and 'Gilt ab heute' in text(pg, '#pf-intervall-hilfe'))
+    pg.locator('#dlg-pruefform').screenshot(path=os.path.join(SH, 'qs_intervall_form_1280.png'))
+    pg.click('#pf-form [type="submit"]'); pg.wait_for_selector('#dlg-pruefform', state='hidden')
+    wp = next(x for x in Q.call('qs_start')[1]['pruefungen'] if x['id'] == wp['id'])
+    check('gespeichert: bisheriges Intervall bis gestern festgehalten, nichts versäumt', wp['intervall'] == 'woechentlich' and wp['faellig']['versaeumtAnzahl'] == 0
+          and wp.get('frueher') == [{'intervall': 'monatlich', 'start': m3[0].isoformat(), 'bis': tag(-1)}], (wp.get('frueher'), wp['faellig']))
+    GESTERN = (HEUTE - datetime.timedelta(days=1)).strftime('%d.%m.%Y')
+    pg.wait_for_function("document.querySelector('#pr-felder').textContent.includes('Früheres Intervall')")
+    check('Prüfung nennt das frühere Intervall mit dem letzten Tag', f'monatlich bis {GESTERN}' in text(pg, '#pr-felder'), text(pg, '#pr-felder'))
+    st, r = Q.call('qs_pruefung_save', {**P, 'id': wp['id'], 'titel': 'Wasserprobe', 'intervall': 'taeglich', 'start': m3[0].isoformat()})
+    st2, r2 = Q.call('qs_pruefung_save', {**P, 'id': wp['id'], 'titel': 'Wasserprobe', 'intervall': 'monatlich', 'start': m3[0].isoformat()})
+    check('am selben Tag noch einmal geändert: weiter nur ein früheres; zurück auf monatlich: keins mehr', len(r['pruefung']['frueher']) == 1 and 'frueher' not in r2['pruefung'], (r['pruefung'].get('frueher'), r2['pruefung'].get('frueher')))
+    assert Q.call('qs_pruefung_save', {**P, 'id': wp['id'], 'titel': 'Wasserprobe', 'intervall': 'woechentlich', 'start': m3[0].isoformat()})[0] == 200
+    ctx.close()
+    for breite, thema in ((1280, 'light'), (390, 'dark')):
+        ctx, pg = anmelden('lisa', 'Leserin-Konto-12', '198.51.100.10', breite, thema, 844 if breite < 500 else 900)
+        pg.wait_for_selector('.qm-b-matrix tbody tr:has-text("Wasserprobe")')
+        zeilen = pg.locator('.qm-b-matrix tbody tr:has-text("Wasserprobe")').all_text_contents()
+        check(f'{breite} px {thema}: Bericht zeigt je Intervall eine Zeile (monatlich bis gestern lückenlos, wöchentlich ab heute)', len(zeilen) == 2 and f'monatlich bis {GESTERN}' in zeilen[0]
+              and '100' in zeilen[0] and 'versäumt' not in zeilen[0] and f'ab {HEUTE.strftime("%d.%m.%Y")}' in zeilen[1] and pg.evaluate('() => document.documentElement.scrollWidth - window.innerWidth') <= 0, zeilen)
+        pg.locator('.qm-b-matrix').screenshot(path=os.path.join(SH, f'qs_bericht_intervall_{breite}.png'))
         ctx.close()
     br.close()
 check('keine JavaScript-Fehler', not fehler, fehler[:5])

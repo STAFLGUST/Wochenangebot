@@ -1009,7 +1009,11 @@ laufen unter der Sperre `qs-dokumente`. Zuständig/Vertreter sind **Kürzel** (S
   Oberfläche als Einleitung des Kapitels.
 - **`qs-pruefplan`**: `{"id": "p…", "rev", "kapitel", "titel", "beschreibung", "intervall": "arbeitstaeglich|taeglich|woechentlich|monatlich|
   quartal|halbjahr|jaehrlich|zweijaehrlich|dreijaehrlich|anlass", "start": "JJJJ-MM-TT|", "womit", "sollwert", "massnahme", "zustaendig",
-  "vertreter", "ausfuehrende": ["<Nutzer-ID>"], "aktiv", "verlauf"}`. Die Antwort ergänzt `faellig`: Kalender-Intervalle (`art: kalender`)
+  "vertreter", "ausfuehrende": ["<Nutzer-ID>"], "aktiv", "verlauf", "frueher"?: [{"intervall", "start", "bis": "JJJJ-MM-TT"}]}`.
+  `frueher` (fehlt = Intervall nie geändert) hält je Intervallwechsel das bisherige Intervall mit seinem `start` und dem letzten Tag fest
+  (`qs_intervall_wechsel`; am Tag der Anlage ohne Nachweis oder am Tag einer Änderung ist es eine Korrektur ohne Eintrag). Fälligkeit, Jahresplan und
+  Audit-Bericht bewerten jeden Abschnitt mit seinem Intervall (`qs_intervall_abschnitte`), der Bericht zeigt je Intervall eine Zeile
+  (`gilt`: „bis …“, „ab …“). Die Vorversion übergeht das Feld und rechnet alles mit dem heutigen Intervall. Die Antwort ergänzt `faellig`: Kalender-Intervalle (`art: kalender`)
   zählen jede vergangene Periode ohne Nachweis als versäumt (`versaeumt` neueste zuerst, `versaeumtAnzahl`, `quote` über 30 Tage / 12 Wochen /
   12 Monate, `offen` = laufende Periode ohne Nachweis); liegt `start` mehr als 1000 Perioden zurück, zählen nur die letzten 1000 und
   `versaeumtAb` nennt den ersten gezählten Tag (Oberfläche, Startseite und CSV: „versäumt seit …“), sonst ist es leer; arbeitstäglich = Mo–Fr ohne Hamburger Feiertage (`hr_feiertag`). Rollende Intervalle

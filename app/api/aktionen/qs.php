@@ -556,7 +556,7 @@ switch ($action) {
                 $felder = qs_pruefung_felder($b, $stamm, qs_mitarbeiter());
                 if ($alt === null) { $p = ['id' => qs_id('p')] + $felder + ['erstellt' => qs_wer($me), 'quelle' => 'hand', 'verlauf' => []]; qs_verlauf($p, $me, 'angelegt'); }
                 else {
-                    $p = $felder + $alt;
+                    $p = qs_intervall_wechsel($alt, $felder + $alt, qs_nachweise_nach_pruefung(qs_doc('qs-nachweise')['liste'])[$id] ?? [], qs_heute());
                     $teile = [];
                     $namen = ['kapitel' => 'Kapitel', 'titel' => 'Bezeichnung', 'beschreibung' => 'Durchführung', 'intervall' => 'Intervall', 'start' => 'ab wann', 'sollwert' => 'Sollwert',
                               'massnahme' => 'Maßnahme', 'womit' => 'Wo? Womit?', 'zustaendig' => 'Zuständig', 'vertreter' => 'Vertreter', 'ausfuehrende' => 'Durchführung durch', 'aktiv' => 'aktiv'];

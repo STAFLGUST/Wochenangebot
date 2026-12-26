@@ -786,11 +786,11 @@
       let inhalt = '';
       if (f.art === 'kalender' && m.faellig) {
         const fehlt = m.faellig - m.erfuellt, farbe = fehlt === 0 ? 'gruen' : fehlt <= Math.max(1, Math.floor(m.faellig / 10)) ? 'gelb' : 'rot';
-        inhalt = p.intervall === 'monatlich'
+        inhalt = p.intervall === 'monatlich' && m.faellig === 1
           ? (m.erfuellt ? `<i class="qm-pm ${m.abweichung ? 'abw' : 'ok'}" title="Nachweis ${esc(monatName(m.m))}">${m.abweichung ? '!' : '✓'}</i>` : '<i class="qm-pm ueber" title="versäumt">!</i>')
           : `<i class="qm-quote ${farbe}" title="${m.erfuellt} von ${m.faellig} erfüllt${m.abweichung ? ', mit Abweichung' : ''}">${m.erfuellt}/${m.faellig}</i>`;
       } else if (f.art === 'kalender' && i === aktuell && f.offen) inhalt = '<i class="qm-pm plan" title="offen"></i>';
-      else if (f.art !== 'kalender' && m.erfuellt) inhalt = `<i class="qm-pm ${m.abweichung ? 'abw' : 'ok'}" title="${m.erfuellt} Nachweis(e)">${m.abweichung ? '!' : '✓'}</i>`;
+      else if (m.erfuellt) inhalt = `<i class="qm-pm ${m.abweichung ? 'abw' : 'ok'}" title="${m.erfuellt} Nachweis(e)">${m.abweichung ? '!' : '✓'}</i>`;
       else if (f.art === 'rollend' && i === aktuell && f.ampel === 'rot') inhalt = '<i class="qm-pm ueber" title="überfällig">!</i>';
       else if (f.art === 'rollend' && m.m === nm) inhalt = `<i class="qm-pm plan" title="fällig ${esc(datum(f.naechste))}"></i>`;
       return `<span class="qm-zelle${m.m === heute ? ' heute' : ''}">${inhalt}</span>`;
@@ -837,8 +837,8 @@
     const feld = (t, w) => (w ? `<dt>${esc(t)}</dt><dd>${w}</dd>` : '');
     const ausf = (p.ausfuehrende || []).map(mitarbeiterName).filter(Boolean);
     $('#pr-felder').innerHTML = feld('Durchführung', esc(p.beschreibung)) + feld('Sollwert', esc(p.sollwert)) + feld('Maßnahme bei Abweichung', esc(p.massnahme)) + feld('Wo? Womit?', esc(p.womit))
-      + feld('Ab wann', esc(datum(p.start))) + feld('Zuständig', p.zustaendig ? wer(p.zustaendig) + (p.vertreter ? ' · Vertreter ' + wer(p.vertreter) : '') : '') + feld('Durchführung durch', esc(ausf.join(', ')));
-    const art = p.intervall === 'woechentlich' ? 'Wochen' : p.intervall === 'monatlich' ? 'Monate' : 'Tage';
+      + feld('Früheres Intervall', (p.frueher || []).map((x) => `${esc(S.d.intervalle[x.intervall] || x.intervall)} bis ${esc(datum(x.bis))}`).join(', ')) + feld('Ab wann', esc(datum(p.start))) + feld('Zuständig', p.zustaendig ? wer(p.zustaendig) + (p.vertreter ? ' · Vertreter ' + wer(p.vertreter) : '') : '') + feld('Durchführung durch', esc(ausf.join(', ')));
+    const art = (p.frueher || []).length ? 'Termine' : p.intervall === 'woechentlich' ? 'Wochen' : p.intervall === 'monatlich' ? 'Monate' : 'Tage';
     $('#pr-versaeumt').innerHTML = f.art === 'kalender' && f.versaeumtAnzahl
       ? `<section class="qm-karte qm-versaeumt"><h3>${chip(`${zahl(f.versaeumtAnzahl)} versäumt`, 'rot')} ${art} ohne Nachweis ${f.versaeumtAb ? `seit ${esc(datum(f.versaeumtAb))} (frühere nicht gezählt)` : 'seit Beginn'}</h3><p class="qm-hilfe">${(f.versaeumt || []).slice(0, 40).map(periodeText).map(esc).join(' · ')}${(f.versaeumt || []).length > 40 ? ' …' : ''}</p>${darfNachweis(p) ? '<p class="qm-hilfe">Wurde die Kontrolle doch durchgeführt: Nachweis mit dem richtigen Datum nachtragen – er erscheint als „nachgetragen“.</p>' : ''}</section>` : '';
     const nw = S.d.nachweise.filter((n) => n.pruefung === p.id);
@@ -885,9 +885,14 @@
     $('#pf-womit').value = p ? p.womit : ''; $('#pf-soll').value = p ? p.sollwert : ''; $('#pf-massn').value = p ? p.massnahme : '';
     $('#pf-zust').value = p ? p.zustaendig : ''; $('#pf-vertr').value = p ? p.vertreter : ''; $('#pf-aktiv').checked = p ? !!p.aktiv : true;
     $('#pf-ma-suche').value = ''; maWahl(new Set(p ? p.ausfuehrende || [] : []));
+    $('#pf-intervall-hilfe').hidden = true;
     oeffne($('#dlg-pruefform'));
     $('#pf-titel-in').focus();
   }
+  $('#pf-intervall').addEventListener('change', (ev) => {   // am Tag der Anlage ohne Nachweis ist es eine Korrektur (qs_intervall_wechsel)
+    const p = S.edit.pruefung;
+    $('#pf-intervall-hilfe').hidden = !p || ev.target.value === p.intervall || !(p.faellig.anzahl || (p.erstellt && ortstag(p.erstellt.t) < S.d.heute));
+  });
   $('#pf-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const p = S.edit.pruefung;
@@ -1121,12 +1126,13 @@
   const bAbschnitt = (titel, sub, inhalt) => `<section class="qm-panel qm-glas qm-b-abschnitt"><div class="qm-panelkopf"><div><h3>${esc(titel)}</h3>${sub ? `<p class="qm-hilfe">${esc(sub)}</p>` : ''}</div></div>${inhalt}</section>`;
   const bKpi = (titel, wert, sub, farbe = '') => `<div class="qm-kpi ${farbe}"><span>${esc(titel)}</span><b>${esc(wert)}</b><small>${esc(sub)}</small></div>`;
   const bLeer = (text) => `<p class="qm-leerzeile">${esc(text)}</p>`;
-  const bPruefung = (p) => `<b>${esc(p.titel)}</b><span class="qm-sub">${esc(p.kapitel + ' · ' + ivKurz(p.intervall))}</span>`;
+  const bIntervall = (p) => ivKurz(p.intervall) + (p.gilt ? ' ' + p.gilt : '');
+  const bPruefung = (p) => `<b>${esc(p.titel)}</b><span class="qm-sub">${esc(p.kapitel + ' · ' + bIntervall(p))}</span>`;
   function bMatrix(b) {
     if (!b.pruefungen.length) return bLeer('Im Zeitraum gibt es keine Prüfungen.');
     const kopf = `<tr><th>Prüfung</th>${b.monate.map((m) => `<th class="qm-b-mon">${esc(MONATE[Number(m.slice(5, 7)) - 1])}<small>${m.slice(0, 4)}</small></th>`).join('')}<th>Gesamt</th></tr>`;
     const zeilen = b.pruefungen.map((p) => {
-      const sub = [p.kapitel, ivKurz(p.intervall) + (p.art === 'inaktiv' ? ' · inaktiv' : ''), p.zustaendig ? 'Zuständig ' + p.zustaendig : '', p.ausfuehrende.join(', ')].filter(Boolean).join(' · ');
+      const sub = [p.kapitel, bIntervall(p) + (p.art === 'inaktiv' ? ' · inaktiv' : ''), p.zustaendig ? 'Zuständig ' + p.zustaendig : '', p.ausfuehrende.join(', ')].filter(Boolean).join(' · ');
       const zellen = b.monate.map((m) => {
         const c = p.monate[m] || {};
         if (p.art === 'kalender') return `<td class="qm-b-mon">${c.f ? `<i class="qm-quote ${quoteFarbe(c.e, c.f)}" title="${c.e} von ${c.f} erfüllt">${c.e}/${c.f}</i>` : ''}</td>`;

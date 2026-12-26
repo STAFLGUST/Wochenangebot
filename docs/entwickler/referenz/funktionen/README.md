@@ -11,7 +11,7 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Leergut](leergut.md) | `leergut` | 4 | 153 |
 | [CRM](crm.md) | `crm` | 14 | 333 |
 | [REWE](rewe.md) | `rewe` | 5 | 191 |
-| [Qualitätssicherung](qs.md) | `qs` | 22 | 496 |
+| [Qualitätssicherung](qs.md) | `qs` | 22 | 501 |
 | [Einkauf](einkauf.md) | `einkauf` | 2 | 6 |
 | [Container-Import](containerimport.md) | `containerimport` | 47 | 508 |
 | [HR](hr.md) | `hr` | 14 | 321 |

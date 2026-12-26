@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 496 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 501 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/qs.php`
 
@@ -232,9 +232,14 @@ _Qualitätssicherung · QM-System (IFS Wholesale)_
 - `qs_periode(art, d)` – Kalender-Periode eines Datums: Tag „2026-10-30“, Woche „2026-W44“, Monat „2026-10“
 - `qs_periode_ende(art, d)` – Letzter Tag der Periode (Fälligkeit)
 - `qs_perioden(intervall, ab, bis)` – Fällige Perioden von $ab bis $bis (einschließlich): Liste [Periode, Ende]; bei „Arbeitstage“ ohne Wochenende/Feiertage
-- `qs_monatsverlauf(eigene, heute, iv, ab, erledigt)` – Verlauf der letzten 6 Monate und des laufenden Monats für den Jahresplan: je Monat fällige Perioden (nur Kalender- Intervalle; die laufende, noch offene …
+- `qs_perioden_seit(art, bis)` – Frühester Tag, ab dem qs_perioden bis $bis höchstens 1000 Perioden liefert
+- `qs_pruefung_ab(p, heute)` – Beginn einer Prüfung mit Kalender-Intervall: „ab wann“, sonst die Anlage
+- `qs_perioden_bewertet(p, eigene, von, bis, heute)` – Perioden eines Kalender-Intervalls von $von bis zum Stichtag $bis, die zählen: [Periode, Ende, erfüllt] – vorbei oder schon mit Nachweis
+- `qs_intervall_wechsel(alt, neu, eigene, heute)` – Intervall geändert: das bisherige mit seinem „ab wann“ und dem letzten Tag in „frueher“ festhalten.
+- `qs_intervall_abschnitte(p, eigene)` – Prüfung in Abschnitte mit gleichem Intervall geteilt, ältester zuerst: [Prüfung mit dem Intervall und Beginn des Abschnitts, Nachweise dafür, erster Tag ('' …
+- `qs_monatsverlauf(eigene, heute, abschnitte)` – Verlauf der letzten 6 Monate und des laufenden Monats für den Jahresplan: je Monat fällige Perioden (nur Kalender- Intervalle; die laufende, noch offene …
 - `qs_faelligkeit(p, eigene, heute)`
-- `qs_faelligkeit_kern(p, eigene, heute)`
+- `qs_faelligkeit_kern(p, eigene, heute)` – Fälligkeit einer Prüfung.
 - `qs_nachweis_felder(b, p, heute)`
 - `qs_pruefung_finden(plan, id)`
 
