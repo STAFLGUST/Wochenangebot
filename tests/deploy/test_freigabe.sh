@@ -76,7 +76,9 @@ if [ "\$*" = "\$(cat "$T/abbruch" 2>/dev/null)" ]; then rm -f "$T/abbruch"; exec
 exit 0
 STUB
 python3 "$REPO/tests/deploy/github_stub.py" $API_PORT "$T/state.json" & API_PID=$!
-(cd "$B/app" && exec php -S 127.0.0.1:$WEB_PORT >/dev/null 2>&1) & WEB_PID=$!
+# Ohne Opcache: er sieht einen Codewechsel erst nach 2 s (opcache.revalidate_freq). Im Betrieb wartet die Prüfung deshalb 3 s,
+# hier ist die Pause kürzer (WA_PAUSE) – ein defekter Stand gälte sonst als gesund
+(cd "$B/app" && exec php -d opcache.enable_cli=0 -S 127.0.0.1:$WEB_PORT >/dev/null 2>&1) & WEB_PID=$!
 sleep 1
 # Mitarbeiter-Hosts (nur mit COMPOSE_FILE der Anmeldung geprüft): dieselbe Testseite; MA_URL_TEST=… simuliert einen Ausfall
 lauf() { WA_BASIS="$B" WA_API="${API_TEST:-http://127.0.0.1:$API_PORT}" WA_HEALTH_URL="http://127.0.0.1:$WEB_PORT" WA_HEALTH_HOST="test.local:80:127.0.0.1" \
@@ -563,7 +565,7 @@ H_SHA=$ALT_SHA   # aktueller Stand für die folgenden Prüfungen
 L_SHA=$(commit ohne-sqlite x "rm '$T/src/app/api/storage.php'; echo '# Update L' >> '$T/src/deploy/image/Dockerfile'")
 kill "$WEB_PID"; wait "$WEB_PID" 2>/dev/null || true
 python3 "$B/deploy/datenbank.py" migrate "$B/daten" --offline >/dev/null
-(cd "$B/app" && exec php -S 127.0.0.1:$WEB_PORT >/dev/null 2>&1) & WEB_PID=$!
+(cd "$B/app" && exec php -d opcache.enable_cli=0 -S 127.0.0.1:$WEB_PORT >/dev/null 2>&1) & WEB_PID=$!
 printf '{"release":"%s","ci_ok":["%s"]}' "$L_SHA" "$L_SHA" > "$T/state.json"
 printf 'COMPOSE_FILE=docker-compose.yml:deploy/anmeldung/docker-compose.anmeldung.yml\n' >> "$B/.env"; N0=$(anzahl)
 lauf || true
