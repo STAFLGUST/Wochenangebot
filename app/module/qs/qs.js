@@ -704,7 +704,11 @@
     return S.d.handbuch.filter((a) => (alle || !a.entfallen) && SU.passt(q, SU.heu(a.nr, a.titel, a.text, a.verweise || [], a.ifs)));
   }
   /* Suchwörter im Text hervorheben (jedes Wort der Eingabe; die Suche selbst folgt assets/suche.js und findet auch „ae“ für „ä“) */
-  const markiere = (text, q) => { const t = esc(text), w = String(q || '').trim().split(/\s+/).filter(Boolean).map((x) => esc(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); if (!w.length) return t; return t.replace(new RegExp(w.join('|'), 'gi'), (m) => `<mark>${m}</mark>`); };
+  const markiere = (text, q) => {
+    const w = String(q || '').trim().split(/\s+/).filter(Boolean).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (!w.length) return esc(text);
+    return String(text ?? '').split(new RegExp(`(${w.join('|')})`, 'gi')).map((t, i) => (i % 2 ? `<mark>${esc(t)}</mark>` : esc(t))).join('');   // jedes zweite Stück ist ein Treffer
+  };
   /* Verweis „1.3-L02 HACCP-Analyse“ → Dokument, wenn die Dokumenten-Nr. vorne steht */
   function verweisDok(text) {
     const t = text.toLocaleLowerCase('de-DE').replace(/\s+/g, ' ');

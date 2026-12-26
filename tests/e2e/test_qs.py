@@ -800,6 +800,13 @@ with sync_playwright() as p:
     pn = {x['id']: x['funktion'] for x in V.call('qs_start')[1]['personen']}
     check('erneut gespeichert: beide Änderungen erhalten', (pn.get('QB'), pn.get('GF'), pn.get('VN'), pn.get('NB')) == ('QM-Beauftragter', 'Geschäftsleitung', 'Lager', '') and 'EK' not in pn, pn)
     pg.wait_for_function("document.querySelector('#qm-e-person-meldung').textContent === '' && document.querySelectorAll('#qm-e-personen tr').length === %d" % len(pn))
+    # Handbuch: Suchwort „am“ steckt auch in der Schreibweise &amp; des Und-Zeichens
+    st, r = U.call('qs_abschnitt_save', {'kapitel': '1.1', 'nr': '9.9', 'titel': 'Reinigung & Desinfektion', 'text': 'Reinigung & Desinfektion am Montag, < 7 °C', 'verweise': '', 'aenderung': 'neu'})
+    assert st == 200, r
+    pg.reload(); pg.wait_for_selector('#qm-app:not([hidden])'); pg.click('#qm-tabs [data-tab="handbuch"]'); pg.fill('#qm-h-suche', 'am montag')
+    check('Handbuch: Treffer hervorgehoben, „&“ und „<“ bleiben lesbar', text(pg, '.qm-abschnitt .qm-text') == 'Reinigung & Desinfektion am Montag, < 7 °C'
+          and pg.eval_on_selector_all('.qm-abschnitt mark', 'm => m.map((x) => x.textContent)') == ['am', 'Montag'], text(pg, '.qm-abschnitt'))
+    pg.click('#qm-tabs [data-tab="einstellungen"]')
     pg.set_input_files('#qm-e-datei', PAKET_DATEI); pg.wait_for_selector('#qm-e-vorschau .qm-vorschau')
     check('Datenpaket: Vorschau mit Zahlen, „ersetzen“ angeboten (Modul nicht leer)', '9' in text(pg, '#qm-e-vorschau') and pg.is_visible('#qm-e-ersetzen') and pg.is_enabled('#qm-e-uebernehmen'))
     pg.screenshot(path=os.path.join(SH, 'qs_einstellungen_1280.png'), full_page=True)
