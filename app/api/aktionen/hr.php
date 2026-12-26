@@ -438,6 +438,7 @@ switch ($action) {
                 $selbst = 'Eigene Abwesenheiten trägt eine andere Person der Personalstelle ein; Urlaub bitte beantragen.';
                 if ($i !== null && hr_eigene_person($personal, $me, $abw['eintraege'][$i]['person'])) fail($selbst, 403);
                 if (!$storno && hr_eigene_person($personal, $me, (string)($b['person'] ?? ''))) fail($selbst, 403);
+                if ($i !== null && isset($b['stand']) && $b['stand'] !== hr_stand($abw['eintraege'][$i])) fail('Dieser Eintrag wurde inzwischen von jemand anderem geändert. Bitte schließen, neu öffnen und Ihre Änderung noch einmal eintragen.', 409);
                 if ($storno) {
                     if ($i === null || !in_array($abw['eintraege'][$i]['status'], HR_AKTIV, true)) fail('Nur offene oder genehmigte Einträge lassen sich stornieren.', 409);
                     $abw['eintraege'][$i]['status'] = 'storniert';

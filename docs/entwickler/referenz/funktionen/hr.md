@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 334 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 338 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -103,6 +103,7 @@ _Modul HR · E-Mails der Urlaubsverwaltung (Inhaber 03.11.2026)._
 - `hr_vertretung_benachrichtigen(ich, neu, personal, eintraege, me)` – Vertretung benachrichtigen (Inhaber 10.11.2026): nach einem Antrag oder einer Vorplanung bekommt jede eingetragene Vertretung – auch die zusätzliche – eine …
 - `hr_stb_senden(wie, me)` – Excel-Übersicht des Vormonats und des laufenden Monats an den Steuerberater
 - `hr_mail_anstossen()` – Automatischer Versand: von HR-Aufrufen angemeldeter Mitarbeiter angestoßen.
+- `hr_mail_stand(m)` – Stand des Formulars „E-Mails“ (hr_stand): nur was dort eingestellt wird, nicht der Vermerk der automatischen Versände
 - `hr_mail_speichern(b)` – Einstellungen speichern (Verwaltung → Urlaub).
 - `hr_mail_aus()` – Für Verwaltung → Urlaub: Einstellungen, Vorschau (Empfänger), nächste Termine, Verlauf, Postfach eingerichtet?
 
@@ -274,6 +275,7 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 **Einträge (Anträge und Eintragungen der Personalstelle)**
 
 - `hr_notizen(e)` – Notizen eines Eintrags: „notiz“ schreibt der Mitarbeiter an seinen Antrag, „notizIntern“ die Personalstelle – die geht nie an den Mitarbeiter.
+- `hr_stand(werte)` – Kennung des Stands, den ein Formular beim Laden zeigt.
 - `hr_eintrag_aus(e, p, frei, intern)` – Eintrag für die Ausgabe.
 - `hr_kollision(eintraege, person, von, bis, ohne, art)` – Überschneidung mit einem aktiven Eintrag derselben Person (außer $ohne).
 - `hr_zeitraum_pruefen(b)`
@@ -399,7 +401,9 @@ _STAFL-Plattform · HR · Urlaub Gleittage-Konto (02.11.2026)_
 
 - `eintragDialog(e)`
 - `mailFeld()` – Unentschuldigt (F): Haken „E-Mail an den Mitarbeiter“ (Standard an); beim Ändern eines F-Eintrags keine neue Mail
+- `eintraegeNeu()`
 - `nachEintrag()`
+- `eintragSenden(b, fehler)` – Speichern und Stornieren schicken den Stand beim Öffnen mit; hat inzwischen jemand anderes geändert (409), lädt die Liste dahinter neu
 
 **Geburtstage (hr.uebersicht oder Personalstelle): nächste Geburtstage, Geburtsdatum pflegt die Verwaltung**
 

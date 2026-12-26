@@ -957,7 +957,7 @@
     if (!S.verw) { meldung($('#kal-meldung'), 'Personaldaten nicht verfügbar. Bitte die Seite neu laden.'); return; }
     meldung($('#kal-meldung'), '');
     const d = $('#dlg-eintrag');
-    d.dataset.id = e.id || '';
+    d.dataset.id = e.id || ''; d.dataset.stand = e.stand || '';
     $('#dlg-eintrag-titel').textContent = e.id ? 'Abwesenheit ändern' : 'Abwesenheit eintragen';
     $('#eintrag-person').innerHTML = '<option value="">– bitte wählen –</option>' + S.verw.personen.filter((p) => (p.aktiv || p.id === e.person) && !(S.start && S.start.ich && p.id === S.start.ich.id))
       .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
@@ -978,19 +978,31 @@
   }
   $('#eintrag-art').addEventListener('change', mailFeld);
   $('#eintrag-von').addEventListener('change', () => { if (!$('#eintrag-bis').value || $('#eintrag-bis').value < $('#eintrag-von').value) $('#eintrag-bis').value = $('#eintrag-von').value; });
-  async function nachEintrag() {
-    $('#dlg-eintrag').close();
+  async function eintraegeNeu() {
     await ladeVerwaltung(S.tab === 'kalender' ? S.kal.jahr : undefined);
     if (S.tab === 'kalender') await ladeKalender();
+  }
+  async function nachEintrag() {
+    $('#dlg-eintrag').close();
+    await eintraegeNeu();
     ladeStart();
+  }
+  // Speichern und Stornieren schicken den Stand beim Öffnen mit; hat inzwischen jemand anderes geändert (409), lädt die Liste dahinter neu
+  async function eintragSenden(b, fehler) {
+    const stand = $('#dlg-eintrag').dataset.stand;
+    const r = await api('hr_eintrag_save', stand ? { ...b, stand } : b);
+    if (r.status === 200) return r;
+    meldung($('#eintrag-meldung'), fehlerText(r, fehler));
+    if (r.status === 409) eintraegeNeu();
+    return null;
   }
   $('#eintrag-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const b = { id: $('#dlg-eintrag').dataset.id, person: $('#eintrag-person').value, art: $('#eintrag-art').value,
       von: $('#eintrag-von').value, bis: $('#eintrag-bis').value, notiz: $('#eintrag-notiz').value };
     if (b.art === 'F') b.mail = $('#eintrag-mail').checked;
-    const r = await api('hr_eintrag_save', b);
-    if (r.status !== 200) { meldung($('#eintrag-meldung'), fehlerText(r, 'Speichern fehlgeschlagen')); return; }
+    const r = await eintragSenden(b, 'Speichern fehlgeschlagen');
+    if (!r) return;
     await nachEintrag();
     meldung($('#eintraege-meldung'), r.data.hinweis || '', 'warn');   // z. B. Gleittag über das Gleittage-Konto hinaus
     // Unentschuldigt: Ergebnis der E-Mail an den Mitarbeiter (gesendet, keine Adresse, Versandfehler) dort, wo der Dialog geöffnet wurde
@@ -999,9 +1011,7 @@
       : `Eingetragen – keine E-Mail gesendet: ${mm.grund}`, mm.gesendet ? 'ok' : 'warn');
   });
   $('#eintrag-storno').addEventListener('click', async () => {
-    const r = await api('hr_eintrag_save', { id: $('#dlg-eintrag').dataset.id, stornieren: true });
-    if (r.status !== 200) { meldung($('#eintrag-meldung'), fehlerText(r, 'Stornieren fehlgeschlagen')); return; }
-    nachEintrag();
+    if (await eintragSenden({ id: $('#dlg-eintrag').dataset.id, stornieren: true }, 'Stornieren fehlgeschlagen')) nachEintrag();
   });
 
   /* ---------- Geburtstage (hr.uebersicht oder Personalstelle): nächste Geburtstage, Geburtsdatum pflegt die Verwaltung ---------- */

@@ -565,6 +565,9 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   zählt in `hr_konto` nie gegen den Urlaub, Inhaber 30.10.2026). Überschneidungen (`hr_kollision`) gelten nur zwischen aktiven
   Einträgen derselben Gruppe: Abwesenheiten (U/K/G/F) untereinander und freie Tage (X) untereinander – ein freier Tag in
   einer Urlaubswoche zählt dort nur nicht mit.
+  `hr_verwaltung` liefert je Eintrag `stand` (`hr_stand`, Kennung des gespeicherten Eintrags); `hr_eintrag_save` lehnt mit einem
+  veralteten `stand` ab (409, auch beim Stornieren) – ohne `stand` (ältere Oberflächen) wie bisher. Ebenso die E-Mail-Einstellungen:
+  `mail.einstStand` beim Laden, `stand` in `hr_mail_save` (ohne die Vermerke der automatischen Versände).
   Zeilen im Kalender (`hr_monat`, Inhaber 11.11.2026): Mitarbeiter bekommen nur die Personen ihrer eigenen Abteilung
   (`hr_gleiche_abteilung`) und sich selbst – ohne eigene Person im Urlaubsplan keine, ohne Abteilung nur die eigene;
   `hr.verwalten` und `hr.uebersicht` bekommen alle (Antwortfeld `alleAbteilungen`). Die Vertretungsprüfung und andere

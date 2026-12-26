@@ -16,6 +16,10 @@ höchstens einzeltageMax einzelne Urlaubstage, Vertretung genehmigt abwesend →
 verpflichtender Betriebsurlaub je ½ Tag für alle, kein Antrag nötig, nicht bei Krankheit, Weihnachtssperre bis 23.12., Excel),
 genug Urlaubstage (Überziehen nur mit „Trotzdem absenden“ bis zur Grenze der Personalstelle, darüber abgelehnt), feste
 Vertretung aus den Stammdaten und zusätzliche Vertretung (beide müssen da sein), E-Mail an die Vertretung und „Sie vertreten“,
+Durchsicht 26.12.2026 (Abschnitt am Ende, eigene Mitarbeiter): freier Tag und Samstagsarbeit in Excel, Kalender und Import,
+Einzeltage über den Jahreswechsel, Notizen der Personalstelle nie beim Mitarbeiter (auch früher gespeicherte), verfallender
+Resturlaub und Übertrag nur einmal verplanbar (auch Gleittage), Arbeitstage „gültig ab“, Hinweis und Konflikt, wenn der Antragsteller
+selbst jemanden vertritt, 409 bei fremder Änderung an Eintrag und E-Mail-Einstellungen,
 Urlaubsregeln zugeklappt, Handy (echte Mobil-Simulation, Browser und Web-App), Mini-Kalender „Mein Jahr“ und die Oberflächen
 (HR-Seite, Verwaltung → Mitarbeiter und Urlaub; Desktop, 390 px).
 """
@@ -3013,7 +3017,7 @@ for u in ('rita', 'viktor'):
 for u in ('petra', 'greta'):
     angaben(u, aktiv=False)
 assert P.call('hr_einstellungen_save', {'sperren': [], 'ferien': [], 'regelSperren': False, 'schliesstage': False, 'verfallAb': None, 'uebertragBis': f'{Y}-03-31',
-                                        'ueberziehenMax': 4, 'amStueckMax': 0, 'planung': {'start': '10-01', 'stichtag': '01-31', 'vertretungPflicht': False}})[0] == 200
+                                        'ueberziehenMax': 4, 'amStueckMax': 0, 'planung': {'start': '10-01', 'stichtag': '12-31', 'vertretungPflicht': False}})[0] == 200
 
 
 def eintragen(person, art, von, bis, **w):
@@ -3280,6 +3284,35 @@ check('… Urlaub der Personalstelle ohne Vertretung: kein Hinweis', offen_(P)['
 aufraeumen(ids['rita'], ids['viktor'])
 angaben('rita', vertretung=None); angaben('viktor', abteilung='Durchsicht'); angaben('greta', aktiv=False)
 
+# HRC-08: zwei Bearbeiter – wer mit veraltetem Stand speichert, bekommt 409 statt die fremde Änderung zu überschreiben
+liste_ = lambda c_, id_: next(e_ for e_ in c_.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege'] if e_['id'] == id_)   # noqa: E731
+KR = {'person': ids['rita'], 'art': 'K', 'von': iso(FEB), 'bis': iso(FEB + dt.timedelta(days=2))}
+kr_ = eintragen(ids['rita'], 'K', FEB, FEB + dt.timedelta(days=2))['id']
+s_paul, s_petra = liste_(P, kr_)['stand'], liste_(PZ, kr_)['stand']
+st, r = PZ.call('hr_eintrag_save', {**KR, 'id': kr_, 'bis': iso(FEB + dt.timedelta(days=9)), 'notiz': 'verlängert', 'stand': s_petra})
+st2, r2 = P.call('hr_eintrag_save', {**KR, 'id': kr_, 'notiz': 'AU liegt vor', 'stand': s_paul})
+e_ = liste_(P, kr_)
+check('Eintrag inzwischen von jemand anderem geändert: 409 mit Hinweis, die Verlängerung bleibt (HRC-08)', st == 200 and st2 == 409 and 'von jemand anderem geändert' in r2.get('error', '')
+      and (e_['bis'], e_['notizIntern']) == (iso(FEB + dt.timedelta(days=9)), 'verlängert'), (st, st2, r2.get('error'), e_))
+check('… Stornieren mit altem Stand ebenso', P.call('hr_eintrag_save', {'id': kr_, 'stornieren': True, 'stand': s_paul})[0] == 409 and liste_(P, kr_)['status'] == 'genehmigt')
+st, r = P.call('hr_eintrag_save', {**KR, 'id': kr_, 'bis': e_['bis'], 'notiz': 'AU liegt vor', 'stand': e_['stand']})
+check('… mit dem aktuellen Stand gespeichert, die Antwort nennt den neuen', st == 200 and r['eintrag']['stand'] == liste_(P, kr_)['stand'] != e_['stand'], (st, r))
+check('… ohne Stand (ältere Oberfläche) wie bisher', P.call('hr_eintrag_save', {**KR, 'id': kr_, 'notiz': ''})[0] == 200)
+check('… Mitarbeiter bekommt keinen Stand', 'stand' not in RI.call(f'hr_start&jahr={Y}')[1]['eintraege'][0])
+aufraeumen(ids['rita'])
+MA_ALT = P.call('mitarbeiter_hr')[1]['mail']
+MB = {'monat': {'an': False}, 'test': {'an': False, 'adresse': ''}, 'geburtstag': {'an': False}, 'steuerberater': {'an': False, 'adresse': '', 'tag': 5}}
+assert P.call('hr_mail_save', MB)[0] == 200
+s_paul = P.call('mitarbeiter_hr')[1]['mail']['einstStand']
+st, r = PZ.call('hr_mail_save', {**MB, 'steuerberater': {'an': False, 'adresse': 'kanzlei@example.org', 'tag': 3}, 'stand': s_paul})
+st2, r2 = P.call('hr_mail_save', {**MB, 'test': {'an': False, 'adresse': 'test@example.org'}, 'stand': s_paul})
+em_ = P.call('mitarbeiter_hr')[1]['mail']
+check('E-Mail-Einstellungen: veralteter Stand 409, die Adresse des Steuerberaters bleibt', st == 200 and st2 == 409 and 'von jemand anderem geändert' in r2.get('error', '')
+      and em_['einst']['steuerberater']['adresse'] == 'kanzlei@example.org' and em_['einst']['test']['adresse'] == '', (st, st2, r2.get('error'), em_['einst']))
+d_ = dokument('hr-einstellungen'); d_['mail']['monat']['stand'] = '2026-11'; storage_write('hr-einstellungen', d_)
+st, r = P.call('hr_mail_save', {**MB, 'stand': em_['einstStand']})
+check('… Vermerk eines automatischen Versands ist keine fremde Änderung; ohne Stand wie bisher', st == 200 and P.call('hr_mail_save', MB)[0] == 200, (st, r.get('error')))
+
 # Oberfläche der Durchsicht (Personalstelle Paul, Mitarbeiterin Rita)
 with sync_playwright() as p:
     br = p.chromium.launch()
@@ -3306,7 +3339,7 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_390.png'))
     pg.set_viewport_size({'width': 1280, 'height': 900})
     pg.click('#dlg-hr-person button[type="submit"]'); pg.wait_for_selector('#dlg-hr-person', state='hidden')
-    pg.wait_for_function(f"document.querySelector('tr[data-hr-uid=\"{ids['rita']}\"]').innerText.includes('ab 01.01.{Y + 1}')")
+    pg.wait_for_selector(f'tr[data-hr-uid="{ids["rita"]}"]:has-text("ab 01.01.{Y + 1}")')
     rita_dialog()
     txt_ = pg.inner_text('#dlg-hr-person .hr-tage-feld')
     check('… gespeichert: Liste und Dialog nennen den Beginn und die bisherigen Tage; 390 px ohne waagerechtes Scrollen', f'Gilt ab 01.01.{Y + 1}. Davor: Mo Di Mi Do Fr (bis 31.12.{Y})' in txt_ and breit_ <= 391, (txt_, breit_))
@@ -3333,6 +3366,29 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width': 1280, 'height': 900})
     pg.click('.hr-antrag[data-id="uikarte"] [data-genehmigen]'); pg.wait_for_selector('.hr-antrag[data-id="uikarte"]', state='detached')
     aufraeumen(ids['viktor'])
+    # HRC-01/08: Dialog mit der internen Notiz; hat inzwischen jemand anderes geändert, wird nichts überschrieben und die Liste neu geladen
+    pg.click('#tab-antraege [data-jahr="1"]')
+    AENDERN = f'#eintraege-tabelle tr:has-text("Rita Richtig") [data-bearbeiten="uikarte"]'
+    pg.wait_for_selector(AENDERN); pg.click(AENDERN); pg.wait_for_selector('#dlg-eintrag[open]')
+    leer_ = pg.input_value('#eintrag-notiz')
+    e_ = next(x_ for x_ in PZ.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege'] if x_['id'] == 'uikarte')
+    eintragen(ids['rita'], 'U', dt.date.fromisoformat(e_['von']), dt.date.fromisoformat(e_['bis']) - dt.timedelta(days=1), id='uikarte', notiz='Intern-Petra')
+    pg.fill('#eintrag-notiz', 'Intern-Paul'); pg.click('#eintrag-speichern')
+    pg.wait_for_function("document.querySelector('#eintrag-meldung').textContent.includes('von jemand anderem geändert')")
+    pg.wait_for_function("document.querySelector('#eintraege-tabelle').innerText.includes('Reise-Notiz · intern: Intern-Petra')")
+    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_eintrag_409.png'))
+    pg.click('#dlg-eintrag [data-schliessen]'); pg.click(AENDERN); pg.wait_for_selector('#dlg-eintrag[open]')
+    neu_ = pg.input_value('#eintrag-notiz')
+    pg.fill('#eintrag-notiz', 'Intern-Paul'); pg.click('#eintrag-speichern'); pg.wait_for_selector('#dlg-eintrag', state='hidden')
+    pg.wait_for_function("document.querySelector('#eintraege-tabelle').innerText.includes('Reise-Notiz · intern: Intern-Paul')")
+    check('Abwesenheit ändern: Dialog zeigt nur die interne Notiz, fremde Änderung wird gemeldet statt überschrieben, danach neu geöffnet gespeichert (HRC-01, HRC-08)',
+          leer_ == '' and neu_ == 'Intern-Petra', (leer_, neu_))
+    ctx.close()
+    ctx, pg = anmelden('rita', 'Durchsicht-Zugang-77', '198.51.100.61')
+    pg.goto(B + '/module/hr/'); pg.wait_for_selector('#mein-liste li'); pg.click('#tab-mein [data-jahr="1"]')
+    pg.wait_for_function("document.querySelector('#mein-liste').innerText.includes('Reise-Notiz')")
+    check('Mein Urlaub: eigene Notiz steht am Antrag, die der Personalstelle nirgends', 'Intern-' not in pg.content(), pg.inner_text('#mein-liste'))
+    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_mein_1280.png'))
     ctx.close()
     br.close()
 assert P.call('hr_planung_abschluss', {'jahr': Y, 'abgeschlossen': False})[0] in (200, 409)

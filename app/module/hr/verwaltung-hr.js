@@ -348,7 +348,7 @@
     const klein = (t) => (t ? `<small class="muted">${t}</small>` : '');
     const verlauf = (m.verlauf || []).slice(0, 8).map((v) => `<li><span>${esc(W.dateTime ? W.dateTime(v.t) : v.t)}</span><span>${esc(ART[v.art] || v.art)}${v.jahr ? ' ' + esc(String(v.jahr)) : ''}${v.name ? ' an ' + esc(v.name) : ''}${v.monat ? ' · ' + esc(v.monat.split('/').map(monatText).join(' und ')) : ''}${v.wie === 'automatisch' ? ' · automatisch' : ''}${v.test ? ' · Testmodus' : ''}</span>
       <span>${esc(String(v.gesendet))} gesendet${v.fehler ? ` · <b class="hr-mail-fehler">${esc(String(v.fehler))} nicht zugestellt</b>` : ''}${v.ohneAdresse ? ` · ${esc(String(v.ohneAdresse))} ohne Adresse` : ''}</span></li>`).join('');
-    return `<form class="gcard hr-einst hr-mail" id="hr-mail" novalidate>
+    return `<form class="gcard hr-einst hr-mail" id="hr-mail" data-stand="${esc(m.einstStand || '')}" novalidate>
       <h3 class="sec-h">E-Mails</h3>
       ${m.postfach ? '' : '<p class="hint st-warn">Der E-Mail-Versand ist auf dem Server noch nicht eingerichtet – Einstellungen lassen sich speichern, senden geht erst danach.</p>'}
       <div class="hr-mail-block">
@@ -408,7 +408,7 @@
     e.preventDefault();
     $('#hr-mail-err').textContent = '';
     try {
-      const r = await api('hr_mail_save', { body: mailWerte() });
+      const r = await api('hr_mail_save', { body: { ...mailWerte(), stand: e.target.dataset.stand } });   // 409, wenn inzwischen jemand anderes gespeichert hat
       mailNeu(r.mail);
       toast('E-Mail-Einstellungen gespeichert.');
     } catch (ex) { $('#hr-mail-err').textContent = ex.message; }

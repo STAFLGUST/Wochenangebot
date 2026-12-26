@@ -1224,10 +1224,15 @@ function hr_notizen(array $e): array
     return $antrag && !isset($e['geaendert']) ? ['notiz' => $n, 'notizIntern' => ''] : ['notiz' => '', 'notizIntern' => $n];
 }
 
-/* Eintrag für die Ausgabe. $intern: mit der Notiz der Personalstelle – nur für hr.verwalten und nie zu eigenen Einträgen */
+/* Kennung des Stands, den ein Formular beim Laden zeigt. Kommt sie beim Speichern zurück und passt nicht mehr, hat inzwischen
+   jemand anderes geändert (409); ohne sie (ältere Oberfläche) wird wie bisher gespeichert. */
+function hr_stand(array $werte): string { return substr(hash('sha256', (string)json_encode($werte)), 0, 16); }
+
+/* Eintrag für die Ausgabe. $intern: mit der Notiz der Personalstelle und dem Stand zum Ändern (hr_stand) – nur für hr.verwalten
+   und nie zu eigenen Einträgen */
 function hr_eintrag_aus(array $e, array $p, array $frei = [], bool $intern = false): array
 {
-    return ($intern ? hr_notizen($e) : []) + ['id' => $e['id'], 'person' => $e['person'], 'name' => hr_name($p), 'art' => $e['art'], 'artText' => HR_ARTEN[$e['art']] ?? $e['art'],
+    return ($intern ? hr_notizen($e) + ['stand' => hr_stand($e)] : []) + ['id' => $e['id'], 'person' => $e['person'], 'name' => hr_name($p), 'art' => $e['art'], 'artText' => HR_ARTEN[$e['art']] ?? $e['art'],
             'von' => $e['von'], 'bis' => $e['bis'], 'tage' => $e['art'] === 'X' ? count(hr_tage($p, $e['von'], $e['bis'])) : hr_tage_summe(hr_tage($p, $e['von'], $e['bis'], null, null, $frei), $e['art']), 'status' => $e['status'],
             'notiz' => hr_notizen($e)['notiz'], 'vertretung' => $e['vertretung'] ?? null, 'vertretung2' => $e['vertretung2'] ?? null, 'quelle' => (string)($e['quelle'] ?? ''),
             'urlaubAbzug' => !empty($e['urlaubAbzug']), 'erfasst' => $e['erfasst'] ?? null, 'entscheidung' => $e['entscheidung'] ?? null];
