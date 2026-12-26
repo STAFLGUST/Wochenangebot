@@ -1128,17 +1128,18 @@
     const el = e.target;
     if (el.id === 'kt-haupt') { delete el.dataset.vorschlag; return; }   // bewusst gewählt: bleibt auch nach einem Konflikt
     if (el.matches('[data-blatt]') && offenKey) {
-      const name = el.dataset.blatt, schalt = el.type === 'checkbox';   // Schalter: anrufAktiv
+      const name = el.dataset.blatt, schalt = el.type === 'checkbox', key = offenKey;   // Schalter: anrufAktiv
       if (jahrFehlt(el)) { blattStatus(''); return; }
       blattStatus('Wird gespeichert …');
-      const k = await speichereFelder(offenKey, { [name]: schalt ? el.checked : el.value });
-      uebersichtNeu(S.byKey.get(offenKey));
+      const k = await speichereFelder(key, { [name]: schalt ? el.checked : el.value });
+      if (offenKey !== key) return;   // inzwischen anderer Kunde offen
+      uebersichtNeu(S.byKey.get(key));
       const stamm = name === 'website' && k && $('#kunde-inhalt .crm-stamm');   // Website steht verlinkt in den Stammdaten rechts
       if (stamm) stamm.outerHTML = stammdaten(k);
       if (k) blattStatus('Gespeichert.', 'ok');
       else {
         blattStatus('Nicht gespeichert – bitte Eingabe prüfen.', 'fehler');
-        const alt = S.byKey.get(offenKey); if (!alt) return;
+        const alt = S.byKey.get(key); if (!alt) return;
         if (schalt) el.checked = !!alt.crm[name]; else el.value = alt.crm[name] ?? '';
       }
       const zusatz = el.nextElementSibling;   // <small> unter dem Datum, <b> am Schalter
@@ -1193,13 +1194,17 @@
       e.preventDefault();
       const m = $('#akt-meldung'), key = offenKey;
       const b = { key, art: $('#akt-art').value, notiz: $('#akt-notiz').value, naechster: $('#akt-naechster').value, faellig: $('#akt-faellig').value };
-      $('#akt-speichern').disabled = true;
+      const knopf = $('#akt-speichern');
+      knopf.disabled = true;
       const r = await api('crm_aktivitaet', b);
-      $('#akt-speichern').disabled = false;
+      knopf.disabled = false;
+      const offen = offenKey === key;   // sonst inzwischen geschlossen oder anderer Kunde offen: nicht zurückspringen
+      if (r.status !== 200 && !offen) { toast(`Notiz bei „${(S.byKey.get(key) || { firma: 'Kunde' }).firma}“ nicht gespeichert: ${fehlerText(r, 'Speichern fehlgeschlagen')}`, true); return; }
       if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
       ersetze(r.data.kunde);
       if (r.data.kunde && r.data.kunde.art !== 'akquise') neueAktivitaet(r.data.aktivitaet);   // Kontakte der Akquise zählen im Cockpit nicht mit
       toast('Notiz gespeichert.');
+      if (!offen) { if (!offenKey) amOrt(zeichne); return; }
       e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
       return;
@@ -1260,15 +1265,15 @@
     if (wp) { $('#akt-faellig').value = wp.dataset.wv; if (!$('#akt-naechster').value.trim()) $('#akt-naechster').focus(); return; }
     if (t.closest('#verlauf-mehr')) { verlaufZeigen(true); return; }
     if (t.closest('[data-ku-erledigt]')) {
-      const k = await speichereFelder(offenKey, { naechsterSchritt: '', wiedervorlage: '' });
-      if (k) { toast('Nächster Schritt erledigt.'); oeffne(offenKey); }
+      const key = offenKey, k = await speichereFelder(key, { naechsterSchritt: '', wiedervorlage: '' });
+      if (k) { toast('Nächster Schritt erledigt.'); if (offenKey === key) oeffne(key); }
       return;
     }
     if (t.closest('[data-ku-verschieben]')) { const v = $('.crm-ku-verschieben'); if (v) { v.hidden = !v.hidden; if (!v.hidden) $('#ku-wv').focus(); } return; }
     if (t.closest('[data-ku-wv-speichern]')) {
       const d = $('#ku-wv').value; if (!d) return;
-      const k = await speichereFelder(offenKey, { wiedervorlage: d });
-      if (k) { toast('Wiedervorlage verschoben.'); oeffne(offenKey); }
+      const key = offenKey, k = await speichereFelder(key, { wiedervorlage: d });
+      if (k) { toast('Wiedervorlage verschoben.'); if (offenKey === key) oeffne(key); }
       return;
     }
     const chip = t.closest('[data-k-chip]');

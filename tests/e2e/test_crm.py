@@ -1171,7 +1171,7 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_karte_390.png'), full_page=False)
     ctx.close()
 
-    # Datum tippen, verspätete Antworten (R2A-22)
+    # Datum tippen, verspätete Antworten (R2A-22, R2A-29, R2A-30)
     ctx, pg = anmelden('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
     KA_, KB_ = 'kaaa111111111', 'kbbb222222222'
     zeile_ = lambda k_: f'#k-tabelle button.crm-firma[data-oeffnen="{k_}"]'   # noqa: E731
@@ -1200,6 +1200,40 @@ with sync_playwright() as p:
     pg.fill('#kunde-inhalt ' + wv_, vor_)
     pg.wait_for_function("(v) => document.querySelector('#blatt-status').textContent === 'Gespeichert.' && document.querySelector('#kunde-inhalt [data-blatt=wiedervorlage]').value === v", arg=vor_)
 
+    def halte_an(aktion):
+        halten = []
+        pg.route(f'**/api/?action={aktion}', lambda x: halten.append(x))
+        return halten
+
+    def weiter(halten, aktion):
+        with pg.expect_response(f'**/api/?action={aktion}'):
+            halten[0].continue_()
+        pg.unroute(f'**/api/?action={aktion}')
+        pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    # Website beim ersten Kunden geändert, Antwort kommt beim zweiten: dessen Stammdaten bleiben
+    halten_ = halte_an('crm_kunde_save')
+    pg.fill('[data-blatt="website"]', 'https://nord.example'); pg.press('[data-blatt="website"]', 'Tab')
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+    pg.click(zeile_(KB_)); pg.wait_for_selector('#dlg-kunde[open]'); pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
+    stamm_, status_ = pg.inner_text('#kunde-inhalt .crm-stamm'), pg.text_content('#blatt-status')
+    weiter(halten_, 'crm_kunde_save')
+    check('Kundenwechsel beim Speichern im Kundenblatt: Stammdaten bleiben die des offenen Kunden', pg.inner_text('#kunde-inhalt .crm-stamm') == stamm_ and pg.text_content('#blatt-status') == status_
+          and blatt_(KA_).get('website') == 'https://nord.example', (pg.text_content('#blatt-status'), blatt_(KA_).get('website'), pg.inner_text('#kunde-inhalt .crm-stamm'), stamm_))
+    # Notiz gespeichert, Fenster geschlossen bzw. nächster Kunde offen
+    pg.click('#kunde-reiter [data-ku-tab="uebersicht"]')
+    halten_ = halte_an('crm_aktivitaet')
+    pg.fill('#akt-notiz', 'Notiz beim Schließen'); pg.click('#akt-speichern')
+    pg.click('#dlg-kunde [data-schliessen]'); pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+    weiter(halten_, 'crm_aktivitaet'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Notiz gespeichert.'")
+    check('Notiz gespeichert, Fenster schon geschlossen: es geht nicht wieder auf', pg.is_hidden('#dlg-kunde'))
+    halten_ = halte_an('crm_aktivitaet')
+    pg.click(zeile_(KB_)); pg.wait_for_selector('#dlg-kunde[open]'); pg.fill('#akt-notiz', 'Notiz vor dem Wechsel'); pg.click('#akt-speichern')
+    pg.click('#dlg-kunde [data-schliessen]'); pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+    pg.click(zeile_(KA_)); pg.wait_for_selector('#dlg-kunde[open]'); pg.fill('#akt-notiz', 'Entwurf beim nächsten Kunden')
+    weiter(halten_, 'crm_aktivitaet')
+    check('… nächster Kunde offen: er bleibt offen, sein Entwurf auch', pg.text_content('#kunde-titel') == name_[KA_] and pg.input_value('#akt-notiz') == 'Entwurf beim nächsten Kunden', (pg.text_content('#kunde-titel'), pg.input_value('#akt-notiz')))
+    pg.fill('#akt-notiz', ''); pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.fill('[data-blatt="website"]', ''); pg.press('[data-blatt="website"]', 'Tab')
+    pg.wait_for_function("document.querySelector('#blatt-status').textContent === 'Gespeichert.'")
     ctx.close()
 
     # Verwaltung → Kunden: Abschnitt „Vertrieb (CRM)“ im Kunden-Dialog
