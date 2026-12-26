@@ -3167,6 +3167,55 @@ st, r = P.call('hr_planung_freigeben', {'jahr': Y, 'ids': ['vf0', 'vf1', 'vf2']}
 check('… Freigabe überspringt alle drei', st == 200 and r['genehmigt'] == [] and {x_['grund'] for x_ in r['uebersprungen']} == {'Konflikt'}, r)
 aufraeumen(ids['rita'])
 
+# HRC-03: Übertrag über den Jahreswechsel nur einmal verplanbar – offene Anträge des alten Jahres mindern ihn, und ein
+# nachgereichter Antrag im alten Jahr zählt gegen den schon verplanten Urlaub des neuen (Jahrespaar Y und Y + 1, ohne Verfall)
+angaben('rita', jahr=Y, anspruch=30, uebertrag=0, verfall=False)
+eintragen(ids['rita'], 'U', JUL, JUL + dt.timedelta(days=26))   # 27 von 30 Tagen: 3 gehen nach Y + 1
+NOV3 = {'von': f'{Y}-11-08', 'bis': f'{Y}-11-10'}
+konto_ = lambda c_, j_, feld='konto': c_.call(f'hr_start&jahr={j_}')[1][feld]   # noqa: E731
+vor_ = konto_(RI, Y + 1)['verfuegbar']
+st, r = RI.call('hr_antrag', NOV3)
+k_ = konto_(RI, Y + 1)
+check('Offener Antrag im alten Jahr mindert, was im neuen verfügbar ist (33 → 30), der Übertrag selbst bleibt bis zur Genehmigung (HRC-03)',
+      st == 200 and vor_ == 33 and k_['verfuegbar'] == 30 and k_['uebertrag'] == 3, (st, vor_, k_))
+assert RI.call('hr_antrag_zurueckziehen', {'id': r['eintrag']['id']})[0] == 200
+e33_ = eintragen(ids['rita'], 'U', dt.date(Y + 1, 7, 1), dt.date(Y + 1, 8, 2))   # 33 Tage: Übertrag ganz verplant
+st, r = RI.call('hr_antrag', NOV3)
+check('Nachgereichter Antrag im alten Jahr: Rückfrage, weil der Übertrag im neuen Jahr schon verplant ist', st == 409 and (r.get('bestaetigen') or {}).get('tage') == 3
+      and f'Ihre Urlaubstage {Y + 1} nicht' in r.get('error', ''), (st, r))
+z_ = RI.call('hr_antrag_pruefen', {'zeitraeume': [{'von': f'{Y}-11-08', 'bis': f'{Y}-11-12'}]})[1]['zeitraeume'][0]
+check('… 5 Tage: über der Grenze von 4 abgelehnt', z_['ueberzug'] == 5 and 'nicht möglich' in (z_['fehler'] or ''), z_)
+st, r = RI.call('hr_antrag', {**NOV3, 'ueberziehen': True})
+of_ = next((a_ for a_ in GR.call('hr_offen')[1]['offen'] if a_['person'] == ids['rita']), {})
+check('… bestätigt: Hinweis nennt das Jahr, der Genehmigende sieht 3 Tage im Minus', st == 200 and f'übersteigt Ihren Resturlaub {Y + 1} um 3 Tage' in (r.get('hinweis') or '')
+      and (of_.get('ueberzug') or {}).get('tage') == 3 and of_['ueberzug']['jahr'] == Y + 1, (st, r.get('hinweis'), of_.get('ueberzug')))
+if st == 200: assert RI.call('hr_antrag_zurueckziehen', {'id': r['eintrag']['id']})[0] == 200
+angaben('rita', jahr=Y + 1, anspruch=30, uebertrag=1)   # von Hand gesetzter Übertrag: das alte Jahr ändert nichts mehr, 2 Tage Minus standen schon da
+z_ = RI.call('hr_antrag_pruefen', {'zeitraeume': [NOV3]})[1]['zeitraeume'][0]
+check('… ein Minus im Folgejahr, das der Antrag nicht verursacht, hält ihn nicht auf', konto_(RI, Y + 1)['verfuegbar'] == -2 and z_['ueberzug'] == 0 and z_['fehler'] is None, z_)
+angaben('rita', jahr=Y + 1, anspruch=None, uebertrag=None)
+aufraeumen(ids['rita'])
+# Gleittage: zwei gewährt, Dezember/Januar hintereinander – in beiden Reihenfolgen nur einmal
+assert P.call('hr_gleittage_save', {'person': ids['rita'], 'tage': 2, 'grund': 'Test', 'jahr': Y})[0] == 200
+G_ALT, G_NEU = ({'art': 'G', 'von': f'{Y}-11-08', 'bis': f'{Y}-11-09'}, {'art': 'G', 'von': f'{Y + 1}-01-11', 'bis': f'{Y + 1}-01-12'})
+for erst_, dann_ in ((G_ALT, G_NEU), (G_NEU, G_ALT)):
+    st, r = RI.call('hr_antrag', erst_)
+    st2, r2 = RI.call('hr_antrag', dann_)
+    frei_ = [konto_(RI, j_, 'gleitKonto')['verfuegbar'] for j_ in (Y, Y + 1)]
+    check(f'Gleittage: 2 gewährt, zuerst {erst_["von"]} beantragt – {dann_["von"]} dann abgelehnt, in beiden Jahren nichts mehr verfügbar', st == 200 and st2 == 409
+          and 'verfügbar 0 Tage' in r2.get('error', '') and frei_ == [0, 0], (st, st2, r2.get('error'), frei_))
+    for x_ in (r, r2):
+        if x_.get('eintrag'): assert RI.call('hr_antrag_zurueckziehen', {'id': x_['eintrag']['id']})[0] == 200
+ab_ = dokument('hr-abwesenheiten')
+ab_['eintraege'] += [{'id': f'gl{i_}', 'person': ids['rita'], **z_, 'status': 'beantragt', 'notiz': '', 'vertretung': None, 'quelle': 'antrag',
+                      'erfasst': {'t': f'{Y - 1}-12-01T09:00:00Z', 'by': 'Rita Richtig', 'byId': ids['rita']}} for i_, z_ in enumerate((G_ALT, G_NEU))]
+ab_['rev'] = ab_.get('rev', 0) + 1
+storage_write('hr-abwesenheiten', ab_)
+of_ = {a_['id']: a_ for a_ in GR.call('hr_offen')[1]['offen']}
+check('… früher doppelt gestellt: der Genehmigende sieht an beiden 2 Tage im Minus', [(of_[i_].get('ueberzug') or {}).get('tage') for i_ in ('gl0', 'gl1')] == [2, 2], [of_[i_].get('ueberzug') for i_ in ('gl0', 'gl1')])
+aufraeumen(ids['rita'])
+angaben('rita', jahr=Y, anspruch=30, uebertrag=0, verfall=True, arbeitstage=[1, 2, 3, 4, 5])
+
 check('keine JavaScript-Fehler', not fehler, fehler)
 
 print(f'{sum(res)}/{len(res)} passed')

@@ -258,7 +258,7 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 - `hr_gleit_norm(l)`
 - `hr_gleit_wirksam(p)` – Wirksame Gewährungen und Beginn des Kontos (Tag der ersten wirksamen Gewährung)
 - `hr_gleit_beginn(p)`
-- `hr_gleit_konto(p, eintraege, jahr, heute)` – Gleittage-Konto einer Person für ein Jahr: Übertrag (Rest des Vorjahres, ohne Verfall) + gewährt − genommen − geplant = Rest; verfügbar = Rest − beantragt.
+- `hr_gleit_konto(p, eintraege, jahr, heute)` – Gleittage-Konto einer Person für ein Jahr: Übertrag (Rest des Vorjahres, ohne Verfall) + gewährt − genommen − geplant = Rest; verfügbar = Rest − alle offenen …
 - `hr_gleit_aus(p, voll)` – Gewährungen für die Ausgabe (neueste zuerst); $voll: mit Kennung der gewährenden Person (nur Personalstelle)
 - `hr_gleittage_setzen(b, me)` – Gleittage gewähren oder eine Gewährung stornieren (Personalstelle, nie für sich selbst).
 

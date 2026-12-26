@@ -174,7 +174,7 @@ switch ($action) {
                 . ($ue['tage'] > 0 ? ', ' . hr_zahl_text($ue['tage']) . ' über den verfügbaren Tagen – bestätigt' : '') . ')');
             // Hinweise (der Antrag gilt trotzdem): über dem Resturlaub; Vertretung arbeitet an Tagen nicht; mehr Einzeltage als vorgesehen
             $hinweise = [];
-            if ($e['art'] === 'U' && $konto['verfuegbar'] < 0) $hinweise[] = 'Der Antrag übersteigt Ihren Resturlaub um ' . hr_zahl_text(-$konto['verfuegbar']) . ' Tage – die Personalstelle entscheidet.';
+            if ($ue['tage'] > 0) $hinweise[] = 'Der Antrag übersteigt Ihren Resturlaub ' . $ue['jahr'] . ' um ' . hr_tage_text($ue['tage']) . ' – die Personalstelle entscheidet.';
             $hinweise = array_merge($hinweise, $z['hinweise'], $einzelHinweis ? [$einzelHinweis] : [], $vertHinweis ? [$vertHinweis] : []);
             respond(['ok' => true, 'eintrag' => hr_eintrag_aus($e, $ich, $frei), 'konto' => $konto, 'gleitKonto' => $gleit, 'hinweis' => $hinweise ? implode(' ', $hinweise) : null]);
         }
@@ -246,7 +246,7 @@ switch ($action) {
                 $pe = hr_planung_einst();
                 return ['fehler' => false, 'zeitraeume' => $erg, 'neu' => $neu, 'jahr' => $jahr, 'ich' => $ich, 'personal' => $personal, 'alle' => $abw['eintraege'],
                         'stand' => hr_planung_person($ich, $abw['eintraege'], $jahr, $pe) + ['jahr' => $jahr, 'stichtag' => hr_planung_daten($pe, $jahr)['stichtag']],
-                        'konto' => hr_konto($ich, $abw['eintraege'], $jahr)];
+                        'ue' => $ue];
             });
             if (isset($res['bestaetigen'])) respond(['ok' => false, 'error' => $res['bestaetigen']['text'], 'bestaetigen' => $res['bestaetigen']], 409);
             if ($res['fehler'] && isset($res['ueberzug'])) respond(['ok' => false, 'error' => $res['ueberzug'], 'zeitraeume' => $res['zeitraeume']], 409);
@@ -263,7 +263,7 @@ switch ($action) {
             $st = $res['stand'];
             if ($st['einzeltageMax'] > 0 && count($st['einzeltage']) > $st['einzeltageMax'])
                 $hinweise[] = 'Sie haben ' . count($st['einzeltage']) . ' einzelne Urlaubstage geplant – vorgesehen sind höchstens ' . $st['einzeltageMax'] . '. Die Personalstelle prüft sie einzeln.';
-            if ($res['konto']['verfuegbar'] < 0) $hinweise[] = 'Die Planung übersteigt Ihre verfügbaren Urlaubstage um ' . hr_zahl_text(-$res['konto']['verfuegbar']) . ' – die Personalstelle entscheidet.';
+            if ($res['ue']['tage'] > 0) $hinweise[] = 'Die Planung übersteigt Ihre verfügbaren Urlaubstage ' . $res['ue']['jahr'] . ' um ' . hr_tage_text($res['ue']['tage']) . ' – die Personalstelle entscheidet.';
             if ($vh = hr_vertretung_benachrichtigen($res['ich'], $res['neu'], $res['personal'], $res['alle'], $me)) $hinweise[] = $vh;   // E-Mail an die Vertretungen
             respond(['ok' => true, 'eintraege' => array_map(function ($e) use ($res) { return hr_eintrag_aus($e, $res['ich']); }, $res['neu']), 'zeitraeume' => $res['zeitraeume'],
                      'stand' => $st, 'hinweis' => $hinweise ? implode(' ', $hinweise) : null]);
