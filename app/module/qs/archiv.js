@@ -71,8 +71,13 @@
     const r = await api('qs_archiv', null, '&dok=' + encodeURIComponent(dok));
     if (B.dok !== dok) return;
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Dateien nicht geladen'), true); B.dateien = []; }
-    else B.dateien = r.data.dateien;
+    if (r.status !== 200 || !r.data.ok) {   // Fehler nennen, nicht „Noch keine Dateien.“; beim nächsten Öffnen wird neu geladen
+      B.dok = '';
+      const el = $('#dk-baum');
+      if (el && el.dataset.baum === dok) el.innerHTML = `<p class="qm-meldung" role="alert">${esc(fehlerText(r, 'Dateien nicht geladen'))}</p>`;
+      return;
+    }
+    B.dateien = r.data.dateien;
     baumZeichnen();
   }
   /* HTML des Ordnerbaums für die Seitenleiste (qs.js renderDok); lädt beim ersten Öffnen eines Dokuments */
@@ -111,7 +116,11 @@
   async function ladeEingang() {
     const r = await api('qs_eingang');
     if (r.status === 401) { zeigeAnmeldung(); return false; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Eingang nicht geladen'), true); return false; }
+    if (r.status !== 200 || !r.data.ok) {
+      const text = fehlerText(r, 'Eingang nicht geladen');
+      if (E.dateien === null) $('#ei-liste').innerHTML = `<p class="qm-meldung" role="alert">${esc(text)}</p>`; else toast(text, true);
+      return false;
+    }
     E.dateien = r.data.dateien.slice().reverse();   // neueste zuerst
     const da = new Set(E.dateien.map((f) => f.id));
     for (const id of [...E.wahl]) if (!da.has(id)) E.wahl.delete(id);

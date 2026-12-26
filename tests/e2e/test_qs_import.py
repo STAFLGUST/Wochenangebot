@@ -690,6 +690,12 @@ with sync_playwright() as p:
     for user, pw, ip, breite, thema in (('bernd', 'Bearbeit-Konto-34', '198.51.100.11', 1280, 'light'), ('lisa', 'Leserin-Konto-12', '198.51.100.10', 390, 'light'),
                                         ('lisa', 'Leserin-Konto-12', '198.51.100.10', 390, 'dark'), ('bernd', 'Bearbeit-Konto-34', '198.51.100.11', 1280, 'dark')):
         ctx, pg = anmelden(br, user, pw, ip, breite, thema, 844 if breite < 500 else 900)
+        if user == 'bernd' and thema == 'light':
+            pg.route('**/api/?action=qs_archiv&*', lambda route: route.abort())
+            pg.click(f'#qm-d-liste tr[data-dok="{O1}"]')
+            pg.wait_for_function("document.querySelector('#dk-baum') && document.querySelector('#dk-baum').textContent !== 'Wird geladen …'")
+            check('Baum ohne Verbindung: Fehler statt „Noch keine Dateien.“', text(pg, '#dk-baum') == 'Keine Verbindung zum Server.', text(pg, '#dk-baum'))
+            pg.unroute('**/api/?action=qs_archiv&*'); pg.click('#qm-dk [data-dk="schliessen"]')   # danach lädt das Öffnen neu
         pg.click(f'#qm-d-liste tr[data-dok="{O1}"]'); pg.wait_for_selector('#dk-baum .qm-baum-ordner')
         if user == 'bernd' and thema == 'light':
             n_o1 = len([f for f in archiv(O1) if not f.get('entfernt')])
