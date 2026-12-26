@@ -18,7 +18,7 @@
 (function () {
   'use strict';
   const W = window.WA;
-  const { $, $$, api, esc, icon, toast, confirmBox, dateTime, plural, fold, SU, may } = W;
+  const { $, $$, api, esc, icon, toast, confirmBox, gesperrt, dateTime, plural, fold, SU, may } = W;
   const host = $('#view-einzel');
   const dlgMail = $('#dlg-einzel-mail');
   const fmt2 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -320,8 +320,8 @@
     busy = true;
     try {
       // Partie: nur die Nummer – MHD und Menge übernimmt der Server aus dem Bestand bzw. dem gespeicherten Schnappschuss
-      const r = await api('einzel_save', { body: { id: ed.id, revision: ed.revision, kid: ed.kid, titel: ed.titel, gueltigBis: ed.gueltigBis, hinweis: ed.hinweis,
-        positions: ed.positions.map((p) => ({ code: p.code, name: p.name, qty: p.qty, price: p.price, notiz: p.notiz || '', ...(p.partie ? { partie: { lot: p.partie.lot } } : {}) })) } });
+      const r = await gesperrt(host, () => api('einzel_save', { body: { id: ed.id, revision: ed.revision, kid: ed.kid, titel: ed.titel, gueltigBis: ed.gueltigBis, hinweis: ed.hinweis,
+        positions: ed.positions.map((p) => ({ code: p.code, name: p.name, qty: p.qty, price: p.price, notiz: p.notiz || '', ...(p.partie ? { partie: { lot: p.partie.lot } } : {}) })) } }));
       const fr = ed.fracht;
       ed = r.angebot; ed.fracht = fr; dirty = false;
       liste = null;
@@ -334,7 +334,7 @@
     if (busy) return;
     if (dirty && !(await speichern())) return;
     busy = true;
-    try { const r = await api('einzel_status', { body: { id: ed.id, revision: ed.revision, status: s } }); const fr = ed.fracht; ed = r.angebot; ed.fracht = fr; toast(s === 'freigegeben' ? 'Im Portal freigegeben – der Kunde sieht das Angebot nach der Anmeldung.' : 'Freigabe beendet.'); renderEditor(); }
+    try { const r = await gesperrt(host, () => api('einzel_status', { body: { id: ed.id, revision: ed.revision, status: s } })); const fr = ed.fracht; ed = r.angebot; ed.fracht = fr; toast(s === 'freigegeben' ? 'Im Portal freigegeben – der Kunde sieht das Angebot nach der Anmeldung.' : 'Freigabe beendet.'); renderEditor(); }
     catch (e) { toast(e.message, 6000); } finally { busy = false; }
   }
 

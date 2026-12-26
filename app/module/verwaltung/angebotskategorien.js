@@ -11,7 +11,7 @@
   'use strict';
   const W = window.WA;
   if (!W) return;
-  const { $, api, esc, icon, toast, confirmBox, dateTime, plural, fold, SU, may } = W;
+  const { $, api, esc, icon, toast, confirmBox, gesperrt, dateTime, plural, fold, SU, may } = W;
   let daten = null;          // Stand des Servers: { rev, kategorien, vk, updatedAt, updatedBy }
   let entwurf = null;        // bearbeitete Kopie: [{ id, name, vk: [] }]
   let geaendert = false;
@@ -100,7 +100,7 @@
     const btn = $('#ak-speichern');
     if (btn) btn.disabled = true;
     try {
-      const r = await api('angebotskategorien_save', { body: { rev: daten.rev, kategorien: entwurf } });
+      const r = await gesperrt(host(), () => api('angebotskategorien_save', { body: { rev: daten.rev, kategorien: entwurf } }));
       daten.rev = r.rev; daten.kategorien = r.kategorien; daten.updatedAt = r.updatedAt; daten.updatedBy = r.updatedBy;
       entwurf = kopie(daten.kategorien); geaendert = false;
       render();
@@ -169,7 +169,7 @@
   W.views.kategorien = async function () {
     const el = host();
     if (!daten) el.innerHTML = '<div class="loading" style="justify-content:center;padding:48px 0"><div class="spinner"></div>Angebotskategorien werden geladen …</div>';
-    try { if (!daten || !geaendert) await laden(); } catch (e) { el.innerHTML = `<div class="err-box">${esc(e.message)}</div>`; return; }
+    try { if (!daten || !geaendert) await gesperrt(el, laden); } catch (e) { el.innerHTML = `<div class="err-box">${esc(e.message)}</div>`; return; }
     render();
   };
 })();

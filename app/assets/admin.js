@@ -640,6 +640,13 @@
     });
   }
 
+  /* Ansicht sperren, solange fn auf den Server wartet: die Antwort zeichnet sie neu – ein Klick träfe bis dahin eine Zeile des
+     alten Stands, und Eingaben während des Speicherns gingen still verloren */
+  async function gesperrt(host, fn) {
+    host.inert = true;
+    try { return await fn(); } finally { host.inert = false; }
+  }
+
   /* ======================= Anmeldung ======================= */
   const ROLE_RANK = { viewer: 1, editor: 2, admin: 3 };
   const ROLE_LABEL = { viewer: 'Nur ansehen', editor: 'Bearbeiter', admin: 'Administrator' };
@@ -1842,9 +1849,11 @@
       const mem = model.items.filter((i) => gruppeIn(i, curOffer) === g.id && inOffer(i, curOffer));
       const nur = mem.filter((i) => otherOffers(i).length === 0).length;
       if (mem.length && !(await confirmBox('Gruppe aus diesem Angebot entfernen?', `Die ${plural(mem.length, 'Artikel', 'Artikel')} der Gruppe „${esc(g.name)}“ werden aus „${esc(offerName(curOffer))}“ entfernt.${nur ? ` ${plural(nur, 'Artikel steht', 'Artikel stehen')} in keinem anderen Angebot und ${nur === 1 ? 'wird' : 'werden'} gelöscht.` : ''} Andere Angebote bleiben unverändert.`, 'Entfernen', true))) return;
+      // der Abgleich kann den Entwurf während der Rückfrage ersetzt haben: Artikel und Gruppe über ihre ID neu holen
+      const weg = mem.map((i) => iById(i.id)).filter((i) => i && gruppeIn(i, curOffer) === g.id && inOffer(i, curOffer));
       pushUndo();
-      for (const it of mem) entfernen(it, curOffer);
-      if (!model.items.some((i) => gruppenVon(i).includes(g.id))) model.groups.splice(model.groups.indexOf(g), 1);   // nicht, solange ein anderes Angebot sie benutzt
+      for (const it of weg) entfernen(it, curOffer);
+      if (!model.items.some((i) => gruppenVon(i).includes(g.id))) model.groups = model.groups.filter((x) => x.id !== g.id);   // nicht, solange ein anderes Angebot sie benutzt
       changed({ render: true });
       toast(`Gruppe „${g.name}“ aus „${offerShort(curOffer)}“ entfernt – mit „Rückgängig“ wiederherstellbar.`);
     }
@@ -1891,7 +1900,7 @@
 
   /* ======================= Artikel-Dialog ======================= */
   const dlgItem = $('#dlg-item');
-  let itemId = null;
+  let itemId = null, itemAlt = '';   // itemAlt: Zusatzpreise, wie das Fenster sie zeigt (zusatzpreiseAktuell)
   function openItem(id) {
     const it = iById(id);
     if (!it) return;
@@ -1951,6 +1960,7 @@
       $('#it-title').textContent = 'Artikel';
       $('#item-body .dlg-head p').textContent = 'Nur Ansicht – Ihre Rolle erlaubt keine Änderungen.';
     }
+    itemAlt = altBild(it);
     if (!dlgItem.open) dlgItem.showModal();
     fillItemStock(it);
     fillItemHistory(it);
@@ -1966,6 +1976,15 @@
     if (oid === OSTD) it.altPrices = l;
     else if (l.length) it.variants[oid].alt = l;
     else delete it.variants[oid].alt;
+  }
+  const altBild = (it) => JSON.stringify((zusatzpreise(it, curOffer) || []).map((p) => [p.label || '', priceToInput(p)]));
+  /* Die Zeilen der Zusatzpreise zählen nur durch: hat jemand anderes sie bei offenem Fenster geändert, träfe die Zeile einen
+     anderen Preis – dann das Fenster neu zeichnen statt etwas Falsches zu ändern oder zu löschen */
+  function zusatzpreiseAktuell(it) {
+    if (altBild(it) === itemAlt) return true;
+    openItem(it.id);
+    toast('Die Zusatzpreise wurden inzwischen anderswo geändert – das Fenster zeigt den aktuellen Stand. Bitte noch einmal.', 6000);
+    return false;
   }
   const altRow = (p, k) => `<div class="altrow" data-k="${k}"><input data-alt="label" value="${esc(p.label || '')}" placeholder="Bezeichnung, z. B. Flugware" maxlength="40" aria-label="Bezeichnung des Zusatzpreises"><input data-alt="price" value="${esc(priceToInput(p))}" placeholder="Preis €/kg" inputmode="decimal" aria-label="Zusatzpreis"><button type="button" class="ibtn danger" data-ia="alt-del" aria-label="Zusatzpreis entfernen">${icon('trash')}</button></div>`;
 
@@ -2004,6 +2023,7 @@
       if (!offerDef(el.dataset.on)) return;
       setzeGruppe(it, el.dataset.on, el.value);
     } else if (el.dataset.alt) {
+      if (!zusatzpreiseAktuell(it)) return;
       const k = +el.closest('.altrow').dataset.k, l = zusatzpreise(it, curOffer);
       const ap = l && l[k];
       if (!ap) return;
@@ -2014,6 +2034,7 @@
         el.classList.remove('invalid');
         l[k] = p;
       }
+      itemAlt = altBild(it);
     } else if (el.name) {
       if (applyField(it, el.name, el) === false) return;
       if (el.name === 'name' && autoAttr.has(it.id)) {
@@ -2057,6 +2078,7 @@
       openItem(it.id);
       $$('#altlist [data-alt="label"]').pop()?.select();
     } else if (a === 'alt-del') {
+      if (!zusatzpreiseAktuell(it)) return;
       pushUndo();
       zusatzpreiseSetzen(it, curOffer, zusatzpreise(it, curOffer).filter((_, k) => k !== +b.closest('.altrow').dataset.k));
       changed({ render: true });
@@ -2097,10 +2119,11 @@
     } else if (a === 'del') {
       const eig = explizit(it);
       if (eig.length > 1 && !(await confirmBox('In allen Angeboten löschen?', `„${esc(it.name)}“ steht in ${eig.length} Angeboten (${esc(eig.map(offerShort).join(', '))}) und wird aus allen entfernt.`, 'Löschen', true))) return;
-      pushUndo();
-      model.items.splice(model.items.indexOf(it), 1);
-      invalid.delete(it.id);
       dlgItem.close();
+      if (!iById(it.id)) { toast(`„${it.name}“ wurde inzwischen schon gelöscht.`); return; }
+      pushUndo();
+      model.items = model.items.filter((i) => i.id !== it.id);   // über die ID: der Abgleich kann den Entwurf während der Rückfrage ersetzt haben
+      invalid.delete(it.id);
       changed({ render: true });
       toast(`„${it.name}“ gelöscht – mit „Rückgängig“ wiederherstellbar.`);
     }
@@ -2121,11 +2144,16 @@
   /* ======================= Angebote (Standard + Kundenangebote) ======================= */
   async function loadOffers() {
     const r = await api('offers');
+    const bisher = model && knownOffer(curOffer) ? offerName(curOffer) : '';
     offers = r.offers || [];
     offersRev = r.rev || 0;
     stdPublic = r.stdPublic !== false;
+    const weg = !waehlbar(curOffer) && bisher;
+    // gewähltes Angebot anderswo gelöscht: angefangene Eingabe und offene Fenster gehören noch dazu, sie dürfen nie im Wochenangebot landen
+    if (weg) { document.activeElement?.blur(); for (const d of $$('dialog[open]')) d.close(); }
     if (!waehlbar(curOffer)) curOffer = OSTD;
     if (!ro) { stellenErgaenzen(); stellenErgaenzen(base); }   // auch für einen Entwurf ohne Stellen und neue Angebote mit eigener Artikelliste
+    if (weg) { renderGroups(); renderMhd(); toast(`„${weg}“ gibt es nicht mehr – gewählt ist jetzt das Wochenangebot.`, 7000); }
   }
   /* Adresse der Angebotsseite auf diesem Host (Angebotsseite, Vorschau, Kundenangebot). Ausdrücklich index.html statt „../“:
      Auf den Hosts der zentralen Anmeldung (angebot.dashboard-stafl.de) leitet der Webserver „/“ in den Eingabebereich um
@@ -2305,7 +2333,7 @@
     const host = $('#view-angebote');
     if (!offerEdit) host.innerHTML = '<div class="loading" style="justify-content:center;padding:48px 0"><div class="spinner"></div>Angebote werden geladen …</div>';
     try {
-      const [, g, k] = await Promise.all([ofDirty ? null : loadOffers(), api('kundengruppen').catch(() => ({ groups: [] })), may('kunden.sehen') ? api('kunden').catch(() => null) : null]);
+      const [, g, k] = await gesperrt(host, () => Promise.all([ofDirty ? null : loadOffers(), api('kundengruppen').catch(() => ({ groups: [] })), may('kunden.sehen') ? api('kunden').catch(() => null) : null]));
       ofKg = g.groups || []; ofKunden = k ? k.customers : null;
     } catch (e) { host.innerHTML = `<div class="err-box">${esc(e.message)}</div>`; return; }
     if (!ofDirty) ofReset();
@@ -2484,7 +2512,7 @@
       try {
         const body = { rev: offerEdit.rev, offers: list };
         if (may('angebote.loeschen')) body.stdPublic = !!offerEdit.stdPublic;
-        const r = await api('offers_save', { body });
+        const r = await gesperrt($('#view-angebote'), () => api('offers_save', { body }));
         const dropped = angeboteUebernehmen(r);
         ofReset();
         const offen = r.offers.some((o) => JSON.stringify(o.unterangebot || null) !== JSON.stringify(o.unterangebotVeroeffentlicht || null));
@@ -5534,7 +5562,7 @@
 
   window.WA = {
     importLeser: IMPORT_LESER,
-    $, $$, api, esc, icon, toast, confirmBox, dateTime, timeOnly, plural, fold, SU, fmtNum, fmtInt, csvCell, ROLE_LABEL, offerName, offerShort, ausschreiben, glatt,
+    $, $$, api, esc, icon, toast, confirmBox, gesperrt, dateTime, timeOnly, plural, fold, SU, fmtNum, fmtInt, csvCell, ROLE_LABEL, offerName, offerShort, ausschreiben, glatt,
     loadOffers, pendingCount, setView, renderWartungBanner, wartungBis, OSTD, may,
     // offers: Kundenangebote (Freischaltung beim Kunden, Verwaltung) – Sonderangebote gelten nur über Kundengruppen (sonderangebote)
     get me() { return me; }, get offers() { return kundenAngebote(); }, get stdPublic() { return stdPublic; },
