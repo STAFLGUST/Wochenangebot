@@ -1871,6 +1871,26 @@ with sync_playwright() as p:
         anruf_nach(f'{WTAG} - wöchentlich', vortag); neu_laden(pg)
         check('UI: vor dem heutigen Termin erledigt → heute wieder unter „Heute dran“ (Anruf)', dran(pg).count() == 1 and 'ANRUF' in dran(pg).inner_text().upper(), pg.inner_text('#tab-cockpit .crm-ck-heute'))
     ctx.close()
+
+    # „Wiedervorlage am“ im Kundenblatt ohne nächsten Schritt: erinnert trotzdem (Cockpit, Startseite) und lässt sich erledigen
+    anruf_nach('', heute_d, naechsterSchritt='')
+    ctx, pg = cockpit('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
+    check('Vorbereitung: Kunde nicht unter „Heute dran“', dran(pg).count() == 0)
+    pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle'); pg.click('#k-tabelle [data-oeffnen="kccc333333333"]'); pg.wait_for_selector('#dlg-kunde[open] #ku-schritt')
+    pg.click('#dlg-kunde [data-ku-tab="kundenblatt"]'); pg.fill('[data-blatt="wiedervorlage"]', HEUTE); pg.press('[data-blatt="wiedervorlage"]', 'Tab')
+    pg.wait_for_function("document.querySelector('#blatt-status').textContent.includes('Gespeichert')")
+    pg.click('#dlg-kunde [data-schliessen]'); pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')
+    check('nur „Wiedervorlage am“ gesetzt: Kunde steht unter „Heute dran“ mit dem Text „Wiedervorlage“', dran(pg).count() == 1 and dran(pg).locator('small').inner_text() == 'Wiedervorlage'
+          and dran(pg).locator('.wann').inner_text() == 'heute', pg.inner_text('#tab-cockpit .crm-ck-heute'))
+    pg.screenshot(path=os.path.join(SH, 'crm_wiedervorlage_ohne_schritt_1280.png'))
+    pkt = [x for x in VV.call('start_heute')[1].get('punkte', []) if 'Probe Markt Ost' in x.get('titel', '')]
+    check('… auch auf der Startseite des Vertreters', len(pkt) == 1 and pkt[0]['titel'] == 'Wiedervorlage: Probe Markt Ost' and pkt[0]['art'] == 'heute', pkt)
+    dran(pg).locator('.crm-firma').click(); pg.wait_for_selector('#dlg-kunde[open] #ku-schritt [data-ku-erledigt]')
+    pg.screenshot(path=os.path.join(SH, 'crm_wiedervorlage_ohne_schritt_kunde_1280.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.screenshot(path=os.path.join(SH, 'crm_wiedervorlage_ohne_schritt_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.click('#ku-schritt [data-ku-erledigt]'); pg.wait_for_function("!document.querySelector('#ku-schritt [data-ku-erledigt]')")
+    check('… im Kunden-Pop-up „Erledigt“: Wiedervorlage weg', next(k for k in Bb.call('crm_start')[1]['kunden'] if k['key'] == 'kccc333333333')['crm']['wiedervorlage'] == '')
+    ctx.close()
     br.close()
 
 check('keine JavaScript-Fehler', not fehler, fehler)

@@ -63,7 +63,7 @@
     const c = K.c, l = [];
     for (const k of liste) {
       const akq = ausAkquise(k), t = k.crm.wiedervorlage ? c.tageBis(k.crm.wiedervorlage) : null;
-      if (t !== null && t <= 0 && (k.crm.naechsterSchritt || akq)) l.push({ art: akq ? 'akq' : 'wv', k, t });
+      if (t !== null && t <= 0) l.push({ art: akq ? 'akq' : 'wv', k, t });
       else if (akq && !k.crm.wiedervorlage && !k.crm.letzterKontakt && !k.aktivitaeten) l.push({ art: 'akq', k, t: 0 });   // noch nie angesprochen
       else if (c.heuteAnrufen(k) && k.crm.anrufStatus !== 'Erledigt') l.push({ art: 'anruf', k });
     }
@@ -136,7 +136,7 @@
   function heuteZeile(h) {
     const c = K.c, k = h.k;
     let text = '', wann = '', cls = '';
-    if (h.art === 'wv') { text = k.crm.naechsterSchritt; wann = h.t < 0 ? `überfällig ${plural(-h.t, 'Tag', 'Tage')}` : 'heute'; cls = h.t < 0 ? 'ueber' : ''; }
+    if (h.art === 'wv') { text = k.crm.naechsterSchritt || 'Wiedervorlage'; wann = h.t < 0 ? `überfällig ${plural(-h.t, 'Tag', 'Tage')}` : 'heute'; cls = h.t < 0 ? 'ueber' : ''; }
     if (h.art === 'akq') {   // Interessent aus der Akquise: nächster Schritt, sonst „noch nicht angesprochen“; dazu, wer ihn zugewiesen hat
       const zu = k.herkunft.zugewiesen;
       text = [k.crm.naechsterSchritt || 'noch nicht angesprochen', zu && zu.von ? `zugewiesen von ${zu.von}` : ''].filter(Boolean).join(' · ');
@@ -346,7 +346,7 @@
     const je = {};
     const zu = (k) => { const v = [k.vertreter, k.vertreter2].filter(Boolean); return v.length ? [...new Set(v)] : ['_']; };
     for (const k of D.kunden) {
-      const wvT = k.crm.naechsterSchritt && k.crm.wiedervorlage ? c.tageBis(k.crm.wiedervorlage) : Infinity;
+      const wvT = k.crm.wiedervorlage ? c.tageBis(k.crm.wiedervorlage) : Infinity;
       const dran = wvT <= 0 || (c.heuteAnrufen(k) && k.crm.anrufStatus !== 'Erledigt');
       for (const v of zu(k)) { je[v] = je[v] || { heute: 0, ueber: 0 }; if (dran) je[v].heute++; if (wvT < 0) je[v].ueber++; }
     }

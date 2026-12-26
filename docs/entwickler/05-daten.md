@@ -649,7 +649,8 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Wiedervorlage“ (`anrufAktiv`) folgt ohne Eintrag dem Status. „Erledigt“ (`anrufStatus`) gilt für den aktuellen Termin:
   `crm_kunde_save` speichert dazu den Tag (`anrufErledigtAm`, seit 26.12.2026), `crm_blatt()` liefert ab dem nächsten Termin laut
   `rhythmus1`/`rhythmus2` wieder `Offen` (`crm_erledigt_gilt`). Ohne festen Wochentag bleibt es erledigt; ohne Datum (ältere
-  Einträge) gilt es mit Rhythmus als abgelaufen. Ältere Einträge mit `phase` bleiben unverändert gespeichert
+  Einträge) gilt es mit Rhythmus als abgelaufen. `wiedervorlage` erinnert auch ohne `naechsterSchritt` („Heute dran“, Startseite).
+  Ältere Einträge mit `phase` bleiben unverändert gespeichert
   (Rückfall auf die Vorversion), werden aber nicht mehr gezeigt. Die Liste (`crm_liste`) liefert dazu `aktiv` (= Status nicht
   Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren);
   die Oberfläche nennt die Felder „Telefon 1“ und „Telefon 2“ (seit 02.12.2026) und fragt Vorwahl und Rufnummer getrennt ab;

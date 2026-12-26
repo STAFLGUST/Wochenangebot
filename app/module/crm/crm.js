@@ -155,7 +155,7 @@
       default: return true;
     }
   }
-  const faellig = () => S.d.kunden.filter((k) => k.crm.naechsterSchritt && k.crm.wiedervorlage && tageBis(k.crm.wiedervorlage) <= 0);
+  const faellig = () => S.d.kunden.filter((k) => k.crm.wiedervorlage && tageBis(k.crm.wiedervorlage) <= 0);
 
   /* ---------- Kopf, Anmeldung, Thema ---------- */
   function fehler(text) { $('#crm-login').hidden = true; $('#crm-app').hidden = true; $('#crm-err').hidden = false; $('#crm-err').textContent = text; }
@@ -982,9 +982,9 @@
     const b = darf(), s = k.crm.naechsterSchritt;
     const t = k.crm.wiedervorlage ? tageBis(k.crm.wiedervorlage) : null;
     const rh = [k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean).join(' und ');
-    return `<section class="crm-ku-karte" id="ku-schritt"><h3>Nächster Schritt</h3>${s ? `<b class="crm-ku-schritt">${esc(s)}</b>` : '<p class="crm-leer">Kein nächster Schritt geplant.</p>'}
+    return `<section class="crm-ku-karte" id="ku-schritt"><h3>Nächster Schritt</h3>${s || t !== null ? `<b class="crm-ku-schritt">${esc(s || 'Wiedervorlage')}</b>` : '<p class="crm-leer">Kein nächster Schritt geplant.</p>'}
       <small class="crm-klein">${k.crm.wiedervorlage ? `<span class="${t < 0 ? 'crm-ueber' : ''}">Wiedervorlage ${de(k.crm.wiedervorlage)}</span>` : ''}${k.crm.wiedervorlage && rh ? ' · ' : ''}${rh ? 'Rhythmus: ' + esc(rh) : ''}</small>
-      ${b && s ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
+      ${b && (s || t !== null) ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
         <div class="crm-ku-verschieben" hidden><label>Neue Wiedervorlage<input type="date" id="ku-wv" value="${esc(plusTage(k.crm.wiedervorlage && t > 0 ? k.crm.wiedervorlage : heute(), 7))}"></label><button type="button" class="btn primary" data-ku-wv-speichern>Übernehmen</button></div>` : ''}</section>`;
   }
   /* Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale;

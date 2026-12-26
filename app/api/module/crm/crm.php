@@ -437,7 +437,7 @@ function crm_kunde_status(string $id, array $c, array $blaetter): string
 }
 
 /* Startseite des Dashboards („Heute für Sie“, lib/startseite.php): Wiedervorlagen der eigenen Kunden und Interessenten (wie
-   „Mein Cockpit“: Vertreter oder Vertreter 2 = Vertreter des Mitarbeiters) mit nächstem Schritt – überfällig, heute oder in
+   „Mein Cockpit“: Vertreter oder Vertreter 2 = Vertreter des Mitarbeiters), mit nächstem Schritt, wenn einer eingetragen ist – überfällig, heute oder in
    höchstens drei Tagen. Ohne Vertreternummer am Konto keine Punkte. */
 function crm_startseite(array $me): array
 {
@@ -447,7 +447,7 @@ function crm_startseite(array $me): array
     foreach (crm_liste() as $k) {
         if (($k['vertreter'] ?? '') !== $v && ($k['vertreter2'] ?? '') !== $v) continue;
         $c = $k['crm'];
-        if ((string)$c['naechsterSchritt'] === '' || (string)$c['wiedervorlage'] === '') continue;
+        if ((string)$c['wiedervorlage'] === '') continue;
         $art = startseite_art(startseite_tage((string)$c['wiedervorlage'], $heute));
         if ($art === '') continue;
         $out[] = ['art' => $art, 'titel' => 'Wiedervorlage: ' . ($k['firma'] !== '' ? $k['firma'] : 'ohne Namen'),
