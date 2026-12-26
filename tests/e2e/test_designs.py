@@ -287,6 +287,14 @@ with sync_playwright() as p:
             for f in m['funde']:
                 schwach.setdefault(f"{s} {f['art']} [{d}]", (f['k'], f['farbe'], f['grund'], f['text']))
 
+    # Bausteine, die ohne Daten nicht auf der Seite stehen (Marken, zurückgenommene Karten, Zähler): als Probe mit den Klassen des Moduls
+    PROBEN = {
+        '/module/leergut/': '<div class="lg-panel lg-glas"><span class="lg-chip gruen">keine</span><span class="lg-chip s-offen">Offen</span><span class="lg-plus">+12</span><span class="lg-minus">−7</span><table class="lg-tabelle"><thead><tr><th>Abgang<small>wir geben ab</small></th></tr></thead></table></div>',
+        '/module/qs/': '<div class="qm-spalte blass"><h2>Wirksam <small>1</small></h2><span class="qm-sub">Ursache</span><span class="qm-chip">bis 31.03.2026</span></div><div class="qm-panel qm-glas"><span class="qm-chip gelb">Offen</span><i class="qm-pm abw">!</i>'
+                       '<table class="qm-tabelle"><thead><tr><th>Monat<small>2026</small></th></tr></thead></table><div class="vf-systeme"><button type="button" class="vf-system aus"><b>Altes Archiv</b><span>außer Betrieb</span></button></div></div>',
+        '/module/controlling/': '<div class="ctl-panel ctl-glas"><span class="ctl-ua-zahl">3</span><div class="ctl-seg klein"><button type="button" aria-pressed="false">Neu <span class="ctl-ua-nurzahl">1</span></button></div></div>',
+        '/module/marketing/': '<div class="mkt-karte mkt-glas"><div class="mkt-kal-tag"><button type="button" class="mkt-chip st-idee"><time>10:00</time><span class="t">Reel</span><span class="k">In</span></button></div><p class="mkt-hinweis">KI-erzeugte Bilder kennzeichnen.</p></div>',
+    }
     for s in SEITEN:
         # wie ein anderer Host (eigener Browser-Speicher je Subdomain): nichts gemerkt – das Design kommt allein vom Konto
         pg.evaluate("localStorage.removeItem('stafl.design'); localStorage.removeItem('wochenangebot.theme')")
@@ -297,6 +305,9 @@ with sync_playwright() as p:
             verloren.append(s); continue
         pg.add_style_tag(content=OHNE_BEWEGUNG)
         pg.evaluate(RUHIG); messen(s, erste_ansicht=True)
+        if s in PROBEN:
+            pg.evaluate("(h) => { const p = document.createElement('div'); p.id = 'probe'; p.innerHTML = h; document.querySelector('.r-inhalt main, .r-inhalt').prepend(p); }", PROBEN[s])
+            pg.evaluate(RUHIG); messen(s + ' Probe'); pg.evaluate("document.querySelector('#probe').remove()")
         reiter, i = pg.locator('[role="tab"]:visible'), 0
         while i < min(reiter.count(), 40):   # die Zahl ändert sich mit der Ansicht (Unterreiter kommen und gehen) – je Klick neu zählen
             try:

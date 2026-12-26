@@ -97,7 +97,6 @@ body.hr {
 .hr-marke { display: flex; align-items: center; }
 body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr-modul { display: inline-flex; align-items: center; gap: 8px; padding-left: 16px; border-left: 1px solid var(--hr-linie); font-weight: 600; font-size: 15px; white-space: nowrap; }
-.hr-modul .i { color: #8e4fa0; }
 .hr-aktionen { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hr-rund { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--hr-aus); color: var(--hr-text); cursor: pointer; }
 .hr-rund:hover { background: var(--hr-aus-hover); }
@@ -329,6 +328,7 @@ body.hr .hr-kopf .brand-logo { height: 28px; width: auto; }
 .hr-tabelle { width: 100%; border-collapse: collapse; font-size: 14px; }
 .hr-tabelle th, .hr-tabelle td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--hr-linie); white-space: nowrap; }
 .hr-tabelle th { font-size: 11px; font-weight: 600; color: var(--r-leise); text-transform: uppercase; letter-spacing: .06em; background: var(--r-flaeche-2); position: sticky; top: 0; }
+.hr-tabelle td.gedaempft:only-child { white-space: normal; }   /* Hinweis statt Zeilen („Noch bei keinem …“) bricht am Handy um */
 .hr-tabelle td.zahl, .hr-tabelle th.zahl { text-align: right; font-variant-numeric: tabular-nums; }
 .hr-tabelle tr.aus td { opacity: .5; }
 .hr-tabelle tbody tr:hover td { background: var(--hr-aus); }
@@ -711,7 +711,7 @@ li.hr-jp-leer { grid-column: 1 / -1; padding: 6px 0; }
   .hr-jp-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .hr-jp-zahlen .hr-wert.haupt { grid-column: 1 / -1; }
   .hr-jp-zahlen .hr-wert:not(.haupt) { padding: 10px 12px; }
-  .hr-jp-aktionen .btn { flex: 1 1 100%; justify-content: center; }
+  .hr-jp-aktionen .btn { flex: 1 1 100%; height: auto; min-height: 36px; padding-block: 6px; white-space: normal; }
   .hr-jp-zl { --jp-name: 128px; min-width: 760px; }
   .hr-jp-name { padding: 5px 8px; }
   .hr-jp-name .nm { font-size: 13px; }

@@ -256,7 +256,7 @@ switch ($action) {
                          'zeitraeume' => $res['zeitraeume']], 422);
             }
             $summe = array_sum(array_column($res['zeitraeume'], 'tage'));
-            audit('hr', 'HR: Vorplanung ' . $res['jahr'] . ' beantragt – ' . count($res['neu']) . ' Zeiträume (' . hr_zahl_text($summe) . ' Arbeitstage): '
+            audit('hr', 'HR: Vorplanung ' . $res['jahr'] . ' beantragt – ' . plural_de(count($res['neu']), 'Zeitraum', 'Zeiträume') . ' (' . hr_zahl_text($summe) . ' Arbeitstage): '
                 . implode(', ', array_map(function ($e) { return hr_zeitraum_text($e['von'], $e['bis']); }, $res['neu'])));
             $hinweise = [];
             foreach ($res['zeitraeume'] as $e) foreach ($e['hinweise'] as $h) $hinweise[] = hr_zeitraum_text($e['von'], $e['bis']) . ': ' . $h;
@@ -746,7 +746,7 @@ switch ($action) {
                     . ', höchstens ' . hr_tage_text((float)$pn['unverplantMax']) . ' unverplant, Vertretung ' . ($pn['vertretungPflicht'] ? 'Pflicht' : 'freiwillig')
                     . ', höchstens ' . $pn['einzeltageMax'] . ' einzelne Urlaubstage)');
             }
-            audit('hr', 'HR: Urlaubssperren und Ferien gespeichert (' . count($sperren) . ' Sperren, ' . count($ferien) . ' Ferienzeiträume)');
+            audit('hr', 'HR: Urlaubssperren und Ferien gespeichert (' . plural_de(count($sperren), 'Sperre', 'Sperren') . ', ' . plural_de(count($ferien), 'Ferienzeitraum', 'Ferienzeiträume') . ')');
             if ($bis !== null && $bis !== $vorher) audit('hr', 'HR: Verfallstag Resturlaub auf ' . substr($bis, 3, 2) . '.' . substr($bis, 0, 2) . '. geändert (vorher ' . substr($vorher, 3, 2) . '.' . substr($vorher, 0, 2) . '.)');
             if (isset($zusatz['regelSperren']) && $zusatz['regelSperren'] !== $alt['regelSperren']) audit('hr', 'HR: Sperren aus den Urlaubsregeln ' . ($zusatz['regelSperren'] ? 'eingeschaltet' : 'ausgeschaltet'));
             if (isset($zusatz['schliesstage']) && $zusatz['schliesstage'] !== $alt['schliesstage']) audit('hr', 'HR: Sonderregelung Dezember (24.12./31.12. je ½ Urlaubstag) ' . ($zusatz['schliesstage'] ? 'eingeschaltet' : 'ausgeschaltet'));
@@ -843,7 +843,7 @@ switch ($action) {
             $ids = $b['ids'] ?? null;
             if (!is_array($ids) || !$ids || count($ids) > 500 || array_filter($ids, function ($x) { return !is_string($x) || !preg_match('/^[a-z0-9]{1,40}$/i', $x); })) fail('Bitte die Anträge angeben.', 422);
             [$ok, $weg] = hr_planung_freigeben($jahr, array_values(array_unique($ids)), $me);
-            if ($ok) audit('hr', "HR: Jahresplanung $jahr: " . count($ok) . ' Urlaubsanträge gesammelt genehmigt');
+            if ($ok) audit('hr', "HR: Jahresplanung $jahr: " . plural_de(count($ok), 'Urlaubsantrag', 'Urlaubsanträge') . ' gesammelt genehmigt');
             respond(['ok' => true, 'genehmigt' => $ok, 'uebersprungen' => $weg]);
         }
         /* Erinnerung „Bitte planen Sie Ihren Urlaub“ an alle Mitarbeiter mit Adresse, die das Ziel noch nicht erreicht haben */

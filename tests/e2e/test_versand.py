@@ -436,6 +436,13 @@ with sync_playwright() as pw:
         check(f'{name}: Empfängerzeile lesbar (Firma und Adresse mindestens 180 px breit)', a.evaluate("document.querySelector('#dlg-send .vs-wer').getBoundingClientRect().width") >= 180)
         a.screenshot(path=SH + f'/versand-senden-{name}.png')
         a.context.close()
+    # Tablet quer mit festgestellter Seitenleiste: die Angebote stehen als Karten, sobald die Tabelle nicht mehr in den Inhalt passt
+    a = seite('admin', PW, '/module/versand/', {'width': 1024, 'height': 768})
+    a.wait_for_selector('#vs-angebote tr'); a.wait_for_selector('.r-app.r-bereit')
+    a.hover('#r-leiste'); a.click('#r-pin'); a.wait_for_selector('.r-app.r-fest'); a.mouse.move(700, 400)
+    lage = a.evaluate("[document.documentElement.scrollWidth, Math.max(...[...document.querySelectorAll('#vs-angebote a, #vs-angebote button')].map((e) => Math.round(e.getBoundingClientRect().right)))]")
+    check('1024 px mit fester Seitenleiste: kein waagerechtes Scrollen, alle Knöpfe der Angebote im Bild', lage[0] <= 1024 and lage[1] <= 1024, lage)
+    a.click('#r-pin'); a.wait_for_selector('.r-app:not(.r-fest)'); a.context.close()
     check('keine JavaScript-Fehler', not errs, errs[:3])
     br.close()
 

@@ -446,7 +446,7 @@ switch ($action) {
         case 'crm_export': {
             $me = require_perm('crm.exportieren', true);
             $liste = crm_liste();
-            audit('crm', 'CRM: Liste als CSV heruntergeladen (' . count($liste) . ' Einträge)');
+            audit('crm', 'CRM: Liste als CSV heruntergeladen (' . plural_de(count($liste), 'Eintrag', 'Einträge') . ')');
             $name = 'CRM_' . date('Y-m-d') . '.csv';
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . $name . '"');

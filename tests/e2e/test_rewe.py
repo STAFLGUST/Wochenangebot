@@ -1147,6 +1147,7 @@ with sync_playwright() as p:
           'werden automatisch bestellt' in text(pg, '#rw-a-inhalt') and pg.is_enabled('#rw-a-export'), text(pg, '#rw-a-inhalt')[:300])
     pg.goto(B + '/module/rewe/#abschluss/2026-02')   # KW 2: Bestellung aus dem Datenpaket (1 Roastbeef + 1 Filetkopf)
     ok = warte_auf(pg, "document.querySelector('#rw-a-inhalt').innerText.includes('Filetkopf extra') && !!document.querySelector('#rw-a-inhalt .rw-tabelle')")
+    check('Wochenabschluss mit einem Markt: „1 Auftrag“ in der Einzahl', text(pg, '#rw-a-inhalt .rw-panelkopf .rw-chip').startswith('1 Auftrag ·'), text(pg, '#rw-a-inhalt .rw-panelkopf .rw-chip'))
     check('Wochenabschluss: Vorschau (Spalte Artikel) und Kennzahl „Stück gesamt“ mit „Filetkopf extra“, Menge wie gespeichert (1)', ok and 'Filetkopf extra' in text(pg, '#rw-a-inhalt .rw-tabelle')
           and '1 Filetkopf extra' in text(pg, '#rw-a-inhalt .rw-kpis') and '1 Roastbeef Dry Aged' in text(pg, '#rw-a-inhalt .rw-kpis'), text(pg, '#rw-a-inhalt')[:600])
     pg.click('#rw-tabs [data-tab="einstellungen"]'); pg.wait_for_selector('#rw-e-lw tbody tr')
@@ -1246,6 +1247,14 @@ with sync_playwright() as p:
                   {n for n, _, _ in h390} == set(HOEHE390_GRENZE) and all(h <= HOEHE390_GRENZE[n] for n, h, _ in h390) and min(k for _, _, k in h390) >= 40 and pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), h390)
             pg.screenshot(path=os.path.join(SH, f'rewe_woche_kompakt_{breite}_{thema}.png'))
             pg.click('#rw-w-filter [data-f="offen"]')
+            kw_ = pg.evaluate("""() => { const w = document.createTreeWalker(document.querySelector('#rw-w-titel'), NodeFilter.SHOW_TEXT), z = []; let n;
+              while ((n = w.nextNode())) for (let i = 0; i < n.length; i++) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); z.push([n.data[i], Math.round(r.getBoundingClientRect().top)]); }
+              const t = z.map((x) => x[0]).join(''), a = t.indexOf('KW '); return [t, z[a][1], z[t.length - 1][1]]; }""")
+            check(f'{breite}px {thema}: „KW“ und Nummer stehen im Titel in einer Zeile', kw_[1] == kw_[2], kw_)
+            pg.goto(B + '/module/rewe/#dauer'); pg.wait_for_selector('#rw-d-liste [data-dauer]'); pg.get_by_role('button', name='Neuer Dauerauftrag').click(); pg.wait_for_selector('#dlg-dauer[open] #dd-suche')
+            y_ = pg.evaluate("['#dd-titel', '#dd-suche'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top))")
+            check(f'{breite}px {thema}: „Neuer Dauerauftrag“ – das Suchfeld steht unter der Überschrift', y_[0] < y_[1], y_)
+            pg.keyboard.press('Escape'); pg.wait_for_selector('#dlg-dauer', state='hidden')
         pg.goto(B + '/module/rewe/#dauer'); pg.wait_for_selector('#rw-d-liste [data-dauer]')
         pg.click('#rw-d-liste [data-dauer] >> nth=0'); pg.wait_for_selector('#dlg-dauer[open] [data-dd-rh]')
         lage = pg.evaluate("(() => { const d = document.querySelector('#dlg-dauer'), r = d.getBoundingClientRect(); return [d.scrollWidth - d.clientWidth, Math.round(r.left), Math.round(r.right), Math.round(r.bottom), innerWidth, innerHeight]; })()")

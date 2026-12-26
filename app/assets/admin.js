@@ -1924,7 +1924,7 @@
           <div class="altlist" id="altlist">${zusatzpreise(it, curOffer).map((p, k) => altRow(p, k)).join('')}</div>
           <div><button type="button" class="btn sm ghost" data-ia="alt-add">${icon('plus', 'sm')}Zusatzpreis</button></div>
         </div>` : ''}
-        ${inStd && !hier ? `<label class="fld"><span>Preis €/kg</span><input name="price" value="${esc(invalid.get(it.id) ?? priceToInput(it.price))}" placeholder="ohne Preis" inputmode="decimal"></label>
+        ${inStd && !hier ? `<label class="fld"><span>Preis <span class="einh">€/kg</span></span><input name="price" value="${esc(invalid.get(it.id) ?? priceToInput(it.price))}" placeholder="ohne Preis" inputmode="decimal"></label>
         <label class="fld"><span>Bezeichnung des Preises (optional)</span><input name="priceLabel" value="${esc(it.price.label || '')}" placeholder="z. B. Schiffsware" maxlength="40"></label>
         <div class="fld span2"><span>Zusatzpreise im Wochenangebot (z. B. Flugware)</span>
           <div class="altlist" id="altlist">${(it.altPrices || []).map((p, k) => altRow(p, k)).join('')}</div>
@@ -2361,7 +2361,7 @@
     const basen = [{ id: OSTD, name: 'Wochenangebot' }, ...offerEdit.filter((x, k) => k !== i && !x.isNew && !x.unterangebot)];
     if (u && !basen.some((b) => b.id === u.basis)) basen.push({ id: u.basis, name: u.basis });
     const opt = (v, text, sel, attr = '') => `<option value="${esc(v)}"${sel ? ' selected' : ''}${attr}>${esc(text)}</option>`;
-    return `<select class="in" data-of="fallback" aria-label="Artikelliste"${edit ? '' : ' disabled'}>${opt('hidden', 'Eigene Artikelliste', !u && o.fallback === 'hidden')}${opt('standard', 'Folgt dem Wochenangebot (bisher)', !u && o.fallback !== 'hidden')}
+    return `<select class="in" data-of="fallback" aria-label="Artikelliste"${edit ? '' : ' disabled'}>${opt('hidden', 'Eigene Artikelliste', !u && o.fallback === 'hidden')}${opt('standard', 'Folgt dem Wochenangebot', !u && o.fallback !== 'hidden')}
       ${basen.map((b) => opt('basis:' + b.id, `Unterangebot von „${ohneWochenangebot(b.name)}“`, u && u.basis === b.id, eigen ? ' disabled title="Hat eigene Artikel – Unterangebot nur für neue oder leere Angebote"' : ` title="${esc(b.name)}"`)).join('')}</select>
       ${u ? `<label class="of-auf"><span>Aufschlag</span><input class="in" type="number" data-of="aufschlag" value="${esc(u.aufschlag ?? '')}" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0,20" aria-label="Aufschlag in €/kg für ${esc(o.name)}"${edit ? '' : ' disabled'}><span>€/kg</span></label>` : ''}`;
   }
@@ -4398,9 +4398,9 @@
   }
   const prevLabel = () => (prevWeek ? `KW ${prevWeek.week}/${prevWeek.year}` : '');   // KW 42/2026 wie überall
   function auxHeadHTML() {
-    return `<th class="e-prev" title="Preis aus dem Preisverlauf${prevWeek ? ' (KW ' + esc(prevWeek.week) + '/' + esc(prevWeek.year) + ')' : ''}">Vorwoche €/kg<small>${esc(prevLabel())}</small></th>`
-      + `<th class="e-price">Preis €/kg<small>${istSonder(curOffer) ? esc(sonderText(offerDef(curOffer))) : `KW ${esc(model && model.meta.week || '')}${model && model.meta.year ? '/' + esc(model.meta.year) : ''}`}${curOffer !== OSTD ? ' · ' + esc(offerShort(curOffer)) : ''}</small></th>`   // Sonderangebot: dessen Gültigkeit
-      + `<th class="e-stock" title="Verfügbarer Bestand (eingelagert)${stock && stock.date ? ' · Stand ' + esc(dmy(stock.date)) : ''}">Bestand kg<small>${stock && stock.date ? 'Stand ' + esc(mhdShort(stock.date)) : ''}</small></th>`;
+    return `<th class="e-prev" title="Preis aus dem Preisverlauf${prevWeek ? ' (KW ' + esc(prevWeek.week) + '/' + esc(prevWeek.year) + ')' : ''}">Vorwoche <span class="einh">€/kg</span><small>${esc(prevLabel())}</small></th>`
+      + `<th class="e-price">Preis <span class="einh">€/kg</span><small>${istSonder(curOffer) ? esc(sonderText(offerDef(curOffer))) : `KW ${esc(model && model.meta.week || '')}${model && model.meta.year ? '/' + esc(model.meta.year) : ''}`}${curOffer !== OSTD ? ' · ' + esc(offerShort(curOffer)) : ''}</small></th>`   // Sonderangebot: dessen Gültigkeit
+      + `<th class="e-stock" title="Verfügbarer Bestand (eingelagert)${stock && stock.date ? ' · Stand ' + esc(dmy(stock.date)) : ''}">Bestand <span class="einh">kg</span><small>${stock && stock.date ? 'Stand ' + esc(mhdShort(stock.date)) : ''}</small></th>`;
   }
   function prevCellHTML(it) {
     const h = prevOf(it);
@@ -4836,7 +4836,7 @@
         <button class="btn icon ghost" type="button" data-close aria-label="Schließen">${icon('x')}</button></div>
       <div class="dlg-body">
         ${stockLine}
-        <label class="fld sp-base"><span>Empfehlungspreis €/kg <small class="muted">(optional – leer: nur hervorheben, Preis bleibt)</small></span><input name="value" inputmode="decimal" value="${sl && typeof sl.value === 'number' ? esc(fmtNum.format(sl.value)) : ''}" placeholder="leer = ohne Preisänderung"></label>
+        <label class="fld sp-base"><span>Empfehlungspreis <span class="einh">€/kg</span> <small class="muted">(optional – leer: nur hervorheben, Preis bleibt)</small></span><input name="value" inputmode="decimal" value="${sl && typeof sl.value === 'number' ? esc(fmtNum.format(sl.value)) : ''}" placeholder="leer = ohne Preisänderung"></label>
         <table class="etab sptab"><thead><tr><th>Angebot</th><th class="sp-norm">Normalpreis</th><th>Empfehlung</th><th></th></tr></thead><tbody>${rows}</tbody></table>
         <p class="hint">Gilt nur in den Angeboten, die den Artikel enthalten (oben aufgeführt). <strong>Mit Preis:</strong> Kunden sehen „Sonderposten – solange der Vorrat reicht“ und den bisherigen Preis durchgestrichen; ist laut Bestandsliste kein Bestand mehr da, wird der Artikel automatisch ausgeblendet. <strong>Ohne Preis:</strong> der Artikel wird nur hervorgehoben (Kennzeichen „Empfehlung“). Wirksam nach dem Veröffentlichen.</p>
         <p class="form-err" id="sp-err" role="alert"></p>

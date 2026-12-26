@@ -59,7 +59,9 @@ body.vs { line-height: 1.45; }
 .vs-tab td.vs-fest, .vs-tab th { white-space: nowrap; }
 .vs .r-abschnitt-kopf { flex-wrap: wrap; gap: 2px 12px; }
 .vs-zeilenknoepfe { display: flex; justify-content: flex-end; gap: 6px; }
-@media (max-width: 760px) {
+/* Karten statt Tabelle nach der Breite der Karte, nicht des Bildschirms: Die festgestellte Seitenleiste nimmt dem Inhalt 208 px */
+.r-karte:has(> .vs-tab) { container-type: inline-size; }
+@container (max-width: 840px) {
   .vs-tab, .vs-tab tbody, .vs-tab tr, .vs-tab td { display: block; }
   .vs-tab thead { display: none; }
   .vs-tab tr { padding: 12px 16px; border-top: 1px solid var(--r-linie); }

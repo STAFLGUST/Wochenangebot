@@ -616,6 +616,8 @@ with sync_playwright() as p:
     pg.click('#qm-tabs [data-tab="pruefplan"]')
     check('Jahresplan: sechs Prüfungen, 12 Monatsspalten, aktueller Monat markiert', pg.locator('#qm-p-liste .qm-plan-zeile[data-pruefung]').count() == 6
           and pg.locator('#qm-p-liste .qm-plan-zeile.kopf span').count() == 15 and pg.locator('#qm-p-liste .qm-plan-zeile.kopf .heute').count() == 1)
+    knapp = pg.evaluate("""() => { const c = document.querySelector('#qm-p-liste .qm-chip'), t = c.textContent; c.textContent = 'erledigt · nächste 27.12.2026'; const r = [c.scrollWidth, c.clientWidth]; c.textContent = t; return r; }""")
+    check('Prüfplan: der längste Stand „erledigt · nächste …“ passt in die Spalte „Fällig“', knapp[0] <= knapp[1] + 1, knapp)
     we = '#qm-p-liste .qm-plan-zeile:has-text("Wareneingangsprüfung")'
     check('arbeitstäglich: erfüllte Tage je Monat und versäumte Tage', pg.locator(f'{we} .qm-quote').count() >= 2 and 'versäumt' in text(pg, we), text(pg, we))
     check('bei Bedarf: ohne Monatsraster', pg.locator('#qm-p-liste .qm-plan-zeile:has-text("Mikrobiologische Untersuchung") .qm-bedarf').count() == 1)

@@ -64,7 +64,7 @@ function kategorien_speichern($liste, int $rev, array $me): array
     });
     [$doc, $alt] = $d;
     $zuordnungen = array_sum(array_map(fn($k) => count($k['vk']), $neu));
-    if ($alt != $neu) audit('master', 'Angebotskategorien gespeichert: ' . count($neu) . ' Kategorien, ' . $zuordnungen . ' VK-Gruppen zugeordnet (vorher ' . count($alt) . ' Kategorien)');
+    if ($alt != $neu) audit('master', 'Angebotskategorien gespeichert: ' . plural_de(count($neu), 'Kategorie', 'Kategorien') . ', ' . plural_de($zuordnungen, 'VK-Gruppe', 'VK-Gruppen') . ' zugeordnet (vorher ' . plural_de(count($alt), 'Kategorie', 'Kategorien') . ')');
     return ['rev' => $doc['rev'], 'kategorien' => $doc['kategorien'], 'updatedAt' => $doc['updatedAt'], 'updatedBy' => $doc['updatedBy']];
 }
 

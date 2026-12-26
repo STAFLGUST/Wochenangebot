@@ -96,7 +96,7 @@
     const wertVon = (w) => (!w ? null : k === 'db' ? db(w) : w[k]);
     const werte = mon.map((m) => wertVon(m.werte) || 0), vj = mon.map((m) => (mitVj ? wertVon(m.vj) : null));
     const max = Math.max(1, ...werte.map(Math.abs), ...vj.filter((x) => x !== null).map(Math.abs));
-    const W = Math.max(mon.length * 34, Math.round(platz)), unten = 24, oben = 10, hoehe = H - unten - oben, breite = W / mon.length;   // so breit wie die Fläche; bei vielen Monaten waagerecht blättern
+    const W = Math.max(mon.length * 28, Math.round(platz)), unten = 24, oben = 10, hoehe = H - unten - oben, breite = W / mon.length;   // so breit wie die Fläche; bei vielen Monaten waagerecht blättern
     const y = (v) => oben + hoehe - (Math.max(0, v) / max) * hoehe;
     const fmt = k === 'menge' ? menge : euroKurz;
     let svg = `<svg class="ctl-ua-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${k === 'menge' ? 'Menge in kg' : k === 'db' ? 'Deckungsbeitrag' : 'Umsatz'} je Monat${mitVj ? ' mit Vorjahr' : ''}">`;
@@ -178,7 +178,7 @@
         <section class="ctl-panel ctl-glas ctl-ua-rangpanel" aria-labelledby="ctl-ua-titel">
           <h2 class="ctl-sr" id="ctl-ua-titel">Rangliste</h2>
           <div class="ctl-ua-rangkopf">
-            <div class="ctl-ua-rangwahl"><div class="ctl-seg" role="group" aria-label="Rangliste nach" id="ctl-ua-nach">${HAUPT.map(([id, n]) => `<button type="button" data-nach="${id}">${esc(n)}</button>`).join('')}</div>
+            <div class="ctl-ua-rangwahl"><div class="ctl-seg stafl-streifen" role="group" aria-label="Rangliste nach" id="ctl-ua-nach">${HAUPT.map(([id, n]) => `<button type="button" data-nach="${id}">${esc(n)}</button>`).join('')}</div>
               <label class="ctl-sr" for="ctl-ua-nach-mehr">Weitere Gliederung</label><select id="ctl-ua-nach-mehr"><option value="">Weitere …</option>${WEITERE.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select></div></div>
           <div class="ctl-ua-rangfilter" id="ctl-ua-rangfilter">
             <div class="ctl-seg klein" role="group" aria-label="Vergleich zum Vorjahr" id="ctl-ua-nur"></div>
@@ -369,7 +369,7 @@
   }
   function zeichneVerlauf() {
     const platz = $('#ctl-ua-diagramm', S.box).clientWidth || 360;
-    $('#ctl-ua-diagramm', S.box).innerHTML = `<div class="ctl-ua-svgwrap">${monatsSvg(S.d.monate, S.kennzahl, !!S.d.vorjahr, platz)}</div>`;
+    $('#ctl-ua-diagramm', S.box).innerHTML = `<div class="ctl-ua-svgwrap stafl-streifen">${monatsSvg(S.d.monate, S.kennzahl, !!S.d.vorjahr, platz)}</div>`;
     $('#ctl-ua-verlauf-hinweis', S.box).innerHTML = S.d.vorjahr ? '<span class="ctl-ua-legende-vj"></span> Vorjahr' : '';
   }
   /* Spalten der Tabelle „Alle Spalten“ (ohne EK-Recht ohne DB) */
@@ -440,7 +440,7 @@
       const zusatz = z.sub && !z.name.toLocaleLowerCase('de-DE').includes(z.sub.toLocaleLowerCase('de-DE')) ? z.sub : '';   // „Nachtigall“ bei „7 – Markus Nachtigall“ weglassen
       const sub = marke(z) + esc(zusatz);
       return `${trenner}<li${z.klein ? ' class="klein"' : ''}><button type="button" class="ctl-ua-rangzeile" data-zeile="${esc(z.schluessel)}"${z.abc ? ` data-abc="${z.abc}"` : ''}>
-        <span class="ctl-ua-rangnr">${zeitlich || z.klein ? '' : platz.get(z.schluessel)}${abcMarke(z)}</span><span class="ctl-ua-rangname"><b class="ctl-ua-name">${esc(z.name)}</b>${sub ? `<small class="ctl-ua-sub">${sub}</small>` : ''}</span>
+        <span class="ctl-ua-rangnr">${zeitlich || z.klein ? '' : platz.get(z.schluessel)}${abcMarke(z)}</span><span class="ctl-ua-rangname"><b class="ctl-ua-name" title="${esc(z.name)}">${esc(z.name)}</b>${sub ? `<small class="ctl-ua-sub">${sub}</small>` : ''}</span>
         <span class="ctl-ua-rangbalken"><span class="ctl-ua-spur${w < 0 ? ' minus' : ''}"><span style="width:${Math.min(100, (Math.abs(w || 0) / max) * 100).toFixed(1)}%"></span></span><small>${rang === 'spanne' ? '' : esc(pct(quote(w, summe)))}</small></span>
         <span class="ctl-ua-rangwert"><b class="${w < 0 ? 'ctl-ua-negativ' : ''}">${esc(w === null ? '—' : k.text(w))}</b>${neben ? `<small>${esc(neben)}</small>` : ''}</span>
         <span class="ctl-ua-rangdelta">${vjModus ? '<span class="ctl-ua-delta minus">verloren</span>' : S.d.vorjahr ? k.delta(z.werte, z.vj) : ''}</span>${ICON.weiter}</button></li>`;

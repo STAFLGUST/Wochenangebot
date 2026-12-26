@@ -95,7 +95,7 @@ function qs_organigramm_speichern(): never
         $was = $neu === null ? 'entfernt' : (isset($v['organigramm']) ? 'geändert' : 'angelegt');
         if ($neu === null) unset($v['organigramm']); else $v['organigramm'] = $neu;
         if (!in_array((string)$me['id'], array_map('strval', (array)$v['bearbeiter']), true)) $v['bearbeiter'][] = (string)$me['id'];
-        qs_verlauf($v, $me, "Organigramm $was" . ($neu === null ? '' : ' (' . count($neu['knoten']) . ' Stellen)'));
+        qs_verlauf($v, $me, "Organigramm $was" . ($neu === null ? '' : ' (' . plural_de(count($neu['knoten']), 'Stelle', 'Stellen') . ')'));
         $d['versionen'][$o] = $v;
         return [qs_dok_ablegen($doc, $i, $d, $me), $was];
     });

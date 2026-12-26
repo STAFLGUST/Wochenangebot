@@ -1361,7 +1361,7 @@ check('… genehmigt nur den konfliktfreien; Konflikt, eigener Antrag und Unbeka
       and weg_ == {PD_: 'Konflikt', PG_: 'eigener Antrag', 'agibtsnicht': 'nicht gefunden'}, (st, r))
 e_ = next(x_ for x_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege'] if x_['id'] == PA_)
 check('… Entscheidung „Jahresplanung“ mit Namen, Protokoll', e_['status'] == 'genehmigt' and e_['entscheidung']['grund'] == f'Jahresplanung {Y}' and e_['entscheidung']['by'] == 'Gina Genehmigt'
-      and f'Jahresplanung {Y}: 1 Urlaubsanträge gesammelt genehmigt' in json.dumps(A.call('log')[1], ensure_ascii=False), e_.get('entscheidung'))
+      and f'Jahresplanung {Y}: 1 Urlaubsantrag gesammelt genehmigt' in json.dumps(A.call('log')[1], ensure_ascii=False), e_.get('entscheidung'))
 check('… nochmals: schon entschieden', GI.call('hr_planung_freigeben', {'jahr': Y, 'ids': [PA_]})[1]['uebersprungen'] == [{'id': PA_, 'grund': 'nicht offen'}])
 A.call('hr_eintrag_save', {'id': PG_, 'stornieren': True})   # Gina ist bei Paul nicht „eigen“, aber Administrator reicht
 rev = P.call('mitarbeiter_hr')[1]['rev']; hr(ids['gina'], aktiv=False)
@@ -2574,6 +2574,12 @@ with sync_playwright() as p:
     check('Zeitleiste: kein Hinweis „24./31.12.“ mehr (Betriebsurlaub automatisch); Infozeile nennt die Einzeltage-Grenze',
           '24./31.12.' not in pg.text_content('#jp-zeitleiste') and 'höchstens 4 einzelne Urlaubstage' in pg.text_content('#jp-info'), pg.text_content('#jp-info'))
     pg.screenshot(path=os.path.join(SH, 'hr_planung_1280.png'), full_page=True)
+    pg.set_viewport_size({'width': 390, 'height': 800}); breit_ = {}
+    for d_ in ('hamburg', 'cyber'):   # breite Schrift: „Planung abschließen und Jahresübersicht senden“ bricht um
+        pg.evaluate("(d) => document.documentElement.setAttribute('data-design', d)", d_); pg.evaluate('document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))')
+        breit_[d_] = pg.evaluate('document.documentElement.scrollWidth')
+    check('390px Jahresplanung: auch in Designs mit breiter Schrift kein waagerechtes Scrollen', pg.is_visible('[data-jp="abschliessen"]') and max(breit_.values()) <= 390, breit_)
+    pg.evaluate("document.documentElement.removeAttribute('data-design')"); pg.set_viewport_size({'width': 1280, 'height': 900})
     # Anträge der Vorplanung: Zahl am Reiter „Jahresplanung“, unter „Anträge“ nur ein Hinweis mit Sprung
     sp_ = P.call('hr_start')[1]
     pg.click('[data-tab="antraege"]'); pg.wait_for_selector('#antraege-liste .hr-antraege-planung')

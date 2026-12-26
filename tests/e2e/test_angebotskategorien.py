@@ -96,6 +96,8 @@ with sync_playwright() as p:
     check('leer: Hinweis und Vorschlag-Knopf', 'Noch keine Angebotskategorien' in a.inner_text('#view-kategorien') and a.locator('#ak-vorschlag').count() == 1
           and a.locator('#ak-freiliste li[data-v]').count() == len(VK))
     a.click('#ak-vorschlag'); a.wait_for_selector('#view-kategorien .ak-kat')
+    lage = a.evaluate("(() => { const f = document.querySelector('.ak-frei'); return [getComputedStyle(f).position, Math.round(f.getBoundingClientRect().top - f.parentElement.getBoundingClientRect().top)]; })()")
+    check('„Ohne Kategorie“ beginnt auf der Höhe der Liste und bleibt beim Scrollen stehen', lage == ['sticky', 0], lage)
     namen = a.eval_on_selector_all('.ak-kat [data-ak="name"]', 'xs => xs.map(x => x.value)')
     vks = a.eval_on_selector_all('.ak-kat', 'ks => ks.map(k => [...k.querySelectorAll(".ak-vks li[data-v]")].map(l => l.dataset.v))')
     check('Vorschlag: heutige Abschnitte in ihrer Reihenfolge, VK-Gruppen aus den Artikeln', namen == SEK and vks == [['1050'], ['1910'], ['1810'], ['1990']], (namen, vks))

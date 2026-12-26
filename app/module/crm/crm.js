@@ -127,7 +127,9 @@
     : k.angebote.map((a) => `<div>${esc(a)}</div>`).join('') || '<span class="gedaempft">ohne Angebot</span>');
   const anschrift = (k) => [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const firmaKnopf = (k) => `<button type="button" class="crm-firma" data-oeffnen="${esc(k.key)}">${esc(k.firma || 'Ohne Firmenname')}</button>`;
-  const opts = (liste, wert_, leer = '') => (leer !== null ? `<option value="">${esc(leer)}</option>` : '') + liste.map((v) => `<option value="${esc(v)}"${v === wert_ ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  const opts = (liste, wert_, leer = '', text = (v) => v) => (leer !== null ? `<option value="">${esc(leer)}</option>` : '') + liste.map((v) => `<option value="${esc(v)}"${v === wert_ ? ' selected' : ''}>${esc(text(v))}</option>`).join('');
+  /* „Donnerstag - 14-tägig (gerade KW)“ → „Do, gerade KW“: in der Spalte „Wann“ bleibt die richtige Woche lesbar; gespeichert wird der volle Text */
+  const rhythmusKurz = (r) => r.replace(/^(\S\S)\S* - /, '$1, ').replace(/14-tägig \((.+)\)/, '$1');
   const vOpts = (wert_, leer = 'Alle Vertreter') => `<option value="">${esc(leer)}</option>` + S.d.vertreter.map((v) => `<option value="${esc(v.nr)}"${v.nr === wert_ ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
 
   /* Anruf-Rhythmus: in wie vielen Tagen ist der nächste Termin? (wöchentlich, 14-tägig gerade/ungerade KW; „Monatlich“ ohne Tag) */
@@ -280,8 +282,8 @@
      änderbar (Inhaber 02.12.2026) */
   function wannZelle(k) {
     if (!darf()) return (k.crm.rhythmus1 ? esc(k.crm.rhythmus1) : '<span class="gedaempft">—</span>') + (k.crm.rhythmus2 ? `<div class="gedaempft">Wiedervorlage 2: ${esc(k.crm.rhythmus2)}</div>` : '');
-    return `<select data-feld="rhythmus1" data-key="${esc(k.key)}" aria-label="Wann ${esc(k.firma)}">${opts(S.d.rhythmen, k.crm.rhythmus1, '— nicht festgelegt —')}</select>`
-      + `<label class="crm-zweit">Wiedervorlage 2<select data-feld="rhythmus2" data-key="${esc(k.key)}" aria-label="Wiedervorlage 2 ${esc(k.firma)}">${opts(S.d.rhythmen, k.crm.rhythmus2, '— nicht festgelegt —')}</select></label>`;
+    return `<select data-feld="rhythmus1" data-key="${esc(k.key)}" aria-label="Wann ${esc(k.firma)}" title="${esc(k.crm.rhythmus1 || '')}">${opts(S.d.rhythmen, k.crm.rhythmus1, 'nicht festgelegt', rhythmusKurz)}</select>`
+      + `<label class="crm-zweit">Wiedervorlage 2<select data-feld="rhythmus2" data-key="${esc(k.key)}" aria-label="Wiedervorlage 2 ${esc(k.firma)}" title="${esc(k.crm.rhythmus2 || '')}">${opts(S.d.rhythmen, k.crm.rhythmus2, 'nicht festgelegt', rhythmusKurz)}</select></label>`;
   }
   /* Durchsuchbarer Text eines Kunden (Kundenliste und Kartensuche), zwischengespeichert bis zum nächsten Laden */
   function suchText(k) {
@@ -906,7 +908,7 @@
     offenKey = key;
     basis = { key, kontakte: k.crm.kontakte };
     const akq = k.art === 'akquise' ? k.akquise : null, bereich = akq ? akq.bereich : k.crm.segment;
-    $('#kunde-kicker').textContent = [akq ? 'Akquise' : k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), bereich !== 'Nicht zugeordnet' ? bereich : '', akq ? '' : k.crm.status].filter(Boolean).join(' · ');
+    $('#kunde-kicker').textContent = [akq ? 'Akquise' : k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), bereich !== 'Nicht zugeordnet' ? bereich : '', akq ? '' : k.crm.status].filter((x, i, alle) => x && alle.indexOf(x) === i).join(' · ');
     $('#kunde-titel').textContent = k.firma || 'Kunde';
     $('#kunde-sub').textContent = [anschrift(k), akq ? (akq.vonName ? 'gezogen von ' + akq.vonName : '') : vName(k.vertreter) ? 'Vertreter ' + vName(k.vertreter) : 'ohne Vertreter',
       k.crm.geaendert ? `zuletzt geändert ${deZeit(k.crm.geaendert)} von ${k.crm.geaendertVon}` : ''].filter(Boolean).join(' · ');

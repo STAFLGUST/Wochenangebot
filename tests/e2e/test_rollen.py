@@ -481,6 +481,8 @@ with sync_playwright() as pw:
     a.click('.rl-zeile[data-rl-modul="bestand"] .rl-z-kopf'); a.wait_for_selector('.rl-zeile-det [data-rl-key="bestand.sehen"]')
     check('390 px: Rechte direkt unter der Zeile', a.get_attribute('.rl-zeile[data-rl-modul="bestand"] .rl-z-kopf', 'aria-expanded') == 'true'
           and a.locator('.rl-zeile-det .rl-stufen button').count() >= 3)
+    raus = a.evaluate("[...document.querySelectorAll('.rl-stufen button')].filter((e) => e.offsetParent).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), k = e.getBoundingClientRect(); return [e.innerText.trim(), Math.round(a.left - k.left), Math.round(k.right - a.right)]; }).filter((x) => x[1] < 0 || x[2] < 0)")
+    check('390 px: jede Stufe passt in ihr Feld', not raus, raus)
     a.click('.rl-zeile-det [data-rl-vorschau="bestand.einkaufspreise"]'); a.wait_for_selector('.rl-zeile-det figure.rv')
     a.screenshot(path=SH + '/rollen-390.png', full_page=True)
     check('390 px: kein waagerechtes Scrollen', a.evaluate('document.documentElement.scrollWidth') <= 390)

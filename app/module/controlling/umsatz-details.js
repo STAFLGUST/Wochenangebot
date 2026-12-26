@@ -158,7 +158,7 @@
           <p>${esc([d.dim === 'kunde' || d.dim === 'artikel' ? sub : '', zeit, filter].filter(Boolean).join(' · '))}</p></div>
         <button type="button" class="ctl-rund" data-schliessen aria-label="Schließen">${F.ICON.zu}</button></div>
       <div class="dlg-body">${kennzahlen()}
-        <div class="ctl-ud-monate"><div class="ctl-ua-svgwrap" data-ud-diagramm></div></div>
+        <div class="ctl-ud-monate"><div class="ctl-ua-svgwrap stafl-streifen" data-ud-diagramm></div></div>
         ${inhalt}</div>
       <div class="dlg-foot"><button type="button" class="btn ctl-ud-filter" data-ud-filter>Als Filter übernehmen</button><button type="button" class="btn" data-ud-csv>CSV</button>
         <span class="spacer"></span><button type="button" class="btn" data-schliessen>Schließen</button></div></div>`;

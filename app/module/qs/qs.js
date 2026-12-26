@@ -52,6 +52,7 @@
   const ortstag = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); };   // Kalendertag in deutscher Zeit (wie ortstag() im Server), ungültig → ''
   const zeitpunkt = (t) => { const d = new Date(t); return isNaN(d) ? '' : window.STAFL_FORMAT.datumZeit(d); };   // 02.11.2026, 14:05 wie überall
   const zahl = (n) => window.STAFL_FORMAT.zahl(n, 0, 2);   // echtes Minus wie überall (format.js)
+  const mehrzahl = (n, eins, viele) => `${zahl(n)} ${n === 1 ? eins : viele}`;
   const seitText = (f) => (f.versaeumtAb ? ` seit ${esc(datum(f.versaeumtAb))}` : '');   // nur die letzten 1000 Perioden gezählt (qs_faelligkeit_kern)
   const darf = (r) => !!(S.d && S.d.rechte && S.d.rechte[r]);
   const natCmp = (a, b) => String(a).localeCompare(String(b), 'de', { numeric: true, sensitivity: 'base' });
@@ -106,7 +107,7 @@
     $('#qm-p-neu').hidden = !darf('freigeben');
     $('#qm-datei-wahl').accept = (d.ablage ? d.ablage.arten : []).map((e) => '.' + e).join(',');
     const gel = d.dokumente.filter((x) => istGelenkt(x) && x.zustand !== 'eingezogen').length;
-    $('#qm-unterzeile').textContent = `IFS Wholesale · ${zahl(d.kapitel.length)} Kapitel · ${zahl(gel)} gelenkte Dokumente · ${zahl(d.handbuch.filter((a) => !a.entfallen).length)} Handbuch-Abschnitte · ${zahl(d.pruefungen.filter((p) => p.aktiv).length)} Prüfungen`;
+    $('#qm-unterzeile').textContent = `IFS Wholesale · ${zahl(d.kapitel.length)} Kapitel · ${mehrzahl(gel, 'gelenktes Dokument', 'gelenkte Dokumente')} · ${mehrzahl(d.handbuch.filter((a) => !a.entfallen).length, 'Handbuch-Abschnitt', 'Handbuch-Abschnitte')} · ${mehrzahl(d.pruefungen.filter((p) => p.aktiv).length, 'Prüfung', 'Prüfungen')}`;
   }
   async function neuLaden() {
     const r = await api('qs_start');
@@ -727,8 +728,8 @@
     $('#qm-h-ueber').textContent = k ? `Kapitel ${k.id}` : 'QM-Handbuch';
     $('#qm-h-titel').textContent = k ? k.titel : 'Alle Kapitel';
     const letzte = (k ? sicht.filter((a) => a.kapitel === k.id) : sicht).flatMap((a) => (a.aenderungen || []).map((c) => c.datum)).filter(Boolean).sort().pop();
-    $('#qm-h-meta').textContent = (k ? [k.zustaendig ? 'Zuständig ' + werName(k.zustaendig) : '', k.vertreter ? 'Vertreter ' + werName(k.vertreter) : '', `${zahl(liste.length + (ziel ? 1 : 0))} Abschnitte`]
-      : [`${zahl(sicht.length)} Abschnitte in ${zahl(new Set(sicht.map((a) => a.kapitel)).size)} Kapiteln`, q ? `Suche „${q}“` : '']).concat(letzte ? [`letzte Änderung ${datum(letzte)}`] : []).filter(Boolean).join(' · ');
+    $('#qm-h-meta').textContent = (k ? [k.zustaendig ? 'Zuständig ' + werName(k.zustaendig) : '', k.vertreter ? 'Vertreter ' + werName(k.vertreter) : '', mehrzahl(liste.length + (ziel ? 1 : 0), 'Abschnitt', 'Abschnitte')]
+      : [`${mehrzahl(sicht.length, 'Abschnitt', 'Abschnitte')} in ${mehrzahl(new Set(sicht.map((a) => a.kapitel)).size, 'Kapitel', 'Kapiteln')}`, q ? `Suche „${q}“` : '']).concat(letzte ? [`letzte Änderung ${datum(letzte)}`] : []).filter(Boolean).join(' · ');
     $('#qm-h-ziel').hidden = !ziel;
     $('#qm-h-ziel').innerHTML = ziel ? `<b>Ziel.</b> ${esc(ziel.text)}${darf('freigeben') ? ` <button class="btn sm ghost" type="button" data-abschnitt="${esc(ziel.id)}">Ändern</button>` : ''}` : '';
     let html = '', kapAlt = null;
@@ -811,13 +812,13 @@
       .sort((a, b) => (a.intervall === 'anlass') - (b.intervall === 'anlass') || natCmp(a.kapitel, b.kapitel) || natCmp(a.titel, b.titel));
     const heute = S.d.heute.slice(0, 7);
     const monate = Array.from({ length: 12 }, (_, i) => plusMonate(heute, i - 6));
-    $('#qm-p-unter').textContent = `${zahl(S.d.pruefungen.filter((p) => p.aktiv).length)} aktive Prüfungen · ${monatName(monate[0])} bis ${monatName(monate[11])} · täglich = jeder Arbeitstag (Mo–Fr ohne Feiertage)`;
+    $('#qm-p-unter').textContent = `${mehrzahl(S.d.pruefungen.filter((p) => p.aktiv).length, 'aktive Prüfung', 'aktive Prüfungen')} · ${monatName(monate[0])} bis ${monatName(monate[11])} · täglich = jeder Arbeitstag (Mo–Fr ohne Feiertage)`;
     const kopf = `<div class="qm-plan-zeile kopf"><span>Prüfung</span>${monate.map((m) => `<span class="${m === heute ? 'heute' : ''}">${esc(monatName(m))}</span>`).join('')}<span>Fällig</span><span></span></div>`;
     const zeilen = liste.map((p) => {
       const f = p.faellig || {};
       const ausf = (p.ausfuehrende || []).map(mitarbeiterName).filter(Boolean);
       const sub = [p.kapitel, ivKurz(p.intervall), p.zustaendig ? 'Zuständig ' + p.zustaendig : '', ausf.length ? ausf.slice(0, 2).join(', ') + (ausf.length > 2 ? ` +${ausf.length - 2}` : '') : ''].filter(Boolean).join(' · ');
-      const mitte = p.intervall === 'anlass' || !p.aktiv ? `<span class="qm-bedarf">${p.aktiv ? 'bei Bedarf' : 'inaktiv'} · ${zahl(f.anzahl || 0)} Nachweise${f.letzter ? ', zuletzt ' + esc(datum(f.letzter)) : ''}</span>` : planZellen(p);
+      const mitte = p.intervall === 'anlass' || !p.aktiv ? `<span class="qm-bedarf">${p.aktiv ? 'bei Bedarf' : 'inaktiv'} · ${mehrzahl(f.anzahl || 0, 'Nachweis', 'Nachweise')}${f.letzter ? ', zuletzt ' + esc(datum(f.letzter)) : ''}</span>` : planZellen(p);
       return `<div class="qm-plan-zeile qm-klick${p.aktiv ? '' : ' qm-aus'}${istMeine(p) ? ' qm-meine' : ''}" data-pruefung="${esc(p.id)}"><span class="qm-plan-titel"><b>${esc(p.titel)}</b><span>${esc(sub)}</span></span>${mitte}<span>${faelligChip(p)}${f.art === 'kalender' && f.versaeumtAnzahl ? `<span class="qm-sub">${zahl(f.versaeumtAnzahl)} versäumt${seitText(f)}</span>` : ''}</span><span>${darfNachweis(p) ? `<button class="btn sm" type="button" data-nachweis="${esc(p.id)}">Nachweis</button>` : ''}</span></div>`;
     }).join('');
     $('#qm-p-liste').innerHTML = `<div class="qm-plan">${kopf}${zeilen || `<p class="qm-leerzeile">${S.d.pruefungen.length ? 'Keine passenden Prüfungen.' : 'Der Prüfplan ist noch leer.'}</p>`}</div>`;
@@ -1144,7 +1145,7 @@
         const bewertet = p.fristen.filter((f) => f.status !== 'offen'), ok = bewertet.filter((f) => f.status === 'eingehalten').length;
         const farbe = bewertet.some((f) => f.status === 'ueberfaellig' || f.status === 'nie') ? 'rot' : bewertet.some((f) => f.status === 'verspaetet') ? 'gelb' : 'gruen';
         gesamt = bewertet.length ? `${chip(`${ok}/${bewertet.length} Fristen`, farbe)}` : '<span class="qm-sub">keine Frist im Zeitraum</span>';
-      } else gesamt = `<span class="qm-sub">${zahl(p.nachweise)} Nachweise</span>`;
+      } else gesamt = `<span class="qm-sub">${mehrzahl(p.nachweise, 'Nachweis', 'Nachweise')}</span>`;
       return `<tr><td class="qm-b-titel"><b>${esc(p.titel)}</b><span class="qm-sub">${esc(sub)}</span></td>${zellen}<td class="qm-b-gesamt">${gesamt}</td></tr>`;
     }).join('');
     return `<div class="qm-plan-wrap"><table class="qm-tabelle qm-b-matrix"><thead>${kopf}</thead><tbody>${zeilen}</tbody></table></div>
@@ -1219,12 +1220,12 @@
         ${bKpi('Maßnahmen offen', zahl(m.offen), `${zahl(m.ueberfaellig)} über der Frist · ${zahl(m.erfasst)} neu · ${zahl(m.abgeschlossen)} wirksam abgeschlossen`, m.ueberfaellig ? 'warn' : '')}
         ${bKpi('Gültige Dokumente', zahl(d.gueltig), `${zahl(d.freigaben)} ${d.freigaben === 1 ? 'Freigabe' : 'Freigaben'} im Zeitraum · ${zahl(d.faellig)} Überprüfung fällig`, d.faellig ? 'gelb' : '')}
       </div>
-      ${bAbschnitt('Prüfplan je Monat', `${zahl(p.pruefungen)} aktive Prüfungen · ${zahl(p.nachweise)} Nachweise im Zeitraum`, bMatrix(b))}
+      ${bAbschnitt('Prüfplan je Monat', `${mehrzahl(p.pruefungen, 'aktive Prüfung', 'aktive Prüfungen')} · ${mehrzahl(p.nachweise, 'Nachweis', 'Nachweise')} im Zeitraum`, bMatrix(b))}
       ${bAbschnitt('Versäumnisse und Fristen', 'Versäumte Perioden als zusammenhängende Bereiche; längere Intervalle mit verspäteter, überfälliger oder fehlender Prüfung', bVersaeumnisse(b))}
       ${bAbschnitt('Abweichungen', 'Nachweise mit Ergebnis „Abweichung“ und die zugehörige Maßnahme', bAbweichungen(b))}
       ${bAbschnitt('Maßnahmen', 'Im Zeitraum offene, neu erfasste oder abgeschlossene Maßnahmen · Status Stand ' + datum(b.heute), bMassnahmen(b))}
       ${bAbschnitt('Dokumentenlenkung', `${zahl(d.freigaben)} ${d.freigaben === 1 ? 'Freigabe' : 'Freigaben'} · ${zahl(d.ueberprueft)} ohne Änderung überprüft · ${zahl(d.eingezogen)} eingezogen · ${zahl(d.inArbeit)} in Überarbeitung oder Prüfung · ${zahl(d.ohneFreigabe)} noch nie freigegeben`, bDokumente(b))}
-      ${bAbschnitt('QM-Handbuch', `${zahl(k.handbuch)} Änderungen im Zeitraum`, bHandbuch(b))}`;
+      ${bAbschnitt('QM-Handbuch', `${mehrzahl(k.handbuch, 'Änderung', 'Änderungen')} im Zeitraum`, bHandbuch(b))}`;
   }
 
   /* ---------- Eingabemasken: gemeinsame Hilfen ---------- */
@@ -1241,6 +1242,13 @@
     m.textContent = fehlerText(r, 'Speichern fehlgeschlagen');
     if (r.status === 409 && r.data.code === 'konflikt') await neuLaden();
     return null;
+  }
+  /* Rückfrage im eigenen Fenster → true/false; „Abbrechen“ (dort liegt der Fokus) und Escape heißen nein */
+  function frage(titel, text, ja) {
+    const d = $('#dlg-frage');
+    $('#fr-titel').textContent = titel; $('#fr-text').textContent = text; $('#fr-ja').textContent = ja;
+    d.returnValue = '';
+    return new Promise((fertig) => { d.addEventListener('close', () => fertig(d.returnValue === 'ja'), { once: true }); oeffne(d); $('#fr-nein').focus(); });
   }
   /* Grund abfragen → Text oder null (abgebrochen) */
   function frageGrund(titel, text, label, pflicht) {
@@ -1304,7 +1312,7 @@
      ruft zeigen() auf), organigramm.js als STAFL_QS.organigramm (renderDok ruft karte(x) auf). */
   window.STAFL_QS = { $, $$, S, esc, api, senden, oeffne, toast, fehlerText, zeigeAnmeldung, datum, zeitpunkt, wer, werName, icon, chip, optionen, natCmp,
     verweisDok, gueltige, offene, naechsteVersion, darf, neuLaden, csrfNeu, oeffneDok, speichereDatei, verfahren: null, organigramm: null,
-    zahl, leerzeile, aktiv, istGelenkt, kapitelText, groesseText, frageGrund, dateiSenden, hochladen, herunterladen, waehleDateien, ladenHtml,
+    zahl, leerzeile, aktiv, istGelenkt, kapitelText, groesseText, mehrzahl, frage, frageGrund, dateiSenden, hochladen, herunterladen, waehleDateien, ladenHtml,
     ablageZone, dateienText, archiv: null };
   document.addEventListener('DOMContentLoaded', () => { laden().catch(() => fehler('Keine Verbindung zum Server.')); });
 })();

@@ -333,8 +333,10 @@ PLAN = r['dokument']['id']
 dialoge = []
 
 
-def antwort(ja):
-    return lambda d: (dialoge.append(d.message), d.accept() if ja else d.dismiss())
+def antworten(pg, ja):
+    """Rückfrage im eigenen Fenster (#dlg-frage, nie das Fenster des Browsers): Text merken, bestätigen oder abbrechen"""
+    pg.wait_for_selector('#dlg-frage[open]'); dialoge.append(pg.text_content('#fr-text'))
+    pg.click('#fr-ja' if ja else '#fr-nein'); pg.wait_for_selector('#dlg-frage', state='hidden')
 
 
 def baum(pg):
@@ -425,7 +427,11 @@ with sync_playwright() as pw:
           and abs(r['Disposition']['t'] - r['Einkauf']['t']) < 1 and r['Disposition']['t'] > r['Qualitätsmanagementbeauftragte']['b'], r)
     pg.locator('#og-baum .og-kasten', has_text='Vertrieb').click(); pg.click('[data-og-tat="loeschen"]')
     check('Löschen ohne Unterstellen ohne Rückfrage', 'Vertrieb' not in baum(pg) and pg.is_hidden('#og-felder') and not dialoge)
-    pg.once('dialog', antwort(False)); pg.click('#og-zu')
+    pg.keyboard.press('Escape'); pg.wait_for_selector('#dlg-frage[open]')
+    check('Rückfrage im eigenen Fenster: der Fokus liegt auf „Abbrechen“', pg.evaluate("document.activeElement.id") == 'fr-nein')
+    pg.keyboard.press('Escape'); pg.wait_for_selector('#dlg-frage', state='hidden')
+    check('Escape in der Rückfrage heißt nein: das Organigramm bleibt offen', pg.is_visible('#dlg-og'))
+    pg.click('#og-zu'); antworten(pg, False)
     check('Schließen mit ungespeicherten Änderungen fragt nach (abgelehnt: bleibt offen)', dialoge == ['Ungespeicherte Änderungen am Organigramm verwerfen?'] and pg.is_visible('#dlg-og'), dialoge)
     pg.click('#og-vorschau')
     check('PDF-Vorschau mit ungespeicherten Änderungen: erst speichern', 'zuerst speichern' in meldung(pg, 'zuerst speichern'))
@@ -447,8 +453,7 @@ with sync_playwright() as pw:
     pg.fill('#og-titel-in', '')
     pg.click('#og-speichern')
     check('Fehler des Servers erscheint im Fenster', 'benennen' in meldung(pg, 'benennen'))
-    pg.once('dialog', antwort(True))
-    pg.click('#og-zu'); pg.wait_for_selector('#dlg-og', state='hidden')
+    pg.click('#og-zu'); antworten(pg, True); pg.wait_for_selector('#dlg-og', state='hidden')
     check('Schließen nach Rückfrage verwirft die Änderung', 'Einkauf' in [k['titel'] for k in dok(Be, PLAN)['versionen'][0]['organigramm']['knoten']])
     with pg.expect_download() as dl:
         pg.click('#qm-dk [data-og="vorschau"]')
@@ -467,26 +472,22 @@ with sync_playwright() as pw:
     check('nach „Schließen“ mit Verwerfen keine Frage nach einer gesicherten Zeichnung', pg.is_hidden('#og-wieder'))
     pg.locator('#og-liste .og-zeile').first.click(); pg.fill('#og-hinweis', 'aus dem Browser')
     check('andere Person speichert denselben Entwurf', andere_person_speichert('von Vera'))
-    pg.evaluate("""() => { const c = window.confirm; window.confirm = (t) => { window.beimFragen = [document.querySelector('#og-speichern').disabled, document.querySelector('#og-koerper').inert];
-      window.confirm = c; return c.call(window, t); }; }""")
-    dialoge.clear(); pg.once('dialog', antwort(False))
-    pg.click('#og-speichern'); meldung(pg, 'Nicht gespeichert')
+    dialoge.clear(); pg.click('#og-speichern'); pg.wait_for_selector('#dlg-frage[open]')
+    gesperrt = pg.evaluate("() => [document.querySelector('#og-speichern').disabled, document.querySelector('#og-koerper').inert]")
+    antworten(pg, False); meldung(pg, 'Nicht gespeichert')
     check('Konflikt abgelehnt: Rückfrage nennt die andere Person, eigene Fassung bleibt im Fenster, nichts überschrieben', dialoge == ['Inzwischen geändert von Vera Verwalten – Ihre Fassung trotzdem speichern?']
           and pg.input_value('#og-hinweis') == 'aus dem Browser' and pg.is_enabled('#og-speichern') and gf_hinweis() == 'von Vera', (dialoge, gf_hinweis()))
-    check('während der Rückfrage bleiben Speichern und Zeichnung gesperrt (kein zweiter Lauf)', pg.evaluate('() => window.beimFragen') == [True, True], pg.evaluate('() => window.beimFragen'))
+    check('während der Rückfrage bleiben Speichern und Zeichnung gesperrt (kein zweiter Lauf)', gesperrt == [True, True], gesperrt)
     check('andere Person speichert noch einmal', andere_person_speichert('wieder von Vera'))
-    dialoge.clear(); pg.once('dialog', antwort(True))
-    pg.click('#og-speichern'); meldung(pg, 'Organigramm gespeichert.')
+    dialoge.clear(); pg.click('#og-speichern'); antworten(pg, True); meldung(pg, 'Organigramm gespeichert.')
     check('Konflikt bestätigt: eigene Fassung mit neuem Stand gespeichert', len(dialoge) == 1 and gf_hinweis() == 'aus dem Browser', (dialoge, gf_hinweis()))
     pg.fill('#og-hinweis', 'während des Speicherns')
     pg.evaluate("() => { const f = window.fetch; const halt = new Promise((r) => { window.weiter = r; }); window.fetch = async (...a) => { window.fetch = f; await halt; return f(...a); }; }")
     pg.click('#og-speichern')
     check('während des Speicherns: Zeichnung und Speichern gesperrt', pg.is_disabled('#og-speichern')
           and pg.evaluate("() => { const i = document.querySelector('#og-hinweis'); i.focus(); return document.activeElement !== i && document.querySelector('#og-koerper').inert; }"))
-    ja = antwort(True); dialoge.clear(); pg.on('dialog', ja)
     pg.keyboard.press('Escape'); pg.keyboard.press('Escape'); pg.click('#og-zu'); pg.click('#og-fuss [data-og-tat="schliessen"]')
-    check('während des Speicherns: Esc, × und „Schließen“ warten (keine Rückfrage, Fenster bleibt)', not dialoge and pg.is_visible('#dlg-og'), dialoge)
-    pg.remove_listener('dialog', ja)
+    check('während des Speicherns: Esc, × und „Schließen“ warten (keine Rückfrage, Fenster bleibt)', pg.is_hidden('#dlg-frage') and pg.is_visible('#dlg-og'))
     pg.evaluate('() => window.weiter()'); meldung(pg, 'Organigramm gespeichert.')
     check('nach dem Speichern wieder frei', not pg.evaluate("() => document.querySelector('#og-koerper').inert") and gf_hinweis() == 'während des Speicherns')
     pg.fill('#og-hinweis', 'nach der Abmeldung')
@@ -528,8 +529,7 @@ with sync_playwright() as pw:
     pg.screenshot(path=os.path.join(SH, 'qs_organigramm_wiederherstellen_1280_light.png'))
     pg.click('[data-og-tat="wiederherstellen"]'); pg.locator('#og-liste .og-zeile').first.click()
     check('wiederhergestellt: eigene Eingabe wieder da, Frage weg, Speichern frei', pg.input_value('#og-hinweis') == 'gesichert' and pg.is_hidden('#og-wieder') and pg.is_enabled('#og-speichern'))
-    dialoge.clear(); pg.once('dialog', antwort(True))
-    pg.click('#og-speichern'); meldung(pg, 'Organigramm gespeichert.')
+    dialoge.clear(); pg.click('#og-speichern'); antworten(pg, True); meldung(pg, 'Organigramm gespeichert.')
     check('wiederhergestellte Zeichnung: Rückfrage wegen der fremden Änderung, dann gespeichert', dialoge == ['Inzwischen geändert von Vera Verwalten – Ihre Fassung trotzdem speichern?']
           and gf_hinweis() == 'gesichert', (dialoge, gf_hinweis()))
     pg.click('#og-zu'); pg.wait_for_selector('#dlg-og', state='hidden')
@@ -578,7 +578,7 @@ with sync_playwright() as pw:
     oeffne_dok(pg, PLAN)
     pg.click('#qm-dk [data-og="bearbeiten"]'); pg.wait_for_selector('#dlg-og[open] .og-kasten')
     pg.locator('#og-liste .og-zeile').first.click()
-    dialoge.clear(); pg.once('dialog', antwort(True)); pg.click('[data-og-tat="loeschen"]')
+    dialoge.clear(); pg.click('[data-og-tat="loeschen"]'); antworten(pg, True)
     check('alle Stellen gelöscht: Hinweis, dass Speichern das Organigramm entfernt', dialoge == ['„Geschäftsführung“ mit 3 untergeordneten Stellen löschen?']
           and 'nimmt das Organigramm aus dem Entwurf' in pg.text_content('#og-baum') and pg.is_enabled('#og-speichern'), dialoge)
     pg.click('#og-speichern'); meldung(pg, 'Organigramm gespeichert.')
@@ -589,11 +589,10 @@ with sync_playwright() as pw:
     pg.click('[data-og-tat="erste"]')
     check('andere Person verwirft den Entwurf und beginnt einen neuen', V.call('qs_version_schritt', {'dokument': PLAN, 'rev': dok(V, PLAN)['rev'], 'schritt': 'verwerfen', 'grund': 'neu'})[0] == 200
           and V.call('qs_version_save', {'dokument': PLAN, 'rev': dok(V, PLAN)['rev'], 'aenderungen': 'Neu angelegt'})[0] == 200)
-    dialoge.clear(); pg.once('dialog', antwort(True))
     pg.click('#og-speichern'); meldung(pg, 'verworfen oder freigegeben')
     offen = [v for v in dok(Be, PLAN)['versionen'] if v['status'] == 'entwurf']
-    check('Speichern im alten Fenster: klare Meldung, keine Rückfrage, neuer Entwurf ohne Organigramm', not dialoge and len(offen) == 1 and 'organigramm' not in offen[0]
-          and pg.is_visible('#dlg-og'), (dialoge, offen))
+    check('Speichern im alten Fenster: klare Meldung, keine Rückfrage, neuer Entwurf ohne Organigramm', pg.is_hidden('#dlg-frage') and len(offen) == 1 and 'organigramm' not in offen[0]
+          and pg.is_visible('#dlg-og'), offen)
     ctx.close()
     br.close()
 check('keine JavaScript-Fehler', not fehler, fehler[:5])

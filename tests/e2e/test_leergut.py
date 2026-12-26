@@ -943,6 +943,10 @@ with sync_playwright() as p:
     check('Konto: Adresse #konten/<Partner>, Karte je Lademittel mit Saldo, bestätigt (31.01.2026) und offen', pg.url.endswith('#konten/' + SP)
           and pg.locator('.lg-saldo').count() == 3 and vz(saldo_sp['e2']) in karten and 'davon bestätigt (31.01.2026)' in karten and 'davon offen' in karten, karten)
     check('Konto: Bewegungen mit laufendem Saldo und Herkunft', '= ' + vz(saldo_sp['e2']) in text(pg, '#lg-k-detail') and 'aus Excel' in text(pg, '#lg-k-detail'))
+    # viele Partner (Liste im Test verlängert): das Suchfeld behält seine Höhe, nur die Liste rollt
+    hoehe = pg.evaluate("""() => { const l = document.querySelector('.lg-liste'), n = l.children.length; while (l.children.length < 60) l.append(l.firstElementChild.cloneNode(true));
+      const h = ['#lg-k-suche', '#lg-k-art'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height)); while (l.children.length > n) l.lastElementChild.remove(); return h; }""")
+    check('Konten: Suchfeld auch bei 60 Partnern so hoch wie die Auswahl darunter', hoehe[0] == hoehe[1] and hoehe[0] >= 36, hoehe)
     pg.fill('#lg-k-suche', 'schlacht')
     check('Konten: Suche', pg.locator('#lg-k-liste [data-konto]').count() == 1)
     pg.fill('#lg-k-suche', '')

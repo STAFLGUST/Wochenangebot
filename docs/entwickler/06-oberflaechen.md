@@ -568,6 +568,11 @@ Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit P
   - Gekürzte Texte (`text-overflow: ellipsis`) tragen den vollen Text im `title`; Platzhalter langer Felder enden mit „…“
     (`app.css`, gilt für alle Seiten).
   - Einzahl/Mehrzahl immer passend („1 Markt“, „3 Märkte“).
+  - Einheiten behalten ihre Schreibweise auch in groß geschriebenen Beschriftungen: `Preis <span class="einh">€/kg</span>`
+    (`app.css`, geprüft in `einheit`).
+  - Einspaltige Raster in Fenstern mit `minmax(0, 1fr)` statt `1fr` – sonst macht ein langer Eintrag einer Auswahl das
+    Fenster am Handy breiter als den Bildschirm (`einheit` probiert es in jedem Fenster aus).
+  - Karten und Marken über Schriftfarbe oder Fläche zurücknehmen statt über `opacity` – sonst fällt die Schrift unter 4,5:1.
 - Eine Schleife in `admin.js` verdrahtet beim Laden **jeden** `<dialog>` der Seite: Escape oder ein Element mit
   `data-close` schließt, nicht während `data-busy` (Speichern läuft). **Auf allen Seiten** (theme.js) schützt jedes Fenster
   getippte Eingaben in einem `<form>` (ohne Formular: Textfelder und Felder mit `data-mit-warnung`) vor einem versehentlichen
@@ -889,7 +894,9 @@ Glas; Modulfarben nur an den Symbolen.
   feiner Linie (36 px). Seiten mit dem Seitenkopf `.r-seitenkopf` (Versand, Container-Import) setzen ihn nicht selbst:
   `rahmen.js` (`startKnopf`) stellt ihn vor den Titel und das Symbol der Anwendung (Registersymbol, Farbe über
   `data-symbol`) vor den Namen; Ziel wie der Eintrag „Start“ der Leiste (nicht auf der Startseite). Die Gruppe `einheit`
-  vergleicht Lage von „Start“ und Größe des Namens auf allen Modulseiten.
+  vergleicht Lage von „Start“ und Größe des Namens auf allen Modulseiten. Seiten mit eigenem Kopf (`<header>` mit „Start“ und
+  Modulname) geben dem Symbol `data-symbol="<Registersymbol>"` (Farbe wie in Seitenleiste und Kachel); Kopfhöhe (40 px) und
+  Abstand zur Reiterleiste setzt `rahmen.css`, die Module geben der Leiste keinen eigenen Abstand nach oben.
 - **Unter 900 px** setzt `rahmen.js` eine Kopfzeile mit Menüknopf (`#r-menue`, `aria-expanded`) vor den Inhalt; die
   Leiste wird zum Menü (unsichtbar und nicht per Tab erreichbar, solange zu). Escape, Klick daneben oder Tab aus dem
   Menü schließt es; bewegt wird sie nur beim Öffnen/Schließen (`r-bewegung`), nicht beim Wechsel der Fensterbreite.
@@ -990,8 +997,8 @@ Registersymbole (`icon` in `regeln/module.toml`) über `ICON` in `dashboard.js` 
 
 - Schrift Geist / Geist Mono lokal aus `app/assets/fonts/` (`--font`, `--mono`); keine fremden Server.
 - Mobil wird mit **390 px** geprüft (Definition of Done), Dashboard und Kundenseite zusätzlich bis 360 px. Häufigste
-  Grenzen in den Stylesheets: 560, 640 und 860 px; im Eingabebereich zusätzlich 900 px (Fingerbedienung,
-  `pointer: coarse`: Bedienelemente ≥ 36 px) und 1600 px (Kopfzeile). Bei Fingerbedienung gilt überall (`app.css`):
+  Grenzen in den Stylesheets: 560, 640 und 860 px (die Suche der Kundenseite steht bis 1240 px in einer eigenen Zeile); im
+  Eingabebereich zusätzlich 900 px (Fingerbedienung, `pointer: coarse`: Bedienelemente ≥ 36 px) und 1600 px (Kopfzeile). Bei Fingerbedienung gilt überall (`app.css`):
   Kästchen `.check`/`.opt` 20 px in einer mindestens 36 px hohen Zeile. Nie waagerechtes Scrollen der Seite – breite
   Tabellen scrollen in ihrer Karte; Auswahlfelder, deren Text sonst abgeschnitten würde, bekommen auf schmalen
   Bildschirmen eine eigene Zeile (Sortierung der Kundenseite ≤ 480 px).

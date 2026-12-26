@@ -541,6 +541,9 @@ with sync_playwright() as p:
     check('Kontakt ohne Zentrale: Hauptansprechpartner (erster), Nummer nach der Vorwahl in Viererblöcken („0172 - 630 15 60“ → „0172 6301 560“), weitere als Hinweis',
           z_['zentrale'] == '' and z_['person'] == 'Marc Lischick' and z_['nr'] == ['Mobil0172 6301 560'] and z_['weitere'] == '+2 weitere: Herr Quadt, Ida Inhaberin'
           and z_['tel'] == ['tel:01726301560'], z_)
+    wann_ = pg.evaluate('''() => { const s = document.querySelector('#k-tabelle select[data-feld="rhythmus1"]'); s.value = 'Donnerstag - 14-tägig (gerade KW)'; const o = s.selectedOptions[0], st = getComputedStyle(s), c = document.createElement('canvas').getContext('2d');
+      c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`; return [o.text, o.value, Math.ceil(c.measureText(o.text).width), Math.floor(s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight))]; }''')
+    check('„Wann“: gerade und ungerade KW stehen lesbar in der Liste, gespeichert wird weiter der volle Text', wann_[0] == 'Do, gerade KW' and wann_[1] == 'Donnerstag - 14-tägig (gerade KW)' and wann_[2] <= wann_[3], wann_)
     check('Beschriftung „Wiedervorlage 2“ unter „Wann“ in der Liste', pg.text_content('#k-tabelle tbody tr td.wann label.crm-zweit').startswith('Wiedervorlage 2'))
     gespeichert = lambda: pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url)   # noqa: E731 – auf die Antwort warten, nicht auf die Meldung (kann vom vorigen Speichern noch stehen)
     with gespeichert():   # „Monatlich“ ohne Wochentag: kein späteres Ergebnis hängt vom Tag des Testlaufs ab
