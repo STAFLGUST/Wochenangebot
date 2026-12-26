@@ -939,7 +939,8 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit (`rw_dauer_festschreiben`) und spätestens
   beim Excel-Export – nur für die laufende und die vorige Abschlusswoche, nur solange die Woche noch nicht exportiert ist, nur für
   Märkte mit Kaufbereitschaft der Abfrage und nur ohne vorhandene Antwort (idempotent, nie über „Diese Woche anders“). Ältere
-  Wochen bleiben, wie sie waren. In „Meine Woche“ zählt ein fälliger Dauerauftrag, der automatisch bestellt wird, als erledigt.
+  Wochen bleiben, wie sie waren. In „Meine Woche“ zählt ein fälliger Dauerauftrag, der automatisch bestellt wird, als erledigt; nach
+  einem vorgezogenen Excel wird nicht mehr automatisch bestellt (`dauerAuto` falsch, im Wochenabschluss `ohne`).
   Antwortschlüssel bleiben; `pause` heißt in der Oberfläche seit 12.11.2026 „Markt pausiert“.
 - **`rewe-verlauf`**: `{"rev": 4, "liste": [{"id": "n…", "markt": "m…", "art": "notiz|telefonat|besuch|reklamation|ohne_berechnung|system",
   "text": "…", "wv": "JJJJ-MM-TT|", "erledigt": {"t", "von"}|null, "q": "hand|datenpaket", "t": "…", "von": "…", "vonId": "u…"}]}` – `system`

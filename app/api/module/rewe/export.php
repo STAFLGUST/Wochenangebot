@@ -18,7 +18,9 @@ function rw_abschluss(string $kw): array
     $jahr = (int)substr($kw, 0, 4); $ww = substr($kw, 5, 2);
     $w = rw_wochen_doc($jahr);
     $zeilen = []; $jeLw = []; $jePerson = []; $jeArtikel = []; $offen = []; $dauerOffen = []; $nachtraege = 0;
-    $geplant = $kw > rw_kw_abschluss();   // Bestellschluss noch nicht erreicht: fällige Daueraufträge werden dann automatisch bestellt
+    $ab = $w['abschluss'][$ww] ?? [];
+    $schluss = $kw <= rw_kw_abschluss();
+    $geplant = !$schluss && empty($ab['exportiert']);   // Bestellschluss noch nicht erreicht: fällige Daueraufträge werden dann automatisch bestellt (nach dem Excel nicht mehr)
     $lwName = function ($id) use ($stamm) { $l = rw_lieferweg($stamm, $id); return $l ? $l['name'] : 'Ohne Lieferweg'; };
     foreach (rw_maerkte_doc()['liste'] as $m) {
         $e = rw_antwort($w, $m['id'], $kw);
@@ -66,12 +68,11 @@ function rw_abschluss(string $kw): array
     foreach ($jePerson as $name => $x) $pListe[] = ['name' => (string)$name, 'maerkte' => $x['maerkte'], 'mengen' => $x['mengen'] ?? []];
     usort($pListe, function ($a, $b) { return strcasecmp($a['name'], $b['name']); });
     $ohneNr = array_values(array_map(function ($a) { return rw_artikel_anzeige($a); }, array_filter($stamm['artikel'], function ($a) use ($jeArtikel) { return !empty($jeArtikel[$a['id']]) && $a['nr'] === ''; })));
-    $ab = $w['abschluss'][$ww] ?? [];
     return ['kw' => $kw, 'kwText' => rw_kw_text($kw), 'zeitraum' => rw_kw_zeitraum($kw), 'zeilen' => $zeilen, 'lieferwege' => $lwListe, 'personen' => $pListe,
             'artikel' => (object)$jeArtikel, 'maerkte' => count(array_unique(array_column($zeilen, 'marktId'))), 'offen' => $offen, 'dauerOffen' => $dauerOffen,
             'ohneStamm' => count(array_unique(array_column(array_filter($zeilen, function ($r) { return !$r['winab']; }), 'marktId'))),
             'ohneNr' => $ohneNr, 'nachtraege' => $nachtraege, 'exportiert' => $ab['exportiert'] ?? null, 'erfasst' => $ab['erfasst'] ?? null,
-            'auto' => count(array_unique(array_column(array_filter($zeilen, function ($r) { return $r['auto']; }), 'marktId'))), 'bestellschluss' => !$geplant];
+            'auto' => count(array_unique(array_column(array_filter($zeilen, function ($r) { return $r['auto']; }), 'marktId'))), 'bestellschluss' => $schluss];
 }
 
 /* Wochenabschluss vermerken (unter der Sperre): exportiert bzw. in WinAB erfasst */

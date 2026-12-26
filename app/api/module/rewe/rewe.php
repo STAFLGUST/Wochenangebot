@@ -797,6 +797,7 @@ function rw_woche(string $kw, array $me, string $wer): array
     $alle = rw_alle($me); $bearbeiten = rw_bearbeiten($me);
     $person = $wer === '' || !$alle ? (string)$me['id'] : $wer;
     $cache = [];
+    $abschluss = rw_wochen_cache($cache, (int)substr($kw, 0, 4))['abschluss'][substr($kw, 5, 2)] ?? null;
     $vdoc = rw_verlauf_doc();
     $wv = rw_wiedervorlagen($vdoc, $heute);
     $nz = [];   // Notizen je Markt ohne automatische Änderungen (Anzeige „3 Notizen“ in der Liste)
@@ -824,7 +825,7 @@ function rw_woche(string $kw, array $me, string $wer): array
         }
         $naechste = rw_dauer_naechste($m, $kw);
         $eintrag = rw_markt_aus($m, $stamm, $namen, $kw) + ['antwort' => rw_antwort_aus($antwort), 'verlauf' => $verlauf, 'vorschau' => $vorschau, 'notizen' => $nz[$m['id']] ?? 0,
-            'dauerFaellig' => $faellig, 'dauerAuto' => rw_dauer_auto($m, $kw), 'dauerNaechste' => $naechste, 'dauerText' => rw_dauer_text($m, $stamm),
+            'dauerFaellig' => $faellig, 'dauerAuto' => rw_dauer_auto($m, $kw) && empty($abschluss['exportiert']), 'dauerNaechste' => $naechste, 'dauerText' => rw_dauer_text($m, $stamm),
             'wiedervorlagen' => $wv[$m['id']] ?? [], 'darfAntworten' => $bearbeiten && ($alle || rw_eigen($m, $me, $kw))];
         $gruppen[$lwId === '' ? '_' : $lwId][] = $eintrag;
         $z['gesamt']++;
@@ -845,8 +846,6 @@ function rw_woche(string $kw, array $me, string $wer): array
         $r = function ($g) { return $g['art'] === 'lager' ? 0 : ($g['art'] === 'direkt' ? 1 : 2); };
         return [$r($a), $a['name']] <=> [$r($b), $b['name']];
     });
-    $ww = substr($kw, 5, 2);
-    $abschluss = rw_wochen_cache($cache, (int)substr($kw, 0, 4))['abschluss'][$ww] ?? null;
     $ruhendAus = [];
     if ($ruhend) {
         $letzte = rw_letzte_bestellungen();

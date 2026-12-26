@@ -220,7 +220,7 @@
     $('#rw-w-kpis').innerHTML = `
       <div class="rw-kpi"><span>Erledigt</span><b>${fertig} <small>von ${alleM.length}</small></b><div class="rw-fortschritt" aria-hidden="true"><i style="width:${pct}%"></i></div></div>
       <div class="rw-kpi"><span>Bestellt</span><b>${best.length} <small>${best.length === 1 ? 'Markt' : 'Märkte'}</small></b><small>${esc(mengenText(mengen) || 'noch nichts')}</small></div>
-      <button type="button" class="rw-kpi rw-kpiknopf" data-kpi-dauer aria-pressed="${S.filter === 'dauer'}" title="Nur diese Märkte zeigen (erneut klicken: alle)"><span>Daueraufträge diese Woche</span><b>${dauerW.length}</b><small>${w.bestellschluss ? `${dauerAuto} automatisch bestellt` : 'werden zum Bestellschluss automatisch bestellt'}</small></button>
+      <button type="button" class="rw-kpi rw-kpiknopf" data-kpi-dauer aria-pressed="${S.filter === 'dauer'}" title="Nur diese Märkte zeigen (erneut klicken: alle)"><span>Daueraufträge diese Woche</span><b>${dauerW.length}</b><small>${w.bestellschluss || (w.abschluss && w.abschluss.exportiert) ? `${dauerAuto} automatisch bestellt` : 'werden zum Bestellschluss automatisch bestellt'}</small></button>
       <div class="rw-kpi${wv.length ? ' warn' : ''}"><span>Wiedervorlagen fällig</span><b>${wv.length}</b><small>${esc(wv.slice(0, 3).map((m) => m.ort).join(' · ') || '—')}</small></div>`;
     bestelltHtml(w, best, mengen);
     const such = sucheAktiv(), quelle = sicht(), q = SU.woerter(S.suche);
@@ -1175,7 +1175,7 @@
         <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Je Mitarbeiter</h2></div>${balken(a.personen, 'person')}</section>
       </div>
       ${dGeplant.length ? `<div class="rw-hinweisleiste grau"><span><b>Daueraufträge zum Bestellschluss (${dGeplant.length}):</b> ${esc(dGeplant.map((m) => m.ort).join(', '))} – werden automatisch bestellt (spätestens beim Excel).</span></div>` : ''}
-      ${dOhne.length ? `<div class="rw-hinweisleiste"><span><b>Daueraufträge ohne Bestellung (${dOhne.length}):</b> ${esc(dOhne.map((m) => `${m.ort} (${m.zustaendig || 'niemand'})`).join(', '))} – nicht automatisch (Markt ruhend oder Woche schon abgeschlossen), nicht im Export.</span></div>` : ''}
+      ${dOhne.length ? `<div class="rw-hinweisleiste"><span><b>Daueraufträge ohne Bestellung (${dOhne.length}):</b> ${esc(dOhne.map((m) => `${m.ort} (${m.zustaendig || 'niemand'})`).join(', '))} – nicht automatisch (Markt ruhend oder Excel schon erstellt), nicht im Export. Bei Bedarf von Hand bestellen.</span></div>` : ''}
       ${a.offen.length ? `<div class="rw-hinweisleiste grau"><span><b>${maerkte(a.offen.length)} ohne Antwort:</b> ${esc(a.offen.slice(0, 12).map((m) => m.ort).join(', '))}${a.offen.length > 12 ? ' …' : ''}</span></div>` : ''}
       ${a.ohneNr.length ? `<div class="rw-hinweisleiste grau"><span><b>Ohne WinAB-Artikelnummer:</b> ${esc(a.ohneNr.join(', '))} – unter Einstellungen eintragen.</span>${darf('verwalten') ? '<a class="btn sm" href="#einstellungen" data-gehe="einstellungen">Einstellungen</a>' : ''}</div>` : ''}
       ${a.ohneStamm ? `<div class="rw-hinweisleiste grau"><span><b>${a.ohneStamm} ${a.ohneStamm === 1 ? 'Markt' : 'Märkte'} nicht im WinAB-Kundenstamm</b> – Name und Anschrift kommen aus der REWE-Liste.</span></div>` : ''}
