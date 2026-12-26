@@ -1,5 +1,6 @@
 # Nur auf dem Server – nie ins Repository
 .env
+.env.neu.*
 daten/
 daten-intern/
 daten-geheim/
