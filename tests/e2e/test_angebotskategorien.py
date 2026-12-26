@@ -9,6 +9,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+from angebot_hilfe import halten, klick_auf
 from kunden_hilfe import Client
 from umgebung import BASE, SH, storage_raw
 
@@ -122,6 +123,21 @@ with sync_playwright() as p:
     while 'nach den Angebotskategorien geordnet' not in json.dumps(A.call('log')[1], ensure_ascii=False) and time.time() < ende:
         time.sleep(0.3)
     check('Protokoll: Angebot nach den Angebotskategorien geordnet', 'nach den Angebotskategorien geordnet' in json.dumps(A.call('log')[1], ensure_ascii=False))
+
+    # Solange die Liste neu lädt oder speichert, ist sie gesperrt: ein Klick träfe die alte Zeile, Eingaben gingen still verloren
+    a.click('#vt-edit')
+    da, los = halten(a, 'angebotskategorien')
+    a.click('#vt-kategorien'); da()
+    klick_auf(a, a.locator('.ak-kat [data-ak="k-weg"]').nth(1))
+    check('Liste lädt neu: Löschen gesperrt', a.locator('#dlg-confirm[open]').count() == 0)
+    los(); a.wait_for_selector('#view-kategorien:not([inert]) .ak-kat')
+    a.locator('.ak-kat').first.locator('li[data-v="4100"] [data-ak="v-runter"]').click()
+    da, los = halten(a, 'angebotskategorien_save')
+    a.click('#ak-speichern'); da()
+    klick_auf(a, a.locator('.ak-name').nth(1)); a.keyboard.type('XX')
+    los(); a.wait_for_function("!document.querySelector('#ak-stand').textContent.includes('nicht gespeichert')")
+    namen = [x.input_value() for x in a.locator('.ak-name').all()]
+    check('Eingaben während des Speicherns gehen nicht still verloren', namen == [k['name'] for k in doc('angebotskategorien')['kategorien']] and not any('XX' in n for n in namen), namen)
 
     # ---------- Editor: Aufbau nach den Kategorien ----------
     a.click('#vt-edit'); a.wait_for_selector('#groups [data-gf="vk"]')
