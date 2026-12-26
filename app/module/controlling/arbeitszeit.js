@@ -176,8 +176,7 @@
   function zeichne() {
     $('#ctl-az-stand', S.box).innerHTML = standText();
     $('#ctl-az-von', S.box).value = S.von; $('#ctl-az-bis', S.box).value = S.bis;
-    const jahr = S.von === S.bis.slice(0, 4) + '-01', monatW = S.von === S.bis;
-    $$('#ctl-az-zeit [data-zeit]', S.box).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zeit === 'jahr' ? jahr && !monatW : monatW)));
+    $$('#ctl-az-zeit [data-zeit]', S.box).forEach((b) => { const [von, bis] = zeitraumVon(b.dataset.zeit); b.setAttribute('aria-pressed', String(S.von === von && S.bis === bis)); });
     if (!S.g.stand.bis) {
       $('#ctl-az-inhalt', S.box).innerHTML = `<section class="ctl-panel ctl-glas ctl-b-leer" id="ctl-az-leer"><h2>Noch kein Zeitbericht</h2><p>Den Zeitbericht der Zeiterfassung als Excel-Datei exportieren und unter
         Verwaltung → Import („Arbeitszeit (Zeitbericht)“) hochladen${S.g.rechte.importieren ? '' : ' – dafür braucht es das Recht „Zeitbericht der Zeiterfassung importieren“'}. Ein neuer Import ersetzt den Zeitraum seiner Datei.</p></section>`;
@@ -243,14 +242,18 @@
     if (Number(b.slice(8, 10)) === new Date(j, m, 0).getDate()) return b.slice(0, 7);
     return m === 1 ? `${j - 1}-12` : `${j}-${String(m - 1).padStart(2, '0')}`;
   }
+  /* Zeitraum der Knöpfe „Jahr“ und „Letzter voller Monat“ – für den Klick und die Markierung */
+  function zeitraumVon(knopf) {
+    const m = letzterMonat(), b = (S.g.stand.bis || '').slice(0, 7);
+    return knopf === 'jahr' ? [b.slice(0, 4) + '-01', b] : [m, m];
+  }
   function verbinden() {
     const box = S.box;
     box.addEventListener('click', (ev) => {
       const t = ev.target;
       const zeit = t.closest('#ctl-az-zeit [data-zeit]');
       if (zeit && S.g.stand.bis) {
-        const m = letzterMonat();
-        if (zeit.dataset.zeit === 'jahr') { S.bis = S.g.stand.bis.slice(0, 7); S.von = S.bis.slice(0, 4) + '-01'; } else { S.von = m; S.bis = m; }
+        [S.von, S.bis] = zeitraumVon(zeit.dataset.zeit);
         S.alle = false; laden(); return;
       }
       const ans = t.closest('#ctl-az-ansicht [data-ansicht]');

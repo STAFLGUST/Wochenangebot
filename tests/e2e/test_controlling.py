@@ -616,6 +616,11 @@ with sync_playwright() as p:
     try: pg.wait_for_function("document.querySelector('#ctl-az-kpis').textContent.includes('noch offen')", timeout=10000)
     except Exception: pass   # die Prüfung darunter meldet den Fehler
     check('Kennzahlen (Zeitraum bis heute): offener Tag genannt', '1 Tag noch offen (nicht gezählt)' in text(pg, '#ctl-az-kpis'), text(pg, '#ctl-az-kpis'))
+    gedrueckt = lambda: pg.eval_on_selector_all('#ctl-az-zeit [aria-pressed="true"]', 'k => k.map((b) => b.dataset.zeit)')   # noqa: E731
+    check('Zeitraum: „Jahr“ markiert (auch im Januar)', 'jahr' in gedrueckt(), gedrueckt())
+    pg.fill('#ctl-az-von', '2026-09'); pg.fill('#ctl-az-bis', '2026-09'); pg.dispatch_event('#ctl-az-bis', 'change')
+    pg.wait_for_function("document.querySelectorAll('#ctl-az-verlauf .ctl-az-mon').length === 1")
+    check('von Hand gewählter Monat: weder „Jahr“ noch „Letzter voller Monat“ markiert', gedrueckt() == [], gedrueckt())
     pg.fill('#ctl-az-von', '2026-09'); pg.fill('#ctl-az-bis', '2026-10'); pg.dispatch_event('#ctl-az-bis', 'change')
     pg.wait_for_function("document.querySelector('#ctl-az-kpis') && document.querySelector('#ctl-az-kpis').textContent.includes('52:00')")
     kpi = text(pg, '#ctl-az-kpis')
