@@ -185,8 +185,18 @@ with sync_playwright() as pw:
     assert st == 200, (st, r.get('error'))
     antwort = json.dumps({**lm(I, 'Estancia Lejana')[1], 'treffer': []})
     p = seite(br, 'ina', errs, fremd)
-    p.route('**/api/?action=containerimport_eudr_landmark*', lambda route: route.fulfill(status=200, content_type='application/json', body=antwort))
+    beantwortet, haelt = set(), []   # die Einzelprüfung darunter fragt denselben Farmer noch einmal ab
+
+    def abgleich(route):
+        if len(beantwortet) == 3 and route.request.url not in beantwortet and not haelt:
+            haelt.append(route); return   # der vierte Farmer wartet, bis die Anzeige gelesen ist
+        beantwortet.add(route.request.url); route.fulfill(status=200, content_type='application/json', body=antwort)
+    p.route('**/api/?action=containerimport_eudr_landmark*', abgleich)
     p.click(f'[data-sendung="{g["id"]}"]'); p.wait_for_selector('#dlg-sendung[open]'); reiter(p, 'pruefung')
+    p.wait_for_function("[...document.querySelectorAll('#sendung-alle td[data-quelle=landmark]')].filter((td) => td.innerText.includes('Vorschlag')).length === 3")
+    check('Fortschritt des Abgleichs: laufende zählen nicht als fertig', '(3 von 205)' in p.inner_text('#sendung-alle > p'), p.inner_text('#sendung-alle > p'))
+    p.locator('#sendung-alle').scroll_into_view_if_needed(); shot(p, os.path.join(SH, 'containerimport-alle-205-1280.png'))
+    haelt[0].fulfill(status=200, content_type='application/json', body=antwort)
     p.wait_for_function("(document.querySelector('#alle-nehmen') || {}).textContent === 'Alle eindeutigen Vorschläge übernehmen (205)'", timeout=60000)
     p.click('#alle-nehmen'); p.wait_for_selector('.ci-alle-bestaetigen')
     letzte = next(b for b in stand(I)['betriebe'] if b['name'] == 'Gran Estancia 203')

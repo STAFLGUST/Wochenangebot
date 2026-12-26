@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 513 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 514 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -842,6 +842,14 @@ _Container-Import · EUDR_
 
 - `farmer(name, x, y, land)` – Farmer mit einem Quadrat von rund 1 km (Nordwestecke x/y) – Lage passend zu den Testflächen.
 - `lm(client, name)` – Abgleich eines Farmers (GET mit Kennung in der Adresse) – name: Name eines Testfarmers oder eine Kennung.
+
+**Schnittstelle**
+
+**Gültigkeit der Gegenprüfungen (Auftrag des Inhabers 16.12.2026: Daten aktuell halten)**
+
+**Oberfläche**
+
+- `abgleich(route)`
 
 ## `tests/e2e/test_containerimport_schlachthof.py`
 

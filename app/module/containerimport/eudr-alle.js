@@ -109,7 +109,7 @@
     const darf = S.d.rechte.bearbeiten, liste = vorschlaege(l, bs), fehlen = bs.filter((b) => whispFehlt(l, b)), fest = l.bestaetigen;
     const laeuft = (q) => bs.some((b) => (ergebnis(l, q, b) || {}).laeuft);
     const stand = bs.map((b) => (ergebnis(l, 'landmark', b) || {}).stand).find(Boolean);
-    const lm = bs.filter((b) => offenBei(b, 'landmark')), lmFertig = lm.filter((b) => ergebnis(l, 'landmark', b)).length;
+    const lm = bs.filter((b) => offenBei(b, 'landmark')), lmFertig = lm.filter((b) => { const e = ergebnis(l, 'landmark', b); return e && !e.laeuft; }).length;
     el.innerHTML = `<h4 class="ci-alle-titel">Alle Farmer auf einmal</h4>
       <p class="ci-klein ci-leise">LandMark prüft der eigene Server von selbst${lm.length ? ` (${lmFertig} von ${lm.length})` : ''}. Whisp nur auf Knopfdruck – dabei gehen die Umrisse (ohne Namen) an die FAO. Eingetragen wird erst nach Bestätigung; eine Prüfung gilt ${S.d.pruefungMonate} Monate und nur für den geprüften Umriss.</p>
       ${stand && stand.alt ? C.landmarkAltHtml(stand) : ''}
