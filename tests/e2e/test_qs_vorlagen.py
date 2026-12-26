@@ -356,6 +356,14 @@ check('Kürzel zurück (FF), Prüfdatei wieder entfernt', V.call('qs_stamm_save'
       and st == 200 and Q.call('qs_datei_entfernen', {'datei': r['datei'], 'grund': 'nur Test'})[0] == 200)
 
 # ── Überarbeitung übernimmt die Rohfassungen ──
+# fehlt eine Datei in der Ablage, steht das im Verlauf – sie fiel vorher ohne Meldung weg
+os.rename(blob(f1['id']), blob(f1['id']) + '.weg')
+st, r = Be.call('qs_version_save', {'dokument': D1, 'aenderungen': 'Test', 'grund': 'Test', 'dateien': True})
+vf = r['dokument']['versionen'][-1] if st == 200 else {}
+check('Überarbeitung, eine Datei fehlt in der Ablage: übrige übernommen, die fehlende im Verlauf genannt', len(vf.get('dateien', [])) == 3
+      and 'in der Ablage nicht gefunden: „1.4-F15 Temperatur & Hygiene.docx“' in json.dumps(vf['verlauf'], ensure_ascii=False), vf)
+os.rename(blob(f1['id']) + '.weg', blob(f1['id']))
+check('… Entwurf verworfen', Be.call('qs_version_schritt', {'dokument': D1, 'version': vf['id'], 'schritt': 'verwerfen'})[0] == 200)
 st, r = Be.call('qs_version_save', {'dokument': D1, 'aenderungen': 'Grenzwerte angepasst', 'grund': 'Kundenaudit', 'dateien': True})
 v2 = r['dokument']['versionen'][-1] if st == 200 else {}
 kop = {f['name']: f for f in v2.get('dateien', [])}

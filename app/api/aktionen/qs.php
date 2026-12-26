@@ -188,9 +188,11 @@ switch ($action) {
                     if (count($d['versionen']) >= QS_MAX_VERSIONEN) fail('Zu viele Versionen.', 422);
                     $neu = qs_entwurf($me, $aend, $grund);
                     require_once __DIR__ . '/../module/qs/organigramm.php'; qs_organigramm_uebernehmen($gueltig === null ? null : $d['versionen'][$gueltig], $neu);
-                    if ($uebernehmen && $gueltig !== null && ($f = qs_dateien_uebernehmen($d['versionen'][$gueltig], $me, $erzeugt))) {
-                        $neu['dateien'] = $f;
-                        qs_verlauf($neu, $me, 'Dateien aus Version ' . ($d['versionen'][$gueltig]['nr'] ?? '?') . ' übernommen (' . count($f) . ')');
+                    $fehlt = [];
+                    if ($uebernehmen && $gueltig !== null && (($f = qs_dateien_uebernehmen($d['versionen'][$gueltig], $me, $erzeugt, $fehlt)) || $fehlt)) {
+                        if ($f) $neu['dateien'] = $f;
+                        qs_verlauf($neu, $me, 'Dateien aus Version ' . ($d['versionen'][$gueltig]['nr'] ?? '?') . ' übernommen (' . count($f) . ')'
+                            . ($fehlt ? ' – in der Ablage nicht gefunden: ' . implode(', ', $fehlt) . '. Bitte neu hochladen.' : ''));
                     }
                     $d['versionen'][] = $neu;
                     qs_verlauf($d, $me, 'Überarbeitung begonnen');
