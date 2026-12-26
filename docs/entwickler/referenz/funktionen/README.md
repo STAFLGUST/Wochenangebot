@@ -9,11 +9,11 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Angebot](angebot.md) | `angebot` | 65 | 1027 |
 | [Bestand](bestand.md) | `bestand` | 10 | 77 |
 | [Leergut](leergut.md) | `leergut` | 4 | 153 |
-| [CRM](crm.md) | `crm` | 14 | 338 |
+| [CRM](crm.md) | `crm` | 14 | 340 |
 | [REWE](rewe.md) | `rewe` | 5 | 191 |
 | [Qualitätssicherung](qs.md) | `qs` | 22 | 501 |
 | [Einkauf](einkauf.md) | `einkauf` | 2 | 6 |
-| [Container-Import](containerimport.md) | `containerimport` | 47 | 508 |
+| [Container-Import](containerimport.md) | `containerimport` | 47 | 516 |
 | [HR](hr.md) | `hr` | 14 | 338 |
 | [Marketing](marketing.md) | `marketing` | 4 | 77 |
 | [Controlling](controlling.md) | `controlling` | 17 | 260 |

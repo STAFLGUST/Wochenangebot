@@ -5,8 +5,11 @@
    eine Fassung (GoBD).
    Entfernt wird nur, was zuvor vollständig exportiert und aus der Exportdatei wieder eingelesen und verglichen wurde –
    die Exportdatei ist das Archiv dieser Vorgänge und gehört in die Sicherung (nur für den Besitzer lesbar). Auch mit SQLite.
+   Eine vorhandene Datei wird nie überschrieben: Sie kann das einzige Archiv früher entfernter Vorgänge sein. Jeder Lauf mit
+   neuem Stand braucht deshalb einen neuen Dateinamen; enthält die Datei schon genau diesen Stand (erst ansehen, dann mit
+   demselben Namen entfernen), gilt sie als das Archiv.
    Das Skript läuft bei laufender Anwendung: Hat sich ein genannter Eintrag seit dem Export geändert (neue Fassung), wird
-   nichts entfernt – erneut exportieren.
+   nichts entfernt – mit neuem Dateinamen erneut exportieren.
 
      php deploy/ci-kalkulationen-auslagern.php                                  # nur ansehen: Größe je Container
      php deploy/ci-kalkulationen-auslagern.php --export /pfad/archiv.json       # alles exportieren, nichts ändern
@@ -46,9 +49,16 @@ if ($export === '') exit(0);
 
 $json = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
 $umask = umask(0077);   // Geschäftsdaten: neue Exportdatei nur für den Besitzer (z. B. unter /tmp)
-$ok = file_put_contents($export, $json, LOCK_EX);
+$fh = @fopen($export, 'xb');   // „x“: nur neu anlegen, nie eine vorhandene Datei leeren
 umask($umask);
-if ($ok === false) { fwrite(STDERR, "Export nach $export nicht möglich.\n"); exit(1); }
+if ($fh) {
+    $ok = fwrite($fh, $json) === strlen($json);
+    if (!fclose($fh) || !$ok) { unlink($export); fwrite(STDERR, "Export nach $export nicht möglich.\n"); exit(1); }
+} elseif (!file_exists($export)) {
+    fwrite(STDERR, "Export nach $export nicht möglich.\n"); exit(1);
+} elseif (@file_get_contents($export) !== $json) {
+    fwrite(STDERR, "$export gibt es schon mit einem anderen Stand – ein Archiv wird nie überschrieben. Bitte einen neuen Dateinamen angeben. Nichts geändert.\n"); exit(1);
+}
 $probe = json_decode((string)file_get_contents($export), true);   // Gegenprobe: das Archiv muss lesbar und gleich sein
 if ($probe !== $doc) { fwrite(STDERR, "Der Export stimmt nicht mit dem Dokument überein – es wird nichts entfernt.\n"); exit(1); }
 printf("Export geprüft: %s (%d Byte)\n", $export, strlen($json));
@@ -63,7 +73,7 @@ with_lock(DOKUMENT, function () use ($entfernen, &$weg, $positionen, $doc) {
         if (!in_array((string)($k['sendung'] ?? ''), $entfernen, true)) { $bleibt[] = $k; continue; }
         // nur genau so entfernen, wie er im Export steht – eine seither gespeicherte Fassung stünde in keinem Archiv
         if (!in_array($k, $doc['liste'], true)) {
-            fwrite(STDERR, 'Kalkulation zu ' . (string)$k['sendung'] . " hat sich seit dem Export geändert – nichts entfernt, bitte erneut exportieren.\n");
+            fwrite(STDERR, 'Kalkulation zu ' . (string)$k['sendung'] . " hat sich seit dem Export geändert – nichts entfernt, bitte mit neuem Dateinamen erneut exportieren.\n");
             exit(1);
         }
         $weg[] = (string)$k['sendung'] . ' (' . $positionen($k) . ' Positionen)';

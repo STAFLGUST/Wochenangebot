@@ -517,6 +517,9 @@ check('Abschluss legt die Umrisse in ein eigenes Dokument; am Container nur die 
       sorted(erst) == ['id', 'sha256'] and re.fullmatch(r'[0-9a-f]{64}', erst['sha256'])
       and all('geometrie' not in b for b in ab['betriebe']) and [b['id'] for b in ab['betriebe']] == [b['id'] for b in erst_doc.get('betriebe', [])]
       and erst_doc['sendung'] == sid and erst_doc['wer'] == ab['wer'] and {b['id']: b['geometrie'] for b in erst_doc['betriebe']} == umrisse, (erst, list(erst_doc)))
+check('Gegenprüfungen samt Bemerkung hält nur der Schnappschuss; am Container bleibt je Farmer unter 1 KB (sonst fällt das Modul nach einigen hundert Abschlüssen aus)',
+      all(p['bemerkung'] for b in erst_doc['betriebe'] for p in b['pruefungen']) and all(len(b['pruefungen']) >= 2 for b in erst_doc['betriebe'])
+      and 'bemerkung' not in json.dumps(ab['betriebe']) and max(len(json.dumps(b, ensure_ascii=False)) for b in ab['betriebe']) < 1000, [len(json.dumps(b, ensure_ascii=False)) for b in ab['betriebe']])
 check('Stand der Seite: Farmer des Abschlusses ohne Umriss', all('geometrie' not in b for b in s['abschluss']['betriebe']), s['abschluss']['betriebe'][0].keys())
 st, r = L.call('containerimport_eudr_schnappschuss&sendung=' + sid)
 check('Umrisse des Schnappschusses auf Anfrage, auch mit „nur ansehen“: die gespeicherten Farmer samt Umriss', st == 200 and r['betriebe'] == erst_doc['betriebe'], (st, r.get('error')))

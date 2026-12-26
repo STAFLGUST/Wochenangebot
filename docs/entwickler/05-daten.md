@@ -1250,7 +1250,9 @@ Die einzige Beschreibung der Regeln; Code-Kommentare verweisen hierher.
   mit `--export <datei>` schreibt es das ganze Dokument als JSON und liest es zur Gegenprobe wieder ein; erst mit
   `--entfernen <sendung-id>[,…]` entfernt es diese Kalkulationen aus dem Dokument – nur, wenn sie noch genau so im Export stehen
   (eine seither gespeicherte Fassung bricht ohne Änderung ab; Exportdatei nur für den Besitzer lesbar). Ohne geprüften Export wird nichts entfernt –
-  die Exportdatei ist das Archiv dieser Vorgänge (GoBD) und gehört in die Sicherung. Die Anwendung selbst löscht nie eine Fassung.
+  die Exportdatei ist das Archiv dieser Vorgänge (GoBD) und gehört in die Sicherung. Eine vorhandene Datei überschreibt das
+  Skript nie, denn früher entfernte Fassungen stehen nur noch dort: Mit anderem Stand bricht es ab und verlangt einen neuen
+  Dateinamen; alle Exportdateien aufheben. Die Anwendung selbst löscht nie eine Fassung.
 
 ### Container-Import: Umrisse abgeschlossener Bewertungen (`module/containerimport/eudr.php`, seit 23.11.2026)
 
@@ -1264,7 +1266,7 @@ Die einzige Beschreibung der Regeln; Code-Kommentare verweisen hierher.
   Farmer eines Containers eine Teilmenge aller Farmer sind (gemessen: 150 000 Punkte sind 3,4 MiB, Lesen und Export 48 von
   128 MiB vor der Prüfsumme über die gespeicherte Form; diese hält die Farmer beim Prüfen kurz ein zweites Mal im Speicher,
   bei Höchstgröße synthetisch gemessen rund 38 MiB mehr, geschätzt 86–90 von 128 MiB – Stand 23.11.2026).
-- **Am Container** steht nur noch `abschluss.betriebe` ohne `geometrie` und `abschluss.schnappschuss`
+- **Am Container** steht nur noch `abschluss.betriebe` gekürzt (`eudr_farmer_kurz`) und `abschluss.schnappschuss`
   = `{"id", "sha256"}`. `sha256` ist über `json_encode` der Farmer in ihrer gespeicherten Form gebildet (`eudr_schnappschuss_summe`: einmal durch
   `json_decode` und zurück – `-0.0` schreibt `json_encode` als `-0`, gelesen wird daraus `0`, etwa bei der Mitte einer Fläche am
   Äquator; für alle übrigen Werte dieselbe Summe wie zuvor).
@@ -1274,6 +1276,12 @@ Die einzige Beschreibung der Regeln; Code-Kommentare verweisen hierher.
   keine Migration; Wiederöffnen verschiebt einen Abschluss wie bisher nach `fruehere`, ein neuer Abschluss legt ein neues
   Dokument an. Frühere Abschlüsse verweisen weiter auf ihr Dokument (auch wenn `fruehere[*].betriebe` nach
   `EUDR_MAX_FRUEHERE` entfällt).
+- **Gekürzt seit 26.12.2026:** Am Container bleibt je Farmer nur, was Liste, Druck, Gesamtprüfung und Auswertung lesen (Name,
+  Nummern, Lage, Fläche, Bewertung, Ampel, Datum und Entwaldung des Berichts, Portal und Datum der Gegenprüfungen). Vorher
+  standen dort auch Quelle, Befunde und zweimal alle Gegenprüfungen samt Bemerkung. Gemessen mit `memory_limit = 128M` und je
+  14 Farmern: vorher 350 Abschlüsse 16,5 MiB Dokument und 118 MiB Spitze, bei 400 Speicherabbruch; jetzt 800 Abschlüsse 8,3 MiB
+  und 114 MiB, bei 1.000 Speicherabbruch. Die Grenze ist also verschoben, nicht aufgehoben: Dafür müsste der Stand der Seite
+  abgeschlossene Container ohne ihre Farmer liefern. Ältere Abschlüsse bleiben, wie sie sind (keine Migration).
 - **Leser:** Der Stand der Seite (`eudr_sendung_sicht`) liefert die Farmer jedes Abschlusses ohne Umriss. Die Karte im Fenster
   „Container“ holt sie mit `containerimport_eudr_schnappschuss` (GET `sendung`, Recht „EUDR ansehen“), der Export für TRACES
   liest sie über `eudr_schnappschuss_betriebe` (ohne die aktuellen Farmer zu lesen). Druck, Liste und Gesamtprüfung brauchen

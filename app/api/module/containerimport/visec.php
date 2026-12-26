@@ -116,19 +116,22 @@ function ci_visec_dte(string $nummer): array|string
 }
 
 /* Alle DTE eines Containers abfragen (außerhalb jeder Sperre – das dauert) → [Nummer → Ergebnis mit Abfragezeit t, Hinweise
-   als Text oder '']. Nach dem Zeitbudget oder dem ersten CiVisecFehler bleiben die übrigen Nummern unabgefragt, bei einem
-   Hinweis diese eine – ihr alter Stand bleibt. */
-function ci_visec_abfragen(array $nummern): array
+   als Text oder '']. $bisher = abgelegte Antworten des Containers (Nummer → Ergebnis): nie abgefragte Nummern zuerst, dann die
+   mit der ältesten Antwort – reicht das Zeitbudget nicht für alle, holt der nächste Aufruf die übrigen. Scheitert eine Nummer
+   (CiVisecFehler oder Hinweis), bleibt ihr alter Stand und es geht mit der nächsten weiter: Sie stünde sonst jedes Mal vorn
+   und hielte alle anderen auf. */
+function ci_visec_abfragen(array $nummern, array $bisher): array
 {
     $ende = microtime(true) + CI_VISEC_BUDGET;
     $aus = []; $hinweise = [];
+    usort($nummern, fn(string $a, string $b): int => strcmp($bisher[$a]['t'] ?? '', $bisher[$b]['t'] ?? ''));
     foreach ($nummern as $n) {
         if (microtime(true) + CI_VISEC_ZEITLIMIT > $ende) break;
         $t = now();   // Zeit der Abfrage, nicht der Ablage: eine langsamere ältere Abfrage überschreibt keine neuere (ci_visec_ablegen)
-        try { $r = ci_visec_dte($n); } catch (CiVisecFehler $f) { $hinweise[] = $f->getMessage(); break; }
+        try { $r = ci_visec_dte($n); } catch (CiVisecFehler $f) { $hinweise[] = $f->getMessage(); continue; }
         if (is_string($r)) $hinweise[] = $r; else $aus[$n] = ['t' => $t] + $r;
     }
-    return [$aus, implode(' ', $hinweise)];
+    return [$aus, implode(' ', array_unique($hinweise))];
 }
 
 /* Abgelegte Antworten: Container-Kennung → DTE-Nummer → Ergebnis mit t (Abfrage) und von. Einmal je Anfrage gelesen, unter

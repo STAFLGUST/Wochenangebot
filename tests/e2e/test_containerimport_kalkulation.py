@@ -248,6 +248,16 @@ with sync_playwright() as pw:
     pg.click('#kk-fest-ja'); pg.wait_for_selector('#kk-neu')
     check('festgeschrieben: Felder gesperrt, „Neue Fassung anlegen“', pg.is_disabled('[data-k=kurs]') and pg.is_disabled(zeile + '[data-f=netto]') and pg.locator('#kk-speichern').count() == 0
           and laden(I, c3)[1]['kalkulation']['fassungen'][0]['stand'] == 'endgueltig')
+    # „Neue Fassung“, dann doch die festgeschriebene ansehen: Die späte Antwort auf die Vorschau gilt nicht mehr. Die Antwort
+    # wird im Browser festgehalten, bekommt einen erkennbaren Einstand und kommt erst nach dem Wechsel an.
+    pg.evaluate("""() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o);
+      if (!String(u).includes('kalkulation_rechnen') || window.__frei) return r;
+      const d = await r.json(); d.ergebnis.positionen[0].einstandKg = 999; await new Promise((w) => { window.__frei = w; }); return { status: 200, json: async () => d }; }; }""")
+    pg.click('#kk-neu'); pg.wait_for_function('!!window.__frei')
+    pg.click('[data-kk-fassung="0"]'); pg.wait_for_selector('[data-kk-fassung="0"][aria-pressed=true]')
+    pg.evaluate("() => { window.__frei(); return new Promise((w) => setTimeout(w, 0)); }")
+    check('festgeschriebene Fassung zeigt ihr eigenes Ergebnis, auch wenn die Vorschau einer neuen Fassung spät antwortet',
+          'endgültig' in pg.inner_text('.kk-titel') and '999' not in pg.inner_text('#kk-pos-ergebnis') and pg.locator('#kk-pos-ergebnis tbody tr').count() > 0, pg.inner_text('#kk-pos-ergebnis')[:300])
     pg.click('#kk-neu'); pg.wait_for_selector('#kk-grund')
     pg.fill('[data-k=nachlauf]', '100'); pg.fill(zeile + '[data-f=artikel]', '=HYPERLINK("https://beispiel.invalid","x")')
     pg.wait_for_function("document.querySelector('#kk-pos-ergebnis') && document.querySelector('#kk-pos-ergebnis').innerText.includes('HYPERLINK') && document.querySelector('#kk-ergebnis').innerText.includes('Nachlauf 100,00')")

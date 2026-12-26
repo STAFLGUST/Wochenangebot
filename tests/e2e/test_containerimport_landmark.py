@@ -8,6 +8,7 @@ Text; nichts näher als 1 km → „ohne Befund“ mit nächster Fläche; Ort oh
 gespeichert wird nichts. Oberfläche im Reiter „Prüfung“: Kasten mit Treffern und Vorschlag, „Übernehmen“ füllt das Formular
 (Portal LandMark, Ergebnis, Bemerkung), Eintragen wirkt auf die Bewertung; ohne Vorschlag bleibt das Ergebnis leer; im
 Fenster „Farmer“ derselbe Kasten; nur ansehen ohne Knopf; 390 px dunkel ohne Querlauf. Alle Namen sind erfunden (GR-007)."""
+import json
 import os
 from playwright.sync_api import sync_playwright
 import sqlite3
@@ -62,6 +63,11 @@ st, r = lm(I, 'Estancia Oriental')
 check('Uruguay (keine LandMark-Daten): kein „ohne Befund“, Grund genannt', r['vorschlag'] is None and r['grund'] == 'keine_daten' and 'Für Uruguay liegen keine LandMark-Daten vor' in r['grundText'], r)
 st, r = lm(I, 'Estancia Perdida')
 check('Fläche nicht im angegebenen Land (Lage): kein Vorschlag', r['vorschlag'] is None and r['grund'] == 'lage', r)
+PUNKT = {'name': 'Estancia Punto', 'land': 'PY', 'kennung': 'LM-PUNKT', 'flaecheAngabe': 5000, 'geometrie': {'type': 'Point', 'coordinates': [-58.20, -24.0]}}
+st, r = I.call('containerimport_eudr_betriebe_save', {'sendung': '', 'betriebe': [PUNKT]})
+st, r = lm(I, next((b['id'] for b in r.get('betriebe', []) if b['name'] == 'Estancia Punto'), ''))
+check('nur als Punkt mit 5000 ha erfasst, nächste Fläche 3 km weit: kein „ohne Befund“, der Grund nennt Punkt und Fläche',
+      st == 200 and r['vorschlag'] is None and r['grund'] == 'grenzlage' and 'Punkt mit 5.000 ha' in r['grundText'] and 4900 <= r['nahM'] <= 5000, (st, r))
 check('gespeichert wird nichts: keine Gegenprüfung am Farmer', all(not b.get('pruefungen') for b in stand(I)['betriebe']))
 check('Datenstand der Testdaten gilt nicht als alt (nur Fassungen vJJJJMM können veralten)', lm(I, 'Estancia Lejana')[1]['stand']['alt'] is False)
 
@@ -169,6 +175,39 @@ with sync_playwright() as pw:
     p.click(f'#sendung-alle [data-gp-farmer="{ids["Estancia Vecina"]}"]')
     p.wait_for_function("(id) => document.querySelector('#gp') && document.querySelector('#gp').dataset.id === id", arg=ids['Estancia Vecina'])
     check('Farmer in der Tabelle gewählt: darunter seine einzelne Prüfung', p.get_attribute(f'#sendung-gp [data-gp-farmer="{ids["Estancia Vecina"]}"]', 'aria-pressed') == 'true')
+    p.context.close()
+
+    # Großer Container: mehr Vorschläge, als der Server je Aufruf annimmt (200). Den Abgleich beantwortet hier der Test, sonst
+    # rechnete der Testserver 205-mal; eine Fläche ändert sich, während die Bestätigung schon offen ist.
+    viele = [{**farmer(f'Gran Estancia {n:03d}', -57.0 + 0.012 * (n % 20), -25.0 - 0.012 * (n // 20)), 'kennung': f'GR-{n:03d}'} for n in range(205)]
+    g = container_anlegen(I, 'LM-205')
+    st, r = I.call('containerimport_eudr_betriebe_save', {'sendung': g['id'], 'betriebe': viele})
+    assert st == 200, (st, r.get('error'))
+    antwort = json.dumps({**lm(I, 'Estancia Lejana')[1], 'treffer': []})
+    p = seite(br, 'ina', errs, fremd)
+    beantwortet, haelt = set(), []   # die Einzelprüfung darunter fragt denselben Farmer noch einmal ab
+
+    def abgleich(route):
+        if len(beantwortet) == 3 and route.request.url not in beantwortet and not haelt:
+            haelt.append(route); return   # der vierte Farmer wartet, bis die Anzeige gelesen ist
+        beantwortet.add(route.request.url); route.fulfill(status=200, content_type='application/json', body=antwort)
+    p.route('**/api/?action=containerimport_eudr_landmark*', abgleich)
+    p.click(f'[data-sendung="{g["id"]}"]'); p.wait_for_selector('#dlg-sendung[open]'); reiter(p, 'pruefung')
+    p.wait_for_function("[...document.querySelectorAll('#sendung-alle td[data-quelle=landmark]')].filter((td) => td.innerText.includes('Vorschlag')).length === 3")
+    check('Fortschritt des Abgleichs: laufende zählen nicht als fertig', '(3 von 205)' in p.inner_text('#sendung-alle > p'), p.inner_text('#sendung-alle > p'))
+    p.locator('#sendung-alle').scroll_into_view_if_needed(); shot(p, os.path.join(SH, 'containerimport-alle-205-1280.png'))
+    haelt[0].fulfill(status=200, content_type='application/json', body=antwort)
+    p.wait_for_function("(document.querySelector('#alle-nehmen') || {}).textContent === 'Alle eindeutigen Vorschläge übernehmen (205)'", timeout=60000)
+    p.click('#alle-nehmen'); p.wait_for_selector('.ci-alle-bestaetigen')
+    letzte = next(b for b in stand(I)['betriebe'] if b['name'] == 'Gran Estancia 203')
+    I.call('containerimport_eudr_betriebe_save', {'betriebe': [{**letzte, **{'geometrie': farmer('x', -57.0, -25.5)['geometrie']}}]})
+    offen = lambda: sum(b['bewertung']['landrechte'] == 'offen' for b in stand(I)['betriebe'] if b['name'].startswith('Gran Estancia'))
+    p.click('#alle-ja'); p.wait_for_function("document.querySelector('#ci-toast').textContent.includes('Gegenprüfung')", timeout=60000)
+    check('205 Vorschläge: in Teilen eingetragen; scheitert ein Teil, sagt die Meldung, wie viele schon stehen und warum', offen() == 5
+          and p.inner_text('#ci-toast') == '200 von 205 Gegenprüfungen eingetragen. Die Fläche von „Gran Estancia 203“ wurde inzwischen geändert – bitte neu prüfen.', (offen(), p.inner_text('#ci-toast')))
+    p.wait_for_function("(document.querySelector('#alle-nehmen') || {}).textContent === 'Alle eindeutigen Vorschläge übernehmen (5)'", timeout=60000)
+    p.click('#alle-nehmen'); p.click('#alle-ja'); p.wait_for_function("document.querySelector('#ci-toast').textContent.startsWith('5 Gegenprüfungen')", timeout=60000)
+    check('… und die übrigen lassen sich danach eintragen', offen() == 0, offen())
     p.context.close()
 
     m = seite(br, 'lea', errs, fremd, {'width': 390, 'height': 844}, 'dark')

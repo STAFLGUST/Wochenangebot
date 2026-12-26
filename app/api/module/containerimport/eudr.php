@@ -31,14 +31,14 @@ const EUDR_MAX_BETRIEBE = 2000;
 const EUDR_MAX_PUNKTE = 150000;          // Punkte aller Betriebe zusammen: jede Antwort rechnet und liefert alle Umrisse (Speichergrenze 128 MB)
 const EUDR_MAX_PUNKTE_ANFRAGE = 100000;  // Punkte aller Flächen einer Prüfung
 /* Umrisse abgeschlossener Bewertungen (seit 23.11.2026): je Abschluss ein eigenes Dokument EUDR_SCHNAPPSCHUSS . <Kennung>,
-   einmal geschrieben, nie geändert. Am Container stehen nur die Farmer ohne Umriss und der Verweis mit Prüfsumme – jede Aktion
-   des Moduls liest das ganze Dokument der Container, mit eingebetteten Umrissen brach store_read ab rund 400 000 Punkten ab
-   (HTTP 500 für das ganze Modul). Ein Schnappschuss hält höchstens EUDR_MAX_PUNKTE Punkte: seine Farmer sind eine Teilmenge
+   einmal geschrieben, nie geändert. Am Container stehen nur die Farmer gekürzt (eudr_farmer_kurz) und der Verweis mit
+   Prüfsumme – jede Aktion des Moduls liest das ganze Dokument der Container, mit eingebetteten Umrissen brach store_read ab
+   rund 400 000 Punkten ab (HTTP 500 für das ganze Modul). Ein Schnappschuss hält höchstens EUDR_MAX_PUNKTE Punkte: seine Farmer sind eine Teilmenge
    aller Farmer. Ältere Abschlüsse tragen ihre Umrisse weiter eingebettet (GR-006, keine Migration). */
 const EUDR_SCHNAPPSCHUSS = 'containerimport-eudr-schnappschuss/';
 const EUDR_MAX_FRUEHERE = 5;             // frühere Abschlüsse je Sendung, die ihre Farmerliste behalten (das Schnappschuss-Dokument bleibt immer)
 const EUDR_MAX_SENDUNGEN = 5000;
-const EUDR_MAX_ORTE_JE_DATEI = 1000;
+const EUDR_MAX_ORTE_JE_DATEI = 1000;     // auch je Durchgang (Prüfen und Speichern); jeder Punkt eines MultiPoint zählt
 const EUDR_MAX_PRUEFUNGEN = 50;          // Gegenprüfungen je Betrieb
 const EUDR_PRUEFUNG_MONATE = 12;         // so lange zählt eine Gegenprüfung (Auftrag des Inhabers 16.12.2026: Daten aktuell halten), danach neu prüfen
 const EUDR_MAX_UEBERNAHME = 200;         // Gegenprüfungen je Aufruf (Übernahme aller Vorschläge eines Containers)
@@ -55,21 +55,22 @@ const EUDR_FLAECHE_TOLERANZ = 0.05;      // Abweichung berechnete ↔ angegebene
 const EUDR_BERICHT_MONATE = 12;          // älter darf ein Entwaldungsbericht bei der Schlachtung nicht sein
 
 /* Einstufung der Herkunftsländer (Art. 29; Durchführungsverordnung (EU) 2025/1093) und grober Rahmen [West, Süd, Ost, Nord]
-   für die Lageprüfung. Eine Klasse steht nur dort, wo die Einstufung belegt ist; Länder ohne Klasse (null) sind wählbar, das Profil meldet sie wie
-   alle nicht genannten als „nachsehen“. */
+   für die Lageprüfung, Inseln eingeschlossen. Ohne Rahmen bleiben Neuseeland, Nordkorea und Myanmar (vertauschte Werte fallen
+   dort schon an einer Breite über 90° auf) und Russland (reicht über den 180. Längengrad). Eine Klasse steht nur dort, wo die
+   Einstufung belegt ist; Länder ohne Klasse (null) sind wählbar, das Profil meldet sie wie alle nicht genannten als „nachsehen“. */
 const EUDR_LAENDER_STAND = 'Durchführungsverordnung (EU) 2025/1093';
 const EUDR_LAENDER = [
     'PY' => ['name' => 'Paraguay', 'klasse' => 'standard', 'rahmen' => [-62.7, -27.7, -54.2, -19.2]],
     'AR' => ['name' => 'Argentinien', 'klasse' => 'standard', 'rahmen' => [-73.6, -55.2, -53.6, -21.7]],
     'BR' => ['name' => 'Brasilien', 'klasse' => 'standard', 'rahmen' => [-74.0, -33.8, -34.7, 5.3]],
     'BO' => ['name' => 'Bolivien', 'klasse' => 'standard', 'rahmen' => [-69.7, -22.9, -57.4, -9.6]],
-    'CO' => ['name' => 'Kolumbien', 'klasse' => 'standard'],
-    'EC' => ['name' => 'Ecuador', 'klasse' => 'standard'],
-    'PE' => ['name' => 'Peru', 'klasse' => 'standard'],
-    'MX' => ['name' => 'Mexiko', 'klasse' => 'standard'],
+    'CO' => ['name' => 'Kolumbien', 'klasse' => 'standard', 'rahmen' => [-82.0, -4.4, -66.8, 13.5]],
+    'EC' => ['name' => 'Ecuador', 'klasse' => 'standard', 'rahmen' => [-92.1, -5.1, -75.1, 1.8]],
+    'PE' => ['name' => 'Peru', 'klasse' => 'standard', 'rahmen' => [-81.5, -18.4, -68.6, 0.0]],
+    'MX' => ['name' => 'Mexiko', 'klasse' => 'standard', 'rahmen' => [-118.5, 14.5, -86.6, 32.8]],
     'UY' => ['name' => 'Uruguay', 'klasse' => null, 'rahmen' => [-58.5, -35.0, -53.0, -30.0]],
     'NZ' => ['name' => 'Neuseeland', 'klasse' => null],
-    'BY' => ['name' => 'Belarus', 'klasse' => 'hoch'],
+    'BY' => ['name' => 'Belarus', 'klasse' => 'hoch', 'rahmen' => [23.1, 51.2, 32.8, 56.2]],
     'KP' => ['name' => 'Nordkorea', 'klasse' => 'hoch'],
     'MM' => ['name' => 'Myanmar', 'klasse' => 'hoch'],
     'RU' => ['name' => 'Russland', 'klasse' => 'hoch'],
@@ -315,29 +316,36 @@ function eudr_bekannt_tabelle(array $liste): array
     }
     return $tabelle;
 }
+/* Betriebe unter einem Schlüssel der Tabelle („g …“, „gn …“), die der eingelesene sein können: Nennen beide eine Nummer aus
+   den Papieren und ist es nicht dieselbe, sind es trotz gleichem Umriss zwei Farmer (zwei Tierhalter auf demselben Land) */
+function eudr_bekannt_umriss(array $neu, array $tabelle, string $schluessel): array
+{
+    $n = ci_nummer_norm($neu['kennung']);
+    return array_values(array_filter($tabelle[$schluessel] ?? [], fn($b) => $n === '' || in_array(ci_nummer_norm($b['kennung']), ['', $n], true)));
+}
 /* Gespeicherte Betriebe, die ein eingelesener sicher trifft: gleiche Nummer aus den Papieren im selben Land, sonst gleicher
    Umriss mit gleichem Namen ([] = keiner) */
 function eudr_bekannt_sicher(array $neu, array $tabelle): array
 {
     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
     if ($k !== '' && isset($tabelle['k ' . $k])) return [$tabelle['k ' . $k]];
-    return $tabelle['gn ' . eudr_geo_kennung($neu['geometrie']) . ' ' . $neu['name']] ?? [];
+    return eudr_bekannt_umriss($neu, $tabelle, 'gn ' . eudr_geo_kennung($neu['geometrie']) . ' ' . $neu['name']);
 }
 /* Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids,
    $vorbehalt: ids, die ein Ort des Durchgangs sicher trifft – eudr_bekannt_sicher). Nummer: immer dieser Betrieb. Umriss
    mit Name: der erste noch freie (gespeicherte Zwillinge eins zu eins), sonst der erste – derselbe Ort zweimal meldet dann
    ci_doppelte_nummern_melden. Umriss allein (Name geändert, Ersatzname verschoben): der erste weder vergebene noch
    vorbehaltene, sonst neu – zwei Flächen mit gleichem Umriss und verschiedenen Namen werden zwei Farmer, beim ersten
-   Einlesen wie bei jedem weiteren. */
+   Einlesen wie bei jedem weiteren. Über den Umriss nie ein Farmer mit einer anderen Nummer (eudr_bekannt_umriss). */
 function eudr_bekannt(array $neu, array $tabelle, array $vergeben = [], array $vorbehalt = []): ?array
 {
     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
     if ($k !== '' && isset($tabelle['k ' . $k])) return $tabelle['k ' . $k];
     $g = eudr_geo_kennung($neu['geometrie']);
-    $gleich = $tabelle['gn ' . $g . ' ' . $neu['name']] ?? [];
+    $gleich = eudr_bekannt_umriss($neu, $tabelle, 'gn ' . $g . ' ' . $neu['name']);
     foreach ($gleich as $b) if (!isset($vergeben[$b['id']])) return $b;
     if ($gleich) return $gleich[0];   // alle vergeben: derselbe Ort noch einmal – meldet ci_doppelte_nummern_melden
-    foreach ($tabelle['g ' . $g] ?? [] as $b) if (!isset($vergeben[$b['id']]) && !isset($vorbehalt[$b['id']])) return $b;
+    foreach (eudr_bekannt_umriss($neu, $tabelle, 'g ' . $g) as $b) if (!isset($vergeben[$b['id']]) && !isset($vorbehalt[$b['id']])) return $b;
     return null;
 }
 
@@ -455,7 +463,8 @@ function eudr_geojson_lesen(string $text, string $datei): array
         : ($art === 'Feature' ? [$d] : (isset($d['coordinates']) ? [['type' => 'Feature', 'properties' => [], 'geometry' => $d]] : null));
     if ($features === null) { $aus['fehler'][] = 'Kein GeoJSON: erwartet wird eine „FeatureCollection“ mit „features“.'; return $aus; }
     if (!$features) { $aus['fehler'][] = 'Die Datei enthält keine Flächen.'; return $aus; }
-    if (count($features) > EUDR_MAX_ORTE_JE_DATEI) { $aus['fehler'][] = 'Mehr als ' . EUDR_MAX_ORTE_JE_DATEI . ' Flächen in einer Datei – bitte teilen.'; return $aus; }
+    $mehrere = fn($f): bool => ($f['geometry']['type'] ?? '') === 'MultiPoint' && is_array($f['geometry']['coordinates'] ?? null);   // wird in einzelne Punkte zerlegt
+    if (array_sum(array_map(fn($f) => $mehrere($f) ? count($f['geometry']['coordinates']) : 1, $features)) > EUDR_MAX_ORTE_JE_DATEI) { $aus['fehler'][] = 'Mehr als ' . EUDR_MAX_ORTE_JE_DATEI . ' Flächen in einer Datei – bitte teilen.'; return $aus; }
     $falsch = [];
     foreach ($features as $i => $f) {
         $nr = $i + 1;
@@ -467,7 +476,7 @@ function eudr_geojson_lesen(string $text, string $datei): array
         $code = eudr_eigenschaft($e, 'ProducerCountry', $falsch);
         $ha = eudr_eigenschaft($e, 'Area', $falsch);
         if (is_string($ha)) { $aus['hinweise'][] = "Fläche $nr: „Area“ steht in Anführungszeichen – das EU-Informationssystem liest dann 0 Hektar. Beim Export wird eine Zahl geschrieben."; }
-        $teile = ($g['type'] ?? '') === 'MultiPoint' && is_array($g['coordinates'] ?? null)
+        $teile = $mehrere($f)
             ? array_map(fn($p) => ['type' => 'Point', 'coordinates' => $p], array_values($g['coordinates'])) : [$g];
         foreach ($teile as $t => $teil) {
             $aus['orte'][] = [
@@ -522,6 +531,7 @@ function eudr_dateien_pruefen(array $dateien, array $liste): array
                 $aus[$n]['fehler'][] = (is_string($ort['name'] ?? null) ? $ort['name'] . ': ' : '') . $e->getMessage();
             }
         }
+        if (count($orte) > EUDR_MAX_ORTE_JE_DATEI) fail('Mehr als ' . EUDR_MAX_ORTE_JE_DATEI . ' Farmer in einem Durchgang – bitte die Dateien einzeln einlesen.', 422);   // mehr nähme auch das Speichern nicht an
     }
     $bekannt = eudr_bekannt_tabelle($liste);
     $vorbehalt = [];   // gespeicherte Betriebe, die ein Ort des Durchgangs sicher trifft – den nimmt ihm keiner nur am Umriss weg
@@ -681,13 +691,16 @@ function eudr_containernummer(string $text): string
 /* Angaben zur Sorgfaltserklärung im EU-Informationssystem (auch nach dem Abschluss änderbar) → Felder „dds“ und
    „ddsVerifikation“. Die Verifikationsnummer steht neben „dds“, nicht darin: eine Vorversion schreibt „dds“ nur mit Referenz
    und Datum zurück, unbekannte Felder des Containers behält sie (GR-006); ohne sie in der Eingabe (ältere Seite) bleibt die
-   gespeicherte. Hat TRACES die Nummern über die Übermittlung in der Produktion vergeben (traces.php), bleiben sie, wie sie
-   sind; Nummern der Testumgebung sperren nichts (sie stehen nur in „traces“). */
+   gespeicherte. Nummern, die TRACES in der Produktion vergeben hat (traces.php), trägt nur der Statusabruf ein und aus: Die
+   gespeicherte bleibt, wie sie ist, und eine inzwischen zurückgezogene kommt über ein vorher geöffnetes Fenster nicht zurück.
+   Nummern der Testumgebung sperren nichts (sie stehen nur in „traces“). */
 function eudr_dds_pruefen(array $b, array $alt): array
 {
-    if (ci_traces_nummer_vergeben($alt['dds']['referenz'] ?? '', $alt['traces'] ?? null)) return ['dds' => $alt['dds'], 'ddsVerifikation' => $alt['ddsVerifikation'] ?? ''];
     $dds = is_array($b['dds'] ?? null) ? $b['dds'] : [];
-    return ['dds' => ['referenz' => eudr_text($dds['referenz'] ?? '', 60, 'Referenznummer der Sorgfaltserklärung'), 'datum' => eudr_datum($dds['datum'] ?? '', 'Datum der Sorgfaltserklärung', true)],
+    $nr = eudr_text($dds['referenz'] ?? '', 60, 'Referenznummer der Sorgfaltserklärung');
+    foreach ([$alt['dds']['referenz'] ?? '', $nr] as $x)
+        if (ci_traces_nummer_vergeben($x, $alt['traces'] ?? null)) return ['dds' => $alt['dds'], 'ddsVerifikation' => $alt['ddsVerifikation'] ?? ''];
+    return ['dds' => ['referenz' => $nr, 'datum' => eudr_datum($dds['datum'] ?? '', 'Datum der Sorgfaltserklärung', true)],
         'ddsVerifikation' => array_key_exists('ddsVerifikation', $b) ? eudr_text($b['ddsVerifikation'], 35, 'Verifikationsnummer der Sorgfaltserklärung') : ($alt['ddsVerifikation'] ?? '')];
 }
 
@@ -909,14 +922,14 @@ function eudr_abschluss(array $s, array $eingabe, array $sichten, array $me): ar
         + ($s['visecDte'] ? ['visec' => ci_visec_zu($s)['visec']] : []);   // Antworten von VISEC, wie sie beim Abschluss galten (visec.php)
 }
 /* Farmer eines Abschlusses (eudr_abschluss) mit Umriss in ein eigenes Dokument legen – neue Kennung, nie überschrieben – und
-   den Abschluss für das Dokument der Container liefern: Farmer ohne Umriss, dazu „schnappschuss“ (Kennung, SHA-256 der Farmer).
+   den Abschluss für das Dokument der Container liefern: Farmer gekürzt (eudr_farmer_kurz), dazu „schnappschuss“ (Kennung, SHA-256 der Farmer).
    Rückfall auf eine Vorversion: Daten bleiben unbeschädigt, aber bei Abschlüssen ab diesem Stand liefert ihr Export
    "geometry": null (nicht bei TRACES einreichen) und ihre Karte bricht mit einem TypeError ab. */
 function eudr_schnappschuss_ablegen(string $sendung, array $a): array
 {
     $id = eudr_id('a');
     store_write(EUDR_SCHNAPPSCHUSS . $id, ['sendung' => $sendung, 'wer' => $a['wer'], 'betriebe' => $a['betriebe']]);
-    return ['betriebe' => eudr_ohne_umriss($a['betriebe'])] + $a + ['schnappschuss' => ['id' => $id, 'sha256' => eudr_schnappschuss_summe($a['betriebe'])]];
+    return ['betriebe' => eudr_farmer_kurz($a['betriebe'])] + $a + ['schnappschuss' => ['id' => $id, 'sha256' => eudr_schnappschuss_summe($a['betriebe'])]];
 }
 /* Farmer eines Abschlusses samt Umriss: aus seinem Dokument, nur wenn die Prüfsumme stimmt; Abschlüsse von vor dem
    23.11.2026 tragen sie eingebettet */
@@ -930,7 +943,16 @@ function eudr_schnappschuss_betriebe(array $a): array
 }
 /* Prüfsumme über die gespeicherte Form: −0 schreibt json_encode als „-0“, gelesen wird daraus 0 (Fläche am Äquator) */
 function eudr_schnappschuss_summe(array $betriebe): string { $f = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR; return hash('sha256', json_encode(json_decode(json_encode($betriebe, $f), true), $f)); }
-function eudr_ohne_umriss(array $betriebe): array { return array_map(fn($b) => array_diff_key($b, ['geometrie' => 1]), $betriebe); }
+/* Farmer eines Abschlusses für das Dokument der Container und den Stand der Seite: nur, was Liste, Druck, Gesamtprüfung und
+   Auswertung lesen. Alles Übrige (Umriss, Gegenprüfungen mit Bemerkung, Quelle, Befunde …) hält das Schnappschuss-Dokument.
+   Jede Aktion liest alle Container ganz – mit den vollen Farmern fiel das Modul ab rund 400 Abschlüssen mit je 14 Farmern aus. */
+function eudr_farmer_kurz(array $betriebe): array
+{
+    $nur = fn(array $x, string ...$felder): array => array_intersect_key($x, array_flip($felder));
+    return array_map(fn($b) => $nur($b, 'id', 'farmerNr', 'name', 'erzeuger', 'land', 'kennung', 'region', 'ort', 'flaeche', 'mitte', 'stand', 'bewertung', 'ampel') + [
+        'bericht' => $nur($b['bericht'], 'datum', 'entwaldung'),
+        'pruefungenAktuell' => array_map(fn($p) => $nur($p, 'portal', 'datum'), $b['pruefungenAktuell'] ?? [])], $betriebe);
+}
 
 /* Sendung für die Oberfläche: mit Profil – bei abgeschlossener Bewertung dem gespeicherten Schnappschuss, dessen Farmer ohne
    Umriss (die Karte holt ihn mit containerimport_eudr_schnappschuss); frühere Abschlüsse nur mit Ergebnis, Begründung und
@@ -940,7 +962,7 @@ function eudr_sendung_sicht(array $s, array $betriebe, array $hofNamen, array $s
 {
     $s = ci_visec_zu($s);   // Antworten von VISEC je DTE-Nummer für die Anzeige (das Kriterium liest sie selbst)
     $s['fruehere'] = array_map(fn($f) => array_diff_key($f, ['profil' => 1, 'betriebe' => 1, 'visec' => 1]), $s['fruehere'] ?? []);   // Schnappschüsse bleiben gespeichert
-    if (!empty($s['abschluss'])) $s['abschluss']['betriebe'] = eudr_ohne_umriss($s['abschluss']['betriebe']);
+    if (!empty($s['abschluss'])) $s['abschluss']['betriebe'] = eudr_farmer_kurz($s['abschluss']['betriebe']);
     if (empty($s['abschluss'])) $s['schlachthofName'] = $hofNamen[$s['schlachthof']] ?? $s['schlachthofName'];
     $bs = eudr_sendung_betriebe($s, $betriebe, $stelle);
     return $s + ['name' => eudr_container_name($s), 'containerPruefung' => eudr_containernummer($s['container']), 'profil' => !empty($s['abschluss']) ? $s['abschluss']['profil'] : eudr_profil($s, $bs),

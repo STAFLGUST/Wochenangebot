@@ -2200,7 +2200,7 @@ _LandMark-Abgleich im Container-Import_
 - `info(db)`
 - `merc(lon, lat)`
 - `paket(ziel, prj, ohne, geloescht, name)` – Testdaten als Shapefile-Paket wie bei LandMark: Flächen und Orte getrennt, Web-Mercator, im Unterordner shp/. geloescht: Nummer eines Flächensatzes, der in …
-- `abgleich(db, *farmen)` – farmen: GeoJSON-Geometrie (Paraguay) oder {'g': Geometrie, 'land', 'name', 'lage', 'budget'}
+- `abgleich(db, *farmen)` – farmen: GeoJSON-Geometrie (Paraguay) oder {'g': Geometrie, 'land', 'name', 'lage', 'budget', 'flaeche'}
 - `mehrfach(*geometrien)`
 - `quadrat(x, y, km)` – Quadrat mit Nordwestecke x/y und Kantenlänge km (Länge nach der Breite umgerechnet).
 - `namen(a)`

@@ -35,7 +35,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (n) => `<svg class="r-i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const plural = (n, ein, viele) => `${n} ${n === 1 ? ein : viele}`;
-  const S = { csrf: '', d: null, reiter: 'eudr', sicht: 'sendungen', suche: { sendungen: '', betriebe: '' }, archiv: false, karteSendung: '', lesen: null, nummern: [], toast: 0, sendet: false };
+  const S = { csrf: '', d: null, reiter: 'eudr', sicht: 'sendungen', suche: { sendungen: '', betriebe: '' }, archiv: false, karteSendung: '', lesen: null, lesenLauf: 0, fenster: '', nummern: [], toast: 0, sendet: false };
 
   /* ---------- Aufruf der API: wirft nie, liefert { status, data } ---------- */
   async function api(action, body, query = '', sperre = true) {   // sperre = false: Abfrage im Hintergrund, hält keine Eingabe auf
@@ -262,7 +262,7 @@
     const befunde = b.befunde.length
       ? `<ul class="ci-befunde">${b.befunde.map((f) => `<li class="${f.stufe}">${icon(f.stufe === 'fehler' ? 'warn' : 'info')}<span>${esc(f.text)}</span></li>`).join('')}</ul>`
       : `<p class="ci-meldung ok">${icon('haken')} Der Umriss erfüllt die Regeln des EU-Informationssystems.</p>`;
-    $('#betrieb-inhalt').dataset.id = id;
+    $('#betrieb-inhalt').dataset.id = id; $('#betrieb-inhalt').dataset.rev = b.rev;
     const cs = containerVon(id);
     $('#betrieb-inhalt').innerHTML = kopf('betrieb-titel', b.name, `${esc(b.farmerNr)}${b.kennung ? ` · Papiere ${esc(b.kennung)}` : ''} · ${esc(landName(b.land))} · ${ha(b.flaeche)} · ${plural(b.punkte, 'Punkt', 'Punkte')}`)
       + `<div class="dlg-body">
@@ -457,7 +457,7 @@
   function betriebAusFenster(b, w) {
     const jahr = Number(w.b_bilderBis);
     return {
-      id: b.id, rev: b.rev, name: w.name, erzeuger: w.erzeuger, land: w.land, kennung: w.kennung, region: w.region, ort: w.ort, flaecheAngabe: w.flaecheAngabe, notiz: w.notiz, quelle: b.quelle,
+      id: b.id, rev: Number($('#betrieb-inhalt').dataset.rev), name: w.name, erzeuger: w.erzeuger, land: w.land, kennung: w.kennung, region: w.region, ort: w.ort, flaecheAngabe: w.flaecheAngabe, notiz: w.notiz, quelle: b.quelle,
       bericht: { datum: w.b_datum, entwaldung: w.b_entwaldung, entwaldungHa: w.b_entwaldungHa, schutzgebiet: w.b_schutzgebiet, indigen: w.b_indigen, landnutzung: w.b_landnutzung, umwelt: w.b_umwelt, bilderBis: Number.isInteger(jahr) && jahr > 0 ? jahr : null },
     };
   }
@@ -475,7 +475,16 @@
     if (r.status === 409 && await laden(true)) { if (imFarmer) betriebOeffnen(id); else sendungPruefungNeu(); toast(fehlerText(r, 'Die Fläche wurde inzwischen geändert'), true); return; }
     if (!uebernehmen(r, 'Die Gegenprüfung konnte nicht eingetragen werden')) return;
     toast('Gegenprüfung eingetragen.');
-    if (imFarmer) betriebOeffnen(id); else sendungPruefungNeu();
+    if (imFarmer) betriebPruefungNeu(id); else sendungPruefungNeu();
+  }
+  /* Nach dem Eintragen im Fenster „Farmer“ nur die Prüfung neu zeichnen – ungespeicherte Eingaben bleiben. Die Revision des
+     Fensters rückt nur um die eigene Eintragung vor: Hat dazwischen jemand anderes gespeichert, ergibt Speichern 409. */
+  function betriebPruefungNeu(id) {
+    const b = betrieb(id), f = $('#betrieb-inhalt'), gp = $('#gp', f), darf = S.d.rechte.bearbeiten;
+    if (!gp || gp.dataset.id !== id) return;   // inzwischen ein anderes Fenster geöffnet
+    if (b.rev === Number(f.dataset.rev) + 1) f.dataset.rev = b.rev;
+    gp.outerHTML = gegenpruefungHtml(b, darf);
+    gpEinrichten(b, darf);
   }
 
   /* ---------- Fenster „Container“ ---------- */
@@ -597,6 +606,7 @@
         <button class="ci-knopf" type="button" data-zu>Schließen</button>${darf ? '<button class="ci-knopf primaer" type="submit">Speichern</button>' : ''}</div>`;
     oeffnen($('#dlg-sendung'));
     if (!neu) HAKEN.fenster.forEach((f) => f(s));
+    S.fenster = JSON.stringify(sendungAusFenster());   // Eingaben beim Öffnen (abschlussBeginnen)
     // Karte und Prüfung der Farmer erst, wenn ihr Reiter sichtbar ist: versteckt hätte die Karte keine Größe, und die
     // Bildauswertung lädt Kartenbilder
     S.teilZeigen = () => {
@@ -714,6 +724,12 @@
     return true;
   }
 
+  /* Vor „Bewertung abschließen“ und „wieder öffnen“ geänderte Eingaben speichern: Festgehalten wird der gespeicherte Stand,
+     und danach baut sich das Fenster neu auf. Schlägt das Speichern fehl, bleibt alles stehen. */
+  async function abschlussBeginnen(id, wiederOeffnen) {
+    if (JSON.stringify(sendungAusFenster()) !== S.fenster && !await sendungSpeichern()) return;
+    abschlussOeffnen(id, wiederOeffnen);
+  }
   /* Fenster „Bewertung abschließen“ bzw. „wieder öffnen“ */
   function abschlussOeffnen(id, wiederOeffnen) {
     const s = sendung(id), p = s.profil;
@@ -777,7 +793,7 @@
 
   /* ---------- Fenster „Unterlagen einlesen“ ---------- */
   function lesenOeffnen(sendungId = '') {
-    S.lesen = null;
+    S.lesen = null; S.lesenLauf++;   // eine noch laufende Prüfung gehört nicht in das neue Fenster
     const s = sendungId ? sendung(sendungId) : null;
     const sendungen = [['', '– keinem Container zuordnen –'], ...S.d.sendungen.filter((x) => x.aktiv && !x.abschluss).map((x) => [x.id, `${titel(x)} · ${x.lieferant}`])];
     $('#lesen-inhalt').innerHTML = kopf('lesen-titel', 'Unterlagen einlesen', 'Entwaldungsberichte (PDF), GeoJSON-Dateien des Lieferanten oder eine Koordinatenliste')
@@ -831,26 +847,29 @@
       ort: { name: w.k_name, koordinaten: { system: w.k_system, zone: zone ? Number(zone[1]) : null, sued: zone ? zone[2].toUpperCase() === 'S' : true, punkte: window.EUDR_BERICHT.punkte(w.k_text) || [] } } };
   }
   async function lesenPruefen() {
-    const f = $('#lesen-inhalt'), w = werte(f), knopf = $('#lesen-pruefen');
+    const f = $('#lesen-inhalt'), w = werte(f), knopf = $('#lesen-pruefen'), lauf = ++S.lesenLauf;   // nur die jüngste Prüfung zeigt ihr Ergebnis
     const gemeinsam = { land: w.land, lieferant: w.lieferant };
     const dateien = [...$('#lesen-dateien').files];
-    if (!dateien.length && !w.k_text) { toast('Bitte Dateien auswählen oder Koordinaten einfügen.', true); return; }
+    S.lesen = null; $('#lesen-ergebnis').innerHTML = ''; lesenZahl();   // bis zum neuen Ergebnis lässt sich nichts Altes übernehmen
+    if (!dateien.length && !w.k_text) { knopf.disabled = false; knopf.removeAttribute('aria-busy'); toast('Bitte Dateien auswählen oder Koordinaten einfügen.', true); return; }
     knopf.disabled = true; knopf.setAttribute('aria-busy', 'true');
     $('#lesen-ergebnis').innerHTML = '<p class="ci-leise">Dateien werden gelesen und geprüft …</p>';
     const vorbereitet = await Promise.all(dateien.map((d) => dateiVorbereiten(d, gemeinsam)));
+    if (lauf !== S.lesenLauf) return;
     if (w.k_text) vorbereitet.push(eingefuegt(w, gemeinsam));
     const lokal = vorbereitet.filter((v) => v.fehler).map((v) => v.fehler), senden = vorbereitet.filter((v) => !v.fehler);
     let ergebnis = [];
     if (senden.length) {
       if (JSON.stringify(senden).length > MAX_ANFRAGE) lokal.push('Die Dateien sind zusammen zu groß (höchstens 3 MB je Durchgang) – bitte in mehreren Schritten einlesen.');
       else {
-        const r = await api('containerimport_eudr_pruefen', { dateien: senden });
+        const r = await api('containerimport_eudr_pruefen', { dateien: senden }, '', false);
         if (r.status === 401) { zeigeAnmeldung(); return; }
+        if (lauf !== S.lesenLauf) return;
         if (r.status !== 200 || !r.data.ok) lokal.push(fehlerText(r, 'Die Prüfung ist fehlgeschlagen')); else ergebnis = r.data.dateien;
       }
     }
     knopf.disabled = false; knopf.removeAttribute('aria-busy');
-    S.lesen = { sendung: w.sendung, orte: ergebnis.flatMap((d) => d.orte), qm: w.qm, lieferant: w.lieferant,
+    S.lesen = { orte: ergebnis.flatMap((d) => d.orte),
       originale: new Map(dateien.map((d, i) => [vorbereitet[i].sha256, d]).filter(([sha]) => sha)) };
     const gruppe = (d) => `<section class="ci-datei"><h4>${esc(d.datei || 'Eingefügte Koordinaten')}</h4>
       ${d.fehler.map((t) => `<p class="ci-meldung">${icon('warn')} ${esc(t)}</p>`).join('')}${d.hinweise.map((t) => `<p class="ci-meldung neutral">${icon('info')} ${esc(t)}</p>`).join('')}
@@ -869,23 +888,25 @@
   }
   async function lesenUebernehmen() {
     if (!S.lesen) { lesenPruefen(); return; }   // Eingabetaste vor dem Prüfen
-    const gewaehlt = $$('#lesen-ergebnis [data-ort]:checked').map((el) => S.lesen.orte[Number(el.dataset.ort)]);
+    const { orte, originale: dateien } = S.lesen;
+    const gewaehlt = $$('#lesen-ergebnis [data-ort]:checked').map((el) => orte[Number(el.dataset.ort)]);
     if (!gewaehlt.length) return;
-    const r = await api('containerimport_eudr_betriebe_save', { sendung: S.lesen.sendung, betriebe: gewaehlt.map((o) => ({ ...o.eingabe, id: o.bekannt, rev: o.bekanntRev })) });
+    const w = werte($('#lesen-inhalt'));   // Container, Lieferant und Ablage wie jetzt im Fenster, nicht wie beim Prüfen
+    const r = await api('containerimport_eudr_betriebe_save', { sendung: w.sendung, betriebe: gewaehlt.map((o) => ({ ...o.eingabe, quelle: { ...o.eingabe.quelle, lieferant: w.lieferant }, id: o.bekannt, rev: o.bekanntRev })) });
     if (!uebernehmen(r, 'Die Farmer konnten nicht gespeichert werden')) return;
     const pruefsummen = new Set(gewaehlt.map((o) => o.quelle.sha256));
-    const originale = S.lesen.qm ? [...S.lesen.originale].filter(([sha]) => pruefsummen.has(sha)) : [];
+    const originale = w.qm ? [...dateien].filter(([sha]) => pruefsummen.has(sha)) : [];
     const fehler = [];
     for (const [i, [sha, datei]] of originale.entries()) {
       $('#lesen-zahl').textContent = `Originale werden im QM-System abgelegt … ${i + 1} von ${originale.length}`;
-      const meldung = await originalAblegen(datei, sha, S.lesen.lieferant);
+      const meldung = await originalAblegen(datei, sha, w.lieferant);
       if (meldung) fehler.push(`${datei.name}: ${meldung}`);
     }
     $('#dlg-lesen').close();
-    const text = `${gewaehlt.length} Farmer übernommen${S.lesen.sendung ? ' und dem Container zugeordnet' : ''}`;
+    const text = `${gewaehlt.length} Farmer übernommen${w.sendung ? ' und dem Container zugeordnet' : ''}`;
     if (fehler.length) toast(`${text}. Nicht im QM-System abgelegt – ${fehler.join('; ')}`, true);
     else toast(`${text}${originale.length ? `, ${plural(originale.length, 'Original', 'Originale')} im QM-System abgelegt` : ''}.`);
-    if (S.lesen.sendung) sendungOeffnen(S.lesen.sendung); else if (S.sicht === 'sendungen') { S.sicht = 'betriebe'; zeichnen(); } else zeichnen();
+    if (w.sendung) sendungOeffnen(w.sendung); else if (S.sicht === 'sendungen') { S.sicht = 'betriebe'; zeichnen(); } else zeichnen();
   }
   /* Bytes als Base64 (in Stücken, damit lange Dateien den Aufrufstapel nicht sprengen) */
   function base64(bytes) {
@@ -948,8 +969,8 @@
     if (zs) { sendungOeffnen(zs.dataset.sendung); return; }
     const sid = $('#sendung-inhalt').dataset.id;
     if (t.closest('#sendung-druck')) { drucken(sid); return; }
-    if (t.closest('#sendung-abschliessen')) { abschlussOeffnen(sid, false); return; }
-    if (t.closest('#sendung-oeffnen')) { abschlussOeffnen(sid, true); return; }
+    if (t.closest('#sendung-abschliessen')) { abschlussBeginnen(sid, false); return; }
+    if (t.closest('#sendung-oeffnen')) { abschlussBeginnen(sid, true); return; }
     const sr = t.closest('[data-sendung-reiter]');
     if (sr) { sendungReiter(sr.dataset.sendungReiter); return; }
     const gpf = t.closest('[data-gp-farmer]');
@@ -985,6 +1006,8 @@
     if (e.target.id === 'ci-karte-sendung') { S.karteSendung = e.target.value; karteSicht(); }
     if (e.target.dataset.ort !== undefined) lesenZahl();
     if (e.target.id === 'lesen-dateien' && e.target.files.length) lesenPruefen();
+    // Land und Koordinatenliste gehen in die Prüfung ein: nach einer Änderung neu prüfen, das gezeigte Ergebnis gilt nicht mehr
+    if (e.target.form === $('#lesen-inhalt') && /^(land|k_\w+)$/.test(e.target.name) && $('#lesen-ergebnis').hasChildNodes()) lesenPruefen();
   });
   $('#sendung-inhalt').addEventListener('submit', (e) => { e.preventDefault(); sendungSpeichern(); });
   $('#betrieb-inhalt').addEventListener('submit', (e) => { e.preventDefault(); betriebSpeichern(); });

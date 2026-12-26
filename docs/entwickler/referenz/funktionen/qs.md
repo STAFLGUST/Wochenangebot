@@ -367,7 +367,7 @@ _Qualitätssicherung · Vorlagen und Lenkungsangaben in Word- und Excel-Dateien 
 - `qs_vorlage_anwenden(vd, d, stamm, me, erzeugt)` – Neues Dokument aus der Vorlage: Dateien gefüllt mit den Stammangaben ablegen, Einträge für die erste Version zurückgeben.
 - `qs_lenkung_eintragen(d, v, stamm, me, erzeugt)` – Bei der Freigabe: Lenkungsangaben in die Word-/Excel-Dateien der Version eintragen (nicht bei Vorlagen).
 - `qs_lenkung_datei(d, v, f, stamm, me, erzeugt)` – Eine Datei einer freigegebenen Version ausfüllen (auch beim Nachtragen); unverändert, wenn nicht nötig oder nicht lesbar
-- `qs_dateien_uebernehmen(g, me, erzeugt)` – Überarbeitung: Dateien der gültigen Version (Rohfassung mit Platzhaltern) als Kopie in den neuen Entwurf
+- `qs_dateien_uebernehmen(g, me, erzeugt, fehlt)` – Überarbeitung: Dateien der gültigen Version (Rohfassung mit Platzhaltern) als Kopie in den neuen Entwurf
 - `qs_erzeugte_aufraeumen(erzeugt, fertig)` – Neu erzeugte Dateien wieder entfernen, wenn das Speichern scheitert (Aufruf am Ende der Anfrage)
 
 ## `app/module/qs/archiv.js`

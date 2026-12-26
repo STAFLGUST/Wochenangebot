@@ -64,7 +64,8 @@ switch ($action) {
             $me = eudr_bearbeiter();
             $b = body();
             $eingaben = $b['betriebe'] ?? null;
-            if (!is_array($eingaben) || !$eingaben || !array_is_list($eingaben) || count($eingaben) > EUDR_MAX_ORTE_JE_DATEI) fail('Keine Farmer zum Speichern.', 422);
+            if (!is_array($eingaben) || !$eingaben || !array_is_list($eingaben)) fail('Keine Farmer zum Speichern.', 422);
+            if (count($eingaben) > EUDR_MAX_ORTE_JE_DATEI) fail('Höchstens ' . EUDR_MAX_ORTE_JE_DATEI . ' Farmer auf einmal – bitte in mehreren Schritten einlesen.', 422);
             [$gespeichert, $zugeordnet] = with_lock(EUDR_SPERRE, function () use ($b, $eingaben, $me) {
                 $doc = eudr_betriebe();
                 $sendungen = eudr_sendungen();
@@ -86,7 +87,8 @@ switch ($action) {
                     if ($alt) eudr_rev_pruefen($e, $alt, 'Der Farmer „' . $alt['name'] . '“');
                     elseif (count($doc['liste']) >= EUDR_MAX_BETRIEBE) fail('Zu viele Farmer.', 422);
                     $neu = ['id' => $alt['id'] ?? eudr_id('b')] + eudr_betrieb_pruefen($e, $alt)
-                        + ['pruefungen' => $alt['pruefungen'] ?? [], 'erstellt' => $alt['erstellt'] ?? eudr_wer($me), 'rev' => (int)($alt['rev'] ?? 0) + 1, 'geaendert' => eudr_wer($me)];
+                        + ['pruefungen' => $alt['pruefungen'] ?? [], 'erstellt' => $alt['erstellt'] ?? eudr_wer($me), 'rev' => (int)($alt['rev'] ?? 0) + 1, 'geaendert' => eudr_wer($me)]
+                        + ($alt ?? []);   // Felder, die dieser Stand nicht kennt (nach einem Rückfall von einer neueren Version), bleiben erhalten (GR-006)
                     // nur eine neue oder geänderte Nummer prüfen: Doppelte aus der Zeit vor dieser Regel blockieren keine andere Änderung
                     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
                     $geaendert = !$alt || ci_nummer_schluessel($alt['land'], $alt['kennung']) !== $k;
@@ -203,14 +205,14 @@ switch ($action) {
             header('Cache-Control: no-store');
             $b = $liste[$i];
             $lageOk = !in_array('lage', array_column(eudr_betrieb_sicht($b)['befunde'], 'code'), true);   // vertauschte Länge/Breite: kein „ohne Befund“
-            respond(['ok' => true] + ci_landmark_abgleich($b['geometrie'], (string)$b['land'], EUDR_LAENDER[$b['land']]['name'] ?? '', $lageOk));
+            respond(['ok' => true] + ci_landmark_abgleich($b['geometrie'], (string)$b['land'], EUDR_LAENDER[$b['land']]['name'] ?? '', $lageOk, flaecheHa: $b['flaecheAngabe']));
         }
 
         /* VISEC Carne (Argentinien): die am Container gespeicherten DTE-Nummern abfragen und die Antworten je DTE ablegen
            (visec.php). Nur die Nummern gehen hinaus. Abgefragt wird außerhalb der Sperre; abgelegt nur, solange die Bewertung
            offen ist. Ohne VISEC_API_TOKEN in .env ist die Abfrage aus (503). Antwort: der neue Stand, „offen“ = Nummern, die
-           nicht mehr abgefragt wurden (Zeitbudget oder Fehler von VISEC), und „hinweis“ = dieser Fehler; scheitert schon die
-           erste Nummer, endet die Aktion mit der Meldung (502). */
+           nicht abgefragt wurden (Zeitbudget oder Fehler von VISEC – der nächste Aufruf beginnt mit ihnen), und „hinweis“ =
+           diese Fehler; scheitern alle, endet die Aktion mit der Meldung (502). */
         case 'containerimport_visec_abfragen': {
             $me = eudr_bearbeiter();
             if (!ci_visec_eingerichtet()) fail('Die Abfrage von VISEC ist nicht eingerichtet.', 503);
@@ -220,7 +222,7 @@ switch ($action) {
             if (!$s['visecDte']) fail('Am Container sind keine DTE-Nummern gespeichert.', 422);
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();   // sonst wartet jede weitere Anfrage der Sitzung, solange VISEC antwortet
             audit('containerimport', 'EUDR: DTE-Nummern des Containers „' . eudr_container_name($s) . '“ bei VISEC abgefragt (' . implode(', ', $s['visecDte']) . ')');   // vor dem Versand
-            [$ergebnisse, $hinweis] = ci_visec_abfragen($s['visecDte']);
+            [$ergebnisse, $hinweis] = ci_visec_abfragen($s['visecDte'], ci_visec_ergebnisse()[$s['id']] ?? []);
             if (!$ergebnisse) fail(($hinweis ?: 'VISEC hat nicht rechtzeitig geantwortet.') . ' Bitte später erneut abfragen.', 502);
             with_lock(EUDR_SPERRE, function () use ($s, $ergebnisse, $me) {
                 [, $jetzt] = eudr_holen(eudr_sendungen(), $s['id']);

@@ -7,8 +7,8 @@ declare(strict_types=1);
 
    Ergebnis ist nur ein Vorschlag für das Formular der Gegenprüfung (Portal „LandMark“), gespeichert wird nichts:
      befund       Überschneidung mit einer eingezeichneten Fläche (Ebene „iplc“) – auch wenn der Abgleich danach abbrach
-     ohne_befund  keine Fläche und kein Ort ohne Umriss näher als LM_NAH_M, beide Ebenen und das Land des Farmers geladen,
-                  Lage passt zum Land, Abgleich vollständig
+     ohne_befund  keine Fläche und kein Ort ohne Umriss näher als LM_NAH_M (bei einem Punkt mit angegebener Fläche um deren
+                  Radius mehr), beide Ebenen und das Land des Farmers geladen, Lage passt zum Land, Abgleich vollständig
      null         sonst (grund: grenzlage, keine_daten, lage, unvollstaendig, leer) – der Bearbeiter entscheidet selbst.
    Gerechnet wird in Metern um den Mittelpunkt der Farm (gleichabständig, für Entfernungen bis LM_UMKREIS_M genau genug).
    Ringe als flache Zahlenlisten [x0, y0, x1, y1, …]: große Einträge haben über 200 000 Punkte. */
@@ -171,15 +171,18 @@ function ci_lm_beschreibung(array $e): string
 }
 
 /* Abgleich einer Farm-Geometrie (normalisiert, WGS84). $land: Land des Farmers (Schlüssel von EUDR_LAENDER), $landName für
-   den Text, $lageOk: liegt die Fläche im angegebenen Land (eudr_betrieb_sicht, Befund „lage“)? Liefert
+   den Text, $lageOk: liegt die Fläche im angegebenen Land (eudr_betrieb_sicht, Befund „lage“)? $flaecheHa: angegebene
+   Fläche des Farmers; sie zählt nur bei einem Punkt – sein Betrieb reicht dann um den Radius dieser Fläche weiter. Liefert
    ['stand' => ci_landmark_stand() | null, 'treffer' => [[name, land, ebene, art, beschreibung, abstandM, lm]…],
     'vorschlag' => 'befund'|'ohne_befund'|null, 'grund' => null|grenzlage|keine_daten|lage|unvollstaendig|leer,
     'grundText', 'unvollstaendig' => bool, 'text' => Bemerkung für die Gegenprüfung, 'nahM', 'umkreisM'] */
-function ci_landmark_abgleich(array $geometrie, string $land = '', string $landName = '', bool $lageOk = true, int $budget = LM_MAX_SCHRITTE): array
+function ci_landmark_abgleich(array $geometrie, string $land = '', string $landName = '', bool $lageOk = true, int $budget = LM_MAX_SCHRITTE, ?float $flaecheHa = null): array
 {
     $stand = ci_landmark_stand();
+    $punktHa = $geometrie['type'] === 'Point' ? (float)$flaecheHa : 0.0;
+    $nahM = LM_NAH_M + (int)ceil(sqrt($punktHa * 10000 / M_PI));
     $leer = ['stand' => $stand, 'treffer' => [], 'vorschlag' => null, 'grund' => null, 'grundText' => '', 'unvollstaendig' => false, 'text' => '',
-        'nahM' => LM_NAH_M, 'umkreisM' => LM_UMKREIS_M];
+        'nahM' => $nahM, 'umkreisM' => LM_UMKREIS_M];
     if (!$stand) return $leer;
     $k = geo_kennzahlen($geometrie);
     [$x0, $y0] = $k['mitte'];
@@ -212,7 +215,7 @@ function ci_landmark_abgleich(array $geometrie, string $land = '', string $landN
     $st->closeCursor();
     usort($treffer, fn($a, $b) => [$a['abstandM'], $a['name']] <=> [$b['abstandM'], $b['name']]);
     $befund = (bool)array_filter($treffer, fn($t) => $t['abstandM'] === 0 && $t['ebene'] === 'iplc' && $t['art'] === 'flaeche');
-    $nah = (bool)array_filter($treffer, fn($t) => $t['abstandM'] <= LM_NAH_M);
+    $nah = $nahM > LM_UMKREIS_M || array_filter($treffer, fn($t) => $t['abstandM'] <= $nahM);   // weiter als der Umkreis wird nicht gesucht
     $geladen = in_array(LM_ISO3[$land] ?? '', $stand['laender'], true) && !array_diff(['iplc', 'indikativ'], $stand['ebenen']);
     $grund = match (true) {
         $befund => null,
@@ -227,24 +230,25 @@ function ci_landmark_abgleich(array $geometrie, string $land = '', string $landN
         'unvollstaendig' => 'Abgleich zu aufwendig, nicht vollständig – bitte in LandMark selbst ansehen.',
         'lage' => 'Die Fläche liegt nicht im angegebenen Land – zuerst die Lage prüfen.',
         'keine_daten' => 'Für ' . ($landName !== '' ? $landName : 'dieses Land') . ' liegen keine LandMark-Daten vor – das heißt nicht, dass dort keine Rechte bestehen.',
-        'grenzlage' => 'Grenzlage (Hinweisgebiet, Ort ohne Umriss oder näher als ' . number_format(LM_NAH_M / 1000, 1, ',', '.') . ' km) – bitte selbst beurteilen.',
+        'grenzlage' => 'Grenzlage (Hinweisgebiet, Ort ohne Umriss oder näher als ' . number_format($nahM / 1000, 1, ',', '.') . ' km'
+            . ($nahM > LM_NAH_M ? '; der Farmer ist nur als Punkt mit ' . number_format($punktHa, 0, ',', '.') . ' ha erfasst' : '') . ') – bitte selbst beurteilen.',
         default => '',
     };
     return ['treffer' => array_slice($treffer, 0, LM_MAX_TREFFER), 'vorschlag' => $vorschlag, 'grund' => $grund, 'grundText' => $grundText,
-        'unvollstaendig' => $abbruch, 'text' => ci_landmark_text($stand, $treffer, $vorschlag, $grundText)] + $leer;
+        'unvollstaendig' => $abbruch, 'text' => ci_landmark_text($stand, $treffer, $vorschlag, $grundText, $nahM)] + $leer;
 }
 
-/* Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen) */
-function ci_landmark_text(array $stand, array $treffer, ?string $vorschlag, string $grundText): string
+/* Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen); $nahM: näher als das ist Grenzlage */
+function ci_landmark_text(array $stand, array $treffer, ?string $vorschlag, string $grundText, int $nahM): string
 {
     $km = fn(int $m): string => number_format($m / 1000, 1, ',', '.') . ' km';
     $nenne = fn(array $t): string => $t['name'] . ' (' . $t['beschreibung'] . ')';
     $liste = fn(array $l, callable $f): string => implode('; ', array_map($f, array_slice($l, 0, 3))) . (count($l) > 3 ? ' und ' . (count($l) - 3) . ' weitere' : '');
     $kopf = 'Abgleich mit LandMark (landmarkmap.org, Datenstand ' . $stand['datenstand'] . '): ';
-    $nah = array_values(array_filter($treffer, fn($t) => $t['abstandM'] <= LM_NAH_M));
+    $nah = array_values(array_filter($treffer, fn($t) => $t['abstandM'] <= $nahM));
     $text = match (true) {
         $vorschlag === 'befund' => 'Überschneidung mit ' . $liste(array_values(array_filter($nah, fn($t) => $t['abstandM'] === 0)), $nenne) . '.',
-        $vorschlag === 'ohne_befund' => 'keine Fläche und kein Ort näher als ' . $km(LM_NAH_M) . ($treffer ? '; nächste: ' . $nenne($treffer[0]) . ' in ' . $km($treffer[0]['abstandM']) : '') . '.',
+        $vorschlag === 'ohne_befund' => 'keine Fläche und kein Ort näher als ' . $km($nahM) . ($treffer ? '; nächste: ' . $nenne($treffer[0]) . ' in ' . $km($treffer[0]['abstandM']) : '') . '.',
         (bool)$nah => $grundText . ' ' . $liste($nah, fn($t) => $nenne($t) . ($t['abstandM'] === 0 ? ' überschneidet die Fläche' : ' in ' . $km($t['abstandM']))) . '.',
         default => $grundText,
     };

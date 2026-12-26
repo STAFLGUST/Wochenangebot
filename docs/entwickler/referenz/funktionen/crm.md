@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 338 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 340 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -422,6 +422,8 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 - `zahl(v, art)` – Zahl aus deutscher Eingabe („12,50“, „1.234,5“; bei Mengen auch „1.200“ = 1200) – wie im Eingabebereich
 - `statusPille(a)`
 - `summen(pos)` – Summe der Positionen mit Menge und Preis (wie der Server: Cent je kg × kg)
+- `api(...a)` – Antwort des Servers; null, wenn inzwischen ein anderer Kunde offen ist – sonst stünde das Angebot des einen beim anderen
+- `vorgang(fn)` – Ein Vorgang zur Zeit, der Reiter ist solange gesperrt: ein Doppelklick auf „Speichern“ legte sonst zwei Angebote an, und Eingaben während des Speicherns …
 
 **Laden**
 
