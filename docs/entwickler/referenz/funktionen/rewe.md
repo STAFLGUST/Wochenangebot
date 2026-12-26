@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 186 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+5 Dateien, 187 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/rewe.php`
 
@@ -10,6 +10,7 @@ _Aktionen: REWE · Vordisposition Dry Aged (Oberfläche rewe.intern, Daten und R
 
 - `rw_rechte(me)`
 - `rw_dauer_auto_vermerken(kw, n)` – Protokoll der automatisch bestellten Daueraufträge (rw_dauer_automatisch)
+- `rw_dauer_festschreiben()` – Vor Änderungen an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit: die fälligen Daueraufträge der geschlossenen Wochen bestellen.
 - `rw_kw_param(standard)`
 - `rw_export_pruefen(schreibend)`
 - `rw_xlsx_senden(inhalt, datei)`

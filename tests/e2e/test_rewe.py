@@ -536,6 +536,17 @@ offen_w = wochenmarkt(ABFRAGE, auto_m['id'])
 check('vor dem Bestellschluss (Abfragewoche): nichts geschrieben, „wird automatisch bestellt“', offen_w['antwort'] is None and offen_w['dauerFaellig'] is True
       and offen_w['dauerAuto'] is True and LE.call(f'rewe_woche&kw={ABFRAGE}')[1]['woche']['bestellschluss'] is False
       and [x_['art'] for x_ in SA.call(f'rewe_abschluss&kw={ABFRAGE}')[1]['abschluss']['dauerOffen'] if x_['ort'] == 'Autodorf'] == ['geplant'])
+# Änderung, bevor jemand die geschlossene Woche geöffnet hat: der fällige Dauerauftrag ist trotzdem bestellt, wie er zum Bestellschluss galt
+wechsel = {}
+for ort, kd, aendern in (('Taktwechsel', '1799031', lambda i: LE.call('rewe_markt_save', {'id': i, 'dauer': {'rhythmus': 2, 'mengen': {'rb': 9}, 'ab': ABFRAGE}})),
+                         ('Ruhewechsel', '1799032', lambda i: LE.call('rewe_markt_save', {'id': i, 'kauf': 'ruhend'})),
+                         ('Personenwechsel', '1799033', lambda i: LE.call('rewe_zuweisen', {'maerkte': [i], 'ab': kw_plus(ABSCHLUSS, -3), 'nutzer': ids['evi']}))):
+    wechsel[ort] = neuer_markt(ort, kd, W1)
+    assert aendern(wechsel[ort]['id'])[0] == 200
+for kw_ in (ABSCHLUSS, kw_plus(ABSCHLUSS, -1)):
+    zl = {z['ort']: (z['menge'], z['auto'], z['zustaendig']) for z in SA.call(f'rewe_abschluss&kw={kw_}')[1]['abschluss']['zeilen'] if z['ort'] in wechsel}
+    check(f'Dauerauftrag, Kaufbereitschaft oder Zuständigkeit geändert: geschlossene Woche {kw_} bleibt bestellt (2 Stück, Nina)',
+          zl == {o: (2, True, 'Nina Neu') for o in wechsel}, zl)
 KW5 = kw_plus(ABFRAGE, 5)
 st, r, roh = SA.call('rewe_export', {'kw': KW5}, raw=True)
 check('Excel-Export vor dem Bestellschluss bestellt fällige Daueraufträge spätestens jetzt', st == 200 and wochenmarkt(KW5, auto_m['id'])['antwort']['auto'] is True)
@@ -546,7 +557,7 @@ xl = {(row[5].value, row[17].value) for row in ws.iter_rows(min_row=5) if row[5]
 check('Excel enthält die automatischen Bestellungen (Spalte „Dauerauftrag“: automatisch), ausdrückliche ohne Vermerk', ws.cell(row=4, column=18).value == 'Dauerauftrag'
       and ('REWE Autodorf', 'automatisch') in xl and ('REWE Andersdorf', None) in xl and not any(m_ == 'REWE Ruhedorf' for m_, _ in xl), xl)
 # Testmärkte wieder ohne Dauerauftrag (die folgenden Prüfungen zählen Märkte und Wochen)
-for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m):
+for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values()):
     LE.call('rewe_markt_save', {'id': mm['id'], 'dauer': {'rhythmus': 0}, 'kauf': 'ausgelistet'})
 
 # ── Team: Mitarbeiter hinzufügen und entfernen (Wunsch des Inhabers 11.11.2026) ──
@@ -832,7 +843,7 @@ with sync_playwright() as p:
     check('Pop-up aus der Marktkarte: „Neuer Dauerauftrag · Musterdorf“ über der Karte', 'Neuer Dauerauftrag' in text(pg, '#dd-titel') and pg.is_visible('#dlg-karte[open]'))
     pg.click('#dlg-dauer .rw-ddfuss [data-dd-zu]'); pg.wait_for_selector('#dlg-dauer', state='hidden')
     pg.fill('#kt-hinweis', 'Nur donnerstags anrufen\nAnlieferung über die Rampe')
-    pg.wait_for_function("document.querySelector('#kt-hstatus').textContent.includes('gespeichert') && !document.querySelector('#kt-hstatus').textContent.includes('noch nicht')", timeout=8000)
+    pg.wait_for_function("document.querySelector('#kt-hstatus').textContent.includes('✓ gespeichert')", timeout=8000)
     mid = next(x['id'] for g in M.call(f'rewe_woche&kw={WOCHE}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')
     check('Hinweis automatisch gespeichert (mehrzeilig)', M.call('rewe_markt&id=' + mid)[1]['markt']['hinweis'] == 'Nur donnerstags anrufen\nAnlieferung über die Rampe')
     pg.click('#dlg-karte [data-kart="telefonat"]'); pg.fill('#kt-ntext', 'Will ab KW 45 zwei Stück')
@@ -903,7 +914,7 @@ with sync_playwright() as p:
     pg.click(f'{bz} .rw-mname'); pg.wait_for_selector('#dlg-karte[open] #kt-hinweis')
     hinweis_alt = pg.input_value('#kt-hinweis')
     pg.fill('#kt-hinweis', hinweis_alt + '\nRampe 2')
-    pg.wait_for_function("document.querySelector('#kt-hstatus').textContent.includes('gespeichert') && !document.querySelector('#kt-hstatus').textContent.includes('noch nicht')", timeout=8000)
+    pg.wait_for_function("document.querySelector('#kt-hstatus').textContent.includes('✓ gespeichert')", timeout=8000)
     pg.keyboard.press('Escape'); pg.wait_for_selector('#dlg-karte', state='hidden')
     pg.click(f'{bz} [data-dauer-dlg]'); pg.wait_for_selector('#dlg-dauer[open] #dd-titel:has-text("Beispielstadt")')
     pg.click('#dlg-dauer [data-dd-speichern]')

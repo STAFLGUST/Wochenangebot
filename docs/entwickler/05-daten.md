@@ -934,7 +934,8 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   `lw`, `zu` und `zuName` sind der Schnappschuss beim Antworten (GR-106); `r` schützt vor gleichzeitigem Überschreiben (409);
   `nachtrag` = nach dem Excel-Export geändert. `auto` (seit 12.11.2026, fehlt = nein): **zum Bestellschluss automatisch aus dem
   Dauerauftrag bestellt** (`rw_dauer_automatisch`, `q` = `dauer`, `von` = „automatisch (Dauerauftrag)“, Schnappschuss wie oben).
-  Geschrieben wird beim Lesen der Woche bzw. des Wochenabschlusses nach dem Bestellschluss (KW ≤ `rw_kw_abschluss()`) und spätestens
+  Geschrieben wird beim Lesen der Woche bzw. des Wochenabschlusses nach dem Bestellschluss (KW ≤ `rw_kw_abschluss()`), vor jeder Änderung
+  an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit (`rw_dauer_festschreiben`) und spätestens
   beim Excel-Export – nur für die laufende und die vorige Abschlusswoche, nur solange die Woche noch nicht exportiert ist, nur für
   Märkte mit Kaufbereitschaft der Abfrage und nur ohne vorhandene Antwort (idempotent, nie über „Diese Woche anders“). Ältere
   Wochen bleiben, wie sie waren. In „Meine Woche“ zählt ein fälliger Dauerauftrag, der automatisch bestellt wird, als erledigt.

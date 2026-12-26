@@ -576,7 +576,8 @@ function rw_dauer_zusatz(array $m): string
    Antwort „bestellt“ mit Herkunft „dauer“, auto: true und Schnappschuss von Lieferweg und Zuständigkeit (GR-106, wie
    rw_antwort_setzen). Idempotent: nur Märkte OHNE Antwort; eine ausdrückliche Antwort (andere Menge, Kein Bedarf, Markt
    pausiert …) wird nie überschrieben, ein zweiter Aufruf schreibt nichts. Geschrieben wird
-     - beim Lesen der Woche nach ihrem Bestellschluss (KW ≤ rw_kw_abschluss, Wochenabfrage und Wochenabschluss) und
+     - beim Lesen der Woche nach ihrem Bestellschluss (KW ≤ rw_kw_abschluss, Wochenabfrage und Wochenabschluss),
+     - vor Änderungen an Dauerauftrag, Kaufbereitschaft und Zuständigkeit (rw_dauer_festschreiben) und
      - beim Excel-Export ($sofort: auch vor dem Bestellschluss – der Export schließt die Woche ab),
    nur für die laufende und die vorige Abschlusswoche und nur, solange die Woche noch nicht exportiert ist: ältere oder
    schon abgeschlossene Wochen bleiben, wie sie waren (keine nachträglichen Bestellungen in der Geschichte).

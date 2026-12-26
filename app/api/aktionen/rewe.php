@@ -15,7 +15,7 @@ declare(strict_types=1);
    und entfernen (nur ohne Märkte ab der Abfragewoche, sonst 422; Rollen-Inhaber werden nur ausgeblendet).
    „Eigene Märkte“ prüft der Server je Markt über die Zuständigkeit der Kalenderwoche; fremde Märkte ohne „alle“ → 404.
    Daueraufträge: fällige gelten zum Bestellschluss automatisch als bestellt – geschrieben beim Lesen der Woche bzw. des
-   Wochenabschlusses nach dem Bestellschluss und spätestens beim Excel-Export (rw_dauer_automatisch, idempotent, nie über
+   Wochenabschlusses nach dem Bestellschluss, vor Änderungen am Markt und spätestens beim Excel-Export (rw_dauer_automatisch, idempotent, nie über
    eine ausdrückliche Antwort). rewe_dauer_uebernehmen (ausdrücklich bestätigen) bleibt für ältere Oberflächen erhalten.
    Gleichzeitiges Bearbeiten: Märkte tragen „rev“, Antworten „r“; ein veralteter Stand bekommt 409.
    Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). */
@@ -29,6 +29,12 @@ function rw_rechte(array $me): array
 function rw_dauer_auto_vermerken(string $kw, int $n): void
 {
     if ($n) audit('rewe', 'REWE: ' . ($n === 1 ? '1 Dauerauftrag' : "$n Daueraufträge") . ' für ' . rw_kw_text($kw) . ' automatisch bestellt (Bestellschluss)');
+}
+/* Vor Änderungen an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit: die fälligen Daueraufträge der geschlossenen Wochen bestellen. Sonst wirkte
+   die Änderung auf eine Woche zurück, die seit dem Bestellschluss noch niemand geöffnet hat, und die Bestellung fehlte ohne Hinweis. */
+function rw_dauer_festschreiben(): void
+{
+    foreach ([-1, 0] as $n) { $kw = rw_kw_plus(rw_kw_abschluss(), $n); rw_dauer_auto_vermerken($kw, rw_dauer_automatisch($kw)); }
 }
 function rw_kw_param(string $standard): string
 {
@@ -138,6 +144,7 @@ switch ($action) {
         case 'rewe_markt_save': {
             $me = rw_require_perm('rewe.bearbeiten', true);
             $b = body();
+            if (!empty($b['id'])) rw_dauer_festschreiben();
             $markt = with_lock('rewe-maerkte', function () use ($b, $me) {
                 $stamm = rw_stamm(); $doc = rw_maerkte_doc(); $kw = rw_kw_abfrage();
                 $id = is_string($b['id'] ?? null) ? $b['id'] : '';
@@ -230,6 +237,7 @@ switch ($action) {
                 $lw = $l['id'];
             }
             if ($nutzer === null && $lw === null) throw new InvalidArgumentException('Bitte Zuständigkeit oder Lieferweg wählen.');
+            rw_dauer_festschreiben();
             $n = with_lock('rewe-maerkte', function () use ($ids, $kw, $nutzer, $lw, $me) { return rw_zuweisen(array_values(array_unique($ids)), $kw, $nutzer, $lw, $me); });
             audit('rewe', 'REWE: ' . $n . ' Märkte ab ' . rw_kw_text($kw) . ' neu zugewiesen');
             respond(['ok' => true, 'geaendert' => $n]);
