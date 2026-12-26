@@ -254,7 +254,8 @@ Schlüssel (`CDN_PFLICHT=1`) bleibt die zweite Schicht.
   Kernel-Protokoll (höchstens 6 je Minute, Präfix `stafl-netzsperre:`).
 - **Voraussetzung:** alle Adressen über bunny und `CDN_PFLICHT=1` mit gültigem `CDN_SCHLUESSEL` – sonst bricht das Skript ab.
   Root-Dateien im Installationsordner (nie in `daten/`): `.cdn-netzsperre` (Modus), `.cdn-netzsperre-liste.json`,
-  `.cdn-netzsperre-regeln`.
+  `.cdn-netzsperre-regeln`, `.cdn-netzsperre-sperre`. Regeln setzt und entfernt immer nur ein Lauf (Sperre), und zwar nach dem
+  Modus, der in diesem Moment gilt: `aus` bleibt aus, auch wenn der Timer-Lauf gerade noch auf die Liste wartet.
 - Geprüft mit echtem nftables in Netz-Namensräumen (`tests/deploy/test_cdn_netzsperre.py`: Weiterleitung wie Docker, Host,
   IPv6, andere Ports) und mit Platzhaltern (`tests/deploy/test_cdn_netzsperre.sh`). Das volle Regelwerk mit der echten
   bunny-Liste (906 Adressen) nahm nft am 06.11.2026 an.
