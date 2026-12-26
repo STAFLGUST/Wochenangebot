@@ -187,6 +187,19 @@ st, r = speichern({**alt, 'notiz': 'eins'}, {**alt, 'notiz': 'zwei'})
 check('Speichern: derselbe Farmer zweimal in einem Durchgang nennt die Auswahl, nicht „von jemand anderem geändert“',
       st == 422 and r.get('error') == 'Der Farmer „Allein“ steht in dieser Auswahl zweimal. Bitte nur einmal übernehmen.' and betrieb('Allein')['notiz'] == alt['notiz'], (st, r))
 
+# Feld einer neueren Version am Farmer (nach einem Rückfall): Speichern behält es, der Zwischenspeicher der Befunde gilt weiter dem heutigen Umriss
+doc = _json(storage_raw('containerimport-eudr-betriebe'))
+next(b for b in doc['liste'] if b['name'] == 'Estancia Dos')['spaeter'] = {'neu': 1}
+storage_write('containerimport-eudr-betriebe', doc)
+st, r = speichern({**betrieb('Estancia Dos'), 'notiz': 'nochmal'})
+acht = {'type': 'Polygon', 'coordinates': [[[-57.4, -23.0], [-57.39, -23.01], [-57.39, -23.0], [-57.4, -23.01], [-57.4, -23.0]]]}
+alter_umriss = betrieb('Estancia Dos', r)['geometrie']
+st2, r2 = speichern({**betrieb('Estancia Dos', r), 'geometrie': acht})
+gespeichert = next(b for b in _json(storage_raw('containerimport-eudr-betriebe'))['liste'] if b['name'] == 'Estancia Dos')
+check('Felder einer neueren Version bleiben am Farmer erhalten (GR-006), die eigene Nummer wird weiter nicht gespeichert, ein neuer Umriss neu geprüft',
+      st == 200 and st2 == 200 and gespeichert.get('spaeter') == {'neu': 1} and 'nr' not in gespeichert and betrieb('Estancia Dos', r2)['stand'] == 'fehler', (st, st2, sorted(gespeichert)))
+speichern({**betrieb('Estancia Dos'), 'geometrie': alter_umriss})
+
 # ---------- Nummern einem Container zuordnen ----------
 c = container_anlegen(I, 'P-290001', akte='AK-29-1', lieferantNr='70012')
 c2 = container_anlegen(I, 'P-290002', lieferantNr='70012')

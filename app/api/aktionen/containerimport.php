@@ -86,7 +86,8 @@ switch ($action) {
                     if ($alt) eudr_rev_pruefen($e, $alt, 'Der Farmer „' . $alt['name'] . '“');
                     elseif (count($doc['liste']) >= EUDR_MAX_BETRIEBE) fail('Zu viele Farmer.', 422);
                     $neu = ['id' => $alt['id'] ?? eudr_id('b')] + eudr_betrieb_pruefen($e, $alt)
-                        + ['pruefungen' => $alt['pruefungen'] ?? [], 'erstellt' => $alt['erstellt'] ?? eudr_wer($me), 'rev' => (int)($alt['rev'] ?? 0) + 1, 'geaendert' => eudr_wer($me)];
+                        + ['pruefungen' => $alt['pruefungen'] ?? [], 'erstellt' => $alt['erstellt'] ?? eudr_wer($me), 'rev' => (int)($alt['rev'] ?? 0) + 1, 'geaendert' => eudr_wer($me)]
+                        + ($alt ?? []);   // Felder, die dieser Stand nicht kennt (nach einem Rückfall von einer neueren Version), bleiben erhalten (GR-006)
                     // nur eine neue oder geänderte Nummer prüfen: Doppelte aus der Zeit vor dieser Regel blockieren keine andere Änderung
                     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
                     $geaendert = !$alt || ci_nummer_schluessel($alt['land'], $alt['kennung']) !== $k;
