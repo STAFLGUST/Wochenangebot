@@ -69,7 +69,7 @@
       <p class="so-zeit">${icon('calendar', 'sm')}<span>${zeit}</span></p>
       <div class="so-gr" aria-label="Kundengruppen">${icon('users', 'sm')}<div class="of-chips">${chips(z.gruppen)}</div></div>
       <dl class="so-zahlen"><div><dt>Artikel</dt><dd>${fmtInt.format(z.artikel)}</dd></div><div><dt>veröffentlicht</dt><dd>${fmtInt.format(z.veroeffentlicht)}</dd></div>
-        ${d.kundenZahl ? `<div><dt>Kunden</dt><dd>${fmtInt.format(z.kunden || 0)}</dd></div>` : ''}</dl>
+        ${d.kundenZahl ? `<div><dt>${z.kunden === 1 ? 'Kunde' : 'Kunden'}</dt><dd>${fmtInt.format(z.kunden || 0)}</dd></div>` : ''}</dl>
       ${hinweis ? `<p class="so-hinweis">${hinweis}</p>` : ''}
       ${z.beendet ? `<p class="sub">Beendet ${esc(dateTime(z.beendet.t))} von ${esc(z.beendet.von || '')}</p>` : ''}
       <div class="so-akt">${akt.join('')}</div></article>`;

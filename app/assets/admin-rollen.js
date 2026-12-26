@@ -105,7 +105,7 @@
     const st = stufeVon(entwurf.rechte, m.id);
     const fest = entwurf.art === 'fest';
     return `<div class="rl-stufen${gross ? ' gross' : ''}" role="group" aria-label="Stufe für ${esc(m.name)}">${STUFEN.map(([id, kurz, lang]) => (stufeDa(m.id, id)
-      ? `<button type="button" data-rl-stufe="${esc(m.id)}:${id}" data-ort="${gross ? 'd' : 'z'}" data-st="${id}" aria-pressed="${st === id}"${fest ? ' disabled' : ''}${gross ? '' : ` aria-label="${esc(lang)}"`}><i aria-hidden="true"></i>${gross ? lang : kurz}</button>`
+      ? `<button type="button" data-rl-stufe="${esc(m.id)}:${id}" data-ort="${gross ? 'd' : 'z'}" data-st="${id}" aria-pressed="${st === id}"${fest ? ' disabled' : ''}${lang === kurz ? '' : ` aria-label="${esc(lang)}"`}><i aria-hidden="true"></i>${kurz}</button>`
       : '<span class="rl-st-leer" aria-hidden="true">–</span>')).join('')}</div>`;
   }
 

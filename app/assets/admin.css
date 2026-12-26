@@ -50,6 +50,7 @@ body.adm .topbar .stafl-zurueck { margin-right: 4px; }
 .save-state.error { color: var(--accent); }
 .save-state.error .dot { background: var(--accent); }
 .save-state .link-btn { font-size: 13px; }
+.zum-versand { white-space: nowrap; }   /* der Pfeil steht nie allein in der nächsten Zeile */
 .hint a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }   /* Verweise in Hinweisen wie alle Verweise (nicht Browser-Blau) */
 .btn .badge-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.22); font-size: 12px; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
 
@@ -288,7 +289,7 @@ body.ro .meta-card input:disabled, body.ro #item-body input:disabled, body.ro #i
 .utab .u-act { text-align: right; width: 1%; white-space: nowrap; }
 .utab .u-last { white-space: nowrap; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .role-b { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.role-b.r-admin { color: var(--accent); background: var(--accent-soft); }
+.role-b.r-admin { color: var(--r-akzent-text, var(--accent)); background: var(--accent-soft); }
 .role-b.r-editor { color: var(--c-frozen); background: var(--c-frozen-bg); }
 .role-b.r-viewer { color: var(--c-unknown); background: var(--c-unknown-bg); }
 .role-legend { display: grid; gap: 6px; margin: 16px 2px 0; font-size: 13px; color: var(--text-2); }
@@ -868,8 +869,9 @@ body:not(.in-hist) .view-bar { display: none; }
 .oh-pill.folgt { background: #fdf2e2; color: #8a4b08; }
 .oh-act { display: flex; flex-wrap: wrap; gap: 2px; }
 .oh-act .btn.sm { height: 30px; font-size: 12.5px; }
-.oh-folgt { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 14px; background: #fdf2e2; color: #5c3a0b; font-size: 13px; }
-.oh-folgt span { flex: 1 1 320px; }
+.oh-folgt, .of-folgt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.oh-folgt { flex: 1 1 100%; padding: 10px 14px; border-radius: 14px; background: #fdf2e2; color: #5c3a0b; font-size: 13px; }
+:is(.oh-folgt, .of-folgt) span { flex: 1 1 min(320px, 100% - 28px); }   /* am Handy bleibt das Symbol neben dem Text */
 .ed-head .meta-card { flex: 0 1 440px; padding: 0; border: 0; background: none; box-shadow: none; gap: 4px 10px; align-items: center; }
 .ed-head .meta-card .fld { gap: 2px; }
 .ed-head .meta-card .fld > span { font-size: 10.5px; }
@@ -1139,7 +1141,12 @@ body.ro .sale-tag { cursor: default; }
 .sptab .sp-own { width: 120px; }
 .sptab .in { width: 100%; border: 1px solid var(--eingabe-rand); background: var(--eingabe); }
 .sp-base { max-width: 260px; }
-@media (max-width: 700px) { .etab .vtog.sale { display: none; } .sptab .sp-norm { display: none; } }
+@media (max-width: 700px) { .etab .vtog.sale { display: none; } .sptab .sp-norm { display: none; }
+  /* Handy: Auswahl ganz lesbar, der eigene Preis steht darunter statt in einer meist leeren Spalte */
+  .sptab tr { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; border-bottom: 1px solid var(--line); }
+  .sptab :is(td, th) { border: 0; }
+  .sptab .sp-own { grid-column: 2; width: auto; }
+  .sptab th:last-child, .sptab .sp-own:has([hidden]) { display: none; } }
 
 .ord-outbox { margin: 20px 0; }
 .ord-mailjob { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 10px 0; overflow-wrap: anywhere; }
@@ -1298,9 +1305,8 @@ body.ro .sale-tag { cursor: default; }
 .st-angepasst { color: var(--c-aged); }
 .st-nurzugang { color: var(--text-2); }
 /* Stufenwahl: Kein · Ansehen · Bearbeiten · Voll („–“ = gibt es im Modul nicht) */
-.rl-stufen { flex: 0 1 330px; min-width: 260px; display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface-3); }
-.rl-stufen > * { flex: 1 1 0; min-width: 0; }
-.rl-stufen button { height: 34px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.rl-stufen { flex: 0 1 330px; min-width: 260px; display: grid; grid-template-columns: minmax(0, 2.8fr) minmax(0, 4.6fr) minmax(0, 5.8fr) minmax(0, 2.8fr); gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface-3); }
+.rl-stufen button { height: 34px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 2px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .rl-stufen button i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
 .rl-stufen button:hover:not(:disabled) { color: var(--text); }
 .rl-stufen button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 650; box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 1px var(--line); }
@@ -1312,7 +1318,7 @@ body.ro .sale-tag { cursor: default; }
 .rl-stufen button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rl-st-leer { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; opacity: .6; }
 .rl-stufen.gross { flex: none; min-width: 0; }
-.rl-stufen.gross button { height: 38px; font-size: 13px; }
+.rl-stufen.gross button { height: 38px; }
 /* Modulzeilen */
 .rl-arbeit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 410px); gap: 14px; align-items: start; }
 .rl-mods { display: grid; gap: 10px; min-width: 0; }
@@ -1359,10 +1365,10 @@ body.ro .sale-tag { cursor: default; }
 .rl-abschn > p { margin: 0 0 2px; font-size: 12px; color: var(--text-2); }
 .rl-rl { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .rl-abschn.sens .rl-rl { border-color: var(--accent-line); }
-.rl-r { display: grid; gap: 10px; padding: 11px 12px; border-top: 1px solid var(--line); }
+.rl-r { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 11px 12px; border-top: 1px solid var(--line); }
 .rl-r:first-child { border-top: 0; }
-.rl-r-k { display: flex; align-items: flex-start; gap: 10px; }
-.rl-sw { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.rl-r-k { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.rl-sw { flex: 1 1 130px; min-width: 0; display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
 .rl-sw input { flex: none; appearance: none; -webkit-appearance: none; position: relative; width: 40px; height: 24px; margin: 0; border: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background .15s; }
 .rl-sw input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
 .rl-sw input:checked { background: var(--eingabe-akzent); }
@@ -1578,7 +1584,7 @@ body.ro .sale-tag { cursor: default; }
 /* Fracht und Hinweis im Angebot */
 .fr-list { display: grid; gap: 8px; margin: 10px 0 8px; }
 .fr-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; }
-.fr-in { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.fld > .fr-in { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--text-2); white-space: nowrap; }
 .fr-in input { width: 110px; }
 .fr-zus { margin-top: 12px; }
 .fr-zus textarea { width: 100%; }
@@ -1846,8 +1852,8 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 .of-card { overflow-x: auto; }
 .oftab { min-width: 760px; }
 .oftab .of-fb { width: 250px; }
-/* Auswahl „Artikelliste“ mit Winkel – sonst sieht „Eigene Artikelliste“ auf dem Desktop wie Text aus (Inhaber 14.12.2026) */
-.oftab td.of-fb select.in, .oftab td.of-fb select.in:hover, .oftab td.of-fb select.in:focus { padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+/* Auswahlfelder mit Winkel – sonst sehen sie wie Text oder ein Textfeld aus: „Artikelliste“ (Inhaber 14.12.2026), Status der Bestellungen, Empfehlung je Angebot */
+:is(.oftab td.of-fb, .ord-filter, #sale-body) select.in:is(*, :hover, :focus) { padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
 .of-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .of-chip { font-size: 12px; line-height: 1.5; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .of-chip.fremd { border-color: var(--c-aged); color: var(--c-aged); }
@@ -1872,7 +1878,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 .bst-z.fest { color: var(--text-2); }
 .bst-z.fest .i { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--muted); }
 .of-auto { font-style: italic; }
-.ofg-list li.belegt { opacity: .6; }
+.ofg-list li.belegt { color: var(--muted); }
 .ofg-bei { color: var(--c-aged); }
 
 /* Prüfung Design: Einzelangebote-Übersicht mobil ohne seitliches Scrollen */
@@ -2212,6 +2218,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
      (Kopieren, Vorlesen, Tests) */
   body.adm .etab th { font-size: 15px; line-height: 1.2; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: .04em; color: var(--muted); border-bottom-color: var(--linie); }
   body.adm .etab th small { font-variant-caps: normal; letter-spacing: 0; font-size: 10.5px; }
+  body.adm .etab th .einh { font-variant-caps: normal; font-size: .83em; }   /* wirkt wie die Kapitälchen daneben */
   body.adm .etab td { border-bottom-color: var(--linie); }
   body.adm .etab th:first-child, body.adm .etab td:first-child { padding-left: 14px; }
   body.adm .etab th:last-child, body.adm .etab td:last-child { padding-right: 12px; }
@@ -2499,7 +2506,7 @@ dialog.modal.pv { width: min(1480px, calc(100vw - 32px)); height: calc(100dvh - 
   body.adm.r .topbar .brand-logo { display: none; }
   /* Ohne Glas fehlt der Bezugsrahmen, den backdrop-filter bisher bildete: Bereiche mit eigenem Scrollen halten unsichtbare
      Beschriftungen (.sr-only, absolut) bei sich – sonst ragten sie über den Bildschirmrand (wie schon bei #view-schutz) */
-  body.adm.r :is(.gcard, .st-card, .lot-scroll, .vk-scroll) { position: relative; }
+  body.adm.r :is(.gcard:not(.ak-frei), .st-card, .lot-scroll, .vk-scroll) { position: relative; }
   /* Handy: die Kopfzeile des Rahmens (Menü, Logo) läuft mit; angeheftet bleibt die Leiste des Eingabebereichs */
   body.adm.r .r-mobilkopf { position: static; }
 }
