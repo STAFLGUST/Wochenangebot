@@ -28,16 +28,15 @@
 # fehl, bleibt die Seite korrekt (Dateien ohne Nummer werden mit Rückfrage geladen); aktualisieren.sh holt sie nach.
 #
 # Zwei Anwendungs-Container (ADR-007): Mit aktiver Ergänzungsdatei der Anmeldung laufen die Kundenseite („app“) und die
-# Mitarbeiter-Hosts („app-mitarbeiter“) getrennt aus demselben Image. Neues Image → beide neu erstellen; nur die Apache-
-# Konfiguration der Anmeldung geändert → nur app-mitarbeiter. Die Prüfung nach dem Einspielen fragt dann zusätzlich die
-# Mitarbeiter-Hosts ab (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
+# Mitarbeiter-Hosts („app-mitarbeiter“) getrennt aus demselben Image. Welche Container neu entstehen, entscheidet
+# container_erneuern (release-gemeinsam.sh). Die Prüfung nach dem Einspielen fragt dann zusätzlich die Mitarbeiter-Hosts ab (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
 #
 # Für Tests überschreibbar: WA_BASIS, WA_API (GitHub-API), WA_HEALTH_URL, WA_HEALTH_HOST, WA_HEALTH_MA_URL, WA_HEALTH_MA_HOST,
 # WA_COMPOSE, WA_DOCKER, WA_SICHERN, WA_PAUSE (alle Pausen, Sekunden)
 set -eu
 BASIS=${WA_BASIS:-/opt/wochenangebot}
 cd "$BASIS"
-envwert() { sed -n "s/^$1=//p" "$BASIS/.env" 2>/dev/null | head -1 | tr -d '"'"'"' '; }
+. deploy/release-gemeinsam.sh
 REPO=${WA_REPO:-$(envwert GITHUB_REPO)}
 TOKEN=$(envwert GITHUB_TOKEN_LESEN)
 API=${WA_API:-https://api.github.com}
@@ -50,9 +49,7 @@ HEALTH_MA_HOST=${WA_HEALTH_MA_HOST:-dashboard-stafl.de:443:127.0.0.1}
 # Die Prüfung schickt ihn wie bunny mit – über die Konfiguration auf der Standardeingabe, nicht in der Prozessliste.
 CDN_KEY=$(envwert CDN_SCHLUESSEL)
 pruefabruf() { if [ -n "$CDN_KEY" ]; then printf 'header = "X-Stafl-Cdn: %s"\n' "$CDN_KEY" | curl -K - "$@"; else curl "$@"; fi; }
-COMPOSE=${WA_COMPOSE:-docker compose}
 DOCKER=${WA_DOCKER:-docker}
-ANMELDUNG_COMPOSE=deploy/anmeldung/docker-compose.anmeldung.yml
 APP_VERSION=$(envwert STAFL_APP_VERSION)
 APP_BILD="stafl-app:${APP_VERSION:-lokal}"   # Name wie in der Ergänzungsdatei: stafl-app:${STAFL_APP_VERSION:-lokal}
 BILD_NEU=stafl-app:release-neu
@@ -67,10 +64,6 @@ STATUS="$BASIS/daten/deployment.php"
 GUARD='<?php http_response_code(404); exit; ?>'
 
 [ -n "$REPO" ] && [ -n "$TOKEN" ] || { echo "Release-Modus: GITHUB_REPO oder GITHUB_TOKEN_LESEN fehlt in .env"; exit 1; }
-
-anmeldung_aktiv() { envwert COMPOSE_FILE | grep -qF "$ANMELDUNG_COMPOSE"; }
-# Kennt der ausgecheckte Stand den eigenen Container der Mitarbeiter-Hosts (ADR-007)? Ältere Stände: ein Container „app“
-mitarbeiter_container() { anmeldung_aktiv && grep -q '^  app-mitarbeiter:' "$ANMELDUNG_COMPOSE" 2>/dev/null; }
 
 api() { curl -fsS -m 20 -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$API/repos/$REPO/$1"; }
 melden() { [ -n "$HC_URL" ] || return 0; if [ "$1" = ok ]; then curl -fsS -m 10 --retry 3 "$HC_URL" >/dev/null 2>&1 || true; else curl -fsS -m 10 --retry 3 "$HC_URL/fail" >/dev/null 2>&1 || true; fi; }
@@ -120,7 +113,7 @@ bereitstellen() { # Versionsnummern und Prüfliste aus dem aktiven Commit (Skrip
   [ -f deploy/bereitstellen.py ] || return 0
   python3 deploy/bereitstellen.py || echo "Hinweis: Bereitstellung (Versionsnummern/Prüfliste) unvollständig – nächster Versuch beim nächsten Lauf"
 }
-einspielen() { # sha vorher [zurueck]: Code wechseln; Container nur neu erstellen, wenn sich Konfiguration oder Image ändern.
+einspielen() { # sha vorher [zurueck]: Code wechseln; nur die betroffenen Container neu erstellen.
   # Aufgerufen nur unter if/||, dort wirkt set -e nicht: jeder wichtige Schritt meldet seinen Fehler selbst (return 1)
   if [ "$BAUEN" = 1 ] && [ "${3:-}" = zurueck ]; then
     $DOCKER tag "$BILD_VORHER" "$APP_BILD" || echo "Altes Image $BILD_VORHER nicht gefunden – App läuft mit dem neuen Image"
@@ -133,16 +126,7 @@ einspielen() { # sha vorher [zurueck]: Code wechseln; Container nur neu erstelle
   fi
   git reset -q --hard "$1" || return 1
   bereitstellen
-  # Container-Konfiguration: Caddyfile, docker-compose.yml und die Ergänzungsdatei der Anmeldung (COMPOSE_FILE in .env);
-  # nur das Image geändert: nur die Anwendungs-Container neu erstellen (Keycloak und seine Datenbank laufen weiter)
-  # Apache-Konfiguration der Anmeldung (als einzelne Datei eingebunden: nach dem Codewechsel sähe der Container sonst
-  # weiter die alte Fassung) → nur den Container der Mitarbeiter-Hosts (bzw. bei älteren Ständen die App) neu erstellen
-  if git diff --name-only "$2" "$1" | grep -qE '^(Caddyfile|docker-compose\.yml|deploy/anmeldung/docker-compose\.anmeldung\.yml)$'; then $COMPOSE up -d --force-recreate || return 1
-  elif [ "$BAUEN" = 1 ]; then
-    if mitarbeiter_container; then $COMPOSE up -d --force-recreate app app-mitarbeiter || return 1; else $COMPOSE up -d --force-recreate app || return 1; fi
-  elif git diff --name-only "$2" "$1" | grep -qx 'deploy/anmeldung/apache-oidc\.conf'; then
-    if mitarbeiter_container; then $COMPOSE up -d --force-recreate app-mitarbeiter || return 1; else $COMPOSE up -d --force-recreate app || return 1; fi
-  fi
+  container_erneuern "$2" "$1" "$BAUEN"
 }
 
 # 1. Neuester erfolgreicher, von Hand gestarteter Release-Lauf auf main – selbst nach Startzeit ausgewählt (nicht der erste
@@ -192,7 +176,7 @@ fi
 # 4. Anwendungs-Image vorab bauen, wenn das Release deploy/image/ ändert und die App dieses Image nutzt (COMPOSE_FILE).
 #    Nur Bauplan und Compose-Dateien des neuen Stands auschecken, bauen, sofort zurück: App-Code und laufende Container
 #    bleiben unverändert. Fehlschlag → nicht eingespielt, nächster Versuch beim nächsten Lauf (noch keine Sicherung erstellt).
-if git diff --name-only "$AKTUELL" "$SHA" | grep -q '^deploy/image/' && envwert COMPOSE_FILE | grep -qF "$ANMELDUNG_COMPOSE"; then
+if git diff --name-only "$AKTUELL" "$SHA" | grep -q '^deploy/image/' && anmeldung_aktiv; then
   BAUEN=1
   if rm -rf deploy/image && git checkout -q "$SHA" -- deploy/image docker-compose.yml "$ANMELDUNG_COMPOSE" && STAFL_APP_VERSION=release-neu $COMPOSE build --pull app; then
     git reset -q --hard "$AKTUELL"

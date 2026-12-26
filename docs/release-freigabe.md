@@ -92,9 +92,10 @@ Zwischenspeicher werden nur mit passender Prüfsumme aus der signierten Ubuntu-P
    `deploy/` (`datenbank.py`, `sicherung-pruefen.*`) stammen dabei noch aus dem alten Stand. Ohne Sicherung kein Release;
    fehlende Dateien der Ablage sind nur eine Warnung ([08-betrieb.md](entwickler/08-betrieb.md#sicherung)).
 4. Code wechseln. Alle Container werden neu erstellt, wenn sich `Caddyfile`, `docker-compose.yml` oder die
-   Ergänzungsdatei ändern; wurde in Schritt 2 nur das Image gebaut, nur die beiden Anwendungs-Container `app` und
-   `app-mitarbeiter` (ADR-007; Keycloak läuft weiter); hat sich nur `deploy/anmeldung/apache-oidc.conf` geändert, nur
-   `app-mitarbeiter`. Das bisherige Image bleibt als `stafl-app:release-vorher` erhalten.
+   Ergänzungsdatei ändern. Sonst nur die betroffenen (Keycloak läuft weiter): neues Image aus Schritt 2 → `app`,
+   `app-mitarbeiter` und `postausgang` (ADR-007); `deploy/anmeldung/apache-oidc.conf` → `app-mitarbeiter`; `kunde-php.ini`
+   oder `kunde-apache.conf` → `app`. Diese drei Dateien sind einzeln eingebunden, der Container sähe sonst weiter die alte
+   Fassung. Die Auswahl steht für Release und Rückfall in `deploy/release-gemeinsam.sh`. Das bisherige Image bleibt als `stafl-app:release-vorher` erhalten.
    Direkt danach **Bereitstellung** (`deploy/bereitstellen.py` des neuen Stands): Versionsnummern der Skripte/Stylesheets
    und Prüfliste der Dateiprüfung aus den Git-Objekten genau dieses Commits (siehe unten). Ein Fehler dabei verhindert das
    Release nicht – die Seite lädt Dateien ohne Nummer mit Rückfrage, `aktualisieren.sh` holt die Bereitstellung nach.
@@ -141,12 +142,11 @@ im Installationsordner, nur root, schreibt nur ein erfolgreicher Lauf – abgele
 (`.release-abgelehnt`). Sperrt diese Datei schon einen neueren Release – nach einem automatischen Rückfall der abgelehnte –,
 bleibt dessen Sperre stehen; sonst spielte der nächste Lauf ihn wieder ein und nähme den Notfall-Rückfall still zurück.
 Die Datei enthält immer genau einen Commit (so lesen sie auch ältere Stände nach einem Rückfall).
-Danach Versionsnummern und Prüfliste des zurückgeholten Stands (`deploy/bereitstellen.py`). Container und Image wie beim
-automatischen Rückfall:
+Danach Versionsnummern und Prüfliste des zurückgeholten Stands (`deploy/bereitstellen.py`). Container wie beim Einspielen
+(oben, Schritt 4), dazu:
 
-- `Caddyfile`, `docker-compose.yml` oder die Ergänzungsdatei der Anmeldung unterscheiden sich → alle Container neu.
 - `deploy/image/` unterscheidet sich und `COMPOSE_FILE` enthält die Ergänzungsdatei → `stafl-app:release-vorher` wieder
-  auf den aktiven Namen, nur die App neu. Fehlt das gemerkte Image, meldet das Skript das und baut das Image aus dem
+  auf den aktiven Namen. Fehlt das gemerkte Image, meldet das Skript das und baut das Image aus dem
   Bauplan des vorherigen Stands (`docker compose build app`); scheitert der Bau (oder das Taggen), bricht es ab – Code
   und Container bleiben unverändert.
 - Gesperrt: Rückfall auf einen abgelehnten bzw. automatisch zurückgenommenen Release (steht nach einem automatischen

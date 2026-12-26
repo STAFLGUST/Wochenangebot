@@ -4,14 +4,10 @@
 # Der zurückgenommene Stand wird nicht erneut automatisch eingespielt; ein neuer Release ist dafür nötig. Sperrt
 # .release-abgelehnt schon einen neueren Release (automatisch zurückgenommen), bleibt diese Sperre stattdessen stehen.
 #
-# Container wie in freigabe-einspielen.sh: alle neu erstellen, wenn sich Caddyfile, docker-compose.yml oder die
-# Ergänzungsdatei der Anmeldung zwischen den Ständen unterscheiden. Unterscheidet sich deploy/image/ und ist die
+# Container wie in freigabe-einspielen.sh (container_erneuern in release-gemeinsam.sh). Unterscheidet sich deploy/image/ und ist die
 # Ergänzungsdatei über COMPOSE_FILE in .env aktiv, wird das beim Release gemerkte Image stafl-app:release-vorher wieder
 # auf den aktiven Namen getaggt (fehlt es: aus dem Bauplan des vorherigen Stands bauen, bei Fehlschlag Abbruch ohne
-# Codewechsel) und die App neu erstellt.
-#
-# Zwei Anwendungs-Container (ADR-007): Kundenseite „app“ und Mitarbeiter-Hosts „app-mitarbeiter“ aus demselben Image –
-# anderes Image → beide neu erstellen, nur die Apache-Konfiguration der Anmeldung → nur app-mitarbeiter (ältere Stände: „app“).
+# Codewechsel).
 #
 # Danach Versionsnummern und Prüfliste aus dem zurückgeholten Commit (deploy/bereitstellen.py, falls dort vorhanden).
 # Kein Rückfall (nichts geändert), wenn SQLite aktiv ist und der vorherige Stand nur Dateien kennt, oder wenn die Daten weiter
@@ -20,10 +16,8 @@
 # Für Tests überschreibbar: WA_COMPOSE, WA_DOCKER
 set -eu
 cd "$(dirname "$0")/.."
-COMPOSE=${WA_COMPOSE:-docker compose}
+. deploy/release-gemeinsam.sh
 DOCKER=${WA_DOCKER:-docker}
-envwert() { sed -n "s/^$1=//p" .env 2>/dev/null | head -1 | tr -d '"'"'"' '; }
-ANMELDUNG_COMPOSE=deploy/anmeldung/docker-compose.anmeldung.yml
 APP_VERSION=$(envwert STAFL_APP_VERSION)
 APP_BILD="stafl-app:${APP_VERSION:-lokal}"   # Name wie in der Ergänzungsdatei: stafl-app:${STAFL_APP_VERSION:-lokal}
 BILD_VORHER=stafl-app:release-vorher
@@ -79,7 +73,7 @@ fi
 
 # Anwendungs-Image: nur wenn sich deploy/image/ unterscheidet und die App dieses Image nutzt (COMPOSE_FILE)
 BILD=0
-if git diff --name-only "$JETZT" "$VORHER" | grep -q '^deploy/image/' && envwert COMPOSE_FILE | grep -qF "$ANMELDUNG_COMPOSE"; then
+if git diff --name-only "$JETZT" "$VORHER" | grep -q '^deploy/image/' && anmeldung_aktiv; then
   BILD=1
   if $DOCKER image inspect "$BILD_VORHER" >/dev/null 2>&1; then
     $DOCKER tag "$BILD_VORHER" "$APP_BILD" \
@@ -104,13 +98,5 @@ git merge-base --is-ancestor "$JETZT" "$(cat .release-abgelehnt 2>/dev/null || t
 git reset -q --hard "$VORHER"
 # Versionsnummern und Prüfliste aus dem zurückgeholten Commit (dessen eigenes Skript; ältere Stände bringen beides mit)
 if [ -f deploy/bereitstellen.py ]; then python3 deploy/bereitstellen.py || echo "Hinweis: Bereitstellung unvollständig – aktualisieren.sh holt sie nach"; fi
-# Container-Konfiguration geändert: alle neu erstellen; nur das Image: nur die Anwendungs-Container (Keycloak und seine
-# Datenbank laufen weiter); nur die Apache-Konfiguration (einzelne Datei eingebunden): nur der Container der Mitarbeiter-Hosts
-mitarbeiter_container() { envwert COMPOSE_FILE | grep -qF "$ANMELDUNG_COMPOSE" && grep -q '^  app-mitarbeiter:' "$ANMELDUNG_COMPOSE" 2>/dev/null; }
-if git diff --name-only "$JETZT" "$VORHER" | grep -qE '^(Caddyfile|docker-compose\.yml|deploy/anmeldung/docker-compose\.anmeldung\.yml)$'; then $COMPOSE up -d --force-recreate
-elif [ "$BILD" = 1 ]; then
-  if mitarbeiter_container; then $COMPOSE up -d --force-recreate app app-mitarbeiter; else $COMPOSE up -d --force-recreate app; fi
-elif git diff --name-only "$JETZT" "$VORHER" | grep -qx 'deploy/anmeldung/apache-oidc\.conf'; then
-  if mitarbeiter_container; then $COMPOSE up -d --force-recreate app-mitarbeiter; else $COMPOSE up -d --force-recreate app; fi
-fi
+container_erneuern "$JETZT" "$VORHER" "$BILD"
 echo "Zurückgesetzt auf $(git log -1 --format='%h %s')"

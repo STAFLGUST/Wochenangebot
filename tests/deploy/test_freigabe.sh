@@ -263,10 +263,10 @@ printf 'COMPOSE_FILE=docker-compose.yml:deploy/anmeldung/docker-compose.anmeldun
 I_SHA=$(commit image x "echo '# Update 2' >> '$T/src/deploy/image/Dockerfile'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$I_SHA" "$I_SHA" > "$T/state.json"
 lauf || true
-ok "Image geändert mit COMPOSE_FILE: gebaut, umgetaggt, beide Anwendungs-Container neu erstellt (ADR-007)" '[ "$(kopf)" = "$I_SHA" ] && [ "$(st ok)" = True ] \
+ok "Image geändert mit COMPOSE_FILE: gebaut, umgetaggt, alle Container mit diesem Image neu erstellt (ADR-007, auch postausgang)" '[ "$(kopf)" = "$I_SHA" ] && [ "$(st ok)" = True ] \
   && grep -q "^compose build --pull app \[STAFL_APP_VERSION=release-neu\]" "$T/out.txt" \
   && grep -q "^docker tag stafl-app:lokal stafl-app:release-vorher" "$T/out.txt" && grep -q "^docker tag stafl-app:release-neu stafl-app:lokal" "$T/out.txt" \
-  && grep -qx "compose up -d --force-recreate app app-mitarbeiter" "$T/out.txt"'
+  && grep -qx "compose up -d --force-recreate app app-mitarbeiter postausgang" "$T/out.txt"'
 ok "Image mit dem neuen Bauplan gebaut, bevor der Code wechselt" 'grep -q "^bau-stand $I0_SHA app-alt # Update 2" "$T/out.txt"'
 J_SHA=$(commit nur-code x "echo '<!-- j -->' >> '$T/src/app/index.html'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$J_SHA" "$J_SHA" > "$T/state.json"
@@ -287,7 +287,7 @@ Q_SHA=$(commit image-defekt x "echo '# Update 4' >> '$T/src/deploy/image/Dockerf
 printf '{"release":"%s","ci_ok":["%s"]}' "$Q_SHA" "$Q_SHA" > "$T/state.json"
 lauf || true
 ok "Image geändert, Release defekt: zurück, altes Image wieder aktiv" '[ "$(kopf)" = "$P_SHA" ] && [ "$(st ok)" = False ] && grep -q "zurückgesetzt" "$B/daten/deployment.php" \
-  && grep -q "^docker tag stafl-app:release-vorher stafl-app:lokal" "$T/out.txt" && [ "$(grep -cx "compose up -d --force-recreate app app-mitarbeiter" "$T/out.txt")" = 2 ]'
+  && grep -q "^docker tag stafl-app:release-vorher stafl-app:lokal" "$T/out.txt" && [ "$(grep -cx "compose up -d --force-recreate app app-mitarbeiter postausgang" "$T/out.txt")" = 2 ]'
 # release-vorher hielt danach das Image von P (aktiv), nicht das von J (.release-vorher): der Notfall-Rückfall auf J baut J's Image
 zurueck || true
 ok "… Notfall-Rückfall danach: Image aus dem Bauplan des vorherigen Stands gebaut, nicht das aktive für dessen Code getaggt" '[ "$(kopf)" = "$J_SHA" ] \
@@ -303,6 +303,20 @@ printf '{"release":"%s","ci_ok":["%s"]}' "$OA_SHA" "$OA_SHA" > "$T/state.json"
 lauf || true
 ok "COMPOSE_FILE, Apache-Konfiguration der Anmeldung geändert: nur app-mitarbeiter neu erstellt" '[ "$(kopf)" = "$OA_SHA" ] && [ "$(st ok)" = True ] \
   && grep -qx "compose up -d --force-recreate app-mitarbeiter" "$T/out.txt" && ! grep -qE "^compose up -d --force-recreate( app)?$" "$T/out.txt"'
+# Härtung der Kundenseite (kunde-php.ini, kunde-apache.conf, ebenfalls einzeln eingebunden): nur deren Container neu, sonst
+# meldete das Release Erfolg und die Kundenseite liefe mit der alten Fassung weiter
+KP_SHA=$(commit kunde-php x "echo '; geändert' >> '$T/src/deploy/anmeldung/kunde-php.ini'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$KP_SHA" "$KP_SHA" > "$T/state.json"
+lauf || true
+ok "Härtung der Kundenseite geändert (kunde-php.ini): nur app neu erstellt" '[ "$(kopf)" = "$KP_SHA" ] && [ "$(st ok)" = True ] && [ "$(grep "^compose up" "$T/out.txt")" = "compose up -d --force-recreate app" ]'
+zurueck || true
+ok "… ebenso beim Notfall-Rückfall" '[ "$(kopf)" = "$OA_SHA" ] && [ "$(grep "^compose up" "$T/out.txt")" = "compose up -d --force-recreate app" ]'
+rm -f "$B/.release-abgelehnt"
+OA_SHA=$(commit kunde-apache x "echo '# geändert' >> '$T/src/deploy/anmeldung/kunde-apache.conf'; echo '# geändert 3' >> '$T/src/deploy/anmeldung/apache-oidc.conf'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$OA_SHA" "$OA_SHA" > "$T/state.json"
+lauf || true
+ok "Apache-Konfiguration beider Seiten geändert (kunde-apache.conf, apache-oidc.conf): beide neu erstellt, sonst nichts" '[ "$(kopf)" = "$OA_SHA" ] \
+  && [ "$(grep "^compose up" "$T/out.txt")" = "compose up -d --force-recreate app app-mitarbeiter" ]'
 # Mitarbeiter-Hosts antworten nach dem Einspielen nicht (eigener Container ausgefallen): zurück, obwohl die Kundenseite antwortet
 MT_SHA=$(commit ma-tot x "echo '<!-- ma -->' >> '$T/src/app/index.html'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$MT_SHA" "$MT_SHA" > "$T/state.json"
@@ -339,8 +353,8 @@ ok "Übergang ohne .release-vorher: Stand aus daten/deployment.php nur, wenn Vor
 zurueck_lage "$ZC_SHA" "$E_SHA"; rm -f "$B/.release-vorher"; zurueck || true
 ok "Übergang ohne .release-vorher: Vorgänger aus daten/deployment.php mit Hinweis" '[ "$(kopf)" = "$E_SHA" ] && grep -q ".release-vorher fehlt" "$T/out.txt"'
 zurueck_lage "$ZI_SHA" "$ZC_SHA"; zurueck || true
-ok "Notfall-Rückfall, Image unterscheidet sich: gemerktes Image wieder aktiv, nur die Anwendungs-Container neu erstellt" '[ "$(kopf)" = "$ZC_SHA" ] \
-  && grep -qx "docker tag stafl-app:release-vorher stafl-app:lokal" "$T/out.txt" && grep -qx "compose up -d --force-recreate app app-mitarbeiter" "$T/out.txt" \
+ok "Notfall-Rückfall, Image unterscheidet sich: gemerktes Image wieder aktiv, nur die Container mit diesem Image neu erstellt" '[ "$(kopf)" = "$ZC_SHA" ] \
+  && grep -qx "docker tag stafl-app:release-vorher stafl-app:lokal" "$T/out.txt" && grep -qx "compose up -d --force-recreate app app-mitarbeiter postausgang" "$T/out.txt" \
   && ! grep -qx "compose up -d --force-recreate" "$T/out.txt" && ! grep -q "^compose build" "$T/out.txt" && ! grep -q "image prune" "$T/out.txt"'
 touch "$T/tag-fehler"
 zurueck_lage "$ZI_SHA" "$ZC_SHA"; RC=0; zurueck || RC=$?
@@ -351,7 +365,7 @@ touch "$T/kein-vorher"
 zurueck_lage "$ZI_SHA" "$ZC_SHA"; zurueck || true
 ok "Notfall-Rückfall, gemerktes Image fehlt: Meldung, Bau aus dem alten Bauplan vor dem Codewechsel" '[ "$(kopf)" = "$ZC_SHA" ] \
   && grep -q "release-vorher fehlt" "$T/out.txt" && grep -qx "compose build app" "$T/out.txt" && grep -qx "bau-stand $ZI_SHA app-alt # Update 5" "$T/out.txt" \
-  && grep -qx "compose up -d --force-recreate app app-mitarbeiter" "$T/out.txt"'
+  && grep -qx "compose up -d --force-recreate app app-mitarbeiter postausgang" "$T/out.txt"'
 touch "$T/bau-fehler"
 zurueck_lage "$ZI_SHA" "$ZC_SHA"; RC=0; zurueck || RC=$?
 ok "Notfall-Rückfall, Bau scheitert: Abbruch ohne Codewechsel" '[ "$RC" != 0 ] && [ "$(kopf)" = "$ZI_SHA" ] && grep -q "Rückfall abgebrochen" "$T/out.txt" \
