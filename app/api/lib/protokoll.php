@@ -74,7 +74,18 @@ function protokoll_monat(string $m): array
         $e = array_merge($e, $k);
         usort($e, fn($x, $y) => strcmp((string)($x['t'] ?? ''), (string)($y['t'] ?? '')));
     }
+    foreach ($e as &$x) if (isset($x['d'])) $x['d'] = protokoll_details((array)$x['d']);
+    unset($x);
     return $e;
+}
+/* Einzelheiten eines Eintrags sind immer eine Liste von Änderungen {k, code, name, f, from, to}. Angaben als {Name: Wert} –
+   so schrieb die Anmeldung über Keycloak bis Dezember 2026 – werden zu solchen Zeilen, sonst scheitern Anzeige und Suche daran. */
+function protokoll_details(array $d): array
+{
+    if (array_is_list($d)) return $d;
+    $out = [];
+    foreach ($d as $f => $wert) $out[] = ['k' => 'angabe', 'code' => '', 'name' => '', 'f' => mb_strtoupper(mb_substr((string)$f, 0, 1)) . mb_substr((string)$f, 1), 'from' => '', 'to' => is_scalar($wert) ? (string)$wert : ''];
+    return $out;
 }
 /* Ältester aufbewahrter Monat (JJJJ-MM): laufender Monat minus PROTOKOLL_MONATE */
 function protokoll_grenze(?int $jetzt = null): string { return utc_monat(-PROTOKOLL_MONATE, $jetzt); }
@@ -150,6 +161,7 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
     global $ME;
     try {
         $who = $who ?? $ME;
+        $d = protokoll_details($d);
         $month = gmdate('Y-m');
         $kunde = protokoll_kundenseite();   // ab Trennstufe 4: Kundenseite schreibt in kundenprotokoll/<Monat>
         with_lock($kunde ? 'kundenprotokoll' : 'protokoll', function () use ($a, $s, $d, $who, $merge, $month, $kunde) {
