@@ -315,29 +315,36 @@ function eudr_bekannt_tabelle(array $liste): array
     }
     return $tabelle;
 }
+/* Betriebe unter einem Schlüssel der Tabelle („g …“, „gn …“), die der eingelesene sein können: Nennen beide eine Nummer aus
+   den Papieren und ist es nicht dieselbe, sind es trotz gleichem Umriss zwei Farmer (zwei Tierhalter auf demselben Land) */
+function eudr_bekannt_umriss(array $neu, array $tabelle, string $schluessel): array
+{
+    $n = ci_nummer_norm($neu['kennung']);
+    return array_values(array_filter($tabelle[$schluessel] ?? [], fn($b) => $n === '' || in_array(ci_nummer_norm($b['kennung']), ['', $n], true)));
+}
 /* Gespeicherte Betriebe, die ein eingelesener sicher trifft: gleiche Nummer aus den Papieren im selben Land, sonst gleicher
    Umriss mit gleichem Namen ([] = keiner) */
 function eudr_bekannt_sicher(array $neu, array $tabelle): array
 {
     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
     if ($k !== '' && isset($tabelle['k ' . $k])) return [$tabelle['k ' . $k]];
-    return $tabelle['gn ' . eudr_geo_kennung($neu['geometrie']) . ' ' . $neu['name']] ?? [];
+    return eudr_bekannt_umriss($neu, $tabelle, 'gn ' . eudr_geo_kennung($neu['geometrie']) . ' ' . $neu['name']);
 }
 /* Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids,
    $vorbehalt: ids, die ein Ort des Durchgangs sicher trifft – eudr_bekannt_sicher). Nummer: immer dieser Betrieb. Umriss
    mit Name: der erste noch freie (gespeicherte Zwillinge eins zu eins), sonst der erste – derselbe Ort zweimal meldet dann
    ci_doppelte_nummern_melden. Umriss allein (Name geändert, Ersatzname verschoben): der erste weder vergebene noch
    vorbehaltene, sonst neu – zwei Flächen mit gleichem Umriss und verschiedenen Namen werden zwei Farmer, beim ersten
-   Einlesen wie bei jedem weiteren. */
+   Einlesen wie bei jedem weiteren. Über den Umriss nie ein Farmer mit einer anderen Nummer (eudr_bekannt_umriss). */
 function eudr_bekannt(array $neu, array $tabelle, array $vergeben = [], array $vorbehalt = []): ?array
 {
     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
     if ($k !== '' && isset($tabelle['k ' . $k])) return $tabelle['k ' . $k];
     $g = eudr_geo_kennung($neu['geometrie']);
-    $gleich = $tabelle['gn ' . $g . ' ' . $neu['name']] ?? [];
+    $gleich = eudr_bekannt_umriss($neu, $tabelle, 'gn ' . $g . ' ' . $neu['name']);
     foreach ($gleich as $b) if (!isset($vergeben[$b['id']])) return $b;
     if ($gleich) return $gleich[0];   // alle vergeben: derselbe Ort noch einmal – meldet ci_doppelte_nummern_melden
-    foreach ($tabelle['g ' . $g] ?? [] as $b) if (!isset($vergeben[$b['id']]) && !isset($vorbehalt[$b['id']])) return $b;
+    foreach (eudr_bekannt_umriss($neu, $tabelle, 'g ' . $g) as $b) if (!isset($vergeben[$b['id']]) && !isset($vorbehalt[$b['id']])) return $b;
     return null;
 }
 

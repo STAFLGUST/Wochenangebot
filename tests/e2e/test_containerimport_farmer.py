@@ -170,6 +170,16 @@ v = L.call('containerimport_eudr_pruefen', {'dateien': [ort('Punkt Farm', 'K-78'
 check('Ein bekannter Farmer bringt eine Nummer mit, ein neuer Ort hat dieselbe: die Vorschau meldet den neuen (sonst scheiterte das Speichern)',
       zuordnung(v) == [('Punkt Farm', punkt['id'])] and v['dateien'][1]['fehler'] == ['Anders: gleiche Nummer „K-78“ aus den Papieren wie „Punkt Farm“ in dieser Auswahl – nicht übernommen.'],
       (zuordnung(v), [d['fehler'] for d in v['dateien']]))
+# Zwei Tierhalter auf demselben Land: gleicher Umriss, aber jeder mit eigener Nummer aus den Papieren
+einlesen(ort('Estancia Halter', 'H-100', -51.2))
+halter = betrieb('Estancia Halter')
+for name in ('Rancho Halter', 'Estancia Halter'):   # anderer wie gleicher Name
+    v, st, r = einlesen(ort(name, 'H-200' if name == 'Rancho Halter' else 'H-300', -51.2))
+    neu = next((b for b in r.get('betriebe', []) if b['kennung'] in ('H-200', 'H-300') and b['name'] == name), {})
+    check(f'Gleicher Umriss, andere Nummer aus den Papieren („{name}“): ein eigener Farmer mit Hinweis, der gespeicherte behält Name und Nummer',
+          zuordnung(v) == [(name, '')] and any('gleicher Umriss wie der gespeicherte Farmer „Estancia Halter“' in h for h in v['dateien'][0]['hinweise'])
+          and st == 200 and neu.get('id') != halter['id'] and [b['name'] for b in r['betriebe'] if b['id'] == halter['id'] and b['kennung'] == 'H-100'] == ['Estancia Halter'],
+          (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error'), [(b['name'], b['kennung']) for b in r.get('betriebe', []) if b['id'] == halter['id']]))
 alt = betrieb('Allein')
 st, r = speichern({**alt, 'notiz': 'eins'}, {**alt, 'notiz': 'zwei'})
 check('Speichern: derselbe Farmer zweimal in einem Durchgang nennt die Auswahl, nicht „von jemand anderem geändert“',

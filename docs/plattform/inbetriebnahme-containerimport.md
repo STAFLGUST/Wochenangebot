@@ -220,7 +220,8 @@ Rechte.
   trägt, und bei zwei Orten, die auf denselben gespeicherten Farmer passen (gleiche Nummer oder gleicher Name und Umriss,
   auch über mehrere Dateien). Wiedererkannt wird ein
   gespeicherter Farmer an der Nummer aus den Papieren, sonst am Umriss mit gleichem Namen, sonst am Umriss allein (z. B.
-  wenn der Lieferant einen Namen ändert) – über die ganze Auswahl entschieden: Jeder gespeicherte Farmer wird höchstens
+  wenn der Lieferant einen Namen ändert) – am Umriss aber nie, wenn beide eine Nummer aus den Papieren haben und sie sich
+  unterscheiden: Zwei Tierhalter auf demselben Land sind zwei Farmer. Entschieden wird über die ganze Auswahl: Jeder gespeicherte Farmer wird höchstens
   einmal zugeordnet, und einen Farmer, den ein Ort über Nummer oder Umriss mit Namen trifft, nimmt ihm kein anderer nur am
   Umriss weg. Zwei Flächen mit gleichem Umriss und verschiedenen Namen werden deshalb zwei Farmer, beim ersten wie bei
   jedem weiteren Einlesen; die Vorschau nennt dann „gleicher Umriss wie der gespeicherte Farmer …“. (Fix 21.12.2026: vorher

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 508 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 509 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -107,6 +107,7 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_geo_kennung(g)` – Kennung der Geometrie zum Wiedererkennen derselben Fläche
 - `eudr_geo_befunde(b, kennung)` – Befunde des Umrisses eines Betriebs.
 - `eudr_bekannt_tabelle(liste)` – Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren → Betrieb, Umriss mit Name bzw. Umriss allein → …
+- `eudr_bekannt_umriss(neu, tabelle, schluessel)` – Betriebe unter einem Schlüssel der Tabelle („g …“, „gn …“), die der eingelesene sein können: Nennen beide eine Nummer aus den Papieren und ist es nicht …
 - `eudr_bekannt_sicher(neu, tabelle)` – Gespeicherte Betriebe, die ein eingelesener sicher trifft: gleiche Nummer aus den Papieren im selben Land, sonst gleicher Umriss mit gleichem Namen ([] = …
 - `eudr_bekannt(neu, tabelle, vergeben, vorbehalt)` – Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids, $vorbehalt: ids, die ein Ort des …
 - `eudr_portal_thema(portal)` – Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen)
