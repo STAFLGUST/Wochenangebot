@@ -81,7 +81,7 @@ switch ($action) {
                 $csv = qs_csv_pruefplan($daten, $namen); $name = 'QM-Pruefplan';
             }
             else { $daten = qs_sichtbar($me, 'massnahmen')['massnahmen']; $csv = qs_csv_massnahmen($daten); $name = 'QM-Massnahmen'; }
-            audit('qs', 'QM-System: ' . ['dokumente' => 'Dokumentenliste', 'pruefplan' => 'Prüfplan', 'massnahmen' => 'Maßnahmen'][$liste] . ' als CSV heruntergeladen (' . count($daten) . ' Einträge)');
+            audit('qs', 'QM-System: ' . ['dokumente' => 'Dokumentenliste', 'pruefplan' => 'Prüfplan', 'massnahmen' => 'Maßnahmen'][$liste] . ' als CSV heruntergeladen (' . plural_de(count($daten), 'Eintrag', 'Einträge') . ')');
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . $name . '_' . $heute . '.csv"');
             header('Cache-Control: private, no-store');
@@ -688,7 +688,7 @@ switch ($action) {
                 qs_schreiben('qs-stamm', $stamm);
                 return qs_stamm();
             });
-            audit('qs', 'QM-System: Kapitel und Personen gespeichert (' . count($stamm['kapitel']) . ' Kapitel, ' . count($stamm['personen']) . ' Personen)');
+            audit('qs', 'QM-System: Kapitel und Personen gespeichert (' . count($stamm['kapitel']) . ' Kapitel, ' . plural_de(count($stamm['personen']), 'Person', 'Personen') . ')');
             respond(['ok' => true, 'rev' => $stamm['rev'], 'kapitel' => $stamm['kapitel'], 'personen' => $stamm['personen'], 'einstellungen' => $stamm['einstellungen']]);
         }
 

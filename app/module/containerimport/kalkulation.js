@@ -102,12 +102,16 @@
   const neuePosition = (teil) => ({ teil, artikel: '', rl: false, regime: 'hilton', land: (K.container && K.container.land) || '', kn: '', kartons: null, brutto: null, netto: null, preis: null, waehrung: 'USD', imagEk: null, vk: null, wertzoll: null, spezifisch: null, vermerk: '' });
 
   /* ---------- Eingabe ---------- */
+  /* Namen der Tabellenfelder für Vorleseprogramme (sichtbar steht der Name nur im Spaltenkopf) */
+  const FELDNAME = { name: 'Teil', abnehmer: 'Abnehmer', versicherung: 'Versicherung in %, inklusive Krieg', rueckverguetung: 'Rückvergütung in % vom VK', wkz: 'WKZ in €', artikel: 'Artikel', wertzoll: 'Wertzoll in %',
+    spezifisch: 'Zoll in €/100 kg', land: 'Ursprung', kartons: 'Kartons', brutto: 'Brutto in kg', netto: 'Netto in kg', preis: 'Preis', imagEk: 'Imaginärer EK in €/kg', vk: 'VK in €/kg', wert: 'Wertzoll in %, überschrieben',
+    spez: 'Zoll in €/100 kg, überschrieben', vermerk: 'Vermerk' };
   function editor() {
     const darf = bearbeitbar(), aus = darf ? '' : ' disabled', f = fassung(), a = ansicht(), e = K.e, s = containerDerFassung();
     const ein = (name, wert, platz = '', art = 'text') => `<input data-k="${name}" type="${art}" value="${esc(art === 'date' ? wert : zt(wert))}"${art === 'text' ? ' inputmode="decimal"' : ''}${platz ? ` placeholder="${esc(platz)}"` : ''}${aus}>`;
     const kfeld = (label, name, einheit, platz, hilfe = '') => `<label class="ci-feld"><span>${esc(label)}</span><span class="kk-mit">${ein(name, e.kopf[name], platz)}<i>${esc(einheit)}</i></span>${hilfe ? `<small>${esc(hilfe)}</small>` : ''}</label>`;
     const wahl = (attr, wert, liste) => `<select ${attr}${aus}>${liste.map(([v, t]) => `<option value="${esc(v)}"${String(wert) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-    const pf = (name, wert, art = 'zahl', breite = '') => `<input data-f="${name}" class="${breite}" value="${esc(art === 'zahl' ? zt(wert) : wert ?? '')}"${art === 'zahl' ? ' inputmode="decimal"' : ''}${aus}>`;
+    const pf = (name, wert, art = 'zahl', breite = '') => `<input data-f="${name}" aria-label="${FELDNAME[name]}" class="${breite}" value="${esc(art === 'zahl' ? zt(wert) : wert ?? '')}"${art === 'zahl' ? ' inputmode="decimal"' : ''}${aus}>`;
     const teile = e.teile.map((t) => [t.id, t.name]);
     const fassungen = K.kalk ? K.kalk.fassungen.map((x, i) => `<button class="ci-chip" type="button" data-kk-fassung="${i}" aria-pressed="${i === K.nr && a !== 'neu'}">Fassung ${x.nr} · ${esc(K.start.staende[x.stand])}</button>`).join('') : '';
     const knoepfe = !K.start.rechte.bearbeiten ? '' : {
@@ -126,7 +130,7 @@
       ${K.festschreiben ? `<div class="ci-abschluss kk-frage"><span>Fassung ${f.nr} endgültig festschreiben? Danach ist sie unveränderlich; Änderungen nur noch als neue Fassung mit Grund.</span><button class="ci-knopf primaer" type="button" id="kk-fest-ja">Festschreiben</button><button class="ci-knopf" type="button" id="kk-fest-nein">Abbrechen</button></div>` : ''}
       <section class="r-karte kk-block"><h3>Kopf</h3><div class="ci-raster kk-raster">
         ${kfeld('Kurs', 'kurs', 'USD je €', 'z. B. 1,10', 'Für den Zollwert gilt der Zollkurs (Art. 53 UZK).')}<label class="ci-feld"><span>Datum der Zollanmeldung</span>${ein('datum', e.kopf.datum, '', 'date')}<small>Erwartetes Datum der Zollanmeldung – maßgeblich für Satz und Stichtag (Art. 85 UZK).</small></label>
-        <label class="ci-feld"><span>Seefracht</span><span class="kk-mit">${ein('seefracht', e.kopf.seefracht)}${wahl('data-k="seefrachtWaehrung"', e.kopf.seefrachtWaehrung, [['USD', 'USD'], ['EUR', '€']])}</span></label>
+        <label class="ci-feld"><span>Seefracht</span><span class="kk-mit">${ein('seefracht', e.kopf.seefracht)}${wahl('data-k="seefrachtWaehrung" aria-label="Währung der Seefracht"', e.kopf.seefrachtWaehrung, [['USD', 'USD'], ['EUR', '€']])}</span></label>
         ${kfeld('Provision', 'provisionT', '€/t')}<label class="ci-check kk-check"><input type="checkbox" data-k="provisionEinkauf"${e.kopf.provisionEinkauf ? ' checked' : ''}${aus}>Einkaufsprovision (nicht im Zollwert)</label>
         ${kfeld('Nachlauf', 'nachlauf', '€')}${kfeld('Zuschlag Nachlauf', 'nachlaufKg', '€/kg', 'z. B. 0,13 bei Anlieferung bei Dritten')}
         ${kfeld('Zinssatz', 'zins', '%')}${kfeld('Zinstage', 'tage', 'Tage', 'ganze Tage')}${kfeld('Zahlungskosten', 'zahlPromille', '‰')}${kfeld('Zahlungskosten fix', 'zahlFix', '€')}${kfeld('Imaginärer Gewinn (Vers.-Wert)', 'imagGewinn', '%')}
@@ -138,10 +142,10 @@
         ${darf ? '<button class="ci-knopf klein" type="button" id="kk-teil-neu">' + icon('plus') + 'Teil</button>' : ''}</section>
       <section class="r-karte kk-block"><h3>Positionen <span class="ci-leise">· „anteilig Hilton“: denselben Artikel als zweite Position mit anderem Zollregime anlegen (Kopieren)</span></h3><div class="kk-scroll"><table class="kk-tab" id="kk-positionen">
         <thead><tr><th>#</th><th>Teil</th><th>Artikel</th><th>R/L</th><th>Zollregime</th><th>Ursprung</th><th>KN-Code</th><th>Kartons</th><th>Brutto kg</th><th>Netto kg</th><th>Preis</th><th></th><th>Imag. EK €/kg</th><th>VK €/kg</th><th></th></tr></thead><tbody>${e.positionen.map((p, i) => `
-        <tr data-pos="${i}"><td>${i + 1}</td><td>${wahl('data-f="teil"', p.teil, teile)}</td><td>${pf('artikel', p.artikel, 'text', 'breit')}</td><td><input type="checkbox" data-f="rl" aria-label="Rump &amp; Loin"${p.rl ? ' checked' : ''}${aus}></td>
-          <td>${wahl('data-f="regime"', p.regime, Object.entries(K.start.regime))}${p.regime === 'anderer' ? `<span class="kk-anders">${pf('wertzoll', p.wertzoll)}<i>%</i>${pf('spezifisch', p.spezifisch)}<i>€/100 kg</i>${pf('vermerk', p.vermerk, 'text', 'breit')}</span>` : ''}</td>
-          <td>${pf('land', p.land, 'text', 'kurz')}</td><td><input data-f="kn" value="${esc(p.kn)}" list="kk-kn" class="mittel"${aus}></td>
-          <td>${pf('kartons', p.kartons)}</td><td>${pf('brutto', p.brutto)}</td><td>${pf('netto', p.netto)}</td><td>${pf('preis', p.preis)}</td><td>${wahl('data-f="waehrung"', p.waehrung, [['USD', 'USD/kg'], ['EUR', '€/kg']])}</td>
+        <tr data-pos="${i}"><td>${i + 1}</td><td>${wahl('data-f="teil" aria-label="Teil"', p.teil, teile)}</td><td>${pf('artikel', p.artikel, 'text', 'breit')}</td><td><input type="checkbox" data-f="rl" aria-label="Rump &amp; Loin"${p.rl ? ' checked' : ''}${aus}></td>
+          <td>${wahl('data-f="regime" aria-label="Zollregime"', p.regime, Object.entries(K.start.regime))}${p.regime === 'anderer' ? `<span class="kk-anders">${pf('wertzoll', p.wertzoll)}<i>%</i>${pf('spezifisch', p.spezifisch)}<i>€/100 kg</i>${pf('vermerk', p.vermerk, 'text', 'breit')}</span>` : ''}</td>
+          <td>${pf('land', p.land, 'text', 'kurz')}</td><td><input data-f="kn" aria-label="KN-Code" value="${esc(p.kn)}" list="kk-kn" class="mittel"${aus}></td>
+          <td>${pf('kartons', p.kartons)}</td><td>${pf('brutto', p.brutto)}</td><td>${pf('netto', p.netto)}</td><td>${pf('preis', p.preis)}</td><td>${wahl('data-f="waehrung" aria-label="Währung des Preises"', p.waehrung, [['USD', 'USD/kg'], ['EUR', '€/kg']])}</td>
           <td>${pf('imagEk', p.imagEk)}</td><td>${pf('vk', p.vk)}</td>
           <td class="kk-nb">${darf ? `<button class="ci-knopf klein" type="button" data-kk-kopie="${i}" title="Position kopieren" aria-label="Position ${i + 1} kopieren">⧉</button><button class="ci-knopf klein" type="button" data-kk-weg="${i}" aria-label="Position ${i + 1} entfernen">${icon('x')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
         <datalist id="kk-kn">${Object.values(K.start.kn).map((k) => `<option value="${k.text}">${esc(k.name)}</option>`).join('')}</datalist>

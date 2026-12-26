@@ -274,7 +274,7 @@ switch ($action) {
             }
             $okIn = in_array($o['status'] ?? '', ['gesendet', 'eingegangen'], true);
             $who = ['username' => 'kunde:' . $c['login']['username'], 'name' => $c['firma'], 'role' => 'kunde'];
-            audit('bestellung', "Bestellwunsch {$o['nr']} ({$def['name']}, " . count($pos) . ' Positionen, ' . de_qty($o['totalQty']) . ' kg' . ($fr['kosten'] > 0 ? ', Frachtanteil ' . de_num($fr['kosten']) . ' €' : '') . ')' . ($okIn ? ($o['status'] === 'eingegangen' ? ' – E-Mail über den Postausgang' : '') : ' – E-Mail nicht zugestellt'),
+            audit('bestellung', "Bestellwunsch {$o['nr']} ({$def['name']}, " . plural_de(count($pos), 'Position', 'Positionen') . ', ' . de_qty($o['totalQty']) . ' kg' . ($fr['kosten'] > 0 ? ', Frachtanteil ' . de_num($fr['kosten']) . ' €' : '') . ')' . ($okIn ? ($o['status'] === 'eingegangen' ? ' – E-Mail über den Postausgang' : '') : ' – E-Mail nicht zugestellt'),
                 array_map(function ($p) { return ['k' => 'b|' . $p['id'], 'code' => $p['code'], 'name' => $p['name'], 'f' => 'Menge', 'from' => '', 'to' => de_qty($p['qty']) . ' kg' . ($p['price'] !== null ? ' × ' . de_num($p['price']) . ' €' : ' (Preis auf Anfrage)')]; }, $pos), $who);
             if (!$okIn) fail('Ihr Bestellwunsch wurde gespeichert, die E-Mail konnte aber nicht bestätigt werden. Bitte nicht als neuen Bestellwunsch erneut eingeben. Unser Team kann den Versand prüfen.', 502);
             order_receipt($o);

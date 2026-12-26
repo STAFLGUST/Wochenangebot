@@ -104,12 +104,12 @@ switch ($action) {
             if ($liste === 'kunden') {
                 $heute = date('Y-m-d');
                 $zeilen = lg_kunden_leergut($stamm, lg_doc('leergut-bewegungen')['liste'], $heute);
-                audit('leergut', 'Leergut: Leergut bei Kunden als CSV heruntergeladen (' . count($zeilen) . ' Kunden)');
+                audit('leergut', 'Leergut: Leergut bei Kunden als CSV heruntergeladen (' . plural_de(count($zeilen), 'Kunde', 'Kunden') . ')');
                 lg_csv_senden(lg_csv_kunden($zeilen, $stamm), 'Leergut-Kunden_' . $heute . '.csv');
             }
             $tag = lg_datum($b['stichtag'] ?? date('Y-m-d'), 'Stichtag');
             $bil = lg_bilanz($tag, $stamm, lg_doc('leergut-bewegungen')['liste'], lg_doc('leergut-abstimmungen')['liste'], lg_doc('leergut-inventur')['liste']);
-            audit('leergut', 'Leergut: Bilanz zum ' . $tag . ' als CSV heruntergeladen (' . count($bil['zeilen']) . ' Konten)');
+            audit('leergut', 'Leergut: Bilanz zum ' . $tag . ' als CSV heruntergeladen (' . plural_de(count($bil['zeilen']), 'Konto', 'Konten') . ')');
             lg_csv_senden(lg_csv_bilanz($bil, $stamm), 'Leergut-Bilanz_' . $tag . '.csv');
         }
 

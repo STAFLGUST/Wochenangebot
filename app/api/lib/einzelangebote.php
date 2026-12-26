@@ -280,7 +280,7 @@ function einzel_speichern(array $b, array $me, ?array $empfaenger = null): array
         return $e;
     });
     $mitPartie = count(array_filter($e['positions'], fn($p) => isset($p['partie'])));
-    audit('einzelangebot', "Einzelangebot {$e['nr']} für „{$c['firma']}“ " . ($id === '' ? 'angelegt' : 'gespeichert') . ' (' . count($e['positions']) . ' Positionen'
+    audit('einzelangebot', "Einzelangebot {$e['nr']} für „{$c['firma']}“ " . ($id === '' ? 'angelegt' : 'gespeichert') . ' (' . plural_de(count($e['positions']), 'Position', 'Positionen')
         . ($mitPartie ? ', davon ' . $mitPartie . ' mit Partie' : '') . ')');
     return einzel_view($e, einzel_kunden_map());
 }

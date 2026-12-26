@@ -167,7 +167,7 @@ switch ($action) {
             $namen = mkt_team_namen();
             $liste = array_map(function ($e) use ($namen) { return mkt_beitrag_aus($e, $namen); }, mkt_beitraege_doc()['liste']);
             usort($liste, function ($a, $b) { return [$a['veroeffentlichung'] === '' ? 1 : 0, $a['veroeffentlichung'], $a['titel']] <=> [$b['veroeffentlichung'] === '' ? 1 : 0, $b['veroeffentlichung'], $b['titel']]; });
-            audit('marketing', 'Marketing: Redaktionsplan als CSV heruntergeladen (' . count($liste) . ' Beiträge)');
+            audit('marketing', 'Marketing: Redaktionsplan als CSV heruntergeladen (' . plural_de(count($liste), 'Beitrag', 'Beiträge') . ')');
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="Redaktionsplan_' . date('Y-m-d') . '.csv"');
             header('Cache-Control: private, no-store');

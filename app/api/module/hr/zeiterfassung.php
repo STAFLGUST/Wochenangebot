@@ -293,8 +293,8 @@ function hr_zeit_uebernehmen(array $e, array $me): array
             }, $pl['neuE']));
             hr_abwesenheiten_schreiben($abw);
             $q = s($e['quelle'] ?? '', 120) ?? '';
-            audit('hr', 'HR: Abwesenheiten aus der Zeiterfassung übernommen' . ($q !== '' ? " ($q)" : '') . ': ' . count($pl['neu']) . ' neue Mitarbeiter ohne Anmeldung, '
-                . count($pl['neuE']) . ' Einträge' . ($pl['alt'] ? ', ' . count($pl['alt']) . ' frühere ersetzt' : ''));
+            audit('hr', 'HR: Abwesenheiten aus der Zeiterfassung übernommen' . ($q !== '' ? " ($q)" : '') . ': ' . plural_de(count($pl['neu']), 'neuer Mitarbeiter', 'neue Mitarbeiter') . ' ohne Anmeldung, '
+                . plural_de(count($pl['neuE']), 'Eintrag', 'Einträge') . ($pl['alt'] ? ', ' . count($pl['alt']) . ' frühere ersetzt' : ''));
             return $v;
         });
     });

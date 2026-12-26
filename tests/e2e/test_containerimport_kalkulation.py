@@ -186,6 +186,8 @@ with sync_playwright() as pw:
     zeile = 'tr[data-pos="0"] '
     for f, w in (('artikel', 'Roastbeef'), ('kn', '0201 30 00'), ('kartons', '40'), ('brutto', '1080'), ('netto', '1.000'), ('preis', '10'), ('vk', '10')):
         pg.fill(zeile + f'[data-f={f}]', w)
+    ohne = pg.evaluate("[...document.querySelectorAll('#kk-editor :is(input, select, textarea)')].filter((e) => !(e.labels || []).length && !(e.getAttribute('aria-label') || '').trim()).map((e) => e.dataset.f || e.dataset.k || e.id)")
+    check('jedes Feld der Kalkulation hat einen Namen für Vorleseprogramme', not ohne, ohne)
     check('Ursprung der neuen Position vom Container übernommen', pg.input_value(zeile + '[data-f=land]') == 'UY')
     pg.wait_for_function("document.querySelector('#kk-pos-ergebnis') && document.querySelector('#kk-pos-ergebnis tbody tr').innerText.includes('8,8484')")
     teil = pg.inner_text('#kk-teil-ergebnis')

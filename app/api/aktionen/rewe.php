@@ -312,7 +312,7 @@ switch ($action) {
                 return [$a, $datei];
             });
             if (!$a['zeilen']) fail('In dieser Woche gibt es keine Bestellungen.', 422);
-            audit('rewe', 'REWE: Excel für WinAB erstellt – ' . rw_kw_text($kw) . ', ' . $a['maerkte'] . ' Einzelaufträge, ' . count($a['zeilen']) . ' Positionen');
+            audit('rewe', 'REWE: Excel für WinAB erstellt – ' . rw_kw_text($kw) . ', ' . plural_de((int)$a['maerkte'], 'Einzelauftrag', 'Einzelaufträge') . ', ' . plural_de(count($a['zeilen']), 'Position', 'Positionen'));
             rw_xlsx_senden($datei, 'REWE_WinAB_' . str_replace('-', '_KW', $kw) . '.xlsx');
         }
 
