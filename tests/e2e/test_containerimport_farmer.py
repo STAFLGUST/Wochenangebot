@@ -182,6 +182,17 @@ for name in ('Rancho Halter', 'Estancia Halter'):   # anderer wie gleicher Name
           zuordnung(v) == [(name, '')] and any('gleicher Umriss wie der gespeicherte Farmer „Estancia Halter“' in h for h in v['dateien'][0]['hinweise'])
           and st == 200 and neu.get('id') != halter['id'] and [b['name'] for b in r['betriebe'] if b['id'] == halter['id'] and b['kennung'] == 'H-100'] == ['Estancia Halter'],
           (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error'), [(b['name'], b['kennung']) for b in r.get('betriebe', []) if b['id'] == halter['id']]))
+# Länge und Breite vertauscht: fällt in jedem Land auf, sonst ginge eine Fläche im Meer oder in der Antarktis an TRACES
+ORTE = {'CO': (-74.1, 4.7), 'EC': (-79.0, -2.0), 'PE': (-75.0, -10.0), 'BY': (27.6, 53.9), 'MX': (-88.0, 20.5), 'NZ': (175.5, -38.0), 'PY': (-57.6, -25.2)}
+
+
+def punkt_in(land, x, y):
+    return {'art': 'koordinaten', 'datei': f'{land}.txt', 'land': land, 'ort': {'name': 'Lage ' + land, 'koordinaten': {'system': 'wgs84', 'punkte': [[x, y]]}}}
+
+
+richtig = [d['orte'][0]['stand'] for d in L.call('containerimport_eudr_pruefen', {'dateien': [punkt_in(k, x, y) for k, (x, y) in ORTE.items()]})[1]['dateien']]
+falsch = [[o['stand'] for o in d['orte']] for d in L.call('containerimport_eudr_pruefen', {'dateien': [punkt_in(k, y, x) for k, (x, y) in ORTE.items()]})[1]['dateien']]
+check('Lage im Land: richtige Koordinaten ohne Befund, vertauschte ein Fehler (oder gleich abgewiesen)', richtig == ['ok'] * 7 and all(x in ([], ['fehler']) for x in falsch), (richtig, dict(zip(ORTE, falsch))))
 alt = betrieb('Allein')
 st, r = speichern({**alt, 'notiz': 'eins'}, {**alt, 'notiz': 'zwei'})
 check('Speichern: derselbe Farmer zweimal in einem Durchgang nennt die Auswahl, nicht „von jemand anderem geändert“',

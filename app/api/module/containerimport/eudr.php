@@ -55,21 +55,22 @@ const EUDR_FLAECHE_TOLERANZ = 0.05;      // Abweichung berechnete ↔ angegebene
 const EUDR_BERICHT_MONATE = 12;          // älter darf ein Entwaldungsbericht bei der Schlachtung nicht sein
 
 /* Einstufung der Herkunftsländer (Art. 29; Durchführungsverordnung (EU) 2025/1093) und grober Rahmen [West, Süd, Ost, Nord]
-   für die Lageprüfung. Eine Klasse steht nur dort, wo die Einstufung belegt ist; Länder ohne Klasse (null) sind wählbar, das Profil meldet sie wie
-   alle nicht genannten als „nachsehen“. */
+   für die Lageprüfung, Inseln eingeschlossen. Ohne Rahmen bleiben Neuseeland, Nordkorea und Myanmar (vertauschte Werte fallen
+   dort schon an einer Breite über 90° auf) und Russland (reicht über den 180. Längengrad). Eine Klasse steht nur dort, wo die
+   Einstufung belegt ist; Länder ohne Klasse (null) sind wählbar, das Profil meldet sie wie alle nicht genannten als „nachsehen“. */
 const EUDR_LAENDER_STAND = 'Durchführungsverordnung (EU) 2025/1093';
 const EUDR_LAENDER = [
     'PY' => ['name' => 'Paraguay', 'klasse' => 'standard', 'rahmen' => [-62.7, -27.7, -54.2, -19.2]],
     'AR' => ['name' => 'Argentinien', 'klasse' => 'standard', 'rahmen' => [-73.6, -55.2, -53.6, -21.7]],
     'BR' => ['name' => 'Brasilien', 'klasse' => 'standard', 'rahmen' => [-74.0, -33.8, -34.7, 5.3]],
     'BO' => ['name' => 'Bolivien', 'klasse' => 'standard', 'rahmen' => [-69.7, -22.9, -57.4, -9.6]],
-    'CO' => ['name' => 'Kolumbien', 'klasse' => 'standard'],
-    'EC' => ['name' => 'Ecuador', 'klasse' => 'standard'],
-    'PE' => ['name' => 'Peru', 'klasse' => 'standard'],
-    'MX' => ['name' => 'Mexiko', 'klasse' => 'standard'],
+    'CO' => ['name' => 'Kolumbien', 'klasse' => 'standard', 'rahmen' => [-82.0, -4.4, -66.8, 13.5]],
+    'EC' => ['name' => 'Ecuador', 'klasse' => 'standard', 'rahmen' => [-92.1, -5.1, -75.1, 1.8]],
+    'PE' => ['name' => 'Peru', 'klasse' => 'standard', 'rahmen' => [-81.5, -18.4, -68.6, 0.0]],
+    'MX' => ['name' => 'Mexiko', 'klasse' => 'standard', 'rahmen' => [-118.5, 14.5, -86.6, 32.8]],
     'UY' => ['name' => 'Uruguay', 'klasse' => null, 'rahmen' => [-58.5, -35.0, -53.0, -30.0]],
     'NZ' => ['name' => 'Neuseeland', 'klasse' => null],
-    'BY' => ['name' => 'Belarus', 'klasse' => 'hoch'],
+    'BY' => ['name' => 'Belarus', 'klasse' => 'hoch', 'rahmen' => [23.1, 51.2, 32.8, 56.2]],
     'KP' => ['name' => 'Nordkorea', 'klasse' => 'hoch'],
     'MM' => ['name' => 'Myanmar', 'klasse' => 'hoch'],
     'RU' => ['name' => 'Russland', 'klasse' => 'hoch'],
