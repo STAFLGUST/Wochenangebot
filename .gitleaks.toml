@@ -57,6 +57,8 @@ regexes = [
   '''Zweit-Zugang-4711''',
   # CRM · Akquise: Verkäuferin ohne Master-Recht (tests/e2e/test_crm_akquise.py, PR #462)
   '''Vertrieb-Zugang-55''',
+  # HR · eigene Mitarbeiter für die Durchsicht vom 26.12.2026 (tests/e2e/test_hr.py)
+  '''Durchsicht-Zugang-77''',
 ]
 
 [[allowlists]]
