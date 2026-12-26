@@ -825,8 +825,8 @@ with sync_playwright() as p:
     pg.locator('#kontakte').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_kontakte_1280.png'))
     pg.click('#kontakte [data-kontakt-bearbeiten="2"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
     pg.screenshot(path=os.path.join(SH, 'crm_kontakt_fenster_1280.png'))
-    pg.click('#kt-entfernen')
-    check('„Entfernen“ fragt nach (erster Klick ändert nur den Knopf)', pg.text_content('#kt-entfernen') == 'Wirklich entfernen?' and len(namen()) == 3)
+    pg.dblclick('#kt-entfernen')
+    check('„Entfernen“ fragt nach (erster Klick ändert nur den Knopf, auch ein Doppelklick bestätigt nicht)', pg.text_content('#kt-entfernen') == 'Wirklich entfernen?' and len(namen()) == 3)
     with gespeichert():
         pg.click('#kt-entfernen')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")

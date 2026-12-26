@@ -492,6 +492,7 @@
         S.zurueckTimer = setTimeout(() => { if (S.zurueckFrage !== id) return; S.zurueckFrage = ''; const b = $(`[data-zurueck="${CSS.escape(id)}"]`); if (b) { b.textContent = 'Zurücksetzen'; b.classList.remove('frage'); } }, 5000);
         return;
       }
+      if (ev.detail > 1) return;   // der zweite Klick eines Doppelklicks bestätigt nicht
       S.zurueckFrage = ''; clearTimeout(S.zurueckTimer);
       sende(id, { status: '', notiz: '' }); return;
     }
@@ -1049,7 +1050,7 @@
     if (b.dataset.ddRh) { e.rhythmus = +b.dataset.ddRh; D.beenden = false; renderDauerDlg(); return; }
     if (b.dataset.ddAb) { e.ab = b.dataset.ddAb; renderDauerDlg(); return; }
     if (b.dataset.ddMenge) { e.mengen[b.dataset.ddMenge] = Math.min(999, Math.max(0, (e.mengen[b.dataset.ddMenge] || 0) + Number(b.dataset.d))); renderDauerDlg(); return; }
-    if (b.dataset.ddEnde !== undefined) { if (!D.beenden) { D.beenden = true; renderDauerDlg(); return; } b.disabled = true; await dauerSpeichern(true); return; }
+    if (b.dataset.ddEnde !== undefined) { if (!D.beenden) { D.beenden = true; renderDauerDlg(); return; } if (ev.detail > 1) return; b.disabled = true; await dauerSpeichern(true); return; }
     if (b.dataset.ddSpeichern !== undefined) { b.disabled = true; await dauerSpeichern(false); if (dd.open) b.disabled = false; }
   });
   dd.addEventListener('input', (ev) => {
@@ -1166,6 +1167,7 @@
         S.zEntfernenTimer = setTimeout(() => { if (S.zEntfernen === p.id) { S.zEntfernen = ''; renderZuweisung(); } }, 6000);
         return;
       }
+      if (ev.detail > 1) return;   // der zweite Klick eines Doppelklicks bestätigt nicht
       S.zEntfernen = '';
       await teamGeaendert(await api('rewe_team_entfernen', { nutzer: p.id }), `${p.name} aus dem Team entfernt`);
       return;

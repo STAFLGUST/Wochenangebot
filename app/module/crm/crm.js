@@ -1294,8 +1294,9 @@
     const ke = t.closest('[data-kontakt-ergaenzen]'); if (ke) { await oeffne(ke.dataset.kontaktErgaenzen, 'kundenblatt'); kontaktDialog(); return; }
     if (t.closest('#kt-entfernen')) {
       const kn = $('#kt-entfernen');
-      if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt
-      speichereKontakt(true); return;
+      if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt – nicht der eines Doppelklicks
+      if (e.detail < 2) speichereKontakt(true);
+      return;
     }
     if (t.id === 'wv-wann-alle') { for (const c of $$('[data-wann]')) c.checked = false; S.wv.wann = []; $('#wv-wann summary').textContent = 'Wann: alle'; wiedervorlagen(true); return; }
     if (t.closest('#wv-neu-sortieren')) { wvReihenfolge(); wiedervorlagen(true); toast('Nach dem nächsten Anruf geordnet.'); return; }

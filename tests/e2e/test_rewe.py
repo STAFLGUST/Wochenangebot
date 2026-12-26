@@ -995,8 +995,8 @@ with sync_playwright() as p:
     if not pg.locator('.rw-zeile:has-text("Beispielstadt") [data-zurueck]').count():
         pg.click('.rw-zeile:has-text("Beispielstadt") [data-s="kein"]'); pg.wait_for_selector('.rw-zeile:has-text("Beispielstadt") [data-zurueck]')
     vor_reset = next(x for g in M.call(f'rewe_woche&kw={ABFRAGE}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Beispielstadt')['antwort']
-    pg.click('.rw-zeile:has-text("Beispielstadt") [data-zurueck]'); pg.wait_for_selector('.rw-zeile:has-text("Beispielstadt") [data-zurueck].frage')
-    check('Zurücksetzen fragt erst nach', 'Wirklich zurücksetzen?' in text(pg, '.rw-zeile:has-text("Beispielstadt") [data-zurueck]'))
+    pg.dblclick('.rw-zeile:has-text("Beispielstadt") [data-zurueck]'); pg.wait_for_selector('.rw-zeile:has-text("Beispielstadt") [data-zurueck].frage')
+    check('Zurücksetzen fragt erst nach (auch ein Doppelklick bestätigt nicht)', 'Wirklich zurücksetzen?' in text(pg, '.rw-zeile:has-text("Beispielstadt") [data-zurueck]'))
     pg.click('.rw-zeile:has-text("Beispielstadt") [data-zurueck]'); pg.wait_for_selector('.rw-zeile:has-text("Beispielstadt") [data-zurueck]', state='detached')
     nach = next(x for g in M.call(f'rewe_woche&kw={ABFRAGE}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Beispielstadt')['antwort']
     check('Antwort zurückgesetzt (wieder offen), Hinweis mit „Rückgängig“', nach is None and 'zurückgesetzt' in text(pg, '#rw-toast') and pg.is_visible('#rw-toast [data-rueck]'), nach)
@@ -1082,7 +1082,7 @@ with sync_playwright() as p:
     check('Filter „Pausiert“: auch eine geplante Pause (Musterdorf)', 'Musterdorf' in text(pg, '#rw-d-liste') and 'Pause' in text(pg, '#rw-d-liste'))
     pg.click('#rw-d-filter [data-df=""]'); pg.wait_for_function("document.querySelectorAll('#rw-d-liste [data-dauer]').length === 2")
     pg.click('#rw-d-liste [data-dauer]:has-text("Musterdorf")'); pg.wait_for_selector('#dlg-dauer[open] [data-dd-ende]')
-    pg.click('#dlg-dauer [data-dd-ende]'); pg.wait_for_selector('#dlg-dauer [data-dd-ende]:has-text("Wirklich beenden?")')
+    pg.dblclick('#dlg-dauer [data-dd-ende]'); pg.wait_for_selector('#dlg-dauer [data-dd-ende]:has-text("Wirklich beenden?")')   # ein Doppelklick bestätigt nicht
     pg.click('#dlg-dauer [data-dd-ende]'); pg.wait_for_selector('#rw-d-liste [data-dauer]:has-text("Musterdorf")', state='detached')
     check('Dauerauftrag beendet (Rückfrage mit zweitem Klick)', next(m for m in M.call('rewe_maerkte')[1]['maerkte'] if m['ort'] == 'Musterdorf')['dauer']['rhythmus'] == 0)
     # Folgewoche: Beispielstadt (jetzt jede Woche) wird automatisch bestellt – zählt als erledigt, Kachel filtert auf diese Märkte
@@ -1121,8 +1121,8 @@ with sync_playwright() as p:
           and 'im Modul ergänzt' in text(pg, karte) and pg.get_attribute(mark_knopf, 'aria-disabled') == 'true', text(pg, '#rw-z-personen'))
     pg.click(mark_knopf, force=True); pg.wait_for_selector('#rw-toast.zeigen.fehler')
     check('Entfernen mit Märkten: Hinweis „erst … umverteilen“, Mark bleibt', 'umverteilen' in text(pg, '#rw-toast') and pg.is_visible(mark_knopf), text(pg, '#rw-toast'))
-    pg.click(f'{karte} [data-entfernen]'); pg.wait_for_selector(f'{karte} [data-entfernen].frage')
-    check('Entfernen fragt erst nach (im Seitenstil, kein Browser-Dialog)', 'Wirklich entfernen?' in text(pg, f'{karte} [data-entfernen]') and 'keine REWE-Listen mehr' in text(pg, karte))
+    pg.dblclick(f'{karte} [data-entfernen]'); pg.wait_for_selector(f'{karte} [data-entfernen].frage')
+    check('Entfernen fragt erst nach (auch beim Doppelklick, im Seitenstil, kein Browser-Dialog)', 'Wirklich entfernen?' in text(pg, f'{karte} [data-entfernen]') and 'keine REWE-Listen mehr' in text(pg, karte))
     pg.screenshot(path=os.path.join(SH, 'rewe_team_entfernen_1280.png'))
     pg.click(f'{karte} [data-entfernen]'); pg.wait_for_selector(karte, state='detached')
     check('Pia entfernt: Karte weg, in der Auswahl „Mitarbeiter hinzufügen“, nicht mehr in der Personenauswahl', pg.locator(f'#rw-z-kandidat option[value="{ids["pia"]}"]').count() == 1

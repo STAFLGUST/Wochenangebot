@@ -97,8 +97,8 @@
   function eingabeLeeren() { $('#ie-wort').value = ''; zeichne(); $('#ie-wort').focus(); }
 
   async function speichern(entfernen = false) {
-    const rest = $('#ie-wort').value.trim(), t = $('#ie-hinweis').value.trim();
-    if (!entfernen && rest) { if (!nimm(rest)) return; $('#ie-wort').value = ''; zeichne(); }   // Angefangenes nicht verlieren
+    const t = $('#ie-hinweis').value.trim();
+    if (!entfernen && !teilen(true)) return;   // Angefangenes nicht verlieren
     if (!entfernen && !E.b.length && !t) { meldung('Bitte mindestens einen Baustein oder einen Hinweis eintragen.'); return; }
     const liste = E.basis.slice();
     if (entfernen) liste.splice(E.i, 1); else if (E.i === null) liste.push({ b: E.b, t }); else liste[E.i] = { b: E.b, t };

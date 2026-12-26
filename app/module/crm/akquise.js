@@ -195,7 +195,7 @@
     </section>`;
   }
   /* Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner) */
-  function sicher(kn, frage) { if (kn.dataset.sicher) return true; kn.dataset.sicher = '1'; kn.textContent = frage; return false; }
+  function sicher(kn, frage, e) { if (kn.dataset.sicher) return e.detail < 2; kn.dataset.sicher = '1'; kn.textContent = frage; return false; }
   async function standSetzen(key, stand, grund = '') {
     const r = await C.api('crm_akquise_stand', { id: key, stand, grund });
     if (r.status === 404) { veraltet(); return; }
@@ -258,9 +258,9 @@
     for (const [id, text] of [['#akq-pool-zusammen', 'Zusammenfassen'], ['#akq-pool-weg', 'Löschen']]) { delete $(id).dataset.sicher; $(id).textContent = text; }   // geänderte Auswahl: neu bestätigen
   }
   /* Gewählte Kontakte zusammenfassen bzw. löschen – zweiter Klick bestätigt; danach die Liste neu */
-  async function poolPflegen(kn, aktion) {
+  async function poolPflegen(kn, aktion, e) {
     const n = P.wahl.size, ids = [...P.wahl.keys()], haupt = $('#akq-pool-haupt').value;
-    if (P.laeuft || !sicher(kn, aktion === 'loeschen' ? `${n} ${n === 1 ? 'Kontakt' : 'Kontakte'} endgültig löschen?` : `${n} Kontakte zu einem zusammenfassen?`)) return;
+    if (P.laeuft || !sicher(kn, aktion === 'loeschen' ? `${n} ${n === 1 ? 'Kontakt' : 'Kontakte'} endgültig löschen?` : `${n} Kontakte zu einem zusammenfassen?`, e)) return;
     poolMeldung(''); P.laeuft = true;
     const r = await C.api('crm_akquise_' + aktion, aktion === 'loeschen' ? { ids } : { ids, haupt });
     P.laeuft = false;
@@ -465,16 +465,16 @@
     if (hat('#akq-pool-ziehen')) { ziehen([...P.wahl.keys()], false); return; }
     if (hat('#akq-pool-zuweisen')) { zuweisen([...P.wahl.keys()], P.vt, false); return; }
     const pf = hat('[data-akq-pflege]');
-    if (pf) { poolPflegen(pf, pf.dataset.akqPflege); return; }
+    if (pf) { poolPflegen(pf, pf.dataset.akqPflege, e); return; }
     const key = C.offen();
     if (!key || !hat('#akq-leiste')) return;
     if (hat('[data-akq-kein]')) { const g = $('.crm-akq-grund'); g.hidden = !g.hidden; if (!g.hidden) $('#akq-grund').focus(); return; }
     if (hat('[data-akq-kein-ok]')) { standSetzen(key, 'kein', $('#akq-grund').value); return; }
     if (hat('[data-akq-offen]')) { standSetzen(key, 'offen'); return; }
     const zur = hat('[data-akq-zurueck]');
-    if (zur) { if (sicher(zur, 'Wirklich zurück in den Pool?')) standSetzen(key, 'pool'); return; }
+    if (zur) { if (sicher(zur, 'Wirklich zurück in den Pool?', e)) standSetzen(key, 'pool'); return; }
     const ueb = hat('[data-akq-uebernehmen]');
-    if (ueb && sicher(ueb, 'Jetzt ins CRM übernehmen?')) uebernehmen(key);
+    if (ueb && sicher(ueb, 'Jetzt ins CRM übernehmen?', e)) uebernehmen(key);
     if (hat('[data-akq-an]')) zuweisen([key], $('#akq-an').value, true);
   });
   let listenZeit = 0, poolZeit = 0;

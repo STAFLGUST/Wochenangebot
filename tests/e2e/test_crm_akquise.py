@@ -474,6 +474,8 @@ with sync_playwright() as p:
     check('Interesse steht auf dem Server', bistro['crm']['interessen'] == [{'b': ['Rind', 'Südamerika', 'Kugel', 'Tomahawk', 'frisch'], 't': 'ca. 80 kg pro Woche'}], bistro['crm']['interessen'])
     pg.click('#ku-interessen [data-interesse="0"]'); pg.wait_for_selector('#dlg-interesse[open]')
     check('Interesse bearbeiten: Bausteine und Hinweis vorbelegt, „Entfernen“ sichtbar', marken(pg, '#ie-chips')[:2] == ['Rind', 'Südamerika'] and pg.input_value('#ie-hinweis') == 'ca. 80 kg pro Woche' and pg.is_visible('#ie-entfernen'))
+    pg.dblclick('#ie-entfernen')
+    check('Interesse entfernen fragt nach, auch ein Doppelklick bestätigt nicht', text(pg, '#ie-entfernen') == 'Wirklich entfernen?' and pg.is_visible('#dlg-interesse[open]'))
     # Liste mit mehr als acht Bausteinen einfügen: nichts geht verloren, der Rest bleibt im Feld
     pg.fill('#ie-wort', 'Hals, Nacken vom Weiderind, Beinscheibe, Tafelspitz, Bürgermeisterstück')
     check('Interesse: eingefügte Liste – acht Bausteine, der Rest bleibt im Feld, Hinweis', len(marken(pg, '#ie-chips')) == 8 and pg.input_value('#ie-wort') == 'Tafelspitz, Bürgermeisterstück'
@@ -566,8 +568,8 @@ with sync_playwright() as p:
     check('Neu angelegt: Kontakt öffnet sich, Ansprechpartner aus den Firmendaten', text(pg, '#kunde-titel') == 'Weinlokal Beispiel' and 'Frau Wein' in text(pg, '.crm-ku-ap'), text(pg, '.crm-ku-ap'))
 
     # Ins CRM übernehmen (zweiter Klick bestätigt)
-    pg.click('[data-akq-uebernehmen]')
-    check('Übernehmen fragt nach: erster Klick ändert nur den Knopf', text(pg, '[data-akq-uebernehmen]') == 'Jetzt ins CRM übernehmen?' and pg.locator('#akq-leiste').count() == 1)
+    pg.dblclick('[data-akq-uebernehmen]')
+    check('Übernehmen fragt nach: erster Klick ändert nur den Knopf, auch ein Doppelklick bestätigt nicht', text(pg, '[data-akq-uebernehmen]') == 'Jetzt ins CRM übernehmen?' and pg.locator('#akq-leiste').count() == 1)
     pg.click('[data-akq-uebernehmen]'); pg.wait_for_function("document.querySelector('#kunde-kicker').textContent.startsWith('Interessent')")
     check('Übernommen: Pop-up zeigt den Interessenten (Kategorie aus dem Bereich, Vertreter des Mitarbeiters), Leiste weg',
           pg.text_content('#kunde-kicker') == 'Interessent · Gastronomie · Interessent' and 'Vertreter Vera Vertrieb' in text(pg, '#kunde-sub') and pg.locator('#akq-leiste').count() == 0, pg.text_content('#kunde-kicker'))
@@ -883,8 +885,8 @@ with sync_playwright() as p:
     check('390 px: ein Kontakt gewählt – nur „Löschen“ (kein „Zusammenfassen“), Fenster ohne seitliches Scrollen', pg.is_visible('#akq-pool-weg') and pg.is_hidden('#akq-pool-zusammen')
           and pg.is_hidden('#akq-pool-haupt-zeile') and breit(pg, "document.querySelector('#dlg-akq-pool')"))
     pg.screenshot(path=os.path.join(SH, 'crm_akquise_pool_pflege_390.png'))
-    pg.click('#akq-pool-weg')
-    check('Löschen fragt nach: erster Klick ändert nur den Knopf', text(pg, '#akq-pool-weg') == '1 Kontakt endgültig löschen?' and WEG2 in [x['id'] for x in dokument('crm-akquise')['liste']])
+    pg.dblclick('#akq-pool-weg')
+    check('Löschen fragt nach: erster Klick ändert nur den Knopf, auch ein Doppelklick bestätigt nicht', text(pg, '#akq-pool-weg') == '1 Kontakt endgültig löschen?' and WEG2 in [x['id'] for x in dokument('crm-akquise')['liste']])
     pg.click('#akq-pool-weg'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === '1 Kontakt aus dem Pool gelöscht.'")
     pg.wait_for_function("document.querySelectorAll('#akq-pool-liste .crm-akq-pz').length === 0")
     check('Gelöscht: Kontakt weg, Auswahl leer', WEG2 not in [x['id'] for x in dokument('crm-akquise')['liste']] and pg.is_hidden('#akq-pool-pflege') and text(pg, '#akq-pool-ziehen') == 'Ziehen')
