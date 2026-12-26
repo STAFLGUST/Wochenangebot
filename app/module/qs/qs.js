@@ -234,13 +234,19 @@
     const ml = [...massn].sort(sortFrist).slice(0, 8);
     $('#qm-u-massn').innerHTML = ml.length ? massnTabelle(ml) : '<p class="qm-leerzeile">Keine offenen Maßnahmen.</p>';
   }
+  /* Aus der Übersicht geöffnet zeigt eine Liste genau das Gezählte: früher gesetzte Filter und Suchtexte gelten dort nicht weiter */
+  function zeigeDokumente(kapitel, zustand) {
+    $('#qm-d-suche').value = ''; $('#qm-d-art').value = ''; $('#qm-d-kapitel').value = kapitel; S.zustand = zustand;
+    renderDokumente(); zeigeTab('dokumente');
+  }
   $('#qm-u-kpis').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-kpi]'); if (!b) return;
-    if (b.dataset.kpi === 'ueberpruefung' || b.dataset.kpi === 'dokumente') { S.zustand = b.dataset.kpi === 'dokumente' ? 'aktuell' : 'ueberpruefung'; $('#qm-d-kapitel').value = ''; renderDokumente(); zeigeTab('dokumente'); }
-    else if (b.dataset.kpi === 'pruefplan') { $('#qm-p-faellig').checked = true; renderPruefplan(); zeigeTab('pruefplan'); }
-    else zeigeTab(b.dataset.kpi);
+    if (b.dataset.kpi === 'dokumente') zeigeDokumente('', 'gueltig');
+    else if (b.dataset.kpi === 'ueberpruefung') zeigeDokumente('', 'ueberpruefung');
+    else if (b.dataset.kpi === 'pruefplan') { $('#qm-p-kapitel').value = ''; $('#qm-p-meine').checked = false; $('#qm-p-faellig').checked = true; renderPruefplan(); zeigeTab('pruefplan'); }
+    else { $('#qm-m-suche').value = ''; $('#qm-m-bezug').value = ''; $('#qm-m-status').value = 'nicht'; renderMassnahmen(); zeigeTab('massnahmen'); }
   });
-  $('#qm-u-kapitel').addEventListener('click', (ev) => { const b = ev.target.closest('[data-kap-dok]'); if (b) { $('#qm-d-kapitel').value = b.dataset.kapDok; S.zustand = ''; renderDokumente(); zeigeTab('dokumente'); } });
+  $('#qm-u-kapitel').addEventListener('click', (ev) => { const b = ev.target.closest('[data-kap-dok]'); if (b) zeigeDokumente(b.dataset.kapDok, ''); });
   /* Klicks auf Einträge überall auf der Seite (nicht in Eingabemasken) */
   document.addEventListener('click', (ev) => {
     if (!S.d || ev.target.closest('dialog')) return;
@@ -252,9 +258,10 @@
   });
 
   /* ---------- Dokumente ---------- */
-  const ZUSTAENDE = [['', 'Alle'], ['aktuell', 'Aktuell'], ['ueberpruefung', 'Überprüfung fällig', 'gelb'], ['arbeit', 'In Arbeit'], ['ohne', 'Ohne Freigabe'], ['eingezogen', 'Eingezogen'], ['register', 'Ordner & extern']];
+  const ZUSTAENDE = [['', 'Alle'], ['gueltig', 'Gültig'], ['aktuell', 'Aktuell'], ['ueberpruefung', 'Überprüfung fällig', 'gelb'], ['arbeit', 'In Arbeit'], ['ohne', 'Ohne Freigabe'], ['eingezogen', 'Eingezogen'], ['register', 'Ordner & extern']];
   function passtZustand(x, z) {
     if (!z) return true;
+    if (z === 'gueltig') return istGelenkt(x) && x.zustand !== 'eingezogen' && !!gueltige(x);   // wie die Kennzahl: auch zur Überprüfung fällig oder in Überarbeitung
     if (z === 'aktuell') return x.zustand === 'gueltig' && !ueberFaellig(x);
     if (z === 'ueberpruefung') return ueberFaellig(x);
     if (z === 'arbeit') return x.zustand === 'entwurf' || x.zustand === 'pruefung';
@@ -263,7 +270,7 @@
   function renderDokumente() {
     const q = SU.woerter($('#qm-d-suche').value), kap = $('#qm-d-kapitel').value, art = $('#qm-d-art').value;
     const basis = S.d.dokumente.filter((x) => (!kap || x.kapitel === kap) && (!art || x.art === art) && SU.passt(q, SU.heu(x.nr, x.titel)));
-    $('#qm-d-zustand').innerHTML = ZUSTAENDE.map(([z, n, f]) => { const c = basis.filter((x) => passtZustand(x, z)).length; return (z && !c && S.zustand !== z) ? '' : `<button type="button" data-zustand="${z}" aria-pressed="${S.zustand === z}" class="${f || ''}">${esc(n)} <b>${zahl(c)}</b></button>`; }).join('');
+    $('#qm-d-zustand').innerHTML = ZUSTAENDE.map(([z, n, f]) => { const c = basis.filter((x) => passtZustand(x, z)).length; return (z && (!c || z === 'gueltig') && S.zustand !== z) ? '' : `<button type="button" data-zustand="${z}" aria-pressed="${S.zustand === z}" class="${f || ''}">${esc(n)} <b>${zahl(c)}</b></button>`; }).join('');
     const liste = basis.filter((x) => passtZustand(x, S.zustand))
       .sort((a, b) => natCmp(a.kapitel, b.kapitel) || (istGelenkt(a) === istGelenkt(b) ? 0 : istGelenkt(a) ? -1 : 1) || natCmp(a.nr, b.nr) || natCmp(a.titel, b.titel));
     let html = '', kapAlt = null;

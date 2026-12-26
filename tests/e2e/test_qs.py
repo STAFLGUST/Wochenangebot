@@ -556,6 +556,24 @@ with sync_playwright() as p:
           and '2026-001' in text(pg, '#qm-u-massn'))
     check('Freigaberecht: Handbuch- und Prüfplan-Knöpfe, ohne Einstellungen', pg.is_hidden('#qm-tabs [data-tab="einstellungen"]') and pg.locator('#qm-h-neu').get_attribute('hidden') is None)
     pg.screenshot(path=os.path.join(SH, 'qs_uebersicht_1280.png'), full_page=True)
+    # Kennzahlen öffnen genau das Gezählte – auch wenn in der Liste noch gesucht oder gefiltert war
+    pg.click('#qm-tabs [data-tab="dokumente"]'); pg.fill('#qm-d-suche', 'gibt es nicht'); pg.select_option('#qm-d-art', 'L')
+    pg.click('#qm-tabs [data-tab="uebersicht"]'); pg.click('#qm-u-kpis [data-kpi="dokumente"]')
+    check('Kennzahl „Gültige Dokumente“: alle sechs, auch die zur Überprüfung fälligen, ohne die frühere Suche', pg.locator('#qm-d-liste tr[data-dok]').count() == 6
+          and pg.input_value('#qm-d-suche') == '' and pg.input_value('#qm-d-art') == '' and pg.locator('#qm-d-zustand [data-zustand="gueltig"][aria-pressed="true"]').count() == 1,
+          text(pg, '#qm-d-liste')[:200])
+    pg.fill('#qm-d-suche', 'gibt es nicht'); pg.click('#qm-tabs [data-tab="uebersicht"]')
+    pg.click('#qm-u-kapitel [data-kap-dok="1.3"]')
+    check('Stand je Kapitel: öffnet die Dokumente des Kapitels ohne die frühere Suche', pg.locator('#qm-d-liste tr[data-dok]').count() > 0 and pg.locator('#qm-d-liste tr.qm-gruppe').count() == 1
+          and pg.input_value('#qm-d-kapitel') == '1.3')
+    pg.click('#qm-tabs [data-tab="pruefplan"]'); pg.select_option('#qm-p-kapitel', '1.3'); pg.check('#qm-p-meine')
+    pg.click('#qm-tabs [data-tab="uebersicht"]'); pg.click('#qm-u-kpis [data-kpi="pruefplan"]')
+    check('Kennzahl „Prüfungen fällig“: so viele Prüfungen wie gezählt', pg.locator('#qm-p-liste .qm-plan-zeile[data-pruefung]').count() == int(kpis[2]) and int(kpis[2]) > 0, (kpis[2], text(pg, '#qm-p-liste')[:200]))
+    pg.uncheck('#qm-p-faellig')
+    pg.click('#qm-tabs [data-tab="massnahmen"]'); pg.fill('#qm-m-suche', 'gibt es nicht')
+    pg.click('#qm-tabs [data-tab="uebersicht"]'); pg.click('#qm-u-kpis [data-kpi="massnahmen"]')
+    check('Kennzahl „Offene Maßnahmen“: ohne die frühere Suche', pg.input_value('#qm-m-suche') == '' and pg.locator('#qm-m-liste [data-massn]').count() >= int(kpis[3]))
+    pg.click('#qm-tabs [data-tab="uebersicht"]')
     pg.click('#qm-u-kpis [data-kpi="ueberpruefung"]'); pg.wait_for_selector('#qm-t-dokumente:not([hidden])')
     check('Kennzahl „Überprüfung fällig“ öffnet die Dokumente gefiltert', pg.locator('#qm-d-zustand [data-zustand="ueberpruefung"][aria-pressed="true"]').count() == 1
           and pg.locator('#qm-d-liste tr[data-dok]').count() == 5 and pg.url.endswith('#dokumente'))
