@@ -930,7 +930,7 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   liest der Code leere Werte. Die Oberfläche rechnet die Lieferwochen mit derselben Regel wie `rw_dauer_naechste`.
 - **`rewe-wochen/<Jahr>`** (ein Dokument je ISO-Jahr): `{"rev": 9, "maerkte": {"m…": {"45": {"s": "bestellt|kein|ne|pause", "m": {"rb": 2},
   "ob": true?, "n": "<Notiz>"?, "lw": "l…", "zu": "u…", "zuName": "…", "q": "hand|dauer|excel", "r": 2, "t": "…", "von": "…", "vonId": "u…",
-  "nachtrag": true?, "auto": true?}}}, "abschluss": {"45": {"exportiert": {"t", "von", "vonId", "zeilen", "stueck"}, "erfasst": {"t", "von", "vonId"}}}}`.
+  "nachtrag": true?, "auto": true?}}}, "abschluss": {"45": {"exportiert": {"t", "von", "vonId", "zeilen", "stueck"}, "erfasst": {"t", "von", "vonId"}|null}}}`.
   `lw`, `zu` und `zuName` sind der Schnappschuss beim Antworten (GR-106); `r` schützt vor gleichzeitigem Überschreiben (409; Stand des
   Dokuments beim Schreiben, damit nach dem Zurücksetzen keine schon vergebene Zahl wiederkommt);
   `nachtrag` = nach dem Excel-Export geändert. `auto` (seit 12.11.2026, fehlt = nein): **zum Bestellschluss automatisch aus dem
@@ -941,6 +941,7 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   Märkte mit Kaufbereitschaft der Abfrage und nur ohne vorhandene Antwort (idempotent, nie über „Diese Woche anders“). Ältere
   Wochen bleiben, wie sie waren. In „Meine Woche“ zählt ein fälliger Dauerauftrag, der automatisch bestellt wird, als erledigt; nach
   einem vorgezogenen Excel wird nicht mehr automatisch bestellt (`dauerAuto` falsch, im Wochenabschluss `ohne`).
+  **Nach dem Excel geändert:** Ändert sich eine Bestellung, wird `erfasst` wieder `null`.
   Antwortschlüssel bleiben; `pause` heißt in der Oberfläche seit 12.11.2026 „Markt pausiert“.
 - **`rewe-verlauf`**: `{"rev": 4, "liste": [{"id": "n…", "markt": "m…", "art": "notiz|telefonat|besuch|reklamation|ohne_berechnung|system",
   "text": "…", "wv": "JJJJ-MM-TT|", "erledigt": {"t", "von"}|null, "q": "hand|datenpaket", "t": "…", "von": "…", "vonId": "u…"}]}` – `system`

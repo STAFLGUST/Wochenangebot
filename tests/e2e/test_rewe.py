@@ -571,8 +571,43 @@ setze(LE, ''); setze(LE, 'kein')
 st, r = setze(NI, 'bestellt', mengen={'rb': 6}, r=alt_r)
 check('zurückgesetzt und neu beantwortet: Ändern mit dem alten Stand → 409, die neue Antwort bleibt', st == 409 and r.get('code') == 'konflikt'
       and wochenmarkt(kw_plus(ABFRAGE, 6), zaehl_m['id'])['antwort']['status'] == 'kein', (st, r))
+
+# ── Nach dem Excel: „in WinAB erfasst“ ──
+KW7 = kw_plus(ABFRAGE, 7)
+abs_m, zur_m, nach_m = (neuer_markt(o, k) for o, k in (('Absagedorf', '1799021'), ('Zurückdorf', '1799022'), ('Nachtragsdorf', '1799023')))
+
+
+def antworte(m_, status, **mehr):
+    st_, r_ = LE.call('rewe_antwort', {'markt': m_['id'], 'kw': KW7, 'status': status, **mehr})
+    assert st_ == 200, r_
+    return r_['antwort']
+
+
+def abschluss7():
+    a_ = SA.call(f'rewe_abschluss&kw={KW7}')[1]['abschluss']
+    return a_, {x_['ort']: (x_['kdNr'], x_['mengen']) for x_ in a_.get('abgesagt', [])}
+
+
+def excel7():
+    rq = urllib.request.Request(B + '/api/?action=rewe_export', data=json.dumps({'kw': KW7}).encode(),
+                                headers={'X-Forwarded-For': SA.ip, 'Content-Type': 'application/json', 'X-CSRF-Token': SA.csrf})
+    return [r_ for r_ in load_workbook(io.BytesIO(SA.http.open(rq).read()))['WinAB-Erfassung'].iter_rows(min_row=4, values_only=True)]
+
+
+erfasst7 = lambda ja: SA.call('rewe_erfasst', {'kw': KW7, 'erfasst': ja})[1].get('erfasst')
+antworte(abs_m, 'bestellt', mengen={'rb': 3}); antworte(zur_m, 'bestellt', mengen={'rb': 2, 'fk': 1})
+kopf7 = excel7()[0]
+assert erfasst7(True)
+antworte(nach_m, 'kein')
+check('Kein Bedarf ohne Bestellung im Excel: „in WinAB erfasst“ bleibt', abschluss7()[0]['erfasst'] and abschluss7()[0]['nachtraege'] == 0, abschluss7()[0]['erfasst'])
+antworte(nach_m, 'bestellt', mengen={'rb': 20})
+a7 = abschluss7()[0]
+excel7()
+b7 = abschluss7()[0]
+check('Nachtrag nach dem Haken: „in WinAB erfasst“ wieder offen, auch nach dem zweiten Excel', a7['nachtraege'] == 1 and a7['erfasst'] is None and b7['nachtraege'] == 0 and b7['erfasst'] is None,
+      (a7['nachtraege'], a7['erfasst'], b7['nachtraege'], b7['erfasst']))
 # Testmärkte wieder ohne Dauerauftrag (die folgenden Prüfungen zählen Märkte und Wochen)
-for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values(), zaehl_m, feier_m):
+for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values(), zaehl_m, feier_m, abs_m, zur_m, nach_m):
     LE.call('rewe_markt_save', {'id': mm['id'], 'dauer': {'rhythmus': 0}, 'kauf': 'ausgelistet'})
 
 # ── Team: Mitarbeiter hinzufügen und entfernen (Wunsch des Inhabers 11.11.2026) ──

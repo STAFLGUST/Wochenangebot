@@ -675,6 +675,8 @@ function rw_antwort_setzen(array $b, array $me, array $stamm, string $quelle = '
         $w['maerkte'][$m['id']][$ww] = $neu;
     }
     if ($alt === null && $neu === null) return ['markt' => $m, 'antwort' => null];
+    // Bestellung nach dem Excel geändert: „in WinAB erfasst“ gilt nicht mehr
+    if (!empty($abschluss['exportiert']) && ($status === 'bestellt' || ($alt['s'] ?? '') === 'bestellt')) $w['abschluss'][$ww]['erfasst'] = null;
     rw_wochen_schreiben($jahr, $w);
     return ['markt' => $m, 'antwort' => $neu];
 }
