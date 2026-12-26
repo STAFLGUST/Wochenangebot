@@ -43,7 +43,7 @@ den Release vorlegt.
 **Statische Prüfungen** (Schritte in dieser Reihenfolge):
 
 1. PHP-Syntax (`php -l` für `app/` und `deploy/`, ohne `app/api/geo/`)
-2. JavaScript-Syntax (`node --check` für `app/assets/`, `app/assets/vendor/`, `dashboard/`, `tests/unit/`)
+2. JavaScript-Syntax (`node --check` für alle Skripte unter `app/`, `dashboard/`, `tests/unit/`)
 3. Shell-Skripte (`shellcheck --severity=warning` für `deploy/` und `tests/deploy/`)
 4. Caddy-Konfiguration mit echtem Parser (`caddy validate` mit derselben Caddy-Fassung wie in `docker-compose.yml`, ohne Netz)
    und Browser-Zwischenspeicher mit echtem Caddy (`tests/deploy/test_zwischenspeichern.py`: Abschnitt `zwischenspeichern`

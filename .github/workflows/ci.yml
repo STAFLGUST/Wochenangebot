@@ -77,9 +77,8 @@ jobs:
           php --version | head -1
           find app deploy -name '*.php' ! -path 'app/api/geo/*' -print0 | xargs -0 -n1 php -l
       - name: JavaScript-Syntax
-        run: |
-          for f in app/assets/*.js dashboard/*.js tests/unit/*.js; do node --check "$f"; done
-          find app/assets/vendor -name '*.js' -print0 | xargs -0 -n1 node --check   # auch in Unterordnern (maplibre, pmtiles, pdfjs)
+        # alle Ordner: auch die Module (app/module), app/sw.js und die Bibliotheken unter app/assets/vendor
+        run: find app dashboard tests/unit -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Shell-Skripte (shellcheck)
         run: shellcheck --severity=warning deploy/*.sh deploy/*/*.sh tests/deploy/*.sh
       - name: Caddy-Konfiguration mit echtem Parser prüfen
