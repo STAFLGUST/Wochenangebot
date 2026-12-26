@@ -4,8 +4,8 @@
    (containerimport_eudr_landmark: Daten auf dem eigenen Server, nichts geht hinaus). Whisp (FAO) startet nur auf Knopfdruck,
    für alle Farmer mit Umriss ohne gültige Prüfung der Entwaldung – dabei gehen deren Umrisse an Whisp
    (containerimport_eudr_whisp, Abfrage und Deutung über die Brücke). „Alle eindeutigen Vorschläge übernehmen“ zeigt die
-   Einträge zur Bestätigung und trägt sie in einem Aufruf ein (containerimport_eudr_gegenpruefung mit „liste“, jeder Eintrag mit
-   der Kennung der geprüften Fläche – der Server lehnt ab, wenn sich ein Umriss inzwischen geändert hat). Kein Vorschlag, kein
+   Einträge zur Bestätigung und trägt sie ein (containerimport_eudr_gegenpruefung mit „liste“, je Aufruf JE_AUFRUF, jeder Eintrag
+   mit der Kennung der geprüften Fläche – der Server lehnt ab, wenn sich ein Umriss inzwischen geändert hat). Kein Vorschlag, kein
    Eintrag: Grenzlagen, fehlende Daten und unklare Ergebnisse bleiben beim Bearbeiter (Formular darunter).
    Was als geprüft gilt, entscheidet der Server (bewertung je Farmer: gültig sind Prüfungen jünger als S.d.pruefungMonate am
    heutigen Umriss); diese Datei zeigt nur an und schlägt vor. Ergebnisse gelten nur im Browser, solange derselbe Container
@@ -17,6 +17,7 @@
   const { S, $, esc, marke, api, uebernehmen, toast, fehlerText, betrieb, befundMarke, PRUEFUNG } = C;
   const GLEICHZEITIG = { landmark: 1, whisp: 2 };   // so viele Abfragen laufen nebeneinander: LandMark rechnet auf dem eigenen Server, Whisp wartet meist auf die FAO
   const QUELLEN = { landmark: { name: 'LandMark', thema: 'landrechte' }, whisp: { name: 'Whisp', thema: 'gegenpruefung' } };   // thema = Schlüssel in b.bewertung
+  const JE_AUFRUF = 200;   // so viele Gegenprüfungen nimmt der Server auf einmal an (EUDR_MAX_UEBERNAHME), je Aufruf alle oder keine
   let lauf = null;   // { id: Container, landmark: Map(Farmer → Ergebnis), whisp: Map, bestaetigen, abbruch }
 
   const offenBei = (b, q) => b.bewertung[QUELLEN[q].thema] === 'offen';   // noch keine gültige Prüfung zu diesem Thema
@@ -80,9 +81,12 @@
     const liste = l.bestaetigen.map(([b, q, e]) => ({ id: b.id, portal: q, datum: S.d.heute, ergebnis: e.vorschlag, verlustHa: e.verlust ?? null, bemerkung: e.text, flaeche: e.flaeche }));
     l.bestaetigen = null; zeigen();
     if (!liste.length) return;
-    const r = await api('containerimport_eudr_gegenpruefung', { liste });
-    if (r.status === 409 && await C.laden(true)) { C.sendungPruefungNeu(); toast(fehlerText(r, 'Eine Fläche wurde inzwischen geändert'), true); return; }
-    if (!uebernehmen(r, 'Die Vorschläge konnten nicht eingetragen werden')) { zeigen(); return; }
+    for (let n = 0; n < liste.length; n += JE_AUFRUF) {
+      const r = await api('containerimport_eudr_gegenpruefung', { liste: liste.slice(n, n + JE_AUFRUF) });
+      const bisher = n ? `${n} von ${liste.length} Gegenprüfungen eingetragen. ` : '', text = 'Die Vorschläge konnten nicht eingetragen werden';
+      if (r.status === 409 && await C.laden(true)) { C.sendungPruefungNeu(); toast(bisher + fehlerText(r, text), true); return; }
+      if (!uebernehmen(r, text)) { if (n && r.status !== 401) { C.sendungPruefungNeu(); toast(bisher + fehlerText(r, text), true); } else zeigen(); return; }
+    }
     toast(liste.length === 1 ? 'Gegenprüfung eingetragen.' : `${liste.length} Gegenprüfungen eingetragen.`);
     C.sendungPruefungNeu();
   }

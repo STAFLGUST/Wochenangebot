@@ -587,7 +587,8 @@ Auftrag des Inhabers 16.12.2026 („bitte 2–5 umsetzen“, Punkte 2 und 3): we
   eigenen Server).
   Ein Klick auf den Namen wählt den Farmer für die einzelne Prüfung darunter.
 - **„Alle eindeutigen Vorschläge übernehmen (n)“** zeigt erst die Liste der Einträge („Farmer · Quelle: Befund/ohne Befund“)
-  und trägt sie nach „Jetzt eintragen“ mit heutigem Datum ein – in einem Schritt, alle oder keiner. Übernommen werden nur
+  und trägt sie nach „Jetzt eintragen“ mit heutigem Datum ein – in einem Schritt, alle oder keiner (ab 201 Einträgen in Schritten zu 200;
+  scheitert einer, nennt die Meldung, wie viele schon eingetragen sind). Übernommen werden nur
   Vorschläge für Farmer ohne gültige Prüfung zum Thema; Grenzlagen, fehlende Daten und unklare Ergebnisse bleiben ohne
   Vorschlag und beim Bearbeiter (wie bisher nie still „ohne Befund“). Die Bemerkung ist der Text des Abgleichs bzw. von Whisp.
 - **Gültigkeit einer Gegenprüfung:** Eine Entwarnung („ohne Befund“) zählt im Risikoprofil nur, solange sie **nicht älter

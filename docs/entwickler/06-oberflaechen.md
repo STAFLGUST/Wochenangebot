@@ -1145,7 +1145,7 @@ Caddy setzt auf allen Hosts `script-src 'self'` (ohne `'unsafe-inline'`), `conne
   (`STAFL_CI.whispAbfragen` und `whispDeuten` – dieselben Funktionen wie „In Whisp prüfen“), wenige
   Anfragen zugleich (`GLEICHZEITIG`: LandMark 1, Whisp 2; Abbruch bei 429/503 von `containerimport_eudr_whisp`). Ergebnisse liegen nur im Browser (`lauf`, je Container) und gelten nur für die `flaecheKennung`, an der
   sie entstanden sind. „Alle eindeutigen Vorschläge übernehmen“ schickt sie nach Bestätigung als `liste` an
-  `containerimport_eudr_gegenpruefung` (alle oder keine, jede mit `flaeche`; 409, wenn ein Umriss inzwischen ein anderer ist).
+  `containerimport_eudr_gegenpruefung` (je Aufruf höchstens 200, alle oder keine, jede mit `flaeche`; 409, wenn ein Umriss inzwischen ein anderer ist).
   **Gültigkeit** entscheidet nur der Server: `eudr_pruefungen` vermerkt je Entwarnung `ungueltig` ('alt' = älter als
   `EUDR_PRUEFUNG_MONATE`, 'flaeche' = anderer Umriss als beim Eintragen; ein Befund – `eudr_pruefung_befund` – nie),
   `eudr_pruefungen_aktuell` nimmt je Portal die jüngste und nur, wenn sie gilt, und daraus rechnet `eudr_betrieb_bewertung`. Die Oberfläche liest `bewertung` und `pruefungenAktuell`, nie selbst das Datum.
