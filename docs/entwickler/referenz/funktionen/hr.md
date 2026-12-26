@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 333 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 334 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -124,6 +124,7 @@ _Modul HR · Jahresplanung des Urlaubs (Inhaber 03.11.2026, Vorplanung und Einze
 - `hr_planung_ich(ich, eintraege, heute)` – Hinweis auf der Urlaubsseite des Mitarbeiters: nur in der Planungsphase (ab Beginn, bis die Planung abgeschlossen ist); nach dem Stichtag nur noch für alle, …
 - `hr_planung_schnitt(a, b)` – Überschneidung zweier Zeiträume
 - `hr_vertretung_luecken(e, p, vp, eintraege, nurGenehmigt)` – Wann ist die Vertretung im Zeitraum eines Antrags nicht da? Arbeitstage des Antragstellers, an denen die Vertretung abwesend ist (jede Abwesenheit außer …
+- `hr_vertritt(e, p, idx, eintraege)` – Wen vertritt der Antragsteller an den Tagen seines Antrags?
 - `hr_antrag_zeitraum(ich, personal, eintraege, einst, art, von, bis, vertretung, andere, vertretung2, me)` – Prüfung eines Zeitraums für einen eigenen Antrag – gemeinsam für hr_antrag, hr_vorplanung und die Vorschau hr_antrag_pruefen.
 - `hr_feste_vertretung(ich, personal)` – Feste Vertretung eines Mitarbeiters aus den Stammdaten (hr-personal.vertretung, Verwaltung → Mitarbeiter; Inhaber 10.11.2026): steht im Antrag fest und muss …
 - `hr_vertretung_text(e, idx)` – Vertretungen eines Eintrags als Text: „A“, „A, zusätzlich B“ oder ''

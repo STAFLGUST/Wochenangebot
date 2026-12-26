@@ -851,6 +851,7 @@
         ${a.ueberzug && a.ueberzug.tage > 0 ? `<dt>Mit allen Anträgen</dt><dd class="minus">${esc(tageText(a.ueberzug.tage))} im Minus (${a.ueberzug.jahr})${a.ueberzug.bisFrist > 0 ? ` – ${esc(tageText(a.ueberzug.bisFrist))} Resturlaub ${a.ueberzug.bisFrist === 1 ? 'verfällt' : 'verfallen'} am ${esc(de(a.ueberzug.frist))}` : ''}</dd>` : ''}
         ${a.vertretungName ? `<dt>Vertretung</dt><dd>${esc(a.vertretungName)}</dd>` : ''}
         ${a.vertretung2Name ? `<dt>Zusätzliche Vertretung</dt><dd>${esc(a.vertretung2Name)}</dd>` : ''}
+        ${(a.vertritt || []).length ? `<dt>Vertritt selbst</dt><dd class="minus">${esc(a.vertritt.join(', '))}</dd>` : ''}
         ${a.kollegen.length ? `<dt>Gleichzeitig weg</dt><dd>${esc(a.kollegen.join(', '))}</dd>` : ''}
         ${a.notiz ? `<dt>Notiz</dt><dd>${esc(a.notiz)}</dd>` : ''}
         <dt>Beantragt</dt><dd>${esc(a.erfasst ? window.STAFL_FORMAT.datum(a.erfasst.t) : '')}</dd></dl>

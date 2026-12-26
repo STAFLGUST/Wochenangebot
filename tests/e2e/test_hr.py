@@ -3250,6 +3250,36 @@ pt_ = json.loads(subprocess.run(['php', '-r', PHP_TAGE, HR_PHP, json.dumps([[[1,
 check('Mehrere Wechsel: Abschnitte aufsteigend, ein früherer Wechsel ersetzt spätere, gleiche Tage verschmelzen; Mindesturlaub im Eintrittsjahr nach den damaligen fünf Tagen',
       pt_ == [False, ['2026-12-31:12345'], ['2026-12-31:12345', '2027-06-30:1234'], ['2026-12-31:12345', '2027-02-28:1234'], ['2026-12-31:12345'], 20], pt_)
 
+# HRC-05: wer in der Zeit selbst jemanden vertritt – Hinweis für Genehmigende und Konflikt in der Jahresplanung, keine Ablehnung
+angaben('rita', vertretung=ids['viktor']); angaben('viktor', abteilung='Durchsicht Zwei')   # Viktor vertritt Rita fest, andere Abteilung
+RW = {'von': iso(FEB), 'bis': iso(FEB + dt.timedelta(days=4))}
+st, r = RI.call('hr_antrag', RW)
+VR = r['eintrag']['id']
+assert P.call('hr_entscheiden', {'id': VR, 'entscheidung': 'genehmigt'})[0] == 200
+st, r = VI.call('hr_antrag', {'von': iso(FEB + dt.timedelta(days=2)), 'bis': iso(FEB + dt.timedelta(days=8))})
+VV = r['eintrag']['id'] if st == 200 else None
+TEXT_ = f'{FEB + dt.timedelta(days=2):%d.%m.%Y}–{FEB + dt.timedelta(days=4):%d.%m.%Y}'
+check('Vertretung beantragt Urlaub in der Zeit, in der sie vertritt: angenommen (HRC-05)', st == 200, (st, r))
+offen_ = lambda c_: next(a_ for a_ in c_.call('hr_offen')[1]['offen'] if a_['id'] == VV)   # noqa: E731
+check('… Personalstelle sieht am Antrag, wen sie dann vertritt', offen_(P)['vertritt'] == [f'Rita Richtig ({TEXT_})'], offen_(P).get('vertritt'))
+gr_ = GR.call('hr_offen', raw=True)[2]
+check('… wer nur genehmigt und beide Abteilungen im Kalender nicht sieht: Hinweis ohne Namen und Tage', offen_(GR)['vertritt'] == ['eine Person aus einer anderen Abteilung'] and 'Rita' not in gr_, offen_(GR).get('vertritt'))
+angaben('greta', aktiv=True, abteilung='Durchsicht')
+check('… aus der Abteilung der vertretenen Person: mit Namen (steht dort auch im Kalender als abwesend)', offen_(GR)['vertritt'] == [f'Rita Richtig ({TEXT_})'], offen_(GR).get('vertritt'))
+pj_ = lambda: next(a_ for a_ in P.call(f'hr_planung&jahr={Y}')[1]['antraege'] if a_['id'] == VV)   # noqa: E731
+check('… Jahresplanung: Konflikt, nicht gesammelt genehmigbar', pj_()['frei'] is False and [k_['text'] for k_ in pj_()['konflikte']] == [f'Vertritt in dieser Zeit Rita Richtig ({TEXT_})'], pj_())
+st, r = P.call('hr_planung_freigeben', {'jahr': Y, 'ids': [VV]})
+check('… Freigabe überspringt ihn', st == 200 and r['genehmigt'] == [] and r['uebersprungen'] == [{'id': VV, 'grund': 'Konflikt'}], r)
+eintragen(ids['rita'], 'K', FEB, FEB + dt.timedelta(days=4), id=VR)
+gr_ = GR.call('hr_offen', raw=True)[2]
+check('… Ritas Urlaub wird zu Krank geändert: der Hinweis bleibt gleich und verrät nichts', offen_(GR)['vertritt'] == [f'Rita Richtig ({TEXT_})'] and 'Krank' not in gr_ and '"K"' not in gr_, offen_(GR))
+aufraeumen(ids['rita'])
+check('… Abwesenheit storniert: kein Hinweis, kein Konflikt mehr', offen_(P)['vertritt'] == [] and pj_()['frei'] is True, pj_())
+eintragen(ids['rita'], 'U', FEB, FEB + dt.timedelta(days=4))
+check('… Urlaub der Personalstelle ohne Vertretung: kein Hinweis', offen_(P)['vertritt'] == [])
+aufraeumen(ids['rita'], ids['viktor'])
+angaben('rita', vertretung=None); angaben('viktor', abteilung='Durchsicht'); angaben('greta', aktiv=False)
+
 # Oberfläche der Durchsicht (Personalstelle Paul, Mitarbeiterin Rita)
 with sync_playwright() as p:
     br = p.chromium.launch()
@@ -3282,8 +3312,32 @@ with sync_playwright() as p:
     check('… gespeichert: Liste und Dialog nennen den Beginn und die bisherigen Tage; 390 px ohne waagerechtes Scrollen', f'Gilt ab 01.01.{Y + 1}. Davor: Mo Di Mi Do Fr (bis 31.12.{Y})' in txt_ and breit_ <= 391, (txt_, breit_))
     pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_gespeichert.png'))
     pg.click('#dlg-hr-person [data-close]')
+    # HRC-01/02/05: Karte unter „Anträge“ (Überzug, „Vertritt selbst“), getrennte Notizen in Liste, Dialog und „Mein Urlaub“
+    angaben('rita', jahr=Y, anspruch=5, uebertrag=3, vertretung=ids['viktor']); angaben('viktor', vertretung=ids['rita'])
+    V_ANTRAG = VI.call('hr_antrag', {'von': iso(AUG), 'bis': iso(AUG + dt.timedelta(days=4))})[1]['eintrag']['id']
+    assert P.call('hr_entscheiden', {'id': V_ANTRAG, 'entscheidung': 'genehmigt'})[0] == 200
+    ab_ = dokument('hr-abwesenheiten')   # wie vor dieser Prüfung gestellt: sieben Tage nach dem Verfallstag bei fünf Tagen Anspruch
+    ab_['eintraege'].append({'id': 'uikarte', 'person': ids['rita'], 'art': 'U', 'von': iso(AUG + dt.timedelta(days=1)), 'bis': iso(AUG + dt.timedelta(days=9)), 'status': 'beantragt',
+                             'notiz': 'Reise-Notiz', 'vertretung': ids['viktor'], 'quelle': 'antrag', 'erfasst': {'t': f'{Y - 1}-02-01T09:00:00Z', 'by': 'Rita Richtig', 'byId': ids['rita']}})
+    ab_['rev'] = ab_.get('rev', 0) + 1
+    storage_write('hr-abwesenheiten', ab_)
+    assert P.call('hr_planung_abschluss', {'jahr': Y, 'abgeschlossen': True, 'senden': False})[0] in (200, 409)   # sonst steht der Antrag unter „Jahresplanung“
+    pg.goto(B + '/module/hr/#antraege'); pg.wait_for_selector('.hr-antrag[data-id="uikarte"]')
+    karte_ = pg.inner_text('.hr-antrag[data-id="uikarte"]')
+    check('Anträge: Karte nennt den Überzug mit dem verfallenden Resturlaub und wen der Mitarbeiter dann selbst vertritt (HRC-02, HRC-05)',
+          f'2 Tage im Minus ({Y}) – 3 Tage Resturlaub verfallen am 31.03.{Y}' in karte_ and 'Vertritt selbst' in karte_ and 'Viktor Vertreter (' in karte_, karte_)
+    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_antrag_1280.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.locator('.hr-antrag[data-id="uikarte"]').scroll_into_view_if_needed()
+    check('… 390 px ohne waagerechtes Scrollen', pg.evaluate('document.documentElement.scrollWidth') <= 391)
+    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_antrag_390.png'))
+    pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.click('.hr-antrag[data-id="uikarte"] [data-genehmigen]'); pg.wait_for_selector('.hr-antrag[data-id="uikarte"]', state='detached')
+    aufraeumen(ids['viktor'])
     ctx.close()
     br.close()
+assert P.call('hr_planung_abschluss', {'jahr': Y, 'abgeschlossen': False})[0] in (200, 409)
+aufraeumen(ids['rita'], ids['viktor'])
+angaben('viktor', vertretung=None); angaben('rita', jahr=Y, anspruch=30, uebertrag=0, vertretung=None)
 angaben('rita', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=f'{Y + 1}-01-01')
 
 check('keine JavaScript-Fehler', not fehler, fehler)

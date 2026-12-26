@@ -881,12 +881,13 @@ function hr_offen_entscheidbar(array $personal, array $eintraege, array $me): ar
 }
 
 /* Offene Urlaubsanträge für die Entscheidung (hr_verwaltung, hr_offen): Konto, Überzug (hr_ueberzug, mit allen offenen Anträgen), Vertretung, wer aus derselben Abteilung
-   gleichzeitig weg ist (ohne Grund), „eigen“ = Antrag des angemeldeten Mitarbeiters (nicht entscheidbar),
+   gleichzeitig weg ist (ohne Grund), wen der Antragsteller dann selbst vertritt, „eigen“ = Antrag des angemeldeten Mitarbeiters (nicht entscheidbar),
    „planung“ = steht für diesen Mitarbeiter unter „Jahresplanung“ (hr_jahresplanung_pruefer). */
 function hr_offene_antraege(array $personal, array $abw, array $me): array
 {
     $idx = hr_personen_index($personal);
     $inPlanung = hr_jahresplanung_pruefer($personal, $me);
+    $ich = hr_ich($personal, $me); $alle = may($me, 'hr.verwalten') || may($me, 'hr.uebersicht');
     $offen = []; $freiJe = []; $eigeneJe = [];
     foreach ($abw['eintraege'] as $e) $eigeneJe[$e['person']][] = $e;
     foreach ($abw['eintraege'] as $e) {
@@ -907,6 +908,12 @@ function hr_offene_antraege(array $personal, array $abw, array $me): array
         $aus['vertretung2Name'] = ($e['vertretung2'] ?? null) && isset($idx[$e['vertretung2']]) ? hr_name($idx[$e['vertretung2']]) : null;
         $aus['eigen'] = hr_eigen($personal, $me, $e);
         $aus['planung'] = $inPlanung($e);
+        // Vertritt der Antragsteller dann selbst jemanden? Mit Namen nur, wen der Genehmigende in dieser Zeit ohnehin als abwesend sieht:
+        // im Kalender (hr_monat) oder unten bei „kollegen“ (Abteilung des Antragstellers)
+        $aus['vertritt'] = array_values(array_unique(array_map(function ($x) use ($alle, $ich, $p) {
+            [$op, $tage] = $x;
+            return $alle || ($ich && hr_gleiche_abteilung($ich, $op)) || hr_gleiche_abteilung($p, $op) ? hr_name($op) . ' (' . hr_daten_text($tage) . ')' : 'eine Person aus einer anderen Abteilung';
+        }, hr_vertritt($e, $p, $idx, $abw['eintraege']))));
         $aus['kollegen'] = [];
         foreach ($abw['eintraege'] as $o) {
             if ($weg = hr_gleichzeitig_weg($e, $p, $o, $idx[$o['person']] ?? null)) $aus['kollegen'][] = $weg;

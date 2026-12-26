@@ -9,7 +9,7 @@ declare(strict_types=1);
    alle, die nicht geplant haben. Ab dem Planungsbeginn (Standard 01.10.) zeigt die Urlaubsseite den Stand; die Personalstelle erinnert per E-Mail an alle, die das Ziel noch nicht erreicht
    haben. Die Ansicht „Jahresplanung“ (nur Personalstelle – sie enthält alle Urlaubszeiträume; zusammen mit dem Kalender
    ließen sich sonst Krankheitstage ableiten, unabhängige Prüfung 03.11.2026) fasst alles zusammen: Stand je Mitarbeiter,
-   Zeitleiste, Konflikte je Antrag (Vertretung fehlt oder ist selbst abwesend, Überschneidung in der Abteilung, Urlaubssperre,
+   Zeitleiste, Konflikte je Antrag (Vertretung fehlt oder ist selbst abwesend, Antragsteller vertritt selbst jemanden, Überschneidung in der Abteilung, Urlaubssperre,
    über dem Resturlaub). Konfliktfreie Anträge lassen sich gesammelt genehmigen (hr.genehmigen, nie die eigenen). Nach dem
    Abschluss bekommt jeder Mitarbeiter seine Jahresübersicht per E-Mail.
    Vorplanung (Inhaber 10.11.2026): mit dem Schalter „Vorplanung“ beantragt ein Mitarbeiter mehrere Zeiträume des nächsten
@@ -235,6 +235,24 @@ function hr_vertretung_luecken(array $e, array $p, array $vp, array $eintraege, 
     foreach ($tage as $d) { if (isset($weg[$d])) $ab[] = $d; elseif (!isset($arbeit[$d])) $fr[] = $d; }
     return ['abwesend' => $ab, 'frei' => $fr];
 }
+/* Wen vertritt der Antragsteller an den Tagen seines Antrags? Abwesenheiten anderer (offen oder genehmigt), in denen er Vertretung
+   oder zusätzliche Vertretung ist, an Tagen, an denen beide sonst arbeiten; Schließtage zählen nicht. Bewusst ohne Blick auf die
+   Art: ein später in „Krank“ geänderter Urlaub behält seine Vertretung – fiele er hier weg, ließe sich die Krankheit ablesen.
+   Rückgabe [[vertretene Person, Tage[]], …] */
+function hr_vertritt(array $e, array $p, array $idx, array $eintraege): array
+{
+    $out = []; $weg = null;
+    foreach ($eintraege as $o) {
+        if (!in_array($p['id'], [$o['vertretung'] ?? null, $o['vertretung2'] ?? null], true) || $o['art'] === 'X' || !in_array($o['status'], HR_AKTIV, true) || !hr_planung_schnitt($o, $e)) continue;
+        $op = $idx[$o['person']] ?? null;
+        if (!$op || !$op['aktiv']) continue;
+        $weg ??= array_flip(hr_tage($p, $e['von'], $e['bis'], null, null, hr_freie_tage($eintraege, $p['id'])));
+        $tage = array_values(array_filter(hr_tage($op, $o['von'], $o['bis'], null, null, hr_freie_tage($eintraege, $op['id'])), function ($d) use ($weg) { return isset($weg[$d]) && hr_schliesstag($d) === null; }));
+        if ($tage) $out[] = [$op, $tage];
+    }
+    return $out;
+}
+
 /* Prüfung eines Zeitraums für einen eigenen Antrag – gemeinsam für hr_antrag, hr_vorplanung und die Vorschau
    hr_antrag_pruefen. Dieselben Regeln wie bisher im Antrag (vergangen, keine Arbeitstage, Gleittage-Konto, Sperre,
    Überschneidung, Vertretung Pflicht), dazu die Vertretungsprüfung (Inhaber 10.11.2026): ist die Vertretung im Zeitraum
@@ -399,7 +417,7 @@ function hr_daten_text(array $daten): string
 }
 
 /* Konflikte eines Urlaubsantrags in der Jahresplanung. Nur Namen und Zeiträume, nie Gründe anderer Abwesenheiten.
-   Arten: vertretung (fehlt, nicht im Urlaubsplan, selbst abwesend), abteilung (gleichzeitig weg – nicht an Schließtagen),
+   Arten: vertretung (fehlt, nicht im Urlaubsplan, selbst abwesend; oder vertritt selbst jemanden), abteilung (gleichzeitig weg – nicht an Schließtagen),
    sperre, rest, einzeltage ($einzel: Einzeltage der Vorplanung der Person, hr_einzeltage – mehr als einzeltageMax) */
 function hr_planung_konflikte(array $e, array $p, array $idx, array $eintraege, array $sperren, array $pe, float $verfuegbar, array $einzel = [], int $amStueck = 0): array
 {
@@ -430,6 +448,8 @@ function hr_planung_konflikte(array $e, array $p, array $idx, array $eintraege, 
             if ($l['frei']) $k[] = ['art' => 'vertretung', 'text' => 'Zusätzliche Vertretung ' . hr_name($vp2) . ' arbeitet an diesen Tagen nicht (' . hr_daten_text($l['frei']) . ')'];
         }
     }
+    // umgekehrt: in dieser Zeit selbst als Vertretung eingetragen (Urlaubsregel „Vertretung“: Überschneidungen sind nicht erlaubt)
+    foreach (hr_vertritt($e, $p, $idx, $eintraege) as [$op, $tage]) $k[] = ['art' => 'vertretung', 'text' => 'Vertritt in dieser Zeit ' . hr_name($op) . ' (' . hr_daten_text($tage) . ')'];
     foreach ($eintraege as $o) {
         if ($o['person'] === $v || $o['person'] === ($e['vertretung2'] ?? null)) continue;   // Vertretung: eigener Konflikt oben
         if ($weg = hr_gleichzeitig_weg($e, $p, $o, $idx[$o['person']] ?? null)) $k[] = ['art' => 'abteilung', 'text' => 'Gleichzeitig weg: ' . $weg];

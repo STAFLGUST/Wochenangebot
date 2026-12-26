@@ -585,6 +585,10 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   jede abteilungsübergreifende Vertretung) trägt die Personalstelle die feste Vertretung in den Stammdaten ein
   (`hr-personal.vertretung`, Verwaltung → Mitarbeiter). Die feste Vertretung bleibt immer erlaubt, auch über die
   Abteilungsgrenze; nur eine frei gewählte **zusätzliche** Vertretung muss aus der eigenen Abteilung kommen.
+  **Umgekehrt** (`hr_vertritt`, seit 26.12.2026): beantragt jemand Urlaub für Tage, an denen er selbst als Vertretung eingetragen
+  ist, wird der Antrag angenommen; Genehmigende sehen es am Antrag (`vertritt` in `hr_offen`/`hr_verwaltung` – mit Namen nur, wen sie
+  im Kalender oder unter „Gleichzeitig weg“ ohnehin sehen, sonst „eine Person aus einer anderen Abteilung“), die Jahresplanung
+  meldet einen Konflikt `vertretung`. Die Art der Abwesenheit spielt keine Rolle und wird nie genannt.
   Sichtbarkeit im Kalender (`hr_monat` → `hr_zeile`, Antwortfeld `sicht`, seit 11.11.2026; `voll` bleibt für ältere Seiten):
   `voll` = Personalstelle (Art, offene Anträge mit „?“, freie Tage „x“; die eigene Zeile sieht jeder so), `kollege` = nur „A“
   (nur genehmigt, nie der Grund), `urlaub` = Recht `hr.kalender` (sensibel, einzeln vergeben), je Zeile nur für Kollegen der
