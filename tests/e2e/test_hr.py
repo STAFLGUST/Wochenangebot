@@ -2988,6 +2988,65 @@ with sync_playwright() as p:
     check('ohne Anmeldung: Anmeldehinweis', pg.is_visible('#hr-login a'))
     ctx.close()
     br.close()
+
+# ── Durchsicht 26.12.2026 (HRC-…): eigene Mitarbeiter in eigener Abteilung, unabhängig vom Stand der Abschnitte oben ──
+UE_AUTO = [False]   # Überziehen hier nie von selbst bestätigen
+assert A.call('login', {'username': 'admin', 'password': PW})[0] == 200   # Mitarbeiter anlegen verlangt eine Anmeldung der letzten Minuten
+for u, n, extra in (('rita', 'Rita Richtig', {}), ('viktor', 'Viktor Vertreter', {}), ('pia', 'Pia Personal', {'grant': ['hr.verwalten', 'hr.genehmigen']}),
+                    ('greta', 'Greta Genehmigt', {'grant': ['hr.genehmigen']})):
+    st, r_ = A.call('user_save', {'id': '', 'name': n, 'username': u, 'role': 'viewer', 'active': True, 'password': 'Durchsicht-Zugang-77', 'mustChange': False, **extra})
+    assert st == 200, r_
+ids = {u['username']: u['id'] for u in A.call('users')[1]['users']}
+RI, VI, PI, GR = (Client(f'198.51.100.{i_}') for i_ in (61, 62, 63, 64))
+for c_, u in ((RI, 'rita'), (VI, 'viktor'), (PI, 'pia'), (GR, 'greta')):
+    assert c_.call('login', {'username': u, 'password': 'Durchsicht-Zugang-77'})[0] == 200
+rev = P.call('mitarbeiter_hr')[1]['rev']
+for u in ('rita', 'viktor'):
+    hr(ids[u], abteilung='Durchsicht', jahr=Y - 1, anspruch=30, uebertrag=0)
+for u in ('pia', 'greta'):
+    hr(ids[u], aktiv=False)
+assert P.call('hr_einstellungen_save', {'sperren': [], 'ferien': [], 'regelSperren': False, 'schliesstage': False, 'verfallAb': None, 'uebertragBis': f'{Y}-03-31',
+                                        'ueberziehenMax': 4, 'amStueckMax': 0, 'planung': {'start': '10-01', 'stichtag': '01-31', 'vertretungPflicht': False}})[0] == 200
+
+
+def eintragen(person, art, von, bis, **w):
+    st, r = P.call('hr_eintrag_save', {'person': person, 'art': art, 'von': iso(von), 'bis': iso(bis), 'mail': False, **w})
+    assert st == 200, (st, r)
+    return r['eintrag']
+
+
+def aufraeumen(*personen):
+    for j_ in (Y - 1, Y, Y + 1):
+        for e_ in P.call(f'hr_verwaltung&jahr={j_}')[1]['eintraege']:
+            if e_['person'] in personen and e_['status'] in ('beantragt', 'genehmigt'):
+                assert P.call('hr_eintrag_save', {'id': e_['id'], 'stornieren': True})[0] == 200
+
+
+def excel_zeile(name, jahr, monat):
+    """Kürzel je Tag eines Mitarbeiters im Export (Index 0 = Tag 1), dazu die Summe Urlaub."""
+    req = urllib.request.Request(B + '/api/?action=hr_export', data=json.dumps({'jahr': jahr, 'monate': [monat]}).encode(),
+                                 headers={'Content-Type': 'application/json', 'X-CSRF-Token': P.csrf, 'X-Forwarded-For': P.ip})
+    ws_ = openpyxl.load_workbook(io.BytesIO(P.http.open(req).read()), data_only=True).worksheets[0]
+    z = next(z_ for z_ in range(9, 90) if ws_.cell(z_, 3).value == name)
+    k_ = [ws_.cell(z, 4 + i_).value or '' for i_ in range(31)]
+    return k_, k_.count('U')
+
+
+def plan_zeile(c_, person, jahr, monat):
+    return next(p_ for p_ in c_.call(f'hr_monat&jahr={jahr}&monat={monat}')[1]['personen'] if p_['id'] == person)['tage']
+
+
+# HRC-06: erst der freie Tag, dann Urlaub über die ganze Woche – der freie Tag bleibt frei (wie im Konto)
+eintragen(ids['rita'], 'X', FEB + dt.timedelta(days=2), FEB + dt.timedelta(days=2))
+e_ = eintragen(ids['rita'], 'U', FEB, FEB + dt.timedelta(days=4))
+k_, n_ = excel_zeile('Rita Richtig', Y, 2)
+i0 = FEB.day - 1
+check('Freier Tag vor dem Urlaub eingetragen: Excel zählt so viele Urlaubstage wie das Konto (HRC-06)', e_['tage'] == 4 and n_ == 4 and k_[i0:i0 + 5] == ['U', 'U', 'x', 'U', 'U'], (e_['tage'], k_[i0:i0 + 5]))
+pz_ = plan_zeile(P, ids['rita'], Y, 2)
+check('… Kalender ebenso; Kollegen sehen durchgehend „abwesend“', [pz_.get(str(FEB.day + i_)) for i_ in range(5)] == ['U', 'U', 'x', 'U', 'U']
+      and [plan_zeile(VI, ids['rita'], Y, 2).get(str(FEB.day + i_)) for i_ in range(5)] == ['A'] * 5, pz_)
+aufraeumen(ids['rita'])
+
 check('keine JavaScript-Fehler', not fehler, fehler)
 
 print(f'{sum(res)}/{len(res)} passed')

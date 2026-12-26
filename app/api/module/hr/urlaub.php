@@ -1263,20 +1263,20 @@ function hr_gleiche_abteilung(array $a, array $b): bool
 function hr_zeile(array $p, array $eintraege, array $tage, string $sicht): array
 {
     $kollege = $sicht === 'kollege' || $sicht === 'urlaub';   // fremde Zeile: nur genehmigt, freie Tage nur „A“
+    $frei = hr_freie_tage($eintraege, $p['id']);   // geht jeder Abwesenheit vor, wie im Urlaubskonto
     $out = [];
     foreach ($tage as $t) {
         if ($t['wochenende'] || $t['feiertag'] !== null) continue;
-        if (!in_array(hr_wochentag($t['datum']), $p['arbeitstage'], true)) $out[$t['tag']] = $kollege ? 'A' : 'x';
+        if (isset($frei[$t['datum']]) || !in_array(hr_wochentag($t['datum']), $p['arbeitstage'], true)) $out[$t['tag']] = $kollege ? 'A' : 'x';
     }
     $erster = $tage[0]['datum']; $letzter = $tage[count($tage) - 1]['datum'];
     foreach ($eintraege as $e) {
-        if ($e['person'] !== $p['id'] || !in_array($e['status'], HR_AKTIV, true) || $e['bis'] < $erster || $e['von'] > $letzter) continue;
+        if ($e['person'] !== $p['id'] || $e['art'] === 'X' || !in_array($e['status'], HR_AKTIV, true) || $e['bis'] < $erster || $e['von'] > $letzter) continue;
         if ($kollege && $e['status'] !== 'genehmigt') continue;
         foreach ($tage as $t) {
             $d = $t['datum'];
             if ($d < $e['von'] || $d > $e['bis'] || $t['wochenende'] || $t['feiertag'] !== null) continue;
-            if ($e['art'] === 'X') { $out[$t['tag']] = $kollege ? 'A' : 'x'; continue; }
-            if (!in_array(hr_wochentag($d), $p['arbeitstage'], true)) continue;
+            if (isset($frei[$d]) || !in_array(hr_wochentag($d), $p['arbeitstage'], true)) continue;
             $out[$t['tag']] = $sicht === 'urlaub' ? (HR_KALENDER_ARTEN[$e['art']] ?? 'A')
                 : ($kollege ? 'A' : $e['art'] . ($e['status'] === 'beantragt' ? '?' : ''));
         }
