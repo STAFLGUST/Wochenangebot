@@ -5,6 +5,7 @@ während der Wartung weiter; Anmeldung, Abmelden und Status bleiben erreichbar (
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -98,7 +99,7 @@ check('Angebot für den Kunden erreichbar', K.call('offer')[0] == 200)
 # ── Protokoll und Verlauf ──
 log = json.dumps(A.call('log')[1], ensure_ascii=False)
 check('Protokoll: Wartung gestartet mit Grund', 'Wartung gestartet: Angebot · Mitarbeiter-Eingabe – Grund: Datenübernahme Stammdaten' in log)
-check('Protokoll: Planung vermerkt', 'Wartung geplant: Angebot · Mitarbeiter-Eingabe' in log)
+check('Protokoll: Planung vermerkt, Beginn in deutscher Schreibweise', re.search(r'Wartung geplant: Angebot · Mitarbeiter-Eingabe ab \d\d\.\d\d\.\d{4}, \d\d:\d\d Uhr', log), log[:300])
 verlauf = A.call('module_status')[1].get('verlauf', [])
 neu = verlauf[0] if verlauf else {}
 check('Verlauf: wer, wann, Bereich, alt, neu, Grund, bis', neu.get('wer') == 'Administrator' and neu.get('bereich') == 'angebot.eingabe' and neu.get('neu') == 'wartung'

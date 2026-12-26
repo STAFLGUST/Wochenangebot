@@ -5,7 +5,7 @@ declare(strict_types=1);
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 /* Sicherheitsrelevante Vorgänge im Protokoll (Export, Verlauf) */
-const SEC_LOG_TYPES = ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'security', 'user', 'setup', 'wartung', 'kunde_login', 'kunde_login_fail', 'kunde_password', 'mail', 'notfall', 'oidc_stufe', 'oidc_ohne_konto', 'oidc_verknuepft',
+const SEC_LOG_TYPES = ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'security', 'user', 'setup', 'wartung', 'kunde_login', 'kunde_login_fail', 'kunde_password', 'mail', 'notfall', 'oidc_stufe', 'oidc_ohne_konto', 'oidc_verknuepft', 'geraet_neu',
     'modul_freigabe', 'modul_tester', 'protokoll_pruefung'];
 
 /* Protokolleinträge der letzten $days Tage (Monatsdateien) */
@@ -274,7 +274,7 @@ function sec_export_csv(int $days, ?array $me = null): array
 
 /* Ereignisarten für Filter und Anzeige (Protokoll-Vorgang → Art) */
 const SEC_EREIGNIS_ARTEN = [
-    'anmeldung' => ['Anmeldung', ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'oidc_stufe', 'oidc_ohne_konto', 'oidc_verknuepft']],
+    'anmeldung' => ['Anmeldung', ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'oidc_stufe', 'oidc_ohne_konto', 'oidc_verknuepft', 'geraet_neu']],
     'kunden' => ['Kunden-Anmeldung', ['kunde_login', 'kunde_login_fail', 'kunde_password']],
     'konten' => ['Zugänge und Rollen', ['user', 'setup']],
     'einstellungen' => ['Einstellungen und Schutz', ['security', 'wartung', 'mail', 'modul_freigabe', 'modul_tester', 'protokoll_pruefung']],
@@ -307,7 +307,7 @@ function sec_ereignisse(int $tage, string $art = '', string $q = '', int $max = 
         if ($art !== '' ? $k !== $art : ($e['stufe'] ?? '') === 'info') continue;
         if (!such_passt($q, [$e['s'] ?? '', $e['u'] ?? '', $e['n'] ?? '', $e['ip'] ?? ''])) continue;
         if (count($out) >= $max) continue;
-        $stufe = $e['stufe'] ?? (in_array($e['a'], ['login_fail', 'kunde_login_fail', 'reauth_fail', 'oidc_stufe', 'oidc_ohne_konto'], true) ? 'warn' : ($e['a'] === 'notfall' ? 'bad' : 'info'));
+        $stufe = $e['stufe'] ?? (in_array($e['a'], ['login_fail', 'kunde_login_fail', 'reauth_fail', 'oidc_stufe', 'oidc_ohne_konto', 'geraet_neu'], true) ? 'warn' : ($e['a'] === 'notfall' ? 'bad' : 'info'));
         $out[] = ['t' => $e['t'], 'a' => $e['a'], 'art' => $k, 'stufe' => $stufe, 'u' => (string)($e['u'] ?? ''), 'n' => (string)($e['n'] ?? ''), 'r' => (string)($e['r'] ?? ''),
                   'ip' => (string)($e['ip'] ?? ''), 's' => (string)($e['s'] ?? ''), 'd' => array_slice(array_values(array_filter((array)($e['d'] ?? []), 'is_array')), 0, 20)]
                  + (!empty($e['masked']) ? ['masked' => true] : []);

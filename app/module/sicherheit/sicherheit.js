@@ -254,6 +254,18 @@
   };
   const leer = (t) => `<p class="sic-leer">${t}</p>`;
   const dauerSek = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} Std. ${Math.floor((s % 3600) / 60)} Min.` : s >= 60 ? `${Math.floor(s / 60)} Min.` : `${Math.max(0, s)} Sek.`);
+  /* Handy: Tabellen erscheinen als Karten (sicherheit.css, .karten) – jede Zelle trägt dafür ihren Spaltenkopf */
+  function tabellenBeschriften() {
+    for (const tab of $$('.sic-tabrahmen > table:not(.mvtab)')) {
+      if (!tab.tHead) continue;
+      const kopf = [...tab.tHead.rows[0].cells];
+      for (const z of [...tab.tBodies].flatMap((b) => [...b.rows])) {
+        if (z.cells.length === kopf.length) kopf.forEach((th, i) => { if ($('.sr-only', th)) z.cells[i].classList.toggle('lv-h', th.matches('.lv-h')); else z.cells[i].dataset.label = th.textContent.trim(); });
+      }
+      tab.classList.add('karten');
+    }
+  }
+  for (const ziel of ['#sic-app', '#sic-dlg']) new MutationObserver(tabellenBeschriften).observe($(ziel), { childList: true, subtree: true });
   const block = (titel, inhalt, extra = '', id = '') => `<section class="sic-block sic-glas"${id ? ` id="${id}"` : ''}><div class="sic-bkopf"><h3>${titel}</h3>${extra}</div>${inhalt}</section>`;
   function sicherungKarte(b, ziel = '') {
     if (!b || !b.t) return karte('warn', 'Datensicherung', 'keine', 'noch keine automatische Sicherung', ziel);

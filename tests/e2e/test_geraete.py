@@ -161,7 +161,7 @@ storage_write('logins', {})
 
 # ---------- Administrator: Meldung bei neuem Gerät ----------
 def meldungen():
-    return [e for e in (doc('protokoll/' + time.strftime('%Y-%m', time.gmtime())) or []) if e['a'] == 'security' and 'neuen Gerät' in e['s']]
+    return [e for e in (doc('protokoll/' + time.strftime('%Y-%m', time.gmtime())) or []) if e['a'] == 'geraet_neu']
 
 
 vorher = len(meldungen())

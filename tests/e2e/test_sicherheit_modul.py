@@ -343,6 +343,15 @@ with sync_playwright() as p:
     pg.wait_for_selector('#sic-gesamt strong')
     check('390 px: keine waagerechte Scrollleiste', pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]'))
     pg.screenshot(path=f'{SH}/sicherheit_lagebild_390.png', full_page=True)
+    # Tabellen als Karten: jede Zelle und jeder Knopf im Bild, jeder Wert mit seinem Spaltenkopf
+    for t in ('firewall', 'sitzungen', 'ereignisse', 'konten', 'lage'):
+        tab(pg, t); pg.wait_for_selector(f'#tab-{t} table.karten')
+        raus = pg.evaluate('''(t) => [...document.querySelectorAll('#tab-' + t + ' table.karten :is(td, button)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth || r.left < 0); }).map((e) => e.textContent.trim().slice(0, 40))''', t)
+        check(f'390 px: Tabellen in „{t}“ liegen ganz im Bild', not raus, raus[:5])
+        pg.screenshot(path=f'{SH}/sicherheit_{t}_390.png', full_page=True)
+    tab(pg, 'sitzungen')
+    zeile = pg.evaluate('''() => { const z = document.querySelector('#sic-sitzungen tbody tr'); return [[...z.cells].map((c) => c.dataset.label).filter(Boolean), getComputedStyle(z.cells[1], '::before').content, !!z.querySelector('button')]; }''')
+    check('390 px: Sitzungen nennen den Spaltenkopf je Wert', 'Mitarbeiter' in zeile[0] and 'zuletzt aktiv' in zeile[0] and zeile[1] not in ('none', ''), zeile)
     pg.click('#sic-tabs [data-tab="notfall"]'); pg.wait_for_selector('#nf-an')
     pg.screenshot(path=f'{SH}/sicherheit_notfall_390.png', full_page=True)
     pg.click('#nf-an'); pg.wait_for_selector('#sic-dlg[open]'); pg.click('#sic-dlg .sic-dfuss [type=submit]'); pg.wait_for_selector('#sic-dlg #nf-grund')

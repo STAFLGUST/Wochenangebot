@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 136 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 137 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/sicherheit.php`
 
@@ -50,6 +50,7 @@ _STAFL-Plattform · Sicherheit (Modul sicherheit, Oberfläche sicherheit.intern;
 
 **gemeinsame Bausteine**
 
+- `tabellenBeschriften()` – Handy: Tabellen erscheinen als Karten (sicherheit.css, .karten) – jede Zelle trägt dafür ihren Spaltenkopf
 - `sicherungKarte(b, ziel)`
 - `bereitstellungKarte(r, ziel)`
 - `verlaufSvg(tl)`
