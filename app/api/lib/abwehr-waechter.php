@@ -138,6 +138,7 @@ function abwehr_hinweise(array $ereignisse, array $lage): array
 /* Vorfall eintragen oder fortschreiben; true = neu (dann melden) */
 function abwehr_vorfall(array &$lage, array $x, int $jetzt): bool
 {
+    $x += ['adr' => []];   // nicht jeder Anlass hat Adressen
     $l = (array)($lage['vorfaelle'] ?? []);
     foreach ($l as $i => $v) {
         if ($v['art'] !== $x['art'] || (int)$v['t'] < $jetzt - ABWEHR_VORFALL_WIEDER) continue;
