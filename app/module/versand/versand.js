@@ -223,7 +223,7 @@
   async function veroeffentlichen(knopf) {
     knopf.disabled = true; knopf.setAttribute('aria-busy', 'true');
     $('#dlg-pub').dataset.busy = '1';
-    const r = await api('versand_veroeffentlichen', { revision: S.aend.revision });
+    const r = await api('versand_veroeffentlichen', { revision: S.aend.revision, frueher: knopf.dataset.frueher === '1' });
     delete $('#dlg-pub').dataset.busy;
     knopf.disabled = false; knopf.removeAttribute('aria-busy');
     const m = $('#pub-meldung');
@@ -233,6 +233,11 @@
       if (neu.status === 200 && neu.data.ok) { S.aend = neu.data; pubZeichnen('*'); }
       const m2 = $('#pub-meldung');
       m2.hidden = false; m2.textContent = (r.data.error || 'Der Entwurf wurde inzwischen geändert.') + ' Die Liste ist jetzt aktuell – bitte prüfen und erneut veröffentlichen.';
+      return;
+    }
+    if (r.data.code === 'woche_zurueck') {   // Rückfrage: derselbe Knopf bestätigt
+      m.hidden = false; m.textContent = r.data.error;
+      knopf.dataset.frueher = '1'; knopf.innerHTML = icon('send') + 'Trotzdem veröffentlichen';
       return;
     }
     if (r.status !== 200 || !r.data.ok) { m.hidden = false; m.textContent = fehlerText(r, 'Nicht veröffentlicht'); if (r.status === 409) laden(true); return; }

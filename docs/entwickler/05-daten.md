@@ -229,7 +229,9 @@ Weitere Dokumente des Kerns (Firewall, Mailversand, Benachrichtigungen, Integrit
 `savedAt`, `savedBy`, `rev`; das veröffentlichte Angebot `publishedAt` (streng steigend mit Millisekunden,
 `JJJJ-MM-TTThh:mm:ss.mmmZ`; ältere Stände ohne Millisekunden bleiben gültig – verglichen wird nur auf Gleichheit).
 `meta.week` ist eine ISO-Kalenderwoche: KW 53 nur in Jahren mit 53 Wochen (`kw_gueltig`); der Entwurf behält eine
-ungültige Angabe, Veröffentlichen lehnt sie ab. Jede Veröffentlichung legt das vorige Angebot
+ungültige Angabe, Veröffentlichen lehnt sie ab. Wechselt die KW im Editor über Silvester (53 → 1 oder zurück), geht das
+Jahr mit. Liegt die Woche des Entwurfs vor der veröffentlichten, antwortet `versand_veroeffentlichen` mit 409
+`woche_zurueck`; erst mit `frueher: true` (Knopf „Trotzdem veröffentlichen“) geht sie online. Jede Veröffentlichung legt das vorige Angebot
 als `versionen/<JJJJMMTT-hhmmss>-<hex>` ab (höchstens `keep_versions`) und den Preisverlauf `historie/<id>`.
 Der Preisverlauf führt **keine Kundenpreise** (`variants`) – nur Artikel, Gruppe, Kategorie und den Wochenpreis
 (`history_from_model`, dieselbe Form wie `clean_history_items()` auf dem Importweg; GR-002). Gelesen wird er nur über

@@ -197,6 +197,18 @@ with sync_playwright() as p:
     a.click('#btn-undo'); a.wait_for_timeout(200); check('undo version load', a.input_value('#m-week') == '44')
     wait_saved()
 
+    # Jahreswechsel: das Jahr geht beim Wechsel der KW über Silvester mit (veröffentlicht ist KW 44/2026)
+    kopf = lambda: (a.input_value('#m-week'), a.input_value('#m-year'))
+    def kopfdaten(feld, wert): a.fill(feld, wert); a.press(feld, 'Tab')
+    kopfdaten('#m-week', '53'); check('KW 53: Jahr bleibt', kopf() == ('53', '2026'), kopf())
+    kopfdaten('#m-week', '1'); check('KW 53 → 1: Jahr springt auf 2027, Hinweis nennt die Woche', kopf() == ('1', '2027') and 'Mo 04.01. – So 10.01.2027' in a.inner_text('#m-info'), (kopf(), a.inner_text('#m-info')))
+    kopfdaten('#m-week', '53'); check('KW 1 → 53: Jahr springt zurück auf 2026', kopf() == ('53', '2026'), kopf())
+    kopfdaten('#m-year', '2027'); kopfdaten('#m-week', '1'); check('Jahr zuerst von Hand gesetzt: springt nicht noch einmal', kopf() == ('1', '2027'), kopf())
+    kopfdaten('#m-week', '52'); kopfdaten('#m-week', '2'); check('KW 52 → 2 (Woche 1 ausgelassen): Jahr springt mit', kopf() == ('2', '2027'), kopf())
+    a.click('#btn-undo'); a.wait_for_function("document.querySelector('#m-week').value === '52'")
+    check('„Rückgängig“ nimmt KW und Jahr zusammen zurück', kopf() == ('52', '2026'), kopf())
+    wait_saved()
+
     # discard draft
     row('10601').locator('input[data-f="price"]').fill('99'); row('10601').locator('input[data-f="price"]').press('Tab'); wait_saved()
     a.click('#btn-more'); a.click('[data-act="discard"]'); a.click('#dlg-confirm [data-v="1"]')
