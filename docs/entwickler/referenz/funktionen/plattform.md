@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-138 Dateien, 1421 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+140 Dateien, 1442 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -95,11 +95,13 @@ _Wächter der Abwehrzentrale (Plattformkern): bewertet die gesammelten Ereigniss
 _Zentrale Anmeldung (Keycloak) im Sicherheitszentrum (Plattformkern, docs/plattform/modul-sicherheit.md Abschnitt 11)_
 
 - `abwehr_zentral_abholen()`
+- `abwehr_zentral_ab(s, jetzt)` – Lesestand eines Stroms: bis (so weit ist gelesen), gesehen (Kennungen ab der Stelle, auf die der nächste Abruf zurückgreift), voll (es war mehr da, als ein …
+- `abwehr_zentral_weiter(s, gelesen, ganz, jetzt)` – Gelesene Ereignisse (älteste zuerst) gegen den Lesestand halten: [neue Ereignisse, neuer Lesestand]
 - `abwehr_zentral_fehlversuch(x)` – Ein Fehlversuch auf der Anmeldeseite.
 - `abwehr_zentral_lesen(pfad, ab, arten)` – Ereignisse ab $ab (Millisekunden): [älteste zuerst und nur mit den Feldern, die gebraucht werden, alle gelesen?]
-- `abwehr_zentral_eintragen(neu, fenster, jetzt)` – Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach Adressen bewerten ($fenster: alle geholten Ereignisse)
-- `abwehr_zentral_protokoll(versuche)` – Fehlversuche ins Protokoll, höchstens ABWEHR_ZENTRAL_TAG Einträge am Tag; gezählt und bewertet werden sie immer alle
-- `abwehr_zentral_adresse(ip, fenster, konto, jetzt)` – Eine Adresse (IPv6: das /64 des Anschlusses) mit Fehlversuchen: sperren, wenn sie Namen oder Passwörter durchprobiert; melden, wenn danach eine Anmeldung …
+- `abwehr_zentral_eintragen(neu, jetzt)` – Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach die Adressen bewerten, von denen sie kamen
+- `abwehr_zentral_protokoll(versuche)` – Fehlversuche ins Protokoll, höchstens ABWEHR_ZENTRAL_TAG Einträge am Tag; gezählt und bewertet werden sie immer alle.
+- `abwehr_zentral_adresse(ip, zeilen, jetzt)` – Eine Adresse (IPv6: das /64 des Anschlusses) bewerten, $zeilen: ihre Anmeldungen und Fehlversuche im Zeitraum.
 - `abwehr_zentral_verwaltung(neu)` – Änderungen an Keycloak, die nicht über den Client der Anwendung liefen (Serverkonsole, Verwaltungskonto): je Abruf ein Eintrag
 - `abwehr_zentral_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] oder null ohne zentrale Anmeldung
 
@@ -128,7 +130,7 @@ _Abwehrzentrale (Plattformkern, Oberfläche_
 
 - `abwehr_tag_lesen(name)` – Tagesdokument geprüft lesen: {std: {HH: {Art: Zahl}}, liste: [Ereignis …]} oder null.
 - `abwehr_dokumente(seit)` – Tagesdokumente ab $seit (Unix-Zeit): [Seite, Tag, Dokument]
-- `abwehr_ereignisse(seit, dokumente)` – Ereignisse ab $seit, neueste zuerst, mit Seite, Gruppe und Stufe
+- `abwehr_ereignisse(seit, dokumente)` – Ereignisse ab $seit, neueste zuerst, mit Seite (mitarbeiter, kunden, server), Gruppe und Stufe
 - `abwehr_stunden(seit, dokumente)` – Zähler je volle Stunde ab $seit: [Unix-Zeit der Stunde => [Art => Zahl]]
 
 **Lernen**
@@ -136,6 +138,7 @@ _Abwehrzentrale (Plattformkern, Oberfläche_
 - `abwehr_gedaechtnis()` – Gedächtnis, geprüft gelesen: adr {Schlüssel: {n, e, t, g}} · ua / akt {Kennung: {adr[], e, t, z}} mit z = auto \| fest \| aus
 - `abwehr_netz(schluessel, v6)` – Netz einer Adresse: IPv4 /24, IPv6 /48 (ein Rechenzentrum, ein Anbieterbereich) bzw. /56 (ein Anschluss)
 - `abwehr_ua_merkmal(ua)` – Programmkennung (User-Agent) als lernbares Merkmal: Versionsnummern zählen nicht.
+- `abwehr_mailprogramm(ua)` – Mailprogramm nach seiner Kennung?
 - `abwehr_aktion_merkmal(a)`
 - `abwehr_merkmal_wirkt(m)` – Wirkt ein Merkmal?
 - `abwehr_koeder(aktion)` – Köder oder gelernter erfundener Name?
@@ -728,6 +731,19 @@ _Nutzerrechte: was eine Rolle bzw. ein einzelner Nutzer im Eingabebereich sehen 
 - `rechte_schreiben(roles, kat, me)` – Dokument „rechte“ schreiben: Revision hochzählen und ein Speichern auf veraltetem Lesestand ablehnen – wie gruppen_speichern.
 - `rechte_rev()`
 
+## `app/api/lib/server-lage.php`
+
+_Server im Sicherheitszentrum (Plattformkern, docs/plattform/modul-sicherheit.md Abschnitt 12)_
+
+- `server_meldung_lesen(roh, jetzt)` – Meldung prüfen: {Wort: [Angaben je Zeile], ungueltig: Zahl der verworfenen Zeilen} oder null, wenn sie unvollständig ist
+- `server_meldung_eintragen(m, jetzt)` – Geprüfte Meldung eintragen.
+- `server_neu(l, was, tage, jetzt)` – Zum ersten Mal gesehen – oder nach mehr als $tage Tagen wieder?
+- `server_lage()`
+- `server_zahl(n, eins, viele)`
+- `server_werkzeug(modus)` – Aufruf vom Server (deploy/server-ereignisse.sh): „melden“ liest die Meldung von der Standardeingabe, „aus“ vergisst den Server.
+- `server_karte(stunden)` – Karte „Server“ im Reiter „Abwehr“: {stufe, wert, zeilen[{stufe, text}], befehl}.
+- `server_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] – hier zählt nur, ob die Meldungen ankommen
+
 ## `app/api/lib/serverwerkzeug.php`
 
 _Grundlage der Notfallwerkzeuge, die der Betreiber auf dem Server aufruft (deploy/passwort-zuruecksetzen.php, ip-freigabe-aus.php, wartung-aus.php, notfall-aus.php): lädt die Funktionen der Anwendung ohne Anfrage und …_
@@ -1259,6 +1275,21 @@ _Protokoll-Prüfung, Teil auf dem Server (Inhaber 30.11.2026) – aufgerufen von
 - `schreiben(pfad, text)` – Nur für root lesbar und in einem Zug ersetzt
 - `stand_lesen(datei)`
 - `main(argv)`
+
+## `deploy/server_ereignisse.py`
+
+_Server-Ereignisse sammeln, Teil auf dem Server – aufgerufen von deploy/server-ereignisse.sh (als root, im Installationsordner). python3 deploy/server_ereignisse.py STAND NEUER_STAND > Meldung Liest, was seit STAND (JSON_
+
+- `befehl(args, frist, erlaubt)` – Ausgabe eines Werkzeugs oder None, wenn es fehlt, scheitert oder zu lange braucht
+- `adresse(text)`
+- `name(text, laenge)`
+- `journal(zeiger)` – ([(Kennung, Text, Zeit)], neuer Zeiger, lesbar?).
+- `anmeldungen(eintraege)`
+- `container(alt)` – Neuer Stand {seit, neustarts: {Kennung: Zahl}} oder None, wenn Docker nicht antwortet.
+- `netzsperre(alt)` – Neuer Zählerstand; None ohne Netzsperre.
+- `zustand()`
+- `serverpruefung()`
+- `main(alt_pfad, neu_pfad)`
 
 ## `tests/deploy/github_stub.py`
 

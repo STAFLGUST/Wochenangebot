@@ -866,8 +866,16 @@ beschreibung = "Wirksame Abwehrstufe {stufe, bis} – das Einzige, was die Kunde
 name = "abwehr-zentral"
 eigentuemer = "plattform"
 bereich = "intern"
-schutz = "intern"
-beschreibung = "Stand des Abrufs der Ereignisse der zentralen Anmeldung (lib/abwehr-zentral.php): Zeit des letzten Ereignisses, Kennungen der letzten Minute, Fehler – keine Namen, keine Adressen"
+schutz = "vertraulich"
+beschreibung = "Stand des Abrufs der Ereignisse der zentralen Anmeldung (lib/abwehr-zentral.php): Lesestand, Kennungen der letzten Minute, Fehler; dazu Anmeldungen und Fehlversuche der letzten zehn Minuten mit Zeit, Anschluss und bei Anmeldungen dem Konto – nie eingetippte Namen"
+
+[[dokument]]
+name = "server-lage"
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Letzte Meldung des Servers (deploy/server-ereignisse.sh, lib/server-lage.php): Zeit, freier Platz, Neustart nötig, Warnungen der Serverprüfung, Adressen der letzten SSH-Fehlversuche, gesehene Netze der SSH-Anmeldungen (365 Tage)"
+historie = "Bei jeder Meldung ersetzt; „server-ereignisse.sh aus“ löscht es"
 
 [[dokument]]
 name = "abwehr-konten"

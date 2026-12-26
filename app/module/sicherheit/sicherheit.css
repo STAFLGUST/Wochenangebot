@@ -548,6 +548,10 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
 .ab-skala li.an { color: var(--sic-text); border-color: currentColor; }
 .ab-skala li.an.ok { background: var(--sic-ok-bg); } .ab-skala li.an.warn { background: var(--sic-warn-bg); } .ab-skala li.an.bad { background: var(--sic-bad-bg); }
 .sic-karten.ab-gruppen { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ab-gruppen .sic-karte:last-child { grid-column: 1 / -1; }   /* Server */
+.ab-zeile { display: flex; gap: 8px; align-items: baseline; margin-top: 4px; overflow-wrap: anywhere; }
+.ab-zeile .sic-punkt { width: 8px; height: 8px; }
+.ab-befehl { display: block; margin-top: 8px; font: 500 13px/1.5 var(--mono); color: var(--sic-text); overflow-wrap: anywhere; user-select: all; }
 .ab-vorfaelle { list-style: none; margin: 0; padding: 0; }
 .ab-vorfall { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--r-linie); color: var(--sic-muted); }
 .ab-vorfall:first-child { border-top: 0; padding-top: 4px; }

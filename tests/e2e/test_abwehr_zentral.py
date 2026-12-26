@@ -2,8 +2,10 @@
 Keycloak auf AUX_PORT (Antworten in der Form von Keycloak 26.8.2): Fehlversuche, geänderte Passwörter und zweite Faktoren sowie
 Änderungen von Hand landen einmal im Protokoll, eingetippte fremde Namen nie; wer Namen oder Passwörter durchprobiert, wird
 gesperrt (IPv6 je Anschluss, unabhängig von der Abwehrstufe), ein Büro mit Tippfehlern nicht, und nie jemand wegen Anfragen, die
-eine fremde Webseite an den Token-Endpunkt schickt; eine Flut verdrängt weder echte Fehlversuche noch das Protokoll; Anmeldung nach vielen Fehlversuchen als Vorfall; fehlendes Recht und Ausfall werden
+eine fremde Webseite an den Token-Endpunkt schickt; eine Flut verdeckt weder echte Fehlversuche noch verdrängt sie das Protokoll;
+Anmeldung nach vielen Fehlversuchen als Vorfall; fehlendes Recht und Ausfall werden
 angezeigt und stören die Anmeldung nicht. Nur Dokumentationsadressen und erfundene Namen."""
+import datetime
 import http.server
 import json
 import sys
@@ -11,6 +13,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import zoneinfo
 
 from kunden_hilfe import Client
 from umgebung import AUX_PORT, BASE, abwehr_bremse_loesen, storage_raw, storage_write, until
@@ -52,7 +55,8 @@ class Keycloak(http.server.BaseHTTPRequestHandler):
         liste = VERWALTUNG if u.path.endswith('/admin-events') else EREIGNISSE
         out = [e for e in liste if e['time'] >= ab and (arten is None or e['type'] in arten)]
         erste = int(q.get('first', ['0'])[0])
-        self.antwort(200, sorted(out, key=lambda e: -e['time'])[erste:erste + int(q['max'][0])])
+        vorzeichen = 1 if q.get('direction') == ['asc'] else -1   # ohne Angabe liefert Keycloak die neuesten zuerst
+        self.antwort(200, sorted(out, key=lambda e: vorzeichen * e['time'])[erste:erste + int(q['max'][0])])
 
     def log_message(self, *a):
         pass
@@ -178,6 +182,13 @@ ereignis('LOGIN', '203.0.113.24', 'berta', vor=5)
 abholen()
 v = [x for x in doc('abwehr-lage')['vorfaelle'] if x['art'] == 'erraten:berta']
 check('Anmeldung nach zwölf Fehlversuchen: Vorfall', len(v) == 1 and '12 Fehlversuche' in v[0]['text'], doc('abwehr-lage')['vorfaelle'])
+for i in range(11):
+    ereignis('LOGIN_ERROR', '203.0.113.25', 'carl', 'invalid_user_credentials', vor=20 - i)
+abholen()
+ereignis('LOGIN', '203.0.113.25', 'carl', vor=0)
+abholen()
+check('… auch wenn die Anmeldung erst beim nächsten Abruf kommt', any(x['art'] == 'erraten:carl' and '11 Fehlversuche' in x['text'] for x in doc('abwehr-lage')['vorfaelle']), [x['art'] for x in doc('abwehr-lage')['vorfaelle']])
+check('gemerkt wird je Versuch nur Zeit, Anschluss, Art und bei unbekannten Namen ein kurzer Prüfwert', all(len(z) == 4 and z[2] in ('fehl', 'fremd', 'ok') and (z[2] == 'ok' or len(z[3]) == 4) for z in doc('abwehr-zentral')['fenster']), doc('abwehr-zentral')['fenster'][:3])
 n0 = len([e for e in protokoll() if e['a'] == 'login_fail'])
 for i in range(80):
     ereignis('LOGIN_ERROR', f'198.18.{i}.1', 'x', 'user_not_found')
@@ -193,7 +204,7 @@ abholen()
 f = [e for e in protokoll() if e['a'] == 'login_fail'][:-n0 or None]
 check('Flut einer Adresse: eine Zeile mit Anzahl; Versuche auf ein echtes Konto stehen mit Namen da', len(f) == 2 and any('(60-mal)' in e['s'] for e in f)
       and any(e['u'] == 'eddi' and e['ip'] == '203.0.113.50' and '(3-mal)' in e['s'] for e in f), [(e['u'], e['ip'], e['s']) for e in f])
-storage_write('abwehr-zentral', {**doc('abwehr-zentral'), 'tag': [time.strftime('%Y-%m-%d', time.gmtime()), 290]})
+storage_write('abwehr-zentral', {**doc('abwehr-zentral'), 'tag': [datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Berlin')).strftime('%Y-%m-%d'), 290]})
 zeilen = []
 for lauf in range(2):
     n0 = len([e for e in protokoll() if e['a'] == 'login_fail'])
@@ -202,6 +213,11 @@ for lauf in range(2):
     abholen()
     zeilen.append(len([e for e in protokoll() if e['a'] == 'login_fail']) - n0)
 check('Tagesgrenze: danach schreibt eine Flut nichts mehr ins Protokoll, der Vorfall sagt es', zeilen == [26, 0] and any(x['art'] == 'zentral-flut' for x in doc('abwehr-lage')['vorfaelle']), zeilen)
+ereignis('LOGIN_ERROR', '203.0.113.54', 'eddi', 'invalid_user_credentials')
+abholen()
+e = [x for x in A.call('sicherheit_ereignisse&tage=1&art=abwehr')[1]['ereignisse'] if x['ip'] == '203.0.113.54']
+check('… Versuche danach stehen mit Konto und Adresse unter „Ereignisse“', len(e) == 1 and e[0]['u'] == 'eddi' and not any(x['ip'] == '203.0.113.54' for x in protokoll()), e)
+check('… die davor nur einmal, im Protokoll', not any(x['ip'] == '203.0.113.50' for x in A.call('sicherheit_ereignisse&tage=1&art=abwehr')[1]['ereignisse']))
 q = {x['name']: x for x in A.call('sicherheit_abwehr')[1]['abwehr']['quellen']}['Zentrale Anmeldung']
 check('… die Quelle bleibt grün, solange alles gelesen wird', q['stufe'] == 'ok', q)
 # Mehr als eine Seite: ein Versuch hinter 600 anderen kommt an; mehr als fünf Seiten: gemeldet statt verschwiegen
@@ -211,15 +227,34 @@ for i in range(600):
     ereignis('LOGIN_ERROR', '198.18.201.1', '', 'client_not_found', vor=5, seite=False)
 abholen()
 check('fünf Namen hinter 600 anderen Ereignissen: trotzdem gesperrt', '203.0.113.51' in auto(), list(auto())[-3:])
-for i in range(2600):
-    ereignis('LOGIN_ERROR', '198.18.202.1', '', 'client_not_found', vor=3, seite=False)
+# Mehr, als ein Abruf liest: Versuche davor und danach werden gezählt, die dahinter erst beim nächsten Abruf
+storage_write('abwehr-zentral', {**doc('abwehr-zentral'), 'tag': ['2026-01-01', 0]})
+n0 = len([e for e in protokoll() if e['a'] == 'login_fail'])
+for i in range(5):
+    ereignis('LOGIN_ERROR', '203.0.113.55', f'davor{i}', 'user_not_found', vor=8)
+for i in range(5600):
+    ereignis('LOGIN_ERROR', '198.18.202.1', '', 'client_not_found', vor=5, seite=False)
+for i in range(5):
+    ereignis('LOGIN_ERROR', '203.0.113.56', f'danach{i}', 'user_not_found', vor=2)
 abholen()
 q = {x['name']: x for x in A.call('sicherheit_abwehr')[1]['abwehr']['quellen']}['Zentrale Anmeldung']
-check('mehr als 2.500 Ereignisse: Quelle gelb und Vorfall', q['stufe'] == 'warn' and 'nicht alle' in q['text'] and any(x['art'] == 'zentral-luecke' for x in doc('abwehr-lage')['vorfaelle']), q)
+check('Flut: was davor lag, ist gesperrt; Quelle gelb und Vorfall „Rückstand“', '203.0.113.55' in auto() and '203.0.113.56' not in auto() and q['stufe'] == 'warn' and 'liest gerade' in q['text']
+      and any(x['art'] == 'zentral-rueckstand' for x in doc('abwehr-lage')['vorfaelle']), (q, list(auto())[-3:]))
+abholen()
+check('… der nächste Abruf liest dort weiter: auch was dahinter lag, ist gesperrt', '203.0.113.56' in auto(), list(auto())[-3:])
+for _ in range(2):
+    abholen()
+q = {x['name']: x for x in A.call('sicherheit_abwehr')[1]['abwehr']['quellen']}['Zentrale Anmeldung']
+check('… danach steht nichts doppelt im Protokoll', len([e for e in protokoll() if e['a'] == 'login_fail']) - n0 == 10, len([e for e in protokoll() if e['a'] == 'login_fail']) - n0)
+for i in range(5600):
+    ereignis('LOGIN_ERROR', '198.18.203.1', '', 'client_not_found', vor=1, seite=False)
+abholen()
+v = A.call('sicherheit_abwehr')[1]['abwehr']['vorfaelle']
+check('hält die Flut an, wird derselbe Vorfall fortgeschrieben', [x['n'] for x in v if x['art'] == 'zentral-rueckstand'] == [2] and all(isinstance(x['adr'], list) for x in v), v[:2])
 EREIGNISSE.clear()
 
 # ---------- Nach einer Pause ----------
-storage_write('abwehr-zentral', {'bis': int((time.time() - 60 * 3600) * 1000), 'gesehen': {}, 'geprueft': int(time.time()) - 60 * 3600, 'fehler': ''})
+storage_write('abwehr-zentral', {'e': {'bis': int((time.time() - 60 * 3600) * 1000)}, 'geprueft': int(time.time()) - 60 * 3600, 'fehler': ''})
 ereignis('LOGIN_ERROR', '203.0.113.52', 'carl', 'invalid_user_credentials', vor=50 * 3600)
 ereignis('LOGIN_ERROR', '203.0.113.52', 'berta', 'invalid_user_credentials', vor=2 * 3600)
 abholen()

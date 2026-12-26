@@ -45,6 +45,12 @@ const ABWEHR_ARTEN = [
     'herkunft'   => ['Anfrage von einer fremden Seite', 'zugriff', 'info'],
     'anfrage'    => ['Ungültige Anfrage', 'anfrage', 'info'],
     'fehler'     => ['Interner Fehler', 'technik', 'bad'],
+    // vom Server gemeldet (lib/server-lage.php), nie aus einer Anfrage
+    'ssh'         => ['SSH-Anmeldung am Server', 'server', 'warn'],
+    'ssh_fehler'  => ['SSH-Anmeldung am Server gescheitert', 'server', 'info'],
+    'sudo_fehler' => ['sudo oder su am Server gescheitert', 'server', 'warn'],
+    'netzsperre'  => ['Fremde Verbindung an der Netzsperre', 'server', 'info'],
+    'container'   => ['Container abgestürzt', 'server', 'bad'],
 ];
 const ABWEHR_GRUPPEN = ['angriff' => 'Angriffe', 'abwehr' => 'Abgewehrt', 'anmeldung' => 'Anmeldung', 'zugriff' => 'Unerlaubter Zugriff',
                         'anfrage' => 'Ungültige Anfragen', 'technik' => 'Interne Fehler'];
@@ -143,7 +149,7 @@ function abwehr_kurz_warten(string $dok, callable $fn): bool
 {
     $sql = store_mode(store_bereich($dok)) === 'sqlite' ? store_db(store_bereich($dok)) : null;
     try { $sql?->exec('PRAGMA busy_timeout=' . ABWEHR_WARTEN); $fn(); return true; }
-    catch (PDOException) { store_rollback(); return false; }
+    catch (PDOException) { return false; }   // with_lock hat schon zurückgesetzt; ein weiteres store_rollback() verwürfe vorgemerkte Warn-E-Mails
     finally { $sql?->exec('PRAGMA busy_timeout=10000'); }
 }
 /* Fremder Text für Speicher und Anzeige: gültiges UTF-8 ohne Steuerzeichen, begrenzt */
@@ -259,14 +265,16 @@ function abwehr_tag_lesen(string $name): ?array
     if (strlen($roh) > ABWEHR_BYTES_MAX) { error_log('[wochenangebot] abwehr: ' . $name . ' zu groß (' . strlen($roh) . ' Bytes), nicht gelesen'); return ['std' => [], 'liste' => []]; }
     $d = json_decode($roh, true);
     $std = []; $liste = [];
+    // Angaben über den Server kommen nie von der Kundenseite: Stehen sie in ihrem Dokument, hat sie jemand gefälscht
+    $arten = str_starts_with($name, 'kundenabwehr/') ? array_filter(ABWEHR_ARTEN, fn($x) => $x[1] !== 'server') : ABWEHR_ARTEN;
     $zahl = fn($x): int => is_int($x) ? max(0, min(1000000, $x)) : 0;
-    foreach (is_array($d['std'] ?? null) ? $d['std'] : [] as $h => $arten) {
-        if (!preg_match('/^(?:[01]\d|2[0-3])$/D', (string)$h) || !is_array($arten)) continue;
-        foreach (ABWEHR_ARTEN as $a => $_) if ($n = $zahl($arten[$a] ?? 0)) $std[$h][$a] = $n;
+    foreach (is_array($d['std'] ?? null) ? $d['std'] : [] as $h => $z) {
+        if (!preg_match('/^(?:[01]\d|2[0-3])$/D', (string)$h) || !is_array($z)) continue;
+        foreach ($arten as $a => $_) if ($n = $zahl($z[$a] ?? 0)) $std[$h][$a] = $n;
     }
     $jetzt = time();
     foreach (array_slice(is_array($d['liste'] ?? null) ? array_values($d['liste']) : [], -ABWEHR_LISTE_MAX) as $e) {
-        if (!is_array($e) || !is_string($e['a'] ?? null) || !isset(ABWEHR_ARTEN[$e['a']]) || !is_int($e['t'] ?? null)) continue;
+        if (!is_array($e) || !is_string($e['a'] ?? null) || !isset($arten[$e['a']]) || !is_int($e['t'] ?? null)) continue;
         if ($e['t'] < $jetzt - (ABWEHR_TAGE + 1) * 86400 || $e['t'] > $jetzt + 120) continue;
         $text = fn(string $k, int $max): string => is_string($e[$k] ?? null) ? abwehr_klartext($e[$k], $max) : '';
         $ip = $text('ip', 45);
@@ -288,14 +296,14 @@ function abwehr_dokumente(int $seit): array
     }
     return $out;
 }
-/* Ereignisse ab $seit, neueste zuerst, mit Seite, Gruppe und Stufe */
+/* Ereignisse ab $seit, neueste zuerst, mit Seite (mitarbeiter, kunden, server), Gruppe und Stufe */
 function abwehr_ereignisse(int $seit, ?array $dokumente = null): array
 {
     $out = [];
     foreach ($dokumente ?? abwehr_dokumente($seit) as [$seite, , $d]) foreach ($d['liste'] as $e) {
         if ($e['t'] < $seit) continue;
         [$label, $gruppe, $stufe] = ABWEHR_ARTEN[$e['a']];
-        $out[] = $e + ['seite' => $seite, 'gruppe' => $gruppe, 'stufe' => $stufe, 'label' => $label];
+        $out[] = $e + ['seite' => $gruppe === 'server' ? 'server' : $seite, 'gruppe' => $gruppe, 'stufe' => $stufe, 'label' => $label];
     }
     usort($out, fn($a, $b) => $b['t'] <=> $a['t']);
     return $out;
@@ -357,8 +365,13 @@ function abwehr_ua_merkmal(string $ua): string
     $ua = trim(preg_replace('/[^\x20-\x7e]/', '', $ua) ?? '');
     if ($ua === '' || $ua === '(ohne Angabe)') return '(ohne Angabe)';
     if (preg_match('~^Mozilla/5\.0 \((?:Windows|Macintosh|X11|iPhone|iPad|iPod|Linux|Android)[^)]*\).*(?:Gecko|WebKit)~', $ua)) return '';
-    if (preg_match('/Googlebot|bingbot|DuckDuckBot|Applebot|Outlook|Microsoft Office|Thunderbird|ImageProxy|YahooMailProxy|AppleMail|\bMail\b/i', $ua)) return '';
+    if (abwehr_mailprogramm($ua) || preg_match('/Googlebot|bingbot|DuckDuckBot|Applebot|ImageProxy|YahooMailProxy/i', $ua)) return '';
     return mb_substr(preg_replace('/\d+(?:\.\d+)*/', '#', $ua) ?? '', 0, 80);
+}
+/* Mailprogramm nach seiner Kennung? Apple Mail nennt sich nicht, seiner Kennung fehlt nur das „Safari“ des Browsers */
+function abwehr_mailprogramm(string $ua): bool
+{
+    return preg_match('~Outlook|Microsoft Office|ms-?office|Thunderbird|AppleMail|\bMail\b|AppleWebKit/[\d.]+ \(KHTML, like Gecko\)(?: Mobile/\w+)?$~i', trim($ua)) === 1;
 }
 function abwehr_aktion_merkmal(string $a): string
 {

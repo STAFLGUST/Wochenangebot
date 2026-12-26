@@ -312,6 +312,8 @@ jobs:
         run: sh tests/deploy/test_speicher.sh
       - name: Grundhärtung des Servers prüfen (deploy/server-pruefen.sh, nur lesend, mit Platzhaltern)
         run: sh tests/deploy/test_server_pruefen.sh
+      - name: Server-Ereignisse ins Sicherheitszentrum (deploy/server-ereignisse.sh, mit Platzhaltern und echtem PHP)
+        run: sh tests/deploy/test_server_ereignisse.sh
       - name: Externe Kopie der Datensicherung (deploy/sicherung-extern.sh) – mit echtem restic, lokal und über SFTP (sftp-server)
         env:
           WA_RESTIC_PFLICHT: "1"

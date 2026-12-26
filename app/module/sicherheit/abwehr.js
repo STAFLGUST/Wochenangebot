@@ -1,5 +1,5 @@
 /* STAFL-Plattform · Sicherheit – Reiter „Abwehr“ (Abwehrzentrale, app/api/lib/abwehr.php und abwehr-waechter.php):
-   Abwehrstufe, Vorfälle mit Bewertung, Mengen je Gruppe gegen das Übliche, gelernte Merkmale und Wiederholungstäter, Quellen.
+   Abwehrstufe, Vorfälle mit Bewertung, Mengen je Gruppe gegen das Übliche, Zustand des Servers, gelernte Merkmale und Wiederholungstäter, Quellen.
    Zeigt an und löst aus; gerechnet, gelernt und geprüft wird nur auf dem Server (GR-103). Hilfen über die Brücke
    window.STAFL_SIC (sicherheit.js, das vor dieser Datei lädt). Texte vom Server – auch Angaben von Angreifern – nur maskiert. */
 (() => {
@@ -30,6 +30,9 @@
         <span class="sub">${esc(sekZeit(v.t))} Uhr${v.n > 1 ? ` · ${zahl(v.n)}-mal seit ${esc(sekZeit(v.s))} Uhr` : ''}${v.adr.length ? ` · <span class="mono-s">${v.adr.slice(0, 3).map(esc).join(', ')}</span>` : ''}${v.wer ? ` · ${v.status === 'fehlalarm' ? 'Fehlalarm' : 'gesehen'} (${esc(v.wer)})` : ''}</span></div>
       ${S.rechte.admin && v.status === 'neu' ? `<div class="sic-knoepfe"><button type="button" class="btn sm" data-ab="gesehen" data-id="${esc(v.id)}">Gesehen</button><button type="button" class="btn sm" data-ab="fehlalarm" data-id="${esc(v.id)}">Fehlalarm</button></div>` : ''}</li>`;
 
+  // Zustand des Servers: Karte über die ganze Breite unter den Mengen
+  const serverHtml = (s) => karte(s.stufe, 'Server', esc(s.wert), `${s.zeilen.map((z) => `<span class="ab-zeile">${s.befehl ? '' : punkt(z.stufe)}<span>${esc(z.text)}</span></span>`).join('')}${s.befehl ? `<code class="ab-befehl">${esc(s.befehl)}</code>` : ''}`);
+
   function zeichnen() {
     const gruppen = A.gruppen.map((g) => karte((g.grenze && g.h1 >= g.grenze) || (g.key === 'technik' && g.h24) ? 'warn' : 'ok', g.label, zahl(g.h24),
       `in 24 Stunden<br>${zahl(g.t7)} in 7 Tagen<br>${zahl(g.h1)} in der letzten Stunde${g.grenze ? `, auffällig ab ${zahl(g.grenze)}` : ''}`));
@@ -38,7 +41,7 @@
     const quellen = A.quellen.map((q) => `<tr><td class="lv-h">${punkt(q.stufe)}</td><td>${esc(q.name)}</td><td>${esc(q.text)}</td><td class="num-s">${q.t ? esc(sekZeit(Date.parse(q.t) / 1000)) : '—'}</td></tr>`).join('');
     const offen = A.vorfaelle.filter((v) => v.status === 'neu').length;
     host.innerHTML = `${stufeHtml()}
-      <div class="sic-karten ab-gruppen">${gruppen.join('')}</div>
+      <div class="sic-karten ab-gruppen">${gruppen.join('')}${serverHtml(A.server)}</div>
       ${block(`Vorfälle${offen ? ` <span class="sic-pille warn">${zahl(offen)} offen</span>` : ''}`, A.vorfaelle.length ? `<ul class="ab-vorfaelle">${A.vorfaelle.map(vorfall).join('')}</ul>` : leer('Bisher ist nichts Ungewöhnliches aufgefallen.'))}
       <div class="sic-zwei">
         ${block('Gelernte Merkmale', merkmale ? `<div class="sic-tabrahmen"><table class="sic-tabelle"><thead><tr><th>Merkmal</th><th class="num-s">Adressen</th><th>Zustand</th></tr></thead><tbody>${merkmale}</tbody></table></div>

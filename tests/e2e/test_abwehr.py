@@ -5,6 +5,7 @@ Ausschalten), Wächter (Übliches, Abwehrstufe rauf und runter, Fehlalarm, Konto
 Rechte und Oberfläche (1280/390 px, hell/dunkel). Nur Adressen aus Dokumentationsnetzen und erfundene Namen."""
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -301,6 +302,20 @@ for _ in range(4):
 check('Falle: vier Bilder einer E-Mail sperren auch eine schon einmal gesperrte Adresse nicht', '198.19.53.1' not in doc('sperrliste')['auto'])
 roh('198.19.53.1', 'waf_probe&p=/wp-login.php')
 check('… fünf: eingestellte Dauer, nicht länger als beim ersten Mal', until(lambda: '198.19.53.1' in doc('sperrliste')['auto'], timeout=8) and minuten('198.19.53.1') <= 60, minuten('198.19.53.1'))
+# … und auch dann nicht, wenn das Bild auf ein Angriffsmuster oder einen Köder zeigt
+for i, (programm, q) in enumerate((('Mozilla/4.0 (compatible; ms-office; MSOffice 16)', MUSTER), ('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', 'phpinfo'))):
+    ip = f'198.19.54.{i + 1}'
+    storage_write('abwehr-gedaechtnis', {'adr': {ip: {'n': 4, 'e': int(time.time()), 't': int(time.time()), 'g': 'Test'}}})
+    for _ in range(4):
+        roh(ip, q, programm)
+    check(f'Mailprogramm lädt vier Bilder ({q[:7]}): nicht gesperrt, auch wenn die Adresse schon einmal gesperrt war', roh(ip, 'offer', programm)[0] == 200 and ip not in doc('sperrliste')['auto'])
+    roh(ip, q, programm)
+    check('… fünf: eingestellte Dauer, gemerkt wird nichts', until(lambda: ip in doc('sperrliste')['auto'], timeout=8) and minuten(ip) <= 60 and doc('abwehr-gedaechtnis')['adr'][ip]['n'] == 4, doc('abwehr-gedaechtnis'))
+storage_write('abwehr-gedaechtnis', {})
+for i in range(3):
+    sperren(f'198.19.{55 + i}.1', 'Fallenwerk/3.1', query='waf_probe&p=/wp-login.php')
+G = until(lambda: (g := doc('abwehr-gedaechtnis')) and len(g['adr']) == 3 and g, timeout=8) or doc('abwehr-gedaechtnis')
+check('aus Fallen lernt die Abwehr Adressen und Programm eines Scanners', len(G['adr']) == 3 and len(G['ua'].get('Fallenwerk/#', {}).get('adr', [])) == 3, G)
 storage_write('abwehr-gedaechtnis', {})
 check('beide Seiten erfahren nur Stufe und Ablauf', set(doc('abwehr-stufe')) == {'stufe', 'bis'} and doc('abwehr-stufe')['stufe'] == 2, doc('abwehr-stufe'))
 check('… Vorfälle und Konten bleiben innen', trennstufe() < 3 or _storage_raw(os.environ['UDATA'], 'abwehr-lage') is None)
@@ -448,7 +463,12 @@ if storage_sqlite():
             t0 = time.time()
             st = roh('198.18.80.1', q)[0]
             dauer[q[:20]] = (st, round(time.time() - t0, 1))
+        php = '''const WA_API = true; const WA_CLI = true; $_SERVER += ["REMOTE_ADDR" => "127.0.0.1", "HTTP_X_FORWARDED_FOR" => "198.18.80.2", "REQUEST_METHOD" => "POST"];
+            $_GET["action"] = $action = "kunde_login"; require $argv[1] . "/api/lib/laden.php"; notify("sicherheit", "Anmeldesperre nach 5 Fehlversuchen", [["IP-Adresse", "198.18.80.2"]]);
+            $n = count($GLOBALS["notify_queue"]); http_response_code(429); fw_nachher("kunde_login"); echo $n, " ", count($GLOBALS["notify_queue"]); $GLOBALS["notify_queue"] = [];'''
+        mail = subprocess.run(['php', '-r', php, '--', os.path.dirname(os.environ['UDATA'])], capture_output=True, text=True, env={**os.environ, 'WA_POSTAUSGANG': 'warteschlange'})
         db.execute('ROLLBACK')
+    check('… und vorgemerkte Warn-E-Mails gehen dabei nicht verloren', mail.stdout.strip() == '1 1', (mail.stdout[-300:], mail.stderr[-300:]))
     check('abgewiesene Anfragen warten nicht auf eine belegte Datenbank', all(d < 3 for _, d in dauer.values()) and dauer[MUSTER[:20]][0] == 403, dauer)
 
 # ---------- Oberfläche ----------
@@ -473,7 +493,7 @@ with sync_playwright() as p:
         a.goto(BASE + '/module/sicherheit/#abwehr')
         a.wait_for_selector('#tab-abwehr .ab-stufe')
         art = f'{w}px{" dunkel" if dunkel else ""}'
-        check(f'{art}: Stufe, sechs Gruppen, Vorfälle, Merkmale, Wiederholungstäter, Quellen', a.inner_text('.ab-skala li.an strong') == 'Erhöht' and a.locator('.ab-gruppen .sic-karte').count() == 6
+        check(f'{art}: Stufe, sechs Gruppen und Server, Vorfälle, Merkmale, Wiederholungstäter, Quellen', a.inner_text('.ab-skala li.an strong') == 'Erhöht' and a.locator('.ab-gruppen .sic-karte').count() == 7
               and a.locator('.ab-vorfall').count() == 2 and a.locator('[data-merkmal]').count() == 3 and '4' in a.inner_text('#tab-abwehr'))
         check(f'{art}: Text eines Vorfalls wird maskiert', a.locator('.ab-vorfall b').count() == 0 and '<b>' in a.inner_text('.ab-vorfall >> nth=0'))
         check(f'{art}: kein waagrechtes Scrollen', a.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') <= 1)

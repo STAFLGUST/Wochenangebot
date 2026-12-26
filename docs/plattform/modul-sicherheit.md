@@ -25,7 +25,7 @@ Hauptansichten bleiben schlank (Lage, Listen, Zustände); Details, Bearbeiten un
 | Reiter | Inhalt | Wer |
 |---|---|---|
 | **Lagebild** | Gesamtbewertung, Notfall-Zustand, Kennzahlen (Angriffe/Abweisungen 24 h, Fehlanmeldungen, gesperrte Adressen, Sitzungen, Zwei-Faktor, Dateiprüfung, Sicherung, Bereitstellung), Verlauf 14 Tage, auffällige Adressen, Konfigurationsprüfung (Server und Browser), letzte Ereignisse, **Wochenbericht** (Ansehen im Dialog) und **Bereitschaft** (letzter Probealarm, Leitfaden) | Administrator, `sicherheit.sehen` |
-| **Abwehr** | Abwehrstufe mit Grund und Ende (Administrator: „Stufe setzen …“), Mengen je Gruppe gegen das Übliche, Vorfälle („Gesehen“/„Fehlalarm“), gelernte Merkmale, mehrfach gesperrte Adressen, Quellen (Abschnitt 10) | Administrator, `sicherheit.sehen` (nur lesen) |
+| **Abwehr** | Abwehrstufe mit Grund und Ende (Administrator: „Stufe setzen …“), Mengen je Gruppe gegen das Übliche, Vorfälle („Gesehen“/„Fehlalarm“), Zustand des Servers (Abschnitt 12), gelernte Merkmale, mehrfach gesperrte Adressen, Quellen (Abschnitt 10) | Administrator, `sicherheit.sehen` (nur lesen) |
 | **Notfall** | Zustand, Wirkungen, Auslösen (mehrstufiger Dialog), **Probealarm**, Beenden (nur Administrator), **Leitfaden für den Ernstfall** (im Notfall abhakbar), letzte Notfälle, **Übungen** | `sicherheit.notfall`, Administrator; `sicherheit.sehen` Zustand, Leitfaden und Übungen lesen |
 | **Firewall & Sperren** | Firewall-Einstellungen, Live-Verkehr, Sperrliste (sperren/freigeben im Dialog), IP-Sperren der Anmeldebremse, Länderstatistik | Administrator |
 | **Anmeldung & Sitzungen** | aktive Sitzungen (beenden mit Rückfrage), gesperrte Zugänge, Fehlanmeldungen 7 Tage, Zugänge ohne Zwei-Faktor | Administrator |
@@ -193,7 +193,7 @@ sie hatte keine gespeicherten Daten, da weder Freigabe noch Wartung noch Tester 
 
 ## 9. Folgearbeiten
 
-Ereignisse außerhalb der Anwendung: SSH-Anmeldungen, Netzsperre, Neustarts der Container, bunny.net.
+Ereignisse von bunny.net (WAF, Shield) und Anmeldungen an der Serverkonsole ohne SSH. SSH, Netzsperre und Container: Abschnitt 12.
 
 ## 10. Abwehrzentrale (Dezember 2026)
 
@@ -229,8 +229,10 @@ Seitenprüfung (CSRF), fremde Seite, ungültige Anfrage, interner Fehler.
 
 Ein Merkmal sperrt **nie allein**, und **weniger als drei Treffer** sperren nie (außer die Einstellung ist strenger). Der Grund:
 Mailprogramme laden Bilder ohne Herkunftsangabe. Mit einer präparierten E-Mail ließe sich sonst ihr Empfänger aussperren. Aus
-demselben Grund sperrt die Automatik höchstens einen Tag, und für angeklickte Links und Fallen gelten immer nur die eingestellten
-Werte: Eine E-Mail mit Bildern kann im Mailprogramm jeden Pfad aufrufen lassen.
+demselben Grund sperrt die Automatik höchstens einen Tag, und für angeklickte Links und Abrufe von Mailprogrammen (erkannt an ihrer
+Kennung, `abwehr_mailprogramm()`) gelten immer nur die eingestellten Werte; gemerkt wird davon nichts. Für Fallen gelten ebenfalls die
+eingestellten Werte, aber Adresse und Programm merkt sich die Abwehr: Dort suchen Scanner nach Schwachstellen. Ein Mailprogramm mit
+der Kennung eines gewöhnlichen Browsers lässt sich nicht erkennen; es trifft dann die gelernte Grenze.
 Länger sperrt ein Administrator („Mehrfach gesperrt“ → „Sperren …“).
 
 Gewöhnliche Browser, Mailprogramme und Suchmaschinen werden nicht gelernt, auch nicht, wenn jemand sie in das Gedächtnis schreibt.
@@ -294,8 +296,12 @@ gesendet ist (`danach()` in `lib/kern.php`); ein langsames Keycloak hält die An
   eingestellten Dauer. Gelang von dort im selben Zeitraum eine Anmeldung, gilt das Doppelte (Büro hinter einer Adresse). Die
   Abwehrstufe ändert daran nichts, sonst träfe sie Mitarbeiter, die sich vertippen. Keycloak selbst sperrt nur je Konto.
 - Eine Flut verdrängt nichts: Ab 25 Fehlversuchen je Abruf steht je Adresse, Konto und Grund eine Zeile, Mitarbeiterkonten zuerst. Nach 300
-  Einträgen am Tag schreibt nur noch die Abwehrzentrale, ein Vorfall sagt das. Sind mehr als 2.500 Ereignisse aufgelaufen, meldet ein
-  Vorfall die Lücke und die Quelle wird gelb.
+  Einträgen am Tag schreibt nur noch die Abwehrzentrale, ein Vorfall sagt das. Diese Versuche stehen dann mit Konto und Adresse unter
+  „Ereignisse“, Art „Abwehr“.
+- Eine Flut verdeckt nichts: Gelesen wird der Reihe nach, älteste zuerst, höchstens 5.000 Ereignisse je Abruf; der nächste macht dort
+  weiter. Bis der Rückstand aufgeholt ist, ist die Quelle gelb und ein Vorfall sagt es. Sperren kommen so lange später.
+- Für die Bewertung merkt sich `abwehr-zentral` die Anmeldungen und Fehlversuche der letzten zehn Minuten: Zeit, Anschluss, Art und bei
+  Anmeldungen das Konto. Von unbekannten Namen bleiben 16 Bit eines Prüfwerts, genug zum Zählen, zu wenig zum Erraten.
 - Nach einer Pause werden bis zu 30 Tage nachgetragen (so lange bewahrt Keycloak die Ereignisse auf), mit Datum und Uhrzeit des Versuchs.
 - „Anmeldung nach vielen Fehlversuchen“ (zehn und mehr, danach erfolgreich) ist ein Vorfall: Passwort möglicherweise erraten.
 - Fällt Keycloak aus, bleibt die Anmeldeseite davon unberührt; der nächste Abruf folgt nach fünf Minuten.
@@ -310,3 +316,66 @@ Anmeldung typische Angriffspfade ab, dazu jede Adresse mit `.php`, `.asp`, `.jsp
 außerhalb von `/api/`, und auf dem Host der Anmeldung die nie erreichbare Verwaltung von Keycloak. Alle Hosts teilen sich die
 Sperren: Wer auf einer Adresse auffällt, ist überall gesperrt. `tests/deploy/test_fallen.py` prüft mit echtem Caddy, dass keine der
 wirklichen Dateien und Seiten in die Falle gerät.
+
+## 12. Server (Dezember 2026)
+
+Auftrag des Inhabers (26.12.2026): Auch was am Server selbst geschieht, gehört ins Sicherheitszentrum. Der Server meldet sich alle
+fünf Minuten; ohne Einrichtung ändert sich nichts, die Karte „Server“ zeigt dann nur den Befehl.
+
+**Einrichten (einmalig, Serverkonsole, nur mit Freigabe des Inhabers):**
+
+```
+sh /opt/wochenangebot/deploy/server-ereignisse.sh einrichten   # einmal melden, dann alle 5 Minuten
+sh /opt/wochenangebot/deploy/server-ereignisse.sh status       # Timer, letzter Lauf, wörtlich die letzte Meldung
+sh /opt/wochenangebot/deploy/server-ereignisse.sh aus          # Timer und gespeicherte Angaben entfernen
+```
+
+### Was gemeldet wird
+
+| Quelle | Angaben | Folge |
+|---|---|---|
+| Journal, SSH | erfolgreiche Anmeldungen: Zeit, Benutzer, Adresse, Verfahren | Ereignis; aus einem neuen Netz (/24, /48; ein Jahr nicht gesehen) ein Vorfall |
+| Journal, SSH | gescheiterte: Zahl, dazu die zehn häufigsten Adressen | nur gezählt |
+| Journal, sudo und su | gescheiterte: Zahl | nur gezählt |
+| Netzsperre | Zahl der verworfenen Verbindungen aus dem Zähler der Regeln | nur gezählt |
+| Docker | Container, die Docker selbst neu gestartet hat: Name, Zahl, Ausgangscode, Speichermangel | Vorfall; ab drei Neustarts in fünf Minuten oder bei Speichermangel rot |
+| Platte | freier Platz des Datenordners | unter 10 % ein Vorfall |
+| Serverprüfung | Warnungen von `server-pruefen.sh`, einmal am Tag ab 8 Uhr (auch wartende Sicherheitsupdates) | Vorfall nur für Warnungen, die 30 Tage lang nicht da waren |
+| Neustart nötig | ja oder nein | gelb auf der Karte |
+
+Jeder neue Vorfall steht auch im Protokoll und löst die Benachrichtigung „Sicherheitsereignisse“ aus. Was andauert, meldet sich nicht noch
+einmal; die Karte bleibt gelb oder rot, bis es behoben ist. Nach über 30 Minuten ohne Meldung wird die Quelle „Server“ gelb.
+
+### Was sich von außen auslösen lässt
+
+Fehlversuche und verworfene Verbindungen kann jeder im Internet erzeugen. Sie erscheinen deshalb nur als Zahl je Lauf, in einer Zeile der
+Ereignisliste, nie im Protokoll. Sie sperren niemanden und ändern die Abwehrstufe nicht. Der Benutzername eines Fehlversuchs wird nicht
+gespeichert. Eine erfolgreiche Anmeldung zählt nur, wenn `sshd` selbst (root) sie ins Journal geschrieben hat.
+
+### Weg der Daten
+
+- `deploy/server_ereignisse.py` sammelt und liest dabei nur. Nie ausgegeben werden Befehlszeilen, Schlüssel und Umgebungsvariablen.
+- Die Meldung geht über die Standardeingabe in den Container `app-mitarbeiter`. Der Container bekommt keinen Zugriff auf den Server, und
+  über das Web ist nichts davon erreichbar. In `daten/` liegt keine Meldung: Dort könnte die Kundenseite sie fälschen. Stehen Angaben über
+  den Server im Dokument der Kundenseite (`kundenabwehr/<Tag>`), gelten sie nicht.
+- `lib/server-lage.php` prüft jede Zeile gegen eine feste Form. Unzulässige Zeilen werden verworfen und gezählt (Quelle gelb), eine
+  unvollständige Meldung wird ganz abgelehnt.
+- Der Server merkt sich seinen Stand erst, wenn die Anwendung angenommen hat. Nach einem Release holt der nächste
+  Lauf alles nach.
+- Fehlt ein Werkzeug, läuft der Rest weiter und die Quelle wird gelb. Ausgangscode und Speichermangel stehen nur in den letzten 256
+  Ereignissen von Docker; bei sehr vielen Ereignissen steht der Neustart ohne diese Angaben da.
+
+### Gespeicherte Daten und Datenschutz
+
+- `server-lage` (intern): letzter Zustand und die Netze, aus denen sich Administratoren per SSH angemeldet haben, je mit letztem Tag, ein
+  Jahr. Ereignisse mit Benutzer und voller Adresse stehen 30 Tage in `abwehr/<Tag>`, Vorfälle zusätzlich im Protokoll (sechs Monate).
+- Betroffen sind nur Personen mit Zugang zum Server. Der Zweck ist die Abwehr von Angriffen. Hat jemand außer dem Inhaber Zugang, gehört
+  ein Satz dazu in die Datenschutzhinweise für Mitarbeiter.
+- Auf dem Server liegen in `/var/lib/wochenangebot-ereignisse/` (nur root) der Zeiger des Journals, Zählerstände und die letzte Meldung.
+- **Rückfall auf die Vorversion:** unbedenklich. Der Timer setzt ohne das Skript still aus. Die Vorversion kennt die neuen Arten
+  nicht: In der Ereignisliste des laufenden Tages fallen die Einträge des Servers heraus, Vorfälle und Protokoll bleiben.
+
+### Grenzen
+
+Wer root auf dem Server ist, kann die Meldungen abschalten oder fälschen. Die Karte zeigt dann „keine Meldung“, der Eintrag der ersten
+Anmeldung bleibt im Protokoll. Anmeldungen an der Konsole des Anbieters laufen nur dann über SSH, wenn der Anbieter das so gebaut hat.
