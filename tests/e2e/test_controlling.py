@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import urllib.parse
 from datetime import date
 
 import openpyxl
@@ -571,6 +572,10 @@ with sync_playwright() as p:
     check('Filter Abteilung', st == 200 and [x['name'] for x in r['personen']] == ['Bernd Beispiel'] and r['summe']['saldoOk'] == -30)
     st, r = AR.call('controlling_arbeitszeit&von=2026-09&bis=2026-10&abt=_')
     check('Filter „ohne Abteilung“', st == 200 and [x['name'] for x in r['personen']] == ['Carla Ohnenr'])
+    storage_write('controlling-arbeitszeit', {**idx, 'personen': {**idx['personen'], P_BERND: {**idx['personen'][P_BERND], 'abt': 'Versand, Lager'}}})
+    st, r = AR.call('controlling_arbeitszeit&von=2026-09&bis=2026-10&abt=' + urllib.parse.quote('Versand, Lager'))
+    check('Filter Abteilung mit Komma im Namen', st == 200 and [x['name'] for x in r['personen']] == ['Bernd Beispiel'], [x['name'] for x in r.get('personen', [])])
+    storage_write('controlling-arbeitszeit', idx)
     # höchstens 36 Monate je Anfrage (Server): ab 09/2029 beginnt der Zeitraum später, die festen Tage davor fallen heraus
     _j, _m = divmod(heute.year * 12 + heute.month - 1 - 35, 12)
     von_d = max('2026-09', f'{_j}-{_m + 1:02d}')

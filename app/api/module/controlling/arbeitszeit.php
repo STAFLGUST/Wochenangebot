@@ -348,7 +348,9 @@ function az_anfrage(array $q, array $index): array
     if ($von > $bis) throw new InvalidArgumentException('Der Zeitraum beginnt nach seinem Ende.');
     if (((int)substr($bis, 0, 4) - (int)substr($von, 0, 4)) * 12 + (int)substr($bis, 5) - (int)substr($von, 5) >= 36) throw new InvalidArgumentException('Höchstens 36 Monate auf einmal.');
     $liste = fn($v, $max, $muster) => array_values(array_unique(array_filter(array_map('trim', explode(',', is_string($v) ? $v : '')), fn($x) => $x !== '' && preg_match($muster, $x) === 1)));
-    $abt = $liste($q['abt'] ?? '', 40, '/^.{1,40}$/u');
+    // Die Seite schickt eine Abteilung; ihr Name kann ein Komma enthalten
+    $wahl = is_string($q['abt'] ?? null) ? $q['abt'] : '';
+    $abt = $wahl !== '' && in_array($wahl, array_column($index['personen'], 'abt'), true) ? [$wahl] : $liste($wahl, 40, '/^.{1,40}$/u');
     $p = $liste($q['p'] ?? '', 40, '/^p[0-9a-f]{12}$/');
     return ['von' => $von, 'bis' => $bis, 'abt' => $abt, 'p' => $p];
 }
