@@ -82,7 +82,7 @@ body.ctl :is(.ctl-ua-suchfeld,.ctl-ua-token,.ctl-b-suche,.ctl-ud-suche) input:fo
 .ctl-ua-rangkopf{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-bottom:10px}.ctl-ua-rangwahl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ctl-ua-liste{min-width:0}.ctl-ua-liste.laedt{opacity:.45;transition:opacity .2s}
 .ctl-ua-rang{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.ctl-ua-rang>li+li{border-top:1px solid var(--ctl-line)}
-.ctl-ua-rangzeile{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) minmax(90px,170px) 150px 78px 16px;gap:12px;align-items:center;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:var(--ctl-text);font:inherit;text-align:left;cursor:pointer}
+.ctl-ua-rangzeile{width:100%;display:grid;grid-template-columns:48px minmax(140px,1fr) minmax(40px,170px) 150px 78px 16px;gap:12px;align-items:center;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:var(--ctl-text);font:inherit;text-align:left;cursor:pointer}
 button.ctl-ua-rangzeile:hover{background:var(--ctl-total-bg)}
 .ctl-ua-rangkopfzeile{cursor:default;padding:0 10px 8px;border-bottom:1px solid var(--ctl-line);border-radius:0;color:var(--ctl-muted);font-size:10px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
 .ctl-ua-rangkopfzeile span:nth-child(4),.ctl-ua-rangkopfzeile span:nth-child(5){text-align:right}

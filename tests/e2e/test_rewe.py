@@ -1247,6 +1247,14 @@ with sync_playwright() as p:
             pg.screenshot(path=os.path.join(SH, f'rewe_woche_kompakt_{breite}_{thema}.png'))
             pg.click('#rw-w-filter [data-f="offen"]')
         pg.goto(B + '/module/rewe/#dauer'); pg.wait_for_selector('#rw-d-liste [data-dauer]')
+            kw_ = pg.evaluate("""() => { const w = document.createTreeWalker(document.querySelector('#rw-w-titel'), NodeFilter.SHOW_TEXT), z = []; let n;
+              while ((n = w.nextNode())) for (let i = 0; i < n.length; i++) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); z.push([n.data[i], Math.round(r.getBoundingClientRect().top)]); }
+              const t = z.map((x) => x[0]).join(''), a = t.indexOf('KW '); return [t, z[a][1], z[t.length - 1][1]]; }""")
+            check(f'{breite}px {thema}: „KW“ und Nummer stehen im Titel in einer Zeile', kw_[1] == kw_[2], kw_)
+            pg.goto(B + '/module/rewe/#dauer'); pg.wait_for_selector('#rw-d-liste [data-dauer]'); pg.get_by_role('button', name='Neuer Dauerauftrag').click(); pg.wait_for_selector('#dlg-dauer[open] #dd-suche')
+            y_ = pg.evaluate("['#dd-titel', '#dd-suche'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top))")
+            check(f'{breite}px {thema}: „Neuer Dauerauftrag“ – das Suchfeld steht unter der Überschrift', y_[0] < y_[1], y_)
+            pg.keyboard.press('Escape'); pg.wait_for_selector('#dlg-dauer', state='hidden')
         pg.click('#rw-d-liste [data-dauer] >> nth=0'); pg.wait_for_selector('#dlg-dauer[open] [data-dd-rh]')
         lage = pg.evaluate("(() => { const d = document.querySelector('#dlg-dauer'), r = d.getBoundingClientRect(); return [d.scrollWidth - d.clientWidth, Math.round(r.left), Math.round(r.right), Math.round(r.bottom), innerWidth, innerHeight]; })()")
         check(f'{breite}px {thema}: Pop-up „Dauerauftrag“ ohne seitliches Scrollen' + (', am Handy als Blatt von unten' if breite <= 560 else ''),

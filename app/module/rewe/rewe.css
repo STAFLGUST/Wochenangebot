@@ -270,7 +270,7 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .rw-filterzeile .btn{width:100%;justify-content:center}
   .rw-filterzeile>*{min-width:0}
   .rw-panelkopf-filter .rw-filterzeile .btn{grid-column:1/-1}   /* lange Knopftexte (Dachser-Liste, Abschreibung) über die ganze Breite */
-  .rw-formraster{grid-template-columns:1fr}
+  .rw-formraster{grid-template-columns:minmax(0,1fr)}
   .rw-saldo .rw-gross{font-size:26px}
   .rw-frist{grid-template-columns:auto minmax(0,1fr)}
   .rw-frist .rw-mengen{grid-column:1/-1}
@@ -638,10 +638,11 @@ body.rw.r .rw-rund:hover { background: var(--r-flaeche-2); }
 .rw-suche-leeren{position:absolute;right:5px;width:32px;height:32px;border:0;border-radius:50%;background:var(--rw-chip);color:var(--rw-text);font:inherit;font-size:20px;line-height:1;cursor:pointer}
 .rw-suche-leeren:hover{color:var(--rw-accent)}
 .rw-seg.ruht{opacity:.5}
+.rw-kw{white-space:nowrap}   /* „KW“ und Nummer bleiben zusammen */
 .rw-suchinfo{flex:1 1 100%;margin:-6px 0 0;color:var(--rw-muted);font-size:12.5px;font-weight:600}
 @media(max-width:560px){
   .rw-wfilter{flex-wrap:wrap}
-  .rw-suche{flex:1 1 100%;order:-1}
+  .rw-wfilter .rw-suche{flex:1 1 100%;order:-1}
   .rw-wfilter select.rw-eingabe{flex:1 1 140px;max-width:none}
   /* Handy: bei aktiver Suche Kennzahlen und „Bestellungen KW …“ ausblenden – Treffer direkt unter dem Suchfeld (12.11.2026) */
   .rw-tab.rw-sucht>.rw-kpis,.rw-tab.rw-sucht .rw-bestellt{display:none}

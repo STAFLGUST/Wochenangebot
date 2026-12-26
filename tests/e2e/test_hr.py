@@ -2574,6 +2574,12 @@ with sync_playwright() as p:
     check('Zeitleiste: kein Hinweis „24./31.12.“ mehr (Betriebsurlaub automatisch); Infozeile nennt die Einzeltage-Grenze',
           '24./31.12.' not in pg.text_content('#jp-zeitleiste') and 'höchstens 4 einzelne Urlaubstage' in pg.text_content('#jp-info'), pg.text_content('#jp-info'))
     pg.screenshot(path=os.path.join(SH, 'hr_planung_1280.png'), full_page=True)
+    pg.set_viewport_size({'width': 390, 'height': 800}); breit_ = {}
+    for d_ in ('hamburg', 'cyber'):   # breite Schrift: „Planung abschließen und Jahresübersicht senden“ bricht um
+        pg.evaluate("(d) => document.documentElement.setAttribute('data-design', d)", d_); pg.evaluate('document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))')
+        breit_[d_] = pg.evaluate('document.documentElement.scrollWidth')
+    check('390px Jahresplanung: auch in Designs mit breiter Schrift kein waagerechtes Scrollen', pg.is_visible('[data-jp="abschliessen"]') and max(breit_.values()) <= 390, breit_)
+    pg.evaluate("document.documentElement.removeAttribute('data-design')"); pg.set_viewport_size({'width': 1280, 'height': 900})
     # Anträge der Vorplanung: Zahl am Reiter „Jahresplanung“, unter „Anträge“ nur ein Hinweis mit Sprung
     sp_ = P.call('hr_start')[1]
     pg.click('[data-tab="antraege"]'); pg.wait_for_selector('#antraege-liste .hr-antraege-planung')

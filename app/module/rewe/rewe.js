@@ -206,7 +206,7 @@
   function renderWoche() {
     const w = S.woche; if (!w) return;
     const eigen = !w.wer;
-    $('#rw-w-titel').textContent = `${eigen ? 'Meine Woche' : w.werName} · ${kwText(w.kw)}`;   // KW 46/2026 wie überall
+    $('#rw-w-titel').innerHTML = `${esc(eigen ? 'Meine Woche' : w.werName)} · <span class="rw-kw">${kwText(w.kw)}</span>`;   // KW 46/2026 wie überall
     const alleM = w.gruppen.flatMap((g) => g.maerkte);
     const ziel = w.kw === S.d.abfrage ? ' · aktuelle Abfragewoche' : '';
     $('#rw-w-sub').textContent = `Lieferwoche ${zeitraum(w.kw)}${ziel} · ${maerkte(alleM.length)}`;
@@ -1133,7 +1133,7 @@
 
   /* ================= Wochenabschluss ================= */
   async function ladeAbschluss() {
-    $('#rw-a-titel').textContent = `Wochenabschluss · ${kwKurz(S.aKw)}`;
+    $('#rw-a-titel').innerHTML = `Wochenabschluss · <span class="rw-kw">${kwKurz(S.aKw)}</span>`;
     const r = await api('rewe_abschluss', null, '&kw=' + encodeURIComponent(S.aKw));
     if (r.status === 401) { zeigeAnmeldung(); return; }
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Der Wochenabschluss konnte nicht geladen werden'), true); return; }

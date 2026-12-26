@@ -133,6 +133,7 @@ body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .lg-kontoliste{position:sticky;top:84px;padding:12px;border-radius:20px;display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 110px)}
 .lg-kontoliste .lg-filterzeile{display:grid;grid-template-columns:1fr 1fr}
 .lg-kontoliste .lg-filterzeile select.lg-eingabe{min-width:0;width:100%}
+.lg-kontoliste>:not(.lg-liste){flex:none}   /* bei vielen Partnern rollt nur die Liste, Suche und Auswahl behalten ihre Höhe */
 .lg-liste{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:3px;align-content:start}
 .lg-liste button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 10px;border:0;border-radius:11px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .lg-liste button:hover{background:var(--lg-total-bg)}
@@ -263,7 +264,7 @@ body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .lg-filterzeile .btn{width:100%;justify-content:center}
   .lg-filterzeile>*{min-width:0}
   .lg-panelkopf-filter .lg-filterzeile .btn{grid-column:1/-1}   /* lange Knopftexte (Dachser-Liste, Abschreibung) über die ganze Breite */
-  .lg-formraster{grid-template-columns:1fr}
+  .lg-formraster{grid-template-columns:minmax(0,1fr)}
   .lg-saldo .lg-gross{font-size:26px}
   .lg-frist{grid-template-columns:auto minmax(0,1fr)}
   .lg-frist .lg-mengen{grid-column:1/-1}

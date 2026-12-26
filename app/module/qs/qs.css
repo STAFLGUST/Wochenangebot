@@ -115,6 +115,7 @@ body.qm .qm-eingabe:is([type="search"],.qm-suche):not([aria-invalid="true"]):foc
 /* Handbuch: Kapitel links, Abschnitte rechts */
 .qm-handbuch{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;align-items:start}
 .qm-kapitelliste{position:sticky;top:84px;padding:12px;border-radius:20px;display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 110px)}
+.qm-kapitelliste>:not(.qm-liste){flex:none}   /* bei vielen Kapiteln rollt nur die Liste, die Suche behält ihre Höhe */
 .qm-liste{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:3px;align-content:start}
 .qm-liste button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 10px;border:0;border-radius:11px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .qm-liste button:hover{background:var(--qm-total-bg)}
@@ -206,7 +207,7 @@ body.qm .qm-eingabe:is([type="search"],.qm-suche):not([aria-invalid="true"]):foc
   .qm-filterzeile .btn{width:100%;justify-content:center}
   .qm-filterzeile>*{min-width:0}
   .qm-panelkopf-filter .qm-filterzeile .btn{grid-column:1/-1}   /* lange Knopftexte (Dachser-Liste, Abschreibung) über die ganze Breite */
-  .qm-formraster{grid-template-columns:1fr}
+  .qm-formraster{grid-template-columns:minmax(0,1fr)}
   .qm-dialog{width:100vw;max-width:100vw;max-height:94dvh;margin:auto 0 0;border-radius:20px 20px 0 0}
   .qm-dialog form{padding:15px}
   .qm-dialog form>.qm-knopfreihe:last-child{margin:0 -15px -15px;padding:8px 15px calc(15px + env(safe-area-inset-bottom))}
@@ -466,7 +467,7 @@ button.qm-kpi{font:inherit;text-align:left;color:inherit;cursor:pointer}
 /* Prüfplan: Jahresplan */
 .qm-plan-wrap{width:100%;overflow-x:auto}
 .qm-plan{min-width:1060px;display:flex;flex-direction:column}
-.qm-plan-zeile{display:grid;grid-template-columns:270px repeat(12,minmax(0,1fr)) 150px 104px;align-items:center;gap:0 2px;padding:7px 6px;border-bottom:1px solid var(--qm-line)}
+.qm-plan-zeile{display:grid;grid-template-columns:270px repeat(12,minmax(0,1fr)) 190px 104px;align-items:center;gap:0 2px;padding:7px 6px;border-bottom:1px solid var(--qm-line)}
 .qm-plan-zeile.kopf{background:var(--qm-head-bg);border-radius:10px;border-bottom:0;color:var(--qm-head-text);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .qm-plan-zeile.kopf span{text-align:center}.qm-plan-zeile.kopf span:first-child{text-align:left}
 .qm-plan-zeile.kopf .heute{color:var(--qm-accent)}
@@ -549,7 +550,7 @@ button.qm-kpi{font:inherit;text-align:left;color:inherit;cursor:pointer}
   .qm-plan-titel b,.qm-plan-titel span{white-space:normal}
 }
 @media(max-width:560px){
-  .qm-raster3{grid-template-columns:1fr}
+  .qm-raster3{grid-template-columns:minmax(0,1fr)}
   .qm-schritte{grid-template-columns:1fr}
   .qm-version{grid-template-columns:34px 80px minmax(0,1fr)}
   .qm-version .qm-chip{grid-column:1/-1;justify-self:start}

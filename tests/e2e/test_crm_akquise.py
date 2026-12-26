@@ -545,7 +545,7 @@ with sync_playwright() as p:
     check('Übernehmen fragt nach: erster Klick ändert nur den Knopf', text(pg, '[data-akq-uebernehmen]') == 'Jetzt ins CRM übernehmen?' and pg.locator('#akq-leiste').count() == 1)
     pg.click('[data-akq-uebernehmen]'); pg.wait_for_function("document.querySelector('#kunde-kicker').textContent.startsWith('Interessent')")
     check('Übernommen: Pop-up zeigt den Interessenten (Kategorie aus dem Bereich, Vertreter des Mitarbeiters), Leiste weg',
-          pg.text_content('#kunde-kicker') == 'Interessent · Gastronomie · Interessent' and 'Vertreter Vera Vertrieb' in text(pg, '#kunde-sub') and pg.locator('#akq-leiste').count() == 0, pg.text_content('#kunde-kicker'))
+          pg.text_content('#kunde-kicker') == 'Interessent · Gastronomie' and 'Vertreter Vera Vertrieb' in text(pg, '#kunde-sub') and pg.locator('#akq-leiste').count() == 0, pg.text_content('#kunde-kicker'))
     pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
     check('Übernommen: Kundenblatt nennt die Herkunft aus der Akquise', 'Herkunft' in text(pg, '.crm-ku-stamm') and 'Akquise · Von Hand angelegt' in text(pg, '.crm-ku-stamm'), text(pg, '.crm-ku-stamm'))
     schliessen(pg, (False, 'Weinlokal Beispiel'))

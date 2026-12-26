@@ -816,6 +816,16 @@ with sync_playwright() as p:
         pg.wait_for_selector('#ctl-ua-rang li')
         check(f'{breite}px {thema}: Reiter Auswertung zuerst (Daten importiert)', pg.get_attribute('#ctl-u-tabs [data-tab="auswertung"]', 'aria-selected') == 'true'
               and pg.is_visible('#ctl-u-auswertung') and pg.is_hidden('#ctl-u-uebersicht'))
+        dia = pg.evaluate("(() => { const w = document.querySelector('#ctl-ua-diagramm .ctl-ua-svgwrap'); return [w.querySelectorAll('.ctl-ua-balken').length, w.scrollWidth, w.clientWidth]; })()")
+        check(f'{breite}px {thema}: Monatsverlauf eines Jahres ganz sichtbar, ohne zu blättern', dia[0] > 12 or dia[1] <= dia[2], dia)
+        if breite == 390:
+            nach = pg.evaluate("(() => { const e = document.querySelector('#ctl-ua-nach'); return [e.scrollWidth > e.clientWidth, getComputedStyle(e).maskImage.startsWith('linear-gradient')]; })()")
+            check('390px: Auswahl der Rangliste läuft am Rand weich aus, solange noch etwas folgt', nach[0] == nach[1], nach)
+        else:   # festgestellte Seitenleiste nimmt dem Inhalt 208 px: Namen bleiben lesbar, der Balken wird schmaler
+            pg.hover('#r-leiste'); pg.click('#r-pin'); pg.wait_for_selector('.r-app.r-fest'); pg.mouse.move(700, 500)
+            namen_ = pg.evaluate("[...document.querySelectorAll('#ctl-ua-rang .ctl-ua-name')].map((e) => [e.textContent, e.scrollWidth, e.clientWidth, e.title === e.textContent])")
+            check('1280px mit fester Seitenleiste: Namen der Rangliste nicht abgeschnitten, voller Name als Hinweis', bool(namen_) and all(n[1] <= n[2] and n[3] for n in namen_), namen_)
+            pg.hover('#r-leiste'); pg.click('#r-pin'); pg.wait_for_selector('.r-app:not(.r-fest)'); pg.mouse.move(700, 500)
         kpi = pg.text_content('#ctl-ua-kpis')
         check(f'{breite}px {thema}: Kennzahlen mit DB und Spanne (Administrator)', 'Umsatz' in kpi and 'DB' in (kpi) and 'Spanne' in kpi and 'Rohmarge' not in kpi and 'zum Vorjahr' in kpi and 'Pp' in kpi, kpi)
         karten = pg.eval_on_selector_all('#ctl-ua-kpis .ctl-kpi', 'es => es.map((e) => e.innerText.replace(/\\s+/g, " "))')

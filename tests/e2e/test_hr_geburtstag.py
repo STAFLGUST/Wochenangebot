@@ -202,6 +202,11 @@ with sync_playwright() as p:
         breit = pg.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1')
         check(f'… ohne waagerechtes Scrollen ({breite} px)', breit)
         pg.screenshot(path=os.path.join(SH, f'hr_geburtstage_{breite}.png'), full_page=True)
+        # noch kein Geburtsdatum eingetragen (Antwort ohne Zeilen): die Meldung bleibt ganz lesbar
+        pg.route('**/api/?action=hr_geburtstage*', lambda r: r.fulfill(json={**r.fetch().json(), 'zeilen': []}))
+        pg.click('[data-tab="mein"]'); pg.click('[data-tab="geburtstage"]'); pg.wait_for_selector('#gb-tabelle td.gedaempft')
+        leer = pg.evaluate("(() => { const t = document.querySelector('#gb-tabelle td'), r = document.createRange(); r.selectNodeContents(t); return [t.textContent, Math.round(r.getBoundingClientRect().right), Math.round(t.closest('div').getBoundingClientRect().right)]; })()")
+        check(f'ohne Geburtsdaten ({breite} px): Hinweis ganz im Kasten', leer[0].startswith('Noch bei keinem') and leer[1] <= leer[2], leer)
         ctx.close()
     br.close()
 check('keine JavaScript-Fehler', not fehler, fehler)
