@@ -592,7 +592,9 @@
     $('#bt-verantwortlich').innerHTML = '<option value="">– niemand –</option>' + S.d.team.map((t) => `<option value="${esc(t.id)}"${t.id === x.verantwortlich ? ' selected' : ''}>${esc(t.name)}</option>`).join('')
       + (x.verantwortlich && !S.d.team.some((t) => t.id === x.verantwortlich) ? `<option value="${esc(x.verantwortlich)}" selected>${esc(x.verantwortlichName || 'nicht mehr im Team')}</option>` : '');
     $('#bt-prioritaet').value = x.prioritaet || 'normal';
-    $('#bt-kanaele').innerHTML = '<legend>Kanäle</legend>' + E.kanaele.filter((k) => k.aktiv !== false || (x.kanaele || []).includes(k.id)).map((k) => `<label class="mkt-kanalwahl"><input type="checkbox" value="${esc(k.id)}"${(x.kanaele || []).includes(k.id) ? ' checked' : ''}><span>${esc(k.name)}</span></label>`).join('');
+    // in den Einstellungen entfernte Kanäle des Beitrags bleiben gewählt, sonst gingen beim Speichern ihr Link und ihre Kennzahlen verloren
+    const entfernt = (e ? e.kanaele : []).filter((id) => !kanal(id)).map((id) => ({ id, name: nameVon(null, id) }));
+    $('#bt-kanaele').innerHTML = '<legend>Kanäle</legend>' + [...E.kanaele.filter((k) => k.aktiv !== false || (x.kanaele || []).includes(k.id)), ...entfernt].map((k) => `<label class="mkt-kanalwahl"><input type="checkbox" value="${esc(k.id)}"${(x.kanaele || []).includes(k.id) ? ' checked' : ''}><span>${esc(k.name)}</span></label>`).join('');
     $('#bt-dreh').value = x.drehtermin || ''; $('#bt-produktion').value = x.produktionBis || '';
     $('#bt-datum').value = (x.veroeffentlichung || '').slice(0, 10); $('#bt-zeit').value = (x.veroeffentlichung || '').slice(11, 16);
     $('#bt-ki').checked = !!x.ki; $('#bt-ki-hinweis').hidden = !x.ki;
@@ -614,7 +616,9 @@
   }
   function sammle() {
     const datum = $('#bt-datum').value, zeit = $('#bt-zeit').value;
-    const f = { titel: $('#bt-titel').value.trim(), prioritaet: $('#bt-prioritaet').value, marke: $('#bt-marke').value, kanaele: $$('#bt-kanaele input:checked').map((x) => x.value),
+    // Reihenfolge des Beitrags behalten: eine andere zählt auf dem Server als Änderung und nähme eine Freigabe zurück
+    const gewaehlt = $$('#bt-kanaele input:checked').map((x) => x.value), bisher = (beitrag(S.offen) || { kanaele: [] }).kanaele.filter((k) => gewaehlt.includes(k));
+    const f = { titel: $('#bt-titel').value.trim(), prioritaet: $('#bt-prioritaet').value, marke: $('#bt-marke').value, kanaele: [...new Set([...bisher, ...gewaehlt])],
       format: $('#bt-format').value, saeule: $('#bt-saeule').value, kampagne: $('#bt-kampagne').value, verantwortlich: $('#bt-verantwortlich').value,
       drehtermin: $('#bt-dreh').value, produktionBis: $('#bt-produktion').value, veroeffentlichung: datum ? datum + (zeit ? 'T' + zeit : '') : '',
       hook: $('#bt-hook').value, text: $('#bt-text').value, hashtags: $('#bt-hashtags').value, cta: $('#bt-cta').value, notizen: $('#bt-notizen').value,

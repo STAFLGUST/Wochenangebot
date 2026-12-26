@@ -46,6 +46,8 @@ switch ($action) {
                     // o. Ä. bleibt stehen, solange niemand das Feld ändert
                     $vorher = $doc['liste'][mkt_index($doc, $id)] + mkt_beitrag_leer();
                     foreach ($roh as $k => $v) if (array_key_exists($k, $vorher) && $v === $vorher[$k]) unset($roh[$k]);
+                    // Kanäle, Links und Kennzahlen kommen im Ganzen: Kanäle, die der Beitrag schon hat, bleiben auch nach dem Entfernen erlaubt
+                    foreach ($vorher['kanaele'] as $k) $einst['kanaele'][] = ['id' => $k];
                 }
                 $f = mkt_felder_pruefen($roh, $einst, $kamp, $team);
                 if ($id === '') {

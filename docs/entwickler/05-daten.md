@@ -751,6 +751,7 @@ Eigene Dokumente, alle unter der Sperre `marketing-beitraege`:
   `rev` je Beitrag schützt vor stillem Überschreiben (409 mit aktuellem Beitrag). Ein Kommentar erhöht `rev` ebenfalls; der offene
   Dialog zählt seine Basis nur um den eigenen Kommentar weiter (hat dazwischen jemand gespeichert, meldet das nächste Speichern 409). `marketing_beitrag_save` prüft und ändert nur
   mitgeschickte, geänderte Felder (`mkt_felder_pruefen`); fehlende ergänzt beim Lesen `mkt_beitrag_leer()`, unbekannte bleiben.
+  In den Einstellungen entfernte Kanäle bleiben bei Beiträgen, die sie schon haben, wählbar – mit Link und Kennzahlen.
   Namen in `freigabe`, `kommentare`, `verlauf` und `verantwortlichSchnappschuss` sind Schnappschüsse (GR-106).
 - **`marketing-kampagnen`**: `{"rev": 2, "liste": [{"id": "k…", "name": "…", "ziel": "…", "von": "…", "bis": "…", "marke": "", "farbe": "#c27a1a", "archiviert": false, "erstellt": {…}, "rev": 1, "geaendert": {"t": "…", "von": "…"}}]}`.
   `rev` und `geaendert` je Kampagne seit 26.12.2026 (fehlt: 0). Kampagnen und Einstellungen prüfen ein mitgeschicktes `rev` wie

@@ -257,6 +257,17 @@ st, r = Bb.call('marketing_beitrag_save', {'id': b3['id'], 'felder': {'marke': '
 check('entfernte Marke unverändert mitgeschickt: Speichern anderer Felder geht', st == 200 and r['beitrag']['marke'] == 'fleischmeister' and r['beitrag']['cta'] == 'Rezept speichern', (st, r))
 check('entfernte Marke neu wählen: 422', Bb.call('marketing_beitrag_save', {'id': b2['id'], 'felder': {'marke': 'fleischmeister'}})[0] == 422)
 A.call('marketing_einstellungen_save', {'marken': E['marken']})
+# Kanal „pinterest“ entfernen: Link und Kennzahlen des Beitrags bleiben, auch wenn die Listen im Ganzen kommen
+ERG = {'reichweite': 4200, 'interaktionen': None, 'aufrufe': None}
+st, r = Bb.call('marketing_beitrag_save', {'id': b3['id'], 'felder': {'veroeffentlicht': {'pinterest': 'https://pin.example/12'}, 'ergebnisse': {'pinterest': ERG}}})
+assert st == 200, r
+KAN = A.call('marketing_start')[1]['einstellungen']['kanaele']
+assert A.call('marketing_einstellungen_save', {'kanaele': [k for k in KAN if k['id'] != 'pinterest']})[0] == 200
+st, r = Bb.call('marketing_beitrag_save', {'id': b3['id'], 'felder': {'kanaele': ['pinterest', 'facebook'], 'veroeffentlicht': {'pinterest': 'https://pin.example/12', 'facebook': 'https://fb.example/3'}}})
+check('entfernter Kanal: der Beitrag behält ihn mit Link, auch wenn ein weiterer dazukommt', st == 200 and r['beitrag']['kanaele'] == ['pinterest', 'facebook']
+      and r['beitrag']['veroeffentlicht']['pinterest'] == 'https://pin.example/12' and r['beitrag']['ergebnisse']['pinterest']['reichweite'] == 4200, (st, r))
+check('entfernter Kanal bei einem anderen Beitrag neu gewählt: 422', Bb.call('marketing_beitrag_save', {'id': b2['id'], 'felder': {'kanaele': ['instagram', 'pinterest']}})[0] == 422)
+A.call('marketing_einstellungen_save', {'kanaele': KAN})
 e0 = A.call('marketing_start')[1]['einstellungen']
 assert A.call('marketing_einstellungen_save', {'rev': e0['rev'], 'formate': e0['formate'] + [{'name': 'Newsletter-Text'}]})[0] == 200
 st, r = A.call('marketing_einstellungen_save', {'rev': e0['rev'], 'formate': e0['formate'], 'saeulen': e0['saeulen']})
@@ -436,6 +447,22 @@ with sync_playwright() as p:
     pg.fill('#kp-bis', TAG(40)); pg.click('#kp-speichern'); pg.wait_for_selector('#dlg-kampagne', state='hidden')
     check('Kampagne über die Oberfläche angelegt', 'Weihnachtsbraten' in pg.inner_text('#tab-kampagnen'))
     pg.screenshot(path=os.path.join(SH, 'marketing_kampagnen_1440.png'), full_page=False)
+    # Kanal aus den Einstellungen entfernt: das Fenster zeigt ihn als „(entfernt)“, eine andere Änderung lässt Link und Kennzahlen stehen
+    b4 = Bb.call('marketing_beitrag_save', {'felder': {'titel': 'Pin: Schmorbraten', 'kanaele': ['pinterest', 'facebook'], 'veroeffentlicht': {'pinterest': 'https://pin.example/12'}, 'ergebnisse': {'pinterest': ERG}}})[1]['beitrag']
+    assert A.call('marketing_einstellungen_save', {'kanaele': [k for k in KAN if k['id'] != 'pinterest']})[0] == 200
+    pg.reload(); pg.click('#mkt-tabs button[data-tab="liste"]'); pg.click(f'#tab-liste [data-oeffnen="{b4["id"]}"]'); pg.wait_for_selector('#dlg-beitrag[open]')
+    check('entfernter Kanal im Beitragsfenster: gewählt und als „(entfernt)“ benannt, Link steht da', pg.is_checked('#bt-kanaele input[value="pinterest"]')
+          and 'pinterest (entfernt)' in pg.inner_text('#bt-kanaele') and pg.locator('#bt-veroeff-felder [data-vk="pinterest"] [data-v="url"]').input_value() == 'https://pin.example/12', pg.inner_text('#bt-kanaele'))
+    pg.locator('#bt-kanaele').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'marketing_kanal_entfernt_1440.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.locator('#bt-kanaele').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'marketing_kanal_entfernt_390.png')); pg.set_viewport_size({'width': 1440, 'height': 900})
+    pg.fill('#bt-notizen', 'nur eine Notiz ergänzt'); pg.click('#bt-speichern'); pg.wait_for_selector('#bt-meldung.ok')
+    b4_ = next(x for x in Bb.call('marketing_start')[1]['beitraege'] if x['id'] == b4['id'])
+    check('… nur Notiz ergänzt: Kanal, Link und Kennzahlen bleiben', b4_['notizen'] == 'nur eine Notiz ergänzt' and b4_['kanaele'] == ['pinterest', 'facebook'] and b4_['veroeffentlicht'].get('pinterest') == 'https://pin.example/12'
+          and b4_['ergebnisse'].get('pinterest') == ERG, {k: b4_[k] for k in ('kanaele', 'veroeffentlicht', 'ergebnisse')})
+    pg.click('#bt-duplizieren'); pg.wait_for_function("document.querySelector('#bt-titel').value.endsWith('(Kopie)')")
+    check('Kopie des Beitrags: ohne den entfernten Kanal', pg.locator('#bt-kanaele input[value="pinterest"]').count() == 0 and pg.is_checked('#bt-kanaele input[value="facebook"]'))
+    A.call('marketing_einstellungen_save', {'kanaele': KAN}); A.call('marketing_beitrag_loeschen', {'id': b4['id']})
+    pg.reload(); pg.click('#mkt-tabs button[data-tab="kampagnen"]'); pg.wait_for_selector('.mkt-kampagne')
     # inzwischen speichert Frieda dieselbe Kampagne
     kw_ = next(x for x in Bb.call('marketing_start')[1]['kampagnen'] if x['name'] == 'Weihnachtsbraten')
     pg.click(f'[data-kampagne="{kw_["id"]}"]'); pg.wait_for_selector('#dlg-kampagne[open]')
