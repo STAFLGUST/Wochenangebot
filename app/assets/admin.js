@@ -4555,8 +4555,8 @@
   /* Artikel der Auswahl in das gewählte Angebot aufnehmen (andere Angebote bleiben unverändert): steht der Artikel schon
      in einem anderen Angebot, wird dieser Eintrag aufgenommen, sonst neu angelegt (Gruppe aus der VK-Gruppe).
      Rückgabe: Map(key → Artikel-ID) */
-  function artikelAufnehmen(liste, ps, pool, K) {
-    const std = curOffer === OSTD;
+  function artikelAufnehmen(liste, ps, K) {
+    const std = curOffer === OSTD, pool = poolByCode();   // erst hier: bei offenem Fenster kann der Abgleich den Entwurf ersetzen
     const ids = new Map();
     for (const a of liste) {
       const p = ps.get(K(a.code));
@@ -4628,7 +4628,7 @@
         window.WA.artikelwahl.schliessen();
         pushUndo();
         const vis = sichtbareGruppen();
-        const g = fest || (awZustand.grp && awZustand.grp !== '*' && awZustand.grp !== '–' ? zielGruppe({ code: '', vk: awZustand.grp }, true) : vis[vis.length - 1]) || zielGruppe({ code: '' }, true);
+        const g = (fest && gById(fest.id)) || (awZustand.grp && awZustand.grp !== '*' && awZustand.grp !== '–' ? zielGruppe({ code: '', vk: awZustand.grp }, true) : vis[vis.length - 1]) || zielGruppe({ code: '' }, true);
         const it = newItem(g.id);
         changed({ render: true });
         const inp = $(`tr[data-id="${CSS.escape(it.id)}"] input.e-nm`);
@@ -4638,7 +4638,7 @@
         const ps = preiseLesen(liste, preise, K);
         if (typeof ps === 'string') return ps;
         pushUndo();
-        const neu = [...artikelAufnehmen(liste, ps, pool, K).values()];
+        const neu = [...artikelAufnehmen(liste, ps, K).values()];
         changed({ render: true });
         const first = neu.map((id) => $(`tr[data-id="${CSS.escape(id)}"]`)).find(Boolean);
         if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -4673,9 +4673,13 @@
     const pool = poolByCode();
     const ohneNr = (it) => '~' + it.id;   // Positionen ohne Artikelnummer: eigener Schlüssel, ohne angezeigte Nummer
     const byIdM = new Map(model.items.map((i) => [i.id, i]));
-    const idVon = new Map();               // Schlüssel → Artikel im Angebot (beworbene zuerst)
-    for (const id of ids) { const it = byIdM.get(id); if (it) idVon.set(K(it.code || ohneNr(it)), it.id); }
-    for (const it of model.items) if (inOffer(it, oid)) { const k = K(it.code || ohneNr(it)); if (!idVon.has(k)) idVon.set(k, it.id); }
+    const imAngebot = () => {              // Schlüssel → Artikel im Angebot (beworbene zuerst)
+      const m = new Map();
+      for (const id of ids) { const it = iById(id); if (it && inOffer(it, oid)) m.set(K(it.code || ohneNr(it)), it.id); }
+      for (const it of model.items) if (inOffer(it, oid)) { const k = K(it.code || ohneNr(it)); if (!m.has(k)) m.set(k, it.id); }
+      return m;
+    };
+    const idVon = imAngebot();
     const leer = d.bestand ? { kg: 0, incomingKg: 0, totalKg: 0, mhd: null, lots: [], incoming: [] } : {};
     const art = new Map();
     const eintrag = (a, items) => {
@@ -4708,18 +4712,18 @@
       vorauswahl: ids.map((id) => { const it = byIdM.get(id); return it ? it.code || ohneNr(it) : null; }).filter(Boolean),
       uebernehmen(liste, preise) {
         if (oid !== curOffer) return true;
-        const neuL = liste.filter((a) => !a.inOffer);
+        const da = imAngebot(), neuL = liste.filter((a) => !a.inOffer && !da.has(K(a.code)));   // Stand beim Übernehmen
         const ps = preiseLesen(neuL, preise, K);
         if (typeof ps === 'string') return ps;
         let neu = new Map();
         if (neuL.length) {
           pushUndo();
-          neu = artikelAufnehmen(neuL, ps, pool, K);
+          neu = artikelAufnehmen(neuL, ps, K);
           changed({ render: true });
           toast(`${plural(neuL.length, 'Artikel', 'Artikel')} in „${offerShort(oid)}“ aufgenommen – andere Angebote bleiben unverändert.`, 5000);
         }
         // Reihenfolge: bisher beworbene zuerst (wie gehabt), dann die neu markierten in der Reihenfolge der Auswahl
-        const aus = liste.map((a) => idVon.get(K(a.code)) || neu.get(K(a.code))).filter(Boolean);
+        const aus = liste.map((a) => da.get(K(a.code)) || neu.get(K(a.code))).filter(Boolean);
         fertig([...ids.filter((id) => aus.includes(id)), ...aus.filter((id) => !ids.includes(id))], werbKandidaten(oid));
         return true;
       },
