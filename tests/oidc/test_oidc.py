@@ -1368,9 +1368,9 @@ with sync_playwright() as pw:
     check('Administrator nur mit Passwort: kein Zugang, zweite Stufe angefordert (403)', code == 403 and j.get('code') == 'reauth_required'
           and 'acr_values%3Dmfa' in j.get('anmelden', '') and 'vorgeschrieben' in j.get('error', ''), (code, j))
     _stufe = [e for e in protokoll_roh() if e.get('a') == 'oidc_stufe' and e.get('u') == 'chef']
-    _d = (_stufe[-1].get('d') or {}) if _stufe else {}
+    _d = {x['f']: x['to'] for x in _stufe[-1].get('d') or []} if _stufe else {}
     check('Protokoll: zweite Stufe mit gemeldeter Stufe und Anmeldemethoden (nur Kürzel, hier nur Passwort)',
-          _stufe and _d.get('stufe') == 'pwd' and _d.get('methoden') == 'pwd', _stufe[-1:] if _stufe else protokoll_roh()[-3:])
+          _stufe and _d.get('Stufe') == 'pwd' and _d.get('Methoden') == 'pwd', _stufe[-1:] if _stufe else protokoll_roh()[-3:])
     pg.unroute('**/dashboard/dashboard.js'); pg.reload()
     pg.wait_for_selector('#totpSecret', state='attached')
     check('… Dashboard leitet zur zweiten Stufe, Keycloak verlangt die Einrichtung des Einmalcodes', pg.url.startswith(L) and 'CONFIGURE_TOTP' in pg.url, pg.url)
