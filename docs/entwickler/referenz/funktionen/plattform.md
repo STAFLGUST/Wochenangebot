@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-138 Dateien, 1418 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+138 Dateien, 1421 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -211,7 +211,7 @@ _Benachrichtigungen an Mitarbeiter (E-Mail): welche Ereignisse an wen gehen, leg
 - `notify_mail(ev, items, skipped, test)` – Inhalt einer Benachrichtigung: [Betreff, Text, HTML]
 - `notify_send(ev, to, items, skipped, test, by, inhalt)` – An die Empfänger eines Ereignisses senden und im Versandprotokoll vermerken; Ergebnis je Empfänger.
 - `notify_flush()` – Nach der Antwort: vorgemerkte Ereignisse je Art bündeln, Pause beachten, versenden.
-- `notify_verarbeiten(q, nachAntwort)` – Ereignisse versenden (am Ende einer Anfrage oder im Dienst „postausgang“): je Art bündeln, Pause beachten
+- `notify_verarbeiten(q, nachAntwort)` – Ereignisse versenden (am Ende einer Anfrage oder im Dienst „postausgang“): je Art bündeln, Pause beachten.
 
 ## `app/api/lib/bereitschaft.php`
 
@@ -515,6 +515,7 @@ _Mitarbeiter-Zugänge und Passwortregeln_
 - `user_find(users, id)`
 - `nutzer_hat_zugang(u)` – Mitarbeiter ohne Anmeldung (z. B. Lager): gehört zur Mitarbeiterliste (Urlaubsplanung), kann sich aber nicht anmelden – immer deaktiviert, unbrauchbares …
 - `user_public(u)`
+- `nutzer_stand(u)` – Prüfwert über alles, was „Mitarbeiter bearbeiten“ überschreibt.
 - `nutzer_vertreter(v, alt)` – Vertreter eines Mitarbeiters (Feld „vertreter“, CRM „Mein Cockpit“: seine Kunden = Vertreter oder Vertreter 2): Nummer aus Stammdaten → Vertreter oder leer.
 - `setup_allowed()` – Ersteinrichtung im Browser nur auf einem wirklich leeren System – nie, wenn Nutzerdaten vorhanden, aber nicht lesbar sind, und nie auf dem Produktivserver …
 - `dummy_kosten(hashes)`
@@ -639,6 +640,7 @@ _Schlanker PDF-Erzeuger (ohne Fremdbibliothek)_
 
 _Postausgang von innen (ADR-007, Zielarchitektur Kundenseite Regel 4)_
 
+- `postausgang_nicht_zugestellt(fehler)`
 - `postausgang_wiederholbar(j)`
 - `postausgang_warteschlange()` – Kundenseite: Aufträge nur ablegen, nie selbst senden
 - `postausgang_ablegen(art, daten)` – Auftrag ablegen.
@@ -652,7 +654,7 @@ _Postausgang von innen (ADR-007, Zielarchitektur Kundenseite Regel 4)_
 - `postausgang_ereignisse(items)` – Ereignisse der Kundenseite: nur Sicherheitsereignisse (Anmeldesperre, Datenleck …), Texte gekürzt – Empfänger bestimmen die internen Einstellungen …
 - `postausgang_hinweis(a)` – Abmeldehinweis: Kunde aus den internen Stammdaten (nur die Kennung kommt aus dem Auftrag); nur wenn die Änderung dort auch gespeichert ist.
 - `postausgang_bestellung(nr, versuche)` – Bestellwunsch: offene Versandaufträge senden; sicher nicht zugestellte nach POSTAUSGANG_WIEDERHOLEN erneut versuchen.
-- `postausgang_wieder(a, sekunden)`
+- `postausgang_abhaken(a, sekunden)` – Auftrag aus der Liste nehmen; mit $sekunden kommt er nach dieser Zeit erneut dran
 
 ## `app/api/lib/protokoll.php`
 
@@ -1043,7 +1045,7 @@ _STAFL-Plattform – Einmalcode-Felder der Anmeldeseite (Felder mit data-stafl-o
 - `bereinigen(feld)`
 - `einrichten(feld)`
 - `einmalAbsenden(form)` – Jedes Anmeldeformular nur einmal absenden.
-- `freigeben()`
+- `freigeben(form)` – Keycloaks Vorlage sperrt beim Absenden auch den Knopf selbst (onsubmit) – beides zurücknehmen
 - `start()`
 
 ## `deploy/bereitstellen.py`
@@ -1782,6 +1784,12 @@ _Testgruppe postausgang_
 **Durchsicht bricht ab (Sicherheitsaudit run-4): der Dienst setzt sich nicht fest, die Bestellfunktion bleibt an**
 
 - `faellig_durchsicht()` – Speichergrenze = gemessener Bedarf eines vollen Durchgangs + 8 MB, „bestellungen“ um rund 30 MB aufgebläht: die Durchsicht endet mit einem nicht abfangbaren …
+
+**Oberfläche: Quittung im Kundenportal (Desktop und 390 px)**
+
+**Benachrichtigung (Anmeldesperre auf der Kundenseite)**
+
+- `meldung(titel, **mehr)`
 
 ## `tests/e2e/test_protokoll.py`
 
