@@ -2135,14 +2135,14 @@ with sync_playwright() as pw:
     code, j = pk.evaluate(stat)
     check('… nach erneuter Anmeldung wieder möglich', code == 200 and j.get('loggedIn'), (code, j))
     # Stand 20: Fehlversuche bei Keycloak stehen im Protokoll der Anwendung (lib/abwehr-zentral.php, abgeholt von anmeldung_pruefen)
-    pf = eigene_seite(br.new_context(ignore_https_errors=True).new_page())
-    pf.goto(D + '/dashboard/'); pf.wait_for_selector('#password')
-    pf.fill('#username', 'kim.konto'); pf.fill('#password', 'falsch-falsch'); pf.click('#kc-login'); pf.wait_for_load_state()
+    fehl = eigene_seite(br.new_context(ignore_https_errors=True).new_page())
+    fehl.goto(D + '/dashboard/'); fehl.wait_for_selector('#password')
+    fehl.fill('#username', 'kim.konto'); fehl.fill('#password', 'falsch-falsch'); fehl.click('#kc-login'); fehl.wait_for_load_state()
     ende = time.time() + 60
     while time.time() < ende and not any('Zentrale Anmeldung fehlgeschlagen: Passwort oder Code falsch' in str(e) for e in protokoll_roh()):
-        pf.goto(D + '/dashboard/'); time.sleep(3)   # jede Seite der Anmeldung stößt den Abruf an, höchstens alle 20 Sekunden
+        fehl.goto(D + '/dashboard/'); time.sleep(3)   # jede Seite der Anmeldung stößt den Abruf an, höchstens alle 20 Sekunden
     check('Fehlversuch bei Keycloak steht im Protokoll der Anwendung', any('Zentrale Anmeldung fehlgeschlagen: Passwort oder Code falsch' in str(e) for e in protokoll_roh()))
-    pf.context.close()
+    fehl.context.close()
     check('Protokoll: Ablauf und Beenden vermerkt', any('Inaktivität abgelaufen' in str(e) for e in protokoll_roh()) and any('Beendete Sitzung' in str(e) for e in protokoll_roh()))
     # Abmelden nach Inaktivität (Befund 03.11.2026): vorher 403 „erneut anmelden“ ohne Abmeldeadresse – die Seite sah abgemeldet
     # aus, die Anmeldung bei Keycloak blieb bestehen. Jetzt: 200 mit Adresse der zentralen Abmeldung, danach auch Keycloak abgemeldet.
