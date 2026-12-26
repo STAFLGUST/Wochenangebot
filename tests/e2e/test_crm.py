@@ -1891,6 +1891,25 @@ with sync_playwright() as p:
     pg.click('#ku-schritt [data-ku-erledigt]'); pg.wait_for_function("!document.querySelector('#ku-schritt [data-ku-erledigt]')")
     check('… im Kunden-Pop-up „Erledigt“: Wiedervorlage weg', next(k for k in Bb.call('crm_start')[1]['kunden'] if k['key'] == 'kccc333333333')['crm']['wiedervorlage'] == '')
     ctx.close()
+
+    # Master-Tabelle „Vertreter im Vergleich“: „Heute dran“ und „Überfällig“ wie in der Ansicht des Vertreters – ohne heute schon
+    # Erreichte und ohne Bestellpausen (die stehen unter „Signale“). Musterfleischerei und Beispiel Catering hatten heute Kontakt.
+    GESTERN = (heute_d - dt.timedelta(days=1)).isoformat()
+    for k_ in ('kaaa111111111', 'kbbb222222222', 'kccc333333333'):
+        assert Bb.call('crm_kunde_save', {'key': k_, 'felder': {'naechsterSchritt': 'Nachfassen', 'wiedervorlage': GESTERN}})[0] == 200
+    ctx, pg = cockpit('gf', 'Konto-Passwort-9', '198.51.100.32')
+    pg.click('[data-ck-wahl="alle"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-vergleich')
+    tab_ = {b.get_attribute('data-ck-wahl'): (z_.locator('td[data-label="Heute dran"]').inner_text(), z_.locator('td[data-label="Überfällig"]').inner_text())
+            for z_ in pg.locator('.crm-ck-vergleich tbody tr').all() for b in z_.locator('[data-ck-wahl]').all()}
+    pg.screenshot(path=os.path.join(SH, 'crm_master_vergleich_1280.png'), full_page=True)
+    ansicht_ = {}
+    for nr_ in ('11', '12'):
+        pg.click(f'.crm-ck-vergleich [data-ck-wahl="{nr_}"]'); pg.wait_for_function("!document.querySelector('#tab-cockpit .crm-ck-vergleich')")
+        ansicht_[nr_] = (pg.inner_text('#tab-cockpit .crm-ck-heute h3 .crm-pille'), str(pg.locator('#tab-cockpit .crm-ck-heute > ul .wann.ueber').count()))
+        pg.click('[data-ck-wahl="alle"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-vergleich')
+    check('Master-Tabelle: „Heute dran“ und „Überfällig“ wie in der Ansicht des Vertreters (Vera 1, Tom 0 – heute schon erreichte zählen nicht)',
+          {n_: tab_[n_] for n_ in ansicht_} == ansicht_ == {'11': ('1', '1'), '12': ('0', '0')}, (tab_, ansicht_))
+    ctx.close()
     br.close()
 
 check('keine JavaScript-Fehler', not fehler, fehler)
