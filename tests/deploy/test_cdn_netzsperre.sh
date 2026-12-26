@@ -100,6 +100,30 @@ AUS=$($S aktualisieren 2>&1) && CODE=0 || CODE=$?
 ok "aktualisieren nach aus: nichts gesetzt, kein Timer neu angelegt" '[ $CODE = 0 ] && [ -z "$(ls "$T/units")" ] && [ ! -e "$T/tabelle" ] && [ "$(f_aufrufe)" = "$VORHER" ]'
 AUS=$($S vielleicht 2>&1) && CODE=0 || CODE=$?
 ok "unbekannter Befehl abgelehnt" '[ $CODE = 2 ]'
+# „aus“, während ein Timer-Lauf noch die Liste holt (bei einer Störung von bunny – genau dann braucht man es): Quelle ist eine
+# FIFO, der Lauf wartet also beim Abruf, bis der Test sie beschreibt
+mv env.weg .env; cat .cdn-netzsperre-liste.json > "$T/liste.json"
+python3 -c 'import json; n=["192.0.2.","198.51.100.","203.0.113."]; print(json.dumps([n[i//256]+str(i%256) for i in range(300)]))' > "$T/v4.json"
+waehrend() { # befehl des Notfalls; davor Modus an, danach Ende des Timer-Laufs
+  $S an >/dev/null 2>&1; [ -e "$T/tabelle" ] && [ "$(cat .cdn-netzsperre)" = an ] || return 1
+  cp "$T/liste.json" .cdn-netzsperre-liste.json; mkfifo "$T/v4.fifo"
+  WA_BUNNY_V4="file://$T/v4.fifo" $S aktualisieren > "$T/timer.txt" 2>&1 & LAUF=$!
+  exec 5> "$T/v4.fifo"   # kehrt erst zurück, wenn der Timer-Lauf die Quelle geöffnet hat
+  "$@"
+  cat "$T/v4.json" >&5; exec 5>&-; wait "$LAUF" || true
+  rm "$T/v4.fifo"
+}
+AUS=$(waehrend $S aus 2>&1; cat "$T/timer.txt")
+ok "aus während eines Timer-Laufs: Regeln bleiben entfernt, Modus und Timer weg" '[ ! -e "$T/tabelle" ] && [ ! -e .cdn-netzsperre ] && [ -z "$(ls "$T/units")" ]'
+AUS=$(waehrend $S beobachten 2>&1; cat "$T/timer.txt")
+ok "beobachten während eines Timer-Laufs: er verwirft danach nichts mehr" '[ "$(cat .cdn-netzsperre)" = beobachten ] && [ -e "$T/tabelle" ] && ! grep -q "^[[:space:]]*drop" "$T/tabelle"'
+# Hängt der andere Lauf beim Setzen (Sperre belegt), wartet der Notfallweg nicht darauf
+$S an >/dev/null 2>&1
+( exec 9> .cdn-netzsperre-sperre; flock 9; exec sleep 60 ) >/dev/null 2>&1 & HALTER=$!
+i=0; while flock -n .cdn-netzsperre-sperre true && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+AUS=$($S aus 2>&1) && CODE=0 || CODE=$?
+ok "aus bei belegter Sperre: Regeln trotzdem entfernt, hängender Lauf beendet" '[ $CODE = 0 ] && [ ! -e "$T/tabelle" ] && [ ! -e .cdn-netzsperre ] && grep -q "systemctl stop wochenangebot-netzsperre.service" "$T/aufrufe"'
+kill "$HALTER"
 if [ "$(id -u)" != 0 ]; then
   AUS=$(WA_OHNE_ROOT='' $S status 2>&1) && CODE=0 || CODE=$?
   ok "ohne root: Abbruch" '[ $CODE = 1 ] && echo "$AUS" | grep -q "als root"'

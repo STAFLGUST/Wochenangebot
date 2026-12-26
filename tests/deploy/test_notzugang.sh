@@ -16,7 +16,7 @@ AUS=$(sh "$REPO/deploy/notzugang.sh" an) && CODE=0 || CODE=$?
 ok "an: Eintrag gesetzt, nur app-mitarbeiter neu erstellt (nicht die Kundenseite)" '[ $CODE = 0 ] && grep -qx "WA_NOTZUGANG=an" .env && grep -qx "up -d app-mitarbeiter" aufrufe && ! grep -qx "up -d app" aufrufe'
 ok "an: Weg über den SSH-Tunnel genannt (Port 8190, localhost), nie angebot-stafl.de" 'echo "$AUS" | grep -q "ssh -L 8190:127.0.0.1:8190" && echo "$AUS" | grep -q "http://localhost:8190/admin/" && ! echo "$AUS" | grep -q "angebot-stafl.de/admin" && echo "$AUS" | grep -q "notzugang.sh aus"'
 ok "übrige Einträge unverändert, letzte Zeile nicht zerstört" 'grep -qx "OIDC_SECRET_ANGEBOT=geheim-bleibt" .env && grep -qx "DOMAIN=angebot-stafl.de" .env && [ "$(wc -l < .env)" = 3 ]'
-ok "Rechte von .env bleiben (nur Besitzer)" '[ "$(stat -c %a .env)" = 600 ]'
+ok "Rechte von .env bleiben (nur Besitzer), keine Zwischendatei übrig" '[ "$(stat -c %a .env)" = 600 ] && [ -z "$(ls -A | grep "^\.env\.")" ]'
 AUS=$(sh "$REPO/deploy/notzugang.sh" status)
 ok "status: offen, mit Weg über den Tunnel" 'echo "$AUS" | grep -q "OFFEN" && echo "$AUS" | grep -q "ssh -L 8190"'
 AUS=$(sh "$REPO/deploy/notzugang.sh" an)
@@ -64,6 +64,13 @@ AUS=$(COMPOSE="$T/compose2" sh "$REPO/deploy/notzugang.sh" aus) && CODE=0 || COD
 ok "aus bei .env schon aus: unverändert, aber Container abgeglichen und geschlossen" '[ $CODE = 0 ] && echo "$AUS" | grep -q "unverändert" && [ "$(wc -l < "$T/aufrufe2")" = $((N2 + 1)) ] && [ "$(cat "$T/laufend")" = aus ]'
 AUS=$(COMPOSE="$T/compose2" sh "$REPO/deploy/notzugang.sh" status)
 ok "… danach geschlossen" 'echo "$AUS" | grep -q "geschlossen"'
+# .env enthält alle Geheimnisse: sie wird nie gekürzt oder überschrieben, sondern vollständig neu daneben geschrieben und ersetzt
+ln .env bisherige; cp .env soll
+AUS=$(sh "$REPO/deploy/notzugang.sh" an)
+ok "die bisherige .env wird nie beschrieben (fester Verweis darauf bleibt unverändert)" 'cmp -s bisherige soll && grep -qx "WA_NOTZUGANG=an" .env'
+i=0; while [ $i -lt 40 ]; do echo "GEHEIM_$i=nur-ein-test-$i"; i=$((i + 1)); done >> .env; cp .env soll
+AUS=$( (trap '' XFSZ; ulimit -f 1; sh "$REPO/deploy/notzugang.sh" aus) 2>&1) && CODE=0 || CODE=$?   # Schreiben scheitert nach 512 Bytes
+ok "neue Fassung lässt sich nicht vollständig schreiben: Fehler, .env vollständig wie vorher, keine Zwischendatei" '[ $CODE != 0 ] && cmp -s .env soll && [ -z "$(ls -A | grep "^\.env\.")" ]'
 mkdir leer && cd leer
 AUS=$(sh "$REPO/deploy/notzugang.sh" an 2>&1) && CODE=0 || CODE=$?
 ok "ohne .env: Abbruch mit Hinweis" '[ $CODE = 1 ] && echo "$AUS" | grep -q "Installationsordner"'

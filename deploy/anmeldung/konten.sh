@@ -729,8 +729,6 @@ for e in ablauf:
             hinweise.append(f"{art[e['providerId']]} (Ebene {e.get('level')}) wird nicht als Anmeldemethode gemeldet – die Anwendung erkennt ihn nicht und fragt den zweiten Faktor ein zweites Mal ab. Abhilfe: sh deploy/anmeldung/konten.sh realm-aktualisieren")
 print('Anwendungen (Clients):')
 for c in sorted(clients, key=lambda c: c.get('clientId', '')):
-    if c.get('clientId') not in ('dashboard', 'angebot', 'verwaltung', 'bestand'):
-        continue
     amr = [m for m in c.get('protocolMappers') or [] if m.get('protocolMapper') == 'oidc-amr-mapper']
     im_token = any((m.get('config') or {}).get('id.token.claim') == 'true' for m in amr)
     acr = (c.get('attributes') or {}).get('default.acr.values', '–')

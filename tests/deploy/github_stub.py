@@ -7,6 +7,8 @@ STATE = sys.argv[2]
 
 
 class H(BaseHTTPRequestHandler):
+    ci_abfragen = 0   # „ci_leer“: so viele CI-Abfragen antworten zuerst mit leerer Liste (kommt bei GitHub vor)
+
     def log_message(self, *a):
         pass
 
@@ -23,7 +25,9 @@ class H(BaseHTTPRequestHandler):
                      'event': 'workflow_dispatch', 'conclusion': 'success', 'created_at': l['t']} for i, l in enumerate(laeufe)]
         elif u.path.endswith('/actions/workflows/ci.yml/runs'):
             sha = q.get('head_sha', [''])[0]
-            runs = [{'id': 2, 'head_sha': sha, 'head_branch': 'main', 'event': 'push', 'conclusion': 'success'}] if sha in st.get('ci_ok', []) else []
+            H.ci_abfragen = H.ci_abfragen + 1 if st.get('ci_leer') else 0
+            da = sha in st.get('ci_ok', []) and (not st.get('ci_leer') or H.ci_abfragen > st['ci_leer'])
+            runs = [{'id': 2, 'head_sha': sha, 'head_branch': 'main', 'event': 'push', 'conclusion': 'success'}] if da else []
         else:
             self.send_response(404); self.end_headers(); return
         body = json.dumps({'total_count': len(runs), 'workflow_runs': runs}).encode()

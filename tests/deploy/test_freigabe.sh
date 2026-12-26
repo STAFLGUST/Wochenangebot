@@ -2,14 +2,15 @@
 # Integrationstest des Release-Modus (deploy/freigabe-einspielen.sh) – komplett lokal:
 # eigenes Git-„origin“, GitHub-API-Ersatz, PHP-Testserver als Live-Seite, echte Datensicherung.
 # Prüft: kein Release → nichts passiert; freigegebener Commit geht live; defekter Release wird erkannt und
-# automatisch zurückgesetzt (und nicht erneut versucht); Release ohne CI und Commit außerhalb von main werden abgelehnt;
+# automatisch zurückgesetzt (und nicht erneut versucht); Release ohne CI und Commit außerhalb von main werden nicht eingespielt;
 # neuester Release-Lauf nach Startzeit (auch bei unsortierter Antwort), nie automatisch auf einen älteren Stand;
 # Sicherung mit dem Skript und dem Werkzeug der Dateiablage des neuen Commits; Anwendungs-Image wird nur bei Änderungen unter deploy/image/ (und aktiver
 # Ergänzungsdatei der Anmeldung) gebaut, ein Bau-Fehler verhindert das Einspielen, beim Rückfall gilt das alte Image;
 # nach erfolgreichem Release nur hängende Images aufgeräumt (Fehler dabei unschädlich); manueller Notfall-Rückfall
 # (deploy/release-zurueck.sh) mit Container-Neustart bei geänderter Konfiguration, gemerktem bzw. neu gebautem Image;
 # Bereitstellung (deploy/bereitstellen.py): Versionsnummern und Prüfliste aus genau dem eingespielten Commit, auch nach
-# Rückfall, neue Adresse bei geänderter Datei, fehlende Liste/Nummern nachgeholt, Übergang von und zu Ständen mit Liste.
+# Rückfall, neue Adresse bei geänderter Datei, fehlende Liste/Nummern nachgeholt, Übergang von und zu Ständen mit Liste;
+# abgebrochene Läufe (Neustart, Docker-Fehler) holt der nächste nach, Release und Notfall-Rückfall laufen nie gleichzeitig.
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 T=$(mktemp -d)
@@ -46,7 +47,8 @@ cp -r "$REPO/tests/fixtures/data-seed/." "$B/app/data/"
 ln -s "$B/app/data" "$B/daten"
 printf 'GITHUB_REPO=x/y\nGITHUB_TOKEN_LESEN=test-token\nDOMAIN=test.local\n' > "$B/.env"
 echo '{}' > "$T/state.json"
-# Docker-Ersatz: gibt Befehle aus; „build“ schlägt fehl, solange $T/bau-fehler existiert
+# Docker-Ersatz: gibt Befehle aus; „build“ schlägt fehl, solange $T/bau-fehler existiert. Beide Ersatzbefehle beenden das
+# aufrufende Skript hart (wie ein Stromausfall), wenn der Befehl der Zeile in $T/abbruch entspricht
 cat > "$T/compose.sh" <<STUB
 #!/bin/sh
 echo "compose \$*\${STAFL_APP_VERSION:+ [STAFL_APP_VERSION=\$STAFL_APP_VERSION]}"
@@ -56,6 +58,7 @@ if [ "\$1" = build ] && [ -f "$T/bau-fehler" ]; then echo "Bau fehlgeschlagen"; 
 # „up“ scheitert einmal, solange $T/up-fehler-einmal existiert, bzw. immer, solange $T/up-fehler existiert
 if [ "\$1" = up ] && [ -f "$T/up-fehler-einmal" ]; then rm -f "$T/up-fehler-einmal"; echo "Error response from daemon: port is already allocated"; exit 1; fi
 if [ "\$1" = up ] && [ -f "$T/up-fehler" ]; then echo "Error response from daemon: port is already allocated"; exit 1; fi
+if [ "\$*" = "\$(cat "$T/abbruch" 2>/dev/null)" ]; then rm -f "$T/abbruch"; exec 8>&-; kill -9 \$PPID; exit 1; fi
 exit 0
 STUB
 # Docker-Ersatz: gibt Befehle aus; stafl-app:release-vorher fehlt (inspect und tag scheitern), solange $T/kein-vorher
@@ -69,15 +72,16 @@ echo "docker \$*"
 if [ -f "$T/kein-vorher" ] && { [ "\$1 \$2" = "tag stafl-app:release-vorher" ] || [ "\$1 \$2 \$3" = "image inspect stafl-app:release-vorher" ]; }; then echo "Error: No such image"; exit 1; fi
 if [ "\$1" = tag ] && [ -f "$T/tag-fehler" ]; then echo "Error: tag fehlgeschlagen"; exit 1; fi
 if [ "\$1 \$2" = "image prune" ] && [ -f "$T/prune-fehler" ]; then echo "Cannot connect to the Docker daemon"; exit 1; fi
+if [ "\$*" = "\$(cat "$T/abbruch" 2>/dev/null)" ]; then rm -f "$T/abbruch"; exec 8>&-; kill -9 \$PPID; exit 1; fi
 exit 0
 STUB
 python3 "$REPO/tests/deploy/github_stub.py" $API_PORT "$T/state.json" & API_PID=$!
 (cd "$B/app" && exec php -S 127.0.0.1:$WEB_PORT >/dev/null 2>&1) & WEB_PID=$!
 sleep 1
 # Mitarbeiter-Hosts (nur mit COMPOSE_FILE der Anmeldung geprüft): dieselbe Testseite; MA_URL_TEST=… simuliert einen Ausfall
-lauf() { WA_BASIS="$B" WA_API="http://127.0.0.1:$API_PORT" WA_HEALTH_URL="http://127.0.0.1:$WEB_PORT" WA_HEALTH_HOST="test.local:80:127.0.0.1" \
+lauf() { WA_BASIS="$B" WA_API="${API_TEST:-http://127.0.0.1:$API_PORT}" WA_HEALTH_URL="http://127.0.0.1:$WEB_PORT" WA_HEALTH_HOST="test.local:80:127.0.0.1" \
          WA_HEALTH_MA_URL="${MA_URL_TEST:-http://127.0.0.1:$WEB_PORT}" WA_HEALTH_MA_HOST="test.local:80:127.0.0.1" \
-         WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/freigabe-einspielen.sh" > "$T/out.txt" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
+         WA_PAUSE="${PAUSE_TEST:-0.1}" WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/${SKRIPT:-freigabe-einspielen.sh}" > "${AUS:-$T/out.txt}" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
 # manueller Notfall-Rückfall mit denselben Ersatzbefehlen
 zurueck() { WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/release-zurueck.sh" > "$T/out.txt" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
 kopf() { git -C "$B" rev-parse HEAD; }
@@ -133,8 +137,9 @@ rm -f "$B/.release-abgelehnt"
 echo ORIGINAL > "$T/opfer"; chmod 600 "$T/opfer"; rm -f "$B/daten/deployment.php"
 ln -s "$T/opfer" "$B/daten/deployment.php"; ln -s "$T/opfer2" "$B/daten/deployment.php.tmp"
 printf '{"release":"%s","ci_ok":["%s"]}' "$X_SHA" "$G_SHA" > "$T/state.json"
-lauf || true; ok "Release ohne erfolgreiche CI abgelehnt" '[ "$(kopf)" = "$G_SHA" ] && grep -q "ohne erfolgreiche CI" "$T/out.txt"'
-ok "abgelehnter Release: .release-vorher unverändert (nicht der aktive Stand)" '[ "$(cat "$B/.release-vorher")" = "$A_SHA" ]'
+lauf || true; ok "Release ohne erfolgreiche CI nicht eingespielt, aber nicht dauerhaft gesperrt (die Antwort kann leer gewesen sein)" '[ "$(kopf)" = "$G_SHA" ] \
+  && grep -q "ohne erfolgreiche CI" "$T/out.txt" && [ "$(st ok)" = False ] && [ ! -e "$B/.release-abgelehnt" ]'
+ok "nicht eingespielter Release: .release-vorher unverändert (nicht der aktive Stand)" '[ "$(cat "$B/.release-vorher")" = "$A_SHA" ]'
 ok "Status folgt keinem Verweis in daten/ (Ziel unverändert, Verweis ersetzt)" '[ "$(cat "$T/opfer")" = ORIGINAL ] && [ "$(stat -c %a "$T/opfer")" = 600 ] && [ ! -e "$T/opfer2" ] \
   && [ ! -L "$B/daten/deployment.php" ] && grep -q "ohne erfolgreiche CI" "$B/daten/deployment.php"'
 rm -f "$B/daten/deployment.php.tmp"
@@ -149,15 +154,19 @@ lauf || true; ok "Release-Lauf von einem Nebenzweig ignoriert" '[ "$(kopf)" = "$
 H_SHA=$(commit repariert x "sed -i 's/ kaputt(//' '$T/src/app/api/index.php'")
 printf '%s\n{"rev":1,"offers":[],"stdPublic":false}' '<?php http_response_code(404); exit; ?>' > "$B/daten/angebote.php"
 ok "Testvoraussetzung: Angebot verlangt Anmeldung" '[ "$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$WEB_PORT/api/?action=offer")" = 401 ]'
-printf '{"release":"%s","ci_ok":["%s"]}' "$H_SHA" "$H_SHA" > "$T/state.json"
-lauf || true; ok "nicht öffentliches Wochenangebot: Release geht live" '[ "$(kopf)" = "$H_SHA" ] && [ "$(st ok)" = True ]'
+printf '{"release":"%s","ci_ok":["%s"],"ci_leer":2}' "$H_SHA" "$H_SHA" > "$T/state.json"
+lauf || true; ok "nicht öffentliches Wochenangebot, GitHub antwortet auf die CI-Abfrage zweimal leer: nachgefragt, Release geht live" '[ "$(kopf)" = "$H_SHA" ] && [ "$(st ok)" = True ]'
 rm -f "$B/daten/angebote.php"
 
 # Kein automatischer Rückschritt (Vorfall 03.11.2026: GitHub lieferte einen alten Release-Lauf zuerst, der Server ging zurück)
-V_SHA=$(commit gut2 x "echo '<!-- gut2 -->' >> '$T/src/app/index.html'")
+# Der Release tauscht zugleich die Skripte aus, die ihn gerade einspielen (400 Zeilen verschoben): der Lauf endet mit der alten Fassung
+i=0; while [ $i -lt 400 ]; do echo "# verschoben $i"; i=$((i + 1)); done > "$T/zeilen"
+verschieben="for f in freigabe-einspielen release-gemeinsam release-zurueck aktualisieren; do sed -i '1r $T/zeilen' '$T/src/deploy/'\$f.sh; done"
+V_SHA=$(commit gut2 x "echo '<!-- gut2 -->' >> '$T/src/app/index.html'; $verschieben")
 printf '{"laeufe":[{"sha":"%s","t":"2026-10-30T21:52:36Z"},{"sha":"%s","t":"2026-11-03T15:17:18Z"},{"sha":"%s","t":"2026-10-01T08:00:00Z"}],"ci_ok":["%s","%s","%s"]}' \
   "$G_SHA" "$V_SHA" "$A_SHA" "$G_SHA" "$V_SHA" "$A_SHA" > "$T/state.json"
 lauf || true; ok "unsortierte Antwort: neuester Release-Lauf nach Startzeit geht live (nicht der erste Eintrag)" '[ "$(kopf)" = "$V_SHA" ] && [ "$(st ok)" = True ] && [ "$(st lauf)" = 11 ]'
+ok "… auch wenn er die laufenden Skripte selbst austauscht: kein Vermerk übrig" 'grep -q "^# verschoben 399" "$B/deploy/freigabe-einspielen.sh" && grep -q "Release eingespielt" "$T/out.txt" && [ ! -e "$B/.release-laeuft" ]'
 printf '{"laeufe":[{"sha":"%s","t":"2026-10-30T21:52:36Z"}],"ci_ok":["%s"]}' "$G_SHA" "$G_SHA" > "$T/state.json"
 N0=$(ls "$B"/sicherungen/daten-*.tar.gz | wc -l)
 lauf || true
@@ -208,7 +217,53 @@ RC=0; lauf || RC=$?
 ok "compose up scheitert auch beim Rückfall: Status Sofort prüfen mit dem tatsächlichen Stand, abgelehnt" '[ "$RC" = 1 ] && [ "$(kopf)" = "$O_SHA" ] \
   && [ "$(st ok)" = False ] && [ "$(st sha)" = "$O_SHA" ] && grep -q "Rückfall auf die Vorversion gescheitert" "$B/daten/deployment.php" \
   && [ "$(cat "$B/.release-abgelehnt")" = "$UP2_SHA" ] && [ "$(cat "$B/.release-vorher")" = "$C_SHA" ]'
-rm -f "$T/up-fehler" "$B/.release-abgelehnt"
+rm -f "$T/up-fehler"
+RC=0; API_TEST=http://127.0.0.1:9 lauf || RC=$?
+ok "… nächster Lauf holt den Rückfall nach, auch ohne GitHub: Container neu, geprüft, Status und Sperre richtig" '[ "$RC" = 1 ] && [ "$(kopf)" = "$O_SHA" ] \
+  && grep -qx "compose up -d --force-recreate" "$T/out.txt" && [ "$(st ok)" = False ] && [ "$(st sha)" = "$O_SHA" ] && grep -q "automatisch auf Vorversion zurückgesetzt" "$B/daten/deployment.php" \
+  && [ "$(cat "$B/.release-abgelehnt")" = "$UP2_SHA" ] && [ ! -e "$B/.release-laeuft" ]'
+rm -f "$B/.release-abgelehnt"
+
+# Lauf mitten im Wechsel abgebrochen (Neustart des Servers, Stromausfall): der nächste holt Container und Prüfung nach
+AB_SHA=$(commit abbruch x "echo '# ab' >> '$T/src/docker-compose.yml'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$AB_SHA" "$AB_SHA" > "$T/state.json"
+# Gegenstelle nimmt die Verbindung an und antwortet nie: der Abruf hat eine Frist
+python3 -c "
+import socket, sys
+s = socket.create_server(('127.0.0.1', 0)); open(sys.argv[1], 'w').write(str(s.getsockname()[1])); s.settimeout(30)
+offen = []
+while True: offen.append(s.accept())" "$T/haenger-port" 2>/dev/null & HAENGER=$!
+i=0; while [ ! -s "$T/haenger-port" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+git -C "$B" remote set-url origin "http://127.0.0.1:$(cat "$T/haenger-port")/x.git"
+RC=0; WA_FRIST=2 lauf || RC=$?
+ok "Abruf hängt: Lauf endet nach der Frist, Release nicht gesperrt" '[ "$RC" = 1 ] && [ "$(kopf)" = "$O_SHA" ] && grep -q "ohne Antwort" "$T/out.txt" && [ ! -e "$B/.release-abgelehnt" ]'
+kill "$HAENGER" 2>/dev/null || true; git -C "$B" remote set-url origin "$T/origin.git"
+echo "up -d --force-recreate" > "$T/abbruch"; RC=0; lauf || RC=$?
+ok "Testvoraussetzung: Lauf beim Neuerstellen der Container hart beendet, neuer Stand schon aktiv, kein Status" '[ "$RC" = 137 ] && [ "$(kopf)" = "$AB_SHA" ] && [ "$(st sha)" != "$AB_SHA" ]'
+touch "$B/.git/index.lock"   # bleibt nach einem Stromausfall während „git reset“ liegen
+RC=0; API_TEST=http://127.0.0.1:9 lauf || RC=$?
+ok "abgebrochenes Einspielen: nächster Lauf holt Container und Prüfung nach, auch ohne GitHub" '[ "$RC" = 0 ] && [ "$(kopf)" = "$AB_SHA" ] && grep -qx "compose up -d --force-recreate" "$T/out.txt" \
+  && [ "$(st ok)" = True ] && [ "$(st sha)" = "$AB_SHA" ] && [ "$(cat "$B/.release-vorher")" = "$O_SHA" ] && [ ! -e "$B/.release-laeuft" ]'
+AD_SHA=$(commit abbruch-defekt x "echo '# ab 2' >> '$T/src/docker-compose.yml'; sed -i 's/^declare(strict_types=1);/declare(strict_types=1); kaputt(/' '$T/src/app/api/index.php'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$AD_SHA" "$AD_SHA" > "$T/state.json"
+echo "up -d --force-recreate" > "$T/abbruch"; lauf || true
+ok "Testvoraussetzung: defekter Release eingespielt und abgebrochen" '[ "$(kopf)" = "$AD_SHA" ] && [ "$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$WEB_PORT/api/?action=status")" = 500 ]'
+RC=0; lauf || RC=$?
+ok "abgebrochenes Einspielen eines defekten Release: nächster Lauf erkennt es und geht zurück" '[ "$RC" = 1 ] && [ "$(kopf)" = "$AB_SHA" ] && [ "$(st ok)" = False ] \
+  && [ "$(cat "$B/.release-abgelehnt")" = "$AD_SHA" ] && [ "$(grep -cx "compose up -d --force-recreate" "$T/out.txt")" = 2 ] && [ "$(cat "$B/.release-vorher")" = "$O_SHA" ] && [ ! -e "$B/.release-laeuft" ]'
+# … bzw. der Inhaber nimmt es vorher selbst zurück: auf den Stand vor dem abgebrochenen, nicht zwei Stände (.release-vorher)
+rm -f "$B/.release-abgelehnt"; echo "up -d --force-recreate" > "$T/abbruch"; lauf || true
+RC=0; zurueck || RC=$?
+ok "Notfall-Rückfall nach abgebrochenem Einspielen: auf den Stand davor, nicht den vorvorigen" '[ "$RC" = 0 ] && [ "$(kopf)" = "$AB_SHA" ] && grep -q "Zurückgesetzt auf" "$T/out.txt" \
+  && grep -qx "compose up -d --force-recreate" "$T/out.txt" && [ "$(cat "$B/.release-abgelehnt")" = "$AD_SHA" ] && [ "$(st sha)" = "$AB_SHA" ] && [ ! -e "$B/.release-laeuft" ]'
+# Liegengebliebener Vermerk, nachdem ein Skript eines älteren Stands (kennt ihn nicht) weitergearbeitet hat: ohne Wirkung
+echo "$A_SHA $G_SHA zurueck 0 1" > "$B/.release-laeuft"; lauf || true
+ok "Vermerk zu anderen Ständen: verworfen, nichts geändert" '[ "$(kopf)" = "$AB_SHA" ] && [ ! -e "$B/.release-laeuft" ] && ! grep -q "^compose" "$T/out.txt"'
+echo "$O_SHA $AB_SHA zurueck 0 1" > "$B/.release-laeuft"; touch -d "+1 minute" "$B/.release-vorher"; lauf || true
+ok "Vermerk älter als der letzte erfolgreiche Release: verworfen, kein Rückfall" '[ "$(kopf)" = "$AB_SHA" ] && [ ! -e "$B/.release-laeuft" ] && ! grep -q "^compose" "$T/out.txt"'
+touch "$B/.release-vorher"
+O_SHA=$(commit abbruch-repariert x "sed -i 's/ kaputt(//' '$T/src/app/api/index.php'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$O_SHA" "$O_SHA" > "$T/state.json"; lauf || true; C_SHA=$AB_SHA   # Ausgangslage der folgenden Prüfungen
 
 # Sicherung vor dem Release mit dem Skript des NEUEN Commits (ein defektes altes Skript blockiert die Korrektur nicht)
 ok "temporäres Sicherungsskript steht in .gitignore" 'git -C "$REPO" check-ignore -q deploy/.sichern-release.sh'
@@ -262,10 +317,10 @@ printf 'COMPOSE_FILE=docker-compose.yml:deploy/anmeldung/docker-compose.anmeldun
 I_SHA=$(commit image x "echo '# Update 2' >> '$T/src/deploy/image/Dockerfile'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$I_SHA" "$I_SHA" > "$T/state.json"
 lauf || true
-ok "Image geändert mit COMPOSE_FILE: gebaut, umgetaggt, beide Anwendungs-Container neu erstellt (ADR-007)" '[ "$(kopf)" = "$I_SHA" ] && [ "$(st ok)" = True ] \
+ok "Image geändert mit COMPOSE_FILE: gebaut, umgetaggt, alle Container mit diesem Image neu erstellt (ADR-007, auch postausgang)" '[ "$(kopf)" = "$I_SHA" ] && [ "$(st ok)" = True ] \
   && grep -q "^compose build --pull app \[STAFL_APP_VERSION=release-neu\]" "$T/out.txt" \
   && grep -q "^docker tag stafl-app:lokal stafl-app:release-vorher" "$T/out.txt" && grep -q "^docker tag stafl-app:release-neu stafl-app:lokal" "$T/out.txt" \
-  && grep -qx "compose up -d --force-recreate app app-mitarbeiter" "$T/out.txt"'
+  && grep -qx "compose up -d --force-recreate app app-mitarbeiter postausgang" "$T/out.txt"'
 ok "Image mit dem neuen Bauplan gebaut, bevor der Code wechselt" 'grep -q "^bau-stand $I0_SHA app-alt # Update 2" "$T/out.txt"'
 J_SHA=$(commit nur-code x "echo '<!-- j -->' >> '$T/src/app/index.html'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$J_SHA" "$J_SHA" > "$T/state.json"
@@ -286,7 +341,7 @@ Q_SHA=$(commit image-defekt x "echo '# Update 4' >> '$T/src/deploy/image/Dockerf
 printf '{"release":"%s","ci_ok":["%s"]}' "$Q_SHA" "$Q_SHA" > "$T/state.json"
 lauf || true
 ok "Image geändert, Release defekt: zurück, altes Image wieder aktiv" '[ "$(kopf)" = "$P_SHA" ] && [ "$(st ok)" = False ] && grep -q "zurückgesetzt" "$B/daten/deployment.php" \
-  && grep -q "^docker tag stafl-app:release-vorher stafl-app:lokal" "$T/out.txt" && [ "$(grep -cx "compose up -d --force-recreate app app-mitarbeiter" "$T/out.txt")" = 2 ]'
+  && grep -q "^docker tag stafl-app:release-vorher stafl-app:lokal" "$T/out.txt" && [ "$(grep -cx "compose up -d --force-recreate app app-mitarbeiter postausgang" "$T/out.txt")" = 2 ]'
 # release-vorher hielt danach das Image von P (aktiv), nicht das von J (.release-vorher): der Notfall-Rückfall auf J baut J's Image
 zurueck || true
 ok "… Notfall-Rückfall danach: Image aus dem Bauplan des vorherigen Stands gebaut, nicht das aktive für dessen Code getaggt" '[ "$(kopf)" = "$J_SHA" ] \
@@ -296,12 +351,33 @@ S_SHA=$(commit repariert2 x "sed -i 's/ kaputt(//' '$T/src/app/api/index.php'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$S_SHA" "$S_SHA" > "$T/state.json"
 lauf || true
 ok "reparierter Release mit Image geht live" '[ "$(kopf)" = "$S_SHA" ] && [ "$(st ok)" = True ]'
+IA_SHA=$(commit image-abbruch x "echo '# Update 4b' >> '$T/src/deploy/image/Dockerfile'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$IA_SHA" "$IA_SHA" > "$T/state.json"
+echo "tag stafl-app:release-neu stafl-app:lokal" > "$T/abbruch"; lauf || true
+ok "Testvoraussetzung: beim Umtaggen abgebrochen, alter Code, altes Image gemerkt" '[ "$(kopf)" = "$S_SHA" ] && grep -q "^docker tag stafl-app:lokal stafl-app:release-vorher" "$T/out.txt" && [ -e "$B/.release-laeuft" ]'
+lauf || true
+ok "vor dem Codewechsel abgebrochen: nachgeholt, das gemerkte alte Image dabei nicht mit dem neuen überschrieben" '[ "$(kopf)" = "$IA_SHA" ] && [ "$(st ok)" = True ] \
+  && grep -q "^docker tag stafl-app:release-neu stafl-app:lokal" "$T/out.txt" && ! grep -q "^docker tag stafl-app:lokal" "$T/out.txt" && [ "$(cat "$B/.release-vorher")" = "$S_SHA" ]'
 # Zwei Anwendungs-Container (ADR-007): nur die Apache-Konfiguration der Anmeldung geändert → nur die Mitarbeiter-Hosts neu
 OA_SHA=$(commit apache-oidc-2 x "echo '# geändert 2' >> '$T/src/deploy/anmeldung/apache-oidc.conf'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$OA_SHA" "$OA_SHA" > "$T/state.json"
 lauf || true
 ok "COMPOSE_FILE, Apache-Konfiguration der Anmeldung geändert: nur app-mitarbeiter neu erstellt" '[ "$(kopf)" = "$OA_SHA" ] && [ "$(st ok)" = True ] \
   && grep -qx "compose up -d --force-recreate app-mitarbeiter" "$T/out.txt" && ! grep -qE "^compose up -d --force-recreate( app)?$" "$T/out.txt"'
+# Härtung der Kundenseite (kunde-php.ini, kunde-apache.conf, ebenfalls einzeln eingebunden): nur deren Container neu, sonst
+# meldete das Release Erfolg und die Kundenseite liefe mit der alten Fassung weiter
+KP_SHA=$(commit kunde-php x "echo '; geändert' >> '$T/src/deploy/anmeldung/kunde-php.ini'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$KP_SHA" "$KP_SHA" > "$T/state.json"
+lauf || true
+ok "Härtung der Kundenseite geändert (kunde-php.ini): nur app neu erstellt" '[ "$(kopf)" = "$KP_SHA" ] && [ "$(st ok)" = True ] && [ "$(grep "^compose up" "$T/out.txt")" = "compose up -d --force-recreate app" ]'
+zurueck || true
+ok "… ebenso beim Notfall-Rückfall" '[ "$(kopf)" = "$OA_SHA" ] && [ "$(grep "^compose up" "$T/out.txt")" = "compose up -d --force-recreate app" ]'
+rm -f "$B/.release-abgelehnt"
+OA_SHA=$(commit kunde-apache x "echo '# geändert' >> '$T/src/deploy/anmeldung/kunde-apache.conf'; echo '# geändert 3' >> '$T/src/deploy/anmeldung/apache-oidc.conf'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$OA_SHA" "$OA_SHA" > "$T/state.json"
+lauf || true
+ok "Apache-Konfiguration beider Seiten geändert (kunde-apache.conf, apache-oidc.conf): beide neu erstellt, sonst nichts" '[ "$(kopf)" = "$OA_SHA" ] \
+  && [ "$(grep "^compose up" "$T/out.txt")" = "compose up -d --force-recreate app app-mitarbeiter" ]'
 # Mitarbeiter-Hosts antworten nach dem Einspielen nicht (eigener Container ausgefallen): zurück, obwohl die Kundenseite antwortet
 MT_SHA=$(commit ma-tot x "echo '<!-- ma -->' >> '$T/src/app/index.html'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$MT_SHA" "$MT_SHA" > "$T/state.json"
@@ -321,7 +397,7 @@ zurueck_lage() { # aktiv vorher: Lage wie nach einem erfolgreichen Release von <
   git -C "$B" reset -q --hard "$1"
   printf '%s\n{"ok":true,"sha":"%s","vorher":"%s"}' '<?php http_response_code(404); exit; ?>' "$1" "$2" > "$B/daten/deployment.php"
   printf '%s\n' "$2" > "$B/.release-vorher"
-  rm -f "$B/.release-abgelehnt"
+  rm -f "$B/.release-abgelehnt" "$B/.release-laeuft"
 }
 ZC_SHA=$(commit rueck-ergaenzung x "echo '# rueck' >> '$T/src/deploy/anmeldung/docker-compose.anmeldung.yml'")
 ZI_SHA=$(commit rueck-image x "echo '# Rueck 1' >> '$T/src/deploy/image/Dockerfile'")
@@ -329,7 +405,43 @@ git -C "$B" fetch -q origin main
 zurueck_lage "$ZC_SHA" "$E_SHA"; zurueck || true
 ok "Notfall-Rückfall, Ergänzungsdatei unterscheidet sich: alle Container neu erstellt" '[ "$(kopf)" = "$E_SHA" ] && grep -qx "compose up -d --force-recreate" "$T/out.txt" \
   && ! grep -qE "^(docker|compose build)" "$T/out.txt" && [ "$(cat "$B/.release-abgelehnt")" = "$ZC_SHA" ]'
+ok "Notfall-Rückfall: Status nennt den aktiven Stand" '[ "$(st ok)" = False ] && [ "$(st sha)" = "$E_SHA" ] && grep -q "Von Hand" "$B/daten/deployment.php"'
 zurueck || true; ok "Notfall-Rückfall erneut: nichts mehr zu tun" '[ "$(kopf)" = "$E_SHA" ] && grep -q "bereits aktiv" "$T/out.txt"'
+# docker compose up scheitert beim Notfall-Rückfall: nie als erledigt melden, erneuter Aufruf bzw. nächster Lauf vollendet ihn
+zurueck_lage "$ZC_SHA" "$E_SHA"; touch "$T/up-fehler-einmal"; RC=0; zurueck || RC=$?
+ok "Notfall-Rückfall, Container lassen sich nicht neu erstellen: Fehler und nächster Schritt genannt" '[ "$RC" = 1 ] && grep -q "NICHT FERTIG" "$T/out.txt" && ! grep -q "Zurückgesetzt auf" "$T/out.txt"'
+RC=0; zurueck || RC=$?
+ok "… erneuter Aufruf erstellt die Container neu" '[ "$RC" = 0 ] && [ "$(kopf)" = "$E_SHA" ] && grep -qx "compose up -d --force-recreate" "$T/out.txt" && grep -q "Zurückgesetzt auf" "$T/out.txt" \
+  && [ "$(cat "$B/.release-abgelehnt")" = "$ZC_SHA" ] && [ ! -e "$B/.release-laeuft" ]'
+zurueck_lage "$ZC_SHA" "$E_SHA"; touch "$T/up-fehler-einmal" "$B/.release-modus"; zurueck || true
+printf '#!/bin/sh\necho "$*" >> "%s/systemctl.txt"\n' "$T" > "$T/systemctl"; chmod +x "$T/systemctl"
+printf '[Unit]\nDescription=x\n\n[Service]\nType=oneshot\nExecStart=/x\n' > "$T/wochenangebot-update.service"; export WA_UNITS="$T"
+RC=0; PATH="$T:$PATH" SKRIPT=aktualisieren.sh lauf || RC=$?
+ok "… oder der nächste Lauf des Timers (aktualisieren.sh)" '[ "$RC" = 1 ] && [ "$(kopf)" = "$E_SHA" ] && grep -qx "compose up -d --force-recreate" "$T/out.txt" \
+  && [ "$(cat "$B/.release-abgelehnt")" = "$ZC_SHA" ] && [ ! -e "$B/.release-laeuft" ]'
+ok "aktualisieren.sh trägt die Gesamtfrist in eine ältere Unit nach" '[ "$(sed -n "/^\[Service\]/,\$p" "$T/wochenangebot-update.service" | grep -cx "TimeoutStartSec=2h")" = 1 ] && grep -qx daemon-reload "$T/systemctl.txt"'
+# Notfall-Rückfall, während ein Release noch geprüft wird: wartet dessen Ende ab
+PA_SHA=$(commit parallel x "echo '<!-- parallel -->' >> '$T/src/app/index.html'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$PA_SHA" "$PA_SHA" > "$T/state.json"
+im_test() { i=0; while [ "$(kopf)" != "$PA_SHA" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done; }   # Codewechsel des Laufs im Hintergrund abwarten
+zurueck_lage "$E_SHA" "$OA_SHA"
+AUS="$T/lauf.txt" PAUSE_TEST=0.5 MA_URL_TEST="http://127.0.0.1:9" lauf & LAUF=$!
+im_test; RC=0; PATH="$T:$PATH" SKRIPT=aktualisieren.sh lauf || RC=$?
+ok "Gesamtfrist nur einmal eingetragen" '[ "$(grep -c "^TimeoutStartSec=" "$T/wochenangebot-update.service")" = 1 ] && [ "$(grep -cx daemon-reload "$T/systemctl.txt")" = 1 ]'
+ok "zweiter Lauf des Timers während eines Release: tut nichts" '[ "$RC" = 0 ] && grep -q "Ein anderer Lauf" "$T/out.txt"'
+RC=0; zurueck || RC=$?; wait "$LAUF" || true
+ok "Notfall-Rückfall, während ein Release geprüft und dann selbst zurückgenommen wird: kein zweiter Schritt zurück" '[ "$RC" = 1 ] && [ "$(kopf)" = "$E_SHA" ] \
+  && grep -q "wird gerade eingespielt und geprüft" "$T/out.txt" && grep -q "nichts weiter geändert" "$T/out.txt" && [ "$(st sha)" = "$E_SHA" ] && [ "$(cat "$B/.release-vorher")" = "$OA_SHA" ]'
+zurueck_lage "$E_SHA" "$OA_SHA"
+AUS="$T/lauf.txt" PAUSE_TEST=1 lauf & LAUF=$!
+im_test; RC=0; zurueck || RC=$?; wait "$LAUF" || true
+ok "Notfall-Rückfall, während ein Release erfolgreich geprüft wird: genau ein Stand zurück, Status nennt ihn" '[ "$RC" = 0 ] && grep -q "Release eingespielt" "$T/lauf.txt" && [ "$(kopf)" = "$E_SHA" ] \
+  && [ "$(cat "$B/.release-vorher")" = "$E_SHA" ] && [ "$(st sha)" = "$E_SHA" ] && [ "$(st ok)" = False ] && [ "$(cat "$B/.release-abgelehnt")" = "$PA_SHA" ]'
+( cd "$B" && exec 8> .release-sperre && flock 8 && exec sleep 60 ) & HALTER=$!
+i=0; while flock -n "$B/.release-sperre" true && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+zurueck_lage "$ZC_SHA" "$E_SHA"; RC=0; WA_WARTEN=1 zurueck || RC=$?
+ok "Notfall-Rückfall, anderer Lauf wird nicht fertig: nichts geändert, Weg genannt" '[ "$RC" = 1 ] && [ "$(kopf)" = "$ZC_SHA" ] && grep -q "systemctl stop wochenangebot-update.service" "$T/out.txt"'
+kill "$HALTER"; wait "$HALTER" 2>/dev/null || true; rm -f "$B/.release-modus"
 # Ziel des Notfall-Rückfalls nur aus .release-vorher – daten/deployment.php kann der Container ändern
 zurueck_lage "$ZC_SHA" "$E_SHA"; printf '%s\n{"vorher":"%s"}' '<?php http_response_code(404); exit; ?>' "$X_SHA" > "$B/daten/deployment.php"; zurueck || true
 ok "Notfall-Rückfall: Ziel aus .release-vorher, verändertes daten/deployment.php ohne Wirkung" '[ "$(kopf)" = "$E_SHA" ]'
@@ -337,11 +449,12 @@ zurueck_lage "$ZC_SHA" "$E_SHA"; rm -f "$B/.release-vorher"; printf '%s\n{"vorhe
 ok "Übergang ohne .release-vorher: Stand aus daten/deployment.php nur, wenn Vorgänger des aktiven Stands" '[ "$RC" != 0 ] && [ "$(kopf)" = "$ZC_SHA" ] && grep -q "kein Vorgänger" "$T/out.txt"'
 zurueck_lage "$ZC_SHA" "$E_SHA"; rm -f "$B/.release-vorher"; zurueck || true
 ok "Übergang ohne .release-vorher: Vorgänger aus daten/deployment.php mit Hinweis" '[ "$(kopf)" = "$E_SHA" ] && grep -q ".release-vorher fehlt" "$T/out.txt"'
+rm -f "$T/kein-vorher"   # wie nach einem erfolgreichen Release: bisheriges Image gemerkt
 zurueck_lage "$ZI_SHA" "$ZC_SHA"; zurueck || true
-ok "Notfall-Rückfall, Image unterscheidet sich: gemerktes Image wieder aktiv, nur die Anwendungs-Container neu erstellt" '[ "$(kopf)" = "$ZC_SHA" ] \
-  && grep -qx "docker tag stafl-app:release-vorher stafl-app:lokal" "$T/out.txt" && grep -qx "compose up -d --force-recreate app app-mitarbeiter" "$T/out.txt" \
+ok "Notfall-Rückfall, Image unterscheidet sich: gemerktes Image wieder aktiv, nur die Container mit diesem Image neu erstellt" '[ "$(kopf)" = "$ZC_SHA" ] \
+  && grep -qx "docker tag stafl-app:release-vorher stafl-app:lokal" "$T/out.txt" && grep -qx "compose up -d --force-recreate app app-mitarbeiter postausgang" "$T/out.txt" \
   && ! grep -qx "compose up -d --force-recreate" "$T/out.txt" && ! grep -q "^compose build" "$T/out.txt" && ! grep -q "image prune" "$T/out.txt"'
-touch "$T/tag-fehler"
+touch "$T/tag-fehler"; rm -f "$T/kein-vorher"
 zurueck_lage "$ZI_SHA" "$ZC_SHA"; RC=0; zurueck || RC=$?
 ok "Notfall-Rückfall, gemerktes Image lässt sich nicht taggen: Abbruch ohne Codewechsel" '[ "$RC" != 0 ] && [ "$(kopf)" = "$ZI_SHA" ] \
   && grep -q "Rückfall abgebrochen" "$T/out.txt" && ! grep -qE "^compose (up|build)" "$T/out.txt" && git -C "$B" diff --quiet HEAD && [ ! -e "$B/.release-abgelehnt" ]'
@@ -350,7 +463,7 @@ touch "$T/kein-vorher"
 zurueck_lage "$ZI_SHA" "$ZC_SHA"; zurueck || true
 ok "Notfall-Rückfall, gemerktes Image fehlt: Meldung, Bau aus dem alten Bauplan vor dem Codewechsel" '[ "$(kopf)" = "$ZC_SHA" ] \
   && grep -q "release-vorher fehlt" "$T/out.txt" && grep -qx "compose build app" "$T/out.txt" && grep -qx "bau-stand $ZI_SHA app-alt # Update 5" "$T/out.txt" \
-  && grep -qx "compose up -d --force-recreate app app-mitarbeiter" "$T/out.txt"'
+  && grep -qx "compose up -d --force-recreate app app-mitarbeiter postausgang" "$T/out.txt"'
 touch "$T/bau-fehler"
 zurueck_lage "$ZI_SHA" "$ZC_SHA"; RC=0; zurueck || RC=$?
 ok "Notfall-Rückfall, Bau scheitert: Abbruch ohne Codewechsel" '[ "$RC" != 0 ] && [ "$(kopf)" = "$ZI_SHA" ] && grep -q "Rückfall abgebrochen" "$T/out.txt" \
