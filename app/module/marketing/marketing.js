@@ -558,7 +558,7 @@
     $('#bt-veroeff-felder').dataset.fuer = e ? e.id + ':' + e.rev : '';
     $('#bt-veroeff-felder').innerHTML = gewaehlt.map((k) => { const v = vorhanden[k] || { url: ver[k] || '', ...(erg[k] || {}) }; return `<div class="mkt-vk" data-vk="${esc(k)}"><b>${esc(kanalKurz(k))}</b>
       <input type="url" data-v="url" value="${esc(v.url || '')}" placeholder="Link zum Beitrag" aria-label="Link ${esc(kanalKurz(k))}"${dis}>
-      <div class="mkt-felder drei"><label>Reichweite<input type="number" min="0" data-v="reichweite" value="${esc(v.reichweite ?? '')}"${dis}></label><label>Interaktionen<input type="number" min="0" data-v="interaktionen" value="${esc(v.interaktionen ?? '')}"${dis}></label><label>Aufrufe<input type="number" min="0" data-v="aufrufe" value="${esc(v.aufrufe ?? '')}"${dis}></label></div></div>`; }).join('')
+      <div class="mkt-felder drei"><label>Reichweite<input type="text" inputmode="numeric" maxlength="20" data-v="reichweite" value="${esc(v.reichweite ?? '')}"${dis}></label><label>Interaktionen<input type="text" inputmode="numeric" maxlength="20" data-v="interaktionen" value="${esc(v.interaktionen ?? '')}"${dis}></label><label>Aufrufe<input type="text" inputmode="numeric" maxlength="20" data-v="aufrufe" value="${esc(v.aufrufe ?? '')}"${dis}></label></div></div>`; }).join('')
       || '<p class="mkt-klein">Kanäle wählen, um Links und Kennzahlen einzutragen.</p>';
   }
   function zeichneAblauf(e) {
@@ -637,7 +637,7 @@
         const k = z.dataset.vk, url = $('[data-v="url"]', z).value.trim();
         if (url) f.veroeffentlicht[k] = url;
         const zahlen = { reichweite: $('[data-v="reichweite"]', z).value, interaktionen: $('[data-v="interaktionen"]', z).value, aufrufe: $('[data-v="aufrufe"]', z).value };
-        if (Object.values(zahlen).some((v) => v !== '')) f.ergebnisse[k] = Object.fromEntries(Object.entries(zahlen).map(([n, v]) => [n, v === '' ? null : Number(v)]));
+        if (Object.values(zahlen).some((v) => v !== '')) f.ergebnisse[k] = Object.fromEntries(Object.entries(zahlen).map(([n, v]) => [n, v === '' ? null : v]));
       }
     }
     return f;

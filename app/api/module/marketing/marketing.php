@@ -169,7 +169,7 @@ function mkt_wahl($v, array $erlaubt, string $was, bool $leer = true): string
 function mkt_zahl($v, string $was): ?int
 {
     if ($v === null || $v === '') return null;
-    if (is_string($v)) $v = str_replace(['.', ' '], '', trim($v));
+    $v = zahl_text_de($v);   // „1.234“ = 1234, „12,5“ = 12,5
     if (!is_numeric($v) || (float)$v < 0 || (float)$v > 1e12) throw new InvalidArgumentException("$was: bitte eine Zahl ab 0 angeben.");
     return (int)round((float)$v);
 }

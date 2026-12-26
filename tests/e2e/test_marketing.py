@@ -188,6 +188,11 @@ st, r = Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {'veroeffen
 b1 = r.get('beitrag', {})
 check('Bearbeiter markiert freigegebenen Beitrag als veröffentlicht, mit Link und Kennzahlen', st == 200 and b1['status'] == 'veroeffentlicht' and b1.get('veroeffentlichtAm')
       and b1['veroeffentlicht'] == {'instagram': 'https://www.instagram.com/p/beispiel/'} and b1['ergebnisse'] == {'instagram': {'reichweite': 1200, 'interaktionen': 85, 'aufrufe': None}}, (st, r))
+for ein_, aus_ in (('1.234', 1234), ('1.234.567', 1234567), ('12,5', 13), ('12.5', 13)):   # deutsche Schreibweise
+    st, r = Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {'ergebnisse': {'instagram': {'reichweite': ein_}}}})
+    check(f'Kennzahl „{ein_}“ wird {aus_}', st == 200 and r['beitrag']['ergebnisse']['instagram']['reichweite'] == aus_, (st, r.get('error') or r['beitrag']['ergebnisse']))
+check('Kennzahl „viele“: 422', Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {'ergebnisse': {'instagram': {'reichweite': 'viele'}}}})[0] == 422)
+Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {'ergebnisse': b1['ergebnisse']}})
 check('Kennzahl negativ: 422', Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {'ergebnisse': {'instagram': {'reichweite': -5}}}})[0] == 422)
 check('Bearbeiter darf Veröffentlichtes nicht zurückstufen (403)', Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {}, 'status': 'produktion'})[0] == 403)
 st, r = Bb.call('marketing_beitrag_save', {'id': b2['id'], 'felder': {}, 'status': 'verworfen'})
@@ -541,6 +546,17 @@ with sync_playwright() as p:
     pg.click('#mkt-neu'); pg.fill('#bt-titel', 'Der nächste Beitrag'); frei(halten)
     check('Fenster gewechselt, bevor gespeichert war: der neue Beitrag bleibt offen, der alte ist gespeichert', pg.input_value('#bt-titel') == 'Der nächste Beitrag' and alle('Doppelter Beitrag')[0]['hook'] == 'Dritter Teil', pg.input_value('#bt-titel'))
     pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.click('#bt-verwerfen-ja'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
+    # Kennzahl mit Tausenderpunkt
+    s_ = alle('Doppelter Beitrag')[0]
+    for status_ in ('freigabe', 'geplant', 'veroeffentlicht'):
+        st, r = A.call('marketing_beitrag_save', {'id': s_['id'], 'rev': s_['rev'], 'felder': {'kanaele': ['instagram'], 'veroeffentlichung': f'{HEUTE.year + 1}-01-04'} if status_ == 'freigabe' else {}, 'status': status_})
+        assert st == 200, r
+        s_ = r['beitrag']
+    pg.reload(); pg.click('#mkt-tabs button[data-tab="liste"]')
+    pg.click(f'#tab-liste [data-oeffnen="{s_["id"]}"]'); pg.locator('[data-v="reichweite"]').press_sequentially('1.234.567'); pg.locator('[data-v="interaktionen"]').press_sequentially('12.500')
+    pg.click('#bt-speichern'); fertig('#bt-meldung', 'Gespeichert')
+    check('Kennzahlen mit Tausenderpunkt getippt: vollständig gespeichert', alle('Doppelter Beitrag')[0]['ergebnisse']['instagram'] == {'reichweite': 1234567, 'interaktionen': 12500, 'aufrufe': None}, alle('Doppelter Beitrag')[0]['ergebnisse'])
+    pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
     # Beitrag ansehen und schließen lässt Eingaben auf der Seite stehen
     pg.click('#mkt-tabs button[data-tab="uebersicht"]'); pg.fill('#idee-titel', 'Noch nicht gespeichert')
     pg.click('#mkt-neu'); pg.fill('#bt-titel', 'Beitrag neben der Idee'); pg.click('#bt-speichern'); fertig('#bt-meldung', 'Gespeichert')
