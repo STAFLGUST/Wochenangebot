@@ -782,7 +782,19 @@
         <td class="lg-zahl" data-label="Frist">${p.fristTage ? zahl(p.fristTage) + ' Tage' : '—'}</td><td data-label="E-Mail">${esc(p.email) || '—'}</td>
         <td data-label="Lademittel">${(p.lademittel || []).map((id) => esc(kurz(id))).join(', ')}</td><td>${p.aktiv ? '' : '<span class="lg-chip">inaktiv</span>'}</td></tr>`).join('')}</tbody></table>`
       : '<p class="lg-leerzeile">Noch keine Partner – einzeln anlegen oder das Datenpaket übernehmen.</p>';
-    $('#lg-e-lm').innerHTML = S.d.lademittel.map((l) => lmZeile(l)).join('');
+    if (!$('#lg-e-lm tr[data-id=""]') && !$$('#lg-e-lm [data-f]').some(lmGeaendert)) zeigeLademittel(S.d.lademittel);   // Lademittel in Arbeit bleiben stehen
+  }
+  const lmGeaendert = (i) => (i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
+  /* Lademittel zeichnen; eigene, noch nicht gespeicherte Eingaben und neue Zeilen bleiben. S.lmStand = Stand, auf dem die Eingaben beruhen */
+  function zeigeLademittel(liste) {
+    const tb = $('#lg-e-lm'), eigene = $$('tr:not([data-id=""]) [data-f]', tb).filter(lmGeaendert), neu = $$('tr[data-id=""]', tb);
+    S.lmStand = liste;
+    tb.innerHTML = liste.map((l) => lmZeile(l)).join('');
+    eigene.forEach((i) => {
+      const f = $(`tr[data-id="${CSS.escape(i.closest('tr').dataset.id)}"] [data-f="${i.dataset.f}"]`, tb);
+      if (f) { f.value = i.value; f.checked = i.checked; }
+    });
+    tb.append(...neu);
   }
   const lmZeile = (l) => `<tr data-id="${esc(l.id || '')}"><td data-label="Bezeichnung"><input class="lg-eingabe" data-f="name" maxlength="40" value="${esc(l.name || '')}" aria-label="Bezeichnung"></td>
     <td data-label="Kurzbez."><input class="lg-eingabe lg-kurz" data-f="kurz" maxlength="8" value="${esc(l.kurz || '')}" aria-label="Kurzbezeichnung"></td>
@@ -798,8 +810,8 @@
     const lademittel = $$('#lg-e-lm tr').map((tr) => ({ ...(tr.dataset.id ? { id: tr.dataset.id } : {}), name: $('[data-f="name"]', tr).value.trim(), kurz: $('[data-f="kurz"]', tr).value.trim(),
       winabNr: $('[data-f="winabNr"]', tr).value.trim(), wert: $('[data-f="wert"]', tr).value.trim(), aktiv: $('[data-f="aktiv"]', tr).checked }))
       .filter((l) => l.id || l.name);
-    const d = await senden(ev.target, 'leergut_lademittel_save', { lademittel });
-    if (d) { toast('Lademittel gespeichert'); await neuLaden(); }
+    const d = await senden(ev.target, 'leergut_lademittel_save', { lademittel, vorher: S.lmStand });
+    if (d) { $('#lg-e-lm').innerHTML = ''; zeigeLademittel(d.lademittel); toast('Lademittel gespeichert'); await neuLaden(); }
   });
 
   /* Datenpaket: Datei lesen → Vorschau prüfen → übernehmen */
@@ -1205,6 +1217,7 @@
     if (r.status === 401) { zeigeAnmeldung(); return null; }
     m.textContent = fehlerText(r, 'Speichern fehlgeschlagen');
     if (r.status === 409 && r.data.code === 'konflikt') await neuLaden();
+    if (r.data.lademittel) zeigeLademittel(r.data.lademittel);   // von jemand anderem geändert: neuer Stand mit den eigenen Eingaben
     return null;
   }
   /* Mengen aus Eingaben mit data-lm (und optional data-seite) einsammeln; ungültige markieren */

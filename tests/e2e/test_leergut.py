@@ -258,6 +258,12 @@ for name, aend in (('WinAB-Nr. doppelt', {'winabNr': '1'}), ('WinAB-Nr. mit Buch
     st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, **aend} if x['id'] == 'dolavbox' else x) for x in lm2]})
     check(f'Lademittel: {name} → 422', st == 422 and r.get('error'), (st, r))
 st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, 'winabNr': '8', 'kurz': 'DB'} if x['id'] == 'dolavbox' else x) for x in lm2]})
+lm3 = r['lademittel']
+st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, 'wert': 9} if x['id'] == 'h1' else x) for x in lm2], 'vorher': lm2})
+check('Lademittel: mit altem Stand („vorher“) → 409, nennt das geänderte Lademittel, nichts gespeichert', st == 409 and r.get('code') == 'konflikt' and '(Dolav-Box)' in r.get('error', '')
+      and r.get('lademittel') == lm3 and L.call('leergut_start')[1]['lademittel'] == lm3, (st, r))
+st, r = V.call('leergut_lademittel_save', {'lademittel': lm3, 'vorher': lm3})
+check('Lademittel: mit aktuellem Stand gespeichert', st == 200 and r['lademittel'] == lm3, (st, r))
 check('Lademittel: eigene WinAB-Nr. und Kurzbezeichnung', st == 200 and [(x['winabNr'], x['kurz']) for x in r['lademittel'] if x['id'] == 'dolavbox'] == [('8', 'DB')], r)
 
 # ── Datenpaket ──
@@ -1085,6 +1091,8 @@ with sync_playwright() as p:
 
     # Einstellungen: Partner, Lademittel, Datenpaket
     pg.click('#lg-tabs [data-tab="einstellungen"]')
+    lm_feld = lambda k, f: f'#lg-e-lm tr[data-id="{k}"] [data-f="{f}"]'   # noqa: E731
+    pg.fill(lm_feld('e2', 'wert'), '4,75'); pg.click('#lg-e-lm-plus'); pg.fill('#lg-e-lm tr:last-child [data-f="name"]', 'Dolly')   # noch nicht gespeichert
     pg.click('#lg-e-partner-neu'); pg.wait_for_selector('#dlg-partner[open]')
     check('Partner: Frist 14 Tage und E2/H1 vorgeschlagen', pg.input_value('#pa-frist') == '14' and pg.is_checked('#pa-lm input[value="e2"]') and pg.is_checked('#pa-lm input[value="h1"]'))
     pg.fill('#pa-name', 'UI-Kühlhaus'); pg.select_option('#pa-art', 'kuehlhaus'); pg.fill('#pa-email', 'kein-at')
@@ -1102,6 +1110,18 @@ with sync_playwright() as p:
           pg.input_value('#lg-e-lm tr[data-id="wk2"] [data-f="winabNr"]') == '7' and pg.input_value('#lg-e-lm tr[data-id="wk2"] [data-f="kurz"]') == 'WK2'
           and pg.input_value('#lg-e-lm tr[data-id="karton"] [data-f="winabNr"]') == '5' and not pg.is_checked('#lg-e-lm tr[data-id="karton"] [data-f="aktiv"]'))
     pg.screenshot(path=os.path.join(SH, 'leergut_einstellungen_1280.png'), full_page=True)
+    check('Lademittel in Arbeit bleiben stehen, wenn ein Partner gespeichert wird', pg.input_value(lm_feld('e2', 'wert')) == '4,75' and pg.input_value('#lg-e-lm tr:last-child [data-f="name"]') == 'Dolly')
+    # Ein zweiter Bearbeiter ändert H1, danach speichert die Seite mit altem Stand
+    V.call('leergut_lademittel_save', {'lademittel': [({**x, 'wert': 41.5} if x['id'] == 'h1' else x) for x in V.call('leergut_start')[1]['lademittel']]})
+    werte_ = lambda: {x['name']: x['wert'] for x in V.call('leergut_start')[1]['lademittel']}   # noqa: E731
+    alt_ = werte_()
+    pg.click('#lg-e-lm-form [type="submit"]'); pg.wait_for_function("document.querySelector('#lg-e-lm-meldung').textContent.includes('inzwischen geändert')")
+    pg.wait_for_function("document.querySelector('#lg-e-lm tr[data-id=\"h1\"] [data-f=\"wert\"]').value === '41,50'")
+    check('Lademittel: fremde Änderung wird genannt und angezeigt, eigene Eingaben bleiben, nichts überschrieben', werte_() == alt_ and pg.input_value(lm_feld('e2', 'wert')) == '4,75'
+          and pg.input_value('#lg-e-lm tr:last-child [data-f="name"]') == 'Dolly', (text(pg, '#lg-e-lm-meldung'), alt_, werte_()))
+    pg.click('#lg-e-lm-form [type="submit"]'); pg.wait_for_function("document.querySelector('#lg-toast').textContent === 'Lademittel gespeichert' && !!document.querySelector('#lg-e-lm tr[data-id=\"dolly\"]')")
+    neu_ = werte_()
+    check('… erneut gespeichert: beide Änderungen und das neue Lademittel da', [v for k, v in neu_.items() if v != alt_.get(k)] == [4.75] and 'Dolly' in neu_ and 41.5 in neu_.values(), neu_)
     pg.fill('#lg-e-lm tr[data-id="e2"] [data-f="wert"]', '6,25'); pg.click('#lg-e-lm-form [type="submit"]')
     from umgebung import until as _until   # gespeicherten Stand abwarten (das Feld zeigt den Wert schon vor dem Speichern)
     check('Oberfläche: Wert E2 geändert (6,25 €)', _until(lambda: V.call('leergut_start')[1]['lademittel'][0]['wert'] == 6.25, timeout=10))

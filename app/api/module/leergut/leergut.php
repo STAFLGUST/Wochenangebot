@@ -256,6 +256,18 @@ function lg_lademittel_pruefen($v, array $alt): array
     foreach ($altNach as $id => $a) if (!in_array($id, $ids, true)) throw new InvalidArgumentException('Lademittel „' . ($a['name'] ?? $id) . '“ kann nicht entfernt werden – bitte deaktivieren.');
     return $out;
 }
+/* Namen der Lademittel, die jemand anderes geändert oder angelegt hat, seit die Seite sie geladen hat („vorher“; ältere Oberflächen
+   schicken es nicht) */
+function lg_lademittel_fremd($vorher, array $alt): array
+{
+    if (!is_array($vorher)) return [];
+    $stand = function ($l) { return [(string)($l['name'] ?? ''), (string)($l['kurz'] ?? ''), (string)($l['winabNr'] ?? ''), isset($l['wert']) ? (float)$l['wert'] : null, (bool)($l['aktiv'] ?? true)]; };
+    $da = [];
+    foreach ($vorher as $l) if (is_array($l) && is_string($l['id'] ?? null)) $da[$l['id']] = $stand($l);
+    $fremd = [];
+    foreach ($alt as $l) if (($da[$l['id']] ?? null) !== $stand($l)) $fremd[] = (string)$l['name'];
+    return $fremd;
+}
 function lg_partner_pruefen(array $b, ?array $alt, array $stamm): array
 {
     $row = $alt ?? [];
