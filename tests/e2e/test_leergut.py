@@ -1678,6 +1678,19 @@ with sync_playwright() as p:
     check('Kontoauszug UI: zweimal dieselbe Datei – „Alles schon erfasst“, Übernehmen gesperrt', 'Alles schon erfasst' in text(pg, '#ka-meldung') and pg.is_disabled('#ka-uebernehmen')
           and [kachel(n) for n in ('neu', 'gleich', 'abstimmungenNeu', 'abstimmungenDa')] == ['0', '5', '0', '4'], text(pg, '#ka-vorschau'))
     pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    # Datei gewählt, Fenster geschlossen, anderes Konto: die verspätete Vorschau des ersten Kontos erscheint nicht im Fenster des zweiten
+    halten = zurueckhalten(pg, '**/api/?action=leergut_konto_import')
+    pg.click(f'#lg-k-liste [data-konto="{P3}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Handy')")
+    with pg.expect_request('**/api/?action=leergut_konto_import'):
+        pg.set_input_files('#ka-datei', xlsx)
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    pg.click(f'#lg-k-liste [data-konto="{P4}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Anfang')")
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-vorschau .lg-vorschau')
+    vor_ = text(pg, '#ka-vorschau')
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_konto_import')
+    check('Kontoauszug UI: verspätete Vorschau eines anderen Kontos wird verworfen', text(pg, '#ka-vorschau') == vor_ and 'test-spedition anfang' in text(pg, '#ka-kopf').lower(), text(pg, '#ka-vorschau')[:300])
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    pg.click(f'#lg-k-liste [data-konto="{P2}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Excel')")
     # Dateien mit Fehlern in Kopfzeilen und Monaten: klare Meldung, nichts zu übernehmen
     import openpyxl
 

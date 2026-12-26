@@ -655,7 +655,7 @@
   $('#ka-datei').addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = '';
     if (!f) return;
-    const partner = S.kontoId, meldung = $('#ka-meldung'), hilfe = $('#ka-hilfe'), knopf = $('#ka-uebernehmen');
+    const partner = S.kontoId, meldung = $('#ka-meldung'), hilfe = $('#ka-hilfe'), knopf = $('#ka-uebernehmen'), lauf = S.kaLauf = {};
     S.kontoauszug = null; knopf.disabled = true; knopf.textContent = 'Übernehmen'; $('#ka-vorschau').innerHTML = '';
     hilfe.hidden = true; hilfe.textContent = '';   // erst die geprüfte Vorschau sagt, welcher Modus gilt
     $('#ka-kopf').textContent = `${partnerName(partner)} · ${f.name}`;
@@ -667,9 +667,10 @@
       const b = new Uint8Array(await f.arrayBuffer());
       if (b[0] !== 0x50 || b[1] !== 0x4b) throw new Error('Bitte eine Excel-Datei im Format .xlsx wählen.');
       st = leseKonto(await window.StockCore.readStockWorkbook(b.buffer, f.name), f.name, partner);
-    } catch (e) { meldung.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    } catch (e) { if (S.kaLauf === lauf) meldung.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
     const r = await api('leergut_konto_import', { ...st.body, vorschau: true });
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (S.kaLauf !== lauf) return;   // inzwischen andere Datei oder anderes Konto gewählt
     if (r.status !== 200 || !r.data.ok) { meldung.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
     if ((r.data.fehler || []).length) {
       const wo = (x) => (x.teil === 'bewegungen' ? `Blatt „Pro Tag“, Zeile ${zahl(st.zeilen[x.zeile - 1])}` : `Stand Monatsende, ${datum((st.body.abstimmungen[x.zeile - 1] || {}).stichtag)}`);
