@@ -9,17 +9,18 @@ declare(strict_types=1);
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php bzw. api/postausgang.php nutzbar
 
 const POSTAUSGANG_MAX = 500;                     // offene Aufträge höchstens (Überlauf: postausgang_kuerzen, zuerst die ältesten Hinweise)
-const POSTAUSGANG_WIEDERHOLEN = [60, 300, 1800];   // Bestellwunsch nicht zugestellt: neue Versuche nach 1, 5 und 30 Minuten
+const POSTAUSGANG_WIEDERHOLEN = [60, 300, 1800];   // nicht zugestellt: neue Versuche nach 1, 5 und 30 Minuten …
+const POSTAUSGANG_MELDEN_VERSUCHE = 24;          // … Benachrichtigungen danach stündlich, bis zu so vielen Versuchen
+const POSTAUSGANG_ANLAUF = 900;                  // bricht der Dienst mitten in einem Auftrag ab, kommt der nach 15 Minuten wieder dran …
+const POSTAUSGANG_ANLAEUFE = 3;                  // … höchstens so oft, falls der Auftrag selbst den Abbruch auslöst
 const POSTAUSGANG_BEREIT = 900;                  // ohne Lebenszeichen des Dienstes seit 15 Minuten nimmt das Portal keine Bestellwünsche an
 const POSTAUSGANG_DURCHSICHT = 600;              // alle 10 Minuten alle Vorgänge auf liegengebliebene Versandaufträge prüfen
 /* Automatisch wiederholt wird nur, was nachweislich nicht beim Mailserver angekommen ist (Fehler vor der Übertragung der Nachricht
    oder ausdrückliche Ablehnung, app/api/mail.php). Unklare Fälle – z. B. Verbindung nach dem Senden abgebrochen – bleiben wie bisher
    für das bestätigte Nachsenden im Eingabebereich stehen (docs/bestell-mailversand.md: kein unbeaufsichtigter Doppelversand). */
 const POSTAUSGANG_SICHER_NICHT_ZUGESTELLT = '/^(Keine Verbindung zum Mailserver|Mailserver nicht bereit|Begrüßung|Der Mailserver bietet keine Verschlüsselung|Verschlüsselung –|Verschlüsselte Verbindung zum Mailserver fehlgeschlagen|Anmeldung am Mailserver|Unverschlüsselter Versand ist nur|Das gespeicherte Postfach-Passwort kann nicht entschlüsselt|Absender abgelehnt|Empfänger abgelehnt|Versand abgelehnt|Nachricht abgelehnt|E-Mail-Versand ist nicht eingerichtet|Versand pausiert)/u';
-function postausgang_wiederholbar(array $j): bool
-{
-    return ($j['state'] ?? '') === 'failed' && preg_match(POSTAUSGANG_SICHER_NICHT_ZUGESTELLT, (string)($j['error'] ?? '')) === 1;
-}
+function postausgang_nicht_zugestellt(string $fehler): bool { return preg_match(POSTAUSGANG_SICHER_NICHT_ZUGESTELLT, $fehler) === 1; }
+function postausgang_wiederholbar(array $j): bool { return ($j['state'] ?? '') === 'failed' && postausgang_nicht_zugestellt((string)($j['error'] ?? '')); }
 
 /* Kundenseite: Aufträge nur ablegen, nie selbst senden */
 function postausgang_warteschlange(): bool { return env_str('WA_POSTAUSGANG') === 'warteschlange'; }
@@ -76,24 +77,32 @@ function postausgang_lauf(?int $jetzt = null): array
 {
     $jetzt ??= time();
     $r = ['erledigt' => 0, 'wieder' => 0, 'fehler' => 0];
-    // fällige Aufträge übernehmen (aus der Liste nehmen; erneute Versuche werden neu abgelegt)
+    // fällige Aufträge übernehmen; sie bleiben in der Liste, bis sie erledigt sind (Neustart während des Versands)
     $faellig = with_lock('postausgang', function () use ($jetzt) {
-        $liste = postausgang_liste(); $jetztDran = []; $rest = [];
-        foreach ($liste as $a) { if ((int)($a['faellig'] ?? 0) <= $jetzt) $jetztDran[] = $a; else $rest[] = $a; }
-        if ($jetztDran) store_write('postausgang', ['auftraege' => $rest]);
+        $jetztDran = $liste = [];
+        foreach (postausgang_liste() as $a) {
+            if ((int)($a['faellig'] ?? 0) <= $jetzt) {
+                if (!is_string($a['id'] ?? null) || $a['id'] === '') $a['id'] = bin2hex(random_bytes(8));
+                $a = ['faellig' => $jetzt + POSTAUSGANG_ANLAUF, 'anlauf' => (int)($a['anlauf'] ?? 0) + 1] + $a;
+                $jetztDran[] = $a;
+            }
+            $liste[] = $a;
+        }
+        if ($jetztDran) store_write('postausgang', ['auftraege' => $liste]);
         return $jetztDran;
     });
     foreach ($faellig as $a) {
+        $nochmal = null;
         try {
+            if ($a['anlauf'] > POSTAUSGANG_ANLAEUFE) throw new RuntimeException('dreimal mitten im Versand abgebrochen, verworfen');
             $nochmal = postausgang_ausfuehren($a);
-            if ($nochmal === null) { $r['erledigt']++; continue; }
-            if ($nochmal === false) { $r['fehler']++; continue; }
-            postausgang_wieder($a, $nochmal); $r['wieder']++;
+            $r[$nochmal === null ? 'erledigt' : ($nochmal === false ? 'fehler' : 'wieder')]++;
         } catch (Throwable $e) {
             store_rollback();
             $r['fehler']++;
             error_log('[postausgang] ' . ($a['art'] ?? '?') . ': ' . $e->getMessage());
         }
+        postausgang_abhaken($a, is_int($nochmal) ? $nochmal : null);
     }
     // Lebenszeichen (höchstens einmal je Minute) und ob überhaupt ein Postfach eingerichtet ist – mit der Marke der Durchsicht vor
     // der Durchsicht geschrieben: ihr Abbruch an der Speichergrenze ist nicht abfangbar und darf Lebenszeichen und Marke nicht verhindern.
@@ -168,7 +177,10 @@ function postausgang_ausfuehren(array $a)
 {
     switch ($a['art'] ?? '') {
         case 'bestellung': return postausgang_bestellung((string)($a['nr'] ?? ''), (int)($a['versuche'] ?? 0));
-        case 'benachrichtigung': notify_verarbeiten(postausgang_ereignisse($a['items'] ?? null)); return null;
+        case 'benachrichtigung':
+            if (!notify_verarbeiten(postausgang_ereignisse($a['items'] ?? null))) return null;
+            $n = (int)($a['versuche'] ?? 0);
+            return POSTAUSGANG_WIEDERHOLEN[$n] ?? ($n < POSTAUSGANG_MELDEN_VERSUCHE ? 3600 : false);
         case 'hinweis': postausgang_hinweis($a); return null;
     }
     error_log('[postausgang] unbekannter Auftrag: ' . ($a['art'] ?? '?'));
@@ -230,13 +242,12 @@ function postausgang_bestellung(string $nr, int $versuche)
     if (!$offen) return null;
     return POSTAUSGANG_WIEDERHOLEN[$versuche] ?? false;
 }
-function postausgang_wieder(array $a, int $sekunden): void
+/* Auftrag aus der Liste nehmen; mit $sekunden kommt er nach dieser Zeit erneut dran */
+function postausgang_abhaken(array $a, ?int $sekunden): void
 {
-    $a['versuche'] = (int)($a['versuche'] ?? 0) + 1;
-    $a['faellig'] = time() + $sekunden;
-    with_lock('postausgang', function () use ($a) {
-        $liste = postausgang_liste();
-        $liste[] = $a;
+    with_lock('postausgang', function () use ($a, $sekunden) {
+        $liste = array_values(array_filter(postausgang_liste(), fn($x) => ($x['id'] ?? '') !== $a['id']));
+        if ($sekunden !== null) $liste[] = ['versuche' => (int)($a['versuche'] ?? 0) + 1, 'faellig' => time() + $sekunden, 'anlauf' => 0] + $a;
         store_write('postausgang', ['auftraege' => postausgang_kuerzen($liste)]);
     });
 }
