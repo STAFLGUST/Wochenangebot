@@ -1287,6 +1287,27 @@ with sync_playwright() as p:
           and pg.evaluate("document.activeElement?.dataset?.lf") == '2930028', text(pg, '#lg-w-vorschau'))
     pg.select_option('[data-lf="2300004"]', SP)
     pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('1 Lieferantenbeleg wird nicht gebucht') && !document.querySelector('#lg-w-knoepfe').hidden")
+    # Datum tippen: keine Prüfung nach jeder Ziffer, das getippte Jahr bleibt stehen; erst das Verlassen des Feldes prüft
+    anfragen = []
+    zaehlen = lambda x: anfragen.append(1) if 'leergut_winab_import' in x.url else None   # noqa: E731
+    pg.on('request', zaehlen)
+    pg.focus('#lg-w-ab'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('2022', delay=60)
+    check('CSV-Vorschau: Jahr bei „Übernehmen ab“ getippt – Feld wie getippt, noch keine Prüfung', pg.input_value('#lg-w-ab') == '2022-01-01' and not anfragen, (pg.input_value('#lg-w-ab'), anfragen))
+    pg.keyboard.press('Enter')
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Vor dem 01.01.2022') && !document.querySelector('#lg-w-knoepfe').hidden")
+    check('CSV-Vorschau: Enter prüft einmal mit dem getippten Datum, Fokus bleibt im Feld', len(anfragen) == 1 and pg.evaluate("document.activeElement?.id") == 'lg-w-ab', anfragen)
+    pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('2026', delay=60)
+    pg.locator('#lg-w-uebernehmen').hover(); pg.mouse.down(); pg.mouse.up()   # das Verlassen des Feldes prüft zuerst neu, der Klick übernimmt nicht die alte Vorschau
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Vor dem 01.01.2026') && !document.querySelector('#lg-w-knoepfe').hidden")
+    check('CSV-Vorschau: Klick auf „Übernehmen“ direkt nach dem Tippen prüft erst neu, nichts übernommen', len(anfragen) == 2 and not [p for p in V.call('leergut_start')[1]['partner'] if p.get('kundenNr') == '9100008'], anfragen)
+    pg.remove_listener('request', zaehlen)
+    # Zwei Prüfungen gleichzeitig: es zählt die zuletzt gewählte Angabe, auch wenn die erste Antwort später kommt
+    vor_ = [kachel(k) for k in ('belege', 'neuKd', 'neu')]
+    halten = zurueckhalten(pg, '**/api/?action=leergut_winab_import')
+    pg.fill('#lg-w-ab', '2021-06-05'); pg.fill('#lg-w-ab', '2026-01-01')
+    pg.wait_for_function("!document.querySelector('#lg-w-knoepfe').hidden")
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_winab_import')
+    check('CSV-Vorschau: verspätete Antwort einer früheren Prüfung ändert nichts', [kachel(k) for k in ('belege', 'neuKd', 'neu')] == vor_, (vor_, [kachel(k) for k in ('belege', 'neuKd', 'neu')]))
     pg.fill('#lg-w-ab', '2021-06-05'); pg.dispatch_event('#lg-w-ab', 'change')
     pg.wait_for_function("(document.querySelector('#lg-w-vorschau [data-z=\"belege\"] b')?.textContent || '') === '7'")
     check('CSV-Vorschau: ganze Geschichte – älterer Beleg dabei, Hinweis entfällt', [kachel(k) for k in ('belege', 'neuKd', 'neu')] == ['7', '3', '6'] and pg.locator('#lg-w-vorher').count() == 0)

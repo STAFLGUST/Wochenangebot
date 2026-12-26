@@ -1137,14 +1137,16 @@
         <tbody>${liste.map((x) => `<tr><td data-label="Konto">${esc(x.name)}</td><td data-label="Datum">${esc(datum(x.datum))}</td><td data-label="WinAB-Beleg">${esc(x.beleg)}</td>
           <td data-label="laut WinAB">${mengen(x.winab, { leer: '0' })}</td><td data-label="storniert">${mengen(x.gebucht, { leer: '0' })}<span class="lg-sub">${esc(x.grund)}</span></td></tr>`).join('')}</tbody></table></div>`;
   }
-  /* Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung */
+  /* Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung. Es zählt nur die
+     letzte Anfrage; solange ein Datum getippt wird, zeichnet keine Antwort das Feld neu (das Verlassen des Feldes prüft wieder) */
   async function winabPruefen(fokus) {
     const st = S.winabStand, m = $('#lg-w-meldung');
     if (!st) return;
+    const nr = st.nr = (st.nr || 0) + 1;
     $('#lg-w-knoepfe').hidden = true;
     m.className = 'lg-meldung ok'; m.textContent = 'Abgleich wird geprüft …';
     const r = await api('leergut_winab_import', { ...winabAnfrage(st.w, st.ab, st.zuordnung, st.aeltere), vorschau: true });
-    if (S.winabStand !== st) return;
+    if (S.winabStand !== st || st.nr !== nr || st.tippt) return;
     if (r.status === 401) { zeigeAnmeldung(); return; }
     m.className = 'lg-meldung'; m.textContent = '';
     if (r.status !== 200 || !r.data.ok) { m.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
@@ -1160,10 +1162,22 @@
     }
     $('#lg-w-knoepfe').hidden = false;
   }
+  /* „Übernehmen ab“: beim Tippen meldet der Browser nach jeder Ziffer eine Änderung – geprüft wird erst mit Enter oder beim Verlassen des Feldes */
+  function winabAb(fokus) {
+    const st = S.winabStand, f = $('#lg-w-ab');
+    st.tippt = false;
+    if (f.value) st.ab = f.value; else f.value = st.ab;
+    winabPruefen(fokus);
+  }
+  $('#lg-w-vorschau').addEventListener('keydown', (ev) => {
+    if (ev.target.id !== 'lg-w-ab' || !S.winabStand) return;
+    if (ev.key !== 'Enter') { if (/^(\d|Arrow(Up|Down)|Backspace|Delete)$/.test(ev.key)) S.winabStand.tippt = true; } else if (S.winabStand.tippt) winabAb('#lg-w-ab');
+  });
+  $('#lg-w-vorschau').addEventListener('focusout', (ev) => { if (ev.target.id === 'lg-w-ab' && S.winabStand && S.winabStand.tippt) winabAb(); });
   $('#lg-w-vorschau').addEventListener('change', (ev) => {
     const st = S.winabStand;
     if (!st) return;
-    if (ev.target.id === 'lg-w-ab') { if (/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { st.ab = ev.target.value; winabPruefen('#lg-w-ab'); } return; }
+    if (ev.target.id === 'lg-w-ab') { if (!st.tippt) winabAb('#lg-w-ab'); return; }   // im Kalender gewählt
     if (ev.target.id === 'lg-w-aeltere') { st.aeltere = ev.target.checked; winabPruefen('#lg-w-aeltere'); return; }
     const lf = ev.target.dataset.lf;
     if (lf === undefined) return;
@@ -1171,7 +1185,7 @@
     winabPruefen(`#lg-w-vorschau [data-lf="${lf}"]`);
   });
   $('#lg-w-datei').addEventListener('change', async (ev) => {
-    const f = ev.target.files[0], m = $('#lg-w-meldung');
+    const f = ev.target.files[0], m = $('#lg-w-meldung'), lauf = S.winabLauf = {};
     S.winabStand = null; $('#lg-w-vorschau').innerHTML = ''; $('#lg-w-knoepfe').hidden = true; m.textContent = ''; m.className = 'lg-meldung';
     if (!f) return;
     $('#lg-w-dateiname').textContent = f.name;
@@ -1185,7 +1199,8 @@
       const istXls = !(/^"?[A-Za-zÄÖÜäöü]/.test(anfang) && anfang.split(/\r?\n/)[0].includes(';'));   // sonst altes Excel-Format (Bericht „… Kunden“)
       if (istXls) { if (f.size > 40 * 1024 * 1024) throw new Error('Der Bericht ist zu groß (höchstens 40 MB).'); w = leseWinab(await window.StockCore.readStockWorkbook(b.buffer), f.name); w.quelle = 'xls'; }
       else w = leseWinabCsv(b, f.name);
-    } catch (e) { m.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    } catch (e) { if (S.winabLauf === lauf) m.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    if (S.winabLauf !== lauf) return;   // inzwischen andere Datei gewählt
     if (!w.belege.length && !(w.quelle === 'csv' ? w.kunden.size : w.kunden.length)) { m.textContent = 'In der Datei stehen keine Lademittelbewegungen.'; return; }
     const ab = w.quelle === 'csv' ? (WINAB_AB_STANDARD < w.dateiVon || WINAB_AB_STANDARD > w.bis ? w.dateiVon : WINAB_AB_STANDARD) : '';
     S.winabStand = { w, ab, zuordnung: {} };
