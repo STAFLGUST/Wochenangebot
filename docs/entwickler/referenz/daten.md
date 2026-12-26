@@ -61,6 +61,12 @@ Gelesen und geschrieben über `app/api/storage.php` (`store_read`, `store_write`
 | `marketing-beitraege` | Marketing | intern | – | – | Redaktionsplan: Beiträge mit Marke, Kanälen, Format, Content-Säule, Kampagne, Verantwortlichen, Terminen, Text, Hashtags, Skript, Checkliste, Material-Links, KI-Kennzeichen, Status mit Freigabe, Veröffentlichungs-Links und Kennzahlen je Kanal, Kommentare – Historie: Verlauf und Kommentare mit Namen als Schnappschuss (GR-106), Freigabe mit Name und Zeitpunkt; höchstens 20 000 Beiträge |
 | `marketing-einstellungen` | Marketing | intern | – | – | Marken, Kanäle (mit Zeichengrenze und Hashtag-Empfehlung), Formate und Content-Säulen des Redaktionsplans |
 | `marketing-kampagnen` | Marketing | intern | – | – | Kampagnen mit Zeitraum, Ziel, Marke und Farbe (archivieren statt löschen) |
+| `abwehr-gedaechtnis` | Plattformkern | intern | – | – | Lernende Abwehr: gesperrte Adressen (Zahl der Sperren, 90 Tage) und Merkmale von Angreifern (Programmkennung, erfundene Funktionsnamen) mit Bewertung des Administrators |
+| `abwehr-konten` | Plattformkern | vertraulich | – | – | Je Mitarbeiter die Länder seiner Anmeldungen mit letztem Tag (Meldung bei einem neuen Land) – keine Adressen, keine Uhrzeiten; 365 Tage |
+| `abwehr-lage` | Plattformkern | vertraulich | – | – | Lage der Abwehrzentrale: Abwehrstufe mit Grund, gelernte übliche Mengen, Vorfälle (Adressen, Benutzernamen) mit Bewertung, Verlauf |
+| `abwehr-stufe` | Plattformkern | intern | – | – | Wirksame Abwehrstufe {stufe, bis} – das Einzige, was die Kundenseite von der Lage erfährt |
+| `abwehr-zentral` | Plattformkern | intern | – | – | Stand des Abrufs der Ereignisse der zentralen Anmeldung (lib/abwehr-zentral.php): Zeit des letzten Ereignisses, Kennungen der letzten Minute, Fehler – keine Namen, keine Adressen |
+| `abwehr/**` | Plattformkern | vertraulich | – | – | Sicherheitsereignisse je Tag (Mitarbeiterseite, Postausgang): Zähler je Stunde und Art, Liste mit Adresse, Funktion, Benutzername und Programmkennung – nie Inhalte, Passwörter oder Tokens – Historie: Nur anhängen (gleiche Ereignisse zusammengefasst); Tagesdokumente älter als 30 Tage löscht abwehr_aufraeumen() |
 | `admin` | Plattformkern | geheim | – | – | Altformat des ersten Administratorzugangs (wird beim Lesen in „nutzer“ übernommen) |
 | `anmeldenamen` | Plattformkern | intern | – | – | Vergebene Benutzernamen |
 | `bedrohungsliste` | Plattformkern | intern | – | – | Externe Bedrohungsliste (Spamhaus DROP) mit Suchindex |
@@ -71,6 +77,7 @@ Gelesen und geschrieben über `app/api/storage.php` (`store_read`, `store_write`
 | `firewall` | Plattformkern | intern | – | – | Firewall-Einstellungen der Schutzzentrale |
 | `fw_zaehler` | Plattformkern | intern | – | – | Zähler der Firewall |
 | `integritaet` | Plattformkern | intern | – | – | Ergebnisse der Dateiprüfung |
+| `kundenabwehr/**` | Plattformkern | vertraulich | – | – | Wie abwehr/*, geschrieben von der Kundenseite nach der Datentrennung – bei angemeldeten Kunden ohne Adresse; die Mitarbeiterseite liest beide zusammen – Historie: Wie abwehr/* |
 | `kundenprotokoll/*` | Plattformkern | vertraulich | – | – | Protokoll der Kundenseite je Monat (ab Trennstufe 4, ADR-007 Stufe 2d): Anmeldungen, Bestellwünsche, Abmeldungen, Passwörter der Kunden – die Mitarbeiterseite zeigt es zusammen mit protokoll/* – Historie: Nur anhängen, geprüft wie protokoll/* (deploy/protokoll-pruefen.sh); Aufbewahrung wie protokoll/* (audit() löscht ältere Monate) |
 | `laendersperre` | Plattformkern | intern | – | – | Statistik der Länder-/IP-Sperre |
 | `logins` | Plattformkern | intern | – | – | Fehlversuche und Sperren bei der Anmeldung |

@@ -2,13 +2,23 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 108 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 137 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/sicherheit.php`
 
 _Aktionen des Moduls Sicherheit (Oberfläche sicherheit.intern, sicherheit.dashboard-stafl.de; docs/plattform/modul-sicherheit.md)_
 
 - `sicherheit_rechte(u)` – Rechte im Modul für die Oberfläche (Anzeige; geprüft wird je Aktion)
+
+## `app/module/sicherheit/abwehr.js`
+
+_STAFL-Plattform · Sicherheit – Reiter „Abwehr“ (Abwehrzentrale, app/api/lib/abwehr.php und abwehr-waechter.php)_
+
+- `stufeHtml()`
+- `zeichnen()`
+- `laden()`
+- `stufeDialog()`
+- `merkmalDialog(m)`
 
 ## `app/module/sicherheit/sicherheit.js`
 
@@ -40,6 +50,7 @@ _STAFL-Plattform · Sicherheit (Modul sicherheit, Oberfläche sicherheit.intern;
 
 **gemeinsame Bausteine**
 
+- `tabellenBeschriften()` – Handy: Tabellen erscheinen als Karten (sicherheit.css, .karten) – jede Zelle trägt dafür ihren Spaltenkopf
 - `sicherungKarte(b, ziel)`
 - `bereitstellungKarte(r, ziel)`
 - `verlaufSvg(tl)`
@@ -149,6 +160,69 @@ _STAFL-Plattform · Sicherheit (Modul sicherheit, Oberfläche sicherheit.intern;
 **Start**
 
 - `start()`
+
+## `tests/e2e/test_abwehr.py`
+
+_Abwehrzentrale (lib/abwehr.php, lib/abwehr-waechter.php, Modul Sicherheit → Abwehr; docs/plattform/modul-sicherheit.md §10)_
+
+- `check(n, c, i)`
+- `doc(name)`
+- `roh(ip, query, ua, data, kopf)`
+- `heute()`
+- `tag()`
+- `ereignisse(art, ip)`
+- `gibt(art, ip, timeout)` – Das Ereignis entsteht erst nach der Antwort – darauf warten
+- `abgelaufen(ip)` – Automatische Sperre als abgelaufen speichern (statt eine Stunde zu warten)
+- `sperren(ip, ua, n, query)`
+- `minuten(ip)`
+- `lage_schreiben(lage)` – Lage samt der daraus abgeleiteten Stufe, wie abwehr_lage_aendern()
+- `bewerten()` – Wächter sofort noch einmal laufen lassen (sonst höchstens einmal je Minute): Merker im Zwischenspeicher verwerfen
+
+**Rechte**
+
+**Sammeln**
+
+**Flut: gebündelt, Angriffe bleiben stehen**
+
+- `viele(art, ip)`
+
+**Lernen: Wiederholungstäter**
+
+**Lernen: Netz**
+
+**Lernen: Programmkennung**
+
+**Köder**
+
+**Ausnahmen gelten immer**
+
+**Wächter: Stufe**
+
+**Wächter: Übliches und Fehlalarm**
+
+**Hinweise auf Konten**
+
+**Stufe von Hand, Ausschalten**
+
+**Eine einzelne Adresse kann die Abwehr nicht umlenken**
+
+**Gefälschte Einträge der Kundenseite**
+
+- `protokoll_zahl()`
+
+## `tests/e2e/test_abwehr_zentral.py`
+
+_Zentrale Anmeldung im Sicherheitszentrum (lib/abwehr-zentral.php; docs/plattform/modul-sicherheit.md §11) gegen ein nachgebautes Keycloak auf AUX_PORT (Antworten in der Form von Keycloak 26.8.2)_
+
+- `check(n, c, i)`
+- `doc(name)`
+- `antwort(st, j)`
+- `do_POST()`
+- `do_GET()`
+- `log_message(*a)`
+- `ereignis(typ, ip, name, fehler, vor, seite, **d)` – seite: über die Anmeldeseite (Keycloak nennt dann „code_id“), sonst über den Token-Endpunkt
+- `abholen()` – Die Bremse (höchstens alle 20 Sekunden) verwerfen und die Prüfung vor der Anmeldeseite auslösen, wie Caddy es tut
+- `protokoll()`
 
 ## `tests/e2e/test_notfall.py`
 

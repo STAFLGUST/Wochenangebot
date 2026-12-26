@@ -25,6 +25,7 @@ Hauptansichten bleiben schlank (Lage, Listen, Zustände); Details, Bearbeiten un
 | Reiter | Inhalt | Wer |
 |---|---|---|
 | **Lagebild** | Gesamtbewertung, Notfall-Zustand, Kennzahlen (Angriffe/Abweisungen 24 h, Fehlanmeldungen, gesperrte Adressen, Sitzungen, Zwei-Faktor, Dateiprüfung, Sicherung, Bereitstellung), Verlauf 14 Tage, auffällige Adressen, Konfigurationsprüfung (Server und Browser), letzte Ereignisse, **Wochenbericht** (Ansehen im Dialog) und **Bereitschaft** (letzter Probealarm, Leitfaden) | Administrator, `sicherheit.sehen` |
+| **Abwehr** | Abwehrstufe mit Grund und Ende (Administrator: „Stufe setzen …“), Mengen je Gruppe gegen das Übliche, Vorfälle („Gesehen“/„Fehlalarm“), gelernte Merkmale, mehrfach gesperrte Adressen, Quellen (Abschnitt 10) | Administrator, `sicherheit.sehen` (nur lesen) |
 | **Notfall** | Zustand, Wirkungen, Auslösen (mehrstufiger Dialog), **Probealarm**, Beenden (nur Administrator), **Leitfaden für den Ernstfall** (im Notfall abhakbar), letzte Notfälle, **Übungen** | `sicherheit.notfall`, Administrator; `sicherheit.sehen` Zustand, Leitfaden und Übungen lesen |
 | **Firewall & Sperren** | Firewall-Einstellungen, Live-Verkehr, Sperrliste (sperren/freigeben im Dialog), IP-Sperren der Anmeldebremse, Länderstatistik | Administrator |
 | **Anmeldung & Sitzungen** | aktive Sitzungen (beenden mit Rückfrage), gesperrte Zugänge, Fehlanmeldungen 7 Tage, Zugänge ohne Zwei-Faktor | Administrator |
@@ -192,4 +193,120 @@ sie hatte keine gespeicherten Daten, da weder Freigabe noch Wartung noch Tester 
 
 ## 9. Folgearbeiten
 
-Fehlanmeldungen bei Keycloak (Ereignisse der zentralen Anmeldung) in Lagebild und Bericht.
+Ereignisse außerhalb der Anwendung: SSH-Anmeldungen, Netzsperre, Neustarts der Container, bunny.net.
+
+## 10. Abwehrzentrale (Dezember 2026)
+
+Auftrag des Inhabers (26.12.2026): überall protokollieren, alles im Sicherheitszentrum zusammenführen, und das
+Sicherheitszentrum soll daraus lernen. Code: `lib/abwehr.php` (sammeln, lernen, sperren) und `lib/abwehr-waechter.php`
+(bewerten, Vorfälle, Abwehrstufe), Oberfläche `app/module/sicherheit/abwehr.js`.
+
+### Sammeln
+
+Am Ende jeder Anfrage ordnet `abwehr_nachher()` die Antwort ein. Festgehalten wird jede abgewiesene, auffällige oder
+fehlgeschlagene Anfrage beider Seiten; gewöhnliche Anfragen nicht. Die Arten stehen in `ABWEHR_ARTEN`: Angriffsmuster,
+Angriffswerkzeug, Köder, Suche nach Schwachstellen, Sperre, Anfrage einer gesperrten Adresse, Ländersperre, Fehlanmeldung,
+Anmeldebremse, nicht freigegebene Adresse, falscher Host, interne Funktion ohne Anmeldung, fehlende Berechtigung,
+Seitenprüfung (CSRF), fremde Seite, ungültige Anfrage, interner Fehler.
+
+- Gespeichert werden Zeit, Art, Adresse, Funktionsname, Programmkennung und bei Mitarbeitern das Konto. Nie gespeichert werden
+  Parameter, Inhalte, Passwörter oder Tokens. Bei Vorgängen angemeldeter Kunden steht statt des Zugangs nur „kunde“, ohne
+  Adresse; bei Angriffsmustern und ungültigen Anfragen steht die Adresse immer da.
+- Ohne das Recht „Kunden ansehen“ bleiben Adresse und Programm bei Kundenvorgängen leer, wie im Protokoll.
+- Je Tag ein Dokument mit Stundenzählern und höchstens 400 Einträgen. Ist die Liste voll, weichen zuerst Einträge aus Netzen mit
+  mehr als 20, dann harmlose; die Zähler laufen weiter. Aufbewahrung 30 Tage.
+- Eine Flut schreibt je Adresse und Art höchstens zehn einzelne Einträge in 20 Sekunden, der Rest wird zusammengefasst.
+  Ungezählt bleibt nur ihr letzter Zeitraum. Ist die Datenbank belegt, wartet ein Ereignis höchstens 0,2 Sekunden.
+
+### Lernen
+
+| Was | Wirkung |
+|---|---|
+| Adresse war schon gesperrt (90 Tage) | Sperre nach drei Treffern; Dauer ×1, ×6, ×24, höchstens ein Tag |
+| Drei gesperrte Adressen im selben Netz (/24, /56) in 24 Stunden | für die übrigen dort genügen drei Treffer |
+| Programmkennung bei drei gesperrten Adressen | wer sie trägt, ist nach drei Treffern gesperrt |
+| Erfundener Funktionsname bei drei gesperrten Adressen | wird zum Köder und zählt doppelt |
+
+Ein Merkmal sperrt **nie allein**, und **weniger als drei Treffer** sperren nie (außer die Einstellung ist strenger). Der Grund:
+Mailprogramme laden Bilder ohne Herkunftsangabe. Mit einer präparierten E-Mail ließe sich sonst ihr Empfänger aussperren. Aus
+demselben Grund sperrt die Automatik höchstens einen Tag, und für angeklickte Links und Fallen gelten immer nur die eingestellten
+Werte: Eine E-Mail mit Bildern kann im Mailprogramm jeden Pfad aufrufen lassen.
+Länger sperrt ein Administrator („Mehrfach gesperrt“ → „Sperren …“).
+
+Gewöhnliche Browser, Mailprogramme und Suchmaschinen werden nicht gelernt, auch nicht, wenn jemand sie in das Gedächtnis schreibt.
+„Nie sperren“, interne und freigegebene Adressen sowie angemeldete Mitarbeiter bleiben ausgenommen. Wer eine Sperre von Hand
+aufhebt, löscht damit auch die Erinnerung an die Adresse. Ein abgelehntes Merkmal bleibt abgelehnt.
+
+### Bewerten
+
+Der Wächter läuft höchstens einmal je Minute im Dienst `postausgang` und zusätzlich mit der Statusabfrage. Die **Abwehrstufe**
+steigt von selbst, wenn Angriffe aus mehreren Netzen kommen (IPv4 /24, IPv6 /48 – ein Anschluss zählt einmal):
+
+| Stufe | Anlass (15 Minuten) | Wirkung |
+|---|---|---|
+| erhöht | 5 angreifende Netze oder 6 Netze mit je drei Fehlanmeldungen | Sperre nach drei Treffern, strengere Fehlerbremse |
+| hoch | 15 Netze | dazu Sperren von mindestens sechs Stunden |
+
+Nach einer Stunde ohne gleich schweren Anlass fällt sie zurück, auch wenn der Wächter steht. Sie ändert keine gespeicherte
+Einstellung und sperrt weder Kunden noch Mitarbeiter aus. Von Hand gesetzt – auch auf „normal“ – gilt sie bis zum Ablauf; so lange
+meldet der Wächter nur.
+
+Nur gemeldet werden: ungewöhnliche Mengen (das Dreifache des Stundenwerts, der in 14 Tagen zu 95 % nicht überschritten wurde,
+mindestens `ABWEHR_MINDEST`), ein Mitarbeiterkonto mit acht verschiedenen gesperrten Funktionen, Angriffsmuster aus dem eigenen
+Netz, gehäufte interne Fehler, Anmeldung aus einem neuen Land. Mengen heben die Stufe nie: Sonst hielte eine einzelne Adresse sie
+dauerhaft oben. Neue Vorfälle gehen ins Protokoll und damit in die Benachrichtigung „Sicherheitsereignisse“, höchstens fünf je
+Durchgang. „Fehlalarm“ verdoppelt die Grenze dieses Anlasses für 30 Tage.
+
+### Vertrauen zwischen den Seiten
+
+`kundenabwehr/<Tag>` und `abwehr-gedaechtnis` liegen im gemeinsamen Ordner; eine übernommene Kundenseite kann sie beliebig füllen
+(ADR-007). Deshalb werden sie nur geprüft gelesen (`abwehr_tag_lesen`, `abwehr_gedaechtnis`: Typen, Längen, Mengen, Zeiten, 1 MB),
+Aussagen über Mitarbeiterkonten stützen sich nur auf die Mitarbeiterseite, und das Lagebild mit dem Notfall läuft auch ohne den
+Teil „Abwehr“ weiter. Umgekehrt erfährt die Kundenseite nur `abwehr-stufe` {stufe, bis}, nie Vorfälle, Konten oder Bewertungen.
+
+### Ausschalten und Risiken
+
+- Schalter „Lernende Abwehr“ in den Firewall-Einstellungen. Aus heißt: Es gelten nur die festen Werte; gesammelt wird weiter.
+- **Geteilte Adressen** (Mobilfunk, Hotel): Nach einem echten Angriff von dort kann die nächste Sperre schon nach drei Treffern
+  kommen und bis zu einem Tag dauern. Treffer entstehen nur durch Angriffsmuster, Köder, Fallen oder sehr viele fehlerhafte Anfragen, nicht
+  durch gewöhnliche Nutzung. Abhilfe: freigeben oder „nie sperren“.
+- **Personenbezug:** Zu jedem Mitarbeiter speichert `abwehr-konten` nur das Land und den Tag der letzten Anmeldung von dort
+  (ein Jahr). Verweigerte Funktionen stehen 30 Tage mit dem Konto in der Liste. Der Zweck ist die Abwehr von Angriffen, nicht die
+  Kontrolle von Verhalten oder Leistung. Vor der Freigabe prüfen, ob Datenschutzhinweise für Mitarbeiter und Betriebsrat (falls
+  vorhanden) das abdecken.
+- **Rückfall auf die Vorversion:** unbedenklich. Die neuen Dokumente bleiben liegen, das Feld `lernen` wird ignoriert.
+
+## 11. Zentrale Anmeldung und Fallen (Dezember 2026)
+
+**Fehlversuche bei Keycloak.** Mitarbeiter geben ihr Passwort nur bei Keycloak ein. Bis Dezember 2026 sah das Sicherheitszentrum
+deshalb keinen einzigen Fehlversuch und konnte „0“ zeigen, während jemand Passwörter durchprobierte. `lib/abwehr-zentral.php` holt
+die Ereignisse ab: vor jeder Seite der Anmeldung (Aktion `anmeldung_pruefen`, Caddy fragt sie ohnehin) und mit der Statusabfrage,
+höchstens alle 20 Sekunden. Wer Passwörter probiert, löst den Abruf also selbst aus. Der Abruf läuft erst, wenn die Antwort vollständig
+gesendet ist (`danach()` in `lib/kern.php`); ein langsames Keycloak hält die Anmeldeseite nicht auf.
+
+- Ins Protokoll kommen Fehlversuche (`login_fail`), selbst geänderte Passwörter, eingerichtete und entfernte zweite Faktoren und je
+  Abruf ein Eintrag über Änderungen an Keycloak, die nicht über die Anwendung liefen (Serverkonsole). Lagebild, Verlauf, auffällige
+  Adressen, Wochenbericht und Benachrichtigung zählen sie damit ohne weitere Änderung mit.
+- Eingetippte Namen, die kein Mitarbeiterkonto sind, werden **nie gespeichert** – dort landet auch einmal ein Passwort.
+- Es zählen nur Versuche auf der Anmeldeseite (Keycloak nennt dann `code_id`). Den Token-Endpunkt erreicht auch eine fremde Webseite im
+  Browser ihrer Besucher; zählte er mit, könnte sie diese bei uns aussperren.
+- Gesperrt wird eine Adresse (IPv6: der Anschluss, /64) nach fünf unbekannten Namen oder 20 Fehlversuchen in zehn Minuten, immer mit der
+  eingestellten Dauer. Gelang von dort im selben Zeitraum eine Anmeldung, gilt das Doppelte (Büro hinter einer Adresse). Die
+  Abwehrstufe ändert daran nichts, sonst träfe sie Mitarbeiter, die sich vertippen. Keycloak selbst sperrt nur je Konto.
+- Eine Flut verdrängt nichts: Ab 25 Fehlversuchen je Abruf steht je Adresse, Konto und Grund eine Zeile, Mitarbeiterkonten zuerst. Nach 300
+  Einträgen am Tag schreibt nur noch die Abwehrzentrale, ein Vorfall sagt das. Sind mehr als 2.500 Ereignisse aufgelaufen, meldet ein
+  Vorfall die Lücke und die Quelle wird gelb.
+- Nach einer Pause werden bis zu 30 Tage nachgetragen (so lange bewahrt Keycloak die Ereignisse auf), mit Datum und Uhrzeit des Versuchs.
+- „Anmeldung nach vielen Fehlversuchen“ (zehn und mehr, danach erfolgreich) ist ein Vorfall: Passwort möglicherweise erraten.
+- Fällt Keycloak aus, bleibt die Anmeldeseite davon unberührt; der nächste Abruf folgt nach fünf Minuten.
+
+Nicht gesammelt werden Anfragen ohne Anmeldung an `/api/` der Mitarbeiter-Adressen: Apache weist sie schon vor der Anwendung mit 401 ab.
+
+**Einrichten (einmalig, Serverkonsole):** `sh deploy/anmeldung/konten.sh realm-aktualisieren` gibt dem Client `konten` das Leserecht
+`view-events` (Stand 20). Vorher zeigt „Was hier zusammenläuft“ die Quelle „Zentrale Anmeldung“ rot; alles andere läuft weiter.
+
+**Fallen auf allen Hosts.** Der Abschnitt `falle` im Caddyfile fängt auf der Angebotsseite, allen Dashboard-Adressen und dem Host der
+Anmeldung typische Angriffspfade ab, dazu jede Adresse mit `.php`, `.asp`, `.jsp`, `.cgi`, `.sql`, `.bak` und ähnlichen Endungen
+außerhalb von `/api/`, und auf dem Host der Anmeldung die nie erreichbare Verwaltung von Keycloak. Alle Hosts teilen sich die
+Sperren: Wer auf einer Adresse auffällt, ist überall gesperrt. `tests/deploy/test_fallen.py` prüft mit echtem Caddy, dass keine der
+wirklichen Dateien und Seiten in die Falle gerät.

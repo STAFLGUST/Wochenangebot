@@ -147,7 +147,7 @@ Agent: `verwaltung` · hängt ab von `plattform` · Testgruppen: `kunden`, `kund
 
 Lagebild, Notfallmodus, Firewall und Sperren, Anmeldung und Sitzungen, Dateiprüfung, Sicherheitsereignisse, Einstellungen, privilegierte Konten und System (Betrieb, Wartung, Module)
 
-Agent: `sicherheit` · hängt ab von `plattform` · Testgruppen: `sicherheit_modul`, `notfall`, `sicherheit_bereitschaft`
+Agent: `sicherheit` · hängt ab von `plattform` · Testgruppen: `sicherheit_modul`, `notfall`, `sicherheit_bereitschaft`, `abwehr`, `abwehr_zentral`
 
 | Oberfläche | Art | Adresse | Entwicklung | Freigabe |
 | --- | --- | --- | --- | --- |

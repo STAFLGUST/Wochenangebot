@@ -19,7 +19,7 @@ const SEC_FELD_LABEL = ['twofa' => 'Zwei-Faktor-Pflicht', 'pwMin' => 'Passwort-M
    sec_clean/fw_clean klemmen diese Felder stillschweigend auf den Standard – eine unvertraute Datei wird deshalb abgewiesen. */
 const SEC_IMPORT_WERTE = ['twofa' => ['off', 'admins', 'all'], 'idleMinutes' => [15, 30, 60, 120, 240, 480, 720],
     'pwMin' => 'min:10:32', 'lockAfter' => 'min:3:20', 'lockMinutes' => 'min:5:1440', 'treffer' => 'min:1:50', 'fehlerLimit' => 'min:0:500',
-    'pwComplex' => 'bool', 'pwLeak' => 'bool', 'autoSperre' => 'bool', 'feed' => 'bool'];
+    'pwComplex' => 'bool', 'pwLeak' => 'bool', 'autoSperre' => 'bool', 'feed' => 'bool', 'lernen' => 'bool'];
 /* Passwortbestätigung je Aktion (Sicherheit → Passwortbestätigung). Schlüssel = Aktion; [Bereich, Bezeichnung, fest].
    „fest“ = immer Pflicht (Zugänge, Rechte, Sitzungen, Sperren, Sicherheit, Postfach-Zugangsdaten) – nicht abschaltbar.
    Gespeichert werden nur die abgeschalteten Schlüssel (`bestaetigungAus`); unbekannte Schlüssel verlangen immer die Bestätigung. */

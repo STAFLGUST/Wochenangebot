@@ -123,6 +123,7 @@ function sign_in(array $u): string
     unset($_SESSION['pend'], $_SESSION['totpPending'], $_SESSION['pkReg'], $_SESSION['pkAuth']);
     mark_admin_confirmed($u);
     sess_register($u);
+    abwehr_anmeldung($u);   // neues Land? (lib/abwehr-waechter.php)
     $ME = $u;
     return $_SESSION['csrf'];
 }

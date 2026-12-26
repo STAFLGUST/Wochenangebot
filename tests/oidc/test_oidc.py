@@ -249,7 +249,7 @@ for cid in ('dashboard', 'angebot', 'verwaltung', 'bestand', 'hr', 'crm', 'marke
           (c.get('attributes', {}).get('minimum.acr.value'), [m.get('protocolMapper') for m in c.get('protocolMappers', [])]))
 check('Realm: eigener Anmeldeablauf mit Stufen (Passwort, zweiter Faktor)', realm.get('browserFlow') == 'mitarbeiter-browser', realm.get('browserFlow'))
 _log = open(os.path.join(WORK, 'realm-aktualisieren.log'), encoding='utf-8').read()
-check('Realm auf aktuellem Stand (realm-aktualisieren beim Start, Protokoll)', 'Realm aktuell (Stand 19' in _log, _log[-300:])
+check('Realm auf aktuellem Stand (realm-aktualisieren beim Start, Protokoll)', 'Realm aktuell (Stand 20' in _log, _log[-300:])
 # Stand 15: Passwortregeln aus der Anwendung – beim Start ist sie hier nicht über APP_PHP erreichbar: Hinweis, nichts geändert, kein Abbruch
 check('Stand 15: ohne lesbare Anwendung Hinweis statt Abbruch, Passwortregeln unverändert',
       'Einstellungen der Anwendung nicht lesbar' in _log and 'konten.sh richtlinien' in _log and realm.get('failureFactor') == 5, _log[-500:])
@@ -340,7 +340,7 @@ check('Stand 17: Client „konten“ mit Scope kc-admin-api (Verwaltungsschnitts
 _sa = json.loads(anfrage(f"{KC}/admin/realms/mitarbeiter/clients/{_k.get('id')}/service-account-user", kopf={'Authorization': 'Bearer ' + tok})[2])
 _rm = clients.get('realm-management', {}).get('id')
 _rollen = sorted(x['name'] for x in json.loads(anfrage(f"{KC}/admin/realms/mitarbeiter/users/{_sa.get('id')}/role-mappings/clients/{_rm}", kopf={'Authorization': 'Bearer ' + tok})[2]))
-check('Service-Account „konten“: nur noch view-users (Ändern nur über die Gruppe; keine Realm-/Client-Verwaltung, kein impersonation)', _rollen == ['view-users'], _rollen)
+check('Service-Account „konten“: nur view-users und view-events (Ändern nur über die Gruppe; keine Realm-/Client-Verwaltung, kein impersonation)', _rollen == ['view-events', 'view-users'], _rollen)
 _c, _, _t = anfrage(KC + '/realms/mitarbeiter/protocol/openid-connect/token', 'POST', urllib.parse.urlencode({
     'grant_type': 'client_credentials', 'client_id': 'konten', 'client_secret': GEHEIM['OIDC_SECRET_KONTEN']}).encode(), {'Content-Type': 'application/x-www-form-urlencoded'})
 _kt = json.loads(_t).get('access_token', '') if _c == 200 else ''
@@ -2134,6 +2134,15 @@ with sync_playwright() as pw:
     pk.wait_for_url(D + '/dashboard/**')
     code, j = pk.evaluate(stat)
     check('… nach erneuter Anmeldung wieder möglich', code == 200 and j.get('loggedIn'), (code, j))
+    # Stand 20: Fehlversuche bei Keycloak stehen im Protokoll der Anwendung (lib/abwehr-zentral.php, abgeholt von anmeldung_pruefen)
+    fehl = eigene_seite(br.new_context(ignore_https_errors=True).new_page())
+    fehl.goto(D + '/dashboard/'); fehl.wait_for_selector('#password')
+    fehl.fill('#username', 'kim.konto'); fehl.fill('#password', 'falsch-falsch'); fehl.click('#kc-login'); fehl.wait_for_load_state()
+    ende = time.time() + 60
+    while time.time() < ende and not any('Zentrale Anmeldung fehlgeschlagen: Passwort oder Code falsch' in str(e) for e in protokoll_roh()):
+        fehl.goto(D + '/dashboard/'); time.sleep(3)   # jede Seite der Anmeldung stößt den Abruf an, höchstens alle 20 Sekunden
+    check('Fehlversuch bei Keycloak steht im Protokoll der Anwendung', any('Zentrale Anmeldung fehlgeschlagen: Passwort oder Code falsch' in str(e) for e in protokoll_roh()))
+    fehl.context.close()
     check('Protokoll: Ablauf und Beenden vermerkt', any('Inaktivität abgelaufen' in str(e) for e in protokoll_roh()) and any('Beendete Sitzung' in str(e) for e in protokoll_roh()))
     # Abmelden nach Inaktivität (Befund 03.11.2026): vorher 403 „erneut anmelden“ ohne Abmeldeadresse – die Seite sah abgemeldet
     # aus, die Anmeldung bei Keycloak blieb bestehen. Jetzt: 200 mit Adresse der zentralen Abmeldung, danach auch Keycloak abgemeldet.

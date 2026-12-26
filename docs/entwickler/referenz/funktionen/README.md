@@ -19,6 +19,6 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Controlling](controlling.md) | `controlling` | 17 | 258 |
 | [Versand](versand.md) | `versand` | 4 | 31 |
 | [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 242 |
-| [Sicherheit](sicherheit.md) | `sicherheit` | 5 | 108 |
+| [Sicherheit](sicherheit.md) | `sicherheit` | 8 | 137 |
 | [Dashboard](dashboard.md) | `dashboard` | 2 | 44 |
-| [Plattformkern](plattform.md) | `plattform` | 134 | 1349 |
+| [Plattformkern](plattform.md) | `plattform` | 138 | 1417 |

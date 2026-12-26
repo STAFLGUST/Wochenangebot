@@ -36,8 +36,12 @@ innen = handle.group(1)
 # Keycloak als letztes Ziel; Besucher-IP wie bei der Anwendung (bunny.net, Abschnitt „cdn“), Schlüssel nie weiter
 assert re.search(r"\treverse_proxy keycloak:8080 \{\n\t\t\theader_up X-Forwarded-For \{besucher_ip\}\n\t\t\theader_up -X-Stafl-Cdn\n\t\t\}$", innen.rstrip()), \
     "Keycloak muss das letzte Ziel sein"
-assert login.count("reverse_proxy") == 1 and "\trespond 404\n" in login
-assert "/admin" not in login and "master" not in login
+# Verwaltung und Master-Realm: nur als Falle – umgeschrieben auf waf_probe an die Anwendung, nie an Keycloak
+falle = re.search(r"\t@verwaltung path [^\n]*\n\thandle @verwaltung \{\n(.*?)\n\t\}\n", login, re.DOTALL)
+assert falle and "rewrite * /api/index.php?p={path}&action=waf_probe" in falle.group(1) and "keycloak" not in falle.group(1)
+ohne_falle = login.replace(falle.group(0), "")
+assert ohne_falle.count("reverse_proxy") == 1 and "\trespond 404\n" in ohne_falle
+assert "/admin" not in ohne_falle and "master" not in ohne_falle
 # Vor jeder Seite der Anmeldung prüft die Anwendung Firewall, Länder- und IP-Sperre (forward_auth, Aktion anmeldung_pruefen);
 # ausgenommen nur Dateien und die Abrufe der Anwendung selbst – nie die Seiten mit Passwort und Einmalcode
 fa = re.search(r"forward_auth @seite app-mitarbeiter:80 \{\n(.*?)\n\t\t\}", innen, re.DOTALL)
@@ -70,7 +74,8 @@ assert "app-mitarbeiter" in ergaenzung and "app-mitarbeiter" not in basis and "k
 for h in hosts + ["dashboard-stafl.de", "angebot.dashboard-stafl.de", "verwaltung.dashboard-stafl.de", "bestand.dashboard-stafl.de", "hr.dashboard-stafl.de", "crm.dashboard-stafl.de", "marketing.dashboard-stafl.de", "sicherheit.dashboard-stafl.de", "controlling.dashboard-stafl.de", "leergut.dashboard-stafl.de", "rewe.dashboard-stafl.de", "qs.dashboard-stafl.de", "versand.dashboard-stafl.de", "container-import.dashboard-stafl.de", "login.dashboard-stafl.de"]:
     kopfzeilen = [z for z in caddy.splitlines() if z.endswith("{") and not z.startswith(("\t", " ", "#"))]
     assert sum(1 for z in kopfzeilen if re.search(r"(?<![\w.-])" + re.escape(h) + r"(?![\w.-])", z)) == 1, h
-assert caddy.count("app-mitarbeiter:80") == 2 and caddy.count("keycloak:8080") == 1   # Mitarbeiter-Hosts und Prüfung vor der Anmeldung
+assert caddy.count("app-mitarbeiter:80") == 5 and caddy.count("keycloak:8080") == 1   # Mitarbeiter-Hosts, Prüfung vor der Anmeldung, drei Fallen
+assert caddy.count("import falle app-mitarbeiter:80 login.dashboard-stafl.de") == 2 and caddy.count("import falle app:80 {$DOMAIN}") == 1
 
 # HTTPS-Pflicht (HSTS, 1 Jahr) für jeden Dashboard-Host, auch für die Weiterleitung von www
 for kopf in ("login.dashboard-stafl.de", "www.dashboard-stafl.de"):

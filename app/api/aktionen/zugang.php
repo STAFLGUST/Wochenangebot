@@ -9,6 +9,7 @@ switch ($action) {
             header('Cache-Control: no-store');
             $u = current_user();
             $noUsers = !users_load();
+            if ($u) danach('abwehr_anstossen');   // Wächter der Abwehrzentrale, nach der Antwort (lib/abwehr-waechter.php)
             if ($u) bericht_anstossen();   // Wochenbericht der Sicherheit: einmal je Woche, versendet nach der Antwort (lib/bereitschaft.php)
             respond(['ok' => true, 'setupRequired' => $noUsers && setup_allowed(), 'setupLocked' => $noUsers && !setup_allowed(), 'loggedIn' => (bool)$u, 'csrf' => $u ? $_SESSION['csrf'] : null,
                      'user' => $u ? me_payload($u) : null, 'company' => $CFG['company'], 'wartung' => $u ? wartung() : null, 'testumgebung' => testumgebung(),
@@ -23,9 +24,11 @@ switch ($action) {
 
         /* Prüfung vor der Anmeldeseite (Caddy forward_auth vor Keycloak, Host login.dashboard-stafl.de): Bis hierher hat der
            API-Einstieg Firewall-Sperren, Ländersperre und IP-Freigabe des Eingabebereichs geprüft (403) – ist die Anfrage
-           angekommen, darf die Seite der Anmeldung angezeigt werden. Keine Sitzung, keine Daten, nichts gespeichert. */
+           angekommen, darf die Seite der Anmeldung angezeigt werden. Keine Sitzung, keine Daten in der Antwort. Danach holt die
+           Abwehrzentrale die Fehlversuche bei Keycloak ab – so löst, wer Passwörter durchprobiert, die Prüfung selbst aus. */
         case 'anmeldung_pruefen': {
             header('Cache-Control: no-store');
+            danach('abwehr_anstossen');
             respond(['ok' => true]);
         }
 

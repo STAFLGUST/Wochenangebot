@@ -81,6 +81,12 @@ for a in ('users', 'draft', 'kunde_login', 'hr_start'):
     check(f'andere Aktion auf dem Host der Anmeldung: {a} → 404', Client(AU).call(a)[0] == 404)
 check('Status bleibt (Grundaktion)', Client(AU).call('status')[0] == 200)
 
+# ---------- Falle ----------
+storage_write('sicherheit', GRUND)
+storage_write('sicherheit-notfall', {})
+c = [Client('198.18.95.1').call('waf_probe&p=/admin/')[0] for _ in range(5)]
+check('Falle (Caddyfile) antwortet auch auf diesem Host wie „nicht vorhanden“', c == [404] * 5, c)
+check('… und sperrt danach die Anmeldeseite für diese Adresse', pruefen('198.18.95.1')[0] == 403 and pruefen('198.18.96.1')[0] == 200, pruefen('198.18.95.1'))
 ok = sum(res)
 print(f'{ok}/{len(res)} passed')
 sys.exit(0 if ok == len(res) else 1)

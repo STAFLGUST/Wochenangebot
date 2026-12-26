@@ -181,6 +181,9 @@ SUITES['qs_organigramm'] = (8790, 'data-seed', True)   # QM-System: Organigramm 
 SUITES['qs_kapitel15'] = (8790, 'data-seed', True)   # QM-System: Kapitel 1.5 „Mitarbeiter“ samt 1.5.x nur mit „bearbeiten“ (alle Lesewege)
 SUITES['sicherheit_modul'] = SUITES['bestellung']   # Modul Sicherheit (app/module/sicherheit/, Oberfläche sicherheit.intern); Test-Mailserver
 SUITES['notfall'] = SUITES['bestellung']   # Notfallmodus (lib/notfall.php): Kunden-Wartung, Aussperren, Sitzungen, Mailsperre, Firewall
+SUITES['abwehr_zentral'] = (8790, 'data-seed', True, {   # Ereignisse der zentralen Anmeldung im Sicherheitszentrum (lib/abwehr-zentral.php, nachgebautes Keycloak auf dem Hilfsport)
+    'WA_KONTEN_URL': 'http://127.0.0.1:{AUX}', 'OIDC_SECRET_KONTEN': 'nur-fuer-den-test'})
+SUITES['abwehr'] = (8790, 'data-seed', True)   # Abwehrzentrale: Ereignisse sammeln, daraus lernen, Abwehrstufe (lib/abwehr.php, lib/abwehr-waechter.php)
 SUITES['sicherheit_bereitschaft'] = SUITES['bestellung']   # Leitfaden, Probealarm, Wochenbericht, ungenutzte Zugänge (lib/bereitschaft.php); Test-Mailserver
 # Gruppe → zusätzliche Umgebungsvariablen für den PHP-Server (4. Eintrag, optional)
 
@@ -211,6 +214,8 @@ GEWICHT = {
     'crm_akquise_angebot': 20,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'sicherheit_modul': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'notfall': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median
+    'abwehr_zentral': 25,   # geschätzt (Dezember 2026), noch ohne CI-Median
+    'abwehr': 60,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'sicherheit_bereitschaft': 45,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'marketing': 45,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'controlling': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median
