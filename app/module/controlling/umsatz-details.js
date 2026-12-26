@@ -24,6 +24,9 @@
   const WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   const wochentag = (iso) => WOCHENTAG[new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))).getDay()];
 
+  /* Name ohne die Nummer, die der Server bei Vertreter und Gruppen voranstellt („10 – Gastronomie“); ein Gedankenstrich im Namen selbst bleibt */
+  const ohneNr = (d) => (d.name.startsWith(`${d.wert} – `) ? d.name.slice(d.wert.length + 3) : d.name);
+
   async function oeffnen(dim, wert, ctx, neu = true) {
     D.ctx = ctx;
     const dlg = ctx.dialog;
@@ -150,7 +153,7 @@
       ? `<div class="ctl-ud-reiterzeile"><div class="ctl-seg klein ctl-ud-reiter" role="tablist" aria-label="Ansicht des Kunden"><button type="button" role="tab" data-ud-reiter="artikel" aria-selected="${D.reiter === 'artikel'}">Artikel</button><button type="button" role="tab" data-ud-reiter="lieferungen" aria-selected="${D.reiter === 'lieferungen'}">Lieferungen</button></div>
         ${sortierwahl()}</div><div class="ctl-ud-reiterinhalt" role="tabpanel">${D.reiter === 'lieferungen' ? kundeLieferungen() : kundeArtikel()}</div>`
       : d.dim === 'artikel' ? sortierwahl() + kundenListe() : `${sortierwahl()}<div class="ctl-ud-spalten${d.ek ? ' breit' : ''}">${kundenListe()}${artikelBalken()}</div>`;
-    const name = d.dim === 'kunde' ? d.name : d.name.replace(/^\S+ – /, '');
+    const name = ohneNr(d);
     const eyebrow = d.dim === 'kunde' ? 'Kunde' : d.dim === 'artikel' ? 'Artikel ' + d.wert : d.wert === '_' ? ART[d.dim] : `${ART[d.dim]} ${d.wert}${d.dim !== 'fleischart' && d.dim !== 'vertreter' && d.sub ? ' · ' + d.sub : ''}`;
     dlg.innerHTML = `<div class="dlg ctl-ud" data-dim="${esc(d.dim)}">
       <div class="dlg-head">${D.stapel.length > 1 ? `<button type="button" class="ctl-rund ctl-ud-zurueck" data-ud-zurueck aria-label="Zurück">${F.ICON.zurueck}</button>` : ''}
@@ -177,7 +180,7 @@
     if (aktiv) { const f = $('[data-ud-suche]', dlg); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
   }
   function csv() {
-    const d = D.d, zahl = F.zahl, name = d.name.replace(/^\S+ – /, '');
+    const d = D.d, zahl = F.zahl, name = ohneNr(d);
     if (d.dim === 'kunde' && D.reiter === 'lieferungen') {
       F.csvLaden(`Lieferungen ${name} ${d.anfrage.von} bis ${d.anfrage.bis}.csv`, [['Liefertag', 'Positionen', 'Menge kg', 'Umsatz €'],
         ...(d.tage || []).map((t) => [F.tag(t.tag), zahl(t.werte.pos, 0), zahl(t.werte.menge / 1000, 3), zahl(t.werte.umsatz / 100, 2)])]);
@@ -205,7 +208,7 @@
       if (r) { D.reiter = r.dataset.udReiter; D.alle = false; zeichneListe(); return; }
       if (ev.target.closest('[data-ud-alle]')) { D.alle = true; zeichneListe(); return; }
       if (ev.target.closest('[data-ud-richtung]')) { D.auf = !D.auf; zeichneListe(); return; }
-      if (ev.target.closest('[data-ud-filter]')) { const { dim, wert } = D.d, name = D.d.name.replace(/^\S+ – /, ''); dlg.close(); D.ctx.filterSetzen(dim, wert); C.toast(`Filter gesetzt: ${ART[dim]} ${name}`); return; }
+      if (ev.target.closest('[data-ud-filter]')) { const { dim, wert } = D.d, name = ohneNr(D.d); dlg.close(); D.ctx.filterSetzen(dim, wert); C.toast(`Filter gesetzt: ${ART[dim]} ${name}`); return; }
       if (ev.target.closest('[data-ud-csv]')) csv();
     });
     dlg.addEventListener('input', (ev) => { if (ev.target.matches('[data-ud-suche]') && D.d) { D.suche = ev.target.value; D.alle = false; zeichneListe(); } });

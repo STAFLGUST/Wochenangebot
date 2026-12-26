@@ -141,23 +141,27 @@
   }
   const stempelText = (st) => (st && st.length ? st.map(([k, g]) => `${k || '?'}–${g || '?'}`).join(', ') : 'kein Stempel');
   const fehlerMarken = (f) => f.map((c) => `<span class="ctl-az-marke">${esc(S.g.fehlerarten[c] || c)}</span>`).join('');
-  function fehlerHtml() {
+  /* Stempelfehler nach Fehlerart und Suche, mit Mitarbeiter – für die Liste und ihre CSV */
+  function fehlerAuswahl() {
     const namen = Object.fromEntries(S.g.personen.map((p) => [p.id, p]));
-    const liste = S.d.fehler.filter((f) => (!S.fehlerArt || f.fehler.includes(S.fehlerArt)) && suchtreffer(namen[f.p] || { name: '?', nr: '' }));
+    return S.d.fehler.map((f) => ({ ...f, person: namen[f.p] || { name: '?', nr: '' } })).filter((f) => (!S.fehlerArt || f.fehler.includes(S.fehlerArt)) && suchtreffer(f.person));
+  }
+  function fehlerHtml() {
+    const liste = fehlerAuswahl();
     const z = S.alle ? liste : liste.slice(0, LISTE_ANFANG);
     const arten = Object.entries(S.g.fehlerarten).map(([id, n]) => `<option value="${esc(id)}"${id === S.fehlerArt ? ' selected' : ''}>${esc(n)}</option>`).join('');
     const wahl = `<div class="ctl-az-fehlerwahl"><label class="ctl-visuellabel" for="ctl-az-art">Fehlerart</label><select id="ctl-az-art"><option value="">Alle Fehlerarten</option>${arten}</select></div>`;
     if (!S.d.fehler.length) return wahl + '<p class="ctl-empty">Keine Stempelfehler im Zeitraum.</p>';
     if (!liste.length) return wahl + '<p class="ctl-empty">Keine Stempelfehler für diese Auswahl.</p>';
     const kopf = `<div class="ctl-az-zeile ctl-az-zeilenkopf fehler" aria-hidden="true"><span>Tag</span><span>Mitarbeiter</span><span>Fehler</span><span>Stempel</span><span class="zahl">Soll</span><span class="zahl">Ist</span><span class="zahl">Saldo laut ZE</span></div>`;
-    const reihen = z.map((f) => { const p = namen[f.p] || { name: '?' }; return `<li><button type="button" class="ctl-az-zeile fehler" data-p="${esc(f.p)}">
+    const reihen = z.map((f) => `<li><button type="button" class="ctl-az-zeile fehler" data-p="${esc(f.p)}">
       <span data-label="Tag">${esc(wt(f.d))} ${esc(tag(f.d))}</span>
-      <span class="name"><b>${esc(p.name)}</b></span>
+      <span class="name"><b>${esc(f.person.name)}</b></span>
       <span class="marken" data-label="Fehler">${fehlerMarken(f.fehler)}</span>
       <span class="stempel" data-label="Stempel">${esc(stempelText(f.stempel))}</span>
       <span class="zahl" data-label="Soll">${esc(std(f.soll))}</span>
       <span class="zahl" data-label="Ist">${esc(std(f.ist))}</span>
-      <span class="zahl leise" data-label="Saldo laut ZE">${esc(stdVz(f.saldo))}</span></button></li>`; }).join('');
+      <span class="zahl leise" data-label="Saldo laut ZE">${esc(stdVz(f.saldo))}</span></button></li>`).join('');
     const mehr = !S.alle && liste.length > LISTE_ANFANG ? `<button type="button" class="btn ctl-b-alle" id="ctl-az-alle">Alle ${esc(NF.format(liste.length))} zeigen</button>` : '';
     const gekuerzt = S.d.fehlerGesamt > S.d.fehler.length ? ` Der Server liefert die jüngsten ${esc(NF.format(S.d.fehler.length))} von ${esc(NF.format(S.d.fehlerGesamt))} – bitte den Zeitraum verkleinern.` : '';
     return `${wahl}${kopf}<ol class="ctl-az-liste" id="ctl-az-fehlerliste">${reihen}</ol><div class="ctl-b-listenfuss"><span class="ctl-hilfe">${esc(NF.format(z.length))} von ${esc(NF.format(liste.length))} Tagen.${gekuerzt}</span>${mehr}</div>`;
@@ -176,8 +180,7 @@
   function zeichne() {
     $('#ctl-az-stand', S.box).innerHTML = standText();
     $('#ctl-az-von', S.box).value = S.von; $('#ctl-az-bis', S.box).value = S.bis;
-    const jahr = S.von === S.bis.slice(0, 4) + '-01', monatW = S.von === S.bis;
-    $$('#ctl-az-zeit [data-zeit]', S.box).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zeit === 'jahr' ? jahr && !monatW : monatW)));
+    $$('#ctl-az-zeit [data-zeit]', S.box).forEach((b) => { const [von, bis] = zeitraumVon(b.dataset.zeit); b.setAttribute('aria-pressed', String(S.von === von && S.bis === bis)); });
     if (!S.g.stand.bis) {
       $('#ctl-az-inhalt', S.box).innerHTML = `<section class="ctl-panel ctl-glas ctl-b-leer" id="ctl-az-leer"><h2>Noch kein Zeitbericht</h2><p>Den Zeitbericht der Zeiterfassung als Excel-Datei exportieren und unter
         Verwaltung → Import („Arbeitszeit (Zeitbericht)“) hochladen${S.g.rechte.importieren ? '' : ' – dafür braucht es das Recht „Zeitbericht der Zeiterfassung importieren“'}. Ein neuer Import ersetzt den Zeitraum seiner Datei.</p></section>`;
@@ -221,10 +224,8 @@
   function csv() {
     const z = S.d.zeitraum, Z = stdDez;
     if (S.ansicht === 'fehler') {
-      const namen = Object.fromEntries(S.g.personen.map((p) => [p.id, p.name]));
-      const liste = S.d.fehler.filter((f) => !S.fehlerArt || f.fehler.includes(S.fehlerArt));
       F().csvLaden(`Stempelfehler ${z.von} bis ${z.bis}.csv`, [['Tag', 'Mitarbeiter', 'Stempelfehler', 'Stempel', 'Soll Std.', 'Ist Std.', 'Saldo laut ZE Std.'],
-        ...liste.map((f) => [tag(f.d), namen[f.p] || '?', f.fehler.map((c) => S.g.fehlerarten[c] || c).join(', '), stempelText(f.stempel), Z(f.soll), Z(f.ist), Z(f.saldo)])]);
+        ...fehlerAuswahl().map((f) => [tag(f.d), f.person.name, f.fehler.map((c) => S.g.fehlerarten[c] || c).join(', '), stempelText(f.stempel), Z(f.soll), Z(f.ist), Z(f.saldo)])]);
       return;
     }
     const pers = S.ansicht === 'personen';
@@ -243,14 +244,18 @@
     if (Number(b.slice(8, 10)) === new Date(j, m, 0).getDate()) return b.slice(0, 7);
     return m === 1 ? `${j - 1}-12` : `${j}-${String(m - 1).padStart(2, '0')}`;
   }
+  /* Zeitraum der Knöpfe „Jahr“ und „Letzter voller Monat“ – für den Klick und die Markierung */
+  function zeitraumVon(knopf) {
+    const m = letzterMonat(), b = (S.g.stand.bis || '').slice(0, 7);
+    return knopf === 'jahr' ? [b.slice(0, 4) + '-01', b] : [m, m];
+  }
   function verbinden() {
     const box = S.box;
     box.addEventListener('click', (ev) => {
       const t = ev.target;
       const zeit = t.closest('#ctl-az-zeit [data-zeit]');
       if (zeit && S.g.stand.bis) {
-        const m = letzterMonat();
-        if (zeit.dataset.zeit === 'jahr') { S.bis = S.g.stand.bis.slice(0, 7); S.von = S.bis.slice(0, 4) + '-01'; } else { S.von = m; S.bis = m; }
+        [S.von, S.bis] = zeitraumVon(zeit.dataset.zeit);
         S.alle = false; laden(); return;
       }
       const ans = t.closest('#ctl-az-ansicht [data-ansicht]');

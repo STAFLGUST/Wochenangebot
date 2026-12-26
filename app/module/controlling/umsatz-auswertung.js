@@ -236,7 +236,7 @@
         $(`[data-ftreffer="${f.id}"]`, dlg).innerHTML = treffer.map((o) => `<button type="button" data-tokdazu="${f.id}" data-wert="${esc(o.nr)}">${esc(o.name)}</button>`).join('')
           + (q && !treffer.length ? '<p class="ctl-hilfe">Keine Treffer.</p>' : '');
       } else {
-        $(`[data-fchips="${f.id}"]`, dlg).innerHTML = optionen(f).filter((o) => gew.has(o.nr) || !q || o.name.toLocaleLowerCase('de-DE').includes(q))
+        $(`[data-fchips="${f.id}"]`, dlg).innerHTML = optionen(f).filter((o) => gew.has(o.nr) || window.STAFL_SUCHE.findet(q, o.name))
           .map((o) => `<button type="button" class="ctl-ua-fchip" aria-pressed="${gew.has(o.nr)}" data-fchip="${f.id}" data-wert="${esc(o.nr)}">${esc(o.name)}</button>`).join('') || '<p class="ctl-hilfe">Keine Treffer.</p>';
       }
     });
@@ -521,7 +521,9 @@
     const m = S.g.stand.monate, letzter = m[m.length - 1], j = letzter.slice(0, 4);
     const vor = { jahr: [`${j}-01`, letzter], vorjahr: [`${Number(j) - 1}-01`, `${Number(j) - 1}-12`], 12: [plusMonate(letzter, -11), letzter], alles: [m[0], letzter] };
     const begrenzt = ([v, b]) => [v < m[0] ? m[0] : v, b > letzter ? letzter : b];
-    const aktiv = S.eigen ? 'eigen' : Object.keys(vor).find((k) => { const [v, b] = begrenzt(vor[k]); return v === S.von && b === S.bis; }) || 'eigen';
+    const passt = (k) => { const [v, b] = begrenzt(vor[k]); return v === S.von && b === S.bis; };
+    // Mehrere Knöpfe können denselben Zeitraum meinen (Dezember: „Dieses Jahr“ und „12 Monate“) – der zuletzt gewählte gilt
+    const aktiv = S.eigen ? 'eigen' : [S.zeit, 'jahr', 'vorjahr', '12', 'alles'].find((k) => vor[k] && passt(k)) || 'eigen';
     S.zeit = aktiv;
     $$('#ctl-ua-zeit [data-zeit]', S.box).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zeit === aktiv)));
     $('#ctl-ua-eigen', S.box).hidden = aktiv !== 'eigen';
@@ -545,7 +547,7 @@
     const nach = S.d.anfrage.nach;
     if (!ZEITLICH.includes(nach)) { details(nach, schluessel); return; }
     if (nach === 'kw') return;
-    S.eigen = false;
+    S.eigen = false; S.zeit = '';
     if (nach === 'monat') { zeitraum(schluessel, schluessel); S.nach = 'kundengruppe'; }
     else if (nach === 'jahr') { zeitraum(`${schluessel}-01`, `${schluessel}-12`); S.nach = 'monat'; S.nur = ''; }
     else { const j = schluessel.slice(0, 4), q = Number(schluessel.slice(6)); zeitraum(`${j}-${String(q * 3 - 2).padStart(2, '0')}`, `${j}-${String(q * 3).padStart(2, '0')}`); S.nach = 'monat'; S.nur = ''; }
@@ -588,7 +590,7 @@
       if (k.dataset.zeit === 'eigen') { S.eigen = true; zeichneZeitraum(); $('#ctl-ua-von', b).focus(); return; }
       S.eigen = false;
       const [von, bis] = zeichneZeitraum()[k.dataset.zeit];
-      zeitraum(von, bis); laden();
+      S.zeit = k.dataset.zeit; zeitraum(von, bis); laden();
     });
     $('#ctl-ua-nach', b).addEventListener('click', (ev) => { const k = ev.target.closest('[data-nach]'); if (k) gliederung(k.dataset.nach); });
     $('#ctl-ua-nach-mehr', b).addEventListener('change', () => { const v = $('#ctl-ua-nach-mehr', b).value; if (v) gliederung(v); });
@@ -667,11 +669,11 @@
     if ((a.nur === 'neu' || a.nur === 'verloren') && S.vj && !ZEITLICH.includes(S.nach)) S.nur = a.nur;
     const monat = (x) => typeof x === 'string' && /^\d{4}-\d{2}$/.test(x);
     if (a.zeit === 'eigen' && monat(a.von) && monat(a.bis) && a.von <= a.bis) { S.eigen = true; zeitraum(a.von, a.bis); }
-    else if (['vorjahr', '12', 'alles'].includes(a.zeit)) { const [von, bis] = zeichneZeitraum()[a.zeit]; zeitraum(von, bis); }
+    else if (['vorjahr', '12', 'alles'].includes(a.zeit)) { const [von, bis] = zeichneZeitraum()[a.zeit]; S.zeit = a.zeit; zeitraum(von, bis); }
     $('#ctl-ua-vj', S.box).checked = S.vj; $('#ctl-ua-kennzahl', S.box).value = S.kennzahl;
   }
   function standardansicht() {
-    Object.assign(S, { nach: STANDARD.nach, rang: STANDARD.rang, auf: false, vj: true, ansicht: 'rang', kennzahl: 'umsatz', nur: '', abc: '', sort: null, rangAlle: false, eigen: false });
+    Object.assign(S, { nach: STANDARD.nach, rang: STANDARD.rang, auf: false, vj: true, ansicht: 'rang', kennzahl: 'umsatz', nur: '', abc: '', sort: null, rangAlle: false, eigen: false, zeit: STANDARD.zeit });
     FILTER.forEach((f) => S.filter[f.id].clear());
     const m = S.g.stand.monate, letzter = m[m.length - 1];
     zeitraum(`${letzter.slice(0, 4)}-01`, letzter);

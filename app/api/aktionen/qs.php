@@ -57,7 +57,7 @@ switch ($action) {
                                   'verfahren' => may($me, 'qs.verfahren_sehen')],
                      'arten' => QS_ARTEN, 'gelenkt' => QS_GELENKT, 'verStatus' => QS_VER_STATUS, 'intervalle' => QS_INTERVALLE, 'ergebnisse' => QS_ERGEBNIS,
                      'quellen' => QS_QUELLEN, 'bewertungen' => QS_BEWERTUNG, 'massnStatus' => QS_MASSN_STATUS,
-                     'kapitel' => $stamm['kapitel'], 'personen' => $stamm['personen'], 'einstellungen' => $stamm['einstellungen'], 'mitarbeiter' => qs_mitarbeiter(),
+                     'rev' => $stamm['rev'], 'kapitel' => $stamm['kapitel'], 'personen' => $stamm['personen'], 'einstellungen' => $stamm['einstellungen'], 'mitarbeiter' => qs_mitarbeiter(),
                      'dokumente' => array_map(function ($d) use ($monate, $heute, $me) { return qs_dok_aus($d, $monate, $heute, $me); }, $dokumente),
                      'ablageZahlen' => qs_ablage_uebersicht($dokumente), 'eingangZahl' => may($me, 'qs.bearbeiten') ? qs_ablage_belegt(null, qs_ablage_zahlen()) : 0,
                      'handbuch' => $handbuch,
@@ -683,7 +683,8 @@ switch ($action) {
             $b = body();
             $stamm = with_lock('qs-dokumente', function () use ($b) {
                 $stamm = qs_stamm();
-                if (array_key_exists('rev', $b) && (int)$b['rev'] !== $stamm['rev']) fail('Kapitel und Personen wurden inzwischen geändert. Bitte neu laden.', 409);
+                if (array_key_exists('rev', $b) && (int)$b['rev'] !== $stamm['rev'])
+                    respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Kapitel und Personen wurden inzwischen geändert. Bitte prüfen und erneut speichern.'], 409);
                 if (array_key_exists('kapitel', $b)) $stamm['kapitel'] = qs_kapitel_liste_pruefen($b['kapitel'], $stamm['kapitel'], qs_kapitel_benutzt());
                 if (array_key_exists('personen', $b)) $stamm['personen'] = qs_personen_pruefen($b['personen'], $stamm['personen'], qs_mitarbeiter());
                 if (array_key_exists('einstellungen', $b)) $stamm['einstellungen'] = qs_einstellungen_pruefen($b['einstellungen'], $stamm['einstellungen']);

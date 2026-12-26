@@ -410,6 +410,18 @@ with sync_playwright() as pw:
           and pg.input_value('#qm-b-zeitraum') == 'frei', text(pg, '#qm-b-meldung'))
     pg.select_option('#qm-b-zeitraum', '12')
     pg.wait_for_function('() => !document.querySelector("#qm-b-meldung").textContent && !document.querySelector("#qm-b-bis").hasAttribute("aria-invalid")')
+    # Zeitraum kurz nacheinander gewechselt, die Antwort auf den ersten kommt zuletzt
+    pg.evaluate("""() => { const f = window.fetch, weiter = new Promise((ok) => { window.__frei = ok; }); let erste = true;
+      window.fetch = async (...a) => { const halten = erste && String(a[0]).includes('action=qs_bericht&'); if (halten) erste = false;
+        const r = await f(...a); if (!halten) return r;
+        await weiter; return { status: r.status, json: async () => { const d = await r.json(); setTimeout(() => { window.__verarbeitet = true; }); return d; } }; }; }""")
+    pg.select_option('#qm-b-zeitraum', 'jahr'); pg.select_option('#qm-b-zeitraum', 'vorjahr')
+    vorjahr = f'01.01.{HEUTE.year - 1} – 31.12.{HEUTE.year - 1}'
+    pg.wait_for_function('b => document.querySelector(".qm-b-kopf h2").textContent.includes(b)', arg=vorjahr)
+    pg.evaluate('window.__frei()'); pg.wait_for_function('() => window.__verarbeitet')
+    check('Zeitraum zweimal gewechselt: eine verspätete Antwort ersetzt den gewählten Zeitraum nicht', vorjahr in text(pg, '.qm-b-kopf h2'), text(pg, '.qm-b-kopf h2'))
+    pg.select_option('#qm-b-zeitraum', '12')
+    pg.wait_for_function('b => document.querySelector(".qm-b-kopf h2").textContent.includes(b)', arg='{2}.{1}.{0} – '.format(*r12['von'].split('-')))
     with pg.expect_download() as dl:
         pg.click('#qm-b-excel')
     check('Excel-Download aus der Oberfläche', dl.value.suggested_filename == f'QM-Audit-Bericht_{r12["von"]}_{BIS}.xlsx', dl.value.suggested_filename)

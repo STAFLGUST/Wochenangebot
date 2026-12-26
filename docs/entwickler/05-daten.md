@@ -999,7 +999,9 @@ laufen unter der Sperre `qs-dokumente`. Zuständig/Vertreter sind **Kürzel** (S
 
 - **`qs-stamm`**: `{"rev", "kapitel": [{"id": "1.4", "titel", "zustaendig", "vertreter", "aktiv", "bereich": true?}], "personen": [{"id": "<Kürzel>", "name",
   "funktion", "mitarbeiter": "<Nutzer-ID>|", "aktiv"}], "einstellungen": {"ueberpruefungMonate": 36}}`. Ein Mitarbeiter ist mit höchstens
-  einem Kürzel verknüpft; verwendete Kapitel werden nur deaktiviert.
+  einem Kürzel verknüpft; verwendete Kapitel werden nur deaktiviert. `qs_start` nennt den Stand `rev`, die Seite schickt ihn beim Speichern
+  mit (`qs_stamm_save`, veraltet → 409 `konflikt`; ohne `rev` keine Prüfung). Die Einstellungen behalten dann die eigenen Eingaben,
+  übernehmen den neuen Stand daneben und nennen die fremden Änderungen; betraf die fremde Änderung einen anderen Teil, speichert die Seite von selbst erneut.
 - **`qs-dokumente`**: `{"id": "d…", "rev", "kapitel", "art": "A|F|L|E|V|X|O", "nr": "1.4-F08", "titel", "ablage": "<Pfad>|https://…",
   "zustaendig", "vertreter", "notiz", "eingezogen": {"t", "von", "vonId", "grund"}|null, "ueberprueft": {"t", "von", "vonId", "notiz"}?,
   "versionen": [{"id": "v…", "nr": 3|null, "datum": "JJJJ-MM-TT|", "status": "entwurf|pruefung|geprueft|freigegeben|ersetzt|verworfen",

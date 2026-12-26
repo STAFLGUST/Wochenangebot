@@ -273,6 +273,7 @@
     await Q.neuLaden();
     const warte = I.liste.filter((e) => status(e).hoch);
     I.lauf = { warte, fertig: [], kette: Promise.resolve(), start: Date.now(), gesendet: 0, bytes: warte.reduce((s, e) => s + e.groesse, 0), dateien: warte.length, erledigt: 0, abbrechen: false, ende: false };
+    $('#im-stopp').disabled = false;
     meldung('');
     zeichnen(); fortschritt();
     const takt = setInterval(() => { fortschritt(); listeZeichnen(); }, 1000);

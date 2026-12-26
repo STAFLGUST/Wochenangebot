@@ -191,9 +191,10 @@
 
   /* ---------- Laden ---------- */
   function setzeDaten(d) {
+    const alle = S.vertreter.size === reps().length;   // „Alle Vertreter“ gilt auch für Vertreter, die nur im neuen Jahr vorkommen
     S.d = d;
     const vorhanden = new Set(d.vertreter.map((r) => r.nr));
-    S.vertreter = S.vertreter.size ? new Set([...S.vertreter].filter((nr) => vorhanden.has(nr))) : new Set(vorhanden);
+    S.vertreter = new Set([...vorhanden].filter((nr) => alle || S.vertreter.has(nr)));
     if (!S.vertreter.size) S.vertreter = new Set(vorhanden);
   }
   /* Ein Jahr vom Server laden (die Werte rechnet der Server aus den Umsatzdaten) */
@@ -202,7 +203,7 @@
     const r = await C.api('controlling_umsatz', null, '&jahr=' + encodeURIComponent(jahr));
     $('#ctl-u-uebersicht').classList.remove('laedt');
     if (r.status === 401) { C.zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { C.toast(C.fehlerText(r, 'Das Jahr konnte nicht geladen werden'), true); return; }
+    if (r.status !== 200 || !r.data.ok) { zeichneJahre(); C.toast(C.fehlerText(r, 'Das Jahr konnte nicht geladen werden'), true); return; }   // Auswahl zurück auf das gezeigte Jahr
     setzeDaten(r.data); S.jahr = r.data.jahr;
     zeichneJahre(); zeichneVertreterfilter(); zeichneUebersicht();
   }

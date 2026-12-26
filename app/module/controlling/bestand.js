@@ -52,6 +52,7 @@
   };
   const ANFANG = 50;
 
+  /* nach = gewählte Gliederung (gilt für die nächste Anfrage); die gezeigten Zeilen haben d.nach */
   const S = { box: null, g: null, d: null, zeit: '30', von: '', bis: '', nach: 'artikel', filter: {}, sort: 'kg', nur: false, suche: '', alle: false,
               wert: 'kg', laden: 0, detail: null, detailNr: 0, ro: null };
 
@@ -158,11 +159,13 @@
     return teile.join('<br>');
   }
   function kachel(name, wert, sub, extra = '') { return `<div class="ctl-kpi ctl-glas${extra}"><span>${name}</span><b title="${esc(wert)}">${esc(wert)}</b><small>${sub}</small></div>`; }
+  /* „heute“ nur bei der jüngsten Liste – ein Zeitraum in der Vergangenheit endet mit einer älteren */
+  const bestandName = () => { const l = S.d.zeitraum.letzte; return !l ? 'Bestand' : l === S.d.stand.letzte ? 'Bestand heute' : `Bestand am ${tagKurz(l)}`; };
   function kennzahlen() {
     const d = S.d, s = d.summen, z = d.zeitraum, ek = d.rechte.ek;
     const k = [];
     const zu = s.zugang > 0 ? ` · dazu ${esc(kg(s.zugang))} erwartet` : '';
-    k.push(kachel('Bestand heute', kg(s.kg), z.listen > 1 ? `${esc(delta(s))} ggü. ${esc(tagKurz(z.erste))}${zu}` : (zu ? zu.slice(3) : 'eine Liste im Zeitraum')));
+    k.push(kachel(bestandName(), kg(s.kg), z.listen > 1 ? `${esc(delta(s))} ggü. ${esc(tagKurz(z.erste))}${zu}` : (zu ? zu.slice(3) : z.listen ? 'eine Liste im Zeitraum' : 'keine Liste im Zeitraum')));
     const auff = [s.lange ? `${NF(0).format(s.lange)} lange am Lager` : '', s.knapp ? `${NF(0).format(s.knapp)} knapp` : ''].filter(Boolean).join(', ');
     k.push(kachel('Reichweite', tage(s.reichweite), s.absatz === null ? 'ohne Umsatzdaten im Zeitraum' : `bei Ø ${esc(kg(s.absatzJeTag))} Absatz je Tag${auff ? ' · ' + esc(auff) : ''}`));
     k.push(kachel('Umschlag', mal(s.umschlag), s.umschlag === null ? 'ohne Umsatzdaten im Zeitraum' : `in ${esc(NF(0).format(z.absatzTage))} Tagen · hochgerechnet ${esc(mal(s.umschlagJahr))} im Jahr`));
@@ -197,9 +200,9 @@
     const ek = S.d.rechte.ek, alle = sichtbareZeilen(), z = S.alle ? alle : alle.slice(0, ANFANG);
     if (!S.d.zeilen.length) return '<p class="ctl-empty">Keine Artikel im Zeitraum.</p>';
     if (!alle.length) return `<p class="ctl-empty">${S.nur ? 'Nichts auffällig.' : 'Kein Treffer für die Suche.'}</p>`;
-    const kopf = `<div class="ctl-b-zeile ctl-b-zeilenkopf${ek ? ' ek' : ''}" aria-hidden="true"><span>${NACH[S.nach][0]}</span><span class="zahl">Bestand</span><span class="zahl">ggü. ${esc(tagKurz(S.d.zeitraum.erste))}</span><span>Verlauf</span><span class="zahl">Absatz</span><span>Reichweite</span><span class="zahl">Umschlag</span>${ek ? '<span class="zahl">Lagerwert (EK)</span>' : ''}<span></span></div>`;
+    const kopf = `<div class="ctl-b-zeile ctl-b-zeilenkopf${ek ? ' ek' : ''}" aria-hidden="true"><span>${NACH[S.d.nach][0]}</span><span class="zahl">Bestand</span><span class="zahl">ggü. ${esc(tagKurz(S.d.zeitraum.erste))}</span><span>Verlauf</span><span class="zahl">Absatz</span><span>Reichweite</span><span class="zahl">Umschlag</span>${ek ? '<span class="zahl">Lagerwert (EK)</span>' : ''}<span></span></div>`;
     const reihen = z.map((x) => `<li><button type="button" class="ctl-b-zeile${ek ? ' ek' : ''}" data-key="${esc(x.key)}">
-      <span class="name"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}${S.nach !== 'artikel' ? ` · ${esc(NF(0).format(x.artikel))} Artikel` : ''}</small>` : S.nach !== 'artikel' ? `<small>${esc(NF(0).format(x.artikel))} Artikel</small>` : ''}</span>
+      <span class="name"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}${S.d.nach !== 'artikel' ? ` · ${esc(NF(0).format(x.artikel))} Artikel` : ''}</small>` : S.d.nach !== 'artikel' ? `<small>${esc(NF(0).format(x.artikel))} Artikel</small>` : ''}</span>
       <span class="zahl kg" data-label="Bestand">${esc(kg(x.kg))}</span>
       <span class="zahl delta" data-label="ggü. Beginn">${esc(delta(x))}</span>
       <span class="spark">${spark(x.spark)}</span>
@@ -209,7 +212,7 @@
       ${ek ? `<span class="zahl" data-label="Lagerwert">${x.kg > 0 && !x.ekKg ? 'ohne EK' : esc(euro(x.ekWert))}</span>` : ''}
       <span class="pfeil">${F().ICON.weiter}</span></button></li>`).join('');
     const mehr = !S.alle && alle.length > ANFANG ? `<button type="button" class="btn ctl-b-alle" id="ctl-b-alle">Alle ${esc(NF(0).format(alle.length))} zeigen</button>` : '';
-    return `${kopf}<ol class="ctl-b-rang" id="ctl-b-zeilen">${reihen}</ol><div class="ctl-b-listenfuss"><span class="ctl-hilfe">${esc(NF(0).format(z.length))} von ${esc(NF(0).format(alle.length))} ${NACH[S.nach][alle.length === 1 ? 0 : 1]}</span>${mehr}</div>`;
+    return `${kopf}<ol class="ctl-b-rang" id="ctl-b-zeilen">${reihen}</ol><div class="ctl-b-listenfuss"><span class="ctl-hilfe">${esc(NF(0).format(z.length))} von ${esc(NF(0).format(alle.length))} ${NACH[S.d.nach][alle.length === 1 ? 0 : 1]}</span>${mehr}</div>`;
   }
   function liste() {
     const ek = S.d.rechte.ek;
@@ -220,7 +223,7 @@
       <label class="ctl-ua-check"><input type="checkbox" id="ctl-b-nur"${S.nur ? ' checked' : ''}>nur auffällige</label>
       <button type="button" class="btn ctl-b-csv" id="ctl-b-csv"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>CSV</button></div></div>
       <div id="ctl-b-zeilenbox">${zeilenHtml()}</div>
-      <p class="ctl-fussnote"><b>Reichweite</b> = Bestand heute ÷ Ø Absatz je Kalendertag im Zeitraum. <b>Umschlag</b> = Absatz im Zeitraum ÷ Ø Bestand im Zeitraum.
+      <p class="ctl-fussnote"><b>Reichweite</b> = ${bestandName()} ÷ Ø Absatz je Kalendertag im Zeitraum. <b>Umschlag</b> = Absatz im Zeitraum ÷ Ø Bestand im Zeitraum.
       „Lange am Lager“ ab ${esc(NF(0).format(S.d.grenzen.lange))} Tagen Reichweite, „knapp“ unter ${esc(NF(0).format(S.d.grenzen.knapp))} Tagen, „kein Absatz“ = Bestand ohne Verkauf im Zeitraum.
       Absatz = berechnete Menge aus den Umsatzdaten, nur von Artikeln, die im Zeitraum im Bestand waren. Menge in kg.${ek ? ' Lagerwert = Menge × Einkaufspreis der Partien mit EK.' : ''}</p></section>`;
   }
@@ -279,7 +282,7 @@
 
   /* ---------- Detail (Pop-up) ---------- */
   async function detailOeffnen(key) {
-    const dlg = $('#ctl-b-dialog', S.box), dim = S.nach;
+    const dlg = $('#ctl-b-dialog', S.box), dim = S.d.nach;
     dlg.innerHTML = `<div class="dlg"><div class="dlg-head"><div><p class="ctl-eyebrow">${esc(NACH[dim][0])}</p><h2 id="ctl-b-d-titel">Wird geladen …</h2></div>
       <button type="button" class="ctl-rund" data-zu aria-label="Schließen">${F().ICON.zu}</button></div><div class="dlg-body"><p class="ctl-hilfe">Listen werden gelesen …</p></div></div>`;
     $('[data-zu]', dlg).addEventListener('click', () => dlg.close());
@@ -335,10 +338,10 @@
   /* ---------- CSV der Liste ---------- */
   function csv() {
     const ek = S.d.rechte.ek, z = S.d.zeitraum, Z = F().zahl;
-    const kopf = [NACH[S.nach][0], S.nach === 'artikel' ? 'Nummer · Gruppe' : 'Hinweis', 'Bestand kg', 'Veränderung %', 'Ø Bestand kg', 'Absatz kg', 'Reichweite Tage', 'Umschlag', 'Umschlag je Jahr', 'erwartet kg', 'Partien', 'Hinweis', ...(ek ? ['Lagerwert €'] : [])];
+    const kopf = [NACH[S.d.nach][0], S.d.nach === 'artikel' ? 'Nummer · Gruppe' : 'Hinweis', 'Bestand kg', 'Veränderung %', 'Ø Bestand kg', 'Absatz kg', 'Reichweite Tage', 'Umschlag', 'Umschlag je Jahr', 'erwartet kg', 'Partien', 'Hinweis', ...(ek ? ['Lagerwert €'] : [])];
     const zeilen = sichtbareZeilen().map((x) => [x.name, x.sub || '', Z(x.kg, 1), Z(x.delta, 1), Z(x.oKg, 1), Z(x.absatz, 1), Z(x.reichweite, 1), Z(x.umschlag, 2), Z(x.umschlagJahr, 1), Z(x.zugang, 1), String(x.partien),
       x.hinweis ? HINWEIS[x.hinweis][0] : '', ...(ek ? [Z(x.ekWert, 2)] : [])]);
-    F().csvLaden(`Bestandsverlauf ${NACH[S.nach][1]} ${tag(z.von)} bis ${tag(z.bis)}.csv`, [kopf, ...zeilen]);
+    F().csvLaden(`Bestandsverlauf ${NACH[S.d.nach][1]} ${tag(z.von)} bis ${tag(z.bis)}.csv`, [kopf, ...zeilen]);
   }
 
   /* ---------- Ereignisse ---------- */

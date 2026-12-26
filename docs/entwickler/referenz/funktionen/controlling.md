@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-17 Dateien, 260 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+17 Dateien, 262 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/module/controlling/arbeitszeit.php`
 
@@ -196,6 +196,7 @@ _STAFL-Plattform · Controlling · Bereich Arbeitszeit (Auftrag des Inhabers 02.
 - `sortiert(liste)`
 - `personenHtml()`
 - `abteilungenHtml()`
+- `fehlerAuswahl()` – Stempelfehler nach Fehlerart und Suche, mit Mitarbeiter – für die Liste und ihre CSV
 - `fehlerHtml()`
 - `liste()`
 - `zeichne()`
@@ -212,6 +213,7 @@ _STAFL-Plattform · Controlling · Bereich Arbeitszeit (Auftrag des Inhabers 02.
 **Ereignisse**
 
 - `letzterMonat()` – jüngster vollständig importierter Monat: endet der Zeitbericht vor dem Monatsende, der Monat davor
+- `zeitraumVon(knopf)` – Zeitraum der Knöpfe „Jahr“ und „Letzter voller Monat“ – für den Klick und die Markierung
 - `verbinden()`
 
 ## `app/module/controlling/bestand.js`
