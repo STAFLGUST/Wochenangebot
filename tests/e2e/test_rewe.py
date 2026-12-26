@@ -572,7 +572,7 @@ st, r = setze(NI, 'bestellt', mengen={'rb': 6}, r=alt_r)
 check('zurückgesetzt und neu beantwortet: Ändern mit dem alten Stand → 409, die neue Antwort bleibt', st == 409 and r.get('code') == 'konflikt'
       and wochenmarkt(kw_plus(ABFRAGE, 6), zaehl_m['id'])['antwort']['status'] == 'kein', (st, r))
 
-# ── Nach dem Excel: „in WinAB erfasst“ ──
+# ── Nach dem Excel: „in WinAB erfasst“ und Absagen ──
 KW7 = kw_plus(ABFRAGE, 7)
 abs_m, zur_m, nach_m = (neuer_markt(o, k) for o, k in (('Absagedorf', '1799021'), ('Zurückdorf', '1799022'), ('Nachtragsdorf', '1799023')))
 
@@ -606,6 +606,21 @@ excel7()
 b7 = abschluss7()[0]
 check('Nachtrag nach dem Haken: „in WinAB erfasst“ wieder offen, auch nach dem zweiten Excel', a7['nachtraege'] == 1 and a7['erfasst'] is None and b7['nachtraege'] == 0 and b7['erfasst'] is None,
       (a7['nachtraege'], a7['erfasst'], b7['nachtraege'], b7['erfasst']))
+assert erfasst7(True)
+antworte(abs_m, 'bestellt', mengen={'rb': 5}); antworte(abs_m, 'kein'); antworte(zur_m, '')
+a7, weg7 = abschluss7()
+SOLL7 = {'Absagedorf': ('1799021', {'rb': 3}), 'Zurückdorf': ('1799022', {'rb': 2, 'fk': 1})}
+check('Kein Bedarf und Zurücksetzen nach dem Excel: beide als Nachtrag mit Kd.-Nr. und exportierter Menge', weg7 == SOLL7 and a7['nachtraege'] == 2 and a7['erfasst'] is None, (weg7, a7['nachtraege']))
+zeilen7 = excel7()
+a7, weg7 = abschluss7()
+check('weiteres Excel: Aufbau unverändert, ohne die abgesagten Märkte – der Hinweis zum Stornieren bleibt', zeilen7[0] == kopf7 and not any(r_[3] in (1799021, 1799022) for r_ in zeilen7)
+      and any(r_[3] == 1799023 for r_ in zeilen7) and weg7 == SOLL7 and a7['nachtraege'] == 2, (weg7, zeilen7[:1]))
+antworte(zur_m, 'bestellt', mengen={'rb': 1})
+check('wieder bestellt: nicht mehr abgesagt, sondern gewöhnlicher Nachtrag', set(abschluss7()[1]) == {'Absagedorf'} and abschluss7()[0]['nachtraege'] == 2, abschluss7()[1])
+erfasst7(True); mit_haken = abschluss7()[1]; erfasst7(False); ohne_haken = abschluss7()[1]; erfasst7(True)
+check('Haken „in WinAB erfasst“ erledigt die Absagen, ohne Haken stehen sie wieder da', mit_haken == {} and set(ohne_haken) == {'Absagedorf'}, (mit_haken, ohne_haken))
+antworte(zur_m, 'kein')
+check('nach dem Haken abgesagt: Menge, wie sie zuletzt in WinAB erfasst war (auch ein von Hand erfasster Nachtrag)', abschluss7()[1] == {'Zurückdorf': ('1799022', {'rb': 1})}, abschluss7()[1])
 # Testmärkte wieder ohne Dauerauftrag (die folgenden Prüfungen zählen Märkte und Wochen)
 for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values(), zaehl_m, feier_m, abs_m, zur_m, nach_m):
     LE.call('rewe_markt_save', {'id': mm['id'], 'dauer': {'rhythmus': 0}, 'kauf': 'ausgelistet'})
@@ -1279,6 +1294,32 @@ with sync_playwright() as p:
     check('im Modul ergänzt (ohne Rollenrecht): Seite mit eigener Woche, ohne Zuweisung', pg.is_visible('#rw-app') and pg.is_hidden('#rw-tabs [data-tab="zuweisung"]')
           and 'Keine Märkte in dieser Liste' in text(pg, '#rw-w-gruppen'))
     ctx.close()
+
+    # Nach dem Excel: abgesagte Bestellung im Wochenabschluss, neuer Dauerauftrag in der Woche nicht „automatisch“
+    KW8 = kw_plus(ABFRAGE, 8)
+    ab8, fe8 = neuer_markt('Absagestadt', '1799041', lieferweg='direkt'), neuer_markt('Ferienstadt', '1799042', lieferweg='direkt')
+    assert LE.call('rewe_antwort', {'markt': ab8['id'], 'kw': KW8, 'status': 'bestellt', 'mengen': {'rb': 3}})[0] == 200
+    excel_da = SA.call('rewe_export', {'kw': KW8}, raw=True)[0]
+    assert excel_da == 200 and LE.call('rewe_antwort', {'markt': ab8['id'], 'kw': KW8, 'status': 'kein'})[0] == 200
+    assert LE.call('rewe_markt_save', {'id': fe8['id'], 'dauer': {'rhythmus': 1, 'mengen': {'rb': 5}, 'ab': KW8}})[0] == 200
+    for breite, thema in ((390, 'dark'), (1280, 'light')):
+        ctx, pg = anmelden('lena', 'Leitung-Konto-11', '198.51.100.10', breite, thema, pfad=f'/module/rewe/#abschluss/{KW8}', ziel='#rw-a-inhalt .rw-schritte')
+        da = warte_auf(pg, "document.querySelector('#rw-a-inhalt').innerText.includes('Nach dem Excel abgesagt (1)')")
+        t8 = text(pg, '#rw-a-inhalt')
+        check(f'{breite}px {thema}: Wochenabschluss nennt die abgesagte Bestellung mit Kd.-Nr. und Menge, Daueraufträge ohne Bestellung „von Hand“', da and 'Absagestadt (Kd. 1799041): 3 Roastbeef Dry Aged' in t8
+              and 'in WinAB stornieren' in t8 and 'Ferienstadt' in t8 and 'von Hand bestellen' in t8 and pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), t8[:700])
+        pg.screenshot(path=os.path.join(SH, f'rewe_abschluss_abgesagt_{breite}.png'), full_page=True)
+        if breite == 1280:
+            pg.click('#rw-a-erfasst')
+            check('„Als in WinAB erfasst markieren“: Hinweis auf die Absage verschwindet', warte_auf(pg, "document.querySelector('#rw-a-erfasst').innerText.includes('✓') && !document.querySelector('#rw-a-inhalt').innerText.includes('abgesagt')"),
+                  text(pg, '#rw-a-inhalt')[:400])
+        pg.goto(B + f'/module/rewe/#woche/{KW8}'); pg.wait_for_selector('#rw-w-wer'); pg.select_option('#rw-w-wer', '*')
+        pg.wait_for_selector('.rw-zeile:has-text("Ferienstadt") .rw-dauerbox')
+        check(f'{breite}px {thema}: Woche nach dem Excel – Dauerauftrag „wird nicht automatisch bestellt“ mit Knopf „Bestellen“, zählt als offen',
+              'wird nicht automatisch bestellt' in text(pg, '.rw-zeile:has-text("Ferienstadt") .rw-dauerbox') and pg.is_visible('.rw-zeile:has-text("Ferienstadt") [data-dauer-ok]')
+              and 'werden zum Bestellschluss' not in text(pg, '#rw-w-kpis [data-kpi-dauer]'), text(pg, '.rw-zeile:has-text("Ferienstadt")'))
+        pg.locator('.rw-zeile:has-text("Ferienstadt")').screenshot(path=os.path.join(SH, f'rewe_woche_nach_excel_{breite}.png'))
+        ctx.close()
 
     ctx, pg = anmelden('otto', 'Ohne-Konto-66', '198.51.100.15', ziel='#rw-err:not([hidden])')
     check('ohne REWE-Recht: Hinweis statt Inhalt', 'Berechtigung' in text(pg, '#rw-err') and pg.is_hidden('#rw-app'))
