@@ -199,11 +199,9 @@ switch ($action) {
                 $pe = hr_planung_einst(); $jahr = hr_planung_jahr(null, $pe);
                 [$erg, $gut] = hr_vorplanung_pruefen($ich, $personal, $abw['eintraege'], $einst, $zr, $jahr, $me);
                 $stand = hr_planung_person($ich, $abw['eintraege'], $jahr, $pe, $gut);
-                $konto = hr_konto($ich, $abw['eintraege'], $jahr);
-                $neu = array_sum(array_map(function ($e) { return $e['fehler'] === null ? $e['tage'] : 0; }, $erg));
                 $ue = hr_ueberzug($ich, $abw['eintraege'], array_map(function ($z) { return ['art' => 'U', 'von' => $z['von'], 'bis' => $z['bis']]; }, $gut));
                 respond(['ok' => true, 'jahr' => $jahr, 'zeitraeume' => $erg, 'stand' => $stand + ['jahr' => $jahr, 'stichtag' => hr_planung_daten($pe, $jahr)['stichtag']],
-                         'verfuegbarDanach' => $konto['verfuegbar'] - $neu, 'ueberzug' => $ue['tage'], 'ueberziehenMax' => $einst['ueberziehenMax'],
+                         'verfuegbarDanach' => hr_konto($ich, hr_mit_neuen($ich, $abw['eintraege'], $gut), $jahr)['verfuegbar'], 'ueberzug' => $ue['tage'], 'ueberziehenMax' => $einst['ueberziehenMax'],
                          'ueberzugText' => $ue['tage'] > 0 ? hr_ueberzug_text($ue, $einst['ueberziehenMax']) : null]);
             }
             if (count($zr) !== 1) fail('Bitte einen Zeitraum angeben.', 422);

@@ -3140,6 +3140,33 @@ check('Personalstelle: interne Notiz zum eigenen Eintrag fehlt in „Alle Eintr�
 aufraeumen(ids['petra']); angaben('petra', aktiv=False)
 aufraeumen(ids['rita'], ids['viktor'])
 
+# HRC-02: Resturlaub, der am Verfallstag verfällt, deckt keinen Urlaub danach (Antrag, Vorschau, Vorplanung, Jahresplanung, Freigabe)
+angaben('rita', jahr=Y, anspruch=30, uebertrag=9, arbeitstage=[1, 2, 3, 4, 5, 6, 7])   # ohne Wochenenden: die Tage lassen sich ohne Kalender zählen
+JUL = dt.date(Y, 7, 1)   # Juli bis September: keine Feiertage in Hamburg
+ZR38 = [{'von': iso(JUL + dt.timedelta(days=30 * i_)), 'bis': iso(JUL + dt.timedelta(days=30 * i_ + n_ - 1))} for i_, n_ in enumerate((14, 14, 10))]
+st, r = RI.call('hr_antrag_pruefen', {'vorplanung': True, 'zeitraeume': ZR38})
+check('Resturlaub 9 (verfällt am 31.03.), Anspruch 30: 38 Tage ab Juli gehen um 8 ins Minus – der Text nennt die Frist (HRC-02)', st == 200 and r['ueberzug'] == 8 and r['verfuegbarDanach'] == -8
+      and 'verfügbar 30 Tage, damit 8 Tage im Minus.' in (r['ueberzugText'] or '') and f'Nicht mitgezählt: 9 Tage Resturlaub, nur bis zum 31.03.{Y} zu nehmen.' in r['ueberzugText'], (r.get('ueberzug'), r.get('ueberzugText')))
+st, r = RI.call('hr_vorplanung', {'zeitraeume': ZR38, 'ueberziehen': True})
+check('… Vorplanung über der Grenze von 4 Tagen abgelehnt, auch mit Bestätigung', st == 409 and 'nicht möglich' in r.get('error', ''), (st, r.get('error')))
+VOR_FRIST = {'von': f'{Y}-02-01', 'bis': f'{Y}-02-09'}
+st, r = RI.call('hr_antrag_pruefen', {'vorplanung': True, 'zeitraeume': [VOR_FRIST] + ZR38[:2]})
+check('… 9 Tage vor dem Verfallstag und 28 danach reichen wie bisher', st == 200 and r['ueberzug'] == 0 and r['verfuegbarDanach'] == 2, (r.get('ueberzug'), r.get('verfuegbarDanach')))
+# schon gespeicherte Anträge (Stand vor dieser Prüfung): Genehmigende sehen das Minus, die Jahresplanung meldet einen Konflikt, die Freigabe überspringt sie
+ab_ = dokument('hr-abwesenheiten')
+ab_['eintraege'] += [{'id': f'vf{i_}', 'person': ids['rita'], 'art': 'U', **z_, 'status': 'beantragt', 'notiz': '', 'vertretung': None, 'quelle': 'antrag',
+                      'erfasst': {'t': f'{Y - 1}-12-01T09:00:00Z', 'by': 'Rita Richtig', 'byId': ids['rita']}} for i_, z_ in enumerate(ZR38)]
+ab_['rev'] = ab_.get('rev', 0) + 1
+storage_write('hr-abwesenheiten', ab_)
+of_ = {a_['id']: a_ for a_ in GR.call('hr_offen')[1]['offen']}
+check('Offene Anträge: Genehmigende sehen den Überzug (8 Tage, Resturlaub verfällt)', (of_['vf0'].get('ueberzug') or {}).get('tage') == 8 and of_['vf0']['ueberzug']['jahr'] == Y, of_['vf0'].get('ueberzug'))
+pl_ = [a_ for a_ in P.call(f'hr_planung&jahr={Y}')[1]['antraege'] if a_['person'] == ids['rita']]
+check('Jahresplanung: Konflikt „Mehr als der Resturlaub (um 8 Tage)“, nicht gesammelt genehmigbar', len(pl_) == 3 and not any(a_['frei'] for a_ in pl_)
+      and all('Mehr als der Resturlaub (um 8 Tage)' in [k_['text'] for k_ in a_['konflikte']] for a_ in pl_), pl_)
+st, r = P.call('hr_planung_freigeben', {'jahr': Y, 'ids': ['vf0', 'vf1', 'vf2']})
+check('… Freigabe überspringt alle drei', st == 200 and r['genehmigt'] == [] and {x_['grund'] for x_ in r['uebersprungen']} == {'Konflikt'}, r)
+aufraeumen(ids['rita'])
+
 check('keine JavaScript-Fehler', not fehler, fehler)
 
 print(f'{sum(res)}/{len(res)} passed')

@@ -435,19 +435,26 @@ function hr_am_stueck_text(array $blk, int $max, bool $allein): string
           . '). Wochenenden, Feiertage und Gleittage dazwischen unterbrechen den Urlaub nicht.');
 }
 
-/* Überzug eines Urlaubsantrags (Inhaber 10.11.2026): um wie viele Tage gehen die verfügbaren Tage (Rest − offene Anträge)
-   mit den neuen Einträgen ins Minus? Je berührtem Jahr gerechnet, der größte Wert zählt. $neu: [{art, von, bis}] (noch nicht
-   gespeichert). Rückgabe {tage, jahr, verfuegbar (vorher, im Jahr des größten Überzugs)} – tage 0: reicht. */
+/* Einträge mit neuen, noch nicht gespeicherten Anträgen ($neu: [{art, von, bis}]) */
+function hr_mit_neuen(array $p, array $eintraege, array $neu): array
+{
+    foreach ($neu as $i => $e) $eintraege[] = ['id' => '_neu' . $i, 'person' => $p['id'], 'art' => $e['art'] ?? 'U', 'von' => $e['von'], 'bis' => $e['bis'], 'status' => 'beantragt'];
+    return $eintraege;
+}
+/* Überzug eines Urlaubsantrags (Inhaber 10.11.2026): um wie viele Tage gehen die verfügbaren Tage (hr_konto „verfuegbar“)
+   mit den neuen Einträgen ins Minus? Je berührtem Jahr gerechnet, der größte Wert zählt. $neu wie hr_mit_neuen.
+   Rückgabe {tage, jahr, verfuegbar, bisFrist, frist (hr_konto vorher, im Jahr des größten Überzugs)} – tage 0: reicht. */
 function hr_ueberzug(array $p, array $eintraege, array $neu): array
 {
     $jahre = [];
     foreach ($neu as $e) for ($j = (int)substr($e['von'], 0, 4); $j <= (int)substr($e['bis'], 0, 4); $j++) $jahre[$j] = true;
-    $mit = $eintraege;
-    foreach ($neu as $i => $e) $mit[] = ['id' => '_neu' . $i, 'person' => $p['id'], 'art' => $e['art'] ?? 'U', 'von' => $e['von'], 'bis' => $e['bis'], 'status' => 'beantragt'];
+    $mit = hr_mit_neuen($p, $eintraege, $neu);
     $r = ['tage' => 0.0, 'jahr' => null, 'verfuegbar' => null];
     foreach (array_keys($jahre) as $j) {
         $nach = (float)hr_konto($p, $mit, $j)['verfuegbar'];
-        if (-$nach > $r['tage']) $r = ['tage' => -$nach, 'jahr' => $j, 'verfuegbar' => (float)hr_konto($p, $eintraege, $j)['verfuegbar']];
+        if (-$nach <= $r['tage']) continue;
+        $k = hr_konto($p, $eintraege, $j);
+        $r = ['tage' => -$nach, 'jahr' => $j, 'verfuegbar' => (float)$k['verfuegbar'], 'bisFrist' => (float)$k['verfuegbar_frist'], 'frist' => $k['frist']];
     }
     return $r;
 }
@@ -455,9 +462,10 @@ function hr_ueberzug(array $p, array $eintraege, array $neu): array
 function hr_ueberzug_text(array $u, float $max): string
 {
     $v = 'Dafür reichen Ihre Urlaubstage ' . $u['jahr'] . ' nicht: verfügbar ' . hr_tage_text(max(0.0, (float)$u['verfuegbar'])) . ', damit ' . hr_tage_text($u['tage']) . ' im Minus.';
-    return $u['tage'] > $max
-        ? $v . ($max > 0 ? ' Mehr als ' . hr_tage_text($max) . ' über die verfügbaren Tage ist nicht möglich' : ' Über die verfügbaren Tage hinaus ist kein Antrag möglich') . ' – bitte an die Personalstelle wenden.'
-        : $v . ' Möglich sind bis zu ' . hr_tage_text($max) . ' – die Personalstelle entscheidet.';
+    $v .= $u['tage'] > $max
+        ? ($max > 0 ? ' Mehr als ' . hr_tage_text($max) . ' über die verfügbaren Tage ist nicht möglich' : ' Über die verfügbaren Tage hinaus ist kein Antrag möglich') . ' – bitte an die Personalstelle wenden.'
+        : ' Möglich sind bis zu ' . hr_tage_text($max) . ' – die Personalstelle entscheidet.';
+    return $v . ($u['bisFrist'] > 0 ? ' Nicht mitgezählt: ' . hr_tage_text($u['bisFrist']) . ' Resturlaub, nur bis zum ' . hr_de($u['frist']) . ' zu nehmen.' : '');
 }
 
 /* ---------------- Urlaubsregeln und Sperren aus den Regeln (Inhaber 03.11.2026) ---------------- */
@@ -844,22 +852,25 @@ function hr_offen_entscheidbar(array $personal, array $eintraege, array $me): ar
     return array_values(array_filter($eintraege, function ($e) use ($genehmigen, $personal, $me) { return $e['status'] === 'beantragt' && (!$genehmigen || !hr_eigen($personal, $me, $e)); }));
 }
 
-/* Offene Urlaubsanträge für die Entscheidung (hr_verwaltung, hr_offen): Konto, Vertretung, wer aus derselben Abteilung
+/* Offene Urlaubsanträge für die Entscheidung (hr_verwaltung, hr_offen): Konto, Überzug (hr_ueberzug, mit allen offenen Anträgen), Vertretung, wer aus derselben Abteilung
    gleichzeitig weg ist (ohne Grund), „eigen“ = Antrag des angemeldeten Mitarbeiters (nicht entscheidbar),
    „planung“ = steht für diesen Mitarbeiter unter „Jahresplanung“ (hr_jahresplanung_pruefer). */
 function hr_offene_antraege(array $personal, array $abw, array $me): array
 {
     $idx = hr_personen_index($personal);
     $inPlanung = hr_jahresplanung_pruefer($personal, $me);
-    $offen = []; $freiJe = [];
+    $offen = []; $freiJe = []; $eigeneJe = [];
+    foreach ($abw['eintraege'] as $e) $eigeneJe[$e['person']][] = $e;
     foreach ($abw['eintraege'] as $e) {
         if ($e['status'] !== 'beantragt') continue;
         $p = $idx[$e['person']] ?? null;
         if (!$p) continue;
-        $aus = hr_eintrag_aus($e, $p, $freiJe[$e['person']] ??= hr_freie_tage($abw['eintraege'], $e['person']));
+        $eigene = $eigeneJe[$e['person']];
+        $aus = hr_eintrag_aus($e, $p, $freiJe[$e['person']] ??= hr_freie_tage($eigene, $e['person']));
         $kj = (int)substr($e['von'], 0, 4);
-        $aus['konto'] = hr_konto($p, $abw['eintraege'], $kj);
-        if ($e['art'] === 'G') $aus['gleitKonto'] = hr_gleit_konto($p, $abw['eintraege'], $kj);   // Gleittag-Antrag: Rest des Gleittage-Kontos
+        $aus['konto'] = hr_konto($p, $eigene, $kj);
+        if ($e['art'] === 'G') $aus['gleitKonto'] = hr_gleit_konto($p, $eigene, $kj);   // Gleittag-Antrag: Rest des Gleittage-Kontos
+        else $aus['ueberzug'] = hr_ueberzug($p, array_filter($eigene, function ($x) use ($e) { return $x['id'] !== $e['id']; }), [$e]);
         // Tage des Antrags im Jahr des Kontos (über den Jahreswechsel zählt der Rest im Folgejahr)
         $aus['tageImJahr'] = hr_tage_summe(hr_tage($p, $e['von'], $e['bis'], "$kj-01-01", "$kj-12-31", $freiJe[$e['person']]), $e['art']);
         $aus['vertretungName'] = $e['vertretung'] && isset($idx[$e['vertretung']]) ? hr_name($idx[$e['vertretung']]) : null;
@@ -952,11 +963,13 @@ function hr_anspruch(array $p, int $jahr): float { return hr_anspruch_info($p, $
 /* Urlaubskonto einer Person für ein Jahr. Übertrag: von Hand gesetzt (z. B. erstes Jahr im System) oder Rest des
    Vorjahres. Der Übertrag wird zuerst verbraucht; was davon bis zum Verfallstag (hr_uebertrag_bis, Standard 31.03.)
    nicht genommen (genehmigt) ist, verfällt – außer der Verfall ist für die Person abgeschaltet („verfall“ = false, dann
-   bleibt der Übertrag ganz erhalten). „verfall“ steht auch in der Rückgabe. */
+   bleibt der Übertrag ganz erhalten). „verfall“ steht auch in der Rückgabe.
+   verfuegbar: was sich über das ganze Jahr noch beantragen lässt, wenn alle offenen Anträge genehmigt würden – ohne Übertrag,
+   der verfällt; negativ = überzogen. verfuegbar_frist: was dazu nur noch bis zum Verfallstag geht. */
 function hr_konto(array $p, array $eintraege, int $jahr, ?string $heute = null, int $tiefe = 0): array
 {
     $heute = $heute ?? hr_heute();
-    $u = ['genommen' => 0, 'geplant' => 0, 'beantragt' => 0, 'bis_frist' => 0];
+    $u = ['genommen' => 0, 'geplant' => 0, 'beantragt' => 0, 'bis_frist' => 0, 'beantragt_bis_frist' => 0];
     $frist = sprintf('%04d-%s', $jahr, hr_uebertrag_bis());
     $frei = hr_freie_tage($eintraege, $p['id']);
     foreach ($eintraege as $e) {
@@ -965,7 +978,7 @@ function hr_konto(array $p, array $eintraege, int $jahr, ?string $heute = null, 
         if ($e['art'] !== 'U' || !in_array($e['status'], HR_AKTIV, true)) continue;
         foreach (hr_tage($p, $e['von'], $e['bis'], "$jahr-01-01", "$jahr-12-31", $frei) as $d) {
             $w = hr_tag_wert($d);   // Schließtage zählen hier nicht – dort gilt der Betriebsurlaub (unten)
-            if ($e['status'] === 'beantragt') { $u['beantragt'] += $w; continue; }
+            if ($e['status'] === 'beantragt') { $u['beantragt'] += $w; if ($d <= $frist) $u['beantragt_bis_frist'] += $w; continue; }
             $u[$d <= $heute ? 'genommen' : 'geplant'] += $w;
             if ($d <= $frist) $u['bis_frist'] += $w;
         }
@@ -993,12 +1006,14 @@ function hr_konto(array $p, array $eintraege, int $jahr, ?string $heute = null, 
     $rest = $anspruch + $uebertrag - $verfallen - $u['genommen'] - $u['geplant'];
     // Rest zum Jahresende (für den Übertrag ins Folgejahr): Verfall gilt dann in jedem Fall
     $restEnde = $anspruch + $uebertrag - $offen - $u['genommen'] - $u['geplant'];
+    $nurBisFrist = $verfall ? max(0.0, $uebertrag - $u['bis_frist'] - $u['beantragt_bis_frist']) : 0.0;
     return ['jahr' => $jahr, 'anspruch' => $anspruch, 'uebertrag' => $uebertrag, 'uebertrag_manuell' => $manuell !== null,
             // voller Jahresanspruch laut Vertrag; im Eintrittsjahr: volle Monate und ob der gesetzliche Mindesturlaub greift
             'anspruchVoll' => $ai['voll'], 'anteilig' => $ai['monate'] === null ? null : ['monate' => $ai['monate'], 'mindest' => $ai['mindest'], 'eintritt' => $p['eintritt']],
             'frist' => $frist, 'verfall' => $verfall, 'verfaellt' => $heute <= $frist ? $offen : 0.0, 'verfallen' => $verfallen,
             'genommen' => $u['genommen'], 'geplant' => $u['geplant'], 'beantragt' => $u['beantragt'], 'betriebsurlaub' => $betrieb,
-            'rest' => $rest, 'verfuegbar' => $rest - $u['beantragt'], 'rest_jahresende' => $restEnde];
+            'rest' => $rest, 'verfuegbar' => $anspruch + $uebertrag - $nurBisFrist - $u['genommen'] - $u['geplant'] - $u['beantragt'],
+            'verfuegbar_frist' => $heute <= $frist ? $nurBisFrist : 0.0, 'rest_jahresende' => $restEnde];
 }
 
 /* ---------------- Gleittage-Konto (Inhaber 02.11.2026) ----------------

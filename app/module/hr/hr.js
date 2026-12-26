@@ -847,6 +847,7 @@
         <h3>${esc(a.name)}${a.art === 'G' ? ' <span class="hr-pille gleit">Gleittag</span>' : ''}</h3>
         <div class="zeitraum">${esc(zeitraum(a.von, a.bis))} · ${esc(tageText(a.tage))}</div>
         <dl><dt>${gleit ? 'Gleittage' : 'Resturlaub'} ${a.tageImJahr != null && a.tageImJahr < a.tage ? esc(String(k.jahr)) + ' ' : ''}danach</dt><dd${nach < 0 ? ' style="color:var(--hr-fehler);font-weight:700"' : ''}>${esc(tageText(nach))} (von ${esc(zahl(k.rest))})</dd>
+        ${a.ueberzug && a.ueberzug.tage > 0 ? `<dt>Mit allen Anträgen</dt><dd class="minus">${esc(tageText(a.ueberzug.tage))} im Minus (${a.ueberzug.jahr})${a.ueberzug.bisFrist > 0 ? ` – ${esc(tageText(a.ueberzug.bisFrist))} Resturlaub ${a.ueberzug.bisFrist === 1 ? 'verfällt' : 'verfallen'} am ${esc(de(a.ueberzug.frist))}` : ''}</dd>` : ''}
         ${a.vertretungName ? `<dt>Vertretung</dt><dd>${esc(a.vertretungName)}</dd>` : ''}
         ${a.vertretung2Name ? `<dt>Zusätzliche Vertretung</dt><dd>${esc(a.vertretung2Name)}</dd>` : ''}
         ${a.kollegen.length ? `<dt>Gleichzeitig weg</dt><dd>${esc(a.kollegen.join(', '))}</dd>` : ''}

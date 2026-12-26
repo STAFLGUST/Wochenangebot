@@ -590,7 +590,7 @@ function hr_planung_uebersicht_inhalt(array $p, array $eintraege, int $jahr, arr
     if ($k['uebertrag'] != 0) $konto[] = ['Übertrag aus ' . ($jahr - 1) . ' (voraussichtlich)', hr_tage_text((float)$k['uebertrag'])];
     $konto[] = ['Geplant (genehmigt)', hr_tage_text((float)$k['geplant'] + (float)$k['genommen'])];
     if ($k['beantragt']) $konto[] = ['Beantragt (noch nicht genehmigt)', hr_tage_text((float)$k['beantragt'])];
-    $konto[] = ['Noch nicht verplant', hr_tage_text((float)$k['verfuegbar']), true];
+    $konto[] = ['Noch nicht verplant', hr_tage_text((float)$k['rest'] - (float)$k['beantragt']), true];
     [$lt, $lh] = hr_mail_knopf();
     $text = "Hallo $vor,\n\n$satz\n\nIhr Urlaub $jahr\n" . ($zeilen ? hr_mail_tabelle_text(array_map(function ($z) { return [$z[0] . ' – ' . $z[3], $z[1]]; }, $zeilen)) : '  noch kein Urlaub eingetragen')
         . "\n\nUrlaubskonto $jahr\n" . hr_mail_tabelle_text($konto) . "\n\nIhr Jahr $jahr auf einen Blick\n" . hr_mail_jahr_text($jm) . $lt;

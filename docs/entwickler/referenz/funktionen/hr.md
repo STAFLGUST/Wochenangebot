@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 329 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 330 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -202,7 +202,8 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 - `hr_am_stueck_norm(v)`
 - `hr_am_stueck_block(p, eintraege, neu)` – Längster Urlaubsblock, der einen der Zeiträume $neu ([{von, bis}], noch nicht gespeichert oder schon eingetragen) berührt – mit den beantragten und …
 - `hr_am_stueck_text(blk, max, allein)` – Text, wenn ein Block zu lang wäre; $allein: der Zeitraum ist schon allein zu lang
-- `hr_ueberzug(p, eintraege, neu)` – Überzug eines Urlaubsantrags (Inhaber 10.11.2026): um wie viele Tage gehen die verfügbaren Tage (Rest − offene Anträge) mit den neuen Einträgen ins Minus?
+- `hr_mit_neuen(p, eintraege, neu)` – Einträge mit neuen, noch nicht gespeicherten Anträgen ($neu: [{art, von, bis}])
+- `hr_ueberzug(p, eintraege, neu)` – Überzug eines Urlaubsantrags (Inhaber 10.11.2026): um wie viele Tage gehen die verfügbaren Tage (hr_konto „verfuegbar“) mit den neuen Einträgen ins Minus?
 - `hr_ueberzug_text(u, max)` – Text zum Überzug für Antragsteller: über der Grenze (abgelehnt) oder darunter (Rückfrage „Trotzdem absenden“)
 
 **Urlaubsregeln und Sperren aus den Regeln (Inhaber 03.11.2026)**
@@ -235,7 +236,7 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 - `hr_eigene_ids(personal, me)` – Kennungen der eigenen Person(en) des angemeldeten Mitarbeiters (verknüpft, auch nicht im Urlaubsplan) – für das Vier-Augen-Prinzip bei Angaben, Zuordnung und …
 - `hr_eigene_person(personal, me, person)`
 - `hr_offen_entscheidbar(personal, eintraege, me)` – Offene Anträge, die der Mitarbeiter entscheiden kann (Zahlen an den Reitern, Startseite): mit „Urlaub genehmigen“ ohne die eigenen, Personalstelle ohne …
-- `hr_offene_antraege(personal, abw, me)` – Offene Urlaubsanträge für die Entscheidung (hr_verwaltung, hr_offen): Konto, Vertretung, wer aus derselben Abteilung gleichzeitig weg ist (ohne Grund), …
+- `hr_offene_antraege(personal, abw, me)` – Offene Urlaubsanträge für die Entscheidung (hr_verwaltung, hr_offen): Konto, Überzug (hr_ueberzug, mit allen offenen Anträgen), Vertretung, wer aus derselben …
 - `hr_zeitraeume_pruefen(l, was)` – Zeiträume (Urlaubssperren, Ferien) prüfen: [{von, bis, text}]
 - `hr_in_zeitraum(liste, d)`
 - `hr_ueberschneidung(liste, von, bis)`

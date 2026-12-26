@@ -626,6 +626,9 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   Antrag nur für diese Tage wird abgelehnt; kein „gleichzeitig weg“, Weihnachtssperre bis 23.12.
   `ueberziehenMax` (seit 10.11.2026, optional, 0–30 in halben Tagen, Standard 4): so viele Tage darf ein Urlaubsantrag bzw. eine
   Vorplanung über die verfügbaren Tage gehen – nur mit Bestätigung (`ueberziehen: true`), darüber immer abgelehnt.
+  Verfügbar (`hr_konto`, Feld `verfuegbar`) ist, was über das ganze Jahr bleibt, wenn alle offenen Anträge genehmigt würden:
+  Übertrag, der am Verfallstag verfällt, deckt nur Urlaub bis dahin (`verfuegbar_frist` = dafür noch frei). Dieselbe Zahl gilt in
+  Antrag, Vorschau, Vorplanung (`hr_ueberzug`), für Genehmigende (`ueberzug` je Antrag) und in der Jahresplanung (Konflikt `rest`).
   `mailVerlauf` kennt dazu die Arten `planung` und `jahresuebersicht` (mit `jahr`); E-Mails an Vertretungen stehen nur im Protokoll.
   E-Mails der Urlaubsverwaltung (`module/hr/mail.php`, optional): `mail` = `{"monat": {"an": false, "stand": "2026-10"},
   "test": {"an": false, "adresse": ""}, "steuerberater": {"an": false, "adresse": "", "tag": 5, "stand": "2026-11"}}` –
