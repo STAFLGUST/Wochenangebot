@@ -64,7 +64,8 @@ switch ($action) {
             $me = eudr_bearbeiter();
             $b = body();
             $eingaben = $b['betriebe'] ?? null;
-            if (!is_array($eingaben) || !$eingaben || !array_is_list($eingaben) || count($eingaben) > EUDR_MAX_ORTE_JE_DATEI) fail('Keine Farmer zum Speichern.', 422);
+            if (!is_array($eingaben) || !$eingaben || !array_is_list($eingaben)) fail('Keine Farmer zum Speichern.', 422);
+            if (count($eingaben) > EUDR_MAX_ORTE_JE_DATEI) fail('Höchstens ' . EUDR_MAX_ORTE_JE_DATEI . ' Farmer auf einmal – bitte in mehreren Schritten einlesen.', 422);
             [$gespeichert, $zugeordnet] = with_lock(EUDR_SPERRE, function () use ($b, $eingaben, $me) {
                 $doc = eudr_betriebe();
                 $sendungen = eudr_sendungen();

@@ -193,6 +193,20 @@ def punkt_in(land, x, y):
 richtig = [d['orte'][0]['stand'] for d in L.call('containerimport_eudr_pruefen', {'dateien': [punkt_in(k, x, y) for k, (x, y) in ORTE.items()]})[1]['dateien']]
 falsch = [[o['stand'] for o in d['orte']] for d in L.call('containerimport_eudr_pruefen', {'dateien': [punkt_in(k, y, x) for k, (x, y) in ORTE.items()]})[1]['dateien']]
 check('Lage im Land: richtige Koordinaten ohne Befund, vertauschte ein Fehler (oder gleich abgewiesen)', richtig == ['ok'] * 7 and all(x in ([], ['fehler']) for x in falsch), (richtig, dict(zip(ORTE, falsch))))
+# Obergrenze: 1000 Farmer je Datei und je Durchgang; ein MultiPoint zählt mit jedem Punkt
+def punktwolke(datei, n):
+    text = json.dumps({'type': 'Feature', 'properties': {'ProductionPlace': datei}, 'geometry': {'type': 'MultiPoint', 'coordinates': [[-57 + i / 10000, -23.0] for i in range(n)]}})
+    return {'art': 'geojson', 'datei': datei, 'sha256': 'e' * 64, 'land': 'PY', 'text': text}
+
+
+st, r = L.call('containerimport_eudr_pruefen', {'dateien': [punktwolke('genau.geojson', 1000)]})
+st2, r2 = L.call('containerimport_eudr_pruefen', {'dateien': [punktwolke('zuviel.geojson', 1001)]})
+check('MultiPoint: 1000 Punkte werden gelesen, 1001 mit Hinweis „bitte teilen“ abgewiesen', st == 200 and len(r['dateien'][0]['orte']) == 1000
+      and st2 == 200 and r2['dateien'][0]['orte'] == [] and r2['dateien'][0]['fehler'] == ['Mehr als 1000 Flächen in einer Datei – bitte teilen.'], (st, st2, len(r2.get('dateien', [{}])[0].get('orte', []))))
+st, r = L.call('containerimport_eudr_pruefen', {'dateien': [punktwolke('a.geojson', 600), punktwolke('b.geojson', 600)]})
+check('… ebenso zwei Dateien mit zusammen 1200 Punkten: 422 schon beim Prüfen, nicht erst beim Übernehmen', st == 422 and 'einzeln einlesen' in r.get('error', ''), (st, r.get('error')))
+st, r = speichern(*[farmer(f'Zuviel {i}', '', -57.0) for i in range(1001)])
+check('Speichern von mehr als 1000 Farmern: die Meldung nennt den Grund', st == 422 and 'Höchstens 1000 Farmer auf einmal' in r.get('error', ''), (st, r.get('error')))
 alt = betrieb('Allein')
 st, r = speichern({**alt, 'notiz': 'eins'}, {**alt, 'notiz': 'zwei'})
 check('Speichern: derselbe Farmer zweimal in einem Durchgang nennt die Auswahl, nicht „von jemand anderem geändert“',

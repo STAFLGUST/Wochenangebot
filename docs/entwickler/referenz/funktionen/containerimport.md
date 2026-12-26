@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 515 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 516 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -768,6 +768,7 @@ _Container-Import: Farmer je Container (Auftrag des Inhabers 19.11.2026) – eig
 - `einlesen(*dateien)` – Prüfen und alles Gezeigte übernehmen wie die Seite → (Vorschau, Status, Antwort des Speicherns).
 - `zuordnung(v)`
 - `punkt_in(land, x, y)`
+- `punktwolke(datei, n)` – Obergrenze: 1000 Farmer je Datei und je Durchgang; ein MultiPoint zählt mit jedem Punkt
 
 **Nummern einem Container zuordnen**
 

@@ -38,7 +38,7 @@ const EUDR_MAX_PUNKTE_ANFRAGE = 100000;  // Punkte aller Flächen einer Prüfung
 const EUDR_SCHNAPPSCHUSS = 'containerimport-eudr-schnappschuss/';
 const EUDR_MAX_FRUEHERE = 5;             // frühere Abschlüsse je Sendung, die ihre Farmerliste behalten (das Schnappschuss-Dokument bleibt immer)
 const EUDR_MAX_SENDUNGEN = 5000;
-const EUDR_MAX_ORTE_JE_DATEI = 1000;
+const EUDR_MAX_ORTE_JE_DATEI = 1000;     // auch je Durchgang (Prüfen und Speichern); jeder Punkt eines MultiPoint zählt
 const EUDR_MAX_PRUEFUNGEN = 50;          // Gegenprüfungen je Betrieb
 const EUDR_PRUEFUNG_MONATE = 12;         // so lange zählt eine Gegenprüfung (Auftrag des Inhabers 16.12.2026: Daten aktuell halten), danach neu prüfen
 const EUDR_MAX_UEBERNAHME = 200;         // Gegenprüfungen je Aufruf (Übernahme aller Vorschläge eines Containers)
@@ -463,7 +463,8 @@ function eudr_geojson_lesen(string $text, string $datei): array
         : ($art === 'Feature' ? [$d] : (isset($d['coordinates']) ? [['type' => 'Feature', 'properties' => [], 'geometry' => $d]] : null));
     if ($features === null) { $aus['fehler'][] = 'Kein GeoJSON: erwartet wird eine „FeatureCollection“ mit „features“.'; return $aus; }
     if (!$features) { $aus['fehler'][] = 'Die Datei enthält keine Flächen.'; return $aus; }
-    if (count($features) > EUDR_MAX_ORTE_JE_DATEI) { $aus['fehler'][] = 'Mehr als ' . EUDR_MAX_ORTE_JE_DATEI . ' Flächen in einer Datei – bitte teilen.'; return $aus; }
+    $mehrere = fn($f): bool => ($f['geometry']['type'] ?? '') === 'MultiPoint' && is_array($f['geometry']['coordinates'] ?? null);   // wird in einzelne Punkte zerlegt
+    if (array_sum(array_map(fn($f) => $mehrere($f) ? count($f['geometry']['coordinates']) : 1, $features)) > EUDR_MAX_ORTE_JE_DATEI) { $aus['fehler'][] = 'Mehr als ' . EUDR_MAX_ORTE_JE_DATEI . ' Flächen in einer Datei – bitte teilen.'; return $aus; }
     $falsch = [];
     foreach ($features as $i => $f) {
         $nr = $i + 1;
@@ -475,7 +476,7 @@ function eudr_geojson_lesen(string $text, string $datei): array
         $code = eudr_eigenschaft($e, 'ProducerCountry', $falsch);
         $ha = eudr_eigenschaft($e, 'Area', $falsch);
         if (is_string($ha)) { $aus['hinweise'][] = "Fläche $nr: „Area“ steht in Anführungszeichen – das EU-Informationssystem liest dann 0 Hektar. Beim Export wird eine Zahl geschrieben."; }
-        $teile = ($g['type'] ?? '') === 'MultiPoint' && is_array($g['coordinates'] ?? null)
+        $teile = $mehrere($f)
             ? array_map(fn($p) => ['type' => 'Point', 'coordinates' => $p], array_values($g['coordinates'])) : [$g];
         foreach ($teile as $t => $teil) {
             $aus['orte'][] = [
@@ -530,6 +531,7 @@ function eudr_dateien_pruefen(array $dateien, array $liste): array
                 $aus[$n]['fehler'][] = (is_string($ort['name'] ?? null) ? $ort['name'] . ': ' : '') . $e->getMessage();
             }
         }
+        if (count($orte) > EUDR_MAX_ORTE_JE_DATEI) fail('Mehr als ' . EUDR_MAX_ORTE_JE_DATEI . ' Farmer in einem Durchgang – bitte die Dateien einzeln einlesen.', 422);   // mehr nähme auch das Speichern nicht an
     }
     $bekannt = eudr_bekannt_tabelle($liste);
     $vorbehalt = [];   // gespeicherte Betriebe, die ein Ort des Durchgangs sicher trifft – den nimmt ihm keiner nur am Umriss weg
