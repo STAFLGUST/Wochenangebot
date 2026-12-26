@@ -127,9 +127,9 @@ def aggregate_stock(path):
         kg = round(sum(k for k, _ in rows), 6)
         if not rows or kg <= 0:      # App zeigt nur positiven Bestand
             continue
-        m = [d for _, d in rows if d]
+        m = [d for k, d in rows if d and k > 0]   # wie die App: nur Partien mit Menge über 0
         mhd = min(m) if m else None
-        mk = round(sum(k for k, d in rows if d == mhd), 6) if mhd else None
+        mk = round(sum(k for k, d in rows if d == mhd and k > 0), 6) if mhd else None
         res.append([c, arts[c]['name'], kg, mhd, mk])
     return res
 

@@ -422,7 +422,7 @@
     for (const a of by.values()) {
       const kg = Math.round(a.lots.reduce((s, l) => s + l.kg, 0) * 1000) / 1000;
       if (!(kg > 0)) continue;
-      const dated = a.lots.filter((l) => l.mhd);
+      const dated = a.lots.filter((l) => l.mhd && l.kg > 0);   // leere Partien und Minusmengen verdecken sonst das kürzeste MHD der Ware, die da ist
       const mhd = dated.length ? dated.map((l) => l.mhd).sort()[0] : null;
       const mhdKg = mhd ? Math.round(dated.filter((l) => l.mhd === mhd).reduce((s, l) => s + l.kg, 0) * 1000) / 1000 : null;
       a.lots.sort((x, y) => (x.mhd || '9999').localeCompare(y.mhd || '9999') || (x.arrival || '').localeCompare(y.arrival || ''));
