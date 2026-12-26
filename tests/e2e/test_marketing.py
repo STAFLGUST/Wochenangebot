@@ -553,6 +553,7 @@ with sync_playwright() as p:
         assert st == 200, r
         s_ = r['beitrag']
     pg.reload(); pg.click('#mkt-tabs button[data-tab="liste"]')
+    check('Liste: Termin im nächsten Jahr mit Jahreszahl', f'04.01.{HEUTE.year + 1}' in pg.locator(f'#tab-liste tr:has([data-oeffnen="{s_["id"]}"])').inner_text(), pg.locator(f'#tab-liste tr:has([data-oeffnen="{s_["id"]}"])').inner_text())
     pg.click(f'#tab-liste [data-oeffnen="{s_["id"]}"]'); pg.locator('[data-v="reichweite"]').press_sequentially('1.234.567'); pg.locator('[data-v="interaktionen"]').press_sequentially('12.500')
     pg.click('#bt-speichern'); fertig('#bt-meldung', 'Gespeichert')
     check('Kennzahlen mit Tausenderpunkt getippt: vollständig gespeichert', alle('Doppelter Beitrag')[0]['ergebnisse']['instagram'] == {'reichweite': 1234567, 'interaktionen': 12500, 'aufrufe': None}, alle('Doppelter Beitrag')[0]['ergebnisse'])
