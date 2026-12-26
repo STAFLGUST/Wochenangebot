@@ -182,13 +182,13 @@ function ctl_bestand_auswertung(array $q, array $me): array
     /* Absatz der Lagerartikel aus den Umsatzdaten (berechnete Menge, Tausendstel → kg) */
     $absatzBis = $umsatzBis !== null && $umsatzBis < $a['bis'] ? $umsatzBis : $a['bis'];
     $mitAbsatz = $umsatzBis !== null && $absatzBis >= $a['von'] && $n > 0;
-    $absatzTage = $mitAbsatz ? ctl_bestand_tagnr($absatzBis) - ctl_bestand_tagnr($a['von']) + 1 : 0;
-    $absatz = []; $absatzTag = [];
+    $absatzTage = 0; $absatz = []; $absatzTag = [];
     if ($mitAbsatz) {
         $vonTag = (int)substr($a['von'], 8, 2); $bisTag = (int)substr($absatzBis, 8, 2);
         $vonM = substr($a['von'], 0, 7); $bisM = substr($absatzBis, 0, 7);
         foreach (umsatzdaten_monatsfolge($vonM, $bisM) as $m) {
-            if (!isset($umsatzIndex['monate'][$m])) continue;
+            if (!isset($umsatzIndex['monate'][$m])) continue;   // Monat ohne Umsatzdaten: seine Tage zählen nicht mit
+            $absatzTage += ($m === $bisM ? $bisTag : (int)date('t', (int)strtotime($m . '-01'))) - ($m === $vonM ? $vonTag : 1) + 1;
             foreach (umsatzdaten_monat($m) as $z) {
                 if ($z[9] !== 1 || ($m === $vonM && $z[0] < $vonTag) || ($m === $bisM && $z[0] > $bisTag)) continue;
                 $key = code_key((string)$z[2]);
@@ -198,6 +198,7 @@ function ctl_bestand_auswertung(array $q, array $me): array
                 $absatzTag[$d] = ($absatzTag[$d] ?? 0) + $z[4];
             }
         }
+        $mitAbsatz = $absatzTage > 0;
     }
 
     /* Zeilen der Gliederung und Gesamtsumme */

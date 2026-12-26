@@ -317,7 +317,8 @@ check('Filter Fleischart wirkt auf Summen, Reihe und Absatz', st == 200 and [z['
 check('Filter „ohne Artikelgruppe“ und Artikelnummer (führende Null)', [z['key'] for z in BT.call('controlling_bestand&ag=_')[1]['zeilen']] == ['99999']
       and [z['key'] for z in BT.call('controlling_bestand&a=010601')[1]['zeilen']] == ['10601'])
 st, r = BT.call('controlling_bestand&tage=90')
-check('90 Tage', st == 200 and r['zeitraum']['von'] == '2026-08-01' and r['zeitraum']['listen'] == 3 and r['zeitraum']['art'] == '90')
+check('90 Tage; der August hat keine Umsatzdaten und zählt nicht als Verkaufszeit', st == 200 and r['zeitraum']['von'] == '2026-08-01' and r['zeitraum']['listen'] == 3 and r['zeitraum']['art'] == '90'
+      and r['zeitraum']['absatzTage'] == 50 and r['summen']['reichweite'] == round(310 / (1210 / 50), 1), (r['zeitraum'], r['summen']))
 st, r = BT.call('controlling_bestand&von=2026-10-10&bis=2026-10-20')
 check('eigener Zeitraum: eine Liste, Absatz vom ersten Tag des Zeitraums an', st == 200 and r['zeitraum']['listen'] == 1 and r['zeitraum']['erste'] == '2026-10-15'
       and r['zeitraum']['art'] == 'eigen' and r['summen']['kg'] == 500 and r['summen']['delta'] == 0.0 and r['zeitraum']['absatzTage'] == 11 and r['summen']['absatz'] == 180, r.get('summen'))
