@@ -14,6 +14,8 @@ __pycache__/
 .release-abgelehnt
 .release-letzter-stand
 .release-vorher
+.release-laeuft
+.release-sperre
 .status.*
 .sicherung-extern*
 deploy/.sichern-release.sh

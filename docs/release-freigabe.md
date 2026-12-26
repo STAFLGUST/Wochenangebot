@@ -110,6 +110,18 @@ Zwischenspeicher werden nur mit passender Prüfsumme aus der signierten Ubuntu-P
    `release-vorher` verdrängte). Getaggte und laufende Images sowie Volumes bleiben unberührt; ein Fehler beim Aufräumen
    ändert nichts am erfolgreichen Release (nur ein Hinweis im Protokoll).
 
+**Abgebrochener Lauf** (Neustart des Servers, Stromausfall, `systemctl stop`): Vom Codewechsel bis zum Ende der Prüfung steht
+der Vermerk `.release-laeuft` im Installationsordner (nur root: alter und neuer Commit, Richtung, Image, Release-Lauf). Findet
+der nächste Lauf ihn vor, wiederholt er zuerst das Abgebrochene, auch ohne GitHub: Einspielen mit Containern, Healthcheck und
+Status, bei Fehlern zurück – oder den Rückfall. Scheitert der Rückfall selbst (z. B. Port belegt), bleibt der Vermerk und jeder
+weitere Lauf versucht ihn erneut. Ein Vermerk zu anderen Ständen oder von vor dem letzten erfolgreichen Release wird verworfen
+(er kann nach einem Rückfall auf einen Stand liegen bleiben, dessen Skripte ihn noch nicht kennen).
+
+**Nie zwei Wechsel gleichzeitig:** `freigabe-einspielen.sh`, `release-zurueck.sh` und `aktualisieren.sh` teilen sich eine Sperre
+(`.release-sperre`). Der Timer lässt einen Lauf aus, der Notfall-Rückfall wartet (siehe unten).
+
+Vermerk, Sperre und Container-Auswahl stehen in `deploy/release-gemeinsam.sh`. Die Skripte spielen sich selbst mit ein; das ist
+unkritisch, weil Git Dateien ersetzt statt überschreibt und ein laufendes Skript so seine alte Fassung zu Ende liest.
 Getestet ohne Docker in `tests/deploy/test_freigabe.sh`.
 
 ## Versionsnummern und Prüfliste (`deploy/bereitstellen.py`)
@@ -141,7 +153,12 @@ im Installationsordner, nur root, schreibt nur ein erfolgreicher Lauf – abgele
 `.release-vorher` noch (Releases vor dieser Datei), gilt dessen `vorher` nur, wenn es ein Vorgänger des aktiven Stands ist); Daten bleiben unverändert, der zurückgenommene Stand wird nicht erneut automatisch eingespielt
 (`.release-abgelehnt`). Sperrt diese Datei schon einen neueren Release – nach einem automatischen Rückfall der abgelehnte –,
 bleibt dessen Sperre stehen; sonst spielte der nächste Lauf ihn wieder ein und nähme den Notfall-Rückfall still zurück.
-Die Datei enthält immer genau einen Commit (so lesen sie auch ältere Stände nach einem Rückfall).
+Die Datei enthält immer genau einen Commit (so lesen sie auch ältere Stände nach einem Rückfall). Das Modul Sicherheit zeigt danach
+„Von Hand auf die Vorversion zurückgesetzt“ mit dem aktiven Stand.
+Wird gerade ein Release eingespielt, wartet das Skript auf dessen Ende (höchstens 15 Minuten; schneller: abbrechen,
+`systemctl stop wochenangebot-update.service`, erneut aufrufen). Hat der Lauf das Release inzwischen selbst zurückgenommen, ändert
+es nichts weiter. Nach einem abgebrochenen Einspielen geht es auf den Stand davor. Lassen sich die Container nicht neu erstellen,
+meldet es „NICHT FERTIG“; ein erneuter Aufruf oder der nächste automatische Lauf vollendet den Rückfall.
 Danach Versionsnummern und Prüfliste des zurückgeholten Stands (`deploy/bereitstellen.py`). Container wie beim Einspielen
 (oben, Schritt 4), dazu:
 
