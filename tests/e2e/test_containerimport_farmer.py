@@ -9,13 +9,14 @@ gleichnamigen seinen weg, getauschte Namen und nachrückende Ersatznamen weiter 
 (auch über zwei Dateien) und Nummern bekannter Orte gemeldet, nie „von jemand anderem geändert“); Nummern ohne Inhalt („-“)
 lassen keine Farmer zusammenfallen; die eigene Nummer wird nie gespeichert; Gesamtprüfung je Thema nach kritisch und offen;
 archivierte Container werden nicht selbsttätig zugeordnet; ältere Einträge ohne die neuen Felder (GR-006, Rückfall);
-abgeschlossene Container bleiben, wie sie sind (GR-106). Alle Namen und Nummern sind erfunden (GR-007)."""
+abgeschlossene Container bleiben, wie sie sind (GR-106). Oberfläche: Unterlagen einlesen mit Container, Lieferant, Ablage und
+Land, die erst nach der Datei gewählt werden. Alle Namen und Nummern sind erfunden (GR-007)."""
 import json
 import os
 from playwright.sync_api import sync_playwright
 from containerimport_hilfe import check, ende, nutzer_anlegen, seite, container_anlegen, container, stand, reiter
 from kunden_hilfe import Client
-from umgebung import SH, shot, storage_raw, storage_write, _json
+from umgebung import SH, WORK, shot, storage_raw, storage_write, _json
 
 A, I, L = nutzer_anlegen()
 A.call('lieferanten_save', {'rev': 0, 'groups': [{'nr': '70012', 'name': 'Frigorifico Beispiel S.A.', 'kurz': 'FRIGOBSP'}], 'quelle': 'Test'})
@@ -302,6 +303,30 @@ with sync_playwright() as pw:
     pg.fill('#ci-suche', ''); pg.click('#ci-betriebe tr:has-text("Estancia Dos")'); pg.wait_for_selector('#dlg-betrieb[open]')
     check('Fenster „Farmer“: eigene Nummer und Container', 'F-0002' in pg.inner_text('#dlg-betrieb .dlg-head') and 'Akte AK-29-1 · Partie P-290001' in pg.inner_text('#dlg-betrieb'), pg.inner_text('#dlg-betrieb .dlg-head'))
     pg.context.close()
+
+    # Unterlagen einlesen: Datei zuerst gewählt (die Seite prüft sofort), Container, Lieferant, Ablage und Land erst danach
+    ziel = container_anlegen(I, 'P-290010')
+    ohne_land = os.path.join(WORK, 'spaeter.geojson')
+    with open(ohne_land, 'w', encoding='utf-8') as fh:
+        json.dump({'type': 'Feature', 'properties': {'ProductionPlace': 'Estancia Später'}, 'geometry': farmer('x', '', -58.6, y=-26.6)['geometrie']}, fh)
+    e = seite(br, 'ina', errs, fremd)
+    e.click('#ci-lesen'); e.wait_for_selector('#dlg-lesen[open]')
+    e.set_input_files('#lesen-dateien', ohne_land); e.wait_for_selector('#lesen-ergebnis [data-ort]')
+    e.select_option('#dlg-lesen [name=sendung]', ziel['id']); e.uncheck('#dlg-lesen [name=qm]'); e.fill('#dlg-lesen [name=lieferant]', 'Lieferant danach')
+    shot(e, os.path.join(SH, 'containerimport-einlesen-danach-1280.png'))
+    e.click('#lesen-ok'); e.wait_for_selector('#dlg-lesen', state='hidden')
+    s = stand(I); spaeter = betrieb('Estancia Später', s)
+    check('Einlesen: Container und Lieferant erst nach der Datei gewählt – es gilt, was beim Übernehmen im Fenster steht',
+          container(s, 'P-290010')['betriebe'] == [spaeter['id']] and spaeter['quelle']['lieferant'] == 'Lieferant danach', (container(s, 'P-290010')['betriebe'], spaeter['quelle']))
+    check('Einlesen: Ablage im QM-System danach abgewählt – kein Original abgelegt, die Meldung nennt keins', spaeter['quelle']['qm'] is None and 'QM-System' not in e.inner_text('#ci-toast'), (spaeter['quelle']['qm'], e.inner_text('#ci-toast')))
+    e.reload(); e.wait_for_selector('#ci-app:not([hidden])')
+    e.click('#ci-lesen'); e.wait_for_selector('#dlg-lesen[open]')
+    e.set_input_files('#lesen-dateien', ohne_land); e.wait_for_selector('#lesen-ergebnis [data-ort]')
+    e.select_option('#dlg-lesen [name=land]', 'AR')
+    e.wait_for_function("document.querySelector('#lesen-ergebnis').innerText.includes('Argentinien') && !document.querySelector('#lesen-ok').disabled")
+    e.click('#lesen-ok'); e.wait_for_selector('#dlg-lesen', state='hidden')
+    check('Einlesen: Land nach der Datei geändert – neu geprüft und so übernommen', betrieb('Estancia Später')['land'] == 'AR', betrieb('Estancia Später')['land'])
+    e.context.close()
 
     le = seite(br, 'lea', errs, fremd)
     le.click('#ci-sendungen tr:has-text("P-290001")'); le.wait_for_selector('#dlg-sendung[open]'); reiter(le, 'farmer')
