@@ -688,13 +688,16 @@ function eudr_containernummer(string $text): string
 /* Angaben zur Sorgfaltserklärung im EU-Informationssystem (auch nach dem Abschluss änderbar) → Felder „dds“ und
    „ddsVerifikation“. Die Verifikationsnummer steht neben „dds“, nicht darin: eine Vorversion schreibt „dds“ nur mit Referenz
    und Datum zurück, unbekannte Felder des Containers behält sie (GR-006); ohne sie in der Eingabe (ältere Seite) bleibt die
-   gespeicherte. Hat TRACES die Nummern über die Übermittlung in der Produktion vergeben (traces.php), bleiben sie, wie sie
-   sind; Nummern der Testumgebung sperren nichts (sie stehen nur in „traces“). */
+   gespeicherte. Nummern, die TRACES in der Produktion vergeben hat (traces.php), trägt nur der Statusabruf ein und aus: Die
+   gespeicherte bleibt, wie sie ist, und eine inzwischen zurückgezogene kommt über ein vorher geöffnetes Fenster nicht zurück.
+   Nummern der Testumgebung sperren nichts (sie stehen nur in „traces“). */
 function eudr_dds_pruefen(array $b, array $alt): array
 {
-    if (ci_traces_nummer_vergeben($alt['dds']['referenz'] ?? '', $alt['traces'] ?? null)) return ['dds' => $alt['dds'], 'ddsVerifikation' => $alt['ddsVerifikation'] ?? ''];
     $dds = is_array($b['dds'] ?? null) ? $b['dds'] : [];
-    return ['dds' => ['referenz' => eudr_text($dds['referenz'] ?? '', 60, 'Referenznummer der Sorgfaltserklärung'), 'datum' => eudr_datum($dds['datum'] ?? '', 'Datum der Sorgfaltserklärung', true)],
+    $nr = eudr_text($dds['referenz'] ?? '', 60, 'Referenznummer der Sorgfaltserklärung');
+    foreach ([$alt['dds']['referenz'] ?? '', $nr] as $x)
+        if (ci_traces_nummer_vergeben($x, $alt['traces'] ?? null)) return ['dds' => $alt['dds'], 'ddsVerifikation' => $alt['ddsVerifikation'] ?? ''];
+    return ['dds' => ['referenz' => $nr, 'datum' => eudr_datum($dds['datum'] ?? '', 'Datum der Sorgfaltserklärung', true)],
         'ddsVerifikation' => array_key_exists('ddsVerifikation', $b) ? eudr_text($b['ddsVerifikation'], 35, 'Verifikationsnummer der Sorgfaltserklärung') : ($alt['ddsVerifikation'] ?? '')];
 }
 

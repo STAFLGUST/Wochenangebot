@@ -606,11 +606,20 @@ with sync_playwright() as pw:
 check('Keine JavaScript-Fehler', not errs, errs)
 
 # Zurückgezogene Erklärung der Produktion: ihre Nummer gilt nicht mehr für die Zollanmeldung – aus den Feldern, neue Übermittlung möglich
+fenster = container(stand(I), 'TR-5')   # ein anderer Bearbeiter hat das Fenster schon offen
 DDS[vorgang(stand(I), 'TR-5')['uuid']]['stand'] = 'zurueck'
 st, r = status(t5, P)
 s5 = container(r, 'TR-5')
 check('Produktion zurückgezogen: Stand WITHDRAWN mit Nummer am Vorgang, Felder der Sorgfaltserklärung geleert',
       st == 200 and s5['traces']['status'] == 'WITHDRAWN' and s5['traces']['referenz'] == '26DE7XTVCZAQ2S' and s5['dds'] == {'referenz': '', 'datum': ''} and s5['ddsVerifikation'] == '', (st, r.get('error'), s5.get('dds')))
+st, r = I.call('containerimport_eudr_sendung_save', {**fenster, 'notiz': 'nur die Notiz'})
+b5 = container(r, 'TR-5')
+check('Zurückgezogene Nummer kommt über ein vorher geöffnetes Fenster nicht zurück, die Notiz wird gespeichert',
+      fenster['dds']['referenz'] == '26DE7XTVCZAQ2S' and st == 200 and b5['notiz'] == 'nur die Notiz' and b5['dds'] == {'referenz': '', 'datum': ''} and b5['ddsVerifikation'] == '', (st, r.get('error'), b5.get('dds')))
+st, r = I.call('containerimport_eudr_sendung_save', {**b5, 'dds': {'referenz': '26DE0000000055', 'datum': ''}, 'ddsVerifikation': 'HAND55'})
+h5 = container(r, 'TR-5')
+check('Nach dem Zurückziehen lässt sich eine andere Nummer von Hand eintragen und wieder löschen', st == 200 and h5['dds']['referenz'] == '26DE0000000055' and h5['ddsVerifikation'] == 'HAND55'
+      and container(I.call('containerimport_eudr_sendung_save', {**h5, 'dds': {'referenz': '', 'datum': ''}, 'ddsVerifikation': ''})[1], 'TR-5')['dds'] == {'referenz': '', 'datum': ''}, (st, r.get('error'), h5.get('dds')))
 st, r = rufe(P, 'containerimport_traces_einreichen', {'id': t5['id']})
 t = vorgang(r, 'TR-5')
 check('Nach dem Zurückziehen: neue Erklärung in der Produktion möglich, die zurückgezogene unter „frueher“', st == 200 and t['umgebung'] == 'produktion' and t['interneReferenz'] == 'TR-5/4'

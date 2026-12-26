@@ -636,7 +636,8 @@ steht der Bereich „Übermittlung an TRACES“ mit der Umgebung (gelb „Testum
      Testumgebung (nicht für die Zollanmeldung)“. Sie kommen **nie** in die Felder der Sorgfaltserklärung und sperren nichts –
      dort bleibt, was die Importabteilung von Hand einträgt (Testphase parallel zum bisherigen Weg).
    - **Produktion:** die Nummern kommen in die Felder der Sorgfaltserklärung (Datum = Tag der Übermittlung in deutscher Zeit);
-     danach lassen sich diese Felder nicht mehr von Hand ändern.
+     danach lassen sich diese Felder nicht mehr von Hand ändern. Wird die Erklärung bei TRACES zurückgezogen, leert der
+     Statusabruf die Felder; die zurückgezogene Nummer nimmt der Container dort nicht wieder an, eine andere schon.
 4. Lehnt TRACES ab, steht der Grund am Container; dann kann eine neue Erklärung übermittelt werden (interne Referenz
    „Partie/2“ usw.), die abgelehnte bleibt unter „Frühere Übermittlungen“ sichtbar.
 
