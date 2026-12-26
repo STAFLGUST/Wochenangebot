@@ -2,7 +2,7 @@
 # Integrationstest des Release-Modus (deploy/freigabe-einspielen.sh) – komplett lokal:
 # eigenes Git-„origin“, GitHub-API-Ersatz, PHP-Testserver als Live-Seite, echte Datensicherung.
 # Prüft: kein Release → nichts passiert; freigegebener Commit geht live; defekter Release wird erkannt und
-# automatisch zurückgesetzt (und nicht erneut versucht); Release ohne CI und Commit außerhalb von main werden abgelehnt;
+# automatisch zurückgesetzt (und nicht erneut versucht); Release ohne CI und Commit außerhalb von main werden nicht eingespielt;
 # neuester Release-Lauf nach Startzeit (auch bei unsortierter Antwort), nie automatisch auf einen älteren Stand;
 # Sicherung mit dem Skript und dem Werkzeug der Dateiablage des neuen Commits; Anwendungs-Image wird nur bei Änderungen unter deploy/image/ (und aktiver
 # Ergänzungsdatei der Anmeldung) gebaut, ein Bau-Fehler verhindert das Einspielen, beim Rückfall gilt das alte Image;
@@ -77,7 +77,7 @@ sleep 1
 # Mitarbeiter-Hosts (nur mit COMPOSE_FILE der Anmeldung geprüft): dieselbe Testseite; MA_URL_TEST=… simuliert einen Ausfall
 lauf() { WA_BASIS="$B" WA_API="http://127.0.0.1:$API_PORT" WA_HEALTH_URL="http://127.0.0.1:$WEB_PORT" WA_HEALTH_HOST="test.local:80:127.0.0.1" \
          WA_HEALTH_MA_URL="${MA_URL_TEST:-http://127.0.0.1:$WEB_PORT}" WA_HEALTH_MA_HOST="test.local:80:127.0.0.1" \
-         WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/freigabe-einspielen.sh" > "$T/out.txt" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
+         WA_PAUSE="${PAUSE_TEST:-0.1}" WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/freigabe-einspielen.sh" > "$T/out.txt" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
 # manueller Notfall-Rückfall mit denselben Ersatzbefehlen
 zurueck() { WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/release-zurueck.sh" > "$T/out.txt" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
 kopf() { git -C "$B" rev-parse HEAD; }
@@ -133,8 +133,9 @@ rm -f "$B/.release-abgelehnt"
 echo ORIGINAL > "$T/opfer"; chmod 600 "$T/opfer"; rm -f "$B/daten/deployment.php"
 ln -s "$T/opfer" "$B/daten/deployment.php"; ln -s "$T/opfer2" "$B/daten/deployment.php.tmp"
 printf '{"release":"%s","ci_ok":["%s"]}' "$X_SHA" "$G_SHA" > "$T/state.json"
-lauf || true; ok "Release ohne erfolgreiche CI abgelehnt" '[ "$(kopf)" = "$G_SHA" ] && grep -q "ohne erfolgreiche CI" "$T/out.txt"'
-ok "abgelehnter Release: .release-vorher unverändert (nicht der aktive Stand)" '[ "$(cat "$B/.release-vorher")" = "$A_SHA" ]'
+lauf || true; ok "Release ohne erfolgreiche CI nicht eingespielt, aber nicht dauerhaft gesperrt (die Antwort kann leer gewesen sein)" '[ "$(kopf)" = "$G_SHA" ] \
+  && grep -q "ohne erfolgreiche CI" "$T/out.txt" && [ "$(st ok)" = False ] && [ ! -e "$B/.release-abgelehnt" ]'
+ok "nicht eingespielter Release: .release-vorher unverändert (nicht der aktive Stand)" '[ "$(cat "$B/.release-vorher")" = "$A_SHA" ]'
 ok "Status folgt keinem Verweis in daten/ (Ziel unverändert, Verweis ersetzt)" '[ "$(cat "$T/opfer")" = ORIGINAL ] && [ "$(stat -c %a "$T/opfer")" = 600 ] && [ ! -e "$T/opfer2" ] \
   && [ ! -L "$B/daten/deployment.php" ] && grep -q "ohne erfolgreiche CI" "$B/daten/deployment.php"'
 rm -f "$B/daten/deployment.php.tmp"
@@ -149,8 +150,8 @@ lauf || true; ok "Release-Lauf von einem Nebenzweig ignoriert" '[ "$(kopf)" = "$
 H_SHA=$(commit repariert x "sed -i 's/ kaputt(//' '$T/src/app/api/index.php'")
 printf '%s\n{"rev":1,"offers":[],"stdPublic":false}' '<?php http_response_code(404); exit; ?>' > "$B/daten/angebote.php"
 ok "Testvoraussetzung: Angebot verlangt Anmeldung" '[ "$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$WEB_PORT/api/?action=offer")" = 401 ]'
-printf '{"release":"%s","ci_ok":["%s"]}' "$H_SHA" "$H_SHA" > "$T/state.json"
-lauf || true; ok "nicht öffentliches Wochenangebot: Release geht live" '[ "$(kopf)" = "$H_SHA" ] && [ "$(st ok)" = True ]'
+printf '{"release":"%s","ci_ok":["%s"],"ci_leer":2}' "$H_SHA" "$H_SHA" > "$T/state.json"
+lauf || true; ok "nicht öffentliches Wochenangebot, GitHub antwortet auf die CI-Abfrage zweimal leer: nachgefragt, Release geht live" '[ "$(kopf)" = "$H_SHA" ] && [ "$(st ok)" = True ]'
 rm -f "$B/daten/angebote.php"
 
 # Kein automatischer Rückschritt (Vorfall 03.11.2026: GitHub lieferte einen alten Release-Lauf zuerst, der Server ging zurück)

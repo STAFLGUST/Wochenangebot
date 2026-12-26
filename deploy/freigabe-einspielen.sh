@@ -33,7 +33,7 @@
 # Mitarbeiter-Hosts ab (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
 #
 # Für Tests überschreibbar: WA_BASIS, WA_API (GitHub-API), WA_HEALTH_URL, WA_HEALTH_HOST, WA_HEALTH_MA_URL, WA_HEALTH_MA_HOST,
-# WA_COMPOSE, WA_DOCKER, WA_SICHERN
+# WA_COMPOSE, WA_DOCKER, WA_SICHERN, WA_PAUSE (alle Pausen, Sekunden)
 set -eu
 BASIS=${WA_BASIS:-/opt/wochenangebot}
 cd "$BASIS"
@@ -97,9 +97,10 @@ mitarbeiter_ok() { # Mitarbeiter-Hosts antworten über Caddy (nur mit Ergänzung
   MA_CODE=$(pruefabruf -sS -o /dev/null -m 5 --resolve "$HEALTH_MA_HOST" -w '%{http_code}' "$HEALTH_MA_URL/api/?action=status" 2>/dev/null) || return 1
   [ "$MA_CODE" = 401 ] || [ "$MA_CODE" = 200 ]
 }
+pause() { sleep "${WA_PAUSE:-$1}"; }   # Sekunden; WA_PAUSE nur im Test
 gesund() { # Status-API, Angebot, Startseite und Eingabebereich wie ein Besucher über Caddy, dazu die Mitarbeiter-Hosts;
   # erst nach 3 s (Caches von PHP/Webserver), dann zwei erfolgreiche Prüfungen hintereinander, insgesamt bis zu 40 s
-  sleep 3
+  pause 3
   i=0; gut=0
   while [ $i -lt 20 ]; do
     if pruefabruf -fsS -m 5 --resolve "$HEALTH_HOST" "$HEALTH_URL/api/?action=status" 2>/dev/null | grep -q '"ok":true' \
@@ -111,7 +112,7 @@ gesund() { # Status-API, Angebot, Startseite und Eingabebereich wie ein Besucher
     else
       gut=0
     fi
-    i=$((i + 1)); sleep 2
+    i=$((i + 1)); pause 2
   done
   return 1
 }
@@ -163,13 +164,20 @@ if git merge-base --is-ancestor "$SHA" "$AKTUELL" 2>/dev/null; then
   echo "Release $SHA ist älter als der aktive Stand $(git rev-parse --short HEAD) – nicht eingespielt (kein automatischer Rückschritt)"
   exit 0
 fi
-ablehnen() { echo "$SHA" > "$ABGELEHNT"; status false "$AKTUELL" "$AKTUELL" "$LAUF_ID" "$1"; melden fail; echo "$1"; exit 1; }
+nicht_jetzt() { status false "$AKTUELL" "$AKTUELL" "$LAUF_ID" "$1"; melden fail; echo "$1"; exit 1; }
+ablehnen() { echo "$SHA" > "$ABGELEHNT"; nicht_jetzt "$1"; }
 printf '%s' "$SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "Ungültige Commit-Kennung"; exit 1; }
 
-# 2. CI für genau diesen Commit erfolgreich?
-CI=$(api "actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=20") || { echo "GitHub-API nicht erreichbar"; exit 1; }
-N=$(printf '%s' "$CI" | json "print(sum(1 for r in d.get('workflow_runs', []) if r.get('head_branch')=='main' and r.get('conclusion')=='success'))")
-[ "$N" -ge 1 ] || ablehnen "Release $SHA ohne erfolgreiche CI – nicht eingespielt"
+# 2. CI für genau diesen Commit erfolgreich? Die gefilterte Läufe-Suche der API liefert gelegentlich eine leere Liste für einen
+#    vorhandenen Lauf (.github/scripts/ci_nachweis.py): bis zu zweimal nachfragen und das Release danach nie dauerhaft sperren
+VERSUCH=1
+while :; do
+  CI=$(api "actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=20") || { echo "GitHub-API nicht erreichbar"; exit 1; }
+  N=$(printf '%s' "$CI" | json "print(sum(1 for r in d.get('workflow_runs', []) if r.get('head_branch')=='main' and r.get('conclusion')=='success'))")
+  [ "$N" -lt 1 ] || break
+  [ "$VERSUCH" -lt 3 ] || nicht_jetzt "Release $SHA ohne erfolgreiche CI – nicht eingespielt (nächster Versuch beim nächsten Lauf)"
+  VERSUCH=$((VERSUCH + 1)); pause 5
+done
 
 # 3. Commit holen und prüfen, dass er auf main liegt
 git fetch -q origin main

@@ -77,7 +77,9 @@ Zwischenspeicher werden nur mit passender Prüfsumme aus der signierten Ubuntu-P
 
 ## Was der Server beim Einspielen macht (`deploy/freigabe-einspielen.sh`)
 
-1. Prüft Release-Lauf, CI und dass der Commit auf `main` liegt; ist SQLite aktiv und kennt der Release nur Dateien (keine
+1. Prüft Release-Lauf, CI und dass der Commit auf `main` liegt. Findet die Suche keinen erfolgreichen CI-Lauf, fragt der
+   Server zweimal nach (GitHub antwortet gelegentlich leer); bleibt es dabei, wird das Release gemeldet und beim nächsten Lauf
+   erneut versucht, nicht gesperrt. Ist SQLite aktiv und kennt der Release nur Dateien (keine
    Speicherschicht), wird er hier abgelehnt – vor Image-Bau, Sicherung und Codewechsel.
 2. **Anwendungs-Image** (nur wenn das Release Dateien unter `deploy/image/` ändert und `COMPOSE_FILE` in `.env` die
    Ergänzungsdatei `deploy/anmeldung/docker-compose.anmeldung.yml` enthält): baut das Image des neuen Stands vorab
