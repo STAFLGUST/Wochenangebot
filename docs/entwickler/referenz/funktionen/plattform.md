@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-133 Dateien, 1348 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+134 Dateien, 1349 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -629,6 +629,12 @@ _Nutzerrechte: was eine Rolle bzw. ein einzelner Nutzer im Eingabebereich sehen 
 - `rechte_module()` – Module für die Rechte-Übersicht: Kachel-Module in Dashboard-Reihenfolge, dazu „plattform“ für Rechte ohne Modul
 - `rechte_schreiben(roles, kat, me)` – Dokument „rechte“ schreiben: Revision hochzählen und ein Speichern auf veraltetem Lesestand ablehnen – wie gruppen_speichern.
 - `rechte_rev()`
+
+## `app/api/lib/serverwerkzeug.php`
+
+_Grundlage der Notfallwerkzeuge, die der Betreiber auf dem Server aufruft (deploy/passwort-zuruecksetzen.php, ip-freigabe-aus.php, wartung-aus.php, notfall-aus.php): lädt die Funktionen der Anwendung ohne Anfrage und …_
+
+- `werkzeug_vermerk(art, text, aenderungen)` – Eingriff im Protokoll vermerken (je nach Art mit Benachrichtigung, wie jeder andere Vorgang).
 
 ## `app/api/lib/sicherheit.php`
 

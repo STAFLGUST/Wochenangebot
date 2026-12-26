@@ -1,10 +1,10 @@
 <?php
 /* Notfall: alle Wartungen beenden – Angebotsseite (Dokument „wartung“) und alle Bereiche (Dokument „module“).
-   Für den Fall, dass eine Wartung die Arbeit blockiert und niemand mehr in die Verwaltung kommt. Auch mit SQLite.
+   Für den Fall, dass eine Wartung die Arbeit blockiert und niemand mehr in die Verwaltung kommt. Auch mit SQLite,
+   mit Vermerk im Protokoll.
    Aufruf auf dem Server über deploy/wartung-aus.sh; in Tests: DATA_DIR=<Testdaten> php deploy/wartung-aus.php */
-$DATA = getenv('DATA_DIR') ?: '/var/www/html/data';
-require is_file(__DIR__ . '/../app/api/storage.php') ? __DIR__ . '/../app/api/storage.php' : '/var/www/html/api/storage.php';
-$jetzt = gmdate('Y-m-d\TH:i:s\Z');
+require is_file(__DIR__ . '/../app/api/lib/serverwerkzeug.php') ? __DIR__ . '/../app/api/lib/serverwerkzeug.php' : '/var/www/html/api/lib/serverwerkzeug.php';
+$jetzt = now();
 $beendet = [];
 with_lock('wartung', function () use (&$beendet, $jetzt) {
     $w = store_read('wartung');
@@ -24,4 +24,9 @@ with_lock('module', function () use (&$beendet, $jetzt) {
     store_write('module', $d);
     $beendet = array_merge($beendet, $aktiv);
 });
+$namen = array_map(function (string $b): string {
+    [$modul, $o] = explode('.', $b) + [1 => ''];
+    return isset(MODULE[$modul]['oberflaechen'][$o]) ? MODULE[$modul]['name'] . ' · ' . MODULE[$modul]['oberflaechen'][$o]['name'] : $b;
+}, $beendet);
+if ($namen) werkzeug_vermerk('wartung', 'Wartung auf dem Server beendet: ' . implode(', ', $namen));
 echo $beendet ? 'Wartung beendet: ' . implode(', ', $beendet) . '.' : 'Keine Wartung aktiv.';

@@ -257,7 +257,8 @@ Schreibwege) und legt seine Zwischendatei nie über einen Verweis an. Geprüft w
 `test_adressen_laden.sh`, `test_landmark_laden.sh` und `test_freigabe.sh`.
 
 Die PHP-Notfallwerkzeuge laufen im App-Container als `www-data` (`docker compose exec -T -u www-data app php …`), damit
-Datenbank-Journal und Sperrdateien nicht root gehören.
+Datenbank-Journal und Sperrdateien nicht root gehören. Gemeinsame Grundlage ist `app/api/lib/serverwerkzeug.php`; jeder Eingriff
+steht über `werkzeug_vermerk()` im Protokoll (Modul Sicherheit), mit Benachrichtigung wie bei einem Vorgang aus der Oberfläche.
 
 ### Keycloak-Verwaltung (`deploy/anmeldung/konten.sh`)
 
