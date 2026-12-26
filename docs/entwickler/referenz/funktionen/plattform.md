@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-138 Dateien, 1417 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+140 Dateien, 1435 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -128,7 +128,7 @@ _Abwehrzentrale (Plattformkern, Oberfläche_
 
 - `abwehr_tag_lesen(name)` – Tagesdokument geprüft lesen: {std: {HH: {Art: Zahl}}, liste: [Ereignis …]} oder null.
 - `abwehr_dokumente(seit)` – Tagesdokumente ab $seit (Unix-Zeit): [Seite, Tag, Dokument]
-- `abwehr_ereignisse(seit, dokumente)` – Ereignisse ab $seit, neueste zuerst, mit Seite, Gruppe und Stufe
+- `abwehr_ereignisse(seit, dokumente)` – Ereignisse ab $seit, neueste zuerst, mit Seite (mitarbeiter, kunden, server), Gruppe und Stufe
 - `abwehr_stunden(seit, dokumente)` – Zähler je volle Stunde ab $seit: [Unix-Zeit der Stunde => [Art => Zahl]]
 
 **Lernen**
@@ -725,6 +725,19 @@ _Nutzerrechte: was eine Rolle bzw. ein einzelner Nutzer im Eingabebereich sehen 
 - `rechte_schreiben(roles, kat, me)` – Dokument „rechte“ schreiben: Revision hochzählen und ein Speichern auf veraltetem Lesestand ablehnen – wie gruppen_speichern.
 - `rechte_rev()`
 
+## `app/api/lib/server-lage.php`
+
+_Server im Sicherheitszentrum (Plattformkern, docs/plattform/modul-sicherheit.md Abschnitt 12)_
+
+- `server_meldung_lesen(roh, jetzt)` – Meldung prüfen: {Wort: [Angaben je Zeile], ungueltig: Zahl der verworfenen Zeilen} oder null, wenn sie unvollständig ist
+- `server_meldung_eintragen(m, jetzt)` – Geprüfte Meldung eintragen.
+- `server_neu(l, was, tage, jetzt)` – Zum ersten Mal gesehen – oder nach mehr als $tage Tagen wieder?
+- `server_lage()`
+- `server_zahl(n, eins, viele)`
+- `server_werkzeug(modus)` – Aufruf vom Server (deploy/server-ereignisse.sh): „melden“ liest die Meldung von der Standardeingabe, „aus“ vergisst den Server.
+- `server_karte(stunden)` – Karte „Server“ im Reiter „Abwehr“: {stufe, wert, zeilen[{stufe, text}], befehl}.
+- `server_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] – hier zählt nur, ob die Meldungen ankommen
+
 ## `app/api/lib/serverwerkzeug.php`
 
 _Grundlage der Notfallwerkzeuge, die der Betreiber auf dem Server aufruft (deploy/passwort-zuruecksetzen.php, ip-freigabe-aus.php, wartung-aus.php, notfall-aus.php): lädt die Funktionen der Anwendung ohne Anfrage und …_
@@ -1256,6 +1269,21 @@ _Protokoll-Prüfung, Teil auf dem Server (Inhaber 30.11.2026) – aufgerufen von
 - `schreiben(pfad, text)` – Nur für root lesbar und in einem Zug ersetzt
 - `stand_lesen(datei)`
 - `main(argv)`
+
+## `deploy/server_ereignisse.py`
+
+_Server-Ereignisse sammeln, Teil auf dem Server – aufgerufen von deploy/server-ereignisse.sh (als root, im Installationsordner). python3 deploy/server_ereignisse.py STAND NEUER_STAND > Meldung Liest, was seit STAND (JSON_
+
+- `befehl(args, frist, erlaubt)` – Ausgabe eines Werkzeugs oder None, wenn es fehlt, scheitert oder zu lange braucht
+- `adresse(text)`
+- `name(text, laenge)`
+- `journal(zeiger)` – ([(Kennung, Text, Zeit)], neuer Zeiger, lesbar?).
+- `anmeldungen(eintraege)`
+- `container(alt)` – Neuer Stand {seit, neustarts: {Kennung: Zahl}} oder None, wenn Docker nicht antwortet.
+- `netzsperre(alt)` – Neuer Zählerstand; None ohne Netzsperre.
+- `zustand()`
+- `serverpruefung()`
+- `main(alt_pfad, neu_pfad)`
 
 ## `tests/deploy/github_stub.py`
 

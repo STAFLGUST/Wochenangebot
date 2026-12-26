@@ -45,6 +45,12 @@ const ABWEHR_ARTEN = [
     'herkunft'   => ['Anfrage von einer fremden Seite', 'zugriff', 'info'],
     'anfrage'    => ['Ungültige Anfrage', 'anfrage', 'info'],
     'fehler'     => ['Interner Fehler', 'technik', 'bad'],
+    // vom Server gemeldet (lib/server-lage.php), nie aus einer Anfrage
+    'ssh'         => ['SSH-Anmeldung am Server', 'server', 'warn'],
+    'ssh_fehler'  => ['SSH-Anmeldung am Server gescheitert', 'server', 'info'],
+    'sudo_fehler' => ['sudo oder su am Server gescheitert', 'server', 'warn'],
+    'netzsperre'  => ['Fremde Verbindung an der Netzsperre', 'server', 'info'],
+    'container'   => ['Container abgestürzt', 'server', 'bad'],
 ];
 const ABWEHR_GRUPPEN = ['angriff' => 'Angriffe', 'abwehr' => 'Abgewehrt', 'anmeldung' => 'Anmeldung', 'zugriff' => 'Unerlaubter Zugriff',
                         'anfrage' => 'Ungültige Anfragen', 'technik' => 'Interne Fehler'];
@@ -259,14 +265,16 @@ function abwehr_tag_lesen(string $name): ?array
     if (strlen($roh) > ABWEHR_BYTES_MAX) { error_log('[wochenangebot] abwehr: ' . $name . ' zu groß (' . strlen($roh) . ' Bytes), nicht gelesen'); return ['std' => [], 'liste' => []]; }
     $d = json_decode($roh, true);
     $std = []; $liste = [];
+    // Angaben über den Server kommen nie von der Kundenseite: Stehen sie in ihrem Dokument, hat sie jemand gefälscht
+    $arten = str_starts_with($name, 'kundenabwehr/') ? array_filter(ABWEHR_ARTEN, fn($x) => $x[1] !== 'server') : ABWEHR_ARTEN;
     $zahl = fn($x): int => is_int($x) ? max(0, min(1000000, $x)) : 0;
-    foreach (is_array($d['std'] ?? null) ? $d['std'] : [] as $h => $arten) {
-        if (!preg_match('/^(?:[01]\d|2[0-3])$/D', (string)$h) || !is_array($arten)) continue;
-        foreach (ABWEHR_ARTEN as $a => $_) if ($n = $zahl($arten[$a] ?? 0)) $std[$h][$a] = $n;
+    foreach (is_array($d['std'] ?? null) ? $d['std'] : [] as $h => $z) {
+        if (!preg_match('/^(?:[01]\d|2[0-3])$/D', (string)$h) || !is_array($z)) continue;
+        foreach ($arten as $a => $_) if ($n = $zahl($z[$a] ?? 0)) $std[$h][$a] = $n;
     }
     $jetzt = time();
     foreach (array_slice(is_array($d['liste'] ?? null) ? array_values($d['liste']) : [], -ABWEHR_LISTE_MAX) as $e) {
-        if (!is_array($e) || !is_string($e['a'] ?? null) || !isset(ABWEHR_ARTEN[$e['a']]) || !is_int($e['t'] ?? null)) continue;
+        if (!is_array($e) || !is_string($e['a'] ?? null) || !isset($arten[$e['a']]) || !is_int($e['t'] ?? null)) continue;
         if ($e['t'] < $jetzt - (ABWEHR_TAGE + 1) * 86400 || $e['t'] > $jetzt + 120) continue;
         $text = fn(string $k, int $max): string => is_string($e[$k] ?? null) ? abwehr_klartext($e[$k], $max) : '';
         $ip = $text('ip', 45);
@@ -288,14 +296,14 @@ function abwehr_dokumente(int $seit): array
     }
     return $out;
 }
-/* Ereignisse ab $seit, neueste zuerst, mit Seite, Gruppe und Stufe */
+/* Ereignisse ab $seit, neueste zuerst, mit Seite (mitarbeiter, kunden, server), Gruppe und Stufe */
 function abwehr_ereignisse(int $seit, ?array $dokumente = null): array
 {
     $out = [];
     foreach ($dokumente ?? abwehr_dokumente($seit) as [$seite, , $d]) foreach ($d['liste'] as $e) {
         if ($e['t'] < $seit) continue;
         [$label, $gruppe, $stufe] = ABWEHR_ARTEN[$e['a']];
-        $out[] = $e + ['seite' => $seite, 'gruppe' => $gruppe, 'stufe' => $stufe, 'label' => $label];
+        $out[] = $e + ['seite' => $gruppe === 'server' ? 'server' : $seite, 'gruppe' => $gruppe, 'stufe' => $stufe, 'label' => $label];
     }
     usort($out, fn($a, $b) => $b['t'] <=> $a['t']);
     return $out;

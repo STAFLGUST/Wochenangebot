@@ -473,7 +473,7 @@ with sync_playwright() as p:
         a.goto(BASE + '/module/sicherheit/#abwehr')
         a.wait_for_selector('#tab-abwehr .ab-stufe')
         art = f'{w}px{" dunkel" if dunkel else ""}'
-        check(f'{art}: Stufe, sechs Gruppen, Vorfälle, Merkmale, Wiederholungstäter, Quellen', a.inner_text('.ab-skala li.an strong') == 'Erhöht' and a.locator('.ab-gruppen .sic-karte').count() == 6
+        check(f'{art}: Stufe, sechs Gruppen und Server, Vorfälle, Merkmale, Wiederholungstäter, Quellen', a.inner_text('.ab-skala li.an strong') == 'Erhöht' and a.locator('.ab-gruppen .sic-karte').count() == 7
               and a.locator('.ab-vorfall').count() == 2 and a.locator('[data-merkmal]').count() == 3 and '4' in a.inner_text('#tab-abwehr'))
         check(f'{art}: Text eines Vorfalls wird maskiert', a.locator('.ab-vorfall b').count() == 0 and '<b>' in a.inner_text('.ab-vorfall >> nth=0'))
         check(f'{art}: kein waagrechtes Scrollen', a.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') <= 1)

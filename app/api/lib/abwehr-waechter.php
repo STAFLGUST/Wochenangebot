@@ -247,8 +247,8 @@ function abwehr_quellen(array $dokumente): array
     $z = ['mitarbeiter' => [0, 0], 'kunden' => [0, 0]];
     foreach ($dokumente as $dok) {
         [$seite, , $d] = $dok;
-        foreach ($d['liste'] as $e) $z[$seite][0] = max($z[$seite][0], $e['t']);
-        foreach (abwehr_stunden(time() - 86400, [$dok]) as $arten) $z[$seite][1] += array_sum($arten);
+        foreach ($d['liste'] as $e) if (ABWEHR_ARTEN[$e['a']][1] !== 'server') $z[$seite][0] = max($z[$seite][0], $e['t']);
+        foreach (abwehr_stunden(time() - 86400, [$dok]) as $arten) $z[$seite][1] += array_sum($arten) - abwehr_summe($arten, 'server');
     }
     $q = [];
     $add = function (string $name, string $stufe, string $text, $t = null) use (&$q) { $q[] = ['name' => $name, 'stufe' => $stufe, 'text' => $text, 't' => $t ? gmdate('Y-m-d\TH:i:s\Z', (int)$t) : null]; };
@@ -257,6 +257,7 @@ function abwehr_quellen(array $dokumente): array
     // Im Internet probiert immer jemand etwas aus: Ein ganzer Tag ohne Ereignis heißt eher, dass nichts ankommt
     if (store_getrennt()) $add('Kundenseite', $z['kunden'][0] > time() - 86400 ? 'ok' : 'warn', $z['kunden'][0] > time() - 86400 ? $n($z['kunden'][1]) : 'seit über 24 Stunden kein Ereignis', $z['kunden'][0]);
     if ($k = abwehr_zentral_quelle()) $add('Zentrale Anmeldung', ...$k);
+    $add('Server', ...server_quelle());
     $w = (int)(abwehr_lage()['geprueft'] ?? 0);
     $add('Wächter', !abwehr_lernt() ? 'warn' : ($w > time() - 1800 ? 'ok' : 'warn'), !abwehr_lernt() ? 'ausgeschaltet' : ($w ? ($w > time() - 1800 ? 'bewertet laufend' : 'seit über 30 Minuten still – Dienst „postausgang“ prüfen') : 'noch kein Durchgang'), $w);
     $i = integritaet_stand(false)['result'];
@@ -293,7 +294,7 @@ function abwehr_uebersicht(array $me): array
     foreach (array_slice($wieder, 0, 12, true) as $k => $a) $taeter[] = ['ip' => (string)$k, 'n' => (int)$a['n'], 'zuletzt' => (int)$a['t'], 'grund' => (string)$a['g'], 'cc' => geo_country(explode('/', (string)$k)[0])];
     return ['lernt' => abwehr_lernt(), 'stufe' => $stufe, 'stufeName' => ABWEHR_STUFEN[$stufe], 'seit' => $stufe ? (int)($L['seit'] ?? 0) : null, 'bis' => $stufe ? (int)$L['bis'] : null,
             'hand' => abwehr_lernt() && (int)($L['hand'] ?? 0) > time() ? (int)$L['hand'] : null,
-            'grund' => $stufe ? (string)($L['grund'] ?? '') : '', 'von' => $stufe ? (string)($L['von'] ?? '') : '', 'gruppen' => $je,
+            'grund' => $stufe ? (string)($L['grund'] ?? '') : '', 'von' => $stufe ? (string)($L['von'] ?? '') : '', 'gruppen' => $je, 'server' => server_karte($stunden),
             // Fehlanmeldungen können von Kunden stammen: deren Adressen nur mit dem Recht „Kunden ansehen“ (wie im Protokoll)
             'vorfaelle' => array_map(fn($v) => $v['art'] === 'anmeldung' && !$kundenSehen ? ['adr' => []] + $v : $v, array_slice((array)($L['vorfaelle'] ?? []), 0, 30)), 'verlauf' => (array)($L['verlauf'] ?? []),
             'merkmale' => array_slice($merkmale, 0, 60), 'merkmaleGesamt' => count($merkmale), 'merkmalAb' => ABWEHR_MERKMAL_AB,

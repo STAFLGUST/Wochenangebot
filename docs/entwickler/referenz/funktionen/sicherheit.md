@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-8 Dateien, 137 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 149 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/sicherheit.php`
 
@@ -231,6 +231,36 @@ _Notfallmodus (Modul Sicherheit, lib/notfall.php, docs/plattform/modul-sicherhei
 - `check(n, c, i)`
 - `totp(secret)`
 - `doc(name)`
+
+## `tests/e2e/test_server_ereignisse.py`
+
+_Server im Sicherheitszentrum (lib/server-lage.php, Modul Sicherheit → Abwehr; docs/plattform/modul-sicherheit.md §12)_
+
+- `check(n, c, i)`
+- `werkzeug(modus, eingabe)`
+- `melden(*zeilen)`
+- `doc(name)`
+- `abwehr()`
+- `karte()`
+- `quelle(name)`
+- `protokoll()`
+- `liste(art)`
+- `ereignisse()`
+
+**Ohne Einrichtung**
+
+**Gewöhnliche Meldung**
+
+**Fluten**
+
+**Container, Platte, Serverprüfung**
+
+**Erfundenes und Beschädigtes**
+
+**Stumm, belegte Datenbank, ausschalten**
+
+- `seite(w, h, dunkel)`
+- `bild(a, name)`
 
 ## `tests/e2e/test_sicherheit_bereitschaft.py`
 

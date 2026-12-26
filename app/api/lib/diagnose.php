@@ -322,7 +322,7 @@ function sec_ereignisse(int $tage, string $art = '', string $q = '', int $max = 
 function sec_abwehr_zeilen(int $tage, array $me): array
 {
     $kundenSehen = may($me, 'kunden.sehen');
-    $seite = ['mitarbeiter' => 'Mitarbeiterseite', 'kunden' => 'Kundenseite'];
+    $seite = ['mitarbeiter' => 'Mitarbeiterseite', 'kunden' => 'Kundenseite', 'server' => 'Server'];
     $zeile = fn(string $f, string $wert) => ['k' => 'abwehr', 'code' => '', 'name' => '', 'f' => $f, 'from' => '', 'to' => $wert];
     $out = [];
     foreach (abwehr_ereignisse(time() - min($tage, ABWEHR_TAGE) * 86400) as $e) {
