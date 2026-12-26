@@ -154,12 +154,19 @@
   }
   $('#mkt-tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) zeigeTab(b.dataset.tab); });
   /* nurInhalt: beim Tippen in der Suche nur die Ergebnisse neu zeichnen, damit das Suchfeld den Fokus behält */
-  function zeichne(nurInhalt = false) {
+  function zeichneFreigabeZahl() {
     const n = S.d.beitraege.filter((e) => e.status === 'freigabe').length;
     $('#mkt-freigabe-zahl').hidden = !n; $('#mkt-freigabe-zahl').textContent = n || '';
+  }
+  /* Ansicht hinter dem Beitragsfenster; die Einstellungen zeigen keine Beiträge und behalten, was dort noch nicht gespeichert ist */
+  function zeichneDahinter() { if (S.tab === 'einstellungen') zeichneFreigabeZahl(); else zeichne(); }
+  function zeichne(nurInhalt = false) {
+    zeichneFreigabeZahl();
     const ansicht = { uebersicht, kalender, board, liste, kampagnen, einstellungen }[S.tab];
     if (nurInhalt && $(`#tab-${S.tab} [data-ergebnis]`)) { $(`#tab-${S.tab} [data-ergebnis]`).innerHTML = ansicht(true); return; }
+    const idee = $('#idee-titel') ? $('#idee-titel').value : '';
     $(`#tab-${S.tab}`).innerHTML = ansicht(false);
+    if ($('#idee-titel')) $('#idee-titel').value = idee;   // getippte Idee bleibt
   }
 
   /* ---------- Daten ---------- */
@@ -580,7 +587,8 @@
   }
   function fuelle(e, vorgabe = {}) {
     const E = S.d.einstellungen, x = e || { ...vorgabeBeitrag(), ...vorgabe };
-    S.offen = e ? e.id : null;
+    S.offen = e ? e.id : null; S.fenster = {};
+    sperre(false);
     S.basis = e ? e.rev : null;   // Fassung, aus der das Formular gefüllt ist – Speichern schickt sie mit (409 bei fremder Änderung)
     $('#bt-titel').value = x.titel || '';
     $('#bt-sub').textContent = e ? `angelegt ${e.erstellt ? 'von ' + e.erstellt.von + ' · ' : ''}zuletzt geändert ${e.geaendert ? deZeit(e.geaendert.t) + ' von ' + e.geaendert.von : ''}` : 'neuer Beitrag';
@@ -642,30 +650,42 @@
     if (!dlg.open) dlg.showModal();
     if (!e) $('#bt-titel').focus();
   }
+  /* Knöpfe des Fensters sind bis zur Antwort gesperrt: Ein Doppelklick legte sonst doppelt an oder meldete einen Konflikt mit sich selbst */
+  const sperre = (an) => $$('#bt-speichern, #bt-schritte button, #bt-kommentar-add').forEach((b) => { b.disabled = an || (b.id === 'bt-kommentar-add' && !S.offen); });
   async function speichern(status) {
-    const e = S.offen ? beitrag(S.offen) : null;
-    const f = sammle(), m = $('#bt-meldung');
+    const e = S.offen ? beitrag(S.offen) : null, fenster = S.fenster;
+    const f = sammle(), m = $('#bt-meldung'), gesendet = JSON.stringify(f);
     if (!f.titel) { m.className = 'mkt-meldung fehler'; m.textContent = 'Bitte einen Titel angeben.'; $('#bt-titel').focus(); return null; }
     const body = { felder: f };
     if (e) { body.id = e.id; body.rev = S.basis; }
     if (status) body.status = status;
-    $('#bt-speichern').disabled = true;
+    sperre(true);
     const r = await api('marketing_beitrag_save', body);
-    $('#bt-speichern').disabled = false;
+    if (S.fenster !== fenster) {   // Fenster inzwischen geschlossen oder anderer Beitrag offen
+      if (r.data.beitrag) { ersetze(r.data.beitrag); zeichneDahinter(); }
+      toast(r.status === 200 ? 'Gespeichert.' : fehlerText(r, 'Speichern fehlgeschlagen'), r.status !== 200); return null;
+    }
+    sperre(false);
     if (r.status === 409 && r.data.beitrag) {
       $('#bt-konflikt').hidden = false;
       $('#bt-konflikt').innerHTML = `${esc(r.data.error)} <button type="button" class="btn" id="bt-neu-laden">Neue Fassung laden</button>`;
-      ersetze(r.data.beitrag); S.basis = r.data.beitrag.rev; return null;   // wie bisher: ein zweites Speichern nach dem Hinweis gilt
+      ersetze(r.data.beitrag); S.basis = r.data.beitrag.rev; zeichneDahinter(); return null;   // wie bisher: ein zweites Speichern nach dem Hinweis gilt
     }
     if (r.status !== 200) { m.className = 'mkt-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return null; }
     const vorher = e ? e.status : '';
-    ersetze(r.data.beitrag);
-    fuelle(r.data.beitrag);
-    if (window.STAFL_FENSTER) window.STAFL_FENSTER.gespeichert(dlg);   // gespeichert: Escape schließt wieder sofort
-    const n = r.data.beitrag;
+    const n = r.data.beitrag, weiter = JSON.stringify(sammle()) !== gesendet;
+    ersetze(n);
+    if (weiter) {   // während des Speicherns weitergetippt: die Eingaben bleiben, das nächste Speichern beruht auf der neuen Fassung
+      S.offen = n.id; S.basis = n.rev; S.schnappschuss = gesendet; $('#bt-konflikt').hidden = true;
+      $('#bt-veroeff-felder').dataset.fuer = n.id + ':' + n.rev;   // Links und Kennzahlen im Formular behalten
+      zeichneAblauf(n); zeichneVeroeff(n); zeichneKommentare(n);
+    } else {
+      fuelle(n);
+      if (window.STAFL_FENSTER) window.STAFL_FENSTER.gespeichert(dlg);   // gespeichert: Escape schließt wieder sofort
+    }
     m.className = 'mkt-meldung ok';
     m.textContent = vorher === 'geplant' && n.status === 'freigabe' ? 'Gespeichert – der Beitrag war freigegeben und muss nach der Änderung erneut freigegeben werden.' : (status ? `Gespeichert: ${statusName(n.status)}.` : 'Gespeichert.');
-    zeichne();
+    zeichneDahinter();
     return n;
   }
   $('#bt-form').addEventListener('submit', (e) => { e.preventDefault(); speichern(); });
@@ -702,7 +722,7 @@
       if (!(await frage('Beitrag endgültig löschen?', `„${e0.titel}“ wird mit Kommentaren und Verlauf gelöscht. Zum Aufheben ohne Löschen: „Verwerfen“.`, 'Endgültig löschen'))) return;
       const r = await api('marketing_beitrag_loeschen', { id: e0.id });
       if (r.status !== 200) { toast(fehlerText(r, 'Löschen fehlgeschlagen'), true); return; }
-      S.d.beitraege = S.d.beitraege.filter((x) => x.id !== e0.id); dlg.close(); zeichne(); toast('Beitrag gelöscht.');
+      S.d.beitraege = S.d.beitraege.filter((x) => x.id !== e0.id); dlg.close(); zeichneDahinter(); toast('Beitrag gelöscht.');
     }
   });
   dlg.addEventListener('change', (e) => {
@@ -719,17 +739,20 @@
   // Escape: erstes Mal Hinweis (gemeinsam in theme.js, data-warnung), zweites Mal schließen – wie in allen Fenstern;
   // nur Änderungen ohne Tippen (Häkchen, Auswahl) fragen hier mit „Verwerfen?“ nach
   dlg.addEventListener('cancel', (e) => { if (geaendert() && !dlg.hasAttribute('data-warnung')) { e.preventDefault(); $('#bt-verwerfen').hidden = false; } });
-  dlg.addEventListener('close', () => { S.offen = null; S.schnappschuss = ''; zeichne(); });
+  dlg.addEventListener('close', () => { S.offen = null; S.fenster = null; S.schnappschuss = ''; });
   function schliessen() { if (geaendert()) { $('#bt-verwerfen').hidden = false; $('#bt-verwerfen-nein').focus(); return; } dlg.close(); }
   async function kommentieren() {
-    const text = $('#bt-kommentar').value.trim(), e = beitrag(S.offen);
-    if (!text || !e) return;
+    const text = $('#bt-kommentar').value.trim(), e = beitrag(S.offen), fenster = S.fenster;
+    if (!text || !e || $('#bt-kommentar-add').disabled) return;
+    sperre(true);
     const r = await api('marketing_kommentar', { id: e.id, text });
+    if (S.fenster === fenster) sperre(false);
     if (r.status !== 200) { toast(fehlerText(r, 'Kommentar nicht gespeichert'), true); return; }
+    ersetze(r.data.beitrag); zeichneDahinter();   // ungespeicherte Eingaben im Dialog bleiben
+    if (S.fenster !== fenster) return;
     $('#bt-kommentar').value = '';
-    ersetze(r.data.beitrag);   // ungespeicherte Eingaben im Dialog bleiben
     // Basis nur um den eigenen Kommentar weiterzählen; hat dazwischen jemand gespeichert, meldet das nächste Speichern 409
-    if (S.offen === e.id && r.data.beitrag.rev === S.basis + 1) S.basis = r.data.beitrag.rev;
+    if (r.data.beitrag.rev === S.basis + 1) S.basis = r.data.beitrag.rev;
     zeichneKommentare(r.data.beitrag);
   }
   /* Kampagnen-Dialog schließen */
@@ -761,10 +784,14 @@
     e.preventDefault();
     const titel = $('#idee-titel').value.trim();
     if (!titel) { $('#idee-titel').focus(); return; }
+    const knopf = $('[type="submit"]', e.target);
+    knopf.disabled = true;   // ein Doppelklick speicherte sonst zwei Ideen
     const r = await api('marketing_beitrag_save', { felder: { ...vorgabeBeitrag(), titel } });
+    knopf.disabled = false;
     if (r.status !== 200) { toast(fehlerText(r, 'Idee nicht gespeichert'), true); return; }
-    ersetze(r.data.beitrag); zeichne(); toast('Idee gespeichert – im Board unter „Idee“.');
-    $('#idee-titel').focus();
+    if ($('#idee-titel').value.trim() === titel) $('#idee-titel').value = '';   // sonst schon die nächste Idee getippt
+    ersetze(r.data.beitrag); zeichneDahinter(); toast('Idee gespeichert – im Board unter „Idee“.');
+    if (S.tab === 'uebersicht' && !dlg.open) $('#idee-titel').focus();
   });
 
   async function exportieren() {

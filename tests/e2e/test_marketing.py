@@ -502,6 +502,57 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'marketing_uebersicht_dunkel_1440.png'), full_page=True)
     ctx.close()
 
+    # Doppelklicks, verspätete Antworten, Eingaben in Arbeit (R2A-24, R2A-26 bis R2A-28)
+    ctx, pg = anmelden('admin', PW, '198.51.100.2')
+    alle = lambda t: [x for x in A.call('marketing_start')[1]['beitraege'] if x['titel'] == t]   # noqa: E731
+    fertig = lambda sel, t: pg.wait_for_function('([s, t]) => document.querySelector(s).textContent.includes(t)', arg=[sel, t])   # noqa: E731
+
+    def langsam():   # jede Antwort der nächsten Speicheranfragen erst auf Zuruf
+        halten = []
+        pg.route('**/api/?action=marketing_beitrag_save', lambda x: halten.append(x))
+        return halten
+
+    def frei(halten):
+        for x in halten:
+            with pg.expect_response(lambda y: y.request == x.request):
+                x.continue_()
+        pg.unroute('**/api/?action=marketing_beitrag_save')
+        pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+
+    pg.fill('#idee-titel', 'Doppelte Idee'); pg.dblclick('#idee-form button[type="submit"]'); fertig('#mkt-toast', 'Idee gespeichert')
+    check('Doppelklick bei „Idee festhalten“: eine Idee, Feld leer', len(alle('Doppelte Idee')) == 1 and pg.input_value('#idee-titel') == '', len(alle('Doppelte Idee')))
+    pg.click('#mkt-neu'); pg.fill('#bt-titel', 'Doppelter Beitrag'); pg.dblclick('#bt-schritte [data-status="planung"]'); fertig('#bt-meldung', 'Gespeichert')
+    check('Doppelklick auf „Planung starten“ bei neuem Beitrag: ein Beitrag', [x['status'] for x in alle('Doppelter Beitrag')] == ['planung'], len(alle('Doppelter Beitrag')))
+    pg.dblclick('#bt-schritte [data-status="produktion"]'); fertig('#bt-status', 'In Produktion')
+    check('Doppelklick auf „In Produktion“: kein Konflikt mit sich selbst', pg.is_hidden('#bt-konflikt') and alle('Doppelter Beitrag')[0]['status'] == 'produktion')
+    pg.fill('#bt-kommentar', 'Bitte prüfen'); pg.dblclick('#bt-kommentar-add'); pg.wait_for_selector('#bt-kommentare li:has-text("Bitte prüfen")')
+    check('Doppelklick auf „Kommentar“: ein Kommentar', len(alle('Doppelter Beitrag')[0]['kommentare']) == 1 and pg.locator('#bt-kommentare li').count() == 1)
+    # während des Speicherns weitertippen
+    halten = langsam()
+    pg.fill('#bt-hook', 'Erster Teil'); pg.click('#bt-speichern'); pg.press('#bt-hook', 'End'); pg.keyboard.type(' und zweiter Teil')
+    frei(halten); fertig('#bt-meldung', 'Gespeichert')
+    check('Während des Speicherns weitergetippt: die Eingabe bleibt', pg.input_value('#bt-hook') == 'Erster Teil und zweiter Teil' and alle('Doppelter Beitrag')[0]['hook'] == 'Erster Teil', pg.input_value('#bt-hook'))
+    pg.click('#bt-speichern')
+    pg.wait_for_function("!document.querySelector('#bt-speichern').disabled")
+    check('… und lässt sich ohne Konflikt speichern', pg.is_hidden('#bt-konflikt') and alle('Doppelter Beitrag')[0]['hook'] == 'Erster Teil und zweiter Teil')
+    # Antwort kommt, wenn schon ein anderer Beitrag offen ist
+    halten = langsam()
+    pg.fill('#bt-hook', 'Dritter Teil'); pg.click('#bt-speichern'); pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.click('#bt-verwerfen-ja'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
+    pg.click('#mkt-neu'); pg.fill('#bt-titel', 'Der nächste Beitrag'); frei(halten)
+    check('Fenster gewechselt, bevor gespeichert war: der neue Beitrag bleibt offen, der alte ist gespeichert', pg.input_value('#bt-titel') == 'Der nächste Beitrag' and alle('Doppelter Beitrag')[0]['hook'] == 'Dritter Teil', pg.input_value('#bt-titel'))
+    pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.click('#bt-verwerfen-ja'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
+    # Beitrag ansehen und schließen lässt Eingaben auf der Seite stehen
+    pg.click('#mkt-tabs button[data-tab="uebersicht"]'); pg.fill('#idee-titel', 'Noch nicht gespeichert')
+    pg.click('#mkt-neu'); pg.fill('#bt-titel', 'Beitrag neben der Idee'); pg.click('#bt-speichern'); fertig('#bt-meldung', 'Gespeichert')
+    pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
+    check('Getippte Idee bleibt, wenn ein Beitrag geöffnet, gespeichert und geschlossen wird', pg.input_value('#idee-titel') == 'Noch nicht gespeichert')
+    pg.fill('#idee-titel', '')
+    pg.click('#mkt-tabs button[data-tab="einstellungen"]'); pg.click('[data-zeile-neu="kanaele"]'); pg.locator('[data-liste="kanaele"] .mkt-einst-zeile').last.locator('input[data-k="name"]').fill('Neuer Kanal')
+    pg.click('#mkt-neu'); pg.fill('#bt-titel', 'Beitrag neben den Einstellungen'); pg.click('#bt-speichern'); fertig('#bt-meldung', 'Gespeichert')
+    pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
+    check('Einstellungen in Arbeit bleiben ebenso stehen', pg.locator('[data-liste="kanaele"] .mkt-einst-zeile').last.locator('input[data-k="name"]').input_value() == 'Neuer Kanal')
+    ctx.close()
+
     # nur ansehen
     ctx, pg = anmelden('vera', 'Leserin-Zugang-1', '198.51.100.3')
     check('nur ansehen: kein „+ Beitrag“, keine Idee-Eingabe', pg.is_hidden('#mkt-neu') and pg.locator('#idee-form').count() == 0)
