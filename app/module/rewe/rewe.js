@@ -86,6 +86,14 @@
     if (a.nodeName === 'SELECT') a.value = n.value;
     else if (a.nodeName === 'INPUT') { a.checked = n.checked; if (!getippt && a.value !== n.value) a.value = n.value; }
   }
+  /* Formular absenden: Der Knopf ist bis zur Antwort gesperrt, sonst speichert ein Doppelklick zweimal */
+  const beimAbsenden = (sel, fn) => $(sel).addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const b = $('[type="submit"]', ev.target);
+    if (b.disabled) return;
+    b.disabled = true;
+    try { await fn(); } finally { b.disabled = false; }
+  });
 
   /* ---------- Kalenderwochen (ISO, „JJJJ-WW“) ---------- */
   function montag(kw) {
@@ -686,8 +694,7 @@
   }
   $('#mk-kontakt-neu').addEventListener('click', () => { if ($$('.rw-kontaktzeile').length < 12) $('#mk-kontakte').insertAdjacentHTML('beforeend', kontaktZeile()); });
   $('#mk-kontakte').addEventListener('click', (ev) => { const b = ev.target.closest('[data-k-weg]'); if (b) b.closest('.rw-kontaktzeile').remove(); });
-  $('#mk-form').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
+  beimAbsenden('#mk-form', async () => {
     const m = S.edit;
     const body = {   // ohne „dauer“: den Dauerauftrag ändert nur noch das Pop-up „Dauerauftrag“ (der Server lässt ihn dann unverändert)
       kauf: $('#mk-kauf').value, abfragetag: $('#mk-tag').value, telefon: $('#mk-telefon').value.trim(), hinweis: $('#mk-hinweis').value,
@@ -711,8 +718,7 @@
     $('#nz-text').value = ''; $('#nz-wv').value = ''; $('#nz-meldung').textContent = '';
     $('#dlg-notiz').showModal();
   }
-  $('#nz-form').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
+  beimAbsenden('#nz-form', async () => {
     const r = await api('rewe_notiz_save', { markt: S.notizMarkt, art: $('#nz-art').value, text: $('#nz-text').value, wiedervorlage: $('#nz-wv').value });
     if (r.status !== 200 || !r.data.ok) { $('#nz-meldung').textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     $('#dlg-notiz').close(); toast('Notiz gespeichert');

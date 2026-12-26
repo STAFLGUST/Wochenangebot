@@ -1374,6 +1374,13 @@ with sync_playwright() as p:
     check('Dauerauftrag: Menge getippt, „Speichern“ mit dem ersten Klick', zu and next(m for m in LE.call('rewe_maerkte')[1]['maerkte'] if m['ort'] == 'Neustadt')['dauer']['mengen'] == {'rb': 7})
     check('Marktkarte: angefangene Notiz und Wiedervorlage bleiben nach dem Speichern des Dauerauftrags', pg.input_value('#kt-ntext') == 'Neue Kühltheke ab Februar' and pg.input_value('#kt-nwv') != '')
     pg.fill('#kt-ntext', ''); pg.click('#dlg-karte [data-schliessen]')
+    # Doppelklick auf „Speichern“
+    pg.click('#rw-tabs [data-tab="maerkte"]'); pg.click('#rw-m-neu'); pg.fill('#mk-name', 'REWE Doppel'); pg.fill('#mk-ort', 'Doppeldorf')
+    pg.dblclick('#mk-form [type="submit"]'); pg.wait_for_selector('#rw-a-notiz')
+    pg.click('#rw-a-notiz'); pg.fill('#nz-text', 'Nur einmal'); pg.dblclick('#nz-form [type="submit"]'); pg.wait_for_selector('#dlg-notiz', state='hidden')
+    pg.wait_for_function("document.querySelector('#rw-akte .rw-verlaufsliste').innerText.includes('Nur einmal')")
+    neu_ = [m for m in LE.call('rewe_maerkte')[1]['maerkte'] if m['ort'] == 'Doppeldorf']
+    check('Doppelklick auf „Speichern“: ein Markt, eine Notiz', len(neu_) == 1 and [n['text'] for n in LE.call('rewe_markt&id=' + neu_[0]['id'])[1]['notizen']].count('Nur einmal') == 1, neu_)
     ctx.close()
 
     ctx, pg = anmelden('otto', 'Ohne-Konto-66', '198.51.100.15', ziel='#rw-err:not([hidden])')
