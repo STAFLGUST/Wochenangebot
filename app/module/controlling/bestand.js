@@ -158,11 +158,13 @@
     return teile.join('<br>');
   }
   function kachel(name, wert, sub, extra = '') { return `<div class="ctl-kpi ctl-glas${extra}"><span>${name}</span><b title="${esc(wert)}">${esc(wert)}</b><small>${sub}</small></div>`; }
+  /* „heute“ nur bei der jüngsten Liste – ein Zeitraum in der Vergangenheit endet mit einer älteren */
+  const bestandName = () => { const l = S.d.zeitraum.letzte; return !l ? 'Bestand' : l === S.d.stand.letzte ? 'Bestand heute' : `Bestand am ${tagKurz(l)}`; };
   function kennzahlen() {
     const d = S.d, s = d.summen, z = d.zeitraum, ek = d.rechte.ek;
     const k = [];
     const zu = s.zugang > 0 ? ` · dazu ${esc(kg(s.zugang))} erwartet` : '';
-    k.push(kachel('Bestand heute', kg(s.kg), z.listen > 1 ? `${esc(delta(s))} ggü. ${esc(tagKurz(z.erste))}${zu}` : (zu ? zu.slice(3) : 'eine Liste im Zeitraum')));
+    k.push(kachel(bestandName(), kg(s.kg), z.listen > 1 ? `${esc(delta(s))} ggü. ${esc(tagKurz(z.erste))}${zu}` : (zu ? zu.slice(3) : z.listen ? 'eine Liste im Zeitraum' : 'keine Liste im Zeitraum')));
     const auff = [s.lange ? `${NF(0).format(s.lange)} lange am Lager` : '', s.knapp ? `${NF(0).format(s.knapp)} knapp` : ''].filter(Boolean).join(', ');
     k.push(kachel('Reichweite', tage(s.reichweite), s.absatz === null ? 'ohne Umsatzdaten im Zeitraum' : `bei Ø ${esc(kg(s.absatzJeTag))} Absatz je Tag${auff ? ' · ' + esc(auff) : ''}`));
     k.push(kachel('Umschlag', mal(s.umschlag), s.umschlag === null ? 'ohne Umsatzdaten im Zeitraum' : `in ${esc(NF(0).format(z.absatzTage))} Tagen · hochgerechnet ${esc(mal(s.umschlagJahr))} im Jahr`));
@@ -220,7 +222,7 @@
       <label class="ctl-ua-check"><input type="checkbox" id="ctl-b-nur"${S.nur ? ' checked' : ''}>nur auffällige</label>
       <button type="button" class="btn ctl-b-csv" id="ctl-b-csv"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>CSV</button></div></div>
       <div id="ctl-b-zeilenbox">${zeilenHtml()}</div>
-      <p class="ctl-fussnote"><b>Reichweite</b> = Bestand heute ÷ Ø Absatz je Kalendertag im Zeitraum. <b>Umschlag</b> = Absatz im Zeitraum ÷ Ø Bestand im Zeitraum.
+      <p class="ctl-fussnote"><b>Reichweite</b> = ${bestandName()} ÷ Ø Absatz je Kalendertag im Zeitraum. <b>Umschlag</b> = Absatz im Zeitraum ÷ Ø Bestand im Zeitraum.
       „Lange am Lager“ ab ${esc(NF(0).format(S.d.grenzen.lange))} Tagen Reichweite, „knapp“ unter ${esc(NF(0).format(S.d.grenzen.knapp))} Tagen, „kein Absatz“ = Bestand ohne Verkauf im Zeitraum.
       Absatz = berechnete Menge aus den Umsatzdaten, nur von Artikeln, die im Zeitraum im Bestand waren. Menge in kg.${ek ? ' Lagerwert = Menge × Einkaufspreis der Partien mit EK.' : ''}</p></section>`;
   }

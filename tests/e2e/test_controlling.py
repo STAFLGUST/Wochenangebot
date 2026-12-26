@@ -423,8 +423,11 @@ with sync_playwright() as p:
     pg.fill('#ctl-b-von', '2026-10-10'); pg.fill('#ctl-b-bis', '2026-10-20'); pg.dispatch_event('#ctl-b-bis', 'change')
     pg.wait_for_function("document.querySelector('#ctl-b-kpis').textContent.includes('500 kg')")
     check('eigener Zeitraum über die Datumsfelder', '1 Liste im Zeitraum' in text(pg, '#ctl-b-stand'), text(pg, '#ctl-b-stand'))
+    check('Zeitraum in der Vergangenheit: „Bestand am 15.10.“ statt „Bestand heute“', 'Bestand am 15.10.' in pg.text_content('#ctl-b-kpis') and 'Bestand heute' not in pg.text_content('#ctl-b-bestand'),
+          pg.text_content('#ctl-b-kpis')[:200])
     pg.click('#ctl-b-zeit [data-zeit="30"]')
     pg.wait_for_function("document.querySelector('#ctl-b-kpis').textContent.includes('310 kg')")
+    check('Zeitraum bis zur jüngsten Liste: „Bestand heute“', 'Bestand heute' in pg.text_content('#ctl-b-kpis'))
     pg.screenshot(path=os.path.join(SH, 'controlling_bestand_1280.png'), full_page=True)
     ctx.close()
 
