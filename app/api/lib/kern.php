@@ -24,6 +24,7 @@ function respond(array $data, int $status = 200): void
     if (defined('WA_CLI')) throw new WaAntwort($data, $status);
     store_commit(); // Intentional API errors may persist login-attempt counters.
     http_response_code($status);
+    $GLOBALS['ANTWORT'] = [$status, (string)($data['code'] ?? '')];   // Abwehrzentrale (abwehr_nachher)
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }

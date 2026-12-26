@@ -540,9 +540,11 @@ konten_rechte() {
   rm_id=$(kc get clients -r "$REALM" -q clientId=realm-management --fields id --format csv --noquotes | head -1)
   ist=$(kc get "users/$sa/role-mappings/clients/$rm_id" -r "$REALM" --fields name --format csv --noquotes | sort | tr '\n' ' ')
   case " $ist " in *" view-users "*) ;; *) kc add-roles -r "$REALM" --uid "$sa" --cclientid realm-management --rolename view-users >/dev/null; echo "gesetzt:   Recht view-users für die Mitarbeiterkonten der Anwendung (nur lesen)" ;; esac
+  # Stand 20: Anmeldeereignisse lesen (Fehlversuche, geänderte Passwörter und zweite Faktoren) – für Sicherheit → Abwehr
+  case " $ist " in *" view-events "*) ;; *) kc add-roles -r "$REALM" --uid "$sa" --cclientid realm-management --rolename view-events >/dev/null; echo "gesetzt:   Recht view-events für das Sicherheitszentrum (Anmeldeereignisse nur lesen)" ;; esac
   for rolle in $ist; do
     case "$rolle" in
-      view-users) ;;
+      view-users|view-events) ;;
       manage-users) kc remove-roles -r "$REALM" --uid "$sa" --cclientid realm-management --rolename manage-users >/dev/null
                     echo "entfernt:  Recht manage-users (Client konten) – ersetzt durch die Gruppe $KONTEN_GRUPPE, Administratoren nicht mehr über die Anwendung" ;;
       *) kc remove-roles -r "$REALM" --uid "$sa" --cclientid realm-management --rolename "$rolle" >/dev/null; echo "entfernt:  überzähliges Recht $rolle (Client konten)" ;;
@@ -627,7 +629,7 @@ for c in json.load(sys.stdin):
   done
   konten_rechte
   richtlinien_setzen
-  echo "Realm aktuell (Stand 19: Container-Import unter eigener Adresse; Stand 18: Versand unter eigener Adresse; Stand 17: Client konten mit Scope kc-admin-api (Keycloak ab 26.8.2); Stand 16: Anwendung verwaltet nur Konten der Gruppe anwendungskonten, nie Administratoren; Stand 15: Passwortregeln und Kontosperre aus den Einstellungen der Anwendung; Stand 14: kein Passwort-Grant am Token-Endpunkt; Qualitätssicherung unter eigener Adresse; REWE unter eigener Adresse; Leergut unter eigener Adresse; Controlling unter eigener Adresse; Sicherheit unter eigener Adresse; Mitarbeiterkonten aus der Verwaltung; Marketing, CRM, HR, Bestand und Verwaltung unter eigener Adresse; zweiter Faktor nur für Pflicht-Konten, Leerlauf 4 Stunden)."
+  echo "Realm aktuell (Stand 20: Anmeldeereignisse im Sicherheitszentrum; Stand 19: Container-Import unter eigener Adresse; Stand 18: Versand unter eigener Adresse; Stand 17: Client konten mit Scope kc-admin-api (Keycloak ab 26.8.2); Stand 16: Anwendung verwaltet nur Konten der Gruppe anwendungskonten, nie Administratoren; Stand 15: Passwortregeln und Kontosperre aus den Einstellungen der Anwendung; Stand 14: kein Passwort-Grant am Token-Endpunkt; Qualitätssicherung unter eigener Adresse; REWE unter eigener Adresse; Leergut unter eigener Adresse; Controlling unter eigener Adresse; Sicherheit unter eigener Adresse; Mitarbeiterkonten aus der Verwaltung; Marketing, CRM, HR, Bestand und Verwaltung unter eigener Adresse; zweiter Faktor nur für Pflicht-Konten, Leerlauf 4 Stunden)."
   if [ "$ENV_NEU" = 1 ]; then echo "Neue Werte in .env – die Anwendung liest sie nach: docker compose up -d app-mitarbeiter"; fi
 }
 

@@ -183,7 +183,8 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
             } else {
                 if ($merge && !$d) { if ($weg) store_write($doc, $log); return; }
                 // Kunden: IP nur bei fehlgeschlagener Anmeldung (Sicherheit), sonst nicht speichern (wie bei der Auswertung zugesagt)
-                $ip = ($who['role'] ?? '') === 'kunde' && $a !== 'kunde_login_fail' ? '' : client_ip();
+                // Vorgänge an anderer Stelle (zentrale Anmeldung, lib/abwehr-zentral.php) bringen ihre Adresse mit
+                $ip = $who['ip'] ?? (($who['role'] ?? '') === 'kunde' && $a !== 'kunde_login_fail' ? '' : client_ip());
                 $e = ['t' => now(), 'u' => $u, 'n' => $who['name'] ?? '', 'r' => $who['role'] ?? '', 'ip' => $ip, 'a' => $a, 's' => mb_substr($s, 0, PROTOKOLL_TEXT_MAX)];
                 // Nutzer-ID mitschreiben (neues optionales Feld, GR-006): Benutzernamen können nach dem Löschen eines
                 // Mitarbeiters erneut vergeben werden – Leser mit Eigentümerbezug (startseite_zuletzt) brauchen die stabile Identität.

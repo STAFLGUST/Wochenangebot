@@ -38,17 +38,19 @@ Einstiegsdatei `app/api/index.php`; alle Aktionen heißen `/api/?action=<name>`,
 7. **`host_pruefen($AKTION)`**: Nur auf Keycloak-Hosts (`WA_OIDC=1`) mit gesetztem `WA_OBERFLAECHE`. Aktionen einer
    Oberfläche mit eigener Seite (heute `hr.intern`, `crm.intern`) gibt es nur auf ihrem Host; dort sonst nur
    Plattform-Aktionen mit `wartung_frei`. Sonst 404.
-8. **Schreibschutz:** Ist die Aktion schreibend (`schreibend = true`, oder `"post"` bei POST), muss die Methode POST
+8. **`fw_guard($action)`** (`lib/firewall.php`): gesperrte Adresse (Sperrliste, automatische Sperre, Bedrohungsliste)
+   → 403 mit `Retry-After`, außer für interne/freigegebene Adressen und angemeldete Mitarbeiter; Angriffsmuster
+   (`FW_MUSTER`, `FW_WERKZEUGE`) → 403 bzw. nur protokolliert. Registriert `fw_nachher` (Fehlerbremse, Live-Verkehr) als
+   Shutdown-Funktion. Die Falle `waf_probe` wird hier nicht geprüft. Unbekannte Funktionsnamen aus der Köderliste
+   (`abwehr_koeder`) zählen als Treffer und antworten wie jede unbekannte Aktion. Steht vor den
+   folgenden Abweisungen, sonst ließen sich Funktionen ungebremst durchprobieren (Befund 26.12.2026).
+9. **Schreibschutz:** Ist die Aktion schreibend (`schreibend = true`, oder `"post"` bei POST), muss die Methode POST
    sein (sonst 405) und `Content-Type` mit `application/json` beginnen (sonst 415).
-9. **Stilllegung des alten Eingabebereichs:** Gilt `eigene_anmeldung_stillgelegt()` (Host ohne `WA_OIDC`, aber
+10. **Stilllegung des alten Eingabebereichs:** Gilt `eigene_anmeldung_stillgelegt()` (Host ohne `WA_OIDC`, aber
    `WA_EIGENE_ANMELDUNG=aus`), beantwortet der Server alle nicht öffentlichen Aktionen außer `status` und `logout` mit
    410 und `code: "umgezogen"` plus `ziel` (neue Adresse aus `eingabe_adresse()`).
-10. **`lokale_anmeldung`:** Aktionen mit eigenem Anmeldeverfahren (Passwort, zweiter Faktor, Passkey,
+11. **`lokale_anmeldung`:** Aktionen mit eigenem Anmeldeverfahren (Passwort, zweiter Faktor, Passkey,
     Kunden-Anmeldung) sind auf Keycloak-Hosts gesperrt: 403 (GR-110).
-11. **`fw_guard($action)`** (`lib/firewall.php`): gesperrte Adresse (Sperrliste, automatische Sperre, Bedrohungsliste)
-    → 403 mit `Retry-After`, außer für interne/freigegebene Adressen und angemeldete Mitarbeiter; Angriffsmuster
-    (`FW_MUSTER`, `FW_WERKZEUGE`) → 403 bzw. nur protokolliert. Registriert `fw_nachher` (Fehlerbremse, Live-Verkehr) als
-    Shutdown-Funktion. Die Falle `waf_probe` wird hier nicht geprüft.
 12. **Öffentlich oder Eingabebereich:** `$isPublic` = Registerfeld `oeffentlich`, außer `offer` mit `draft`. Ruft
     eine angemeldete Mitarbeitersitzung ein nicht öffentliches Angebot ab (Kundenangebot oder Wochenangebot ohne
     `std_public()`), gilt die Anfrage als Eingabebereich.
@@ -489,6 +491,7 @@ bzw. des IPv6-/64-Netzes, `client_key`); Grenzen aus `config.php` (`max_attempts
 | --- | --- | --- |
 | Herkunft, Host | `lib/herkunft.php` | GR-109, Schritte 6–7 |
 | Firewall, Schutzzentrale | `lib/firewall.php`, `aktionen/schutz.php` | Sperrliste (`sperrliste`), Muster, Fehlerbremse (400/404/405/415 je Adresse in 5 Minuten, `fehlerLimit`), automatische Sperre, Bedrohungsliste Spamhaus DROP (`bedrohungsliste`), Live-Verkehr (`verkehr`, 500 Einträge), Falle `waf_probe` |
+| Abwehrzentrale | `lib/abwehr.php`, `lib/abwehr-waechter.php` | Ereignisse aus jeder Antwort (`abwehr_nachher`, eigene Meldung mit `abwehr_melden($art, $text)`), lernende Sperren (`abwehr_verdacht`, `abwehr_sperrdauer`), Wächter mit Abwehrstufe und Vorfällen; Dokumente `abwehr/…`, `kundenabwehr/…`, `abwehr-gedaechtnis`, `abwehr-lage`, `abwehr-stufe`, `abwehr-konten` |
 | Länder-, IP-Sperre | `lib/sicherheit.php`, `geo.php` | Einstellungen im Dokument `sicherheit` (`geoEnabled`, `geoMode` block/allow, `geoCountries`, `geoScope` admin/all, `ipEnabled`, `adminIps`); Länderdatenbank `geo/laender.dat.php` |
 | Besucher-IP | `client_ip()` | `X-Forwarded-For` nur von vertrauten Proxys (`WA_TRUSTED_PROXIES`), letzter Eintrag; hinter bunny.net setzt Caddy dort die Besucher-IP von bunny ein – nur mit gültigem Schlüssel (Abschnitt `cdn`, `docs/bunny-cdn.md`) |
 | Sitzung, CSRF, Bestätigung, Keycloak | `lib/sitzung.php`, `lib/oidc.php` | [Kapitel 4](04-anmeldung-rechte.md) |

@@ -546,6 +546,8 @@ Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit P
     nie ein Hauptknopf. Die Knopfreihe am Ende eines Formularfensters bleibt beim Scrollen sichtbar (`position: sticky`).
   - Hauptknopf überall in der Akzentfarbe des Rahmens (`rahmen.css`: `body.r .btn.primary` mit `--r-akzent`, hell
     Bordeaux, dunkel `#b23a4b` mit weißer Schrift – wie Container-Import und Versand); Initialen im Kopf immer auf Bordeaux.
+  - Tabellen erscheinen am Handy als Karten, jeder Wert mit seinem Spaltenkopf (`data-label`). Im Sicherheitszentrum setzt
+    `tabellenBeschriften()` Klasse und Kopf für alle Tabellen in `.sic-tabrahmen`; die übrigen Module schreiben sie selbst.
   - Am Handy (≤ 560 px) öffnen Fenster als Blatt von unten (volle Breite, oben 20 px gerundet; große Fenster ganz).
   - **Eine Form je Baustein auf allen Seiten im Rahmen** (Durchsicht 23.11.2026, Gruppe `einheit` misst jede Modulseite in
     jedem Reiter, PC 1440 und Handy 390 mit Finger): Fenster 16 px rund mit Linie `--r-linie-2` und Schatten

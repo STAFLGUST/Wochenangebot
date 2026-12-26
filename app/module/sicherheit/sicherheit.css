@@ -215,6 +215,7 @@ button.sic-karte:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 
 .sic-tabelle th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--r-leise); background: var(--r-flaeche-2); padding: 6px 10px; border-bottom: 1px solid var(--sic-linie); white-space: nowrap; }
 .sic-tabelle td { padding: 9px 10px; border-bottom: 1px solid var(--sic-linie); vertical-align: top; }
 .sic-tabelle tr:last-child td { border-bottom: 0; }
+.br-abschnitt .num-s { white-space: normal; }
 .sic-tabelle .act { text-align: right; white-space: nowrap; width: 1%; }
 .sic-tabelle .lv-h { width: 22px; }
 .sic-tabelle.klein { font-size: 13px; }
@@ -540,9 +541,26 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
 .sic-toast.fehler { background: var(--sic-rot); color: #fff; }
 
 /* ── Breiten ── */
+/* Reiter „Abwehr“ (abwehr.js) und Zeile im Lagebild */
+.ab-skala { list-style: none; margin: 0 0 4px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ab-skala li { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--r-linie); color: var(--sic-muted); font-size: 13px; }
+.ab-skala strong { display: block; font-size: 15px; }
+.ab-skala li.an { color: var(--sic-text); border-color: currentColor; }
+.ab-skala li.an.ok { background: var(--sic-ok-bg); } .ab-skala li.an.warn { background: var(--sic-warn-bg); } .ab-skala li.an.bad { background: var(--sic-bad-bg); }
+.sic-karten.ab-gruppen { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ab-vorfaelle { list-style: none; margin: 0; padding: 0; }
+.ab-vorfall { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--r-linie); color: var(--sic-muted); }
+.ab-vorfall:first-child { border-top: 0; padding-top: 4px; }
+.ab-vorfall.neu strong, .ab-vorfall.neu p { color: var(--sic-text); }
+.ab-vorfall > div:not(.sic-knoepfe) { flex: 1; min-width: 0; }
+.ab-vorfall p { margin: 2px 0 4px; overflow-wrap: anywhere; }
+.ab-vorfall .sic-punkt { margin-top: 6px; flex: none; }
+.ab-lagezeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+
+@media (max-width: 1400px) { .sic-tabs button { padding: 0 11px; } }   /* zehn Reiter ohne Blättern */
 @media (max-width: 1280px) { .sic-oben { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .sic-konsole { grid-column: 1 / -1; } }
 @media (max-width: 1100px) {
-  .sic-karten, .sic-karten.vier { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sic-karten, .sic-karten.vier, .sic-karten.ab-gruppen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sic-zwei, .sic-zwei.breit-links, .sic-oben { grid-template-columns: 1fr; }
   .sic-uhr { display: none; }
   .sic-vorlagen { grid-template-columns: 1fr; }
@@ -555,6 +573,21 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
   .sic-held-knopf .btn { justify-content: center; }
   .sic-user-name, .sic-lage-pille span:not(.sic-livepunkt) { display: none; }   /* am Handy nur der Punkt */
   .sic-lage-pille { padding: 0 9px; }
+}
+/* Handy: Tabellen als Karten, sonst liegen „Sperren“ und „Beenden“ rechts außerhalb des Bildes. Die Klasse und den
+   Spaltenkopf je Zelle setzt sicherheit.js; „Module und Freigaben“ (.mvtab) hat eine eigene Fassung */
+@media (max-width: 760px) {
+  .sic-tabelle.karten thead { display: none; }
+  .sic-tabelle.karten, .sic-tabelle.karten tbody, .sic-tabelle.karten tr { display: block; }
+  .sic-tabelle.karten tr { position: relative; padding: 9px 0; border-bottom: 1px solid var(--sic-linie); }
+  .sic-tabelle.karten tr:last-child { border-bottom: 0; }
+  .sic .sic-tabelle.karten td { display: flow-root; width: auto; max-width: none; padding: 2px 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .sic .sic-tabelle.karten td[data-label] { padding-left: 108px; }
+  .sic-tabelle.karten td[data-label]::before { content: attr(data-label); float: left; width: 100px; margin-left: -108px; font: 500 12px/1.6 var(--font); color: var(--r-leise); -webkit-hyphens: auto; hyphens: auto; }
+  .sic .sic-tabelle.karten td:empty { display: none; }
+  .sic .sic-tabelle.karten td.lv-h { position: absolute; right: 0; top: 9px; }
+  .sic .sic-tabelle.karten td.lv-h + td { padding-right: 18px; }
+  .sic .sic-tabelle.karten td.act { margin-top: 4px; }
 }
 @media (max-width: 560px) {
   .sic-seite { padding: 12px 12px 32px; gap: 16px; }
@@ -607,9 +640,12 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
   .br-raster { grid-template-columns: 1fr; }
   .lf-ed-kontakt { grid-template-columns: 1fr 1fr; padding: 10px; border-radius: 14px; background: var(--sic-aus); }
   .lf-ed-kontakt .sic-rund { grid-column: 2; justify-self: end; }
+  .ab-vorfall { flex-wrap: wrap; }
+  .ab-vorfall > div:not(.sic-knoepfe) { flex-basis: calc(100% - 30px); }
+  .ab-vorfall .sic-knoepfe { margin-left: 22px; }
   .sic-probeband { flex-wrap: wrap; }
   .sic-probeband .btn { width: 100%; justify-content: center; }
-  .sic .nicht-schmal { display: none; }
+  .sic .nicht-schmal, .sic .sic-tabelle.karten td.nicht-schmal { display: none; }
   .sic .nur-schmal { display: block; margin-top: 3px; }
 }
 @media (max-width: 480px) { body.sic .sic-kopf .brand-logo { width: 30px; height: 28px; object-fit: cover; object-position: left center; }

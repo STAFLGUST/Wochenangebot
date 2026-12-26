@@ -3,6 +3,8 @@ declare(strict_types=1);
 /* Aktionen des Moduls Sicherheit (Oberfläche sicherheit.intern, sicherheit.dashboard-stafl.de; docs/plattform/modul-sicherheit.md):
    GET  sicherheit_lage          Lagebild und Notfall-Zustand – Administrator und sicherheit.sehen; sicherheit.notfall: nur Zustand
    GET  sicherheit_ereignisse    Sicherheitsprotokoll (?tage=1|7|30|90, &art=, &q=) – Administrator und sicherheit.sehen
+   GET  sicherheit_abwehr        Abwehrzentrale: Stufe, Vorfälle, Gelerntes, Quellen – Administrator und sicherheit.sehen
+   POST sicherheit_abwehr_stufe | sicherheit_abwehr_merkmal | sicherheit_abwehr_vorfall   Bedienung – nur Administrator
    GET  sicherheit_konten        privilegierte Konten – nur Administrator
    POST sicherheit_notfall_an    Notfallmodus auslösen – sicherheit.notfall (Administratoren immer), Bestätigungswort, Bestätigung
    POST sicherheit_notfall_aus   Notfallmodus beenden – nur Administrator, immer mit Bestätigung
@@ -55,6 +57,34 @@ switch ($action) {
         if ($art !== '' && !isset(SEC_EREIGNIS_ARTEN[$art])) fail('Unbekannte Art.', 422);
         // $me mitgeben: ohne das Recht „Kunden ansehen“ zeigt die Liste Vorgänge mit Kundendaten nur als Vorgang (lib/protokoll.php)
         respond(['ok' => true] + sec_ereignisse($tage, $art, mb_substr((string)($_GET['q'] ?? ''), 0, 80), 300, $me));
+    }
+
+    case 'sicherheit_abwehr': {
+        $me = require_auth(false);
+        if (!sicherheit_rechte($me)['sehen']) fail('Dafür fehlt Ihnen die Berechtigung. Bitte an einen Administrator wenden.', 403);
+        header('Cache-Control: no-store');
+        respond(['ok' => true, 'abwehr' => abwehr_uebersicht($me)]);
+    }
+
+    case 'sicherheit_abwehr_stufe': {
+        $me = require_admin_confirmation('fw_save');
+        $b = body();
+        abwehr_stufe_von_hand($me, (int)($b['stufe'] ?? -1), (int)($b['stunden'] ?? 1));
+        respond(['ok' => true, 'abwehr' => abwehr_uebersicht($me)]);
+    }
+
+    case 'sicherheit_abwehr_merkmal': {
+        $me = require_admin_confirmation('fw_sperren');
+        $b = body();
+        abwehr_merkmal_setzen((string)($b['art'] ?? ''), (string)($b['wert'] ?? ''), (string)($b['zustand'] ?? ''));
+        respond(['ok' => true, 'abwehr' => abwehr_uebersicht($me)]);
+    }
+
+    case 'sicherheit_abwehr_vorfall': {
+        $me = require_auth(true, 'admin');
+        $b = body();
+        abwehr_vorfall_bewerten($me, (string)($b['id'] ?? ''), (string)($b['status'] ?? ''));
+        respond(['ok' => true, 'abwehr' => abwehr_uebersicht($me)]);
     }
 
     case 'sicherheit_konten': {

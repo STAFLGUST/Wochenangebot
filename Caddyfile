@@ -58,6 +58,29 @@
 	}
 }
 
+# Falle für Angriffswerkzeuge auf allen Hosts mit Anwendung (import falle <Container> <Host>): Pfade, die es hier nie gab, gehen an
+# die Aktion waf_probe – sie antwortet 404, zählt die Adresse und sperrt sie nach wenigen Treffern (lib/firewall.php). Alle Hosts
+# teilen sich die Sperren. <Host> bestimmt den Webserver-Host dahinter: Auf den Keycloak-Hosts verlangt Apache für jede Anfrage
+# eine Anmeldung, dort fragt Caddy deshalb wie vor der Anmeldeseite den Host der Anmeldung.
+# – Ausgeführt wird PHP hier nur unter /api/; jede andere Adresse mit .php, .asp, .jsp oder .cgi ist ein Angriffsversuch, ebenso
+#   Sicherungen und Einstellungsdateien (*.sql, *.bak, .env …). /.well-known/ bleibt frei.
+# – „p“ steht vor „action“: Bei doppelten Angaben gilt in PHP die letzte – ein Pfad kann die Aktion nie austauschen.
+# Geprüft mit echtem Caddy: tests/deploy/test_fallen.py.
+(falle) {
+	@falle {
+		path */wp-* /wordpress /wordpress/* /xmlrpc* */.env* */.git* */.svn* */.hg* */.aws* */.ssh* */.vscode* */.DS_Store */.ht* /phpmyadmin* /pma /pma/* /myadmin* /mysql* /adminer* /vendor/* /cgi-bin/* /server-status* /actuator* /administrator* /boaform/* /HNAP1* /_ignition/* /telescope* /debug/* /console* /manager/html* /solr/* /druid/* /geoserver* /jenkins* /owa* /ecp/* /dana-na/* /remote/* /backup* *.php *.php5 *.phtml *.asp *.aspx *.jsp *.cgi *.sql *.bak *.old *.swp *.tar.gz *.tgz
+		not path /api/* /.well-known/* /realms/mitarbeiter/* /resources/*
+	}
+	handle @falle {
+		rewrite * /api/index.php?p={path}&action=waf_probe
+		reverse_proxy {args[0]} {
+			header_up Host {args[1]}
+			header_up X-Forwarded-For {besucher_ip}
+			header_up -X-Stafl-Cdn
+		}
+	}
+}
+
 # HTTPS-Zertifikat wird automatisch geholt und verlängert (Let's Encrypt)
 {$DOMAIN}, www.{$DOMAIN} {
 	import cdn
@@ -95,9 +118,7 @@
 	import zwischenspeichern public
 	@private path /data /data/*
 	respond @private 404
-	# Falle: typische Pfade von Angriffswerkzeugen (diese Seite hat keine davon) → Firewall zählt und sperrt automatisch
-	@falle path /wp-login.php /xmlrpc.php /wp-admin /wp-admin/* /wp-content/* /wp-includes/* /.env /.env.* /.git /.git/* /phpmyadmin* /pma/* /myadmin* /vendor/phpunit/* /cgi-bin/* /.aws/* /server-status /actuator* /admin.php /administrator/* /boaform/* /HNAP1*
-	rewrite @falle /api/index.php?action=waf_probe&p={path}
+	import falle app:80 {$DOMAIN}
 	reverse_proxy app:80 {
 		header_up X-Forwarded-For {besucher_ip}
 		header_up -X-Stafl-Cdn
@@ -144,6 +165,16 @@ login.dashboard-stafl.de {
 		Referrer-Policy "no-referrer"
 		X-Robots-Tag "noindex, nofollow"
 		-Server
+	}
+	import falle app-mitarbeiter:80 login.dashboard-stafl.de
+	# Verwaltung und übrige Realms von Keycloak sind hier nie erreichbar – wer sie sucht, landet auch in der Falle
+	@verwaltung path /admin /admin/* /realms/master /realms/master/* /auth/* /metrics /health
+	handle @verwaltung {
+		rewrite * /api/index.php?p={path}&action=waf_probe
+		reverse_proxy app-mitarbeiter:80 {
+			header_up X-Forwarded-For {besucher_ip}
+			header_up -X-Stafl-Cdn
+		}
 	}
 	@anmeldung path /realms/mitarbeiter/* /resources/*
 	handle @anmeldung {
@@ -215,6 +246,7 @@ dashboard-stafl.de, angebot.dashboard-stafl.de, verwaltung.dashboard-stafl.de, b
 	# Versionierte Skripte/Stylesheets ein Jahr, Schriften und Logos einen Tag – nur im Browser, nur erfolgreiche Antworten
 	# (eine Weiterleitung zur Anmeldung wird nie gespeichert; Abschnitt „zwischenspeichern“ oben)
 	import zwischenspeichern private
+	import falle app-mitarbeiter:80 login.dashboard-stafl.de
 	@private path /data /data/*
 	respond @private 404
 	reverse_proxy app-mitarbeiter:80 {

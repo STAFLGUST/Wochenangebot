@@ -129,6 +129,9 @@ function postausgang_lauf(?int $jetzt = null): array
     // Geburtstagsmails des Moduls HR (module/hr/geburtstag.php): höchstens einmal je Stunde ab 6 Uhr, auch am Wochenende
     try { require_once dirname(__DIR__) . '/module/hr/geburtstag.php'; hr_geburtstag_anstossen(); }
     catch (Throwable $e) { store_rollback(); error_log('[postausgang] Geburtstagsmails: ' . $e->getMessage()); }
+    // Wächter der Abwehrzentrale: auch nachts und ohne angemeldete Mitarbeiter (höchstens einmal je Minute)
+    try { abwehr_waechter(); }
+    catch (Throwable $e) { store_rollback(); error_log('[postausgang] Abwehr: ' . $e->getMessage()); }
     if ($durchsicht) {
         // abgeschlossene Bestellwünsche archivieren (orders.php) – vor der Durchsicht, die danach weniger liest
         try { order_archivieren(false, ['username' => 'postausgang', 'name' => 'Postausgang', 'role' => 'system']); }

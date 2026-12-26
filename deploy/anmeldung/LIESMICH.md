@@ -110,7 +110,7 @@ Einstellungen ändern und `richtlinien` erneut ausführen.
 Stand 8 (26.10.2026, Wunsch des Inhabers „ein Passwort“): Client `konten` – kein Host, nur ein Service-Account, mit dem die
 Verwaltung (Verwaltung → Mitarbeiter → „Zentrale Anmeldung“, nur Administratoren, immer mit Bestätigung) Passwörter setzt,
 Sperren nach Fehlversuchen aufhebt, den Link zum Passwort-Festlegen schickt und fehlende Konten anlegt
-(`app/api/lib/anmeldekonten.php`). Rechte seit Stand 16 (ADR-007 Stufe 1b): lesen `view-users`, ändern und anlegen nur
+(`app/api/lib/anmeldekonten.php`). Rechte seit Stand 16 (ADR-007 Stufe 1b) und 20: lesen `view-users` und `view-events`, ändern und anlegen nur
 Konten der Gruppe `anwendungskonten` (feingranulare Verwaltungsrechte) – keine Realm-, Client- oder Rollenverwaltung, kein
 Anmelden im Namen anderer, kein Passwort-Grant; `realm-aktualisieren` entfernt zusätzliche Rollen (auch das frühere
 `manage-users`). Legt `OIDC_SECRET_KONTEN` in `.env` an (nie angezeigt); danach `docker compose up -d app-mitarbeiter`. Die Anwendung
@@ -129,6 +129,12 @@ veröffentlichen und an Kunden senden) – gleiches Vorgehen wie Stand 13 (`OIDC
 `docker compose up -d app-mitarbeiter`). Anders als bei den bisherigen Modul-Adressen gab es den DNS-Eintrag `versand` vorher
 nicht, und der Server steht inzwischen hinter bunny.net: Reihenfolge (DNS, Zertifikat, Realm, bunny) in
 [docs/plattform/inbetriebnahme-versand.md](../../docs/plattform/inbetriebnahme-versand.md).
+
+Stand 20 (26.12.2026): Der Client `konten` darf zusätzlich Anmeldeereignisse lesen (`view-events`). Damit übernimmt das
+Sicherheitszentrum Fehlversuche, geänderte Passwörter und zweite Faktoren sowie Änderungen von Hand
+(`app/api/lib/abwehr-zentral.php`). Einrichten: `sh deploy/anmeldung/konten.sh realm-aktualisieren`, danach Sicherheit → Abwehr →
+„Was hier zusammenläuft“ → „Zentrale Anmeldung“ grün. Ohne diesen Schritt läuft alles wie bisher, nur ohne Fehlversuche. Risiko:
+Wer das Geheimnis des Clients erbeutet, sieht auch Zeiten und Adressen der Anmeldungen. Rückweg: Recht in Keycloak entfernen.
 
 Stand 19 (18.11.2026, Entscheidung des Inhabers „gleich produktiv“): Client `containerimport` für `container-import.dashboard-stafl.de`
 (Modul Container-Import · EUDR) – gleiches Vorgehen wie Stand 13 (`OIDC_SECRET_CONTAINERIMPORT`/`OIDC_CRYPTO_CONTAINERIMPORT`, danach

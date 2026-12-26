@@ -31,7 +31,8 @@ function herkunft_fremd(?array $aktion, string $method): ?string
 /* Abweisen, ohne die Firewall zu belasten: eine fremde Seite darf ihre Besucher nicht sperren lassen (vgl. fw_fremd) */
 function herkunft_pruefen(?array $aktion, string $method): void
 {
-    if (herkunft_fremd($aktion, $method) === null) return;
+    if (($grund = herkunft_fremd($aktion, $method)) === null) return;
+    abwehr_melden('herkunft', $grund);
     header('Cache-Control: no-store');
     header('Vary: Origin, Sec-Fetch-Site');
     fail('Diese Anfrage kam nicht von unserer Seite und wurde abgewiesen.', 403);
@@ -80,6 +81,7 @@ function host_fremd(?array $aktion): bool
 function host_pruefen(?array $aktion): void
 {
     if (!host_fremd($aktion)) return;
+    abwehr_melden('host');
     header('Cache-Control: no-store');
     fail('Diese Aktion gibt es unter dieser Adresse nicht.', 404);
 }

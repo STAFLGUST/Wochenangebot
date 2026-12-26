@@ -201,6 +201,20 @@ def wait_text(page, selector, text, timeout=10000):
     return page
 
 
+def abwehr_bremse_loesen():
+    """Zwischenspeicher der Abwehrzentrale dieses Testservers leeren (abwehr_buendeln in lib/abwehr.php) – statt zu warten, bis
+    Wächter und Abrufe wieder laufen dürfen. Nur der eigene Ordner: Gruppen laufen parallel."""
+    import glob
+    import hashlib
+    import tempfile
+    ordner = os.path.join(tempfile.gettempdir(), 'wa-abwehr-' + hashlib.sha256((os.path.dirname(os.environ['UDATA']) + '/api/../data').encode()).hexdigest()[:12])
+    for f in glob.glob(ordner + '/*'):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+
+
 def until(cond, timeout=10.0, step=0.1):
     """Wartet, bis cond() wahr ist (Python-seitig, z. B. Anzahl von Elementen); gibt das letzte Ergebnis zurück."""
     import time

@@ -68,7 +68,7 @@ Stufe 1 nimmt das Dienstkonto aus dem öffentlich erreichbaren Prozess und aus d
 dahin `manage-users` für **alle** Konten des Realms `mitarbeiter` – wer sein Geheimnis erbeutete, konnte das Passwort jedes
 Administrators setzen. Seit Stand 16 gilt:
 
-- **Lesen** darf der Client `konten` alle Konten (`view-users`), damit die Verwaltung Zustand und Administratoren erkennt.
+- **Lesen** darf der Client `konten` alle Konten (`view-users`; seit 26.12.2026 auch Anmeldeereignisse, `view-events`), damit die Verwaltung Zustand und Administratoren erkennt.
 - **Ändern und anlegen** nur Konten der Gruppe `anwendungskonten` – feingranulare Verwaltungsrechte von Keycloak
   (Version 2, ab Keycloak 26.2): eine Regel „Dienstkonto der Anwendung (Client konten)“ und eine Berechtigung auf die Gruppe
   mit `view-members`, `manage-members`, `manage-membership`. Neue Konten legt der Client nur in dieser Gruppe an. Jemanden in
