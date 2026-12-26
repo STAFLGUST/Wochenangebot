@@ -667,6 +667,13 @@ with sync_playwright() as p:
     pg.click('#im-los'); pg.wait_for_selector('#im-stopp:not([hidden])'); pg.click('#im-stopp'); pg.evaluate('window.__frei()')
     warte_ende(pg)
     check('abgebrochen: die drei laufenden Dateien fertig, der Rest nicht hochgeladen', '3 im Eingang' in text(pg, '#im-meldung') and 'abgebrochen, 1 nicht hochgeladen' in text(pg, '#im-meldung'), text(pg, '#im-meldung'))
+    # zweiter Lauf im selben Fenster; sein Upload bleibt bis zum Schließen festgehalten
+    pg.evaluate('() => { window.__weiter = new Promise(() => {}); }')
+    with pg.expect_file_chooser() as fc:
+        pg.click('#im-ordner-knopf')
+    fc.value.set_files(NACHW); pg.wait_for_function("document.querySelector('#im-los').textContent.startsWith('1 ')")
+    pg.click('#im-los'); pg.wait_for_selector('#im-stopp:not([hidden])')
+    check('zweiter Lauf im selben Fenster: „Abbrechen“ lässt sich wieder drücken', pg.is_enabled('#im-stopp'))
     ctx.close()
     ctx, pg = anmelden(br, 'bernd', 'Bearbeit-Konto-34', '198.51.100.11')
     pg.click('#qm-d-import'); pg.wait_for_selector('#dlg-import[open]')
