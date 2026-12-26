@@ -415,6 +415,8 @@ with sync_playwright() as pw:
     # Wechsel mit ungespeicherten Änderungen fragt nach
     a.fill('#rl-name', 'Einkauf Hamburg')
     check('UI: ungespeicherte Änderung sichtbar (Stand, Liste)', 'nicht gespeichert' in a.inner_text('#rl-stand') and 'geändert' in a.inner_text('#view-rollen .rl-item.on'))
+    a.click('#vt-users'); a.wait_for_selector('.utab'); a.click('#vt-rollen'); a.wait_for_selector('#view-rollen .rl-item.on')
+    check('UI: „Mitarbeiter“ angesehen und zurück: ungespeicherte Änderung ist noch da', 'nicht gespeichert' in a.inner_text('#rl-stand') and 'geändert' in a.inner_text('#view-rollen .rl-item.on'))
     a.click('#view-rollen .rl-item:has-text("Lager Nord")'); a.wait_for_selector('#dlg-confirm[open]')
     check('UI: ungespeicherte Änderungen werden nicht stillschweigend verworfen', 'verwerfen' in a.inner_text('#dlg-confirm'))
     a.click('#dlg-confirm [data-v="0"]'); a.wait_for_selector('#dlg-confirm:not([open])', state='attached')

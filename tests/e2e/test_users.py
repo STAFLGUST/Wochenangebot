@@ -358,6 +358,23 @@ with sync_playwright() as p:
     check('ohne zentrale Anmeldung: Dialog wie bisher (Passwort der Anwendung, kein Abschnitt „Zentrale Anmeldung“)',
           z.locator('#user-body [name=password]').count() == 1 and z.locator('#ka').count() == 0)
     z.click('#dlg-user [data-close]')
+    # ── Ältere Mitarbeiterliste: Ein inzwischen deaktivierter Zugang und entzogene Rechte kommen durch Speichern nicht zurück ──
+    alt_ = z.evaluate("id => fetch('../api/?action=users').then(r => r.json()).then(j => j.users.find(u => u.id === id))", cid)
+    basis_ = {'id': cid, 'name': 'Clara Pflicht', 'role': 'editor', 'twofaPflicht': True}
+    r = api_from_page(z, 'user_save', {**basis_, 'active': False, 'deny': ['angebot.veroeffentlichen'], 'grant': [], 'stand': alt_['stand']})
+    check('Mitarbeiter mit aktuellem Stand gespeichert', r[0] == 200 and r[1]['user']['stand'] != alt_['stand'], r)
+    r = api_from_page(z, 'user_save', {**basis_, 'active': True, 'email': 'clara@example.org', 'deny': [], 'grant': [], 'stand': alt_['stand']})
+    check('… mit dem alten Stand: 409, nichts geändert', r[0] == 409 and nutzer_roh('clara')['active'] is False and nutzer_roh('clara').get('deny') == ['angebot.veroeffentlichen'], (r, nutzer_roh('clara')))
+    r = api_from_page(z, 'user_save', {**basis_, 'active': True, 'deny': [], 'grant': []})
+    check('… ohne Stand (ältere Oberfläche) wie bisher (GR-006)', r[0] == 200 and nutzer_roh('clara')['active'] is True, r)
+    z.reload(); z.wait_for_selector('#screen-editor:not([hidden]) #vt-users'); z.click('#vt-users'); z.wait_for_selector(f'#view-users tr[data-uid="{cid}"]')
+    z.click(f'#view-users tr[data-uid="{cid}"]'); z.wait_for_selector('#dlg-user[open]')
+    assert api_from_page(z, 'user_save', {**basis_, 'active': False})[0] == 200   # inzwischen im Modul Sicherheit deaktiviert
+    z.fill('#user-body [name=email]', 'clara.neu@example.org'); z.click('#user-body [type=submit]')
+    z.wait_for_function("document.querySelector('#user-err').textContent.includes('an anderer Stelle geändert')")
+    check('Oberfläche: Hinweis, neue Fassung im Fenster, Zugang bleibt deaktiviert', not z.is_checked('#user-body [name=active]') and nutzer_roh('clara')['active'] is False, nutzer_roh('clara'))
+    z.fill('#user-body [name=email]', 'clara.neu@example.org'); z.click('#user-body [type=submit]'); z.wait_for_function("!document.querySelector('#dlg-user').open")
+    check('… erneut gespeichert: nur die E-Mail ist neu', nutzer_roh('clara')['email'] == 'clara.neu@example.org' and nutzer_roh('clara')['active'] is False, nutzer_roh('clara'))
     check('no JS errors', not errs, errs)
     br.close()
 print(f'{sum(res)}/{len(res)} passed')

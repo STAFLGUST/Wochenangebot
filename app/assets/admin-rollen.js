@@ -451,5 +451,5 @@
     }
   });
 
-  W.views.rollen = () => laden();
+  W.views.rollen = () => (daten && entwurf && geaendert() ? zeichnen() : laden());   // ungespeicherte Rechte bleiben beim Wechsel zu „Mitarbeiter“ stehen
 })();
