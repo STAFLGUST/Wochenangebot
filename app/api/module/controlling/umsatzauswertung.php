@@ -139,6 +139,11 @@ function umsatz_zaehlen(array $a, array $index, string $von, string $bis, int $v
 {
     $zeitlich = in_array($a['nach'], UMSATZ_ZEITLICH, true);
     $ok = []; $gk = [];   // Filterergebnis und Gliederungsschlüssel je Kunde/Artikel (zwischengespeichert)
+    // Erste und letzte KW des laufenden Zeitraums: Randtage des Vorjahres fallen oft in eine Woche davor oder danach (29.12.2025 = KW 1/2026,
+    // 31.01.2026 = KW 5, der Januar 2027 endet mit KW 4) – sie zählen zur nächstgelegenen, sonst fehlten sie in den Zeilen
+    $bisZiel = umsatz_monat_plus($bis, 12 * $verschieben);
+    $kwVon = umsatz_zeitschluessel('kw', umsatz_monat_plus($von, 12 * $verschieben), 1, 0);
+    $kwBis = umsatz_zeitschluessel('kw', $bisZiel, $bisTag ?? umsatzdaten_tage($bisZiel), 0);
     foreach (umsatzdaten_monatsfolge($von, $bis) as $m) {
         if (!isset($index['monate'][$m])) continue;
         $mZiel = umsatz_monat_plus($m, 12 * $verschieben);
@@ -156,7 +161,7 @@ function umsatz_zaehlen(array $a, array $index, string $von, string $bis, int $v
                 }
                 if (!$ok[$ka]) continue;
             }
-            $g = $gMonat ?? ($zeitlich ? ($gTag[$z[0]] ??= umsatz_zeitschluessel('kw', $m, $z[0], $verschieben)) : ($gk[$ka] ??= umsatz_merkmal($a['nach'], $z[1], $z[2])));
+            $g = $gMonat ?? ($zeitlich ? ($gTag[$z[0]] ??= max($kwVon, min($kwBis, umsatz_zeitschluessel('kw', $m, $z[0], $verschieben)))) : ($gk[$ka] ??= umsatz_merkmal($a['nach'], $z[1], $z[2])));
             if (!isset($ziel[$g])) $ziel[$g] = umsatz_leer() + ['kunden' => [], 'kauf' => false];
             $r = &$ziel[$g];   // Verweis: die Kundenliste der Zeile wird nicht je Zeile kopiert
             if ($z[9] === 1) {
@@ -302,7 +307,7 @@ function umsatz_auswertung(array $q, array $me): array
     $summe = umsatz_summe($reihe); $summeVj = umsatz_summe($reiheVj);
 
     $zeitlich = in_array($a['nach'], UMSATZ_ZEITLICH, true);
-    $schluessel = array_keys($zeilen + ($zeitlich ? [] : $zeilenVj));   // Zeitliche Gliederung: nur Zeitabschnitte des laufenden Zeitraums
+    $schluessel = array_keys($zeilen + $zeilenVj);   // auch Zeitabschnitte und Merkmale, die nur im Vorjahr Umsatz hatten: Summe der Zeilen = Summe
     // Merkmale nur mit Positionen ohne Berechnung (z. B. Leergut) erscheinen nicht als eigene Zeile – sie stehen in der Summe
     if (!$zeitlich) $schluessel = array_values(array_filter($schluessel, fn($k) => ($zeilen[$k]['pos'] ?? 0) > 0 || ($zeilenVj[$k]['pos'] ?? 0) > 0));
     $out = [];

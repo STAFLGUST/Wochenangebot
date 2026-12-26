@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-17 Dateien, 258 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+17 Dateien, 260 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/module/controlling/arbeitszeit.php`
 
@@ -448,3 +448,5 @@ _Controlling · Umsatzdaten der Warenwirtschaft_
 - `letzte(pos, von, bis, nach, filt)` – Letzter Kauf (berechnete Position mit Menge > 0, keine Gutschrift) je Kunde bzw. Artikel (unabhängig gerechnet)
 - `summe_je_artikel(pos, von, bis, filt)` – Umsatz (Cent) und Menge (Tausendstel) je Artikel über alle Kunden – Vergleichsgrundlage des Preisspiegels
 - `offen(dim)` – Warten, bis das Pop-up des Merkmals offen ist; liefert seinen Text.
+- `mon(m, n)`
+- `tage_von(von, bis, ende)`

@@ -1107,4 +1107,57 @@ vj_zeilen = sum((z['vj'] or {}).get('umsatz', 0) for z in r['zeilen'])
 check('KW mit Vorjahr: KW 53 des Vorjahres steht in der letzten KW (Summe der Zeilen = Vorjahressumme)', st == 200 and r['summeVj']['umsatz'] == 5000
       and vj_zeilen == r['summeVj']['umsatz'] and [z['schluessel'] for z in r['zeilen']] == ['2021-W52'], (st, r.get('summeVj'), [(z['schluessel'], z['vj']) for z in r.get('zeilen', [])]))
 
+# ── KW, Monat, Quartal, Jahr mit Vorjahr: in jedem Zeitraum ergeben die Zeilen die Summe (auch 2020→2021, 2025→2026, 2026→2027) ──
+# Ein Kunde kauft täglich, einer nur in jeder dritten Woche (Wochen und Monate ohne Umsatz jetzt, aber mit Umsatz im Vorjahr); jeder
+# Tag hat einen eigenen Betrag. Der letzte Datentag 12.12.2027 ist ein Sonntag in KW 49, der 12.12.2026 liegt schon in KW 50.
+TAEGLICH, SELTEN = '2000001', '2000002'
+BETRAG = {}
+for erster, letzter_ in ((dt.date(2020, 1, 1), dt.date(2021, 12, 31)), (dt.date(2025, 1, 1), dt.date(2027, 12, 12))):
+    tage = [erster + dt.timedelta(days=i) for i in range((letzter_ - erster).days + 1)]
+    BETRAG.update({(TAEGLICH, d): 100 + d.toordinal() % 997 for d in tage})
+    BETRAG.update({(SELTEN, d): 5000 + d.toordinal() % 991 for d in tage if d.toordinal() // 7 % 3 == 0 and d.weekday() == 2})
+    pos = [(d, k, '40100', 1, 1.0, c / 100, c / 100, 1.0) for (k, d), c in BETRAG.items() if erster <= d <= letzter_]
+    daten, teile = lesen(pos)
+    up = f'{erster.year:032d}'
+    st, v = pruefen(INA, daten, upload=up)
+    assert st == 200 and all(teil(INA, k, teile[k], upload=up)[0] == 200 for k in v['teile']), v
+    st, r = uebernehmen(INA, daten, v['stand'], upload=up)
+    assert st == 200, r
+
+
+def mon(m, n):
+    j, x = divmod(int(m[:4]) * 12 + int(m[5:]) - 1 + n, 12)
+    return f'{j:04d}-{x + 1:02d}'
+
+
+def tage_von(von, bis, ende=dt.date.max):
+    d = dt.date.fromisoformat(von + '-01'); out = []
+    while d.strftime('%Y-%m') <= bis and d <= ende:
+        out.append(d); d += dt.timedelta(days=1)
+    return out
+
+
+kw_von = lambda d: '%04d-W%02d' % d.isocalendar()[:2]
+fehler, geprueft = [], 0
+for i, (start, monate) in enumerate((mon(j + '-01', n), l) for j in ('2021', '2026', '2027') for n in range(12) for l in (1, 2, 3, 12)):
+    ende = mon(start, monate - 1)
+    if ende > ('2021-12' if start < '2022' else '2027-12'):
+        continue
+    for nach in ('kw', ('monat', 'quartal', 'jahr')[i % 3]):
+        kunden = [SELTEN] if (i + (nach == 'kw')) % 2 else [TAEGLICH, SELTEN]
+        st, r = auswertung(SAM, von=start, bis=ende, nach=nach, vj='1', k=','.join(kunden))
+        jetzt_tage, vj_tage = tage_von(start, ende, dt.date(2027, 12, 12)), tage_von(mon(start, -12), mon(ende, -12), dt.date(2026, 12, 12) if ende == '2027-12' else dt.date.max)
+        soll = tuple(sum(BETRAG.get((k, d), 0) for k in kunden for d in t) for t in (jetzt_tage, vj_tage))
+        summen = (r['summe']['umsatz'], r['summeVj']['umsatz'])
+        zeilen = (sum(z['werte']['umsatz'] for z in r['zeilen']), sum((z['vj'] or {}).get('umsatz', 0) for z in r['zeilen']))
+        fremd = [z['schluessel'] for z in r['zeilen'] if nach == 'kw' and z['schluessel'] not in {kw_von(d) for d in jetzt_tage}]
+        geprueft += 1
+        if st != 200 or soll != summen or zeilen != summen or fremd:
+            fehler.append((nach, start, ende, len(kunden), soll, summen, zeilen, fremd))
+check(f'Zeitliche Gliederung mit Vorjahr: Summe der Zeilen = Summe, nur Wochen des Zeitraums ({geprueft} Auswertungen)', geprueft > 150 and not fehler, (len(fehler), fehler[:3]))
+st, r = auswertung(SAM, von='2026-01', bis='2026-12', nach='kw', vj='1', k=TAEGLICH)
+vj_kw = {z['schluessel']: z['vj'] and z['vj']['umsatz'] for z in r['zeilen']}
+check('KW 53/2026 vergleicht mit 29.–31.12.2025 (gehören nach ISO zu KW 1/2026), KW 1/2026 mit 01.–05.01.2025',
+      vj_kw['2026-W53'] == sum(BETRAG[(TAEGLICH, dt.date(2025, 12, t))] for t in (29, 30, 31)) and vj_kw['2026-W01'] == sum(BETRAG[(TAEGLICH, dt.date(2025, 1, t))] for t in range(1, 6)), vj_kw)
+
 print(f'\n{sum(res)}/{len(res)} passed')
