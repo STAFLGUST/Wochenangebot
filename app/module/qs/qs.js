@@ -1035,18 +1035,60 @@
     <td data-label="Funktion"><input class="qm-eingabe" data-f="funktion" maxlength="100" value="${esc(p.funktion)}" aria-label="Funktion"></td>
     <td data-label="Mitarbeiter"><select class="qm-eingabe" data-f="mitarbeiter" aria-label="Mitarbeiter">${maOptionen(p.mitarbeiter || '')}</select></td>
     <td data-label="aktiv"><input type="checkbox" data-f="aktiv"${p.aktiv === false ? '' : ' checked'} aria-label="aktiv"></td></tr>`;
+  /* Die drei Teile der Einstellungen werden einzeln gespeichert, danach lädt die Seite alles neu. Ein Teil wird nur neu gezeichnet, wenn sich
+     sein Stand auf dem Server geändert hat; ungespeicherte Eingaben und Zeilen kommen dann auf den neuen Stand, und die Meldung des Teils
+     nennt die fremden Änderungen (betreffen sie dasselbe Feld, mit dem fremden Wert). data-stand = Angaben der Zeile laut Server. */
+  const angaben = (tr) => Object.fromEntries($$('[data-f]', tr).map((e) => [e.dataset.f, e.type === 'checkbox' ? e.checked : e.value.trim()]));
+  const feldText = (e) => (e.type === 'checkbox' ? (e.checked ? 'ja' : 'nein') : e.tagName === 'SELECT' ? e.selectedOptions[0].textContent : e.value);
+  const fremdText = (was) => `Inzwischen hat jemand anderes gespeichert: ${was}. Ihre Eingaben stehen noch da – bitte prüfen und erneut speichern.`;
+  const gezeichnet = {};
+  function zeichneTabelle(teil, html) {
+    if (gezeichnet[teil] === html) return;
+    gezeichnet[teil] = html;
+    const tbody = $('#qm-e-' + teil), alte = $$('tr', tbody).map((tr) => ({ tr, stand: JSON.parse(tr.dataset.stand || 'null'), jetzt: angaben(tr) }));
+    tbody.innerHTML = html;
+    const neue = new Map($$('tr', tbody).map((tr) => { const stand = angaben(tr); tr.dataset.stand = JSON.stringify(stand); return [stand.id, { tr, stand }]; }));
+    const eigene = alte.filter((z) => !z.stand || Object.keys(z.jetzt).some((f) => z.jetzt[f] !== z.stand[f]));
+    if (!eigene.length) return;
+    const vorher = new Map(alte.filter((z) => z.stand).map((z) => [z.stand.id, z.tr.dataset.stand]));
+    const fremd = new Map([...vorher.keys()].filter((id) => !neue.has(id)).map((id) => [id, ['entfernt']]));
+    neue.forEach((n, id) => { if (vorher.get(id) !== n.tr.dataset.stand) fremd.set(id, []); });
+    for (const { tr, stand, jetzt } of eigene) {
+      const n = stand && neue.get(stand.id);
+      if (!n) { tbody.append(tr); continue; }
+      for (const e of $$('[data-f]', n.tr)) {
+        const f = e.dataset.f;
+        if (jetzt[f] === stand[f]) continue;
+        if (n.stand[f] !== stand[f] && n.stand[f] !== jetzt[f]) fremd.get(stand.id).push(`${e.getAttribute('aria-label')} „${feldText(e)}“`);
+        if (e.type === 'checkbox') e.checked = jetzt[f]; else e.value = jetzt[f];
+      }
+    }
+    if (fremd.size) $('.qm-meldung', tbody.closest('form')).textContent = fremdText([...fremd].map(([id, was]) => id + (was.length ? ` (${was.join(', ')})` : '')).join(', '));
+  }
   function renderEinstellungen() {
-    $('#qm-e-kapitel').innerHTML = S.d.kapitel.map(kapitelZeile).join('');
-    $('#qm-e-personen').innerHTML = S.d.personen.map(personZeile).join('');
-    $('#qm-e-monate').value = S.d.einstellungen.ueberpruefungMonate;
+    zeichneTabelle('kapitel', S.d.kapitel.map(kapitelZeile).join(''));
+    zeichneTabelle('personen', S.d.personen.map(personZeile).join(''));
+    const m = $('#qm-e-monate'), neu = String(S.d.einstellungen.ueberpruefungMonate);   // defaultValue = Stand laut Server
+    if (m.value === m.defaultValue) m.value = neu; else if (m.defaultValue !== neu) $('#qm-e-einst-meldung').textContent = fremdText(`${neu} Monate`);
+    m.defaultValue = neu;
+  }
+  /* 409: „senden“ hat den neuen Stand schon geladen. Betraf die fremde Änderung einen anderen Teil, geht dieser gleich noch einmal ab. */
+  async function speichereTeil(form, teil, werte, text) {
+    const rev = S.d.rev, stand = JSON.stringify(S.d[teil]), gesendet = $$('tbody tr', form).map((tr) => [tr, JSON.stringify(angaben(tr))]);
+    const d = await senden(form, 'qs_stamm_save', { rev, [teil]: werte() });
+    if (!d) { if (S.d.rev !== rev && JSON.stringify(S.d[teil]) === stand) await speichereTeil(form, teil, werte, text); return; }
+    S.d.rev = d.rev;
+    gesendet.forEach(([tr, w]) => { tr.dataset.stand = w; }); gezeichnet[teil] = '';   // das Gesendete ist jetzt der Stand
+    if (teil === 'einstellungen') $('#qm-e-monate').defaultValue = $('#qm-e-monate').value;
+    toast(text); await neuLaden();
   }
   $('#qm-e-kapitel-plus').addEventListener('click', () => { $('#qm-e-kapitel').insertAdjacentHTML('beforeend', kapitelZeile()); $('#qm-e-kapitel tr:last-child input').focus(); });
   $('#qm-e-person-plus').addEventListener('click', () => { $('#qm-e-personen').insertAdjacentHTML('beforeend', personZeile()); $('#qm-e-personen tr:last-child input').focus(); });
-  const zeilen = (tbody) => $$('tr', tbody).map((tr) => Object.fromEntries($$('[data-f]', tr).map((e) => [e.dataset.f, e.type === 'checkbox' ? e.checked : e.value.trim()])))
+  const zeilen = (tbody) => $$('tr', tbody).map(angaben)
     .filter((r) => Object.entries(r).some(([k, v]) => !['aktiv', 'mitarbeiter'].includes(k) && v));
-  $('#qm-e-kapitel-form').addEventListener('submit', async (ev) => { ev.preventDefault(); const d = await senden(ev.target, 'qs_stamm_save', { kapitel: zeilen($('#qm-e-kapitel')) }); if (d) { toast('Kapitel gespeichert'); await neuLaden(); } });
-  $('#qm-e-person-form').addEventListener('submit', async (ev) => { ev.preventDefault(); const d = await senden(ev.target, 'qs_stamm_save', { personen: zeilen($('#qm-e-personen')) }); if (d) { toast('Personen gespeichert'); await neuLaden(); } });
-  $('#qm-e-einst-form').addEventListener('submit', async (ev) => { ev.preventDefault(); const d = await senden(ev.target, 'qs_stamm_save', { einstellungen: { ueberpruefungMonate: $('#qm-e-monate').value.trim() } }); if (d) { toast('Einstellung gespeichert'); await neuLaden(); } });
+  $('#qm-e-kapitel-form').addEventListener('submit', (ev) => { ev.preventDefault(); speichereTeil(ev.target, 'kapitel', () => zeilen($('#qm-e-kapitel')), 'Kapitel gespeichert'); });
+  $('#qm-e-person-form').addEventListener('submit', (ev) => { ev.preventDefault(); speichereTeil(ev.target, 'personen', () => zeilen($('#qm-e-personen')), 'Personen gespeichert'); });
+  $('#qm-e-einst-form').addEventListener('submit', (ev) => { ev.preventDefault(); speichereTeil(ev.target, 'einstellungen', () => ({ ueberpruefungMonate: $('#qm-e-monate').value.trim() }), 'Einstellung gespeichert'); });
   $('#qm-e-datei').addEventListener('change', async () => {
     const f = $('#qm-e-datei').files[0]; S.paket = null; $('#qm-e-uebernehmen').disabled = true; $('#qm-e-meldung').textContent = ''; $('#qm-e-vorschau').innerHTML = '';
     if (!f) return;

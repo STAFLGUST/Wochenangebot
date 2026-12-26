@@ -139,8 +139,11 @@ st, r = V.call('qs_stamm_save', {'kapitel': KAP, 'personen': PERS, 'einstellunge
 check('Kapitel und Personen gespeichert: Nummer ohne Schlusspunkt, natürlich sortiert (1.4 vor 1.10), Verknüpfung, 24 Monate', st == 200 and [k['id'] for k in r['kapitel']] == ['1.1', '1.4', '1.10', '2.1']
       and [p['id'] for p in r['personen']] == ['QB', 'QV', 'GF'] and all(k['aktiv'] for k in r['kapitel']) and r['personen'][0]['mitarbeiter'] == ids['quinn'] and r['personen'][2]['mitarbeiter'] == ''
       and r['einstellungen']['ueberpruefungMonate'] == 24, r)
+r_rev = r['rev']
 check('eigene Kürzel aus der Verknüpfung (Quinn QB, Kai QV)', Q.call('qs_start')[1]['ich']['kuerzel'] == ['QB'] and KA.call('qs_start')[1]['ich']['kuerzel'] == ['QV'])
-check('Stamm: veralteter Stand 409', V.call('qs_stamm_save', {'rev': 0, 'personen': PERS})[0] == 409)
+stand = V.call('qs_start')[1].get('rev')
+st, r = V.call('qs_stamm_save', {'rev': 0, 'personen': PERS})
+check('Stamm: Start nennt den Stand, veralteter Stand 409 (Konflikt)', stand == r_rev and st == 409 and r.get('code') == 'konflikt' and V.call('qs_start')[1].get('rev') == stand, (stand, r_rev, st, r))
 check('Einstellungen zurück auf 36 Monate', V.call('qs_stamm_save', {'einstellungen': {'ueberpruefungMonate': 36}})[1]['einstellungen']['ueberpruefungMonate'] == 36)
 
 # ── Dokumente ──
@@ -754,6 +757,49 @@ with sync_playwright() as p:
     pg.fill('#qm-e-monate', '3'); pg.click('#qm-e-einst-form [type="submit"]'); pg.wait_for_selector('#qm-e-einst-meldung:not(:empty)')
     check('Überprüfungsfrist 3 Monate: Fehler', '6 bis 120' in text(pg, '#qm-e-einst-meldung'))
     pg.fill('#qm-e-monate', '36'); pg.click('#qm-e-einst-form [type="submit"]'); toast(pg, 'Einstellung gespeichert')
+
+    # Kapitel, Personen und Frist haben eigene Knöpfe: Speichern eines Teils lässt ungespeicherte Eingaben der anderen stehen
+    def person(kz):   # Funktion im Formular, None = keine Zeile mit diesem Kürzel
+        return pg.evaluate("""(kz) => { const t = [...document.querySelectorAll('#qm-e-personen tr')].filter((z) => z.querySelector('[data-f="id"]').value === kz);
+          return t.length === 1 ? t[0].querySelector('[data-f="funktion"]').value : t.length ? 'mehrfach' : null; }""", kz)
+
+    def funktion(kz, wert):
+        n = pg.eval_on_selector_all('#qm-e-personen [data-f="id"]', '(e, kz) => e.findIndex((x) => x.value === kz)', kz)
+        pg.fill(f'#qm-e-personen tr:nth-child({n + 1}) [data-f="funktion"]', wert)
+
+    def kapitel_speichern(titel):
+        pg.fill('#qm-e-kapitel tr:last-child [data-f="titel"]', titel); pg.click('#qm-e-kapitel-form [type="submit"]')
+        pg.wait_for_function('t => document.querySelector("#qm-h-kapitel").textContent.includes(t)', arg=titel)   # nach dem Neuladen
+
+    pg.click('#qm-e-person-plus')
+    pg.fill('#qm-e-personen tr:last-child [data-f="id"]', 'NB'); pg.fill('#qm-e-personen tr:last-child [data-f="name"]', 'Nina Beispiel')
+    funktion('QB', 'QM-Beauftragter'); pg.fill('#qm-e-monate', '24')
+    kapitel_speichern('Technik und Gebäude')
+    check('Kapitel gespeichert: ergänzte Person, geänderte Funktion und Frist stehen noch da', person('NB') == '' and person('QB') == 'QM-Beauftragter' and pg.input_value('#qm-e-monate') == '24',
+          (person('NB'), person('QB'), pg.input_value('#qm-e-monate')))
+    # Vera ändert gleichzeitig die Frist: Kapitel sind davon nicht betroffen, bei der Frist steht ihr Wert in der Meldung
+    V.call('qs_stamm_save', {'einstellungen': {'ueberpruefungMonate': 48}})
+    kapitel_speichern('Technik, Gebäude, Wartung')
+    check('fremde Änderung an einem anderen Teil: Kapitel ohne Rückfrage gespeichert', V.call('qs_start')[1]['kapitel'][-1]['titel'] == 'Technik, Gebäude, Wartung' and text(pg, '#qm-e-kapitel-meldung') == '',
+          text(pg, '#qm-e-kapitel-meldung'))
+    check('… eigene Frist bleibt stehen, die Meldung nennt den fremden Wert', pg.input_value('#qm-e-monate') == '24' and '48 Monate' in text(pg, '#qm-e-einst-meldung'), text(pg, '#qm-e-einst-meldung'))
+    pg.fill('#qm-e-monate', '36'); pg.click('#qm-e-einst-form [type="submit"]'); toast(pg, 'Einstellung gespeichert')
+    pg.wait_for_function("document.querySelector('#qm-e-monate').defaultValue === '36'")
+    # Vera speichert Personen, während Uwe sie bearbeitet: 409, beides steht danach in der Tabelle, nichts geht verloren
+    pv = V.call('qs_start')[1]['personen']
+    check('Vera ändert GF, ergänzt VN und entfernt EK', V.call('qs_stamm_save', {'personen': [{**x, 'funktion': 'Inhaberin'} if x['id'] == 'GF' else x for x in pv if x['id'] != 'EK'] + [{'id': 'VN', 'name': 'Volker Neu', 'funktion': 'Lager'}]})[0] == 200)
+    funktion('GF', 'Geschäftsleitung')
+    pg.click('#qm-e-person-form [type="submit"]'); pg.wait_for_function("document.querySelector('#qm-e-person-meldung').textContent.includes('VN')")
+    m_ = text(pg, '#qm-e-person-meldung')
+    check('Personen gleichzeitig geändert: nichts überschrieben, Meldung nennt die fremden Änderungen', 'jemand anderes' in m_ and 'GF (Funktion „Inhaberin“)' in m_ and 'EK (entfernt)' in m_ and 'QB' not in m_
+          and {x['id']: x['funktion'] for x in V.call('qs_start')[1]['personen']}['GF'] == 'Inhaberin', m_)
+    check('… eigene Eingaben und der neue Stand stehen in der Tabelle', [person(k) for k in ('QB', 'GF', 'VN', 'NB', 'EK')] == ['QM-Beauftragter', 'Geschäftsleitung', 'Lager', '', None],
+          [person(k) for k in ('QB', 'GF', 'VN', 'NB', 'EK')])
+    pg.screenshot(path=os.path.join(SH, 'qs_einstellungen_konflikt_1280.png'), full_page=True)
+    pg.click('#qm-e-person-form [type="submit"]'); toast(pg, 'Personen gespeichert')
+    pn = {x['id']: x['funktion'] for x in V.call('qs_start')[1]['personen']}
+    check('erneut gespeichert: beide Änderungen erhalten', (pn.get('QB'), pn.get('GF'), pn.get('VN'), pn.get('NB')) == ('QM-Beauftragter', 'Geschäftsleitung', 'Lager', '') and 'EK' not in pn, pn)
+    pg.wait_for_function("document.querySelector('#qm-e-person-meldung').textContent === '' && document.querySelectorAll('#qm-e-personen tr').length === %d" % len(pn))
     pg.set_input_files('#qm-e-datei', PAKET_DATEI); pg.wait_for_selector('#qm-e-vorschau .qm-vorschau')
     check('Datenpaket: Vorschau mit Zahlen, „ersetzen“ angeboten (Modul nicht leer)', '9' in text(pg, '#qm-e-vorschau') and pg.is_visible('#qm-e-ersetzen') and pg.is_enabled('#qm-e-uebernehmen'))
     pg.screenshot(path=os.path.join(SH, 'qs_einstellungen_1280.png'), full_page=True)
