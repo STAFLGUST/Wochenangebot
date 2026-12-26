@@ -573,7 +573,9 @@
     }
     if (!d.open) d.showModal();
   }
-  $('#view-orders').addEventListener('submit', (e) => { if (e.target.id !== 'orders-filter') return; e.preventDefault(); orderQuery = e.target.q.value; orderFilter = e.target.workflow.value; orderArchiv = e.target.archiv ? e.target.archiv.value : ''; orderOffset = 0; renderOrdersView(); });
+  $('#view-orders').addEventListener('submit', (e) => { if (e.target.id !== 'orders-filter') return; e.preventDefault(); orderQuery = e.target.q.value; orderFilter = e.target.workflow.value; orderArchiv = e.target.archiv ? e.target.archiv.value : ''; orderOffset = 0;
+    if (orderArchiv && orderFilter && ORDER_NEXT[orderFilter].length) orderFilter = '';   // offener Status: im Archiv nicht wählbar
+    renderOrdersView(); });
   $('#view-orders').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b && b.hasAttribute('data-orders-page')) { orderOffset = Math.max(0, orderOffset + Number(b.dataset.ordersPage) * 25); renderOrdersView(); return; }

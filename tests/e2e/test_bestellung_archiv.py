@@ -119,6 +119,15 @@ with sync_playwright() as p:
     pg.click(f'[data-order-nr="{nrs[0]}"]'); pg.wait_for_selector('#order-edit-form')
     check('archivierter Vorgang: nur lesen', pg.locator('#order-edit-form [type=submit]').is_hidden() and pg.locator('#order-edit-form [name=workflow]').is_disabled())
     pg.click('#order-edit-form [data-close]')
+    # erst nach einem offenen Status filtern, dann ins Archiv: dort gibt es ihn nicht, der Filter fällt weg
+    anzeigen = lambda: pg.click('#orders-filter [type=submit]')   # noqa: E731
+    pg.select_option('#orders-filter [name=archiv]', ''); anzeigen(); pg.wait_for_selector('[data-orders-archivieren]')
+    pg.select_option('#orders-filter [name=workflow]', 'neu'); anzeigen()
+    pg.wait_for_function("document.querySelector('#orders-filter [name=workflow]').value === 'neu' && !document.querySelector('#view-orders .ord-storniert, #view-orders .ord-erledigt')")
+    pg.select_option('#orders-filter [name=archiv]', jahr); anzeigen()
+    pg.wait_for_function("document.querySelector('#view-orders').innerText.includes('aufbewahrt bis')")
+    check('Archiv nach dem Filter „Neu“: „Alle Status“ zeigt auch wirklich alle', pg.input_value('#orders-filter [name=workflow]') == ''
+          and pg.locator('[data-order-nr]').count() == a.call('bestellungen&archiv=' + jahr)[1]['total'] > 0, pg.inner_text('#view-orders')[-300:])
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_selector('[data-order-nr]')
     pg.screenshot(path=SH + '/bestellungen-archiv-mobil.png')
     check('390 px: kein waagerechtes Scrollen', pg.evaluate('document.documentElement.scrollWidth') <= 390)
