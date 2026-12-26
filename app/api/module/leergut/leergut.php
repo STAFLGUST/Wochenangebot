@@ -1130,19 +1130,22 @@ function lg_winab_abgleich(array $w, array $stamm, array $bew, array $me): array
             'ab' => 'vor „WinAB-Belege ab“ des Kontos', 'von' => 'vor „Übernehmen ab“ (' . date('d.m.Y', strtotime($w['bericht']['von'])) . ')'][$grund]];
         $vorBeginn++;
     }
-    $alt = [];
+    $alt = []; $hand = [];   // $hand: Belege, deren letzte Buchung von Hand storniert ist – bewusst, sie kommen nicht zurück (wie beim Kontoauszug)
     foreach ($bew as $i => $b) {
         $k = $b['winab'] ?? null;
-        if (($b['quelle'] ?? '') !== 'winab' || !empty($b['storno']) || !is_array($k)) continue;
+        if (($b['quelle'] ?? '') !== 'winab' || !is_array($k)) continue;
+        $key = (isset($k['lf']) ? 'L:' . $k['lf'] : code_key((string)$k['kd'])) . '|' . $k['art'] . '|' . $k['beleg'];
+        unset($hand[$key]);
+        if (!empty($b['storno'])) {
+            if (strpos((string)($b['storno']['grund'] ?? ''), 'WinAB-Abgleich vom ') !== 0) $hand[$key] = $i;
+            continue;
+        }
         if ($b['datum'] < ($beginn[(string)$b['partner']][0] ?? '')) continue;   // vor dem Beginn des Kontos: bleibt (ohne „ältere stornieren“)
         if ($b['datum'] > $w['bericht']['bis'] || $b['datum'] < (isset($k['lf']) ? $w['bericht']['lfVon'] : $w['bericht']['von'])) continue;
         if (isset($k['lf'])) {
             if (!isset($w['lieferanten'][(string)$k['lf']]) || !isset($lfIdx[(string)$k['lf']])) continue;   // nicht in der Datei oder nicht zugeordnet
-            $alt['L:' . $k['lf'] . '|' . $k['art'] . '|' . $k['beleg']] = $i;
-        } else {
-            if (!isset($imBericht[code_key((string)$k['kd'])])) continue;   // Kunde nicht in der Datei (z. B. auf einzelne Kunden gefiltert): nicht anfassen
-            $alt[code_key((string)$k['kd']) . '|' . $k['art'] . '|' . $k['beleg']] = $i;
-        }
+        } elseif (!isset($imBericht[code_key((string)$k['kd'])])) continue;   // Kunde nicht in der Datei (z. B. auf einzelne Kunden gefiltert): nicht anfassen
+        $alt[$key] = $i;
     }
     $z = ['kunden' => count($neuKunden), 'lieferantenNeu' => count($neuLief), 'neu' => 0, 'gleich' => 0, 'geaendert' => 0, 'ausgeglichen' => 0,
           'ohneWirkung' => $w['ohneWirkung'], 'ohneKonto' => 0, 'vorStart' => 0, 'tausch' => 0, 'vorBeginnStorniert' => $vorBeginn];
@@ -1151,8 +1154,8 @@ function lg_winab_abgleich(array $w, array $stamm, array $bew, array $me): array
     foreach ($stamm['lademittel'] as $l) $lmKurz[(string)$l['id']] = (string)(($l['kurz'] ?? '') ?: $l['name']);
     $offenAb = date('Y-m-d', strtotime($w['bericht']['bis'] . ' 12:00:00 UTC') - 3 * 86400);
     // Excel-Liste (Datenpaket, Quelle „import“) – bis zu ihrer letzten Buchung je Konto maßgeblich (lg_excel_index, lg_excel_passt)
-    $z['inExcel'] = 0; $z['abweichend'] = 0; $z['nurWinab'] = 0; $z['doppeltStorniert'] = 0;
-    $abweichend = [];
+    $z['inExcel'] = 0; $z['abweichend'] = 0; $z['nurWinab'] = 0; $z['doppeltStorniert'] = 0; $z['storniert'] = 0;
+    $abweichend = []; $storniert = [];
     $pname = [];
     foreach ($stamm['partner'] as $p) $pname[$p['id']] = (string)$p['name'];
     uasort($w['belege'], function ($a, $b) { return strcmp($a['datum'], $b['datum']); });   // Excel-Gegenstücke der Reihe nach vergeben
@@ -1198,8 +1201,15 @@ function lg_winab_abgleich(array $w, array $stamm, array $bew, array $me): array
                 }
                 continue;
             }
-            $z['nurWinab']++;
         }
+        if (!isset($alt[$key]) && isset($hand[$key]) && $bew[$hand[$key]]['partner'] === $pid) {
+            $z['storniert']++;
+            $a = $bew[$hand[$key]];
+            if (count($storniert) < 300) $storniert[] = ['partner' => $pid, 'name' => $pname[$pid] ?? '', 'datum' => $b['datum'], 'beleg' => $b['art'] . ' ' . $b['beleg'],
+                'winab' => (object)lg_ohne_null(lg_delta($b)), 'gebucht' => (object)lg_ohne_null(lg_delta($a)), 'grund' => (string)($a['storno']['grund'] ?? '')];
+            continue;
+        }
+        if ($imExcelZeitraum) $z['nurWinab']++;
         if (isset($alt[$key])) {
             $i = $alt[$key]; unset($alt[$key]);
             $a = $bew[$i];
@@ -1273,7 +1283,7 @@ function lg_winab_abgleich(array $w, array $stamm, array $bew, array $me): array
                     'partner' => $pi !== null ? ['id' => $stamm['partner'][$pi]['id'], 'name' => $stamm['partner'][$pi]['name']] : null];
     }
     usort($liste, function ($a, $b) { return [$b['belege'], $b['lieferscheine']] <=> [$a['belege'], $a['lieferscheine']] ?: strcmp($a['nr'], $b['nr']); });
-    return [$stamm, $bew, $z, $neuKunden, lg_ohne_null($summe), ['neu' => $neuLief, 'liste' => $liste, 'summe' => lg_ohne_null($summeLf), 'abweichend' => $abweichend]];
+    return [$stamm, $bew, $z, $neuKunden, lg_ohne_null($summe), ['neu' => $neuLief, 'liste' => $liste, 'summe' => lg_ohne_null($summeLf), 'abweichend' => $abweichend, 'storniert' => $storniert]];
 }
 
 /* Excel-Liste je Konto (Buchungen aus dem Datenpaket, Quelle „import“, nicht storniert): [Konto => [[i, datum, delta, frei], …]

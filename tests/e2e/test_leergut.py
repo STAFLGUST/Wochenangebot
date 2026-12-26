@@ -972,6 +972,17 @@ with sync_playwright() as p:
     neu = [b for b in k['bewegungen'] if b['beleg'] == 'UI-LS-1']
     check('Oberfläche: Bewegung gebucht (deutsche Schreibweise 1.200)', len(neu) == 1 and neu[0]['abgang'] == {'e2': 1200} and neu[0]['zugang'] == {'e2': 200} and neu[0]['quelle'] == 'hand', neu)
 
+    # Die Mengen der vorigen Buchung (bzw. einer abgebrochenen) stehen in der nächsten nicht mehr drin
+    leer = lambda tabelle: all(x.input_value() == '' for x in pg.locator(tabelle + ' input').all())
+    nach_buchung = []
+    for menge in ('7', None):
+        pg.click('#lg-neu-bewegung'); pg.wait_for_selector('#dlg-bewegung[open]'); pg.select_option('#bw-partner', SP); pg.check('#bw-alle')
+        nach_buchung.append((leer('#bw-mengen'), pg.locator('#bw-mengen input').count()))
+        if menge:
+            pg.fill('#bw-mengen [data-seite="a"][data-lm="e2"]', menge)
+        pg.click('#dlg-bewegung .btn[data-schliessen]'); zu(pg, '#dlg-bewegung')
+    check('Bewegung: nach dem Buchen und nach „Abbrechen“ öffnet die Maske ohne Mengen', all(l and n > 0 for l, n in nach_buchung), nach_buchung)
+
     # Stornieren
     pg.click(f'[data-storno="{neu[0]["id"]}"]'); pg.wait_for_selector('#dlg-storno[open]')
     pg.click('#st-form [type="submit"]')
@@ -992,6 +1003,10 @@ with sync_playwright() as p:
     pg.select_option('#az-status', 'widersprochen'); pg.fill('#az-quelle', 'UI-Auszug'); pg.fill('#az-notiz', 'Abholung fehlt')
     pg.screenshot(path=os.path.join(SH, 'leergut_auszug_1280.png'))
     pg.click('#az-form [type="submit"]'); zu(pg, '#dlg-auszug')
+    pg.click('#lg-neu-auszug'); pg.wait_for_selector('#dlg-auszug[open]')
+    check('Auszug: der nächste neue Auszug öffnet ohne die Mengen des vorigen', leer('#az-mengen') and pg.locator('#az-mengen input').count() > 0
+          and vz(saldo_sp['e2']) in text(pg, '#az-mengen [data-eigen="e2"]'), text(pg, '#az-mengen'))
+    pg.click('#dlg-auszug .btn[data-schliessen]'); zu(pg, '#dlg-auszug')
     a = [x for x in V.call('leergut_start')[1]['abstimmungen'] if x['quelle'] == 'UI-Auszug']
     check('Oberfläche: Auszug gespeichert (−120, widersprochen, Frist aus Eingang)', len(a) == 1 and a[0]['saldo'].get('e2') == -120 and a[0]['status'] == 'widersprochen'
           and a[0]['fristBis'] > HEUTE, a)
@@ -1742,6 +1757,51 @@ with sync_playwright() as p:
           'nicht eindeutig' in text(pg, '#ka-meldung') and text(pg, '#ka-meldung').count('Europalette') >= 2 and pg.is_disabled('#ka-uebernehmen'), text(pg, '#ka-meldung'))
     ctx.close()
     V.call('leergut_lademittel_save', {'lademittel': [{**x, 'aktiv': False} if x['name'] == 'Europalette' and x['id'] != 'eu' else x for x in lm_neu]})
+
+    # Von Hand stornierter WinAB-Beleg: bleibt storniert, wenn die nächste Datei ihn weiter enthält – die Vorschau nennt ihn
+    WH = {'bericht': {'datei': 'Lademittel_Hand.csv', 'von': '2026-01-01', 'bis': '2026-10-20', 'datum': '2026-10-20', 'dateiVon': '2026-01-01', 'quelle': 'csv'},
+          'kunden': [{'nr': '9100071', 'name': 'Testkunde Storno'}], 'lieferanten': [{'nr': '2950071', 'lieferscheine': 1}], 'zuordnung': {'2950071': 'neu'},
+          'belege': [{'kd': '9100071', 'art': 'Lieferschein', 'beleg': '510071', 'datum': '2026-09-01', 'abgang': {'e2': 100}, 'zugang': {}},
+                     {'kd': '9100071', 'art': 'Lieferschein', 'beleg': '510072', 'datum': '2026-09-08', 'abgang': {'e2': 40}, 'zugang': {}},
+                     {'lf': '2950071', 'art': 'Lieferschein', 'beleg': '46071', 'datum': '2026-09-09', 'abgang': {}, 'zugang': {'e2': 15}}]}
+    assert V.call('leergut_winab_import', WH)[0] == 200
+
+    def konto_wh(feld, nr):
+        s_ = V.call('leergut_start')[1]
+        pid = next(p_['id'] for p_ in s_['partner'] if p_.get(feld) == nr)
+        return next(k_['saldo'] for k_ in s_['konten'] if k_['id'] == pid), V.call('leergut_konto&partner=' + pid)[1]['bewegungen']
+
+    for feld, nr, beleg in (('kundenNr', '9100071', 'Lieferschein 510071'), ('lieferantNr', '2950071', 'Lieferschein 46071')):
+        b = next(x for x in konto_wh(feld, nr)[1] if x['beleg'] == beleg)
+        assert V.call('leergut_bewegung_storno', {'id': b['id'], 'grund': 'sofort getauscht'})[0] == 200
+    st, r = V.call('leergut_winab_import', {**WH, 'vorschau': True})
+    check('WinAB: von Hand stornierte Belege (Kunde und Lieferant) kommen nicht zurück, die Vorschau nennt sie mit Grund',
+          st == 200 and (r['zahlen']['neu'], r['zahlen']['gleich'], r['zahlen']['storniert']) == (0, 1, 2)
+          and [(x['beleg'], x['winab'], x['grund']) for x in r['storniert']] == [('Lieferschein 510071', {'e2': 100}, 'sofort getauscht'), ('Lieferschein 46071', {'e2': -15}, 'sofort getauscht')],
+          (r.get('zahlen'), r.get('storniert')))
+    V.call('leergut_winab_import', WH)
+    check('WinAB: nach dem Übernehmen gilt der Saldo ohne die stornierten Belege', konto_wh('kundenNr', '9100071')[0] == {'e2': 40} and not konto_wh('lieferantNr', '2950071')[0]
+          and len(konto_wh('kundenNr', '9100071')[1]) == 2, konto_wh('kundenNr', '9100071'))
+    anders = {**WH, 'belege': [{**WH['belege'][0], 'zugang': {'e2': 20}}] + WH['belege'][1:]}
+    st, r = V.call('leergut_winab_import', {**anders, 'vorschau': True})
+    check('WinAB: auch ein in WinAB geänderter Beleg bleibt storniert – beide Mengen stehen in der Vorschau', r['zahlen']['neu'] == 0
+          and (r['storniert'][0]['winab'], r['storniert'][0]['gebucht']) == ({'e2': 80}, {'e2': 100}), r.get('storniert'))
+    assert V.call('leergut_winab_import', {**WH, 'belege': WH['belege'][2:]})[1]['zahlen']['ausgeglichen'] == 1
+    st, r = V.call('leergut_winab_import', WH)
+    check('WinAB: ein vom Abgleich selbst stornierter Beleg kommt dagegen wieder, wenn er wieder in der Datei steht',
+          (r['zahlen']['neu'], r['zahlen']['storniert']) == (1, 2) and konto_wh('kundenNr', '9100071')[0] == {'e2': 40}, (r.get('zahlen'), konto_wh('kundenNr', '9100071')))
+    xls_h = os.path.join(tempfile.mkdtemp(), 'Lademittel_Hand.XLS')
+    with open(xls_h, 'wb') as f:
+        f.write(winab_xls([(9100071, 'Testkunde Storno', 1, 510071, 'Lieferschein', 1092026, 'Abgang', -80), (9100071, 'Testkunde Storno', 1, 510072, 'Lieferschein', 8092026, 'Abgang', -40)]))
+    for breite, thema in ((1280, 'light'), (390, 'dark')):
+        ctx, pg = anmelden('vera', 'Verwalt-Konto-56', '198.51.100.12', breite, thema)
+        pg.click('#lg-tabs [data-tab="einstellungen"]'); pg.set_input_files('#lg-w-datei', xls_h)
+        pg.wait_for_selector('#lg-w-storniert')
+        zeile_h = text(pg, '#lg-w-storniert tbody')
+        check(f'WinAB-Vorschau {breite}px: Tabelle „Von Hand storniert“ mit Konto, Beleg, Mengen und Grund', 'Testkunde Storno (9100071)' in zeile_h and 'Lieferschein 510071' in zeile_h
+              and '+80' in zeile_h and '+100' in zeile_h and 'sofort getauscht' in zeile_h and pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), zeile_h)
+        pg.locator('#lg-w-vorschau').screenshot(path=os.path.join(SH, f'leergut_winab_storniert_{breite}.png'))
+        ctx.close()
     log = json.dumps(A.call('log')[1], ensure_ascii=False)
     check('Kontoauszug: Protokoll nennt Konto und Zahlen, keine Mengen', 'Test-Spedition Excel, 5 neue Tage, 0 schon gebucht, 0 abweichend (nicht gebucht), 4 neue Abstimmungen' in log)
     br.close()

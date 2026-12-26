@@ -519,7 +519,7 @@ check('… ausdrückliche Antworten bleiben (3 Stück, Kein Bedarf), ruhender Ma
       {k: wa[v['id']]['antwort'] for k, v in (('anders', anders_m), ('kein', kein_m), ('ruhe', ruhe_m))})
 st, r = SA.call(f'rewe_abschluss&kw={ABSCHLUSS}')
 aa2 = wochenmarkt(ABSCHLUSS, auto_m['id'])['antwort']
-check('idempotent: erneutes Lesen und Wochenabschluss schreiben nichts doppelt (gleicher Stand, gleiche Zeit)', st == 200 and aa2['r'] == aa['r'] == 1 and aa2['t'] == aa['t'])
+check('idempotent: erneutes Lesen und Wochenabschluss schreiben nichts doppelt (gleicher Stand, gleiche Zeit)', st == 200 and aa2['r'] == aa['r'] and aa2['t'] == aa['t'])
 prot = json.dumps(A.call('log')[1], ensure_ascii=False)
 check('Protokoll: genau einmal „automatisch bestellt (Bestellschluss)“ für die Woche', prot.count('für ' + f'KW {int(ABSCHLUSS[5:])}/{ABSCHLUSS[:4]}' + ' automatisch bestellt (Bestellschluss)') == 1, prot[:200])
 ab = r['abschluss']
@@ -528,14 +528,26 @@ check('Wochenabschluss: automatische Bestellung als „auto“, ruhender Markt a
 LE.call('rewe_markt_save', {'id': auto_m['id'], 'dauer': {**W1, 'mengen': {'rb': 5}}})
 LE.call('rewe_zuweisen', {'maerkte': [auto_m['id']], 'ab': kw_plus(ABSCHLUSS, -3), 'nutzer': ids['evi']})
 aa3 = wochenmarkt(ABSCHLUSS, auto_m['id'])['antwort']
-check('Schnappschuss (GR-106): spätere Änderung von Menge und Zuständigkeit ändert die abgeschlossene Woche nicht', aa3['mengen'] == {'rb': 2} and aa3['zustaendig'] == 'Nina Neu' and aa3['r'] == 1, aa3)
+check('Schnappschuss (GR-106): spätere Änderung von Menge und Zuständigkeit ändert die abgeschlossene Woche nicht', aa3['mengen'] == {'rb': 2} and aa3['zustaendig'] == 'Nina Neu' and aa3['r'] == aa['r'], aa3)
 alt_w = wochenmarkt(kw_plus(ABSCHLUSS, -2), auto_m['id'])
 check('ältere Wochen (vor der vorigen Abschlusswoche) bleiben, wie sie waren: keine nachträgliche Bestellung', alt_w['antwort'] is None
       and [x_['art'] for x_ in SA.call(f'rewe_abschluss&kw={kw_plus(ABSCHLUSS, -2)}')[1]['abschluss']['dauerOffen'] if x_['ort'] == 'Autodorf'] == ['ohne'], alt_w['antwort'])
-offen_w = wochenmarkt(ABFRAGE, auto_m['id'])
-check('vor dem Bestellschluss (Abfragewoche): nichts geschrieben, „wird automatisch bestellt“', offen_w['antwort'] is None and offen_w['dauerFaellig'] is True
-      and offen_w['dauerAuto'] is True and LE.call(f'rewe_woche&kw={ABFRAGE}')[1]['woche']['bestellschluss'] is False
-      and [x_['art'] for x_ in SA.call(f'rewe_abschluss&kw={ABFRAGE}')[1]['abschluss']['dauerOffen'] if x_['ort'] == 'Autodorf'] == ['geplant'])
+KWO = kw_plus(ABFRAGE, 1)   # die Abfragewoche ist oben schon exportiert
+offen_w = wochenmarkt(KWO, auto_m['id'])
+check('vor dem Bestellschluss (Woche ohne Excel): nichts geschrieben, „wird automatisch bestellt“', offen_w['antwort'] is None and offen_w['dauerFaellig'] is True
+      and offen_w['dauerAuto'] is True and LE.call(f'rewe_woche&kw={KWO}')[1]['woche']['bestellschluss'] is False
+      and [x_['art'] for x_ in SA.call(f'rewe_abschluss&kw={KWO}')[1]['abschluss']['dauerOffen'] if x_['ort'] == 'Autodorf'] == ['geplant'])
+# Änderung, bevor jemand die geschlossene Woche geöffnet hat: der fällige Dauerauftrag ist trotzdem bestellt, wie er zum Bestellschluss galt
+wechsel = {}
+for ort, kd, aendern in (('Taktwechsel', '1799031', lambda i: LE.call('rewe_markt_save', {'id': i, 'dauer': {'rhythmus': 2, 'mengen': {'rb': 9}, 'ab': ABFRAGE}})),
+                         ('Ruhewechsel', '1799032', lambda i: LE.call('rewe_markt_save', {'id': i, 'kauf': 'ruhend'})),
+                         ('Personenwechsel', '1799033', lambda i: LE.call('rewe_zuweisen', {'maerkte': [i], 'ab': kw_plus(ABSCHLUSS, -3), 'nutzer': ids['evi']}))):
+    wechsel[ort] = neuer_markt(ort, kd, W1)
+    assert aendern(wechsel[ort]['id'])[0] == 200
+for kw_ in (ABSCHLUSS, kw_plus(ABSCHLUSS, -1)):
+    zl = {z['ort']: (z['menge'], z['auto'], z['zustaendig']) for z in SA.call(f'rewe_abschluss&kw={kw_}')[1]['abschluss']['zeilen'] if z['ort'] in wechsel}
+    check(f'Dauerauftrag, Kaufbereitschaft oder Zuständigkeit geändert: geschlossene Woche {kw_} bleibt bestellt (2 Stück, Nina)',
+          zl == {o: (2, True, 'Nina Neu') for o in wechsel}, zl)
 KW5 = kw_plus(ABFRAGE, 5)
 st, r, roh = SA.call('rewe_export', {'kw': KW5}, raw=True)
 check('Excel-Export vor dem Bestellschluss bestellt fällige Daueraufträge spätestens jetzt', st == 200 and wochenmarkt(KW5, auto_m['id'])['antwort']['auto'] is True)
@@ -545,8 +557,72 @@ ws = load_workbook(io.BytesIO(SA.http.open(req).read()))['WinAB-Erfassung']
 xl = {(row[5].value, row[17].value) for row in ws.iter_rows(min_row=5) if row[5].value and row[0].value}
 check('Excel enthält die automatischen Bestellungen (Spalte „Dauerauftrag“: automatisch), ausdrückliche ohne Vermerk', ws.cell(row=4, column=18).value == 'Dauerauftrag'
       and ('REWE Autodorf', 'automatisch') in xl and ('REWE Andersdorf', None) in xl and not any(m_ == 'REWE Ruhedorf' for m_, _ in xl), xl)
+# Dauerauftrag nach dem vorgezogenen Excel: für diese Woche nicht mehr „automatisch“, für die nächste schon
+feier_m = neuer_markt('Feiertagsdorf', '1799024', {'rhythmus': 1, 'mengen': {'rb': 5}, 'ab': KW5})
+x5, x6 = wochenmarkt(KW5, feier_m['id']), wochenmarkt(kw_plus(KW5, 1), feier_m['id'])
+art5 = [x_['art'] for x_ in SA.call(f'rewe_abschluss&kw={KW5}')[1]['abschluss']['dauerOffen'] if x_['ort'] == 'Feiertagsdorf']
+check('neuer Dauerauftrag nach vorgezogenem Excel: nicht „wird automatisch bestellt“, im Wochenabschluss ohne Bestellung', (x5['dauerFaellig'], x5['dauerAuto'], x6['dauerAuto']) == (True, False, True) and art5 == ['ohne'],
+      (x5['dauerAuto'], x6['dauerAuto'], art5))
+# Zurücksetzen und neu antworten: ein noch offener alter Stand wird als Konflikt erkannt
+zaehl_m = neuer_markt('Zählerdorf', '1799025')
+setze = lambda cl, status, **mehr: cl.call('rewe_antwort', {'markt': zaehl_m['id'], 'kw': kw_plus(ABFRAGE, 6), 'status': status, **mehr})
+alt_r = setze(NI, 'bestellt', mengen={'rb': 4})[1]['antwort']['r']
+setze(LE, ''); setze(LE, 'kein')
+st, r = setze(NI, 'bestellt', mengen={'rb': 6}, r=alt_r)
+check('zurückgesetzt und neu beantwortet: Ändern mit dem alten Stand → 409, die neue Antwort bleibt', st == 409 and r.get('code') == 'konflikt'
+      and wochenmarkt(kw_plus(ABFRAGE, 6), zaehl_m['id'])['antwort']['status'] == 'kein', (st, r))
+
+# ── Nach dem Excel: „in WinAB erfasst“ und Absagen ──
+KW7 = kw_plus(ABFRAGE, 7)
+abs_m, zur_m, nach_m = (neuer_markt(o, k) for o, k in (('Absagedorf', '1799021'), ('Zurückdorf', '1799022'), ('Nachtragsdorf', '1799023')))
+
+
+def antworte(m_, status, **mehr):
+    st_, r_ = LE.call('rewe_antwort', {'markt': m_['id'], 'kw': KW7, 'status': status, **mehr})
+    assert st_ == 200, r_
+    return r_['antwort']
+
+
+def abschluss7():
+    a_ = SA.call(f'rewe_abschluss&kw={KW7}')[1]['abschluss']
+    return a_, {x_['ort']: (x_['kdNr'], x_['mengen']) for x_ in a_.get('abgesagt', [])}
+
+
+def excel7():
+    rq = urllib.request.Request(B + '/api/?action=rewe_export', data=json.dumps({'kw': KW7}).encode(),
+                                headers={'X-Forwarded-For': SA.ip, 'Content-Type': 'application/json', 'X-CSRF-Token': SA.csrf})
+    return [r_ for r_ in load_workbook(io.BytesIO(SA.http.open(rq).read()))['WinAB-Erfassung'].iter_rows(min_row=4, values_only=True)]
+
+
+erfasst7 = lambda ja: SA.call('rewe_erfasst', {'kw': KW7, 'erfasst': ja})[1].get('erfasst')
+antworte(abs_m, 'bestellt', mengen={'rb': 3}); antworte(zur_m, 'bestellt', mengen={'rb': 2, 'fk': 1})
+kopf7 = excel7()[0]
+assert erfasst7(True)
+antworte(nach_m, 'kein')
+check('Kein Bedarf ohne Bestellung im Excel: „in WinAB erfasst“ bleibt', abschluss7()[0]['erfasst'] and abschluss7()[0]['nachtraege'] == 0, abschluss7()[0]['erfasst'])
+antworte(nach_m, 'bestellt', mengen={'rb': 20})
+a7 = abschluss7()[0]
+excel7()
+b7 = abschluss7()[0]
+check('Nachtrag nach dem Haken: „in WinAB erfasst“ wieder offen, auch nach dem zweiten Excel', a7['nachtraege'] == 1 and a7['erfasst'] is None and b7['nachtraege'] == 0 and b7['erfasst'] is None,
+      (a7['nachtraege'], a7['erfasst'], b7['nachtraege'], b7['erfasst']))
+assert erfasst7(True)
+antworte(abs_m, 'bestellt', mengen={'rb': 5}); antworte(abs_m, 'kein'); antworte(zur_m, '')
+a7, weg7 = abschluss7()
+SOLL7 = {'Absagedorf': ('1799021', {'rb': 3}), 'Zurückdorf': ('1799022', {'rb': 2, 'fk': 1})}
+check('Kein Bedarf und Zurücksetzen nach dem Excel: beide als Nachtrag mit Kd.-Nr. und exportierter Menge', weg7 == SOLL7 and a7['nachtraege'] == 2 and a7['erfasst'] is None, (weg7, a7['nachtraege']))
+zeilen7 = excel7()
+a7, weg7 = abschluss7()
+check('weiteres Excel: Aufbau unverändert, ohne die abgesagten Märkte – der Hinweis zum Stornieren bleibt', zeilen7[0] == kopf7 and not any(r_[3] in (1799021, 1799022) for r_ in zeilen7)
+      and any(r_[3] == 1799023 for r_ in zeilen7) and weg7 == SOLL7 and a7['nachtraege'] == 2, (weg7, zeilen7[:1]))
+antworte(zur_m, 'bestellt', mengen={'rb': 1})
+check('wieder bestellt: nicht mehr abgesagt, sondern gewöhnlicher Nachtrag', set(abschluss7()[1]) == {'Absagedorf'} and abschluss7()[0]['nachtraege'] == 2, abschluss7()[1])
+erfasst7(True); mit_haken = abschluss7()[1]; erfasst7(False); ohne_haken = abschluss7()[1]; erfasst7(True)
+check('Haken „in WinAB erfasst“ erledigt die Absagen, ohne Haken stehen sie wieder da', mit_haken == {} and set(ohne_haken) == {'Absagedorf'}, (mit_haken, ohne_haken))
+antworte(zur_m, 'kein')
+check('nach dem Haken abgesagt: Menge, wie sie zuletzt in WinAB erfasst war (auch ein von Hand erfasster Nachtrag)', abschluss7()[1] == {'Zurückdorf': ('1799022', {'rb': 1})}, abschluss7()[1])
 # Testmärkte wieder ohne Dauerauftrag (die folgenden Prüfungen zählen Märkte und Wochen)
-for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m):
+for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values(), zaehl_m, feier_m, abs_m, zur_m, nach_m):
     LE.call('rewe_markt_save', {'id': mm['id'], 'dauer': {'rhythmus': 0}, 'kauf': 'ausgelistet'})
 
 # ── Team: Mitarbeiter hinzufügen und entfernen (Wunsch des Inhabers 11.11.2026) ──
@@ -832,7 +908,7 @@ with sync_playwright() as p:
     check('Pop-up aus der Marktkarte: „Neuer Dauerauftrag · Musterdorf“ über der Karte', 'Neuer Dauerauftrag' in text(pg, '#dd-titel') and pg.is_visible('#dlg-karte[open]'))
     pg.click('#dlg-dauer .rw-ddfuss [data-dd-zu]'); pg.wait_for_selector('#dlg-dauer', state='hidden')
     pg.fill('#kt-hinweis', 'Nur donnerstags anrufen\nAnlieferung über die Rampe')
-    pg.wait_for_function("document.querySelector('#kt-hstatus').textContent.includes('gespeichert') && !document.querySelector('#kt-hstatus').textContent.includes('noch nicht')", timeout=8000)
+    pg.wait_for_function("document.querySelector('#kt-hstatus').textContent.includes('✓ gespeichert')", timeout=8000)
     mid = next(x['id'] for g in M.call(f'rewe_woche&kw={WOCHE}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')
     check('Hinweis automatisch gespeichert (mehrzeilig)', M.call('rewe_markt&id=' + mid)[1]['markt']['hinweis'] == 'Nur donnerstags anrufen\nAnlieferung über die Rampe')
     pg.click('#dlg-karte [data-kart="telefonat"]'); pg.fill('#kt-ntext', 'Will ab KW 45 zwei Stück')
@@ -903,7 +979,7 @@ with sync_playwright() as p:
     pg.click(f'{bz} .rw-mname'); pg.wait_for_selector('#dlg-karte[open] #kt-hinweis')
     hinweis_alt = pg.input_value('#kt-hinweis')
     pg.fill('#kt-hinweis', hinweis_alt + '\nRampe 2')
-    pg.wait_for_function("document.querySelector('#kt-hstatus').textContent.includes('gespeichert') && !document.querySelector('#kt-hstatus').textContent.includes('noch nicht')", timeout=8000)
+    pg.wait_for_function("document.querySelector('#kt-hstatus').textContent.includes('✓ gespeichert')", timeout=8000)
     pg.keyboard.press('Escape'); pg.wait_for_selector('#dlg-karte', state='hidden')
     pg.click(f'{bz} [data-dauer-dlg]'); pg.wait_for_selector('#dlg-dauer[open] #dd-titel:has-text("Beispielstadt")')
     pg.click('#dlg-dauer [data-dd-speichern]')
@@ -1218,6 +1294,32 @@ with sync_playwright() as p:
     check('im Modul ergänzt (ohne Rollenrecht): Seite mit eigener Woche, ohne Zuweisung', pg.is_visible('#rw-app') and pg.is_hidden('#rw-tabs [data-tab="zuweisung"]')
           and 'Keine Märkte in dieser Liste' in text(pg, '#rw-w-gruppen'))
     ctx.close()
+
+    # Nach dem Excel: abgesagte Bestellung im Wochenabschluss, neuer Dauerauftrag in der Woche nicht „automatisch“
+    KW8 = kw_plus(ABFRAGE, 8)
+    ab8, fe8 = neuer_markt('Absagestadt', '1799041', lieferweg='direkt'), neuer_markt('Ferienstadt', '1799042', lieferweg='direkt')
+    assert LE.call('rewe_antwort', {'markt': ab8['id'], 'kw': KW8, 'status': 'bestellt', 'mengen': {'rb': 3}})[0] == 200
+    excel_da = SA.call('rewe_export', {'kw': KW8}, raw=True)[0]
+    assert excel_da == 200 and LE.call('rewe_antwort', {'markt': ab8['id'], 'kw': KW8, 'status': 'kein'})[0] == 200
+    assert LE.call('rewe_markt_save', {'id': fe8['id'], 'dauer': {'rhythmus': 1, 'mengen': {'rb': 5}, 'ab': KW8}})[0] == 200
+    for breite, thema in ((390, 'dark'), (1280, 'light')):
+        ctx, pg = anmelden('lena', 'Leitung-Konto-11', '198.51.100.10', breite, thema, pfad=f'/module/rewe/#abschluss/{KW8}', ziel='#rw-a-inhalt .rw-schritte')
+        da = warte_auf(pg, "document.querySelector('#rw-a-inhalt').innerText.includes('Nach dem Excel abgesagt (1)')")
+        t8 = text(pg, '#rw-a-inhalt')
+        check(f'{breite}px {thema}: Wochenabschluss nennt die abgesagte Bestellung mit Kd.-Nr. und Menge, Daueraufträge ohne Bestellung „von Hand“', da and 'Absagestadt (Kd. 1799041): 3 Roastbeef Dry Aged' in t8
+              and 'in WinAB stornieren' in t8 and 'Ferienstadt' in t8 and 'von Hand bestellen' in t8 and pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), t8[:700])
+        pg.screenshot(path=os.path.join(SH, f'rewe_abschluss_abgesagt_{breite}.png'), full_page=True)
+        if breite == 1280:
+            pg.click('#rw-a-erfasst')
+            check('„Als in WinAB erfasst markieren“: Hinweis auf die Absage verschwindet', warte_auf(pg, "document.querySelector('#rw-a-erfasst').innerText.includes('✓') && !document.querySelector('#rw-a-inhalt').innerText.includes('abgesagt')"),
+                  text(pg, '#rw-a-inhalt')[:400])
+        pg.goto(B + f'/module/rewe/#woche/{KW8}'); pg.wait_for_selector('#rw-w-wer'); pg.select_option('#rw-w-wer', '*')
+        pg.wait_for_selector('.rw-zeile:has-text("Ferienstadt") .rw-dauerbox')
+        check(f'{breite}px {thema}: Woche nach dem Excel – Dauerauftrag „wird nicht automatisch bestellt“ mit Knopf „Bestellen“, zählt als offen',
+              'wird nicht automatisch bestellt' in text(pg, '.rw-zeile:has-text("Ferienstadt") .rw-dauerbox') and pg.is_visible('.rw-zeile:has-text("Ferienstadt") [data-dauer-ok]')
+              and 'werden zum Bestellschluss' not in text(pg, '#rw-w-kpis [data-kpi-dauer]'), text(pg, '.rw-zeile:has-text("Ferienstadt")'))
+        pg.locator('.rw-zeile:has-text("Ferienstadt")').screenshot(path=os.path.join(SH, f'rewe_woche_nach_excel_{breite}.png'))
+        ctx.close()
 
     ctx, pg = anmelden('otto', 'Ohne-Konto-66', '198.51.100.15', ziel='#rw-err:not([hidden])')
     check('ohne REWE-Recht: Hinweis statt Inhalt', 'Berechtigung' in text(pg, '#rw-err') and pg.is_hidden('#rw-app'))

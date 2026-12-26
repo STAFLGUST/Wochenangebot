@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-4 Dateien, 151 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+4 Dateien, 153 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/leergut.php`
 
@@ -213,6 +213,7 @@ _STAFL-Plattform · Leergut – Oberfläche der Leergutkonten_
 - `winabVorher(w, ab)`
 - `zeigeWinabVorschau(st, r)`
 - `excelAbgleich(z, abw)` – Abgleich mit der Excel-Liste: bis zur letzten Excel-Buchung eines Kontos gilt die Excel-Liste.
+- `stornierteBelege(z, liste)` – Von Hand stornierte WinAB-Belege: bleiben storniert, auch wenn sie weiter in der Datei stehen
 - `winabPruefen(fokus)` – Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung
 
 **Eingabemasken: gemeinsame Hilfen**
@@ -280,3 +281,4 @@ _Leergut (Modul leergut, Oberfläche leergut.intern unter /module/leergut/) – 
 - `f_(wb_)`
 - `ohne_seite(wb_)`
 - `monat_mit_jahr(wb_)`
+- `konto_wh(feld, nr)`

@@ -576,7 +576,8 @@ function rw_dauer_zusatz(array $m): string
    Antwort „bestellt“ mit Herkunft „dauer“, auto: true und Schnappschuss von Lieferweg und Zuständigkeit (GR-106, wie
    rw_antwort_setzen). Idempotent: nur Märkte OHNE Antwort; eine ausdrückliche Antwort (andere Menge, Kein Bedarf, Markt
    pausiert …) wird nie überschrieben, ein zweiter Aufruf schreibt nichts. Geschrieben wird
-     - beim Lesen der Woche nach ihrem Bestellschluss (KW ≤ rw_kw_abschluss, Wochenabfrage und Wochenabschluss) und
+     - beim Lesen der Woche nach ihrem Bestellschluss (KW ≤ rw_kw_abschluss, Wochenabfrage und Wochenabschluss),
+     - vor Änderungen an Dauerauftrag, Kaufbereitschaft und Zuständigkeit (rw_dauer_festschreiben) und
      - beim Excel-Export ($sofort: auch vor dem Bestellschluss – der Export schließt die Woche ab),
    nur für die laufende und die vorige Abschlusswoche und nur, solange die Woche noch nicht exportiert ist: ältere oder
    schon abgeschlossene Wochen bleiben, wie sie waren (keine nachträglichen Bestellungen in der Geschichte).
@@ -602,7 +603,7 @@ function rw_dauer_automatisch(string $kw, bool $sofort = false): int
             if (!$mengen) continue;
             $zu = rw_zustaendig($m, $kw);
             $w['maerkte'][$m['id']][$ww] = ['s' => 'bestellt', 'm' => $mengen, 'lw' => rw_lw($m, $kw), 'zu' => $zu, 'zuName' => $namen[$zu] ?? '',
-                                           'q' => 'dauer', 'auto' => true, 'r' => 1, 't' => now(), 'von' => 'automatisch (Dauerauftrag)', 'vonId' => ''];
+                                           'q' => 'dauer', 'auto' => true, 'r' => $w['rev'] + 1, 't' => now(), 'von' => 'automatisch (Dauerauftrag)', 'vonId' => ''];
             $n++;
         }
         if ($n) rw_wochen_schreiben($jahr, $w);
@@ -669,11 +670,18 @@ function rw_antwort_setzen(array $b, array $me, array $stamm, string $quelle = '
         $namen = rw_namen(); $zu = rw_zustaendig($m, $kw);
         $neu = ['s' => $status] + ($mengen ? ['m' => $mengen] : []) + (!empty($b['ohneBerechnung']) && $status === 'bestellt' ? ['ob' => true] : [])
              + ($notiz !== '' ? ['n' => $notiz] : [])
-             + ['lw' => rw_lw($m, $kw), 'zu' => $zu, 'zuName' => $namen[$zu] ?? '', 'q' => $quelle, 'r' => (int)($alt['r'] ?? 0) + 1] + rw_wer($me);
+             + ['lw' => rw_lw($m, $kw), 'zu' => $zu, 'zuName' => $namen[$zu] ?? '', 'q' => $quelle, 'r' => $w['rev'] + 1] + rw_wer($me);   // Stand des Dokuments: nach dem Zurücksetzen kommt nie eine schon vergebene Zahl wieder
         if (!empty($abschluss['exportiert'])) $neu['nachtrag'] = true;
         $w['maerkte'][$m['id']][$ww] = $neu;
     }
     if ($alt === null && $neu === null) return ['markt' => $m, 'antwort' => null];
+    // Bestellung nach dem Excel geändert: „in WinAB erfasst“ gilt nicht mehr. Die Menge, die in WinAB steht (laut Excel bzw. beim Haken), bleibt
+    // für den Fall einer Absage gemerkt (rw_abgesagt)
+    if (!empty($abschluss['exportiert']) && ($status === 'bestellt' || ($alt['s'] ?? '') === 'bestellt')) {
+        if (!empty($abschluss['erfasst'])) $abschluss['uebergeben'] = [];
+        if (($alt['s'] ?? '') === 'bestellt' && (empty($alt['nachtrag']) || !empty($abschluss['erfasst']))) $abschluss['uebergeben'][$m['id']] = $alt['m'] ?? [];
+        $w['abschluss'][$ww] = ['erfasst' => null] + $abschluss;
+    }
     rw_wochen_schreiben($jahr, $w);
     return ['markt' => $m, 'antwort' => $neu];
 }
@@ -796,6 +804,7 @@ function rw_woche(string $kw, array $me, string $wer): array
     $alle = rw_alle($me); $bearbeiten = rw_bearbeiten($me);
     $person = $wer === '' || !$alle ? (string)$me['id'] : $wer;
     $cache = [];
+    $abschluss = rw_wochen_cache($cache, (int)substr($kw, 0, 4))['abschluss'][substr($kw, 5, 2)] ?? null;
     $vdoc = rw_verlauf_doc();
     $wv = rw_wiedervorlagen($vdoc, $heute);
     $nz = [];   // Notizen je Markt ohne automatische Änderungen (Anzeige „3 Notizen“ in der Liste)
@@ -823,7 +832,7 @@ function rw_woche(string $kw, array $me, string $wer): array
         }
         $naechste = rw_dauer_naechste($m, $kw);
         $eintrag = rw_markt_aus($m, $stamm, $namen, $kw) + ['antwort' => rw_antwort_aus($antwort), 'verlauf' => $verlauf, 'vorschau' => $vorschau, 'notizen' => $nz[$m['id']] ?? 0,
-            'dauerFaellig' => $faellig, 'dauerAuto' => rw_dauer_auto($m, $kw), 'dauerNaechste' => $naechste, 'dauerText' => rw_dauer_text($m, $stamm),
+            'dauerFaellig' => $faellig, 'dauerAuto' => rw_dauer_auto($m, $kw) && empty($abschluss['exportiert']), 'dauerNaechste' => $naechste, 'dauerText' => rw_dauer_text($m, $stamm),
             'wiedervorlagen' => $wv[$m['id']] ?? [], 'darfAntworten' => $bearbeiten && ($alle || rw_eigen($m, $me, $kw))];
         $gruppen[$lwId === '' ? '_' : $lwId][] = $eintrag;
         $z['gesamt']++;
@@ -844,8 +853,6 @@ function rw_woche(string $kw, array $me, string $wer): array
         $r = function ($g) { return $g['art'] === 'lager' ? 0 : ($g['art'] === 'direkt' ? 1 : 2); };
         return [$r($a), $a['name']] <=> [$r($b), $b['name']];
     });
-    $ww = substr($kw, 5, 2);
-    $abschluss = rw_wochen_cache($cache, (int)substr($kw, 0, 4))['abschluss'][$ww] ?? null;
     $ruhendAus = [];
     if ($ruhend) {
         $letzte = rw_letzte_bestellungen();

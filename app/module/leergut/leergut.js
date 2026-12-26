@@ -1086,6 +1086,7 @@
       ${z.daten ? `<p class="lg-hinweis">Letzte Lieferung und Rückgabe laut WinAB (auch aus reinem Tausch) für ${zahl(z.daten)} ${z.daten === 1 ? 'Kundenkonto' : 'Kundenkonten'} aktualisiert.</p>` : ''}
       <p class="lg-wsumme">Saldo aller Kundenkonten aus WinAB danach (${zahl(z.konten)} mit Saldo): ${mengen(r.summe, { leer: 'ausgeglichen' })}</p>
       ${excelAbgleich(z, r.abweichend || [])}
+      ${stornierteBelege(z, r.storniert || [])}
       ${lief.length ? `<h3 class="lg-w-titel">Lieferanten aus WinAB</h3>
         <p class="lg-hilfe">Lieferantenbelege (Zeilen ohne Kunde, z. B. Wareneingänge) werden nur auf zugeordnete Konten gebucht. Die Nummer bleibt am Konto – künftige Dateien ordnen von selbst zu. Namen und Versandart aus Verwaltung → Stammdaten → Lieferanten. Beim Wareneingang zählt der Zugang: WinAB bucht dort fast immer einen Tausch, die Warenannahme tauscht aber nicht (am Konto änderbar: „Tausch laut WinAB zählt“).</p>
         ${z.tausch ? `<p class="lg-hinweis" id="lg-w-tausch">${zahl(z.tausch)} ${z.tausch === 1 ? 'Wareneingang' : 'Wareneingänge'} mit Tausch laut WinAB – gezählt wird der Zugang.</p>` : ''}
@@ -1111,6 +1112,15 @@
       ${abw.length ? `<div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="lg-w-abweichend"><thead><tr><th>Konto</th><th>Datum</th><th>WinAB-Beleg</th><th>laut WinAB</th><th>laut Excel-Liste</th></tr></thead>
         <tbody>${abw.map((x) => `<tr><td data-label="Konto">${esc(x.name)}</td><td data-label="Datum">${esc(datum(x.datum))}</td><td data-label="WinAB-Beleg">${esc(x.beleg)}</td>
           <td data-label="laut WinAB">${mengen(x.winab, { leer: '0' })}</td><td data-label="laut Excel-Liste">${mengen(x.excel, { leer: '0' })}${x.excelBeleg ? `<span class="lg-sub">${esc(x.excelBeleg)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  }
+  /* Von Hand stornierte WinAB-Belege: bleiben storniert, auch wenn sie weiter in der Datei stehen */
+  function stornierteBelege(z, liste) {
+    if (!z.storniert) return '';
+    return `<h3 class="lg-w-titel">Von Hand storniert</h3>
+      <p class="lg-hilfe">${zahl(z.storniert)} ${z.storniert === 1 ? 'Beleg der Datei ist' : 'Belege der Datei sind'} am Konto von Hand storniert und ${z.storniert === 1 ? 'wird' : 'werden'} nicht wieder gebucht.</p>
+      <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="lg-w-storniert"><thead><tr><th>Konto</th><th>Datum</th><th>WinAB-Beleg</th><th>laut WinAB</th><th>storniert</th></tr></thead>
+        <tbody>${liste.map((x) => `<tr><td data-label="Konto">${esc(x.name)}</td><td data-label="Datum">${esc(datum(x.datum))}</td><td data-label="WinAB-Beleg">${esc(x.beleg)}</td>
+          <td data-label="laut WinAB">${mengen(x.winab, { leer: '0' })}</td><td data-label="storniert">${mengen(x.gebucht, { leer: '0' })}<span class="lg-sub">${esc(x.grund)}</span></td></tr>`).join('')}</tbody></table></div>`;
   }
   /* Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung */
   async function winabPruefen(fokus) {
@@ -1223,7 +1233,7 @@
     const wahl = partner && S.pmap.get(partner)?.aktiv ? partner : (S.tab === 'konten' && S.pmap.get(S.kontoId)?.aktiv ? S.kontoId : '');
     sel.innerHTML = (wahl ? '' : '<option value="">Partner wählen …</option>') + partnerOptionen(wahl, true);
     $('#bw-datum').value = S.d.heute; $('#bw-typ').innerHTML = optionen(S.d.typen, 'bewegung');
-    $('#bw-beleg').value = ''; $('#bw-text').value = ''; $('#bw-alle').checked = false;
+    $('#bw-beleg').value = ''; $('#bw-text').value = ''; $('#bw-alle').checked = false; $('#bw-mengen').innerHTML = '';
     bwZeilen();
     oeffne($('#dlg-bewegung'));
     (wahl ? $('#bw-datum') : sel).focus();
@@ -1303,7 +1313,7 @@
       + (a.herkunft === 'import' ? '<li>aus der bisherigen Excel-Liste übernommen</li>' : '') : '';
     $$('#az-form input, #az-form select, #az-form textarea').forEach((x) => { if (x.id !== 'az-partner') x.disabled = nurLesen; });
     $('#az-form [type="submit"]').hidden = nurLesen; $('#az-umkehren').hidden = nurLesen;
-    await azZeilen(a ? obj(a.saldo) : null);
+    await azZeilen(a ? obj(a.saldo) : {});
     oeffne($('#dlg-auszug'));
   }
   async function azZeilen(werte) {

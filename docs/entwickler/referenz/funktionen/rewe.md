@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 186 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+5 Dateien, 191 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/rewe.php`
 
@@ -10,6 +10,7 @@ _Aktionen: REWE · Vordisposition Dry Aged (Oberfläche rewe.intern, Daten und R
 
 - `rw_rechte(me)`
 - `rw_dauer_auto_vermerken(kw, n)` – Protokoll der automatisch bestellten Daueraufträge (rw_dauer_automatisch)
+- `rw_dauer_festschreiben()` – Vor Änderungen an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit: die fälligen Daueraufträge der geschlossenen Wochen bestellen.
 - `rw_kw_param(standard)`
 - `rw_export_pruefen(schreibend)`
 - `rw_xlsx_senden(inhalt, datei)`
@@ -19,6 +20,7 @@ _Aktionen: REWE · Vordisposition Dry Aged (Oberfläche rewe.intern, Daten und R
 _REWE · Wochenabschluss und Excel für die Warenwirtschaft (Aktionen rewe_abschluss, rewe_export, rewe_erfasst). rw_abschluss: alle Bestellungen einer KW über alle Listen – Zeilen je Markt und Artikel, Summen je …_
 
 - `rw_abschluss(kw)`
+- `rw_abgesagt(w, ww)` – Nach dem Excel abgesagte oder zurückgesetzte Bestellungen: Markt-ID → übergebene Menge.
 - `rw_abschluss_setzen(kw, feld, wert)` – Wochenabschluss vermerken (unter der Sperre): exportiert bzw. in WinAB erfasst
 
 **Excel**
@@ -304,6 +306,9 @@ _REWE (Modul rewe, Oberfläche rewe.intern unter /module/rewe/) – Vordispositi
 - `kw_plus(kw, n)`
 - `neuer_markt(ort, kd, dauer, **extra)` – ── Daueraufträge neu (Inhaber 12.11.2026): Rhythmus 6/8, Pause von–bis, Enddatum, Rechte, automatisch zum Bestellschluss ── Eigene Testmärkte bei Nina (nicht …
 - `wochenmarkt(kw, mid, wer)`
+- `antworte(m_, status, **mehr)`
+- `abschluss7()`
+- `excel7()`
 - `namen(liste)` – ── Team: Mitarbeiter hinzufügen und entfernen (Wunsch des Inhabers 11.11.2026) ──
 - `person(name, liste)`
 - `stamm_roh()`

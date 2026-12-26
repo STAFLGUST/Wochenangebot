@@ -886,7 +886,8 @@ WinAB-Datei (`leergut_winab_import`, nur mit `leergut.verwalten`, `vorschau: tru
 `letzteLieferung`, `letzteRueckgabe` ab `dateiVon`). Ohne Name holt der Server die Firma aus dem Kundenstamm der Verwaltung (`customers_load`,
 nur lesend). Lieferantenbelege werden nur bei Partnern mit `lieferantNr` gebucht; `zuordnung` setzt die Nummer an einem bestehenden Partner
 (kein Kundenkonto, noch ohne Nummer) oder legt ein Konto an. Abgleich je Kunde bzw. Lieferant, Belegart und Belegnr. nur im Zeitraum und für die
-Genannten; geänderte Belege werden storniert und neu gebucht, fehlende storniert (Grund „WinAB-Abgleich vom …“). Antwort zusätzlich
+Genannten; geänderte Belege werden storniert und neu gebucht, fehlende storniert (Grund „WinAB-Abgleich vom …“). Von Hand stornierte Belege (jeder andere Grund) bleiben storniert, auch mit geänderter
+Menge: `zaehler.storniert`, Antwort `storniert` (je Beleg Konto, Datum, Beleg, Wirkung laut WinAB, stornierte Wirkung `gebucht`, Grund). Antwort zusätzlich
 `lieferanten` (Nr., Name und Versandart aus den Lieferanten-Stammdaten, Belege mit Wirkung, Saldo ohne Konto, zugeordneter Partner, `vorschlag` =
 Konto ohne Nummer mit passendem Namen) und `summeLieferanten`; `zaehler` nennt `tausch` (Wareneingänge mit nicht gezähltem Tausch) und `vorStart`
 (Belege vor „WinAB-Belege ab“). `leergut_start` liefert dazu `versand` (Versandart je Partner) und `winabBestand` (je Partner `[[WinAB-Nr., Stück], …]` aus
@@ -949,14 +950,21 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   liest der Code leere Werte. Die Oberfläche rechnet die Lieferwochen mit derselben Regel wie `rw_dauer_naechste`.
 - **`rewe-wochen/<Jahr>`** (ein Dokument je ISO-Jahr): `{"rev": 9, "maerkte": {"m…": {"45": {"s": "bestellt|kein|ne|pause", "m": {"rb": 2},
   "ob": true?, "n": "<Notiz>"?, "lw": "l…", "zu": "u…", "zuName": "…", "q": "hand|dauer|excel", "r": 2, "t": "…", "von": "…", "vonId": "u…",
-  "nachtrag": true?, "auto": true?}}}, "abschluss": {"45": {"exportiert": {"t", "von", "vonId", "zeilen", "stueck"}, "erfasst": {"t", "von", "vonId"}}}}`.
-  `lw`, `zu` und `zuName` sind der Schnappschuss beim Antworten (GR-106); `r` schützt vor gleichzeitigem Überschreiben (409);
+  "nachtrag": true?, "auto": true?}}}, "abschluss": {"45": {"exportiert": {"t", "von", "vonId", "zeilen", "stueck"}, "erfasst": {"t", "von", "vonId"}|null, "uebergeben"?: {"m…": {"rb": 3}}}}}`.
+  `lw`, `zu` und `zuName` sind der Schnappschuss beim Antworten (GR-106); `r` schützt vor gleichzeitigem Überschreiben (409; Stand des
+  Dokuments beim Schreiben, damit nach dem Zurücksetzen keine schon vergebene Zahl wiederkommt);
   `nachtrag` = nach dem Excel-Export geändert. `auto` (seit 12.11.2026, fehlt = nein): **zum Bestellschluss automatisch aus dem
   Dauerauftrag bestellt** (`rw_dauer_automatisch`, `q` = `dauer`, `von` = „automatisch (Dauerauftrag)“, Schnappschuss wie oben).
-  Geschrieben wird beim Lesen der Woche bzw. des Wochenabschlusses nach dem Bestellschluss (KW ≤ `rw_kw_abschluss()`) und spätestens
+  Geschrieben wird beim Lesen der Woche bzw. des Wochenabschlusses nach dem Bestellschluss (KW ≤ `rw_kw_abschluss()`), vor jeder Änderung
+  an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit (`rw_dauer_festschreiben`) und spätestens
   beim Excel-Export – nur für die laufende und die vorige Abschlusswoche, nur solange die Woche noch nicht exportiert ist, nur für
   Märkte mit Kaufbereitschaft der Abfrage und nur ohne vorhandene Antwort (idempotent, nie über „Diese Woche anders“). Ältere
-  Wochen bleiben, wie sie waren. In „Meine Woche“ zählt ein fälliger Dauerauftrag, der automatisch bestellt wird, als erledigt.
+  Wochen bleiben, wie sie waren. In „Meine Woche“ zählt ein fälliger Dauerauftrag, der automatisch bestellt wird, als erledigt; nach
+  einem vorgezogenen Excel wird nicht mehr automatisch bestellt (`dauerAuto` falsch, im Wochenabschluss `ohne`).
+  **Nach dem Excel geändert:** Ändert sich eine Bestellung, wird `erfasst` wieder `null`. `uebergeben` merkt sich je geändertem Markt die
+  Menge, die in WinAB steht (laut Excel bzw. beim Haken „in WinAB erfasst“). Ist der Markt dann nicht mehr bestellt (Kein Bedarf oder
+  zurückgesetzt), nennt ihn der Wochenabschluss unter `abgesagt` mit dieser Menge und zählt ihn als Nachtrag, bis der Haken gesetzt ist –
+  auch nach einem weiteren Excel, in dem der Markt ohne Vermerk fehlt (`rw_abgesagt`). Die Vorversion übergeht das Feld.
   Antwortschlüssel bleiben; `pause` heißt in der Oberfläche seit 12.11.2026 „Markt pausiert“.
 - **`rewe-verlauf`**: `{"rev": 4, "liste": [{"id": "n…", "markt": "m…", "art": "notiz|telefonat|besuch|reklamation|ohne_berechnung|system",
   "text": "…", "wv": "JJJJ-MM-TT|", "erledigt": {"t", "von"}|null, "q": "hand|datenpaket", "t": "…", "von": "…", "vonId": "u…"}]}` – `system`
@@ -1021,7 +1029,11 @@ laufen unter der Sperre `qs-dokumente`. Zuständig/Vertreter sind **Kürzel** (S
   Oberfläche als Einleitung des Kapitels.
 - **`qs-pruefplan`**: `{"id": "p…", "rev", "kapitel", "titel", "beschreibung", "intervall": "arbeitstaeglich|taeglich|woechentlich|monatlich|
   quartal|halbjahr|jaehrlich|zweijaehrlich|dreijaehrlich|anlass", "start": "JJJJ-MM-TT|", "womit", "sollwert", "massnahme", "zustaendig",
-  "vertreter", "ausfuehrende": ["<Nutzer-ID>"], "aktiv", "verlauf"}`. Die Antwort ergänzt `faellig`: Kalender-Intervalle (`art: kalender`)
+  "vertreter", "ausfuehrende": ["<Nutzer-ID>"], "aktiv", "verlauf", "frueher"?: [{"intervall", "start", "bis": "JJJJ-MM-TT"}]}`.
+  `frueher` (fehlt = Intervall nie geändert) hält je Intervallwechsel das bisherige Intervall mit seinem `start` und dem letzten Tag fest
+  (`qs_intervall_wechsel`; am Tag der Anlage ohne Nachweis oder am Tag einer Änderung ist es eine Korrektur ohne Eintrag). Fälligkeit, Jahresplan und
+  Audit-Bericht bewerten jeden Abschnitt mit seinem Intervall (`qs_intervall_abschnitte`), der Bericht zeigt je Intervall eine Zeile
+  (`gilt`: „bis …“, „ab …“). Die Vorversion übergeht das Feld und rechnet alles mit dem heutigen Intervall. Die Antwort ergänzt `faellig`: Kalender-Intervalle (`art: kalender`)
   zählen jede vergangene Periode ohne Nachweis als versäumt (`versaeumt` neueste zuerst, `versaeumtAnzahl`, `quote` über 30 Tage / 12 Wochen /
   12 Monate, `offen` = laufende Periode ohne Nachweis); liegt `start` mehr als 1000 Perioden zurück, zählen nur die letzten 1000 und
   `versaeumtAb` nennt den ersten gezählten Tag (Oberfläche, Startseite und CSV: „versäumt seit …“), sonst ist es leer; arbeitstäglich = Mo–Fr ohne Hamburger Feiertage (`hr_feiertag`). Rollende Intervalle

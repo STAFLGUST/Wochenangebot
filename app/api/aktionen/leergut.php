@@ -315,7 +315,8 @@ switch ($action) {
                 }
                 return ['fehler' => [], 'zahlen' => $z, 'neueKunden' => array_slice($neu, 0, 50), 'summe' => $summe, 'bericht' => $w['bericht'],
                         'lieferanten' => array_slice($lief['liste'], 0, 200), 'lieferantenNeu' => $lief['neu'], 'summeLieferanten' => $lief['summe'],
-                        'abweichend' => $lief['abweichend']];   // WinAB-Belege, die am selben Tag anders in der Excel-Liste stehen (nicht gebucht)
+                        'abweichend' => $lief['abweichend'],   // WinAB-Belege, die am selben Tag anders in der Excel-Liste stehen (nicht gebucht)
+                        'storniert' => $lief['storniert']];    // von Hand stornierte WinAB-Belege (nicht wieder gebucht)
             });
             if ($erg['fehler']) {
                 if ($vorschau) respond(['ok' => true, 'fehler' => $erg['fehler']]);
