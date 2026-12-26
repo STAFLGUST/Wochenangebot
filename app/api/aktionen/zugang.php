@@ -24,9 +24,11 @@ switch ($action) {
 
         /* Prüfung vor der Anmeldeseite (Caddy forward_auth vor Keycloak, Host login.dashboard-stafl.de): Bis hierher hat der
            API-Einstieg Firewall-Sperren, Ländersperre und IP-Freigabe des Eingabebereichs geprüft (403) – ist die Anfrage
-           angekommen, darf die Seite der Anmeldung angezeigt werden. Keine Sitzung, keine Daten, nichts gespeichert. */
+           angekommen, darf die Seite der Anmeldung angezeigt werden. Keine Sitzung, keine Daten in der Antwort. Danach holt die
+           Abwehrzentrale die Fehlversuche bei Keycloak ab – so löst, wer Passwörter durchprobiert, die Prüfung selbst aus. */
         case 'anmeldung_pruefen': {
             header('Cache-Control: no-store');
+            register_shutdown_function('abwehr_anstossen');
             respond(['ok' => true]);
         }
 

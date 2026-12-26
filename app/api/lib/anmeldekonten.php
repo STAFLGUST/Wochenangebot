@@ -60,11 +60,12 @@ function konten_einstellung(): ?array
 }
 function konten_eingerichtet(): bool { return konten_einstellung() !== null; }
 
-/* Eine Anfrage an Keycloak: [Status, JSON|null, Kopfzeilen]. Kurze Zeitlimits, keine Weiterleitungen. */
+/* Eine Anfrage an Keycloak: [Status, JSON|null, Kopfzeilen]. Kurze Zeitlimits (Abrufe im Hintergrund noch kürzer: KONTEN_FRIST),
+   keine Weiterleitungen. */
 function konten_http(string $methode, string $url, ?string $inhalt = null, array $kopf = []): array
 {
     $ctx = stream_context_create(['http' => ['method' => $methode, 'header' => implode("\r\n", $kopf), 'content' => $inhalt ?? '',
-        'timeout' => 8, 'ignore_errors' => true, 'follow_location' => 0, 'max_redirects' => 0, 'user_agent' => 'STAFL-Plattform']]);
+        'timeout' => (int)($GLOBALS['KONTEN_FRIST'] ?? 8), 'ignore_errors' => true, 'follow_location' => 0, 'max_redirects' => 0, 'user_agent' => 'STAFL-Plattform']]);
     $http_response_header = [];
     $roh = @file_get_contents($url, false, $ctx);
     if ($roh === false && !$http_response_header) throw new KontenFehler('Die zentrale Anmeldung ist gerade nicht erreichbar. Bitte später erneut versuchen.', 502);
@@ -99,7 +100,7 @@ function konten_api(string $methode, string $pfad, $daten = null): array
     if ($daten !== null) $kopf[] = 'Content-Type: application/json';
     [$st, $j, $h] = konten_http($methode, $e['url'] . '/admin/realms/' . rawurlencode($e['realm']) . '/' . $pfad,
         $daten === null ? null : json_encode($daten, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $kopf);
-    if ($st === 401 || ($st === 403 && $methode === 'GET')) throw new KontenFehler('Der Anwendung fehlen Rechte in der zentralen Anmeldung (Recht view-users, Gruppe anwendungskonten). ' . KONTEN_EINRICHTEN, 503);
+    if ($st === 401 || ($st === 403 && $methode === 'GET')) throw new KontenFehler('Der Anwendung fehlen Rechte in der zentralen Anmeldung (Rechte view-users und view-events, Gruppe anwendungskonten). ' . KONTEN_EINRICHTEN, 503);
     return [$st, $j, $h];
 }
 

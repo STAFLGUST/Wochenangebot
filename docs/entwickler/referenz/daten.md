@@ -65,6 +65,7 @@ Gelesen und geschrieben über `app/api/storage.php` (`store_read`, `store_write`
 | `abwehr-konten` | Plattformkern | vertraulich | – | – | Je Mitarbeiter die Länder seiner Anmeldungen mit letztem Tag (Meldung bei einem neuen Land) – keine Adressen, keine Uhrzeiten; 365 Tage |
 | `abwehr-lage` | Plattformkern | vertraulich | – | – | Lage der Abwehrzentrale: Abwehrstufe mit Grund, gelernte übliche Mengen, Vorfälle (Adressen, Benutzernamen) mit Bewertung, Verlauf |
 | `abwehr-stufe` | Plattformkern | intern | – | – | Wirksame Abwehrstufe {stufe, bis} – das Einzige, was die Kundenseite von der Lage erfährt |
+| `abwehr-zentral` | Plattformkern | intern | – | – | Stand des Abrufs der Ereignisse der zentralen Anmeldung (lib/abwehr-zentral.php): Zeit des letzten Ereignisses, Kennungen der letzten Minute, Fehler – keine Namen, keine Adressen |
 | `abwehr/**` | Plattformkern | vertraulich | – | – | Sicherheitsereignisse je Tag (Mitarbeiterseite, Postausgang): Zähler je Stunde und Art, Liste mit Adresse, Funktion, Benutzername und Programmkennung – nie Inhalte, Passwörter oder Tokens – Historie: Nur anhängen (gleiche Ereignisse zusammengefasst); Tagesdokumente älter als 30 Tage löscht abwehr_aufraeumen() |
 | `admin` | Plattformkern | geheim | – | – | Altformat des ersten Administratorzugangs (wird beim Lesen in „nutzer“ übernommen) |
 | `anmeldenamen` | Plattformkern | intern | – | – | Vergebene Benutzernamen |

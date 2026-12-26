@@ -204,7 +204,7 @@ Kennung nie mit einem neuen, gleich benannten Mitarbeiter; `konten_finden` melde
 (`hinweis`). Ältere Konten ohne Mitarbeiter: `deploy/anmeldung/konten.sh verwaist [--loeschen]`.
 
 **Administratorkonten nur über die Serverkonsole (Realm Stand 16, ADR-007 Stufe 1b):** Der Client `konten` liest alle
-Konten (`view-users`), ändert und legt aber nur Konten der Gruppe `anwendungskonten` an (feingranulare Verwaltungsrechte
+Konten (`view-users`, seit Stand 20 auch die Anmeldeereignisse mit `view-events`), ändert und legt aber nur Konten der Gruppe `anwendungskonten` an (feingranulare Verwaltungsrechte
 von Keycloak). `konten.sh gruppe-abgleichen` hält die Gruppe auf den Mitarbeitern ohne Administratorrolle (`role !==
 'admin'`). In `lib/anmeldekonten.php`: `konten_pflicht_aenderbar` verweigert Änderungen an Administratorkonten selbst,
 `konten_status` meldet `verwaltbar` (aus `access.manage` von Keycloak und der Rolle), `warnung` (Administrator noch in der

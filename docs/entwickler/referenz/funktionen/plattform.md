@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-135 Dateien, 1401 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+137 Dateien, 1412 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -75,7 +75,7 @@ _Wächter der Abwehrzentrale (Plattformkern): bewertet die gesammelten Ereigniss
 - `abwehr_vorfall(lage, x, jetzt)` – Vorfall eintragen oder fortschreiben; true = neu (dann melden)
 - `abwehr_vorfall_eintragen(x)`
 - `abwehr_waechter(immer)` – Ein Durchgang.
-- `abwehr_anstossen()` – Aus der Statusabfrage angemeldeter Mitarbeiter: nach der Antwort – für Installationen ohne den Dienst „postausgang“
+- `abwehr_anstossen()` – Aus der Statusabfrage angemeldeter Mitarbeiter und vor jeder Seite der Anmeldung: Ereignisse der zentralen Anmeldung holen und bewerten – beides gebremst, …
 - `abwehr_stufe_setzen(l, stufe, bis, grund, von, jetzt)`
 
 **Anmeldungen der Mitarbeiter: bekannte Länder**
@@ -89,6 +89,17 @@ _Wächter der Abwehrzentrale (Plattformkern): bewertet die gesammelten Ereigniss
 - `abwehr_vorfall_bewerten(me, id, status)` – Vorfall bewerten (Administrator): gesehen oder Fehlalarm – ein Fehlalarm verdoppelt die Grenze dieses Anlasses für 30 Tage
 - `abwehr_merkmal_setzen(art, wert, zustand)` – Gelerntes Merkmal bestätigen (fest), ablehnen (aus) oder wieder selbst lernen lassen (auto)
 - `abwehr_stufe_von_hand(me, stufe, stunden)` – Abwehrstufe von Hand (Administrator): für eine Stunde bis einen Tag festhalten – auch „normal“; so lange meldet der Wächter nur
+
+## `app/api/lib/abwehr-zentral.php`
+
+_Zentrale Anmeldung (Keycloak) im Sicherheitszentrum (Plattformkern, docs/plattform/modul-sicherheit.md Abschnitt 11)_
+
+- `abwehr_zentral_abholen()`
+- `abwehr_zentral_lesen(pfad, ab, arten)` – Ereignisse ab $ab (Millisekunden), älteste zuerst; nur Felder, die gebraucht werden
+- `abwehr_zentral_eintragen(neu, fenster, jetzt)` – Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach Adressen bewerten ($fenster: alle geholten Ereignisse)
+- `abwehr_zentral_adresse(ip, fenster, konto, jetzt)` – Eine Adresse mit Fehlversuchen: sperren, wenn sie Namen oder Passwörter durchprobiert; melden, wenn danach eine Anmeldung gelang.
+- `abwehr_zentral_verwaltung(neu)` – Änderungen an Keycloak, die nicht über den Client der Anwendung liefen (Serverkonsole, Verwaltungskonto): je Abruf ein Eintrag
+- `abwehr_zentral_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] oder null ohne zentrale Anmeldung
 
 ## `app/api/lib/abwehr.php`
 
@@ -105,7 +116,8 @@ _Abwehrzentrale (Plattformkern, Oberfläche_
 - `abwehr_aktion_text(a)` – Unbekannter Funktionsname für die Anzeige: nur harmlose Zeichen
 - `abwehr_buendeln(schluessel, sek, einzeln, nachtrag)` – Wie viele gleiche Ereignisse jetzt zu speichern sind: die ersten $einzeln je Zeitraum ($sek Sekunden) sofort (1), weitere zählt eine kleine Datei im …
 - `abwehr_dokument(tag)` – Tagesdokument dieser Seite (nach der Datentrennung schreibt die Kundenseite ihr eigenes, wie beim Protokoll)
-- `abwehr_schreiben(zeilen)` – Ereignisse eintragen: Zähler der Stunde (UTC) und Liste; gleiche innerhalb von ABWEHR_ZUSAMMEN zusammenfassen
+- `abwehr_schreiben(zeilen)` – Ereignisse eintragen: Zähler der Stunde (UTC) und Liste; gleiche innerhalb von ABWEHR_ZUSAMMEN zusammenfassen.
+- `abwehr_schreiben_tag(name, zeilen)`
 - `abwehr_kuerzen(liste)` – Überlauf: zuerst die ältesten Ereignisse der Netze mit mehr als ABWEHR_JE_NETZ Einträgen, dann die ältesten unwichtigen – wer die Liste flutet, verdrängt …
 - `abwehr_aufraeumen(ordner, jetzt)`
 
@@ -126,7 +138,7 @@ _Abwehrzentrale (Plattformkern, Oberfläche_
 - `abwehr_koeder(aktion)` – Köder oder gelernter erfundener Name?
 - `abwehr_verdacht(ip)` – Verdacht gegen eine Adresse: wie viele Treffer bis zur Sperre genügen (nie unter ABWEHR_SCHWELLE), warum, und wie oft sie schon gesperrt war
 - `abwehr_sperrdauer(basis, bisher)` – Sperrdauer in Minuten: eingestellte Dauer, bei weiteren Sperren derselben Adresse länger – höchstens ein Tag
-- `abwehr_lernen(ip, grund)` – Nach einer automatischen Sperre: Adresse, Programmkennung und die zuvor probierten erfundenen Namen merken
+- `abwehr_lernen(ip, grund)` – Nach einer automatischen Sperre: Adresse, Programmkennung und die zuvor probierten erfundenen Namen merken.
 - `abwehr_vergessen(G, jetzt)` – Aufräumen: Adressen nach ABWEHR_ADRESSEN_TAGE, unbestätigte Merkmale ebenso; Obergrenzen (älteste zuerst weg)
 - `abwehr_adresse_vergessen(bereich)` – Ein Administrator hebt eine Sperre auf: Adresse(n) vergessen – auch alle eines freigegebenen Bereichs
 
@@ -1312,6 +1324,15 @@ _Real PHP/SQLite, independent SQL inspection, migration failure and restore test
 - `check(name, condition)`
 - `command(root, action, *args)`
 - `php(root, code)`
+
+## `tests/deploy/test_fallen.py`
+
+_Falle für Angriffswerkzeuge (Caddyfile, Abschnitt „falle“) mit echtem Caddy in der Fassung des Betriebs und dem unveränderten Caddyfile (nur ohne Zertifikate, Ziele auf eine Nachbildung der Anwendung umgeleitet, die …_
+
+- `check(name, ok, info)`
+- `redirect_request(*a, **k)`
+- `abruf(host, pfad)` – (Status, Ziel, Pfad beim Ziel, Host beim Ziel, X-Forwarded-For)
+- `gefangen(host, pfad)`
 
 ## `tests/deploy/test_images.py`
 

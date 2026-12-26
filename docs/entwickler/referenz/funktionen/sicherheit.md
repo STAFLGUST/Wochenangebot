@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-7 Dateien, 127 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+8 Dateien, 136 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/sicherheit.php`
 
@@ -208,6 +208,20 @@ _Abwehrzentrale (lib/abwehr.php, lib/abwehr-waechter.php, Modul Sicherheit → A
 **Gefälschte Einträge der Kundenseite**
 
 - `protokoll_zahl()`
+
+## `tests/e2e/test_abwehr_zentral.py`
+
+_Zentrale Anmeldung im Sicherheitszentrum (lib/abwehr-zentral.php; docs/plattform/modul-sicherheit.md §11) gegen ein nachgebautes Keycloak auf AUX_PORT (Antworten in der Form von Keycloak 26.8.2)_
+
+- `check(n, c, i)`
+- `doc(name)`
+- `antwort(st, j)`
+- `do_POST()`
+- `do_GET()`
+- `log_message(*a)`
+- `ereignis(typ, ip, name, fehler, vor, **d)`
+- `abholen()` – Die Bremse (höchstens alle 20 Sekunden) verwerfen und die Prüfung vor der Anmeldeseite auslösen, wie Caddy es tut
+- `protokoll()`
 
 ## `tests/e2e/test_notfall.py`
 

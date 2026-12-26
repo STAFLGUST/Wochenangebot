@@ -197,10 +197,11 @@ function abwehr_waechter(bool $immer = false): void
     });
     foreach ($melden as $text) audit('security', 'Abwehr: ' . $text, [], ABWEHR_WER);
 }
-/* Aus der Statusabfrage angemeldeter Mitarbeiter: nach der Antwort – für Installationen ohne den Dienst „postausgang“ */
+/* Aus der Statusabfrage angemeldeter Mitarbeiter und vor jeder Seite der Anmeldung: Ereignisse der zentralen Anmeldung holen und
+   bewerten – beides gebremst, für Installationen ohne den Dienst „postausgang“ zugleich der einzige Auslöser */
 function abwehr_anstossen(): void
 {
-    try { if (empty($GLOBALS['store_tx'])) abwehr_waechter(); }
+    try { if (empty($GLOBALS['store_tx'])) { abwehr_zentral_abholen(); abwehr_waechter(); } }
     catch (Throwable $e) { store_rollback(); error_log('[wochenangebot] abwehr: ' . $e->getMessage()); }
 }
 function abwehr_stufe_setzen(array &$l, int $stufe, int $bis, string $grund, string $von, int $jetzt): void
@@ -254,6 +255,7 @@ function abwehr_quellen(array $dokumente): array
     $add('Mitarbeiterseite', 'ok', $n($z['mitarbeiter'][1]), $z['mitarbeiter'][0]);
     // Im Internet probiert immer jemand etwas aus: Ein ganzer Tag ohne Ereignis heißt eher, dass nichts ankommt
     if (store_getrennt()) $add('Kundenseite', $z['kunden'][0] > time() - 86400 ? 'ok' : 'warn', $z['kunden'][0] > time() - 86400 ? $n($z['kunden'][1]) : 'seit über 24 Stunden kein Ereignis', $z['kunden'][0]);
+    if ($k = abwehr_zentral_quelle()) $add('Zentrale Anmeldung', ...$k);
     $w = (int)(abwehr_lage()['geprueft'] ?? 0);
     $add('Wächter', !abwehr_lernt() ? 'warn' : ($w > time() - 1800 ? 'ok' : 'warn'), !abwehr_lernt() ? 'ausgeschaltet' : ($w ? ($w > time() - 1800 ? 'bewertet laufend' : 'seit über 30 Minuten still – Dienst „postausgang“ prüfen') : 'noch kein Durchgang'), $w);
     $i = integritaet_stand(false)['result'];

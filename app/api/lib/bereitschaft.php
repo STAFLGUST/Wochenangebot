@@ -330,7 +330,7 @@ function bericht_daten(): array
           ['Zugänge jetzt gesperrt', (string)$gesperrt, $gesperrt ? 'warn' : 'ok']];
     $ips = array_map(function ($x) { return $x['ip'] . ' – ' . $x['n'] . ' Fehlversuche' . ($x['cc'] ? ' (' . $x['cc'] . ')' : '') . ($x['blocked'] ? ', gesperrt' : ''); }, array_slice(sec_top_ips($log), 0, 5));
     $ab[] = ['k' => 'anmeldung', 'titel' => 'Anmeldungen', 'stufe' => $stufe($z), 'zeilen' => $z, 'liste' => $ips,
-             'hinweis' => oidc_modus() || konten_eingerichtet() ? 'Mitarbeiter melden sich über die zentrale Anmeldung (Keycloak) an; deren Fehlversuche zählt Keycloak.' : ''];
+             'hinweis' => oidc_modus() || konten_eingerichtet() ? 'Mitarbeiter melden sich über die zentrale Anmeldung (Keycloak) an; deren Fehlversuche sind enthalten, soweit abgeholt (Sicherheit → Abwehr → „Was hier zusammenläuft“).' : ''];
 
     // Firewall
     $fw = fw_zahlen(7 * 86400);

@@ -193,7 +193,7 @@ sie hatte keine gespeicherten Daten, da weder Freigabe noch Wartung noch Tester 
 
 ## 9. Folgearbeiten
 
-Fehlanmeldungen bei Keycloak (Ereignisse der zentralen Anmeldung) in Lagebild und Bericht.
+Ereignisse außerhalb der Anwendung: SSH-Anmeldungen, Netzsperre, Neustarts der Container, bunny.net.
 
 ## 10. Abwehrzentrale (Dezember 2026)
 
@@ -274,3 +274,28 @@ Teil „Abwehr“ weiter. Umgekehrt erfährt die Kundenseite nur `abwehr-stufe` 
   Kontrolle von Verhalten oder Leistung. Vor der Freigabe prüfen, ob Datenschutzhinweise für Mitarbeiter und Betriebsrat (falls
   vorhanden) das abdecken.
 - **Rückfall auf die Vorversion:** unbedenklich. Die neuen Dokumente bleiben liegen, das Feld `lernen` wird ignoriert.
+
+## 11. Zentrale Anmeldung und Fallen (Dezember 2026)
+
+**Fehlversuche bei Keycloak.** Mitarbeiter geben ihr Passwort nur bei Keycloak ein. Bis Dezember 2026 sah das Sicherheitszentrum
+deshalb keinen einzigen Fehlversuch und konnte „0“ zeigen, während jemand Passwörter durchprobierte. `lib/abwehr-zentral.php` holt
+die Ereignisse ab: vor jeder Seite der Anmeldung (Aktion `anmeldung_pruefen`, Caddy fragt sie ohnehin) und mit der Statusabfrage,
+höchstens alle 20 Sekunden. Wer Passwörter probiert, löst den Abruf also selbst aus.
+
+- Ins Protokoll kommen Fehlversuche (`login_fail`), selbst geänderte Passwörter, eingerichtete und entfernte zweite Faktoren und je
+  Abruf ein Eintrag über Änderungen an Keycloak, die nicht über die Anwendung liefen (Serverkonsole). Lagebild, Verlauf, auffällige
+  Adressen, Wochenbericht und Benachrichtigung zählen sie damit ohne weitere Änderung mit.
+- Eingetippte Namen, die kein Mitarbeiterkonto sind, werden **nie gespeichert** – dort landet auch einmal ein Passwort.
+- Gesperrt wird eine Adresse nach fünf unbekannten Namen oder 20 Fehlversuchen in zehn Minuten. Gelang von dort im selben Zeitraum
+  eine Anmeldung, gilt das Doppelte (Büro hinter einer Adresse). Keycloak selbst sperrt nur je Konto.
+- „Anmeldung nach vielen Fehlversuchen“ (zehn und mehr, danach erfolgreich) ist ein Vorfall: Passwort möglicherweise erraten.
+- Fällt Keycloak aus, wartet die Anmeldeseite höchstens drei Sekunden, danach fünf Minuten Pause.
+
+**Einrichten (einmalig, Serverkonsole):** `sh deploy/anmeldung/konten.sh realm-aktualisieren` gibt dem Client `konten` das Leserecht
+`view-events` (Stand 20). Vorher zeigt „Was hier zusammenläuft“ die Quelle „Zentrale Anmeldung“ rot; alles andere läuft weiter.
+
+**Fallen auf allen Hosts.** Der Abschnitt `falle` im Caddyfile fängt auf der Angebotsseite, allen Dashboard-Adressen und dem Host der
+Anmeldung typische Angriffspfade ab, dazu jede Adresse mit `.php`, `.asp`, `.jsp`, `.cgi`, `.sql`, `.bak` und ähnlichen Endungen
+außerhalb von `/api/`, und auf dem Host der Anmeldung die nie erreichbare Verwaltung von Keycloak. Alle Hosts teilen sich die
+Sperren: Wer auf einer Adresse auffällt, ist überall gesperrt. `tests/deploy/test_fallen.py` prüft mit echtem Caddy, dass keine der
+wirklichen Dateien und Seiten in die Falle gerät.

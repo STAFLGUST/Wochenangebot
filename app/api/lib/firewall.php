@@ -197,10 +197,11 @@ function fw_auto_sperren(string $ip, string $grund, array $v): void
         return $mehr;
     });
     if ($melden === null) return;
-    abwehr_melden('sperre', $grund);
+    if ($ip === client_ip()) abwehr_melden('sperre', $grund);
+    else abwehr_schreiben([['a' => 'sperre', 'ip' => $ip, 'q' => '', 'x' => $grund, 'n' => 1, 'u' => '', 'ua' => '']]);
     if (empty($v['fest'])) abwehr_lernen($ip, $grund);
     if ($melden >= 0) audit('security', 'Adresse ' . fw_key($ip) . ' automatisch gesperrt (' . $grund . ', ' . fw_dauer($min) . ')'
-        . ($melden ? " – seit der letzten Meldung {$melden} weitere Adresse(n) gesperrt" : ''), [], ['username' => 'firewall', 'name' => 'Firewall', 'role' => '']);
+        . ($melden ? " – seit der letzten Meldung {$melden} weitere Adresse(n) gesperrt" : ''), [], ['username' => 'firewall', 'name' => 'Firewall', 'role' => '', 'ip' => $ip]);
 }
 function fw_dauer(int $min): string
 {

@@ -260,7 +260,7 @@ oberflaeche = "angebot.eingabe"
 
 [aktion.waf_probe]
 oberflaeche = "angebot.kunden"
-oeffentlich = true
+oeffentlich = true   # auf jedem Host, auch dem der Anmeldung (Caddyfile, Abschnitt „falle“; Ausnahme von host_pruefen in index.php)
 
 [aktion.wartung_save]
 oberflaeche = "sicherheit.intern"   # Sicherheit → System: Wartungsmodus der Angebotsseite (Administrator, Bestätigung)

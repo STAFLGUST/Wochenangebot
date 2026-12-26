@@ -186,18 +186,24 @@ function abwehr_buendeln(string $schluessel, int $sek = ABWEHR_BUENDEL, int $ein
 
 /* Tagesdokument dieser Seite (nach der Datentrennung schreibt die Kundenseite ihr eigenes, wie beim Protokoll) */
 function abwehr_dokument(string $tag): string { return (store_getrennt() && !store_innen() ? 'kundenabwehr/' : 'abwehr/') . $tag; }
-/* Ereignisse eintragen: Zähler der Stunde (UTC) und Liste; gleiche innerhalb von ABWEHR_ZUSAMMEN zusammenfassen */
+/* Ereignisse eintragen: Zähler der Stunde (UTC) und Liste; gleiche innerhalb von ABWEHR_ZUSAMMEN zusammenfassen.
+   Nachgeholte Ereignisse (lib/abwehr-zentral.php) bringen ihre Zeit in t mit und stehen im Dokument ihres Tages. */
 function abwehr_schreiben(array $zeilen): void
 {
-    $jetzt = time();
-    $name = abwehr_dokument(gmdate('Y-m-d', $jetzt));
-    with_lock(dirname($name), function () use ($name, $zeilen, $jetzt) {
+    $tage = [];
+    foreach ($zeilen as $z) $tage[gmdate('Y-m-d', $z['t'] ?? time())][] = $z;
+    foreach ($tage as $tag => $z) abwehr_schreiben_tag(abwehr_dokument($tag), $z);
+}
+function abwehr_schreiben_tag(string $name, array $zeilen): void
+{
+    with_lock(dirname($name), function () use ($name, $zeilen) {
         $d = abwehr_tag_lesen($name);
-        if ($d === null) abwehr_aufraeumen(dirname($name), $jetzt);
-        $std = gmdate('H', $jetzt);
+        if ($d === null) abwehr_aufraeumen(dirname($name), time());
         $liste = (array)($d['liste'] ?? []);
         $zahl = (array)($d['std'] ?? []);
         foreach ($zeilen as $z) {
+            $jetzt = $z['t'] ?? time();
+            $std = gmdate('H', $jetzt);
             $zahl[$std][$z['a']] = (int)($zahl[$std][$z['a']] ?? 0) + $z['n'];
             for ($i = count($liste) - 1, $treffer = null; $i >= 0 && $treffer === null; $i--) {
                 $e = $liste[$i];
@@ -210,6 +216,7 @@ function abwehr_schreiben(array $zeilen): void
                 $liste[] = $e;   // Liste bleibt nach der letzten Zeit sortiert
             } else $liste[] = ['t' => $jetzt, 's' => $jetzt] + $z;
         }
+        if (isset($zeilen[0]['t'])) usort($liste, fn($a, $b) => $a['t'] <=> $b['t']);
         store_write($name, ['std' => $zahl, 'liste' => abwehr_kuerzen($liste)]);
     });
 }
@@ -396,13 +403,14 @@ function abwehr_sperrdauer(int $basis, int $bisher): int
     $min = max($basis, min(ABWEHR_SPERRE_MAX, $basis * (ABWEHR_STEIGERUNG[$bisher] ?? ABWEHR_STEIGERUNG[count(ABWEHR_STEIGERUNG) - 1])));
     return abwehr_stufe() >= 2 ? max($min, ABWEHR_SPERRE_HOCH) : $min;
 }
-/* Nach einer automatischen Sperre: Adresse, Programmkennung und die zuvor probierten erfundenen Namen merken */
+/* Nach einer automatischen Sperre: Adresse, Programmkennung und die zuvor probierten erfundenen Namen merken. Gilt die Sperre
+   nicht der Adresse dieser Anfrage (Fund an der zentralen Anmeldung), nur die Adresse. */
 function abwehr_lernen(string $ip, string $grund): void
 {
     if (!abwehr_lernt()) return;
     $k = fw_key($ip);
     $jetzt = time();
-    $merkmale = ['ua' => [abwehr_ua_merkmal((string)($_SERVER['HTTP_USER_AGENT'] ?? ''))], 'akt' => [abwehr_aktion_merkmal((string)($GLOBALS['action'] ?? ''))]];
+    $merkmale = $ip !== client_ip() ? [] : ['ua' => [abwehr_ua_merkmal((string)($_SERVER['HTTP_USER_AGENT'] ?? ''))], 'akt' => [abwehr_aktion_merkmal((string)($GLOBALS['action'] ?? ''))]];
     foreach ((abwehr_tag_lesen(abwehr_dokument(gmdate('Y-m-d', $jetzt))) ?? [])['liste'] ?? [] as $e)
         if ($e['ip'] === $ip && in_array($e['a'], ['anfrage', 'anonym', 'koeder'], true)) $merkmale['akt'][] = abwehr_aktion_merkmal($e['q']);
     with_lock('abwehr-gedaechtnis', function () use ($k, $grund, $jetzt, $merkmale) {
