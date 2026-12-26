@@ -332,8 +332,11 @@
   /* ---------- Fenster „Neuer Kontakt“ / „Firmendaten bearbeiten“ ----------
      ausKunden: geöffnet mit dem Knopf „Interessent“ der Kundenliste bzw. „#kunden/neu“ – Titel „Neuer Interessent“ mit der
      Wahl des Vertreters (Vorgabe: der eigene); seit 04.12.2026 (Inhaber) kommt er direkt als Interessent ins CRM und öffnet sich */
+  const stand = (k) => ({ ...Object.fromEntries(FELDER.map((f) => [f, k[f]])), bereich: k.akquise.bereich });
+  let vorher = null;   // Angaben beim Öffnen: der Server erkennt daran, dass inzwischen jemand anderes gespeichert hat
   function kontaktDialog(k = null, ausKunden = false) {
     const d = $('#dlg-akq-kontakt');
+    vorher = k && stand(k);
     d.dataset.id = k ? k.key : '';
     d.dataset.herkunft = !k && ausKunden ? 'kunden' : '';
     $('#akq-kontakt-titel').textContent = k ? 'Firmendaten bearbeiten' : ausKunden ? 'Neuer Interessent' : 'Neuer Kontakt';
@@ -359,6 +362,7 @@
     const insCrm = !id && d.dataset.herkunft === 'kunden';
     const b = { id, bereich: $('#aq-bereich').value, pool: !id && !insCrm && $('#aq-pool').checked, trotzdem: !!d.dataset.trotzdem, ...(insCrm ? { crm: true, vertreter: $('#aq-vertreter').value } : {}) };
     for (const f of FELDER) b[f] = $('#aq-' + f).value;
+    if (id) b.vorher = vorher;
     $('#aq-speichern').disabled = true;
     const r = await C.api('crm_akquise_save', b);
     $('#aq-speichern').disabled = false;
@@ -366,6 +370,12 @@
       d.dataset.trotzdem = '1'; m.className = 'crm-meldung fehler'; m.textContent = r.data.error + ' Wenn es eine andere Firma ist: „Trotzdem anlegen“.';
       $('#aq-speichern').textContent = 'Trotzdem anlegen';
       return;
+    }
+    if (r.status === 409 && r.data.kontakt) {   // fremde Änderungen ins Formular, eigene Eingaben bleiben stehen
+      C.ersetze(r.data.kontakt);
+      const neu = stand(r.data.kontakt);
+      for (const f of [...FELDER, 'bereich']) if (b[f] === vorher[f]) $('#aq-' + f).value = neu[f];
+      vorher = neu;
     }
     if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = C.fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     d.close();

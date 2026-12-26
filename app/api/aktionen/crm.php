@@ -286,10 +286,7 @@ switch ($action) {
                 if ($id !== '' && $idx === null) fail('Interessent nicht gefunden.', 404);
                 if ($idx === null && count($doc['liste']) >= CRM_MAX_INTERESSENTEN) fail('Zu viele Interessenten (höchstens ' . CRM_MAX_INTERESSENTEN . ').', 422);
                 $alt = $idx !== null ? $doc['liste'][$idx] : null;
-                $fremd = [];
-                foreach ($alt && is_array($b['vorher'] ?? null) ? CRM_INTERESSENT_FELDER : [] as $f => [, $was])
-                    if (array_key_exists($f, $b['vorher']) && $b['vorher'][$f] !== (string)($alt[$f] ?? '')) $fremd[] = $was;
-                if ($fremd) return ['id' => $id, 'konflikt' => 'Die Adresse wurde inzwischen von ' . (($alt['geaendertVon'] ?? '') ?: 'jemand anderem') . ' geändert (' . implode(', ', $fremd) . '). Bitte prüfen und erneut speichern.'];
+                if ($fremd = crm_fremd_geaendert($b, $alt, CRM_INTERESSENT_FELDER)) return ['id' => $id, 'konflikt' => 'Die Adresse ' . $fremd];
                 $row = crm_interessent_pruefen($b, $alt);
                 $row = ['id' => $alt['id'] ?? crm_id('i')] + $row + ['erstellt' => $alt['erstellt'] ?? now(), 'erstelltVon' => $alt['erstelltVon'] ?? $me['name'],
                         'geaendert' => now(), 'geaendertVon' => $me['name']];

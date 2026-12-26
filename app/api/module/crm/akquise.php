@@ -451,6 +451,7 @@ function akq_speichern(array $b, array $me): array
         if ($i === null && count($doc['liste']) >= AKQ_MAX) fail('Zu viele Kontakte in der Akquise (höchstens ' . AKQ_MAX . ').', 422);
         $alt = $i === null ? null : $doc['liste'][$i];
         if ($alt !== null) { if ($alt['stand'] === 'pool') fail('Kontakt nicht gefunden.', 404); akq_eigen($alt, $me); }
+        if ($fremd = crm_fremd_geaendert($b, $alt, akq_felder() + ['bereich' => [0, 'Bereich']])) return ['id' => $id, 'konflikt' => 'Der Kontakt ' . $fremd];
         $row = akq_pruefen($b, $alt);
         if ($alt === null) {
             if (($b['trotzdem'] ?? false) !== true) akq_doppelt($row, $doc);
@@ -463,6 +464,7 @@ function akq_speichern(array $b, array $me): array
         akq_schreiben($doc);
         return ['id' => $alt['id'] ?? $row['id'], 'neu' => $alt === null];
     });
+    if (isset($res['konflikt'])) respond(['ok' => false, 'code' => 'konflikt', 'error' => $res['konflikt'], 'kontakt' => akq_eintrag_von($id)], 409);
     audit('crm', $res['neu'] ? 'CRM: Akquise – Kontakt angelegt' : 'CRM: Akquise – Firmendaten geändert');
     return ['ok' => true, 'kontakt' => akq_eintrag_von($res['id']), 'pool' => $insPool];
 }

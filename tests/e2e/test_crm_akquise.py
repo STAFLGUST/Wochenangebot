@@ -261,6 +261,16 @@ st, d = V.call('crm_akquise_save', {'id': GRILL, 'firma': 'Grillhaus Muster GmbH
                                     'email': 'info@grillhaus-muster.example', 'website': 'grillhaus-muster.example', 'hinweis': 'Kauft bisher beim Großmarkt', 'bereich': 'Gastronomie'})
 check('Firmendaten ändern: gespeichert, Kundenblatt und Stand unberührt', st == 200 and d['kontakt']['telefon'] == '040 5550 111' and d['kontakt']['hinweis'] == 'Kauft bisher beim Großmarkt'
       and d['kontakt']['crm']['interessen'] == INT2 and d['kontakt']['akquise']['stufe'] == 'angebot' and d['kontakt']['akquise']['von'] == ids['vera'], d)
+# Zwei Bearbeiter: „vorher“ = Angaben beim Öffnen; hat sie inzwischen jemand geändert, 409 statt still überschreiben
+AKQ_F = ('firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'website', 'hinweis')
+stand_ = lambda k: {**{f_: k[f_] for f_ in AKQ_F}, 'bereich': k['akquise']['bereich']}
+alt_ = stand_(d['kontakt'])
+assert M.call('crm_akquise_save', {**alt_, 'id': GRILL, 'telefon': '040 5550 222', 'bereich': 'Einzelhandel', 'vorher': alt_})[0] == 200
+st, r_ = V.call('crm_akquise_save', {**alt_, 'id': GRILL, 'strasse': 'Musterstr. 13', 'vorher': alt_})
+check('Firmendaten mit altem Stand gespeichert: 409, Meldung nennt die Felder, neue Fassung dabei, nichts überschrieben', st == 409 and r_.get('code') == 'konflikt' and '(Telefon, Bereich)' in r_.get('error', '')
+      and r_['kontakt']['telefon'] == '040 5550 222' and r_['kontakt']['strasse'] == 'Musterstr. 12', (st, r_))
+st, r_ = V.call('crm_akquise_save', {**alt_, 'id': GRILL})
+check('… ohne „vorher“ (ältere Oberfläche) wie bisher gespeichert (GR-006)', st == 200 and stand_(r_['kontakt']) == alt_, (st, r_))
 check('Firmendaten ändern: ohne Master 403, Master 200, Kontakt im Pool 404, unbekannt 404',
       S.call('crm_akquise_save', {'id': GRILL, 'firma': 'Fremd GmbH'})[0] == 403 and M.call('crm_akquise_save', {'id': STEAK, 'firma': 'Steakhaus Beispiel', 'plz': '22765', 'ort': 'Hamburg', 'bereich': 'Gastronomie'})[0] == 200
       and V.call('crm_akquise_save', {'id': IMBISS, 'firma': 'Probe Imbiss'})[0] == 404 and V.call('crm_akquise_save', {'id': 'iunbekannt', 'firma': 'Neu GmbH'})[0] == 404)
@@ -482,6 +492,11 @@ with sync_playwright() as p:
     pg.fill('#aq-plz', '2133'); pg.click('#aq-speichern'); pg.wait_for_selector('#akq-meldung.fehler')
     check('Firmendaten: Fehler des Servers steht im Fenster', 'PLZ' in text(pg, '#akq-meldung') or 'Postleitzahl' in text(pg, '#akq-meldung'), text(pg, '#akq-meldung'))
     pg.fill('#aq-plz', '21335'); pg.fill('#aq-email', 'bistro@beispiel.example'); pg.fill('#aq-website', 'bistro-beispiel.example')
+    b_ = next(x for x in dokument('crm-akquise')['liste'] if x['firma'] == 'Bistro Beispiel')
+    assert M.call('crm_akquise_save', {**{f_: b_.get(f_, '') for f_ in (*AKQ_F, 'bereich')}, 'id': b_['id'], 'telefon': '04131 777'})[0] == 200
+    pg.click('#aq-speichern'); pg.wait_for_function("document.querySelector('#akq-meldung').textContent.includes('inzwischen')")
+    check('Firmendaten: inzwischen hat jemand anderes gespeichert – Hinweis, fremde Änderung steht im Formular, eigene bleibt', '(Telefon)' in text(pg, '#akq-meldung')
+          and pg.input_value('#aq-telefon') == '04131 777' and pg.input_value('#aq-email') == 'bistro@beispiel.example', text(pg, '#akq-meldung'))
     pg.click('#aq-speichern'); pg.wait_for_function("!document.querySelector('#dlg-akq-kontakt').open")
     pg.wait_for_function("document.querySelector('.crm-ku-stamm').textContent.includes('bistro@beispiel.example')")
     check('Firmendaten gespeichert: Kundenblatt zeigt E-Mail und Website als Link (https)', pg.get_attribute('.crm-ku-stamm a[target="_blank"]', 'href') == 'https://bistro-beispiel.example'

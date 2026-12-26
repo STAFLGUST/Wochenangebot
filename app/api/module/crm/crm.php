@@ -321,6 +321,15 @@ function crm_plz_pruefen(string $plz, string $land, string $alt): void
 }
 const CRM_INTERESSENT_FELDER = ['firma' => [120, 'Firma'], 'ansprechpartner' => [120, 'Ansprechpartner'], 'strasse' => [120, 'Straße'], 'plz' => [10, 'PLZ'],
     'ort' => [80, 'Ort'], 'land' => [60, 'Land'], 'telefon' => [40, 'Telefon'], 'email' => [160, 'E-Mail'], 'vertreter' => [10, 'Vertreter'], 'vertreter2' => [10, 'Vertreter 2']];
+/* Hat inzwischen jemand anderes gespeichert? „vorher“ = Angaben der Seite beim Öffnen (ältere Oberflächen schicken es nicht).
+   $felder: Name => [Länge, Bezeichnung]. Liefert den Rest des Satzes der Meldung, '' = keine fremde Änderung */
+function crm_fremd_geaendert(array $b, ?array $alt, array $felder): string
+{
+    $fremd = [];
+    foreach ($alt && is_array($b['vorher'] ?? null) ? $felder : [] as $f => [, $was])
+        if (array_key_exists($f, $b['vorher']) && $b['vorher'][$f] !== (string)($alt[$f] ?? '')) $fremd[] = $was;
+    return $fremd ? 'wurde inzwischen von ' . (($alt['geaendertVon'] ?? '') ?: 'jemand anderem') . ' geändert (' . implode(', ', $fremd) . '). Bitte prüfen und erneut speichern.' : '';
+}
 function crm_interessent_pruefen(array $b, ?array $alt): array
 {
     $row = [];
