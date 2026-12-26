@@ -248,6 +248,7 @@ switch ($action) {
                 foreach ($vorher as $f => $v) if ($v !== $blatt[$f]) return 'Das Feld „' . $F[$f][0] . '“ wurde inzwischen von ' . ($blatt['geaendertVon'] ?: 'jemand anderem') . ' geändert. Die neue Fassung ist geladen – bitte prüfen und erneut eintragen.';
                 $d = crm_protokoll_aenderungen($key, $nr, $blatt, $neu);
                 if (!$d) return null;
+                if (($neu['anrufStatus'] ?? $blatt['anrufStatus']) !== $blatt['anrufStatus']) $neu['anrufErledigtAm'] = $neu['anrufStatus'] === 'Erledigt' ? date('Y-m-d') : '';
                 $doc['eintraege'][$key] = array_merge($alt, $neu, ['geaendert' => now(), 'geaendertVon' => $me['name']]);
                 crm_schreiben('crm-kunden', $doc);
                 audit('crm', 'CRM: Kundenblätter bearbeitet', $d, null, true);

@@ -1820,6 +1820,59 @@ with sync_playwright() as p:
         ctx.close()
     br.close()
 
+# ── „Erledigt“ gilt bis zum nächsten Termin des Anruf-Rhythmus (Durchsicht 26.12.2026) ──
+bezug = heute_d if heute_d.weekday() < 6 else heute_d - dt.timedelta(days=1)   # jüngster Termin; sonntags der Samstag (Rhythmen gibt es Mo–Sa)
+WTAG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][bezug.weekday()]
+passt, andere = ('gerade', 'ungerade') if bezug.isocalendar()[1] % 2 == 0 else ('ungerade', 'gerade')
+
+
+def anruf_nach(rhythmus, am, **felder):   # Kundenblatt mit „Erledigt“ vom Tag am (None: ohne Datum wie vor dem 26.12.2026) → angezeigter Status
+    dk = dokument('crm-kunden')
+    e_ = {**{f: w for f, w in dk['eintraege'].get('kccc333333333', {}).items() if f != 'anrufErledigtAm'}, 'anrufStatus': 'Erledigt', 'anrufAktiv': True, 'rhythmus1': rhythmus, 'rhythmus2': '', 'wiedervorlage': '', **felder}
+    if am:
+        e_['anrufErledigtAm'] = am.isoformat()
+    storage_write('crm-kunden', {**dk, 'eintraege': {**dk['eintraege'], 'kccc333333333': e_}})
+    return next(k for k in Bb.call('crm_start')[1]['kunden'] if k['key'] == 'kccc333333333')['crm']['anrufStatus']
+
+
+vortag = bezug - dt.timedelta(days=1)
+lage_ = {'am Termin erledigt': anruf_nach(f'{WTAG} - wöchentlich', bezug), 'am Tag vor dem Termin': anruf_nach(f'{WTAG} - wöchentlich', vortag),
+         'vor drei Wochen': anruf_nach(f'{WTAG} - wöchentlich', bezug - dt.timedelta(days=21)),
+         '14-tägig, Termin dieser Woche': anruf_nach(f'{WTAG} - 14-tägig ({passt} KW)', bezug - dt.timedelta(days=7)),
+         '14-tägig, andere Woche': anruf_nach(f'{WTAG} - 14-tägig ({andere} KW)', vortag),
+         'zweiter Rhythmus fällig': anruf_nach('Monatlich', vortag, rhythmus2=f'{WTAG} - wöchentlich')}
+check('Erledigt gilt bis zum nächsten Termin (wöchentlich, 14-tägig, „Wann 2“), danach wieder Offen', lage_ == {
+    'am Termin erledigt': 'Erledigt', 'am Tag vor dem Termin': 'Offen', 'vor drei Wochen': 'Offen', '14-tägig, Termin dieser Woche': 'Offen',
+    '14-tägig, andere Woche': 'Erledigt', 'zweiter Rhythmus fällig': 'Offen'}, lage_)
+lage_ = [anruf_nach(rh_, am_) for rh_ in ('', 'Monatlich') for am_ in (bezug - dt.timedelta(days=60), None)]
+check('… ohne Rhythmus mit festem Wochentag bleibt der Kunde erledigt', lage_ == ['Erledigt'] * 4, lage_)
+check('Erledigt ohne Datum (vor dieser Fassung gespeichert): mit Rhythmus wieder Offen – niemand verschwindet für immer', anruf_nach(f'{WTAG} - wöchentlich', None) == 'Offen')
+st, r = Bb.call('crm_kunde_save', {'key': 'kccc333333333', 'felder': {'anrufStatus': 'Erledigt'}})
+check('… erneut „Erledigt“: gespeichert mit dem Datum von heute', st == 200 and r['kunde']['crm']['anrufStatus'] == 'Erledigt'
+      and dokument('crm-kunden')['eintraege']['kccc333333333'].get('anrufErledigtAm') == heute_d.isoformat(), (st, r.get('kunde', {}).get('crm')))
+with sync_playwright() as p:
+    br = p.chromium.launch()
+
+    def cockpit(user, pw, ip, breite=1280):
+        ctx = br.new_context(viewport={'width': breite, 'height': 900}, extra_http_headers={'X-Forwarded-For': ip}, locale='de-DE', timezone_id='Europe/Berlin')
+        pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
+        pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
+        pg.fill('#au-user', user); pg.fill('#pw1', pw); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
+        pg.goto(B + '/module/crm/#cockpit'); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')
+        return ctx, pg
+
+    def neu_laden(pg):
+        pg.reload(); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')
+
+    dran = lambda pg: pg.locator('#tab-cockpit .crm-ck-heute > ul li').filter(has_text='Probe Markt Ost')   # noqa: E731
+    ctx, pg = cockpit('vv', 'Editor-Zugang-77', '198.51.100.31')
+    if heute_d.weekday() < 6:   # sonntags gibt es keinen Anruf laut Rhythmus
+        check('UI: heute erledigt → nicht unter „Heute dran“', dran(pg).count() == 0)
+        anruf_nach(f'{WTAG} - wöchentlich', vortag); neu_laden(pg)
+        check('UI: vor dem heutigen Termin erledigt → heute wieder unter „Heute dran“ (Anruf)', dran(pg).count() == 1 and 'ANRUF' in dran(pg).inner_text().upper(), pg.inner_text('#tab-cockpit .crm-ck-heute'))
+    ctx.close()
+    br.close()
+
 check('keine JavaScript-Fehler', not fehler, fehler)
 
 # Protokoll (Sicherheitsaudit run-4): Vorgänge des CRM tragen Kundenzahlen – ohne „CRM ansehen“ und ohne „Kunden ansehen“ nur als Vorgang

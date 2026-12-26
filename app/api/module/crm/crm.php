@@ -268,6 +268,31 @@ function crm_standard(string $status): array
             'anrufStatus' => 'Offen', 'anrufAktiv' => $status !== 'Inaktiv', 'potenzialKg' => null, 'preisKg' => null, 'dbKg' => null, 'bestellKg' => null,
             'letzterAuftrag' => '', 'letzterKontakt' => '', 'naechsterSchritt' => '', 'wiedervorlage' => '', 'praeferenz' => '', 'notiz' => '', 'website' => ''];
 }
+/* Erster Termin eines Anruf-Rhythmus nach dem Tag $tag (JJJJ-MM-TT), Regel wie naechsterAnruf() in crm.js; null ohne festen
+   Wochentag (kein Rhythmus, „Monatlich“) */
+function crm_termin_nach(string $rhythmus, string $tag): ?string
+{
+    foreach (CRM_TAGE as $i => $name) {
+        if (!str_starts_with($rhythmus, $name)) continue;
+        $d = new DateTimeImmutable($tag . ' 12:00');
+        $d = $d->modify('+' . (($i + 7 - (int)$d->format('N')) % 7 + 1) . ' days');
+        $rest = str_contains($rhythmus, 'ungerade') ? 1 : (str_contains($rhythmus, 'gerade') ? 0 : null);
+        while ($rest !== null && (int)$d->format('W') % 2 !== $rest) $d = $d->modify('+7 days');
+        return $d->format('Y-m-d');
+    }
+    return null;
+}
+/* „Erledigt“ gilt für den aktuellen Termin, also bis zum nächsten laut Wann/Wann 2; ohne festen Wochentag unbegrenzt. Ohne Datum
+   (vor dem 26.12.2026 gespeichert) gilt es mit Rhythmus als abgelaufen – sonst fehlte der Kunde für immer unter „Heute dran“. */
+function crm_erledigt_gilt(array $e): bool
+{
+    $am = is_string($e['anrufErledigtAm'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $e['anrufErledigtAm']) ? $e['anrufErledigtAm'] : '2000-01-01';
+    foreach (['rhythmus1', 'rhythmus2'] as $f) {
+        $t = crm_termin_nach((string)($e[$f] ?? ''), $am);
+        if ($t !== null && $t <= date('Y-m-d')) return false;
+    }
+    return true;
+}
 /* Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006).
    $aktiv: Aktiv-Stand laut Verwaltung bzw. Interessent – bestimmt den Status, solange im CRM keiner gesetzt ist */
 function crm_blatt(?array $e, bool $interessent, bool $aktiv): array
@@ -276,6 +301,7 @@ function crm_blatt(?array $e, bool $interessent, bool $aktiv): array
     $out = crm_standard($gesetzt ? $e['status'] : (!$aktiv ? 'Inaktiv' : ($interessent ? 'Interessent' : 'Aktiv')));
     foreach ($out as $k => $_) if (is_array($e) && array_key_exists($k, $e) && $k !== 'status') $out[$k] = $e[$k];
     foreach (['kontakte', 'interessen'] as $liste) if (!is_array($out[$liste])) $out[$liste] = [];
+    if ($out['anrufStatus'] === 'Erledigt' && !crm_erledigt_gilt($e)) $out['anrufStatus'] = 'Offen';
     $out['geaendert'] = is_array($e) ? ($e['geaendert'] ?? null) : null;
     $out['geaendertVon'] = is_array($e) ? (string)($e['geaendertVon'] ?? '') : '';
     return $out;
