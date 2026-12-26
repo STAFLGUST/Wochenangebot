@@ -216,6 +216,12 @@ for i in range(2600):
 abholen()
 q = {x['name']: x for x in A.call('sicherheit_abwehr')[1]['abwehr']['quellen']}['Zentrale Anmeldung']
 check('mehr als 2.500 Ereignisse: Quelle gelb und Vorfall', q['stufe'] == 'warn' and 'nicht alle' in q['text'] and any(x['art'] == 'zentral-luecke' for x in doc('abwehr-lage')['vorfaelle']), q)
+for i in range(2600):
+    ereignis('LOGIN_ERROR', '198.18.203.1', '', 'client_not_found', vor=3, seite=False)
+ereignis('LOGIN_ERROR', '203.0.113.53', 'eddi', 'invalid_user_credentials', vor=1)
+abholen()
+check('hält die Flut an, wird der Vorfall fortgeschrieben und der nächste Fehlversuch trotzdem eingetragen', any(e['ip'] == '203.0.113.53' and e['u'] == 'eddi' for e in doc('abwehr/' + time.strftime('%Y-%m-%d', time.gmtime()))['liste'])
+      and [x['n'] for x in doc('abwehr-lage')['vorfaelle'] if x['art'] == 'zentral-luecke'] == [2] and all(isinstance(v['adr'], list) for v in A.call('sicherheit_abwehr')[1]['abwehr']['vorfaelle']))
 EREIGNISSE.clear()
 
 # ---------- Nach einer Pause ----------
