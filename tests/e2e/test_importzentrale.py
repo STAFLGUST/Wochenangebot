@@ -16,6 +16,7 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
+from angebot_hilfe import halten
 from auth_helpers import expire_session
 from kunden_hilfe import Client
 from umgebung import BASE, FIX, REPO, SH, WORK, storage_raw
@@ -412,7 +413,11 @@ with sync_playwright() as p:
     check('Kundengruppen-Vorschau: neu, geändert, entfällt (Gruppe 7 mit Kunden)', a.inner_text('#imp-geaendert') == '2' and a.inner_text('#imp-entfaellt') == '1'
           and 'zugeordnet' in a.inner_text('#imp-zeilen'), a.inner_text('#view-importe')[:500])
     neu_gruppen = int(a.inner_text('#imp-neu'))
-    a.click('#imp-ok'); a.wait_for_selector('#imp-ergebnis')
+    da, los = halten(a, 'import_uebernehmen')
+    a.click('#imp-ok'); da()
+    check('während der Übernahme: „Abbrechen“, „Andere Datei“ und „Alle Importe“ gesperrt (sie brächen nichts ab)',
+          a.locator('#view-importe [data-imp]').count() == 4 and a.locator('#view-importe [data-imp]:not(:disabled)').count() == 0)
+    los(); a.wait_for_selector('#imp-ergebnis')
     g = {x['nr']: x for x in doc('kundengruppen')['groups']}
     check('Kundengruppen übernommen (ganze Liste)', '7' not in g and g['1']['name'] == 'Fleisch-Großhandel oh. Kondi.' and len(g) == neu_gruppen + 2, sorted(g))
     check('Protokoll: Kundengruppen aus Datei', 'Kundengruppen aus „kundengruppen.csv“ übernommen' in log_text(A))
@@ -420,6 +425,9 @@ with sync_playwright() as p:
     # VK-Gruppen (Grundlage für die Vorschläge der Artikelstammdaten)
     a.click('[data-imp="liste"]'); datei('vkgruppen', VK_CSV); a.wait_for_selector('#imp-neu')
     check('VK-Gruppen-Vorschau: 7 neu', a.inner_text('#imp-neu') == '7' and a.inner_text('#imp-entfaellt') == '0')
+    ctx.clear_cookies(); a.click('#imp-ok'); a.wait_for_selector('#screen-auth:not([hidden])')
+    a.fill('#au-user', 'admin'); a.fill('#pw1', PW); a.click('#auth-submit'); a.wait_for_selector('#screen-editor:not([hidden]) #imp-neu')
+    check('Anmeldung abgelaufen: danach steht die Vorschau noch da und „Übernehmen“ ist frei', a.inner_text('#imp-neu') == '7' and a.locator('#imp-ok').is_enabled() and doc('vkgruppen') is None)
     a.click('#imp-ok'); a.wait_for_selector('#imp-ergebnis')
     check('VK-Gruppen übernommen (Windows-1252, Anführungszeichen)', next(x for x in doc('vkgruppen')['groups'] if x['nr'] == '1050')['name'] == 'Färse, HV, 4xD, Marke: "Testmarke"')
 
