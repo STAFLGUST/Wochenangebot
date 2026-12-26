@@ -61,7 +61,7 @@ body.ctl :is(.ctl-ua-suchfeld,.ctl-ua-token,.ctl-b-suche,.ctl-ud-suche) input:fo
 .ctl-ua-check{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 4px;color:var(--ctl-text);font-size:13px;white-space:nowrap}
 .ctl-ua-check input{width:18px;height:18px;margin:0}
 .ctl-ua-filterknopf{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 15px;border:1px solid var(--ctl-accent);border-radius:12px;background:var(--ctl-card);color:var(--ctl-accent);font:inherit;font-size:14px;font-weight:650;cursor:pointer}
-.ctl-ua-zahl{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--ctl-accent);color:#fff;font-size:12px;display:inline-grid;place-items:center}.ctl-ua-zahl[hidden]{display:none}
+.ctl-ua-zahl{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--r-akzent);color:var(--r-akzent-ink);font-size:12px;display:inline-grid;place-items:center}.ctl-ua-zahl[hidden]{display:none}
 .ctl-ua-suchfeld{position:relative;flex:1 1 280px;display:flex;align-items:center;gap:8px;min-width:0;height:40px;padding:0 13px;border:1px solid var(--r-suche-rand);border-radius:12px;background:var(--r-suche);color:var(--ctl-muted)}
 .ctl-ua-suchfeld input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;color:var(--ctl-text);font:inherit;font-size:14px}
 .ctl-ua-suchfeld:focus-within{border-color:var(--r-suche-rand-aktiv);box-shadow:var(--r-suche-fokus)}
@@ -222,7 +222,7 @@ body.ctl{--ctl-abc-b:#8a5d00;--ctl-abc-b-soft:rgba(176,124,20,.14);--ctl-neu:#2f
 @media screen{:root[data-theme="dark"] body.ctl{--ctl-abc-b:#e5b85c;--ctl-abc-b-soft:rgba(229,184,92,.16);--ctl-neu:#8fc0e8;--ctl-neu-soft:rgba(143,192,232,.16);--ctl-verloren-soft:rgba(240,163,174,.15)}}
 .ctl-ua-rangfilter{display:flex;align-items:center;justify-content:flex-start;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px}.ctl-ua-rangfilter[hidden]{display:none}.ctl-ua-rangfilter .ctl-seg[hidden]{display:none}
 .ctl-seg button:disabled{opacity:.45;cursor:default}
-.ctl-ua-nurzahl{display:inline-block;min-width:18px;margin-left:3px;padding:0 5px;border-radius:999px;background:var(--ctl-track);font-size:11px;line-height:17px;font-variant-numeric:tabular-nums;text-align:center}
+.ctl-ua-nurzahl{display:inline-block;min-width:18px;margin-left:3px;padding:0 5px;border-radius:999px;background:var(--ctl-track);color:var(--ctl-text);font-size:11px;line-height:17px;font-variant-numeric:tabular-nums;text-align:center}
 .ctl-ua-abc{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.ctl-ua-abc[hidden]{display:none}
 .ctl-ua-abc button{height:30px;padding:0 9px 0 5px;border:1px solid var(--ctl-border);border-radius:999px;background:var(--ctl-card);color:var(--ctl-text);font:inherit;font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
 .ctl-ua-abc button small{margin-left:2px;color:var(--ctl-muted);font-size:11px;font-weight:600}

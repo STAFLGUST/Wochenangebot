@@ -95,7 +95,7 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .rw-tabelle-wrap{width:100%;overflow-x:auto}
 .rw-tabelle{width:100%;border-collapse:collapse}
 .rw-tabelle th{padding:9px 8px;background:var(--rw-head-bg);color:var(--rw-head-text);text-align:left;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--rw-border);white-space:nowrap;vertical-align:bottom}
-.rw-tabelle th small{display:block;font-size:10.5px;font-weight:600;letter-spacing:0;text-transform:none;opacity:.85}
+.rw-tabelle th small{display:block;font-size:10.5px;font-weight:600;letter-spacing:0;text-transform:none}
 .rw-tabelle td{padding:9px 8px;border-bottom:1px solid var(--rw-line);font-size:12.5px;vertical-align:middle}
 .rw-tabelle tbody tr.rw-klick{cursor:pointer}
 .rw-tabelle tbody tr.rw-klick:hover{background:var(--rw-total-bg)}
