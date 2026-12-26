@@ -838,7 +838,7 @@ with sync_playwright() as p:
     check('„Bestellt“ im Filter „Offen“: Zeile bleibt mit Mengen stehen (markiert), 1 Roastbeef vorgeschlagen',
           pg.is_visible(f'{zeile}.gerade') and pg.locator(f'{zeile} .rw-mzahl').first.input_value() == '1')
     pg.click(f'{zeile} [data-menge="rb"][data-d="1"]')
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl').value === '2' && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl').defaultValue === '2')")
     check('Menge erhöht, Zeile weiter sichtbar', pg.is_visible(zeile))
     # Filetkopf extra: Beschriftung und Hinweis an der Mengeneingabe, Texte mit „Filetkopf extra“, Mengen wie eingegeben
     fk = f'{zeile} .rw-menge.extra'
@@ -846,14 +846,14 @@ with sync_playwright() as p:
           pg.locator(fk).count() == 1 and 'Filetkopf extra' in text(pg, fk) and 'zusätzlich – 1 Filetkopf ist bei jedem Roastbeef Dry Aged schon dabei' in text(pg, fk)
           and pg.locator(f'{zeile} .rw-mextra').count() == 1 and pg.get_attribute(f'{fk} .rw-mzahl', 'aria-label') == 'Filetkopf extra: Menge', text(pg, f'{zeile} .rw-mengen-eingabe'))
     pg.click(f'{zeile} [data-menge="fk"][data-d="1"]')
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-mzahl=\"fk\"]') && z.querySelector('[data-mzahl=\"fk\"]').value === '1' && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-mzahl=\"fk\"]') && z.querySelector('[data-mzahl=\"fk\"]').defaultValue === '1')")
     warte_auf(pg, "document.querySelector('#rw-w-kpis').innerText.includes('Filetkopf extra') && !!document.querySelector('#rw-w-bestellt summary')")
     aw = next(x for g in M.call(f'rewe_woche&kw={WOCHE}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')['antwort']
     check('Kennzahl „Bestellt“ und „Bestellungen KW 43“: „2 Roastbeef Dry Aged + 1 Filetkopf extra“; gespeichert genau 1 Filetkopf (nichts dazugerechnet)',
           '2 Roastbeef Dry Aged + 1 Filetkopf extra' in text(pg, '#rw-w-kpis') and '2 Roastbeef Dry Aged + 1 Filetkopf extra' in text(pg, '#rw-w-bestellt summary')
           and aw['mengen'] == {'rb': 2, 'fk': 1}, (text(pg, '#rw-w-kpis'), aw))
     pg.click(f'{zeile} [data-menge="fk"][data-d="-1"]')
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-mzahl=\"fk\"]') && z.querySelector('[data-mzahl=\"fk\"]').value === '0' && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-mzahl=\"fk\"]') && z.querySelector('[data-mzahl=\"fk\"]').defaultValue === '0')")
     pg.wait_for_selector('#rw-w-bestellt summary')
     check('Übersicht „Bestellungen“ ist zugeklappt (Voreinstellung)', not pg.evaluate("document.querySelector('#rw-w-bestellt details').open") and pg.is_hidden('#rw-w-bestellt .rw-beintrag'))
     pg.click('#rw-w-bestellt summary'); pg.wait_for_selector('#rw-w-bestellt .rw-beintrag')
@@ -868,7 +868,7 @@ with sync_playwright() as p:
     check('Klick in der Übersicht zeigt die Zeile wieder (zum Ändern)', pg.is_visible(zeile))
     pg.click('#rw-w-bestellt summary'); pg.wait_for_function("!document.querySelector('#rw-w-bestellt details').open")
     pg.click(f'{zeile} [data-menge="rb"][data-d="-1"]')
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl').value === '1' && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl').defaultValue === '1')")
     check('Übersicht bleibt zugeklappt, Summe aktuell', not pg.evaluate("document.querySelector('#rw-w-bestellt details').open") and '1 Roastbeef Dry Aged' in text(pg, '#rw-w-bestellt summary'))
     pg.click('#rw-w-bestellt summary')
     pg.click('#rw-w-filter [data-f="alle"]')
@@ -877,7 +877,7 @@ with sync_playwright() as p:
     pg.click(f'{zeile} [data-s="bestellt"]'); pg.wait_for_selector(f'{zeile} [data-menge="rb"]')
     pg.click(f'{zeile} [data-menge="rb"][data-d="1"]'); pg.wait_for_function("document.querySelector('.rw-zeile[data-id] .rw-mzahl') && [...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl') && z.querySelector('.rw-mzahl').value === '2')")
     pg.fill(f'{zeile} [data-notiz]', 'Kunde ruft zurück'); pg.press(f'{zeile} [data-notiz]', 'Tab')
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-notiz]') && z.querySelector('[data-notiz]').value === 'Kunde ruft zurück' && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-notiz]') && z.querySelector('[data-notiz]').defaultValue === 'Kunde ruft zurück')")
     aw = next(x for g in M.call(f'rewe_woche&kw={WOCHE}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')['antwort']
     check('Antwort per Klick: bestellt, 2 Roastbeef, Notiz gespeichert', aw['status'] == 'bestellt' and aw['mengen'] == {'rb': 2} and aw['notiz'] == 'Kunde ruft zurück', aw)
     # Versehentlich geklickt: der Hinweis bietet „Rückgängig“ an und stellt die vorige Antwort samt Mengen und Notiz wieder her
@@ -887,7 +887,7 @@ with sync_playwright() as p:
     check('Antwort geändert → Hinweis mit „Rückgängig“', 'Musterdorf: Kein Bedarf' in text(pg, '#rw-toast'), text(pg, '#rw-toast'))
     pg.screenshot(path=os.path.join(SH, 'rewe_rueckgaengig_1280.png'))
     pg.click('#rw-toast [data-rueck]')
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-s=\"bestellt\"][aria-pressed=\"true\"]') && z.querySelector('.rw-mzahl') && z.querySelector('.rw-mzahl').value === '2' && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-s=\"bestellt\"][aria-pressed=\"true\"]') && z.querySelector('.rw-mzahl') && z.querySelector('.rw-mzahl').defaultValue === '2')")
     aw = next(x for g in M.call(f'rewe_woche&kw={WOCHE}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')['antwort']
     check('„Rückgängig“: wieder bestellt, 2 Roastbeef, Notiz erhalten', aw['status'] == 'bestellt' and aw['mengen'] == {'rb': 2} and aw['notiz'] == 'Kunde ruft zurück', aw)
     kws = pg.locator(f'{zeile} .rw-zw span').all_inner_texts()
@@ -927,19 +927,19 @@ with sync_playwright() as p:
     pg.wait_for_function(f"location.hash === '#woche/{naechste}' && document.querySelector('#rw-w-titel').textContent.includes('KW {int(naechste[5:])}')")
     pg.wait_for_selector(f'{zeile} [data-s="bestellt"]')
     pg.click(f'{zeile} [data-s="bestellt"]'); pg.wait_for_selector(f'{zeile} .rw-mzahl')
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-s=\"bestellt\"][aria-pressed=\"true\"]') && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('[data-s=\"bestellt\"][aria-pressed=\"true\"]'))")
     vb0 = next(x for g in M.call(f'rewe_woche&kw={naechste}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')['antwort']
     for falsch_ in ('1,5', '-2'):   # keine stille 15 bzw. 2: nur ganze Stückzahlen 0–999
         pg.evaluate("document.querySelector('#rw-toast').textContent = ''")
         pg.fill(f'{zeile} .rw-mzahl >> nth=0', falsch_); pg.press(f'{zeile} .rw-mzahl >> nth=0', 'Enter')
         pg.wait_for_function("(t) => document.querySelector('#rw-toast').textContent !== '' || [...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf')"
-                             " && z.querySelector('.rw-mzahl') && z.querySelector('.rw-mzahl').value !== t && !z.querySelector('[data-s][disabled]'))", arg=falsch_)
+                             " && z.querySelector('.rw-mzahl') && z.querySelector('.rw-mzahl').value !== t)", arg=falsch_)
         vb = next(x for g in M.call(f'rewe_woche&kw={naechste}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')['antwort']
         check(f'Menge „{falsch_}“ eingetippt: Hinweis „ganze Stückzahl“, Menge nicht gespeichert', 'ganze Stückzahl' in text(pg, '#rw-toast')
               and vb0 and vb['mengen'] == vb0['mengen'], (text(pg, '#rw-toast'), vb0, vb))
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl') && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl'))")
     pg.fill(f'{zeile} .rw-mzahl >> nth=0', '3'); pg.press(f'{zeile} .rw-mzahl >> nth=0', 'Enter')
-    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl') && z.querySelector('.rw-mzahl').value === '3' && !z.querySelector('[data-s][disabled]'))")
+    pg.wait_for_function("[...document.querySelectorAll('.rw-zeile')].some(z => z.textContent.includes('Musterdorf') && z.querySelector('.rw-mzahl') && z.querySelector('.rw-mzahl').defaultValue === '3')")
     vb = next(x for g in M.call(f'rewe_woche&kw={naechste}')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')['antwort']
     check('Menge eingetippt (3) und gespeichert', vb['status'] == 'bestellt' and vb['mengen'] == {'rb': 3}, vb)
     pg.click('#rw-w-zurueck'); pg.wait_for_function(f"location.hash === '#woche/{WOCHE}'")
@@ -1320,6 +1320,61 @@ with sync_playwright() as p:
               and 'werden zum Bestellschluss' not in text(pg, '#rw-w-kpis [data-kpi-dauer]'), text(pg, '.rw-zeile:has-text("Ferienstadt")'))
         pg.locator('.rw-zeile:has-text("Ferienstadt")').screenshot(path=os.path.join(SH, f'rewe_woche_nach_excel_{breite}.png'))
         ctx.close()
+
+    # ── Eingaben gehen beim Neuzeichnen nicht verloren (R2A-14 bis R2A-18), Team mit zwei Bearbeitern ──
+    def bis(fn, runden=80):   # Stand im Server abwarten; liefert den letzten Stand, auch wenn er nicht passt
+        for _ in range(runden):
+            ok, wert = fn()
+            if ok:
+                break
+            pg.wait_for_timeout(100)
+        return ok, wert
+
+    def druecke(sel):   # Maustaste drücken, das Feld davor wird verlassen, erst danach loslassen – wie ein echter Klick
+        b = pg.locator(sel).first
+        b.scroll_into_view_if_needed(); q = b.bounding_box()
+        pg.mouse.move(q['x'] + q['width'] / 2, q['y'] + q['height'] / 2); pg.mouse.down(); pg.wait_for_timeout(70); pg.mouse.up()
+
+    FERN = kw_plus(ABFRAGE, 6)
+    antw = lambda ort: next(x for g in LE.call(f'rewe_woche&kw={FERN}&wer=*')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == ort)['antwort']   # noqa: E731
+    ctx, pg = anmelden('lena', 'Leitung-Konto-11', '198.51.100.10', pfad=f'/module/rewe/#woche/{FERN}')
+    pg.select_option('#rw-w-wer', '*'); pg.wait_for_function("document.querySelector('#rw-w-titel').textContent.startsWith('Alle Listen')")
+    pg.click('#rw-w-filter [data-f="alle"]')
+    zm, zn = '.rw-zeile:has(.rw-mname:text-is("Musterdorf"))', '.rw-zeile:has(.rw-mname:text-is("Neustadt"))'
+    pg.click(f'{zm} [data-s="bestellt"]'); pg.wait_for_selector(f'{zm} [data-mzahl="rb"]')
+    pg.click(f'{zm} [data-mzahl="rb"]', click_count=3); pg.keyboard.type('12'); druecke(f'{zn} [data-s="kein"]')
+    ok, wert = bis(lambda: (lambda a, b: (a['mengen'] == {'rb': 12} and bool(b) and b['status'] == 'kein', (a, b)))(antw('Musterdorf'), antw('Neustadt')))
+    check('Menge getippt, dann gleich „Kein Bedarf“ beim nächsten Markt: beides gespeichert', ok, wert)
+    pg.click(f'{zm} [data-mzahl="rb"]', click_count=3); pg.keyboard.type('7'); druecke(f'{zm} [data-ob]')
+    ok, wert = bis(lambda: (lambda a: (a['mengen'] == {'rb': 7} and a['ohneBerechnung'] is True, a))(antw('Musterdorf')))
+    check('Menge getippt, dann „ohne Berechnung“ beim selben Markt: beides gespeichert', ok, wert)
+    halten, auf = [], []
+    pg.route('**/api/?action=rewe_antwort', lambda r: r.continue_() if auf else halten.append(r))
+    pg.click(f'{zm} [data-menge="rb"][data-d="1"]'); pg.click(f'{zm} [data-menge="rb"][data-d="1"]')   # die zweite Änderung wartet auf die erste
+    pg.click(f'{zn} [data-notiz]'); pg.keyboard.type('Lieferung nur ')
+    bis(lambda: (len(halten) == 1, len(halten))); halten.pop(0).continue_()
+    pg.wait_for_function("document.querySelector('.rw-zeile [data-mzahl=\"rb\"]').defaultValue === '8'")
+    pg.keyboard.type('bis 8 Uhr')
+    check('Notiz getippt, während ein anderer Markt gespeichert wird: Text und Fokus bleiben', pg.input_value(f'{zn} [data-notiz]') == 'Lieferung nur bis 8 Uhr'
+          and pg.evaluate("document.activeElement.matches('[data-notiz]')"), pg.input_value(f'{zn} [data-notiz]'))
+    auf.append(1); [r.continue_() for r in halten]; pg.unroute('**/api/?action=rewe_antwort')
+    pg.keyboard.press('Tab')
+    ok, wert = bis(lambda: (lambda a, b: (a['mengen'] == {'rb': 9} and b['notiz'] == 'Lieferung nur bis 8 Uhr', (a, b)))(antw('Musterdorf'), antw('Neustadt')))
+    check('zweimal „+“, bevor die erste Antwort da ist: zwei Stück mehr; Notiz vollständig gespeichert', ok, wert)
+    pg.route('**/api/?action=rewe_antwort', lambda r: r.abort())
+    pg.fill(f'{zm} [data-mzahl="rb"]', '55'); pg.keyboard.press('Tab')
+    check('Speichern fehlgeschlagen: das Feld zeigt wieder die gespeicherte Menge', warte_auf(pg, "document.querySelector('.rw-zeile [data-mzahl=\"rb\"]').value === '9'"))
+    pg.unroute('**/api/?action=rewe_antwort')
+    # Marktkarte: angefangene Notiz bleibt, wenn die Karte neu geladen wird; Pop-up „Dauerauftrag“: Speichern gleich nach der Menge
+    pg.click(f'{zn} .rw-mname'); pg.wait_for_selector('#kt-ntext')
+    pg.fill('#kt-ntext', 'Neue Kühltheke ab Februar'); pg.fill('#kt-nwv', (HEUTE + datetime.timedelta(days=30)).isoformat())
+    pg.click('#dlg-karte [data-kdauer]'); pg.wait_for_selector('#dlg-dauer[open]')
+    pg.click('#dlg-dauer [data-dd-mzahl="rb"]', click_count=3); pg.keyboard.type('7'); druecke('#dlg-dauer [data-dd-speichern]')
+    zu = warte_auf(pg, "!document.querySelector('#dlg-dauer').open && document.querySelector('#dlg-karte').innerText.includes('7 Roastbeef')")
+    check('Dauerauftrag: Menge getippt, „Speichern“ mit dem ersten Klick', zu and next(m for m in LE.call('rewe_maerkte')[1]['maerkte'] if m['ort'] == 'Neustadt')['dauer']['mengen'] == {'rb': 7})
+    check('Marktkarte: angefangene Notiz und Wiedervorlage bleiben nach dem Speichern des Dauerauftrags', pg.input_value('#kt-ntext') == 'Neue Kühltheke ab Februar' and pg.input_value('#kt-nwv') != '')
+    pg.fill('#kt-ntext', ''); pg.click('#dlg-karte [data-schliessen]')
+    ctx.close()
 
     ctx, pg = anmelden('otto', 'Ohne-Konto-66', '198.51.100.15', ziel='#rw-err:not([hidden])')
     check('ohne REWE-Recht: Hinweis statt Inhalt', 'Berechtigung' in text(pg, '#rw-err') and pg.is_hidden('#rw-app'))
