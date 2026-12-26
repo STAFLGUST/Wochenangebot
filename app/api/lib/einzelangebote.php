@@ -79,6 +79,7 @@ function einzel_clean(array $b, ?array $empfaenger = null): array
     if ($bis !== '') {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', $bis);
         if (!$d || $d->format('Y-m-d') !== $bis) throw new InvalidArgumentException('Bitte ein gültiges Datum für „gültig bis“ angeben.');
+        if ($bis < '2000' || $bis >= '2100') throw new InvalidArgumentException('„Gültig bis“: bitte das Jahr vierstellig angeben (2000 bis 2099).');
     }
     $pos = [];
     $in = is_array($b['positions'] ?? null) ? $b['positions'] : [];

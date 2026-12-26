@@ -212,6 +212,7 @@ switch ($action) {
                 $wv = trim((string)($b['wiedervorlage'] ?? ''));
                 if ($wv !== '') {
                     if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $wv, $t) || !checkdate((int)$t[2], (int)$t[3], (int)$t[1])) throw new InvalidArgumentException('Wiedervorlage: ungültiges Datum.');
+                    if ($wv < '2000') throw new InvalidArgumentException('Wiedervorlage: bitte das Jahr vierstellig angeben (2000 bis 2099).');
                     if ($wv > date('Y-m-d', strtotime('+2 years'))) throw new InvalidArgumentException('Wiedervorlage: höchstens zwei Jahre im Voraus.');
                 }
                 $doc = rw_notiz_neu($doc, $m['id'], $art, $text, $me, $wv);

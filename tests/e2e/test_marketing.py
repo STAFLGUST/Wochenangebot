@@ -193,6 +193,9 @@ for ein_, aus_ in (('1.234', 1234), ('1.234.567', 1234567), ('12,5', 13), ('12.5
     check(f'Kennzahl „{ein_}“ wird {aus_}', st == 200 and r['beitrag']['ergebnisse']['instagram']['reichweite'] == aus_, (st, r.get('error') or r['beitrag']['ergebnisse']))
 check('Kennzahl „viele“: 422', Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {'ergebnisse': {'instagram': {'reichweite': 'viele'}}}})[0] == 422)
 Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {'ergebnisse': b1['ergebnisse']}})
+for feld_, wert_ in (('veroeffentlichung', '0027-01-15'), ('veroeffentlichung', '0027-01-15T10:00'), ('drehtermin', '0027-01-10')):
+    st, r = Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {feld_: wert_}})
+    check(f'{feld_} {wert_} (zweistelliges Jahr): 422 mit verständlicher Meldung', st == 422 and 'Jahr vierstellig' in r.get('error', ''), (st, r.get('error')))
 check('Kennzahl negativ: 422', Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {'ergebnisse': {'instagram': {'reichweite': -5}}}})[0] == 422)
 check('Bearbeiter darf Veröffentlichtes nicht zurückstufen (403)', Bb.call('marketing_beitrag_save', {'id': b1['id'], 'felder': {}, 'status': 'produktion'})[0] == 403)
 st, r = Bb.call('marketing_beitrag_save', {'id': b2['id'], 'felder': {}, 'status': 'verworfen'})

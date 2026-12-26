@@ -241,6 +241,8 @@ for feld_, ein_, soll_ in (('potenzialKg', '1.500', 1500), ('potenzialKg', '1.23
 for ein_ in ('1.5.0', '12 kg', '1,2,3'):
     check(f'Kundenblatt: Potenzial „{ein_}“ unlesbar → 422', Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'potenzialKg': ein_}})[0] == 422)
 Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'potenzialKg': None, 'bestellKg': None, 'preisKg': None, 'dbKg': None}})
+st, r = Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'wiedervorlage': '0027-01-15'}})
+check('Kundenblatt: zweistelliges Jahr (0027) → 422 mit verständlicher Meldung', st == 422 and 'Jahr vierstellig' in r.get('error', ''), (st, r))
 for name, felder in (('unbekanntes Segment', {'segment': 'Raumfahrt'}), ('ungültiges Datum', {'wiedervorlage': '2026-02-30'}), ('negative Menge', {'potenzialKg': -3}),
                      ('Text statt Zahl', {'dbKg': 'viel'}), ('ungültige E-Mail eines Ansprechpartners', {'kontakte': [{'name': 'A', 'email': 'kein-mail'}]}),
                      ('zu viele Ansprechpartner', {'kontakte': [{'name': f'P{i}'} for i in range(13)]}), ('zu lange Notiz', {'notiz': 'x' * 2001}),
@@ -1167,6 +1169,37 @@ with sync_playwright() as p:
     pg.click('#dlg-kunde [data-schliessen]')
     pg.click('#crm-tabs button[data-tab="karte"]'); pg.wait_for_selector('#km-pts .pt')
     pg.screenshot(path=os.path.join(SH, 'crm_karte_390.png'), full_page=False)
+    ctx.close()
+
+    # Datum tippen, verspätete Antworten (R2A-22)
+    ctx, pg = anmelden('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
+    KA_, KB_ = 'kaaa111111111', 'kbbb222222222'
+    zeile_ = lambda k_: f'#k-tabelle button.crm-firma[data-oeffnen="{k_}"]'   # noqa: E731
+    pg.wait_for_selector(zeile_(KA_))
+    blatt_ = lambda k_: dokument('crm-kunden')['eintraege'].get(k_, {})   # noqa: E731
+    name_ = {k_: pg.inner_text(zeile_(k_)) for k_ in (KA_, KB_)}
+    anfragen_ = []
+    pg.on('request', lambda x: anfragen_.append(x.post_data_json['felder']) if 'crm_kunde_save' in x.url else None)
+    wv_ = '[data-blatt="wiedervorlage"]'
+    pg.click(zeile_(KA_)); pg.wait_for_selector('#dlg-kunde[open]'); pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
+    vor_ = blatt_(KA_).get('wiedervorlage', '')
+    pg.evaluate("(x) => { document.querySelector('#kunde-inhalt [data-blatt=wiedervorlage]').value = x; }", HEUTE[:4] + '-01-15')
+    jahr_ = str(int(HEUTE[:4]) + 1)
+
+    def jahr_tippen(text_):   # das Jahr steht im Feld an letzter Stelle
+        pg.focus('#kunde-inhalt ' + wv_); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type(text_, delay=40)
+        pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    jahr_tippen(jahr_[:3])
+    check('Jahr halb getippt: nichts gespeichert, keine Fehlermeldung', not anfragen_ and pg.input_value('#kunde-inhalt ' + wv_).startswith('0') and pg.text_content('#blatt-status') == ''
+          and pg.locator('#crm-toast.zeigen.fehler').count() == 0, (anfragen_, pg.input_value('#kunde-inhalt ' + wv_)))
+    pg.keyboard.type(jahr_[3:]); pg.wait_for_function("document.querySelector('#blatt-status').textContent === 'Gespeichert.'")
+    check('… Jahr vollständig: einmal gespeichert', [x['wiedervorlage'] for x in anfragen_] == [jahr_ + '-01-15'] and blatt_(KA_)['wiedervorlage'] == jahr_ + '-01-15', anfragen_)
+    jahr_tippen('27'); pg.focus('[data-blatt="website"]')
+    check('Zweistelliges Jahr und Feld verlassen: Hinweis, Feld zeigt wieder den gespeicherten Tag', 'Jahr vierstellig' in pg.text_content('#blatt-status') and len(anfragen_) == 1
+          and pg.input_value('#kunde-inhalt ' + wv_) == jahr_ + '-01-15', (pg.text_content('#blatt-status'), pg.input_value('#kunde-inhalt ' + wv_)))
+    pg.fill('#kunde-inhalt ' + wv_, vor_)
+    pg.wait_for_function("(v) => document.querySelector('#blatt-status').textContent === 'Gespeichert.' && document.querySelector('#kunde-inhalt [data-blatt=wiedervorlage]').value === v", arg=vor_)
+
     ctx.close()
 
     # Verwaltung → Kunden: Abschnitt „Vertrieb (CRM)“ im Kunden-Dialog

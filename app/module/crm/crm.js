@@ -1114,12 +1114,22 @@
   }
   const verlaufZeile = (a) => `<li><span class="ico" aria-hidden="true">${icon(ART_ICON[a.art] || 'notiz')}</span><div class="text"><div class="kopf"><b>${esc(a.art)}</b><span class="wer">${esc(a.von)}</span><time>${esc(deZeit(a.at))}</time></div>${a.notiz ? `<p>${esc(a.notiz)}</p>` : ''}${a.naechster ? `<span class="crm-ku-wv">${icon('kalender')}${a.faellig ? `Wiedervorlage ${esc(de(a.faellig))}: ` : 'Nächster Schritt: '}${esc(a.naechster)}</span>` : ''}</div></li>`;
   function blattStatus(text, art = '') { const s = $('#blatt-status'); if (s) { s.textContent = text; s.className = 'crm-status ' + art; } }
+  /* Datum mit unvollständigem Jahr: beim Tippen von 2027 meldet der Browser auch 0002, 0020 und 0202, „27“ bleibt 0027 */
+  const jahrFehlt = (el) => el.type === 'date' && el.value !== '' && el.value < '2000';
+  // Feld verlassen und das Jahr ist unvollständig: gespeichert wurde nichts, das Feld zeigt wieder den gespeicherten Tag
+  document.addEventListener('focusout', (e) => {
+    const el = e.target, k = S.byKey.get(offenKey);
+    if (!k || !el.matches('[data-blatt]') || !jahrFehlt(el)) return;
+    el.value = k.crm[el.dataset.blatt] ?? '';
+    blattStatus('Nicht gespeichert – bitte das Jahr vierstellig eingeben.', 'fehler');
+  });
   /* Änderung eines Feldes im Kundenblatt speichern */
   document.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.id === 'kt-haupt') { delete el.dataset.vorschlag; return; }   // bewusst gewählt: bleibt auch nach einem Konflikt
     if (el.matches('[data-blatt]') && offenKey) {
       const name = el.dataset.blatt, schalt = el.type === 'checkbox';   // Schalter: anrufAktiv
+      if (jahrFehlt(el)) { blattStatus(''); return; }
       blattStatus('Wird gespeichert …');
       const k = await speichereFelder(offenKey, { [name]: schalt ? el.checked : el.value });
       uebersichtNeu(S.byKey.get(offenKey));

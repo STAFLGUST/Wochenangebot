@@ -320,6 +320,8 @@ check('Notiz: nur ansehen 403', L.call('rewe_notiz_save', NZ)[0] == 403)
 for name, b in (('ohne Text', {'text': ' '}), ('Art Änderung', {'art': 'system'}), ('Datum ungültig', {'wiedervorlage': '2026-02-30'}), ('Datum in drei Jahren', {'wiedervorlage': (HEUTE + datetime.timedelta(days=1100)).isoformat()})):
     st, r = M.call('rewe_notiz_save', {**NZ, **b})
     check(f'Notiz: {name} → 422', st == 422, (st, r))
+st, r = M.call('rewe_notiz_save', {**NZ, 'wiedervorlage': '0027-01-15'})
+check('Wiedervorlage mit zweistelligem Jahr (0027) → 422 mit verständlicher Meldung', st == 422 and 'Jahr vierstellig' in r.get('error', ''), (st, r))
 check('Notiz an fremdem Markt → 404', M.call('rewe_notiz_save', {**NZ, 'markt': m2['id']})[0] == 404)
 st, r = M.call('rewe_notiz_save', NZ)
 n1 = r.get('notiz', {})

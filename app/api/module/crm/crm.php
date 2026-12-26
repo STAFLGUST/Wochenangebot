@@ -147,6 +147,7 @@ function crm_datum($v, string $was): string
     $v = is_string($v) ? trim($v) : '';
     if ($v === '') return '';
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || !checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4))) throw new InvalidArgumentException("$was: bitte ein gültiges Datum angeben.");
+    if ($v < '2000' || $v >= '2100') throw new InvalidArgumentException("$was: bitte das Jahr vierstellig angeben (2000 bis 2099).");
     return $v;
 }
 /* Zahl ab 0 oder null (leer). Deutsche Schreibweise über zahl_text_de (gemeinsame Lesehilfe, lib/kern.php): „1.500“ = 1500,
