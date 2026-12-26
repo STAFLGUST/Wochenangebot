@@ -1764,7 +1764,7 @@ async function openCustomerOrders(offset = 0, nr = '') {
       foot = `<button class="btn" type="button" data-customer-orders-page="0">${icon('chev', 'back')}Zur Übersicht</button><button class="btn" type="button" data-close>Schließen</button>`;
     } else {
       body = r.orders.length ? `<ul class="co-list">${r.orders.map((o) => `<li><button type="button" data-customer-order="${esc(o.nr)}"><span><strong>${esc(o.nr)}</strong><span class="muted">${esc(custDate(o.t))} · ${plural(o.positionCount, 'Position', 'Positionen')} · Warenwert ${fmtEur.format(o.total)} €</span></span>${custState(o.workflow)}</button></li>`).join('')}</ul>`
-        : '<p class="muted">Sie haben noch keine Bestellwünsche über das Portal gesendet.</p>';
+        : '<p class="muted">Sie haben keine laufenden Bestellwünsche. Abgeschlossene werden nach einiger Zeit archiviert und stehen dann nicht mehr hier.</p>';
       foot = (r.total > r.limit ? `<span class="left"><button class="btn sm" type="button" data-customer-orders-page="${Math.max(0, offset - r.limit)}"${offset === 0 ? ' disabled' : ''}>Zurück</button><button class="btn sm" type="button" data-customer-orders-page="${offset + r.limit}"${offset + r.limit >= r.total ? ' disabled' : ''}>Weiter</button></span>` : '') + '<button class="btn" type="button" data-close>Schließen</button>';
     }
     d.innerHTML = `<div class="dlg">${head(nr ? '' : `${plural(r.total, 'Vorgang', 'Vorgänge')}`)}<div class="dlg-body">${body}</div><div class="dlg-foot">${foot}</div></div>`;

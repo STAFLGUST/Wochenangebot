@@ -122,6 +122,21 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_selector('[data-order-nr]')
     pg.screenshot(path=SH + '/bestellungen-archiv-mobil.png')
     check('390 px: kein waagerechtes Scrollen', pg.evaluate('document.documentElement.scrollWidth') <= 390)
+    # Kunde, dessen Vorgänge alle archiviert sind: nicht „noch keine gesendet“
+    for nr in [o['nr'] for o in k.call('kunde_bestellungen')[1]['orders']]:
+        if a.call('bestellung&nr=' + nr)[1]['order']['workflow'] not in ('erledigt', 'storniert'): abschliessen(nr, 'storniert')
+    storage_write('bestellungen', [{**o, 't': VOR_2_TAGEN, 'outbox': [{**j, 'state': 'sent'} for j in o.get('outbox', [])]} for o in doc('bestellungen')])
+    other.call('kunde_bestellung', {**payload, 'angebot': 'std', 'requestId': 'archiv-request-000000000099'})   # höchste Nummer gehört jetzt einem anderen Kunden
+    archivieren()
+    check('Vorbereitung: alle Vorgänge des Kunden archiviert', k.call('kunde_bestellungen')[1]['total'] == 0, k.call('kunde_bestellungen')[1])
+    kp = br.new_page(viewport={'width': 1280, 'height': 900}); kp.on('pageerror', lambda e: errors.append(str(e)))
+    kp.goto(B + '/'); kp.click('#btn-kunde-login'); kp.fill('#kl-form [name=username]', 'kantine.test'); kp.fill('#kl-form [name=password]', 'Kantine-Kennwort-5')
+    kp.click('#kl-form [type=submit]'); kp.wait_for_selector('#btn-kunde'); kp.wait_for_selector('html[data-bereit]')
+    kp.click('#btn-kunde'); kp.click('[data-kact=orders]'); kp.wait_for_selector('#dlg-customer-orders .dlg-foot')
+    txt = kp.inner_text('#dlg-customer-orders')
+    check('Portal, alles archiviert: keine laufenden Bestellwünsche, Hinweis auf das Archiv', 'keine laufenden Bestellwünsche' in txt and 'archiviert' in txt and 'noch keine' not in txt, txt)
+    kp.screenshot(path=SH + '/bestellungen-kunde-archiviert.png')
+    kp.set_viewport_size({'width': 390, 'height': 844}); kp.screenshot(path=SH + '/bestellungen-kunde-archiviert-mobil.png')
     check('keine JavaScript-Fehler', not errors, errors)
     br.close()
 smtp.close()
