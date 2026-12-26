@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 509 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 513 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -411,6 +411,7 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `betriebAusFenster(b, w)` – Felder des Fensters als Betrieb für den Server
 - `betriebSpeichern(zusatz)`
 - `pruefungEintragen()`
+- `betriebPruefungNeu(id)` – Nach dem Eintragen im Fenster „Farmer“ nur die Prüfung neu zeichnen – ungespeicherte Eingaben bleiben.
 
 **Fenster „Container“**
 
@@ -427,6 +428,7 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `sendungAusFenster()`
 - `schlachthofWahlNeu()` – Lieferant im Fenster geändert: zur Wahl stehen nur seine Schlachthöfe; der gewählte bleibt, wenn er dazugehört
 - `sendungSpeichern(zusatz)`
+- `abschlussBeginnen(id, wiederOeffnen)` – Vor „Bewertung abschließen“ und „wieder öffnen“ geänderte Eingaben speichern: Festgehalten wird der gespeicherte Stand, und danach baut sich das Fenster neu …
 - `abschlussOeffnen(id, wiederOeffnen)` – Fenster „Bewertung abschließen“ bzw. „wieder öffnen“
 - `abschlussSenden()`
 
@@ -765,6 +767,15 @@ _Container-Import: Farmer je Container (Auftrag des Inhabers 19.11.2026) – eig
 - `geojson(datei, *flaechen)` – Lieferanten-GeoJSON: (Name oder None, Westecke x) je Fläche – gleiches x = gleicher Umriss.
 - `einlesen(*dateien)` – Prüfen und alles Gezeigte übernehmen wie die Seite → (Vorschau, Status, Antwort des Speicherns).
 - `zuordnung(v)`
+
+**Nummern einem Container zuordnen**
+
+**Schlachthof: Vorschlag**
+
+**Oberfläche**
+
+- `farmer_oeffnen()`
+- `gegenpruefung(bemerkung)`
 
 ## `tests/e2e/test_containerimport_geodaten.py`
 

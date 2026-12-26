@@ -35,7 +35,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (n) => `<svg class="r-i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const plural = (n, ein, viele) => `${n} ${n === 1 ? ein : viele}`;
-  const S = { csrf: '', d: null, reiter: 'eudr', sicht: 'sendungen', suche: { sendungen: '', betriebe: '' }, archiv: false, karteSendung: '', lesen: null, lesenLauf: 0, nummern: [], toast: 0, sendet: false };
+  const S = { csrf: '', d: null, reiter: 'eudr', sicht: 'sendungen', suche: { sendungen: '', betriebe: '' }, archiv: false, karteSendung: '', lesen: null, lesenLauf: 0, fenster: '', nummern: [], toast: 0, sendet: false };
 
   /* ---------- Aufruf der API: wirft nie, liefert { status, data } ---------- */
   async function api(action, body, query = '', sperre = true) {   // sperre = false: Abfrage im Hintergrund, hält keine Eingabe auf
@@ -262,7 +262,7 @@
     const befunde = b.befunde.length
       ? `<ul class="ci-befunde">${b.befunde.map((f) => `<li class="${f.stufe}">${icon(f.stufe === 'fehler' ? 'warn' : 'info')}<span>${esc(f.text)}</span></li>`).join('')}</ul>`
       : `<p class="ci-meldung ok">${icon('haken')} Der Umriss erfüllt die Regeln des EU-Informationssystems.</p>`;
-    $('#betrieb-inhalt').dataset.id = id;
+    $('#betrieb-inhalt').dataset.id = id; $('#betrieb-inhalt').dataset.rev = b.rev;
     const cs = containerVon(id);
     $('#betrieb-inhalt').innerHTML = kopf('betrieb-titel', b.name, `${esc(b.farmerNr)}${b.kennung ? ` · Papiere ${esc(b.kennung)}` : ''} · ${esc(landName(b.land))} · ${ha(b.flaeche)} · ${plural(b.punkte, 'Punkt', 'Punkte')}`)
       + `<div class="dlg-body">
@@ -457,7 +457,7 @@
   function betriebAusFenster(b, w) {
     const jahr = Number(w.b_bilderBis);
     return {
-      id: b.id, rev: b.rev, name: w.name, erzeuger: w.erzeuger, land: w.land, kennung: w.kennung, region: w.region, ort: w.ort, flaecheAngabe: w.flaecheAngabe, notiz: w.notiz, quelle: b.quelle,
+      id: b.id, rev: Number($('#betrieb-inhalt').dataset.rev), name: w.name, erzeuger: w.erzeuger, land: w.land, kennung: w.kennung, region: w.region, ort: w.ort, flaecheAngabe: w.flaecheAngabe, notiz: w.notiz, quelle: b.quelle,
       bericht: { datum: w.b_datum, entwaldung: w.b_entwaldung, entwaldungHa: w.b_entwaldungHa, schutzgebiet: w.b_schutzgebiet, indigen: w.b_indigen, landnutzung: w.b_landnutzung, umwelt: w.b_umwelt, bilderBis: Number.isInteger(jahr) && jahr > 0 ? jahr : null },
     };
   }
@@ -475,7 +475,16 @@
     if (r.status === 409 && await laden(true)) { if (imFarmer) betriebOeffnen(id); else sendungPruefungNeu(); toast(fehlerText(r, 'Die Fläche wurde inzwischen geändert'), true); return; }
     if (!uebernehmen(r, 'Die Gegenprüfung konnte nicht eingetragen werden')) return;
     toast('Gegenprüfung eingetragen.');
-    if (imFarmer) betriebOeffnen(id); else sendungPruefungNeu();
+    if (imFarmer) betriebPruefungNeu(id); else sendungPruefungNeu();
+  }
+  /* Nach dem Eintragen im Fenster „Farmer“ nur die Prüfung neu zeichnen – ungespeicherte Eingaben bleiben. Die Revision des
+     Fensters rückt nur um die eigene Eintragung vor: Hat dazwischen jemand anderes gespeichert, ergibt Speichern 409. */
+  function betriebPruefungNeu(id) {
+    const b = betrieb(id), f = $('#betrieb-inhalt'), gp = $('#gp', f), darf = S.d.rechte.bearbeiten;
+    if (!gp || gp.dataset.id !== id) return;   // inzwischen ein anderes Fenster geöffnet
+    if (b.rev === Number(f.dataset.rev) + 1) f.dataset.rev = b.rev;
+    gp.outerHTML = gegenpruefungHtml(b, darf);
+    gpEinrichten(b, darf);
   }
 
   /* ---------- Fenster „Container“ ---------- */
@@ -597,6 +606,7 @@
         <button class="ci-knopf" type="button" data-zu>Schließen</button>${darf ? '<button class="ci-knopf primaer" type="submit">Speichern</button>' : ''}</div>`;
     oeffnen($('#dlg-sendung'));
     if (!neu) HAKEN.fenster.forEach((f) => f(s));
+    S.fenster = JSON.stringify(sendungAusFenster());   // Eingaben beim Öffnen (abschlussBeginnen)
     // Karte und Prüfung der Farmer erst, wenn ihr Reiter sichtbar ist: versteckt hätte die Karte keine Größe, und die
     // Bildauswertung lädt Kartenbilder
     S.teilZeigen = () => {
@@ -714,6 +724,12 @@
     return true;
   }
 
+  /* Vor „Bewertung abschließen“ und „wieder öffnen“ geänderte Eingaben speichern: Festgehalten wird der gespeicherte Stand,
+     und danach baut sich das Fenster neu auf. Schlägt das Speichern fehl, bleibt alles stehen. */
+  async function abschlussBeginnen(id, wiederOeffnen) {
+    if (JSON.stringify(sendungAusFenster()) !== S.fenster && !await sendungSpeichern()) return;
+    abschlussOeffnen(id, wiederOeffnen);
+  }
   /* Fenster „Bewertung abschließen“ bzw. „wieder öffnen“ */
   function abschlussOeffnen(id, wiederOeffnen) {
     const s = sendung(id), p = s.profil;
@@ -953,8 +969,8 @@
     if (zs) { sendungOeffnen(zs.dataset.sendung); return; }
     const sid = $('#sendung-inhalt').dataset.id;
     if (t.closest('#sendung-druck')) { drucken(sid); return; }
-    if (t.closest('#sendung-abschliessen')) { abschlussOeffnen(sid, false); return; }
-    if (t.closest('#sendung-oeffnen')) { abschlussOeffnen(sid, true); return; }
+    if (t.closest('#sendung-abschliessen')) { abschlussBeginnen(sid, false); return; }
+    if (t.closest('#sendung-oeffnen')) { abschlussBeginnen(sid, true); return; }
     const sr = t.closest('[data-sendung-reiter]');
     if (sr) { sendungReiter(sr.dataset.sendungReiter); return; }
     const gpf = t.closest('[data-gp-farmer]');

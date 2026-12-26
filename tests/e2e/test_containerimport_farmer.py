@@ -10,7 +10,8 @@ gleichnamigen seinen weg, getauschte Namen und nachrückende Ersatznamen weiter 
 lassen keine Farmer zusammenfallen; die eigene Nummer wird nie gespeichert; Gesamtprüfung je Thema nach kritisch und offen;
 archivierte Container werden nicht selbsttätig zugeordnet; ältere Einträge ohne die neuen Felder (GR-006, Rückfall);
 abgeschlossene Container bleiben, wie sie sind (GR-106). Oberfläche: Unterlagen einlesen mit Container, Lieferant, Ablage und
-Land, die erst nach der Datei gewählt werden. Alle Namen und Nummern sind erfunden (GR-007)."""
+Land, die erst nach der Datei gewählt werden; ungespeicherte Eingaben bleiben beim Eintragen einer Gegenprüfung und werden beim
+Abschließen und Wiederöffnen mitgespeichert. Alle Namen und Nummern sind erfunden (GR-007)."""
 import json
 import os
 from playwright.sync_api import sync_playwright
@@ -327,6 +328,56 @@ with sync_playwright() as pw:
     e.click('#lesen-ok'); e.wait_for_selector('#dlg-lesen', state='hidden')
     check('Einlesen: Land nach der Datei geändert – neu geprüft und so übernommen', betrieb('Estancia Später')['land'] == 'AR', betrieb('Estancia Später')['land'])
     e.context.close()
+
+    # Ungespeicherte Eingaben überstehen das Eintragen einer Gegenprüfung und das Abschließen
+    f = seite(br, 'ina', errs, fremd)
+    f.evaluate("window.print = () => {}")
+    farmer_ui = lambda: betrieb('Estancia Dos')
+
+    def farmer_oeffnen():
+        f.click('[data-sicht="betriebe"]'); f.click('#ci-betriebe tr:has-text("Estancia Dos")'); f.wait_for_selector('#dlg-betrieb[open]')
+
+    def gegenpruefung(bemerkung):
+        vorher = f.locator('#dlg-betrieb .ci-pruefungen li').count()
+        f.fill('#dlg-betrieb [name=p_bemerkung]', bemerkung); f.click('#betrieb-pruefung')
+        f.wait_for_function("(n) => document.querySelectorAll('#dlg-betrieb .ci-pruefungen li').length === n + 1", arg=vorher)
+    farmer_oeffnen()
+    f.fill('#dlg-betrieb [name=region]', 'Chaco'); f.fill('#dlg-betrieb [name=notiz]', 'noch nicht gespeichert'); gegenpruefung('erste')
+    check('Fenster „Farmer“: Gegenprüfung eingetragen, ungespeicherte Region und Notiz bleiben stehen',
+          [f.input_value(f'#dlg-betrieb [name={x}]') for x in ('region', 'notiz')] == ['Chaco', 'noch nicht gespeichert'], f.input_value('#dlg-betrieb [name=notiz]'))
+    shot(f, os.path.join(SH, 'containerimport-farmer-pruefung-1280.png'))
+    f.click('#dlg-betrieb button[type=submit]'); f.wait_for_function("document.querySelector('#ci-toast').textContent.includes('Farmer gespeichert')")
+    check('… und lassen sich danach speichern', [farmer_ui()[x] for x in ('region', 'notiz')] == ['Chaco', 'noch nicht gespeichert'], farmer_ui()['notiz'])
+    I.call('containerimport_eudr_betriebe_save', {'betriebe': [{**farmer_ui(), 'notiz': 'von jemand anderem'}]})
+    f.fill('#dlg-betrieb [name=notiz]', 'veraltet'); gegenpruefung('zweite')
+    f.click('#dlg-betrieb button[type=submit]'); f.wait_for_function("/anderem geändert|Farmer gespeichert/.test(document.querySelector('#ci-toast').textContent)")
+    check('Fenster „Farmer“: Hat inzwischen jemand anderes gespeichert, überschreibt Speichern ihn auch nach einer Gegenprüfung nicht',
+          farmer_ui()['notiz'] == 'von jemand anderem' and f.input_value('#dlg-betrieb [name=notiz]') == 'veraltet', (farmer_ui()['notiz'], f.inner_text('#ci-toast')))
+    f.click('#dlg-betrieb .dlg-foot [data-zu]')
+
+    zu = container_anlegen(I, 'P-290020', betriebe=[dos['id']])
+    f.click('[data-sicht="sendungen"]'); f.click('#ci-neu'); f.click('#ci-sendungen tr:has-text("P-290020")'); f.wait_for_selector('#dlg-sendung[open]')
+    f.click('#sendung-abschliessen'); f.wait_for_selector('#dlg-abschluss[open]'); f.click('#dlg-abschluss .dlg-foot [data-zu]')
+    check('Abschließen ohne geänderte Eingaben speichert nichts', container(stand(I), 'P-290020')['rev'] == zu['rev'], container(stand(I), 'P-290020')['rev'])
+    f.fill('#dlg-sendung [name=notiz]', 'erst beim Abschließen'); f.fill('#dlg-sendung [name=mengeKg]', '1.234,5')
+    f.click('#sendung-abschliessen'); f.wait_for_selector('#dlg-abschluss[open]')
+    shot(f, os.path.join(SH, 'containerimport-abschluss-1280.png'))
+    f.click('#dlg-abschluss button[type=submit]'); f.wait_for_selector('#dlg-abschluss', state='hidden')
+    f.wait_for_selector('#sendung-oeffnen')
+    c = container(stand(I), 'P-290020')
+    check('Bewertung abgeschlossen: Notiz und Menge aus dem Fenster sind mitgespeichert', bool(c['abschluss']) and c['notiz'] == 'erst beim Abschließen' and c['mengeKg'] == 1234.5
+          and f.input_value('#dlg-sendung [name=notiz]') == 'erst beim Abschließen', (c['notiz'], c['mengeKg']))
+    f.click('#sendung-druck')
+    heute = '.'.join(reversed(stand(I)['heute'].split('-')))
+    check('Druck einer abgeschlossenen Bewertung: Farmer mit Nummern, Bericht und den Portalen der Gegenprüfung', all(t in f.text_content('#ci-druck') for t in ('Estancia Dos', 'F-0002 / PY-2002', 'einreichbar', f'Global Nature Watch · {heute}')), f.text_content('#ci-druck')[:600])
+    f.fill('#dlg-sendung [name=notiz]', 'nach dem Abschluss'); f.click('#sendung-oeffnen'); f.wait_for_selector('#dlg-abschluss[open]')
+    f.fill('#dlg-abschluss [name=grund]', 'Nachtrag'); f.click('#dlg-abschluss button[type=submit]'); f.wait_for_selector('#sendung-abschliessen')
+    c = container(stand(I), 'P-290020')
+    check('Wieder öffnen: die geänderte Notiz ist mitgespeichert', c['abschluss'] is None and c['notiz'] == 'nach dem Abschluss', c['notiz'])
+    f.fill('#dlg-sendung [name=mengeKg]', 'viel'); f.click('#sendung-abschliessen')
+    f.wait_for_function("document.querySelector('#dlg-abschluss').open || document.querySelector('#ci-toast').textContent.startsWith('Menge')")
+    check('Abschließen mit ungültiger Eingabe: Meldung, kein Abschluss, die Eingabe bleibt', not f.is_visible('#dlg-abschluss') and f.input_value('#dlg-sendung [name=mengeKg]') == 'viel', f.inner_text('#ci-toast'))
+    f.context.close()
 
     le = seite(br, 'lea', errs, fremd)
     le.click('#ci-sendungen tr:has-text("P-290001")'); le.wait_for_selector('#dlg-sendung[open]'); reiter(le, 'farmer')
