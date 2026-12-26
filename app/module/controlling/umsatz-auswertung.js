@@ -236,7 +236,7 @@
         $(`[data-ftreffer="${f.id}"]`, dlg).innerHTML = treffer.map((o) => `<button type="button" data-tokdazu="${f.id}" data-wert="${esc(o.nr)}">${esc(o.name)}</button>`).join('')
           + (q && !treffer.length ? '<p class="ctl-hilfe">Keine Treffer.</p>' : '');
       } else {
-        $(`[data-fchips="${f.id}"]`, dlg).innerHTML = optionen(f).filter((o) => gew.has(o.nr) || !q || o.name.toLocaleLowerCase('de-DE').includes(q))
+        $(`[data-fchips="${f.id}"]`, dlg).innerHTML = optionen(f).filter((o) => gew.has(o.nr) || window.STAFL_SUCHE.findet(q, o.name))
           .map((o) => `<button type="button" class="ctl-ua-fchip" aria-pressed="${gew.has(o.nr)}" data-fchip="${f.id}" data-wert="${esc(o.nr)}">${esc(o.name)}</button>`).join('') || '<p class="ctl-hilfe">Keine Treffer.</p>';
       }
     });

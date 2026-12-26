@@ -1082,6 +1082,11 @@ with sync_playwright() as p:
             pg.click('#ctl-ua-zeit [data-zeit="jahr"]')
             pg.wait_for_selector('#ctl-ua-zeit [data-zeit="jahr"][aria-pressed="true"]'); pg.wait_for_function(fertig)
             check('Dezember: zurück auf „Dieses Jahr“, wieder die Standardansicht', zeit() == ['jahr'] and pg.is_hidden('#ctl-ua-standard') and schluessel() == [], (zeit(), schluessel()))
+            pg.click('#ctl-ua-filterknopf'); pg.wait_for_selector('#ctl-ua-filterdialog[open]')
+            pg.fill('#ctl-ua-filterdialog [data-fsuche="v"]', 'NORD 14')
+            check('Filter-Suche: Großschreibung zählt nicht', pg.text_content('#ctl-ua-filterdialog [data-fchips="v"]') == 'N14 – Nord 14', pg.text_content('#ctl-ua-filterdialog [data-fchips="v"]'))
+            pg.click('#ctl-ua-filterdialog [data-schliessen]')
+
         pg.click('#ctl-u-tabs [data-tab="uebersicht"]')
         check(f'{breite}px {thema}: Monatsmeldung weiter erreichbar', pg.is_visible('#ctl-u-uebersicht') and pg.url.endswith('#umsatz/uebersicht'))
         ctx.close()
