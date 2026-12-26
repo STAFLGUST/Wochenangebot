@@ -27,7 +27,8 @@ declare(strict_types=1);
      und die Personalstelle; Notizen der Personalstelle nur für diese (hr_notizen). Mit dem Recht hr.kalender (Inhaber 11.11.2026, sensibel, einzeln vergeben) zusätzlich
      genehmigten Urlaub und Gleittage der Kollegen der eigenen Abteilung – nie Krankheit, Notizen, offene Anträge, Tage
      oder Konten (hr_zeile 'urlaub', hr_gleiche_abteilung).
-   - Freie Tage einer verkürzten Woche (z. B. 4-Tage-Woche) ergeben sich aus den Arbeitstagen der Person (Excel: „x“).
+   - Freie Tage einer verkürzten Woche (z. B. 4-Tage-Woche) ergeben sich aus den Arbeitstagen der Person (Excel: „x“). Geänderte
+     Arbeitstage gelten ab einem Tag; davor rechnet alles weiter mit den bisherigen (hr_arbeitstage).
    - Urlaubsanträge über die Plattform lassen sich ein- und ausschalten (Inhaber 30.10.2026, Verwaltung → Urlaub,
      hr-einstellungen.antraege, Standard an). Ausgeschaltet lehnt der Server neue Anträge ab; Kalender, Urlaubskonto,
      Eintragen durch die Personalstelle, Entscheiden und Zurückziehen offener Anträge bleiben.
@@ -102,8 +103,25 @@ function hr_feiertage(int $j): array
 }
 function hr_feiertag(string $d): ?string { return hr_feiertage((int)substr($d, 0, 4))[$d] ?? null; }
 
+/* Arbeitstage (Wochentage) der Person an einem Tag: „arbeitstage“ sind die zuletzt eingestellten, „arbeitstageFrueher“
+   [{bis, tage}] (aufsteigend, optional) die davor – ohne sie gelten die Arbeitstage für alle Zeit */
+function hr_arbeitstage(array $p, string $d): array
+{
+    foreach ($p['arbeitstageFrueher'] ?? [] as $a) if ($d <= $a['bis']) return $a['tage'];
+    return $p['arbeitstage'];
+}
+/* Neue Arbeitstage ab einem Tag (Felder für hr_angaben_setzen): davor bleibt alles, wie es war – sonst änderte sich genommener
+   Urlaub vergangener Jahre und damit der Übertrag. Später beginnende Abschnitte entfallen. */
+function hr_arbeitstage_ab(array $p, array $tage, string $ab): array
+{
+    $bis = hr_plus($ab, -1);
+    $frueher = array_values(array_filter($p['arbeitstageFrueher'], function ($a) use ($bis) { return $a['bis'] < $bis; }));
+    $frueher[] = ['bis' => $bis, 'tage' => hr_arbeitstage($p, $bis)];
+    while ($frueher && end($frueher)['tage'] === $tage) array_pop($frueher);   // galt schon vorher
+    return ['arbeitstage' => $tage, 'arbeitstageFrueher' => $frueher];
+}
 /* Arbeitstag der Person (Wochentag laut Arbeitstagen, kein Feiertag) */
-function hr_arbeitstag(array $p, string $d): bool { return in_array(hr_wochentag($d), $p['arbeitstage'], true) && hr_feiertag($d) === null; }
+function hr_arbeitstag(array $p, string $d): bool { return in_array(hr_wochentag($d), hr_arbeitstage($p, $d), true) && hr_feiertag($d) === null; }
 
 /* Arbeitstage einer Person im Zeitraum (optional nur innerhalb [$ab, $bis2]; ohne freie Tage aus $frei: Datum → true) */
 function hr_tage(array $p, string $von, string $bis, ?string $ab = null, ?string $bis2 = null, array $frei = []): array
@@ -193,8 +211,11 @@ function hr_gleichzeitig_weg(array $e, array $p, array $o, ?array $op): ?string
 
 function hr_person_norm(array $p): array
 {
-    $at = array_values(array_unique(array_filter(array_map('intval', (array)($p['arbeitstage'] ?? [1, 2, 3, 4, 5])), function ($w) { return $w >= 1 && $w <= 7; })));
-    sort($at);
+    $wt = function ($l) { $l = array_values(array_unique(array_filter(array_map('intval', (array)$l), function ($w) { return $w >= 1 && $w <= 7; }))); sort($l); return $l; };
+    $at = $wt($p['arbeitstage'] ?? [1, 2, 3, 4, 5]);
+    $frueher = [];
+    foreach ((array)($p['arbeitstageFrueher'] ?? []) as $a) if (is_array($a) && ($bis = hr_datum($a['bis'] ?? null)) && ($t = $wt($a['tage'] ?? []))) $frueher[$bis] = ['bis' => $bis, 'tage' => $t];
+    ksort($frueher);
     $jahre = [];
     foreach ((array)($p['jahre'] ?? []) as $j => $v) {
         if (!preg_match('/^\d{4}$/', (string)$j) || !is_array($v)) continue;
@@ -206,7 +227,9 @@ function hr_person_norm(array $p): array
             'abteilung' => (string)($p['abteilung'] ?? ''), 'pos' => (int)($p['pos'] ?? 0), 'nutzer' => isset($p['nutzer']) && $p['nutzer'] !== '' ? (string)$p['nutzer'] : null,
             // Nummer der Abteilung in den Stammdaten der Verwaltung (Inhaber 10.11.2026); „abteilung“ bleibt als Name gespeichert (GR-006)
             'abteilungNr' => isset($p['abteilungNr']) && is_scalar($p['abteilungNr']) && (string)$p['abteilungNr'] !== '' ? (string)$p['abteilungNr'] : null,
-            'arbeitstage' => $at ?: [1, 2, 3, 4, 5], 'aktiv' => !array_key_exists('aktiv', $p) || (bool)$p['aktiv'], 'jahre' => $jahre,
+            'arbeitstage' => $at ?: [1, 2, 3, 4, 5],
+            // frühere Arbeitstage bis zu einem Tag (Feld seit 26.12.2026, hr_arbeitstage) – fehlt: die Arbeitstage gelten für alle Zeit (GR-006)
+            'arbeitstageFrueher' => array_values($frueher), 'aktiv' => !array_key_exists('aktiv', $p) || (bool)$p['aktiv'], 'jahre' => $jahre,
             'personalnummer' => trim((string)($p['personalnummer'] ?? '')), 'gleittage' => hr_gleit_norm($p['gleittage'] ?? []),
             // Resturlaub verfällt am Verfallstag – nur ein ausdrückliches false schaltet das ab (fehlt das Feld: verfällt, GR-006)
             'verfall' => ($p['verfall'] ?? true) !== false,
@@ -216,7 +239,7 @@ function hr_person_norm(array $p): array
             'eintritt' => hr_eintritt_datum($p['eintritt'] ?? null),
             // Geburtsdatum (Inhaber 10.12.2026, module/hr/geburtstag.php): Übersicht und Geburtstagsmails; fehlt: keins
             'geburtsdatum' => hr_geburtsdatum($p['geburtsdatum'] ?? null),
-            'geaendert' => $p['geaendert'] ?? null] + array_diff_key($p, array_flip(['id', 'vorname', 'nachname', 'abteilung', 'abteilungNr', 'pos', 'nutzer', 'arbeitstage', 'aktiv', 'jahre', 'personalnummer', 'gleittage', 'verfall', 'vertretung', 'eintritt', 'geaendert', 'geburtsdatum']));
+            'geaendert' => $p['geaendert'] ?? null] + array_diff_key($p, array_flip(['id', 'vorname', 'nachname', 'abteilung', 'abteilungNr', 'pos', 'nutzer', 'arbeitstage', 'arbeitstageFrueher', 'aktiv', 'jahre', 'personalnummer', 'gleittage', 'verfall', 'vertretung', 'eintritt', 'geaendert', 'geburtsdatum']));
 }
 function hr_name(array $p): string { return trim($p['vorname'] . ' ' . $p['nachname']); }
 
@@ -307,7 +330,7 @@ function hr_personal(): array
 }
 
 /* HR-Angaben eines Mitarbeiters speichern (anlegen oder ändern; unter der Sperre „hr-personal“ aufrufen).
-   $werte: abteilung (mit abteilungNr), pos, arbeitstage, aktiv, jahre – nur die übergebenen Felder ändern sich. */
+   $werte: abteilung (mit abteilungNr), pos, arbeitstage (mit arbeitstageFrueher), aktiv, jahre – nur die übergebenen Felder ändern sich. */
 function hr_angaben_setzen(array &$roh, string $uid, array $werte, array $u): array
 {
     [$vor, $nach] = hr_nutzer_namen($u);
@@ -961,7 +984,7 @@ function hr_anspruch_info(array $p, int $jahr): array
     $ganz = floor($anteil + 1e-9); $rest = $anteil - $ganz;
     $tage = $rest >= 0.5 - 1e-9 ? $ganz + 1 : ($rest > 1e-9 ? $ganz + 0.5 : $ganz);
     $mindest = 0.0;
-    if ($e < "$jahr-07-01") $mindest = min($voll, 4.0 * count($p['arbeitstage'] ?? [1, 2, 3, 4, 5]));
+    if ($e < "$jahr-07-01") $mindest = min($voll, 4.0 * count(hr_arbeitstage($p, $e)));
     return ['tage' => max($tage, $mindest), 'voll' => $voll, 'monate' => $monate, 'mindest' => $mindest > $tage];
 }
 /* Anspruch eines Jahres, wie er im Konto zählt (im Eintrittsjahr anteilig) */

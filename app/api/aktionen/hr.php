@@ -80,7 +80,7 @@ switch ($action) {
             respond(['ok' => true, 'jahr' => $jahr, 'heute' => hr_heute(), 'name' => $me['name'], 'verwalten' => $verwalten, 'genehmigen' => $genehmigen, 'uebersicht' => $uebersicht, 'neuVerknuepft' => $neuVerknuepft,
                      'offen' => $offen, 'planungOffen' => $planungOffen, 'korrekturenOffen' => $korrOffen,
                      'korrekturen' => array_map(function ($m) use ($ich) { return hr_korrektur_aus($m, $ich); }, array_slice($meine, 0, 30)),
-                     'ich' => $ich ? ['id' => $ich['id'], 'name' => hr_name($ich), 'abteilung' => $ich['abteilung'], 'arbeitstage' => $ich['arbeitstage']] : null,
+                     'ich' => $ich ? ['id' => $ich['id'], 'name' => hr_name($ich), 'abteilung' => $ich['abteilung'], 'arbeitstage' => $ich['arbeitstage'], 'arbeitstageFrueher' => $ich['arbeitstageFrueher']] : null,
                      'konto' => $ich ? hr_konto($ich, $abw['eintraege'], $jahr) : null, 'eintraege' => $eigene, 'kollegen' => $kollegen,
                      'gleitKonto' => $ich ? hr_gleit_konto($ich, $abw['eintraege'], $jahr) : null, 'gleittage' => $ich ? hr_gleit_aus($ich) : [],
                      'feiertage' => hr_feiertage($jahr), 'schliesstage' => (object)(hr_schliesstage($jahr) + hr_schliesstage($jahr + 1)),
@@ -523,7 +523,7 @@ switch ($action) {
                      'mail' => hr_mail_aus()] + hr_einstellungen_aus($einst));
         }
 
-        /* HR-Angaben eines Mitarbeiters: Abteilung, Position, Arbeitstage, im Urlaubsplan, Verfall des Resturlaubs (ja/nein),
+        /* HR-Angaben eines Mitarbeiters: Abteilung, Position, Arbeitstage (mit „arbeitstageAb“ = gültig ab), im Urlaubsplan, Verfall des Resturlaubs (ja/nein),
            Anspruch und Übertrag eines Jahres. Abteilung: „abteilungNr“ aus den Stammdaten (Stammdaten → Abteilungen, '' = keine);
            „abteilung“ als Text (ältere Oberfläche, ohne Stammdaten) – mit Stammdaten wird ein bekannter Name zur Nummer. */
         case 'mitarbeiter_hr_save': {
@@ -584,6 +584,9 @@ switch ($action) {
                 sort($at);
                 $werte['arbeitstage'] = $at;
             }
+            // geänderte Arbeitstage gelten ab diesem Tag; ohne Angabe (ältere Oberfläche) wie bisher auch rückwirkend
+            $tageAb = null;
+            if (($b['arbeitstageAb'] ?? '') !== '' && (($tageAb = hr_datum($b['arbeitstageAb'])) === null || $tageAb > hr_plus(hr_heute(), 3 * 366))) fail('Arbeitstage gültig ab: bitte ein gültiges Datum wählen.', 422);
             $jahr = null; $jv = null;
             if (array_key_exists('jahr', $b)) {
                 $jahr = hr_jahr_param($b['jahr']);
@@ -595,7 +598,7 @@ switch ($action) {
                 $jv = ['anspruch' => $zahl($b['anspruch'] ?? null, 'Urlaubsanspruch', 0), 'uebertrag' => $zahl($b['uebertrag'] ?? null, 'Übertrag', -100)];
             }
             $verfallVorher = null; $vertretungVorher = null; $eintrittVorher = null; $geburtVorher = null;
-            $p = with_lock('hr-personal', function () use ($b, $uid, $users, $ui, &$werte, &$jahr, &$jv, $me, &$verfallVorher, &$vertretungVorher, &$eintrittVorher, &$geburtVorher) {
+            $p = with_lock('hr-personal', function () use ($b, $uid, $users, $ui, &$werte, &$jahr, &$jv, $me, $tageAb, &$verfallVorher, &$vertretungVorher, &$eintrittVorher, &$geburtVorher) {
                 $roh = hr_personal_roh();
                 $verfallVorher = true;
                 foreach ($roh['personen'] as $e) if ($e['nutzer'] === $uid) { $verfallVorher = $e['verfall']; $vertretungVorher = $e['vertretung']; $eintrittVorher = $e['eintritt'] ?? null; $geburtVorher = $e['geburtsdatum'] ?? null; }
@@ -605,6 +608,11 @@ switch ($action) {
                 // (Reihenfolge im Plan) sind ohne Einfluss auf das Urlaubskonto und bleiben erlaubt. Unveränderte Werte (der
                 // Dialog schickt immer alle Felder) werden still übergangen, damit z. B. der eigene Name änderbar bleibt.
                 if ($uid === (string)$me['id']) hr_eigene_angaben_pruefen($werte, $jahr, $jv, $uid, $users[$ui]);
+                if ($tageAb !== null && isset($werte['arbeitstage'])) {
+                    $i = hr_eintrag_des_nutzers($roh, $uid);
+                    $ist = $i === null ? hr_person_norm([]) : $roh['personen'][$i];
+                    if ($werte['arbeitstage'] !== $ist['arbeitstage']) $werte = array_merge($werte, hr_arbeitstage_ab($ist, $werte['arbeitstage'], $tageAb));
+                }
                 if (($werte['vertretung'] ?? null) !== null) {
                     $idx = hr_personen_index(hr_personal());
                     $vp = $idx[$werte['vertretung']] ?? null;
@@ -631,6 +639,7 @@ switch ($action) {
             });
             $vtIdx = hr_personen_index(hr_personal());
             audit('hr', 'HR: Angaben von ' . $users[$ui]['name'] . ' geändert'
+                . (isset($werte['arbeitstageFrueher']) ? ' (Arbeitstage ab ' . hr_de($tageAb) . ': ' . implode(' ', array_map(function ($w) { return HR_WOCHENTAGE[$w]; }, $p['arbeitstage'])) . ')' : '')
                 . ($p['verfall'] !== $verfallVorher ? ($p['verfall'] ? ' (Resturlaub verfällt wieder am Verfallstag)' : ' (Resturlaub verfällt nicht mehr)') : '')
                 . ($p['vertretung'] !== $vertretungVorher ? ($p['vertretung'] ? ' (feste Vertretung: ' . (isset($vtIdx[$p['vertretung']]) ? hr_name($vtIdx[$p['vertretung']]) : $p['vertretung']) . ')' : ' (keine feste Vertretung mehr)') : '')
                 . (($p['eintritt'] ?? null) !== $eintrittVorher ? (($p['eintritt'] ?? null) ? ' (Eintritt ' . hr_de($p['eintritt']) . ')' : ' (kein Eintrittsdatum mehr)') : '')

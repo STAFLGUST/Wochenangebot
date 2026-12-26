@@ -266,14 +266,16 @@
      Tage wie im Urlaubskonto: U, K, G nur an Arbeitstagen der Person (ohne Feiertage und freie Tage), freie Tage (x)
      an jedem Tag des Zeitraums. Beantragt = umrandet. Tage mit Eintrag sind Knöpfe: Klick öffnet „Korrektur melden“. */
   const WT_JS = [7, 1, 2, 3, 4, 5, 6];   // Date.getDay() → ISO-Wochentag
+  // arbeitet der Mitarbeiter an diesem Wochentag? Frühere Arbeitstage gelten bis zu ihrem letzten Tag (Server: hr_arbeitstage)
+  const arbeitet = (ich, t) => (((ich.arbeitstageFrueher || []).find((a) => iso(t) <= a.bis) || {}).tage || ich.arbeitstage).includes(WT_JS[t.getDay()]);
   function zeigeMiniKalender() {
-    const d = S.start, jahr = d.jahr, ft = d.feiertage || {}, sl = d.schliesstage || {}, arbeit = new Set((d.ich && d.ich.arbeitstage) || [1, 2, 3, 4, 5]);
+    const d = S.start, jahr = d.jahr, ft = d.feiertage || {}, sl = d.schliesstage || {};
     const tag = {};   // Datum → { art, offen, id }
     const aktiv = d.eintraege.filter((e) => e.status === 'genehmigt' || e.status === 'beantragt');
     const jeden = (e, f) => { for (let x = ausIso(e.von), ende = ausIso(e.bis); x <= ende; x.setDate(x.getDate() + 1)) { const s = iso(x); if (s.startsWith(String(jahr))) f(s, x); } };
     for (const e of aktiv.filter((x) => x.art === 'X')) jeden(e, (s) => { tag[s] = { art: 'X', offen: false, id: e.id }; });
     for (const e of aktiv.filter((x) => x.art !== 'X')) jeden(e, (s, x) => {
-      if (!arbeit.has(WT_JS[x.getDay()]) || ft[s] || (tag[s] && tag[s].art === 'X')) return;
+      if (!arbeitet(d.ich, x) || ft[s] || (tag[s] && tag[s].art === 'X')) return;
       tag[s] = { art: e.art, offen: e.status === 'beantragt', id: e.id };
     });
     const titel = ART;
@@ -358,8 +360,7 @@
     if (bis < von) { out.textContent = 'Das Ende liegt vor dem Beginn.'; return; }
     let n = 0, betrieb = 0;
     for (let t = ausIso(von), i = 0; iso(t) <= bis && i < 400; t.setDate(t.getDate() + 1), i++) {
-      const w = ((t.getDay() + 6) % 7) + 1;
-      if (!d.ich.arbeitstage.includes(w) || (d.feiertage || {})[iso(t)]) continue;
+      if (!arbeitet(d.ich, t) || (d.feiertage || {})[iso(t)]) continue;
       if ((d.schliesstage || {})[iso(t)]) betrieb++; else n++;   // 24.12./31.12.: Betriebsurlaub, zählt automatisch
     }
     if (server) n = nServer;

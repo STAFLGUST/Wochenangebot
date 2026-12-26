@@ -3216,6 +3216,76 @@ check('… früher doppelt gestellt: der Genehmigende sieht an beiden 2 Tage im 
 aufraeumen(ids['rita'])
 angaben('rita', jahr=Y, anspruch=30, uebertrag=0, verfall=True, arbeitstage=[1, 2, 3, 4, 5])
 
+# HRC-04: geänderte Arbeitstage gelten ab einem Tag – vergangener Urlaub, Übertrag und Excel bleiben, wie sie waren
+eintragen(ids['rita'], 'U', montag(Y, 8, 2), montag(Y, 8, 2) + dt.timedelta(days=11))      # zwei Wochen, Mo–Fr = 10 Tage
+eintragen(ids['rita'], 'U', montag(Y + 1, 2), montag(Y + 1, 2) + dt.timedelta(days=4))     # eine Woche im Folgejahr
+bild_ = lambda: ([konto_(RI, Y)[f_] for f_ in ('anspruch', 'genommen', 'geplant', 'rest', 'verfuegbar')], excel_zeile('Rita Richtig', Y, 8))   # noqa: E731
+vor_, folge_ = bild_(), konto_(RI, Y + 1)
+check('Ausgangslage: fünf Arbeitstage, 10 Tage geplant, Übertrag 20', vor_[0] == [30, 0, 10, 20, 20] and folge_['uebertrag'] == 20 and folge_['geplant'] == 5, (vor_[0], folge_))
+rev = P.call('mitarbeiter_hr')[1]['rev']
+falsch_ = [P.call('mitarbeiter_hr_save', {'nutzer': ids['rita'], 'rev': rev, 'arbeitstage': [1, 2, 3, 4], 'arbeitstageAb': w_})[0] for w_ in ('2027-02-30', 'morgen', 5, f'{Y + 5}-01-01')]
+check('Arbeitstage gültig ab: ungültiges Datum 422', falsch_ == [422] * 4, falsch_)
+angaben('rita', arbeitstage=[1, 2, 3, 4], arbeitstageAb=f'{Y + 1}-01-01')
+nach_, folge_ = bild_(), konto_(RI, Y + 1)
+check(f'Mo–Do ab 01.01.{Y + 1}: Konto und Excel des Jahres davor unverändert, der Übertrag auch; im neuen Jahr zählt die Woche 4 Tage (HRC-04)',
+      nach_ == vor_ and folge_['uebertrag'] == 20 and folge_['geplant'] == 4, (vor_, nach_, folge_))
+pr_ = next(p_ for p_ in P.call('mitarbeiter_hr')[1]['personen'] if p_['id'] == ids['rita'])
+check('… gespeichert mit dem früheren Abschnitt, Protokoll nennt das Datum', pr_['arbeitstage'] == [1, 2, 3, 4] and pr_['arbeitstageFrueher'] == [{'bis': f'{Y}-12-31', 'tage': [1, 2, 3, 4, 5]}]
+      and f'(Arbeitstage ab 01.01.{Y + 1}: Mo Di Mi Do)' in json.dumps(A.call('log')[1], ensure_ascii=False), pr_)
+check('… Mitarbeiter: Seite bekommt beide Abschnitte (Vorschau der Tage)', konto_(RI, Y, 'ich')['arbeitstageFrueher'] == pr_['arbeitstageFrueher'])
+angaben('rita', arbeitstage=[1, 2, 3, 4], pos=5)
+check('… Speichern ohne Änderung der Arbeitstage lässt die Abschnitte stehen', bild_() == vor_ and konto_(RI, Y + 1)['geplant'] == 4)
+angaben('rita', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=f'{Y + 1}-01-01')
+pr_ = next(p_ for p_ in P.call('mitarbeiter_hr')[1]['personen'] if p_['id'] == ids['rita'])
+check('… zurück auf fünf Tage ab demselben Tag: kein eigener Abschnitt mehr', pr_['arbeitstageFrueher'] == [] and konto_(RI, Y + 1)['geplant'] == 5, pr_)
+angaben('rita', arbeitstage=[1, 2, 3, 4])
+check('… ohne „gültig ab“ (ältere Oberfläche) wie bisher für alle Zeit', konto_(RI, Y)['geplant'] == 8 and konto_(RI, Y + 1)['uebertrag'] == 22, (konto_(RI, Y), konto_(RI, Y + 1)))
+angaben('rita', arbeitstage=[1, 2, 3, 4, 5])
+aufraeumen(ids['rita'])
+PHP_TAGE = ("define('WA_API', true); function store_read($n) { return []; } require $argv[1]; $p = hr_person_norm(['id' => 'p', 'eintritt' => '2026-03-01', 'jahre' => ['2026' => ['anspruch' => 30]]]);"
+            "$o = [hr_anspruch_info($p, 2026)['mindest']]; foreach (json_decode($argv[2], true) as [$t, $ab]) { $p = hr_person_norm(array_merge($p, hr_arbeitstage_ab($p, $t, $ab)));"
+            "$o[] = array_map(function ($a) { return $a['bis'] . ':' . implode('', $a['tage']); }, $p['arbeitstageFrueher']); } $p['eintritt'] = '2026-06-15'; $o[] = hr_anspruch_info($p, 2026)['tage']; echo json_encode($o);")
+pt_ = json.loads(subprocess.run(['php', '-r', PHP_TAGE, HR_PHP, json.dumps([[[1, 2, 3, 4], '2027-01-01'], [[1, 3, 5], '2027-07-01'], [[1, 2], '2027-03-01'], [[1, 2, 3, 4], '2027-02-01']])],
+                                check=True, capture_output=True, text=True).stdout)
+check('Mehrere Wechsel: Abschnitte aufsteigend, ein früherer Wechsel ersetzt spätere, gleiche Tage verschmelzen; Mindesturlaub im Eintrittsjahr nach den damaligen fünf Tagen',
+      pt_ == [False, ['2026-12-31:12345'], ['2026-12-31:12345', '2027-06-30:1234'], ['2026-12-31:12345', '2027-02-28:1234'], ['2026-12-31:12345'], 20], pt_)
+
+# Oberfläche der Durchsicht (Personalstelle Paul, Mitarbeiterin Rita)
+with sync_playwright() as p:
+    br = p.chromium.launch()
+    # HRC-04: Dialog fragt nach dem ersten Tag, sobald sich die Arbeitstage ändern
+    ctx, pg = anmelden('paul', 'Personal-Zugang-77', '198.51.100.5')
+    pg.click('#vt-users'); pg.wait_for_selector(f'tr[data-hr-uid="{ids["rita"]}"]')
+
+    def rita_dialog():
+        pg.click(f'tr[data-hr-uid="{ids["rita"]}"] button'); pg.wait_for_selector('#dlg-hr-person[open] [name="hr_tag"]')
+
+    rita_dialog()
+    zu_ = pg.is_hidden('.hr-tage-ab')
+    pg.uncheck('#dlg-hr-person [name="hr_tag"][value="5"]'); auf_ = pg.is_visible('.hr-tage-ab'); heute_ = pg.input_value('[name="hr_tage_ab"]')
+    pg.check('#dlg-hr-person [name="hr_tag"][value="5"]'); wieder_ = pg.is_hidden('.hr-tage-ab')
+    check('Verwaltung → Mitarbeiter: „gültig ab“ erscheint nur bei geänderten Arbeitstagen, Vorgabe heute (HRC-04)', zu_ and auf_ and wieder_ and heute_ == iso(dt.date.today()), (zu_, auf_, wieder_, heute_))
+    pg.uncheck('#dlg-hr-person [name="hr_tag"][value="5"]'); pg.fill('[name="hr_tage_ab"]', '')
+    pg.click('#dlg-hr-person button[type="submit"]')
+    pg.wait_for_function("document.querySelector('#dlg-hr-person .form-err').textContent.includes('ersten Tag')")
+    pg.fill('[name="hr_tage_ab"]', f'{Y + 1}-01-01')
+    pg.locator('.hr-tage-ab').scroll_into_view_if_needed()
+    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_1280.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.locator('.hr-tage-ab').scroll_into_view_if_needed()
+    breit_ = pg.evaluate('document.documentElement.scrollWidth')
+    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_390.png'))
+    pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.click('#dlg-hr-person button[type="submit"]'); pg.wait_for_selector('#dlg-hr-person', state='hidden')
+    pg.wait_for_function(f"document.querySelector('tr[data-hr-uid=\"{ids['rita']}\"]').innerText.includes('ab 01.01.{Y + 1}')")
+    rita_dialog()
+    txt_ = pg.inner_text('#dlg-hr-person .hr-tage-feld')
+    check('… gespeichert: Liste und Dialog nennen den Beginn und die bisherigen Tage; 390 px ohne waagerechtes Scrollen', f'Gilt ab 01.01.{Y + 1}. Davor: Mo Di Mi Do Fr (bis 31.12.{Y})' in txt_ and breit_ <= 391, (txt_, breit_))
+    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_gespeichert.png'))
+    pg.click('#dlg-hr-person [data-close]')
+    ctx.close()
+    br.close()
+angaben('rita', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=f'{Y + 1}-01-01')
+
 check('keine JavaScript-Fehler', not fehler, fehler)
 
 print(f'{sum(res)}/{len(res)} passed')

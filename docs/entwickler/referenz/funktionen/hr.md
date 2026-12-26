@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 330 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 333 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -160,6 +160,8 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 - `hr_ostern(j)` – Ostersonntag (gregorianisch, Verfahren nach Meeus/Jones/Butcher) – ohne PHP-Erweiterung „calendar“
 - `hr_feiertage(j)` – Gesetzliche Feiertage in Hamburg: Datum → Name
 - `hr_feiertag(d)`
+- `hr_arbeitstage(p, d)` – Arbeitstage (Wochentage) der Person an einem Tag: „arbeitstage“ sind die zuletzt eingestellten, „arbeitstageFrueher“ [{bis, tage}] (aufsteigend, optional) …
+- `hr_arbeitstage_ab(p, tage, ab)` – Neue Arbeitstage ab einem Tag (Felder für hr_angaben_setzen): davor bleibt alles, wie es war – sonst änderte sich genommener Urlaub vergangener Jahre und …
 - `hr_arbeitstag(p, d)` – Arbeitstag der Person (Wochentag laut Arbeitstagen, kein Feiertag)
 - `hr_tage(p, von, bis, ab, bis2, frei)` – Arbeitstage einer Person im Zeitraum (optional nur innerhalb [$ab, $bis2]; ohne freie Tage aus $frei: Datum → true)
 - `hr_freie_tage(eintraege, person)` – Einzeln eingetragene freie Tage („x“) einer Person: Datum → true
@@ -513,6 +515,7 @@ _HR · Urlaubsverwaltung (Modul hr, Oberfläche hr.intern unter /module/hr/)._
 - `plan_zeile(c_, person, jahr, monat)`
 - `einzeltage(jahr, *l)`
 - `meine(c_, id_)` – HRC-01: Notiz „nur für die Personalstelle“ geht nie an den Mitarbeiter – neue, geänderte und früher gespeicherte Einträge
+- `rita_dialog()`
 
 ## `tests/e2e/test_hr_geburtstag.py`
 

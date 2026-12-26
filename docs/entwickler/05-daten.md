@@ -525,6 +525,11 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
 
 - **`hr-personal`**: `{"rev": 3, "personen": [{"id": "u0123456789ab", "nutzer": "u0123456789ab", "vorname": "…", "nachname": "…", "abteilung": "Lager", "pos": 10, "arbeitstage": [1,2,3,4,5], "aktiv": true, "jahre": {"2026": {"anspruch": 30, "uebertrag": 2.5}}, "personalnummer": "", "verfall": true, "geaendert": "…"}]}`.
   Ohne gespeicherte Angaben gelten Standardwerte; Einträge ohne Mitarbeiter bleiben als Altbestand lesbar.
+  `arbeitstageFrueher` (seit 26.12.2026, optional): `[{"bis": "2026-12-31", "tage": [1,2,3,4,5]}]`, aufsteigend – die Arbeitstage
+  bis zu diesem Tag; danach gilt `arbeitstage` (`hr_arbeitstage`). So bleiben genommener Urlaub, Übertrag und Excel vergangener
+  Zeiträume gleich, wenn jemand seine Arbeitstage wechselt. `mitarbeiter_hr_save` legt den Abschnitt an, wenn `arbeitstageAb`
+  (erster Tag der neuen Arbeitstage) mitkommt; ohne Angabe gelten geänderte Arbeitstage wie früher auch rückwirkend. Rückfall:
+  die Vorversion kennt nur `arbeitstage` (die neuesten) und rechnet damit wieder alle Jahre; das Feld bleibt stehen.
   `verfall` (seit 03.11.2026, optional): `false` = der Resturlaub aus dem Vorjahr verfällt für diese Person nicht; fehlt
   das Feld oder ist es `true`, verfällt er am Verfallstag (`hr-einstellungen.uebertragBis`).
   `eintritt` (seit 11.11.2026, optional, `JJJJ-MM-TT` oder `null`): erster Arbeitstag. `jahre.*.anspruch` ist der volle
