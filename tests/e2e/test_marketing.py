@@ -573,6 +573,16 @@ with sync_playwright() as p:
     pg.reload(); pg.click('#mkt-tabs button[data-tab="liste"]'); pg.select_option('#tab-liste [data-f="status"]', 'verworfen'); pg.click('#mkt-tabs button[data-tab="kalender"]'); pg.wait_for_selector('.mkt-monat')
     check('Kalender: Statusfilter der Liste blendet nichts aus, Verworfenes bleibt draußen, kein „Filter zurücksetzen“ ohne Filter', pg.locator('.mkt-chip:has-text("Heute im Kalender")').count() == 1
           and pg.locator('.mkt-chip:has-text("Heute verworfen")').count() == 0 and pg.locator('#tab-kalender [data-filter-leeren]').count() == 0)
+    # Ziehen abgebrochen, danach etwas anderes auf einen Tag gezogen: der Beitrag bleibt, wo er ist
+    anfragen = []
+    pg.on('request', lambda x: anfragen.append(x.url) if 'marketing_beitrag_save' in x.url else None)
+    pg.evaluate("""([id, tag]) => {
+        const los = (el, art) => el.dispatchEvent(new DragEvent(art, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
+        const chip = document.querySelector(`.mkt-chip[data-zieh="${id}"]`), ziel = [...document.querySelectorAll('.mkt-tag[data-tag]')].find((x) => x.dataset.tag !== tag);
+        los(chip, 'dragstart'); los(chip, 'dragend'); los(ziel, 'dragover'); los(ziel, 'drop');
+      }""", [heute_['id'], HEUTE.isoformat()])
+    pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('Kalender: nach abgebrochenem Ziehen verschiebt das nächste Ablegen nichts', not anfragen and alle('Heute im Kalender')[0]['veroeffentlichung'] == HEUTE.isoformat(), anfragen)
     ctx.close()
 
     # nur ansehen

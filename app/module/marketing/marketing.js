@@ -345,8 +345,8 @@
 
   /* ---------- Ziehen und Ablegen (Kalender: Termin, Board: Status) ---------- */
   let gezogen = '';
-  document.addEventListener('dragstart', (e) => { const el = e.target.closest('[data-zieh][draggable="true"]'); if (!el) return; gezogen = el.dataset.zieh; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', gezogen); } catch { /* egal */ } el.classList.add('zieht'); });
-  document.addEventListener('dragend', (e) => { const el = e.target.closest && e.target.closest('[data-zieh]'); if (el) el.classList.remove('zieht'); $$('.ziel').forEach((x) => x.classList.remove('ziel')); });
+  document.addEventListener('dragstart', (e) => { const el = e.target.closest && e.target.closest('[data-zieh][draggable="true"]'); gezogen = el ? el.dataset.zieh : ''; if (!el) return; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', gezogen); } catch { /* egal */ } el.classList.add('zieht'); });
+  document.addEventListener('dragend', (e) => { gezogen = ''; const el = e.target.closest && e.target.closest('[data-zieh]'); if (el) el.classList.remove('zieht'); $$('.ziel').forEach((x) => x.classList.remove('ziel')); });
   document.addEventListener('dragover', (e) => {
     if (!gezogen) return;
     const ziel = e.target.closest('[data-tag], [data-spalte], [data-ablage]');
