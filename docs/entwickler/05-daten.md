@@ -1206,7 +1206,9 @@ Die einzige Beschreibung der Regeln; Code-Kommentare verweisen hierher.
   mit `--export <datei>` schreibt es das ganze Dokument als JSON und liest es zur Gegenprobe wieder ein; erst mit
   `--entfernen <sendung-id>[,…]` entfernt es diese Kalkulationen aus dem Dokument – nur, wenn sie noch genau so im Export stehen
   (eine seither gespeicherte Fassung bricht ohne Änderung ab; Exportdatei nur für den Besitzer lesbar). Ohne geprüften Export wird nichts entfernt –
-  die Exportdatei ist das Archiv dieser Vorgänge (GoBD) und gehört in die Sicherung. Die Anwendung selbst löscht nie eine Fassung.
+  die Exportdatei ist das Archiv dieser Vorgänge (GoBD) und gehört in die Sicherung. Eine vorhandene Datei überschreibt das
+  Skript nie, denn früher entfernte Fassungen stehen nur noch dort: Mit anderem Stand bricht es ab und verlangt einen neuen
+  Dateinamen; alle Exportdateien aufheben. Die Anwendung selbst löscht nie eine Fassung.
 
 ### Container-Import: Umrisse abgeschlossener Bewertungen (`module/containerimport/eudr.php`, seit 23.11.2026)
 

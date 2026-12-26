@@ -1,6 +1,6 @@
 #!/bin/sh
 # Test von deploy/ci-kalkulationen-auslagern.php (Kalkulationen des Container-Imports auslagern, GoBD): Export nur für den
-# Besitzer lesbar, entfernt werden nur exportierte Einträge; eine seit dem Export gespeicherte Fassung (die Anwendung läuft
+# Besitzer lesbar, entfernt werden nur exportierte Einträge; ein vorhandenes Archiv wird nie überschrieben; eine seit dem Export gespeicherte Fassung (die Anwendung läuft
 # weiter) bricht ohne Änderung ab. Echte Speicherschicht im Wegwerf-Ordner, für den Wettlauf eine Attrappe der Speicherschicht.
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -17,6 +17,15 @@ liste() { python3 -c "import json,sys; t=open(sys.argv[1]).read(); t=t[t.index(c
 AUS=$(DATA_DIR="$T/daten" php "$REPO/deploy/ci-kalkulationen-auslagern.php" --export "$T/archiv.json" --entfernen s1 2>&1) && CODE=0 || CODE=$?
 ok "Export geprüft, nur der genannte Eintrag entfernt" '[ $CODE = 0 ] && [ "$(liste "$T/daten/containerimport-kalkulationen.php")" = s2 ] && [ "$(liste "$T/archiv.json")" = s1,s2 ] && echo "$AUS" | grep -q "Ausgelagert"'
 ok "Exportdatei nur für den Besitzer lesbar (Geschäftsdaten)" '[ "$(stat -c %a "$T/archiv.json")" = 600 ]'
+
+# Zweiter Lauf Monate später mit demselben Dateinamen: Im ersten Archiv steht s1 als einziger Ort
+AUS=$(DATA_DIR="$T/daten" php "$REPO/deploy/ci-kalkulationen-auslagern.php" --export "$T/archiv.json" --entfernen s2 2>&1) && CODE=0 || CODE=$?
+ok "vorhandenes Archiv mit anderem Stand: Abbruch, Archiv und Bestand unverändert" '[ $CODE = 1 ] && [ "$(liste "$T/archiv.json")" = s1,s2 ] && [ "$(liste "$T/daten/containerimport-kalkulationen.php")" = s2 ] && echo "$AUS" | grep -q "nie überschrieben"'
+DATA_DIR="$T/daten" php "$REPO/deploy/ci-kalkulationen-auslagern.php" --export "$T/zweites.json" > /dev/null
+AUS=$(DATA_DIR="$T/daten" php "$REPO/deploy/ci-kalkulationen-auslagern.php" --export "$T/zweites.json" --entfernen s2 2>&1) && CODE=0 || CODE=$?
+ok "erst exportieren, dann mit demselben Namen entfernen: geht, solange der Stand derselbe ist" '[ $CODE = 0 ] && [ "$(liste "$T/zweites.json")" = s2 ] && [ -z "$(liste "$T/daten/containerimport-kalkulationen.php")" ]'
+AUS=$(DATA_DIR="$T/daten" php "$REPO/deploy/ci-kalkulationen-auslagern.php" --export "$T/gibt/es/nicht.json" 2>&1) && CODE=0 || CODE=$?
+ok "Ordner der Exportdatei fehlt: verständliche Meldung" '[ $CODE = 1 ] && echo "$AUS" | grep -q "nicht möglich" && ! echo "$AUS" | grep -q "Warning"'
 
 # Wettlauf: zwischen Export und Sperre speichert ein Mitarbeiter eine neue Fassung zu s1 – die Attrappe liefert sie beim zweiten Lesen
 mkdir -p "$T/w/deploy" "$T/w/app/api"; cp "$REPO/deploy/ci-kalkulationen-auslagern.php" "$T/w/deploy/"
