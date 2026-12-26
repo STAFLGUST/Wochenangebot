@@ -243,7 +243,7 @@ _Wochenangebot – Eingabebereich, Verwaltung Mitarbeiter, Bestellungen, Kunden,
 **E-Mail-Einstellungen (Administrator)**
 
 - `openMailCfg()`
-- `renderMailView()`
+- `renderMailView(gespeichert)`
 - `kontoForm(m, intern)` – Postfach-Formular: Kunden-E-Mails (id ml-form) oder interne E-Mails an Mitarbeiter (id ml-form-int, z. B. verwaltung@…)
 - `frachtCard(m)`
 - `notifyCard(m)` – Benachrichtigungen an Mitarbeiter: je Ereignis an/aus und Empfänger
