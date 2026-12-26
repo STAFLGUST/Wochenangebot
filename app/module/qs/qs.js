@@ -22,7 +22,7 @@
   const TABS = ['uebersicht', 'dokumente', 'handbuch', 'pruefplan', 'massnahmen', 'bericht', 'verfahren', 'einstellungen'];
   const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
   const S = { csrf: '', d: null, tab: 'uebersicht', kap: '', zustand: '', ansicht: 'tafel', toast: 0, paket: null, dok: '', pruefung: '', edit: {}, grund: null, laden: null, wahl: null,
-    bericht: null, berichtLaeuft: false };
+    bericht: null, berichtLaeuft: false, berichtNr: 0 };
 
   /* ---------- Aufruf der API: wirft nie, liefert { status, data, json } ---------- */
   async function api(action, body, query = '') {
@@ -1145,8 +1145,10 @@
     if (!$('#qm-b-von').value || !$('#qm-b-bis').value) zeitraumSetzen();
     const m = $('#qm-b-meldung');
     m.textContent = ''; m.className = 'qm-meldung';
+    const nr = ++S.berichtNr;
     S.berichtLaeuft = true; $('#qm-b-los').disabled = true;
     const r = await api('qs_bericht', null, `&von=${encodeURIComponent($('#qm-b-von').value)}&bis=${encodeURIComponent($('#qm-b-bis').value)}`);
+    if (nr !== S.berichtNr) return;   // inzwischen einen anderen Zeitraum gewählt
     S.berichtLaeuft = false; $('#qm-b-los').disabled = false;
     if (r.status === 401) { zeigeAnmeldung(); return; }
     if (r.status !== 200 || !r.data.ok) {
