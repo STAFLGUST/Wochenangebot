@@ -931,7 +931,8 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
 - **`rewe-wochen/<Jahr>`** (ein Dokument je ISO-Jahr): `{"rev": 9, "maerkte": {"m…": {"45": {"s": "bestellt|kein|ne|pause", "m": {"rb": 2},
   "ob": true?, "n": "<Notiz>"?, "lw": "l…", "zu": "u…", "zuName": "…", "q": "hand|dauer|excel", "r": 2, "t": "…", "von": "…", "vonId": "u…",
   "nachtrag": true?, "auto": true?}}}, "abschluss": {"45": {"exportiert": {"t", "von", "vonId", "zeilen", "stueck"}, "erfasst": {"t", "von", "vonId"}}}}`.
-  `lw`, `zu` und `zuName` sind der Schnappschuss beim Antworten (GR-106); `r` schützt vor gleichzeitigem Überschreiben (409);
+  `lw`, `zu` und `zuName` sind der Schnappschuss beim Antworten (GR-106); `r` schützt vor gleichzeitigem Überschreiben (409; Stand des
+  Dokuments beim Schreiben, damit nach dem Zurücksetzen keine schon vergebene Zahl wiederkommt);
   `nachtrag` = nach dem Excel-Export geändert. `auto` (seit 12.11.2026, fehlt = nein): **zum Bestellschluss automatisch aus dem
   Dauerauftrag bestellt** (`rw_dauer_automatisch`, `q` = `dauer`, `von` = „automatisch (Dauerauftrag)“, Schnappschuss wie oben).
   Geschrieben wird beim Lesen der Woche bzw. des Wochenabschlusses nach dem Bestellschluss (KW ≤ `rw_kw_abschluss()`), vor jeder Änderung

@@ -603,7 +603,7 @@ function rw_dauer_automatisch(string $kw, bool $sofort = false): int
             if (!$mengen) continue;
             $zu = rw_zustaendig($m, $kw);
             $w['maerkte'][$m['id']][$ww] = ['s' => 'bestellt', 'm' => $mengen, 'lw' => rw_lw($m, $kw), 'zu' => $zu, 'zuName' => $namen[$zu] ?? '',
-                                           'q' => 'dauer', 'auto' => true, 'r' => 1, 't' => now(), 'von' => 'automatisch (Dauerauftrag)', 'vonId' => ''];
+                                           'q' => 'dauer', 'auto' => true, 'r' => $w['rev'] + 1, 't' => now(), 'von' => 'automatisch (Dauerauftrag)', 'vonId' => ''];
             $n++;
         }
         if ($n) rw_wochen_schreiben($jahr, $w);
@@ -670,7 +670,7 @@ function rw_antwort_setzen(array $b, array $me, array $stamm, string $quelle = '
         $namen = rw_namen(); $zu = rw_zustaendig($m, $kw);
         $neu = ['s' => $status] + ($mengen ? ['m' => $mengen] : []) + (!empty($b['ohneBerechnung']) && $status === 'bestellt' ? ['ob' => true] : [])
              + ($notiz !== '' ? ['n' => $notiz] : [])
-             + ['lw' => rw_lw($m, $kw), 'zu' => $zu, 'zuName' => $namen[$zu] ?? '', 'q' => $quelle, 'r' => (int)($alt['r'] ?? 0) + 1] + rw_wer($me);
+             + ['lw' => rw_lw($m, $kw), 'zu' => $zu, 'zuName' => $namen[$zu] ?? '', 'q' => $quelle, 'r' => $w['rev'] + 1] + rw_wer($me);   // Stand des Dokuments: nach dem Zurücksetzen kommt nie eine schon vergebene Zahl wieder
         if (!empty($abschluss['exportiert'])) $neu['nachtrag'] = true;
         $w['maerkte'][$m['id']][$ww] = $neu;
     }

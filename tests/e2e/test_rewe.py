@@ -519,7 +519,7 @@ check('… ausdrückliche Antworten bleiben (3 Stück, Kein Bedarf), ruhender Ma
       {k: wa[v['id']]['antwort'] for k, v in (('anders', anders_m), ('kein', kein_m), ('ruhe', ruhe_m))})
 st, r = SA.call(f'rewe_abschluss&kw={ABSCHLUSS}')
 aa2 = wochenmarkt(ABSCHLUSS, auto_m['id'])['antwort']
-check('idempotent: erneutes Lesen und Wochenabschluss schreiben nichts doppelt (gleicher Stand, gleiche Zeit)', st == 200 and aa2['r'] == aa['r'] == 1 and aa2['t'] == aa['t'])
+check('idempotent: erneutes Lesen und Wochenabschluss schreiben nichts doppelt (gleicher Stand, gleiche Zeit)', st == 200 and aa2['r'] == aa['r'] and aa2['t'] == aa['t'])
 prot = json.dumps(A.call('log')[1], ensure_ascii=False)
 check('Protokoll: genau einmal „automatisch bestellt (Bestellschluss)“ für die Woche', prot.count('für ' + f'KW {int(ABSCHLUSS[5:])}/{ABSCHLUSS[:4]}' + ' automatisch bestellt (Bestellschluss)') == 1, prot[:200])
 ab = r['abschluss']
@@ -528,7 +528,7 @@ check('Wochenabschluss: automatische Bestellung als „auto“, ruhender Markt a
 LE.call('rewe_markt_save', {'id': auto_m['id'], 'dauer': {**W1, 'mengen': {'rb': 5}}})
 LE.call('rewe_zuweisen', {'maerkte': [auto_m['id']], 'ab': kw_plus(ABSCHLUSS, -3), 'nutzer': ids['evi']})
 aa3 = wochenmarkt(ABSCHLUSS, auto_m['id'])['antwort']
-check('Schnappschuss (GR-106): spätere Änderung von Menge und Zuständigkeit ändert die abgeschlossene Woche nicht', aa3['mengen'] == {'rb': 2} and aa3['zustaendig'] == 'Nina Neu' and aa3['r'] == 1, aa3)
+check('Schnappschuss (GR-106): spätere Änderung von Menge und Zuständigkeit ändert die abgeschlossene Woche nicht', aa3['mengen'] == {'rb': 2} and aa3['zustaendig'] == 'Nina Neu' and aa3['r'] == aa['r'], aa3)
 alt_w = wochenmarkt(kw_plus(ABSCHLUSS, -2), auto_m['id'])
 check('ältere Wochen (vor der vorigen Abschlusswoche) bleiben, wie sie waren: keine nachträgliche Bestellung', alt_w['antwort'] is None
       and [x_['art'] for x_ in SA.call(f'rewe_abschluss&kw={kw_plus(ABSCHLUSS, -2)}')[1]['abschluss']['dauerOffen'] if x_['ort'] == 'Autodorf'] == ['ohne'], alt_w['antwort'])
@@ -556,8 +556,16 @@ ws = load_workbook(io.BytesIO(SA.http.open(req).read()))['WinAB-Erfassung']
 xl = {(row[5].value, row[17].value) for row in ws.iter_rows(min_row=5) if row[5].value and row[0].value}
 check('Excel enthält die automatischen Bestellungen (Spalte „Dauerauftrag“: automatisch), ausdrückliche ohne Vermerk', ws.cell(row=4, column=18).value == 'Dauerauftrag'
       and ('REWE Autodorf', 'automatisch') in xl and ('REWE Andersdorf', None) in xl and not any(m_ == 'REWE Ruhedorf' for m_, _ in xl), xl)
+# Zurücksetzen und neu antworten: ein noch offener alter Stand wird als Konflikt erkannt
+zaehl_m = neuer_markt('Zählerdorf', '1799025')
+setze = lambda cl, status, **mehr: cl.call('rewe_antwort', {'markt': zaehl_m['id'], 'kw': kw_plus(ABFRAGE, 6), 'status': status, **mehr})
+alt_r = setze(NI, 'bestellt', mengen={'rb': 4})[1]['antwort']['r']
+setze(LE, ''); setze(LE, 'kein')
+st, r = setze(NI, 'bestellt', mengen={'rb': 6}, r=alt_r)
+check('zurückgesetzt und neu beantwortet: Ändern mit dem alten Stand → 409, die neue Antwort bleibt', st == 409 and r.get('code') == 'konflikt'
+      and wochenmarkt(kw_plus(ABFRAGE, 6), zaehl_m['id'])['antwort']['status'] == 'kein', (st, r))
 # Testmärkte wieder ohne Dauerauftrag (die folgenden Prüfungen zählen Märkte und Wochen)
-for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values()):
+for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values(), zaehl_m):
     LE.call('rewe_markt_save', {'id': mm['id'], 'dauer': {'rhythmus': 0}, 'kauf': 'ausgelistet'})
 
 # ── Team: Mitarbeiter hinzufügen und entfernen (Wunsch des Inhabers 11.11.2026) ──
