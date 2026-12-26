@@ -27,6 +27,10 @@
   const JAHR = new Date().getFullYear();
   const datumDe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
   const tagMonat = (mmtt) => { const m = /^(\d{2})-(\d{2})$/.exec(mmtt || ''); return m ? `${m[2]}.${m[1]}.` : '31.03.'; };   // Verfallstag „MM-TT“ → „TT.MM.“
+  const tageListe = (at) => at.map((w) => WT[w - 1]).join(' ');
+  const heuteIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+  // Beginn der aktuellen Arbeitstage nach einer Änderung (Tag nach dem letzten früheren Abschnitt), sonst ''
+  const tageSeit = (p) => { const l = (p && p.arbeitstageFrueher) || []; if (!l.length) return ''; const d = new Date(l[l.length - 1].bis + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
   // Übergangsregel (hr-einstellungen.verfallAb): erstes Jahr mit Verfall; davor verfällt nichts
   const verfallText = (d) => (d && d.verfallAb ? `erstmals am ${tagMonat(d.uebertragBis)}${d.verfallAb}` : `jedes Jahr am ${tagMonat(d && d.uebertragBis)}`);
 
@@ -37,7 +41,7 @@
   }
   const person = (uid) => (daten ? daten.personen.find((p) => p.nutzer === uid) : null);
   // Felder, die das Formular schickt – Vergleich vor einer Wiederholung nach 409 (Revision gilt für die ganze Liste)
-  const stand = (p) => (p ? JSON.stringify([p.abteilung, p.abteilungNr, p.personalnummer, p.pos, p.eintritt, p.geburtsdatum, p.vertretung, p.arbeitstage, p.aktiv, p.verfall, p.jahre[String(JAHR)] || null]) : '');
+  const stand = (p) => (p ? JSON.stringify([p.abteilung, p.abteilungNr, p.personalnummer, p.pos, p.eintritt, p.geburtsdatum, p.vertretung, p.arbeitstage, p.arbeitstageFrueher, p.aktiv, p.verfall, p.jahre[String(JAHR)] || null]) : '');
 
   /* ---------- Spalten der Mitarbeiterliste (Administratoren) ---------- */
   function zelle(uid) {
@@ -87,7 +91,10 @@
         <label class="fld span2"><span>Feste Vertretung <small class="muted">(optional)</small></span>
           <select name="hr_vertretung"${aus} aria-describedby="hr-vertretung-hint"><option value="">– keine feste Vertretung –</option>${vertreter.map((x) => `<option value="${esc(x.id)}"${p && p.vertretung === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
           <small class="hr-fld-hint" id="hr-vertretung-hint">Steht in jedem Urlaubsantrag fest und muss im Zeitraum da sein – der Mitarbeiter kann sie nicht ändern, aber eine zusätzliche Vertretung wählen. Leer: wählt selbst.</small></label>
-        <div class="span2 hr-tage-feld"><span class="hr-lbl">Arbeitstage</span><div class="hr-tage">${WT.map((w, i) => `<label class="check"><input type="checkbox" name="hr_tag" value="${i + 1}"${at.includes(i + 1) ? ' checked' : ''}${aus}> ${w}</label>`).join('')}</div></div>
+        <div class="span2 hr-tage-feld"><span class="hr-lbl">Arbeitstage</span><div class="hr-tage">${WT.map((w, i) => `<label class="check"><input type="checkbox" name="hr_tag" value="${i + 1}"${at.includes(i + 1) ? ' checked' : ''}${aus}> ${w}</label>`).join('')}</div>
+          ${tageSeit(p) ? `<small class="hr-fld-hint">Gilt ab ${esc(datumDe(tageSeit(p)))}. Davor: ${esc(p.arbeitstageFrueher.map((a) => `${tageListe(a.tage)} (bis ${datumDe(a.bis)})`).join(', '))}</small>` : ''}
+          <label class="fld hr-tage-ab" hidden><span>Neue Arbeitstage gültig ab</span><input name="hr_tage_ab" type="date" value="${heuteIso()}">
+            <small class="hr-fld-hint">Davor rechnet das Urlaubskonto weiter mit den bisherigen Arbeitstagen.</small></label></div>
         <label class="fld"><span>Urlaubsanspruch ${JAHR} <small class="muted">(volles Jahr laut Vertrag)</small></span><input name="hr_anspruch" type="number" min="0" max="100" step="0.5" value="${esc(jv.anspruch ?? (p && (p.konto.anspruchVoll ?? p.konto.anspruch) ? (p.konto.anspruchVoll ?? p.konto.anspruch) : ''))}" aria-describedby="hr-eintritt-hint"${aus}></label>
         <label class="fld"><span>Übertrag aus ${JAHR - 1}</span><input name="hr_uebertrag" type="number" min="-100" max="100" step="0.5" value="${esc(jv.uebertrag ?? '')}" placeholder="${p ? 'automatisch (' + esc(zahl(p.konto.uebertrag)) + ')' : 'automatisch'}"${aus}></label>
         <small class="hr-fld-hint span2" id="hr-eintritt-hint">${esc(eintrittText(p))}</small>
@@ -111,6 +118,13 @@
       + (a.mindest ? ' (gesetzlicher Mindesturlaub, weil vor dem 01.07. eingetreten).' : '.');
   }
 
+  /* Arbeitstage geändert: nach dem ersten Tag fragen, ab dem sie gelten (neue Mitarbeiter: gelten von Anfang an) */
+  const tageGewaehlt = (form) => [...form.querySelectorAll('[name="hr_tag"]:checked')].map((x) => Number(x.value));
+  document.addEventListener('change', (e) => {
+    const teil = e.target.name === 'hr_tag' && e.target.closest('#hr-teil'), p = teil && person(teil.dataset.uid);
+    if (p) teil.querySelector('.hr-tage-ab').hidden = String(tageGewaehlt(teil)) === String(p.arbeitstage);
+  });
+
   /* HR-Angaben aus dem Formular speichern (nach dem Speichern des Mitarbeiters, mit dessen Kennung) */
   async function speichern(uid, form) {
     const teil = form.querySelector('#hr-teil');
@@ -118,9 +132,13 @@
     if (!daten) await laden();
     const wert = (n) => form.querySelector(`[name="${n}"]`).value;
     const body = { nutzer: uid, rev: daten.rev, personalnummer: wert('hr_personalnummer').trim(), pos: Number(wert('hr_pos') || 0),
-      arbeitstage: [...form.querySelectorAll('[name="hr_tag"]:checked')].map((x) => Number(x.value)),
+      arbeitstage: tageGewaehlt(form),
       aktiv: form.querySelector('[name="hr_aktiv"]').checked, verfall: form.querySelector('[name="hr_verfall"]').checked, jahr: JAHR, anspruch: wert('hr_anspruch'), uebertrag: wert('hr_uebertrag'),
       vertretung: wert('hr_vertretung') || null, eintritt: wert('hr_eintritt') || null, geburtsdatum: wert('hr_geburtsdatum') || null };
+    if (!form.querySelector('.hr-tage-ab').hidden) {
+      body.arbeitstageAb = wert('hr_tage_ab');
+      if (!body.arbeitstageAb) throw new Error('Bitte den ersten Tag wählen, ab dem die neuen Arbeitstage gelten.');
+    }
     // Abteilung: Nummer aus den Stammdaten („=“ = bisherige Angabe ohne Eintrag dort, bleibt unverändert) oder freier Text
     const abtSel = form.querySelector('[name="hr_abteilungNr"]');
     if (abtSel) { if (abtSel.value !== '=') body.abteilungNr = abtSel.value; } else body.abteilung = wert('hr_abteilung');
@@ -218,7 +236,7 @@
       ${altbestand()}
       <div class="gcard"><table class="etab utab"><thead><tr><th>Name</th><th>Abteilung</th><th>Arbeitstage</th><th class="num">Anspruch</th><th class="num">Übertrag</th><th class="num">Rest ${JAHR}</th><th class="u-act"><span class="sr-only">Aktion</span></th></tr></thead><tbody>
       ${ps.map((p) => `<tr data-hr-uid="${esc(p.nutzer)}" tabindex="0" class="${p.aktiv ? '' : 'inactive'}"><td class="u-name"><div class="nm">${esc(`${p.vorname} ${p.nachname}`.trim())}</div><div class="sub">${p.zugang ? esc(p.username) : 'ohne Anmeldung'}${p.personalnummer ? ' · Nr. ' + esc(p.personalnummer) : ''}</div></td>
-        <td>${esc(p.abteilung)}</td><td>${esc(p.arbeitstage.map((w) => WT[w - 1]).join(' '))}</td><td class="num">${esc(zahl(p.konto.anspruch))}</td>
+        <td>${esc(p.abteilung)}</td><td>${esc(tageListe(p.arbeitstage))}${tageSeit(p) > heuteIso() ? `<small class="muted"> ab ${esc(datumDe(tageSeit(p)))}</small>` : ''}</td><td class="num">${esc(zahl(p.konto.anspruch))}</td>
         <td class="num">${esc(zahl(p.konto.uebertrag))}${p.verfall === false ? kVerfall : ''}</td><td class="num"><strong>${p.aktiv ? esc(zahl(p.konto.rest)) : '—'}</strong></td>
         <td class="u-act"><button type="button" class="btn sm">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div>`;
   }
@@ -330,7 +348,7 @@
     const klein = (t) => (t ? `<small class="muted">${t}</small>` : '');
     const verlauf = (m.verlauf || []).slice(0, 8).map((v) => `<li><span>${esc(W.dateTime ? W.dateTime(v.t) : v.t)}</span><span>${esc(ART[v.art] || v.art)}${v.jahr ? ' ' + esc(String(v.jahr)) : ''}${v.name ? ' an ' + esc(v.name) : ''}${v.monat ? ' · ' + esc(v.monat.split('/').map(monatText).join(' und ')) : ''}${v.wie === 'automatisch' ? ' · automatisch' : ''}${v.test ? ' · Testmodus' : ''}</span>
       <span>${esc(String(v.gesendet))} gesendet${v.fehler ? ` · <b class="hr-mail-fehler">${esc(String(v.fehler))} nicht zugestellt</b>` : ''}${v.ohneAdresse ? ` · ${esc(String(v.ohneAdresse))} ohne Adresse` : ''}</span></li>`).join('');
-    return `<form class="gcard hr-einst hr-mail" id="hr-mail" novalidate>
+    return `<form class="gcard hr-einst hr-mail" id="hr-mail" data-stand="${esc(m.einstStand || '')}" novalidate>
       <h3 class="sec-h">E-Mails</h3>
       ${m.postfach ? '' : '<p class="hint st-warn">Der E-Mail-Versand ist auf dem Server noch nicht eingerichtet – Einstellungen lassen sich speichern, senden geht erst danach.</p>'}
       <div class="hr-mail-block">
@@ -390,7 +408,7 @@
     e.preventDefault();
     $('#hr-mail-err').textContent = '';
     try {
-      const r = await api('hr_mail_save', { body: mailWerte() });
+      const r = await api('hr_mail_save', { body: { ...mailWerte(), stand: e.target.dataset.stand } });   // 409, wenn inzwischen jemand anderes gespeichert hat
       mailNeu(r.mail);
       toast('E-Mail-Einstellungen gespeichert.');
     } catch (ex) { $('#hr-mail-err').textContent = ex.message; }

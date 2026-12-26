@@ -80,7 +80,7 @@ switch ($action) {
             respond(['ok' => true, 'jahr' => $jahr, 'heute' => hr_heute(), 'name' => $me['name'], 'verwalten' => $verwalten, 'genehmigen' => $genehmigen, 'uebersicht' => $uebersicht, 'neuVerknuepft' => $neuVerknuepft,
                      'offen' => $offen, 'planungOffen' => $planungOffen, 'korrekturenOffen' => $korrOffen,
                      'korrekturen' => array_map(function ($m) use ($ich) { return hr_korrektur_aus($m, $ich); }, array_slice($meine, 0, 30)),
-                     'ich' => $ich ? ['id' => $ich['id'], 'name' => hr_name($ich), 'abteilung' => $ich['abteilung'], 'arbeitstage' => $ich['arbeitstage']] : null,
+                     'ich' => $ich ? ['id' => $ich['id'], 'name' => hr_name($ich), 'abteilung' => $ich['abteilung'], 'arbeitstage' => $ich['arbeitstage'], 'arbeitstageFrueher' => $ich['arbeitstageFrueher']] : null,
                      'konto' => $ich ? hr_konto($ich, $abw['eintraege'], $jahr) : null, 'eintraege' => $eigene, 'kollegen' => $kollegen,
                      'gleitKonto' => $ich ? hr_gleit_konto($ich, $abw['eintraege'], $jahr) : null, 'gleittage' => $ich ? hr_gleit_aus($ich) : [],
                      'feiertage' => hr_feiertage($jahr), 'schliesstage' => (object)(hr_schliesstage($jahr) + hr_schliesstage($jahr + 1)),
@@ -174,7 +174,7 @@ switch ($action) {
                 . ($ue['tage'] > 0 ? ', ' . hr_zahl_text($ue['tage']) . ' über den verfügbaren Tagen – bestätigt' : '') . ')');
             // Hinweise (der Antrag gilt trotzdem): über dem Resturlaub; Vertretung arbeitet an Tagen nicht; mehr Einzeltage als vorgesehen
             $hinweise = [];
-            if ($e['art'] === 'U' && $konto['verfuegbar'] < 0) $hinweise[] = 'Der Antrag übersteigt Ihren Resturlaub um ' . hr_zahl_text(-$konto['verfuegbar']) . ' Tage – die Personalstelle entscheidet.';
+            if ($ue['tage'] > 0) $hinweise[] = 'Der Antrag übersteigt Ihren Resturlaub ' . $ue['jahr'] . ' um ' . hr_tage_text($ue['tage']) . ' – die Personalstelle entscheidet.';
             $hinweise = array_merge($hinweise, $z['hinweise'], $einzelHinweis ? [$einzelHinweis] : [], $vertHinweis ? [$vertHinweis] : []);
             respond(['ok' => true, 'eintrag' => hr_eintrag_aus($e, $ich, $frei), 'konto' => $konto, 'gleitKonto' => $gleit, 'hinweis' => $hinweise ? implode(' ', $hinweise) : null]);
         }
@@ -199,11 +199,9 @@ switch ($action) {
                 $pe = hr_planung_einst(); $jahr = hr_planung_jahr(null, $pe);
                 [$erg, $gut] = hr_vorplanung_pruefen($ich, $personal, $abw['eintraege'], $einst, $zr, $jahr, $me);
                 $stand = hr_planung_person($ich, $abw['eintraege'], $jahr, $pe, $gut);
-                $konto = hr_konto($ich, $abw['eintraege'], $jahr);
-                $neu = array_sum(array_map(function ($e) { return $e['fehler'] === null ? $e['tage'] : 0; }, $erg));
                 $ue = hr_ueberzug($ich, $abw['eintraege'], array_map(function ($z) { return ['art' => 'U', 'von' => $z['von'], 'bis' => $z['bis']]; }, $gut));
                 respond(['ok' => true, 'jahr' => $jahr, 'zeitraeume' => $erg, 'stand' => $stand + ['jahr' => $jahr, 'stichtag' => hr_planung_daten($pe, $jahr)['stichtag']],
-                         'verfuegbarDanach' => $konto['verfuegbar'] - $neu, 'ueberzug' => $ue['tage'], 'ueberziehenMax' => $einst['ueberziehenMax'],
+                         'verfuegbarDanach' => hr_konto($ich, hr_mit_neuen($ich, $abw['eintraege'], $gut), $jahr)['verfuegbar'], 'ueberzug' => $ue['tage'], 'ueberziehenMax' => $einst['ueberziehenMax'],
                          'ueberzugText' => $ue['tage'] > 0 ? hr_ueberzug_text($ue, $einst['ueberziehenMax']) : null]);
             }
             if (count($zr) !== 1) fail('Bitte einen Zeitraum angeben.', 422);
@@ -248,7 +246,7 @@ switch ($action) {
                 $pe = hr_planung_einst();
                 return ['fehler' => false, 'zeitraeume' => $erg, 'neu' => $neu, 'jahr' => $jahr, 'ich' => $ich, 'personal' => $personal, 'alle' => $abw['eintraege'],
                         'stand' => hr_planung_person($ich, $abw['eintraege'], $jahr, $pe) + ['jahr' => $jahr, 'stichtag' => hr_planung_daten($pe, $jahr)['stichtag']],
-                        'konto' => hr_konto($ich, $abw['eintraege'], $jahr)];
+                        'ue' => $ue];
             });
             if (isset($res['bestaetigen'])) respond(['ok' => false, 'error' => $res['bestaetigen']['text'], 'bestaetigen' => $res['bestaetigen']], 409);
             if ($res['fehler'] && isset($res['ueberzug'])) respond(['ok' => false, 'error' => $res['ueberzug'], 'zeitraeume' => $res['zeitraeume']], 409);
@@ -265,7 +263,7 @@ switch ($action) {
             $st = $res['stand'];
             if ($st['einzeltageMax'] > 0 && count($st['einzeltage']) > $st['einzeltageMax'])
                 $hinweise[] = 'Sie haben ' . count($st['einzeltage']) . ' einzelne Urlaubstage geplant – vorgesehen sind höchstens ' . $st['einzeltageMax'] . '. Die Personalstelle prüft sie einzeln.';
-            if ($res['konto']['verfuegbar'] < 0) $hinweise[] = 'Die Planung übersteigt Ihre verfügbaren Urlaubstage um ' . hr_zahl_text(-$res['konto']['verfuegbar']) . ' – die Personalstelle entscheidet.';
+            if ($res['ue']['tage'] > 0) $hinweise[] = 'Die Planung übersteigt Ihre verfügbaren Urlaubstage ' . $res['ue']['jahr'] . ' um ' . hr_tage_text($res['ue']['tage']) . ' – die Personalstelle entscheidet.';
             if ($vh = hr_vertretung_benachrichtigen($res['ich'], $res['neu'], $res['personal'], $res['alle'], $me)) $hinweise[] = $vh;   // E-Mail an die Vertretungen
             respond(['ok' => true, 'eintraege' => array_map(function ($e) use ($res) { return hr_eintrag_aus($e, $res['ich']); }, $res['neu']), 'zeitraeume' => $res['zeitraeume'],
                      'stand' => $st, 'hinweis' => $hinweise ? implode(' ', $hinweise) : null]);
@@ -370,7 +368,9 @@ switch ($action) {
             foreach ($abw['eintraege'] as $e) {
                 $p = $idx[$e['person']] ?? null;
                 if (!$p) continue;
-                if ($e['von'] <= "$jahr-12-31" && $e['bis'] >= "$jahr-01-01") $eintraege[] = hr_eintrag_aus($e, $p, $freiJe[$e['person']] ??= hr_freie_tage($abw['eintraege'], $e['person'])) + ['eigen' => hr_eigen($personal, $me, $e)];
+                if ($e['von'] > "$jahr-12-31" || $e['bis'] < "$jahr-01-01") continue;
+                $eigen = hr_eigen($personal, $me, $e);
+                $eintraege[] = hr_eintrag_aus($e, $p, $freiJe[$e['person']] ??= hr_freie_tage($abw['eintraege'], $e['person']), !$eigen) + ['eigen' => $eigen];
             }
             $offen = hr_offene_antraege($personal, $abw, $me);
             usort($eintraege, function ($a, $b) { return [$a['von'], $a['name']] <=> [$b['von'], $b['name']]; });
@@ -438,6 +438,7 @@ switch ($action) {
                 $selbst = 'Eigene Abwesenheiten trägt eine andere Person der Personalstelle ein; Urlaub bitte beantragen.';
                 if ($i !== null && hr_eigene_person($personal, $me, $abw['eintraege'][$i]['person'])) fail($selbst, 403);
                 if (!$storno && hr_eigene_person($personal, $me, (string)($b['person'] ?? ''))) fail($selbst, 403);
+                if ($i !== null && isset($b['stand']) && $b['stand'] !== hr_stand($abw['eintraege'][$i])) fail('Dieser Eintrag wurde inzwischen von jemand anderem geändert. Bitte schließen, neu öffnen und Ihre Änderung noch einmal eintragen.', 409);
                 if ($storno) {
                     if ($i === null || !in_array($abw['eintraege'][$i]['status'], HR_AKTIV, true)) fail('Nur offene oder genehmigte Einträge lassen sich stornieren.', 409);
                     $abw['eintraege'][$i]['status'] = 'storniert';
@@ -453,9 +454,10 @@ switch ($action) {
                 if ($art !== 'X' && !hr_tage($p, $von, $bis)) fail('Im gewählten Zeitraum liegen keine Arbeitstage.', 422);
                 if ($k = hr_kollision($abw['eintraege'], $p['id'], $von, $bis, $i !== null ? $id : null, $art)) fail('Für ' . hr_name($p) . ' gibt es im Zeitraum ' . hr_zeitraum_text($k['von'], $k['bis']) . ' bereits einen Eintrag.', 409);
                 $jetzt = ['t' => now(), 'by' => $me['name'], 'byId' => $me['id']];
+                $notiz = s($b['notiz'] ?? '', 300) ?? '';   // „nur für die Personalstelle“ – eigenes Feld, die Notiz des Mitarbeiters am Antrag bleibt
                 if ($i === null) {
                     $e = ['id' => hr_neue_id('a'), 'person' => $p['id'], 'art' => $art, 'von' => $von, 'bis' => $bis, 'status' => 'genehmigt',
-                          'notiz' => s($b['notiz'] ?? '', 300) ?? '', 'vertretung' => null, 'quelle' => 'personalstelle', 'erfasst' => $jetzt];
+                          'notiz' => '', 'notizIntern' => $notiz, 'vertretung' => null, 'quelle' => 'personalstelle', 'erfasst' => $jetzt];
                     $abw['eintraege'][] = $e;
                 } else {
                     $e = $abw['eintraege'][$i];
@@ -464,7 +466,8 @@ switch ($action) {
                     if ($e['status'] === 'beantragt') fail('Offene Anträge bitte genehmigen oder ablehnen.', 409);
                     // erste Korrektur eines Imports: ursprünglichen Zeitraum festhalten, damit ein erneuter Import ihn nicht wieder bucht (hr_zeit_planen)
                     if (($e['quelle'] ?? '') === 'zeiterfassung' && !isset($e['geaendert'])) $e['import'] = ['person' => $e['person'], 'von' => $e['von'], 'bis' => $e['bis']];
-                    $e = array_merge($e, ['person' => $p['id'], 'art' => $art, 'von' => $von, 'bis' => $bis, 'notiz' => s($b['notiz'] ?? '', 300) ?? '', 'geaendert' => $jetzt]);
+                    $e = array_merge($e, ['person' => $p['id'], 'art' => $art, 'von' => $von, 'bis' => $bis, 'notizIntern' => $notiz, 'geaendert' => $jetzt,
+                                          'notiz' => $e['person'] === $p['id'] ? hr_notizen($e)['notiz'] : '']);   // anderer Mitarbeiter: die Notiz des ersten geht ihn nichts an
                     if ($art !== 'K') unset($e['urlaubAbzug']);   // „vom Urlaub abgezogen“ gilt nur für Krankheit aus der Zeiterfassung
                     $abw['eintraege'][$i] = $e;
                 }
@@ -486,7 +489,7 @@ switch ($action) {
             $mail = null;
             if ($p && $e['art'] === 'F' && $e['status'] === 'genehmigt' && $was !== 'storniert' && ($b['mail'] ?? true) !== false
                 && ($was === 'eingetragen' || $artVorher !== 'F')) $mail = hr_fehlen_mail($p, $e, $alle, $me);
-            respond(['ok' => true, 'eintrag' => $p ? hr_eintrag_aus($e, $p, $frei) : null, 'hinweis' => $hinweis, 'mail' => $mail]);
+            respond(['ok' => true, 'eintrag' => $p ? hr_eintrag_aus($e, $p, $frei, true) : null, 'hinweis' => $hinweis, 'mail' => $mail]);
         }
 
         /* Gleittage gewähren ({person, tage, grund}; negative Anzahl = Korrektur mit Grund) oder eine Gewährung stornieren
@@ -521,7 +524,7 @@ switch ($action) {
                      'mail' => hr_mail_aus()] + hr_einstellungen_aus($einst));
         }
 
-        /* HR-Angaben eines Mitarbeiters: Abteilung, Position, Arbeitstage, im Urlaubsplan, Verfall des Resturlaubs (ja/nein),
+        /* HR-Angaben eines Mitarbeiters: Abteilung, Position, Arbeitstage (mit „arbeitstageAb“ = gültig ab), im Urlaubsplan, Verfall des Resturlaubs (ja/nein),
            Anspruch und Übertrag eines Jahres. Abteilung: „abteilungNr“ aus den Stammdaten (Stammdaten → Abteilungen, '' = keine);
            „abteilung“ als Text (ältere Oberfläche, ohne Stammdaten) – mit Stammdaten wird ein bekannter Name zur Nummer. */
         case 'mitarbeiter_hr_save': {
@@ -582,6 +585,9 @@ switch ($action) {
                 sort($at);
                 $werte['arbeitstage'] = $at;
             }
+            // geänderte Arbeitstage gelten ab diesem Tag; ohne Angabe (ältere Oberfläche) wie bisher auch rückwirkend
+            $tageAb = null;
+            if (($b['arbeitstageAb'] ?? '') !== '' && (($tageAb = hr_datum($b['arbeitstageAb'])) === null || $tageAb > hr_plus(hr_heute(), 3 * 366))) fail('Arbeitstage gültig ab: bitte ein gültiges Datum wählen.', 422);
             $jahr = null; $jv = null;
             if (array_key_exists('jahr', $b)) {
                 $jahr = hr_jahr_param($b['jahr']);
@@ -593,7 +599,7 @@ switch ($action) {
                 $jv = ['anspruch' => $zahl($b['anspruch'] ?? null, 'Urlaubsanspruch', 0), 'uebertrag' => $zahl($b['uebertrag'] ?? null, 'Übertrag', -100)];
             }
             $verfallVorher = null; $vertretungVorher = null; $eintrittVorher = null; $geburtVorher = null;
-            $p = with_lock('hr-personal', function () use ($b, $uid, $users, $ui, &$werte, &$jahr, &$jv, $me, &$verfallVorher, &$vertretungVorher, &$eintrittVorher, &$geburtVorher) {
+            $p = with_lock('hr-personal', function () use ($b, $uid, $users, $ui, &$werte, &$jahr, &$jv, $me, $tageAb, &$verfallVorher, &$vertretungVorher, &$eintrittVorher, &$geburtVorher) {
                 $roh = hr_personal_roh();
                 $verfallVorher = true;
                 foreach ($roh['personen'] as $e) if ($e['nutzer'] === $uid) { $verfallVorher = $e['verfall']; $vertretungVorher = $e['vertretung']; $eintrittVorher = $e['eintritt'] ?? null; $geburtVorher = $e['geburtsdatum'] ?? null; }
@@ -603,6 +609,11 @@ switch ($action) {
                 // (Reihenfolge im Plan) sind ohne Einfluss auf das Urlaubskonto und bleiben erlaubt. Unveränderte Werte (der
                 // Dialog schickt immer alle Felder) werden still übergangen, damit z. B. der eigene Name änderbar bleibt.
                 if ($uid === (string)$me['id']) hr_eigene_angaben_pruefen($werte, $jahr, $jv, $uid, $users[$ui]);
+                if ($tageAb !== null && isset($werte['arbeitstage'])) {
+                    $i = hr_eintrag_des_nutzers($roh, $uid);
+                    $ist = $i === null ? hr_person_norm([]) : $roh['personen'][$i];
+                    if ($werte['arbeitstage'] !== $ist['arbeitstage']) $werte = array_merge($werte, hr_arbeitstage_ab($ist, $werte['arbeitstage'], $tageAb));
+                }
                 if (($werte['vertretung'] ?? null) !== null) {
                     $idx = hr_personen_index(hr_personal());
                     $vp = $idx[$werte['vertretung']] ?? null;
@@ -629,6 +640,7 @@ switch ($action) {
             });
             $vtIdx = hr_personen_index(hr_personal());
             audit('hr', 'HR: Angaben von ' . $users[$ui]['name'] . ' geändert'
+                . (isset($werte['arbeitstageFrueher']) ? ' (Arbeitstage ab ' . hr_de($tageAb) . ': ' . implode(' ', array_map(function ($w) { return HR_WOCHENTAGE[$w]; }, $p['arbeitstage'])) . ')' : '')
                 . ($p['verfall'] !== $verfallVorher ? ($p['verfall'] ? ' (Resturlaub verfällt wieder am Verfallstag)' : ' (Resturlaub verfällt nicht mehr)') : '')
                 . ($p['vertretung'] !== $vertretungVorher ? ($p['vertretung'] ? ' (feste Vertretung: ' . (isset($vtIdx[$p['vertretung']]) ? hr_name($vtIdx[$p['vertretung']]) : $p['vertretung']) . ')' : ' (keine feste Vertretung mehr)') : '')
                 . (($p['eintritt'] ?? null) !== $eintrittVorher ? (($p['eintritt'] ?? null) ? ' (Eintritt ' . hr_de($p['eintritt']) . ')' : ' (kein Eintrittsdatum mehr)') : '')

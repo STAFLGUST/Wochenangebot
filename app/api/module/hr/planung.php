@@ -9,7 +9,7 @@ declare(strict_types=1);
    alle, die nicht geplant haben. Ab dem Planungsbeginn (Standard 01.10.) zeigt die Urlaubsseite den Stand; die Personalstelle erinnert per E-Mail an alle, die das Ziel noch nicht erreicht
    haben. Die Ansicht „Jahresplanung“ (nur Personalstelle – sie enthält alle Urlaubszeiträume; zusammen mit dem Kalender
    ließen sich sonst Krankheitstage ableiten, unabhängige Prüfung 03.11.2026) fasst alles zusammen: Stand je Mitarbeiter,
-   Zeitleiste, Konflikte je Antrag (Vertretung fehlt oder ist selbst abwesend, Überschneidung in der Abteilung, Urlaubssperre,
+   Zeitleiste, Konflikte je Antrag (Vertretung fehlt oder ist selbst abwesend, Antragsteller vertritt selbst jemanden, Überschneidung in der Abteilung, Urlaubssperre,
    über dem Resturlaub). Konfliktfreie Anträge lassen sich gesammelt genehmigen (hr.genehmigen, nie die eigenen). Nach dem
    Abschluss bekommt jeder Mitarbeiter seine Jahresübersicht per E-Mail.
    Vorplanung (Inhaber 10.11.2026): mit dem Schalter „Vorplanung“ beantragt ein Mitarbeiter mehrere Zeiträume des nächsten
@@ -168,10 +168,11 @@ function hr_einzeltage_hinweis(array $p, array $eintraege, array $e): ?string
    zusammenhängend). Urlaub der Vorplanung (beantragt, genehmigt, bis zum Stichtag erfasst) und $zusatz werden zu Blöcken
    zusammengefasst: aufeinanderfolgende Urlaubstage – auch über Tage ohne Arbeit (Wochenende, Feiertag, freier Tag),
    Gleittage und Schließtage hinweg (Fr + Mo ist ein Block). Ein Block mit genau einem Urlaubstag ist ein Einzeltag;
-   Schließtage (24.12./31.12.) zählen dabei nicht mit. Rückgabe: Daten der Einzeltage. */
+   Schließtage (24.12./31.12.) zählen dabei nicht mit. Blöcke reichen über den Jahreswechsel (Dezember davor, Januar danach),
+   gezählt werden nur Einzeltage des Jahres. Rückgabe: Daten der Einzeltage. */
 function hr_einzeltage(array $p, array $eintraege, int $jahr, array $pe, array $zusatz = []): array
 {
-    $jv = "$jahr-01-01"; $jb = "$jahr-12-31";
+    $jv = ($jahr - 1) . '-12-01'; $jb = ($jahr + 1) . '-01-31';
     $frei = hr_freie_tage($eintraege, $p['id']);
     $liste = $zusatz; $bruecke = [];
     foreach ($eintraege as $e) {
@@ -183,9 +184,9 @@ function hr_einzeltage(array $p, array $eintraege, int $jahr, array $pe, array $
     foreach ($liste as $e) foreach (hr_tage($p, $e['von'], $e['bis'], $jv, $jb, $frei) as $d) $urlaub[$d] = true;
     ksort($urlaub);
     $einzel = []; $block = []; $vorher = null;
-    $abschluss = function (array $b) use (&$einzel) {
+    $abschluss = function (array $b) use (&$einzel, $jahr) {
         $z = array_values(array_filter($b, function ($d) { return hr_schliesstag($d) === null; }));
-        if (count($z) === 1) $einzel[] = $z[0];
+        if (count($z) === 1 && substr($z[0], 0, 4) === (string)$jahr) $einzel[] = $z[0];
     };
     foreach (array_keys($urlaub) as $d) {
         if ($vorher !== null) {
@@ -234,6 +235,24 @@ function hr_vertretung_luecken(array $e, array $p, array $vp, array $eintraege, 
     foreach ($tage as $d) { if (isset($weg[$d])) $ab[] = $d; elseif (!isset($arbeit[$d])) $fr[] = $d; }
     return ['abwesend' => $ab, 'frei' => $fr];
 }
+/* Wen vertritt der Antragsteller an den Tagen seines Antrags? Abwesenheiten anderer (offen oder genehmigt), in denen er Vertretung
+   oder zusätzliche Vertretung ist, an Tagen, an denen beide sonst arbeiten; Schließtage zählen nicht. Bewusst ohne Blick auf die
+   Art: ein später in „Krank“ geänderter Urlaub behält seine Vertretung – fiele er hier weg, ließe sich die Krankheit ablesen.
+   Rückgabe [[vertretene Person, Tage[]], …] */
+function hr_vertritt(array $e, array $p, array $idx, array $eintraege): array
+{
+    $out = []; $weg = null;
+    foreach ($eintraege as $o) {
+        if (!in_array($p['id'], [$o['vertretung'] ?? null, $o['vertretung2'] ?? null], true) || $o['art'] === 'X' || !in_array($o['status'], HR_AKTIV, true) || !hr_planung_schnitt($o, $e)) continue;
+        $op = $idx[$o['person']] ?? null;
+        if (!$op || !$op['aktiv']) continue;
+        $weg ??= array_flip(hr_tage($p, $e['von'], $e['bis'], null, null, hr_freie_tage($eintraege, $p['id'])));
+        $tage = array_values(array_filter(hr_tage($op, $o['von'], $o['bis'], null, null, hr_freie_tage($eintraege, $op['id'])), function ($d) use ($weg) { return isset($weg[$d]) && hr_schliesstag($d) === null; }));
+        if ($tage) $out[] = [$op, $tage];
+    }
+    return $out;
+}
+
 /* Prüfung eines Zeitraums für einen eigenen Antrag – gemeinsam für hr_antrag, hr_vorplanung und die Vorschau
    hr_antrag_pruefen. Dieselben Regeln wie bisher im Antrag (vergangen, keine Arbeitstage, Gleittage-Konto, Sperre,
    Überschneidung, Vertretung Pflicht), dazu die Vertretungsprüfung (Inhaber 10.11.2026): ist die Vertretung im Zeitraum
@@ -398,7 +417,7 @@ function hr_daten_text(array $daten): string
 }
 
 /* Konflikte eines Urlaubsantrags in der Jahresplanung. Nur Namen und Zeiträume, nie Gründe anderer Abwesenheiten.
-   Arten: vertretung (fehlt, nicht im Urlaubsplan, selbst abwesend), abteilung (gleichzeitig weg – nicht an Schließtagen),
+   Arten: vertretung (fehlt, nicht im Urlaubsplan, selbst abwesend; oder vertritt selbst jemanden), abteilung (gleichzeitig weg – nicht an Schließtagen),
    sperre, rest, einzeltage ($einzel: Einzeltage der Vorplanung der Person, hr_einzeltage – mehr als einzeltageMax) */
 function hr_planung_konflikte(array $e, array $p, array $idx, array $eintraege, array $sperren, array $pe, float $verfuegbar, array $einzel = [], int $amStueck = 0): array
 {
@@ -429,6 +448,8 @@ function hr_planung_konflikte(array $e, array $p, array $idx, array $eintraege, 
             if ($l['frei']) $k[] = ['art' => 'vertretung', 'text' => 'Zusätzliche Vertretung ' . hr_name($vp2) . ' arbeitet an diesen Tagen nicht (' . hr_daten_text($l['frei']) . ')'];
         }
     }
+    // umgekehrt: in dieser Zeit selbst als Vertretung eingetragen (Urlaubsregel „Vertretung“: Überschneidungen sind nicht erlaubt)
+    foreach (hr_vertritt($e, $p, $idx, $eintraege) as [$op, $tage]) $k[] = ['art' => 'vertretung', 'text' => 'Vertritt in dieser Zeit ' . hr_name($op) . ' (' . hr_daten_text($tage) . ')'];
     foreach ($eintraege as $o) {
         if ($o['person'] === $v || $o['person'] === ($e['vertretung2'] ?? null)) continue;   // Vertretung: eigener Konflikt oben
         if ($weg = hr_gleichzeitig_weg($e, $p, $o, $idx[$o['person']] ?? null)) $k[] = ['art' => 'abteilung', 'text' => 'Gleichzeitig weg: ' . $weg];
@@ -473,7 +494,7 @@ function hr_planung(int $jahr, array $me): array
         $vp2 = ($e['vertretung2'] ?? null) ? ($idx[$e['vertretung2']] ?? null) : null;
         $antraege[] = ['id' => $e['id'], 'person' => $p['id'], 'name' => hr_name($p), 'abteilung' => $p['abteilung'], 'von' => $e['von'], 'bis' => $e['bis'],
                        'tage' => hr_tage_summe(hr_tage($p, $e['von'], $e['bis'], $jv, $jb, $freiJe[$p['id']] ??= hr_freie_tage($eintraege, $p['id']))),
-                       'status' => $e['status'], 'vertretung' => $vp ? hr_name($vp) : null, 'vertretung2' => $vp2 ? hr_name($vp2) : null, 'notiz' => (string)($e['notiz'] ?? ''),
+                       'status' => $e['status'], 'vertretung' => $vp ? hr_name($vp) : null, 'vertretung2' => $vp2 ? hr_name($vp2) : null, 'notiz' => implode(' · ', array_filter($eigen ? [hr_notizen($e)['notiz']] : hr_notizen($e), 'strlen')),
                        'eigen' => $eigen, 'konflikte' => $kon, 'frei' => $e['status'] === 'beantragt' && !$kon && !$eigen];
     }
     usort($antraege, function ($a, $b) { return [$a['von'], $a['name']] <=> [$b['von'], $b['name']]; });
@@ -589,7 +610,7 @@ function hr_planung_uebersicht_inhalt(array $p, array $eintraege, int $jahr, arr
     if ($k['uebertrag'] != 0) $konto[] = ['Übertrag aus ' . ($jahr - 1) . ' (voraussichtlich)', hr_tage_text((float)$k['uebertrag'])];
     $konto[] = ['Geplant (genehmigt)', hr_tage_text((float)$k['geplant'] + (float)$k['genommen'])];
     if ($k['beantragt']) $konto[] = ['Beantragt (noch nicht genehmigt)', hr_tage_text((float)$k['beantragt'])];
-    $konto[] = ['Noch nicht verplant', hr_tage_text((float)$k['verfuegbar']), true];
+    $konto[] = ['Noch nicht verplant', hr_tage_text((float)$k['rest'] - (float)$k['beantragt']), true];
     [$lt, $lh] = hr_mail_knopf();
     $text = "Hallo $vor,\n\n$satz\n\nIhr Urlaub $jahr\n" . ($zeilen ? hr_mail_tabelle_text(array_map(function ($z) { return [$z[0] . ' – ' . $z[3], $z[1]]; }, $zeilen)) : '  noch kein Urlaub eingetragen')
         . "\n\nUrlaubskonto $jahr\n" . hr_mail_tabelle_text($konto) . "\n\nIhr Jahr $jahr auf einen Blick\n" . hr_mail_jahr_text($jm) . $lt;

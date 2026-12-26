@@ -185,10 +185,11 @@ function hr_zeit_planen(array $e, ?array $me = null): array
     $tage = []; $gleich = 0; $abweichend = [];
     foreach ($l['eintraege'] as $x) {
         if (isset($mehrdeutig[$x['wer']]) || isset($eigeneZeilen[$x['wer']])) continue;
-        $pid = isset($zu[$x['wer']]) ? $zu[$x['wer']]['id'] : 'neu:' . $x['wer'];
+        $p = $zu[$x['wer']] ?? null;
+        $pid = $p ? $p['id'] : 'neu:' . $x['wer'];
         $code = $x['art'] . ($x['abzug'] ? '!' : '');
         for ($d = $x['von']; $d <= $x['bis']; $d = hr_plus($d, 1)) {
-            if (hr_wochentag($d) > 5 || hr_feiertag($d) !== null) continue;
+            if (hr_feiertag($d) !== null || (hr_wochentag($d) > 5 && !($p && hr_arbeitstag($p, $d)))) continue;   // Wochenende nur, wenn der Mitarbeiter dann arbeitet
             if (isset($belegt[$pid][$d])) {
                 if ($belegt[$pid][$d] === $x['art']) $gleich++;
                 else $abweichend[] = [$l['personen'][$x['wer']]['name'], $d, $belegt[$pid][$d], $x['art'], isset($korrigiert[$pid][$d])];
@@ -236,7 +237,7 @@ function hr_zeit_vorschau(array $e, array $me): array
     $proPerson = [];
     foreach ($pl['neuE'] as $x) {
         $k = $x['art'] . (!empty($x['urlaubAbzug']) ? '!' : '');
-        $proPerson[$x['person']][$k] = ($proPerson[$x['person']][$k] ?? 0) + count(hr_tage(['arbeitstage' => [1, 2, 3, 4, 5]], $x['von'], $x['bis']));
+        $proPerson[$x['person']][$k] = ($proPerson[$x['person']][$k] ?? 0) + count(hr_tage($pl['personen'][$x['person']] ?? ['arbeitstage' => [1, 2, 3, 4, 5]], $x['von'], $x['bis']));
     }
     foreach ($proPerson as $pid => $arten) {
         $n['neu']++;
@@ -258,7 +259,7 @@ function hr_zeit_vorschau(array $e, array $me): array
     if ($pl['abtFremd']) $h[] = ['stufe' => 'warn', 'text' => 'Nicht in den Stammdaten (Stammdaten → Abteilungen), daher nicht übernommen: Abteilung '
         . implode(', ', array_map(function ($a) { return "„{$a}“"; }, $pl['abtFremd'])) . '. Bitte dort anlegen oder im Mitarbeiter wählen.'];
     if ($l['unbekannt']) $h[] = ['stufe' => 'warn', 'text' => 'Nicht übernommen (unbekannte Arten): ' . implode(', ', array_map(function ($k, $v) { return "„{$k}“ ({$v}×)"; }, array_keys($l['unbekannt']), $l['unbekannt'])) . '.'];
-    $h[] = ['stufe' => 'info', 'text' => 'Übernommene Einträge gelten als genehmigt. „Krank ohne AU“ mit „Abgezogen vom Urlaub“ zählt wie in der Zeiterfassung gegen den Urlaubsanspruch.'];
+    $h[] = ['stufe' => 'info', 'text' => 'Übernommene Einträge gelten als genehmigt. „Krank ohne AU“ mit „Abgezogen vom Urlaub“ wird als Krank übernommen und zählt hier nicht gegen den Urlaub.'];
     return ['zahlen' => $n, 'zeilen' => array_slice($z, 0, 500), 'hinweise' => $h, 'stand' => $pl['stand']];
 }
 

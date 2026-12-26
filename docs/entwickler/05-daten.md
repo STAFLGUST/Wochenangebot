@@ -525,6 +525,11 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
 
 - **`hr-personal`**: `{"rev": 3, "personen": [{"id": "u0123456789ab", "nutzer": "u0123456789ab", "vorname": "…", "nachname": "…", "abteilung": "Lager", "pos": 10, "arbeitstage": [1,2,3,4,5], "aktiv": true, "jahre": {"2026": {"anspruch": 30, "uebertrag": 2.5}}, "personalnummer": "", "verfall": true, "geaendert": "…"}]}`.
   Ohne gespeicherte Angaben gelten Standardwerte; Einträge ohne Mitarbeiter bleiben als Altbestand lesbar.
+  `arbeitstageFrueher` (seit 26.12.2026, optional): `[{"bis": "2026-12-31", "tage": [1,2,3,4,5]}]`, aufsteigend – die Arbeitstage
+  bis zu diesem Tag; danach gilt `arbeitstage` (`hr_arbeitstage`). So bleiben genommener Urlaub, Übertrag und Excel vergangener
+  Zeiträume gleich, wenn jemand seine Arbeitstage wechselt. `mitarbeiter_hr_save` legt den Abschnitt an, wenn `arbeitstageAb`
+  (erster Tag der neuen Arbeitstage) mitkommt; ohne Angabe gelten geänderte Arbeitstage wie früher auch rückwirkend. Rückfall:
+  die Vorversion kennt nur `arbeitstage` (die neuesten) und rechnet damit wieder alle Jahre; das Feld bleibt stehen.
   `verfall` (seit 03.11.2026, optional): `false` = der Resturlaub aus dem Vorjahr verfällt für diese Person nicht; fehlt
   das Feld oder ist es `true`, verfällt er am Verfallstag (`hr-einstellungen.uebertragBis`).
   `eintritt` (seit 11.11.2026, optional, `JJJJ-MM-TT` oder `null`): erster Arbeitstag. `jahre.*.anspruch` ist der volle
@@ -552,11 +557,17 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   seit 10.11.2026 – fehlt das Feld: keine), `geaendert`, `import` (seit 23.11.2026, nur bei `quelle: zeiterfassung`:
   `{person, von, bis}` des Imports, festgehalten beim ersten Ändern durch die Personalstelle – ein erneuter Import bucht diese
   Tage nicht wieder, sie erscheinen als „abweichend, nicht übernommen“; vorher geänderte Einträge haben das Feld nicht, dort
-  zählt nur der aktuelle Zeitraum),
+  zählt nur der aktuelle Zeitraum), `notizIntern` (seit 26.12.2026: Notiz der Personalstelle aus „Abwesenheit eintragen“; geht nur
+  an `hr.verwalten`, nie an den Mitarbeiter – `notiz` ist seitdem nur die Notiz des Mitarbeiters an seinem Antrag und bleibt
+  bei Änderungen der Personalstelle stehen. Fehlt das Feld, gilt `notiz` an Einträgen der Personalstelle und an von ihr
+  geänderten Anträgen als intern (`hr_notizen`). Rückfall: die Vorversion zeigt `notizIntern` nirgends an und behält das Feld),
   `urlaubAbzug` (in der Zeiterfassung vom Urlaub abgezogene Krankheit – nur Hinweis für die Personalstelle; Krankheit
   zählt in `hr_konto` nie gegen den Urlaub, Inhaber 30.10.2026). Überschneidungen (`hr_kollision`) gelten nur zwischen aktiven
   Einträgen derselben Gruppe: Abwesenheiten (U/K/G/F) untereinander und freie Tage (X) untereinander – ein freier Tag in
   einer Urlaubswoche zählt dort nur nicht mit.
+  `hr_verwaltung` liefert je Eintrag `stand` (`hr_stand`, Kennung des gespeicherten Eintrags); `hr_eintrag_save` lehnt mit einem
+  veralteten `stand` ab (409, auch beim Stornieren) – ohne `stand` (ältere Oberflächen) wie bisher. Ebenso die E-Mail-Einstellungen:
+  `mail.einstStand` beim Laden, `stand` in `hr_mail_save` (ohne die Vermerke der automatischen Versände).
   Zeilen im Kalender (`hr_monat`, Inhaber 11.11.2026): Mitarbeiter bekommen nur die Personen ihrer eigenen Abteilung
   (`hr_gleiche_abteilung`) und sich selbst – ohne eigene Person im Urlaubsplan keine, ohne Abteilung nur die eigene;
   `hr.verwalten` und `hr.uebersicht` bekommen alle (Antwortfeld `alleAbteilungen`). Die Vertretungsprüfung und andere
@@ -577,6 +588,10 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   jede abteilungsübergreifende Vertretung) trägt die Personalstelle die feste Vertretung in den Stammdaten ein
   (`hr-personal.vertretung`, Verwaltung → Mitarbeiter). Die feste Vertretung bleibt immer erlaubt, auch über die
   Abteilungsgrenze; nur eine frei gewählte **zusätzliche** Vertretung muss aus der eigenen Abteilung kommen.
+  **Umgekehrt** (`hr_vertritt`, seit 26.12.2026): beantragt jemand Urlaub für Tage, an denen er selbst als Vertretung eingetragen
+  ist, wird der Antrag angenommen; Genehmigende sehen es am Antrag (`vertritt` in `hr_offen`/`hr_verwaltung` – mit Namen nur, wen sie
+  im Kalender oder unter „Gleichzeitig weg“ ohnehin sehen, sonst „eine Person aus einer anderen Abteilung“), die Jahresplanung
+  meldet einen Konflikt `vertretung`. Die Art der Abwesenheit spielt keine Rolle und wird nie genannt.
   Sichtbarkeit im Kalender (`hr_monat` → `hr_zeile`, Antwortfeld `sicht`, seit 11.11.2026; `voll` bleibt für ältere Seiten):
   `voll` = Personalstelle (Art, offene Anträge mit „?“, freie Tage „x“; die eigene Zeile sieht jeder so), `kollege` = nur „A“
   (nur genehmigt, nie der Grund), `urlaub` = Recht `hr.kalender` (sensibel, einzeln vergeben), je Zeile nur für Kollegen der
@@ -612,7 +627,7 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   bleibt bis zum nächsten Beginn das Planungsjahr (`hr_planung_jahr`); sonst liegt der Stichtag wie bisher im Jahr davor.
   `abschluss` je Jahr setzt `hr_planung_abschluss` (Verwaltung → Urlaub speichert ihn nie mit).
   Vorplanung = Urlaub des Planungsjahres, erfasst bis zum Stichtag (`hr_vorplanung_eintrag`); Einzeltage berechnet
-  `hr_einzeltage` (Blöcke über Wochenende, Feiertage, freie Tage, Gleittage und Schließtage hinweg).
+  `hr_einzeltage` (Blöcke über Wochenende, Feiertage, freie Tage, Gleittage, Schließtage und den Jahreswechsel hinweg).
   `amStueckMax` (seit 11.11.2026, optional, ganze Zahl 0–60, Standard 15, 0 = keine Prüfung): höchstens so viele Arbeitstage
   Urlaub am Stück je Antrag bzw. Vorplanung (`hr_am_stueck_block`) – Wochenenden, Feiertage, freie Tage, Schließtage und
   Gleittage verbinden, gezählt werden Arbeitstage mit Urlaub (Freitag plus ab Montag 15 Tage = 16); die Personalstelle trägt
@@ -623,6 +638,11 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   Antrag nur für diese Tage wird abgelehnt; kein „gleichzeitig weg“, Weihnachtssperre bis 23.12.
   `ueberziehenMax` (seit 10.11.2026, optional, 0–30 in halben Tagen, Standard 4): so viele Tage darf ein Urlaubsantrag bzw. eine
   Vorplanung über die verfügbaren Tage gehen – nur mit Bestätigung (`ueberziehen: true`), darüber immer abgelehnt.
+  Verfügbar (`hr_konto`, Feld `verfuegbar`) ist, was über das ganze Jahr bleibt, wenn alle offenen Anträge genehmigt würden:
+  Übertrag, der am Verfallstag verfällt, deckt nur Urlaub bis dahin (`verfuegbar_frist` = dafür noch frei), offene Anträge des
+  Vorjahres mindern den Übertrag, und ein Antrag im Dezember zählt auch gegen den schon verplanten Urlaub des Folgejahres.
+  Gleittage ebenso (`hr_gleit_konto`: derselbe Tag geht nicht im Dezember und im Januar). Dieselbe Zahl gilt in
+  Antrag, Vorschau, Vorplanung (`hr_ueberzug`), für Genehmigende (`ueberzug` je Antrag) und in der Jahresplanung (Konflikt `rest`).
   `mailVerlauf` kennt dazu die Arten `planung` und `jahresuebersicht` (mit `jahr`); E-Mails an Vertretungen stehen nur im Protokoll.
   E-Mails der Urlaubsverwaltung (`module/hr/mail.php`, optional): `mail` = `{"monat": {"an": false, "stand": "2026-10"},
   "test": {"an": false, "adresse": ""}, "steuerberater": {"an": false, "adresse": "", "tag": 5, "stand": "2026-11"}}` –
