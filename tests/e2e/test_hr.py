@@ -3082,6 +3082,22 @@ check('Import aus der Zeiterfassung: Samstag nur für den, der samstags arbeitet
 aufraeumen(ids['rita'], ids['viktor'])
 angaben('rita', arbeitstage=[1, 2, 3, 4, 5])
 
+# HRC-15: Urlaub über den Jahreswechsel ist ein Block – kein Einzeltag; ein einzelner Tag im Januar bleibt einer
+PHP_EINZEL = ("define('WA_API', true); function ortstag($t) { return substr($t, 0, 10); } function store_read($n) { return []; } require $argv[1]; [$jahr, $l] = json_decode($argv[2], true);"
+              "$p = hr_person_norm(['id' => 'p']); $e = []; foreach ($l as $i => [$art, $von, $bis]) $e[] = ['id' => \"e$i\", 'person' => 'p', 'art' => $art, 'von' => $von, 'bis' => $bis, 'status' => 'beantragt', 'erfasst' => ['t' => '2026-12-01T10:00:00Z']];"
+              "echo json_encode(hr_einzeltage($p, $e, $jahr, hr_planung_einst()));")
+
+
+def einzeltage(jahr, *l):
+    return json.loads(subprocess.run(['php', '-r', PHP_EINZEL, HR_PHP, json.dumps([jahr, l])], check=True, capture_output=True, text=True).stdout)
+
+
+ez_ = [einzeltage(2027, ['U', '2026-12-28', '2027-01-04']), einzeltage(2027, ['U', '2026-12-28', '2026-12-30'], ['U', '2027-01-04', '2027-01-04']),
+       einzeltage(2027, ['U', '2027-01-04', '2027-01-04']), einzeltage(2027, ['U', '2026-12-28', '2026-12-29'], ['U', '2027-01-04', '2027-01-04']),
+       einzeltage(2027, ['U', '2027-12-30', '2028-01-05']), einzeltage(2026, ['U', '2026-12-30', '2027-01-08']), einzeltage(2027, ['U', '2026-12-10', '2026-12-10'])]
+check('Einzelne Urlaubstage: Block über den Jahreswechsel (ein Antrag oder zwei) ist kein Einzeltag; allein stehender 04.01. und Lücke am 30.12. schon; Tage anderer Jahre zählen nicht (HRC-15)',
+      ez_ == [[], [], ['2027-01-04'], ['2027-01-04'], [], [], []], ez_)
+
 check('keine JavaScript-Fehler', not fehler, fehler)
 
 print(f'{sum(res)}/{len(res)} passed')

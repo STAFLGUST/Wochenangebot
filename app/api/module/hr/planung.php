@@ -168,10 +168,11 @@ function hr_einzeltage_hinweis(array $p, array $eintraege, array $e): ?string
    zusammenhängend). Urlaub der Vorplanung (beantragt, genehmigt, bis zum Stichtag erfasst) und $zusatz werden zu Blöcken
    zusammengefasst: aufeinanderfolgende Urlaubstage – auch über Tage ohne Arbeit (Wochenende, Feiertag, freier Tag),
    Gleittage und Schließtage hinweg (Fr + Mo ist ein Block). Ein Block mit genau einem Urlaubstag ist ein Einzeltag;
-   Schließtage (24.12./31.12.) zählen dabei nicht mit. Rückgabe: Daten der Einzeltage. */
+   Schließtage (24.12./31.12.) zählen dabei nicht mit. Blöcke reichen über den Jahreswechsel (Dezember davor, Januar danach),
+   gezählt werden nur Einzeltage des Jahres. Rückgabe: Daten der Einzeltage. */
 function hr_einzeltage(array $p, array $eintraege, int $jahr, array $pe, array $zusatz = []): array
 {
-    $jv = "$jahr-01-01"; $jb = "$jahr-12-31";
+    $jv = ($jahr - 1) . '-12-01'; $jb = ($jahr + 1) . '-01-31';
     $frei = hr_freie_tage($eintraege, $p['id']);
     $liste = $zusatz; $bruecke = [];
     foreach ($eintraege as $e) {
@@ -183,9 +184,9 @@ function hr_einzeltage(array $p, array $eintraege, int $jahr, array $pe, array $
     foreach ($liste as $e) foreach (hr_tage($p, $e['von'], $e['bis'], $jv, $jb, $frei) as $d) $urlaub[$d] = true;
     ksort($urlaub);
     $einzel = []; $block = []; $vorher = null;
-    $abschluss = function (array $b) use (&$einzel) {
+    $abschluss = function (array $b) use (&$einzel, $jahr) {
         $z = array_values(array_filter($b, function ($d) { return hr_schliesstag($d) === null; }));
-        if (count($z) === 1) $einzel[] = $z[0];
+        if (count($z) === 1 && substr($z[0], 0, 4) === (string)$jahr) $einzel[] = $z[0];
     };
     foreach (array_keys($urlaub) as $d) {
         if ($vorher !== null) {
