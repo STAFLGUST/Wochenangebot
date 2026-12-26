@@ -1331,6 +1331,8 @@
     return true;
   }
   $('#dlg-kunde').addEventListener('cancel', (e) => { if (!kuSchliessenOk()) e.preventDefault(); });
+  // Wer nach dem Hinweis weiterarbeitet, wird beim nächsten Schließen wieder gewarnt
+  for (const art of ['input', 'click']) $('#dlg-kunde').addEventListener(art, (e) => { if (!e.target.closest('[data-schliessen]')) kuWarnung = ''; });
   // Nach dem Schließen des Kundenblatts die aktuelle Ansicht mit den neuen Werten zeichnen
   /* Pop-up zu: die Liste dahinter neu zeichnen, ohne dass sie springt (amOrt). Der Browser hat den Fokus beim Schließen schon
      auf den Knopf gesetzt, der das Pop-up geöffnet hat – das Neuzeichnen ersetzt ihn, darum bekommt der neue Knopf an derselben
@@ -1395,5 +1397,12 @@
     // Zurück von der Bestätigung bei Keycloak („Angebot senden“): Kunden-Pop-up und Fenster mit denselben Angaben wieder öffnen
     if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.fortsetzen(CK).catch(() => toast('Das Fenster „Angebot senden“ ließ sich nicht wieder öffnen.', true));
   }
+  /* Seite über Nacht offen: „heute“ und „Heute dran“ kommen vom Server. Wer am neuen Tag zurückkommt, bekommt sie neu – nie über
+     ein offenes Fenster hinweg, dort können Eingaben stehen */
+  const tagBerlin = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+  const geladenAm = tagBerlin();
+  const neuerTag = () => { if (!document.hidden && tagBerlin() !== geladenAm && !$('dialog[open]')) location.reload(); };
+  document.addEventListener('visibilitychange', neuerTag);
+  window.addEventListener('focus', neuerTag);
   laden().catch(() => fehler('Keine Verbindung zum Server.'));
 })();

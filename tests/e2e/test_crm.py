@@ -45,6 +45,7 @@ import json
 import os
 import re
 import sys
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -1320,6 +1321,15 @@ with sync_playwright() as p:
     pg.fill('#au-user', 'verena'); pg.fill('#pw1', 'Leserin-Zugang-1'); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
     pg.goto(B + '/module/crm/#cockpit'); pg.wait_for_selector('#tab-cockpit .crm-ck-raster')
     check('ohne Recht MHD-Ware: keine Kachel im Cockpit', pg.locator('.crm-ck-mhdkarte').count() == 0)
+    # Seite über Nacht offen: am neuen Tag lädt sie neu, am selben Tag nicht
+    pg.clock.install(); pg.reload(); pg.wait_for_selector('#tab-cockpit .crm-ck-raster'); pg.evaluate('window.geblieben = true')
+    pg.evaluate("window.dispatchEvent(new Event('focus'))")
+    check('zurück im Fenster am selben Tag: bleibt', pg.evaluate('window.geblieben === true'))
+    pg.clock.set_system_time(time.time() * 1000 + 86400000)
+    with pg.expect_navigation():
+        pg.evaluate("window.dispatchEvent(new Event('focus'))")
+    pg.wait_for_selector('#tab-cockpit .crm-ck-raster')
+    check('… am nächsten Tag: „Heute dran“ neu geladen', pg.evaluate('window.geblieben === undefined'))
     ctx.close()
     br.close()
 
@@ -1779,6 +1789,35 @@ with sync_playwright() as p:
         pg.click('#dlg-senden button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
         pg.click('[data-ez="liste"]'); pg.wait_for_selector('.crm-ez-liste')
         check(f'{breite}px: zurück zur Liste – neues Angebot steht oben', nr in pg.inner_text('.crm-ez-liste li:first-child'))
+        if breite == 1280:
+            def ez_titel(t): return [x for x in A.call('einzel_liste')[1]['list'] if x['titel'] == t]
+
+            def ez_neu(titel):
+                pg.click('[data-ez="neu"]'); pg.wait_for_selector('#ez-suche')
+                pg.click('[data-ez="frei"]'); pg.fill('tr[data-pos="0"] [data-p="name"]', 'Freie Position'); pg.fill('[data-k="titel"]', titel)
+            # Antwort angehalten: Doppelklick auf „Speichern“ legt nur ein Angebot an, Eingaben sind solange gesperrt
+            wartend = []
+            pg.route('**/api/?action=crm_einzel_save*', lambda r: wartend.append(r))
+            ez_neu('Doppelklick'); pg.dblclick('[data-ez="speichern"]')
+            check('Speichern läuft: Reiter gesperrt, keine Eingabe geht verloren', len(wartend) == 1 and pg.evaluate("document.querySelector('[data-k=titel]').closest('[inert]') !== null"), len(wartend))
+            wartend.pop().continue_()
+            pg.wait_for_function("document.querySelector('.crm-ez-titel h3').textContent.startsWith('E-') && !document.querySelector('.crm-ez-titel').closest('[inert]')")
+            check('Doppelklick auf „Speichern“: genau ein Einzelangebot', len(ez_titel('Doppelklick')) == 1, ez_titel('Doppelklick'))
+            # Kundenwechsel, während gespeichert wird: das Angebot erscheint nicht beim nächsten Kunden
+            pg.click('[data-ez="liste"]'); pg.wait_for_selector('.crm-ez-liste'); ez_neu('Kundenwechsel'); pg.click('[data-ez="speichern"]')
+            pg.click('#dlg-kunde [data-schliessen]')
+            check('Schließen warnt wieder, auch wenn vor dem Speichern schon einmal gewarnt wurde', pg.is_visible('#dlg-kunde'))
+            pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+            pg.locator('#k-tabelle button[data-oeffnen]:not([data-oeffnen="kaaa111111111"])').locator('visible=true').first.click(); pg.wait_for_selector('#dlg-kunde[open]')
+            pg.click('#kunde-reiter [data-ku-tab="angebote"]'); pg.wait_for_selector('[data-ku-panel="angebote"] [data-ez="neu"]')
+            with pg.expect_response('**/api/?action=crm_einzel_save*'):
+                wartend.pop().continue_()
+            pg.wait_for_load_state('networkidle')
+            check('Kundenwechsel beim Speichern: Angebot bleibt beim ersten Kunden, der zweite zeigt seine Liste', pg.locator('.crm-ez-titel').count() == 0 and [x['kid'] for x in ez_titel('Kundenwechsel')] == ['kaaa111111111'],
+                  (pg.inner_text('[data-ku-panel="angebote"]')[:200], ez_titel('Kundenwechsel')))
+            pg.unroute('**/api/?action=crm_einzel_save*')
+            for x in ez_titel('Doppelklick') + ez_titel('Kundenwechsel'):   # die Karte „Angebote“ zeigt nur die neuesten
+                A.call('einzel_loeschen', {'id': x['id']})
         pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
         ctx.close()
     br.close()
@@ -1892,6 +1931,11 @@ with sync_playwright() as p:
     ctx, pg = cockpit('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
     check('Vorbereitung: Kunde nicht unter „Heute dran“', dran(pg).count() == 0)
     pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle'); pg.click('#k-tabelle [data-oeffnen="kccc333333333"]'); pg.wait_for_selector('#dlg-kunde[open] #ku-schritt')
+    # schnell geschlossen und wieder geöffnet: der Browser meldet das Schließen erst danach – gespeichert wird trotzdem beim offenen Kunden
+    # (die Meldungen kommen in der Reihenfolge des Schließens: ist die des zweiten, leeren Fensters da, war die erste durch)
+    pg.evaluate('''() => new Promise((fertig) => { const d = document.querySelector('#dlg-kunde'), p = document.body.appendChild(document.createElement('dialog'));
+      p.addEventListener('close', () => { p.remove(); fertig(); }); p.show(); d.close(); p.close();
+      document.querySelector('#k-tabelle [data-oeffnen="kccc333333333"]').click(); })''')
     pg.click('#dlg-kunde [data-ku-tab="kundenblatt"]'); pg.fill('[data-blatt="wiedervorlage"]', HEUTE); pg.press('[data-blatt="wiedervorlage"]', 'Tab')
     pg.wait_for_function("document.querySelector('#blatt-status').textContent.includes('Gespeichert')")
     pg.click('#dlg-kunde [data-schliessen]'); pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')

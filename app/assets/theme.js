@@ -136,7 +136,12 @@ window.addEventListener('click', function (e) {
   }, true);
   window.addEventListener('close', function (e) {
     var d = e.target;
-    if (d && d.nodeName === 'DIALOG') { d.removeAttribute('data-geaendert'); d.removeAttribute('data-warnung'); d.__staflFelder = null; if (el) el.classList.remove('zeigen'); }
+    if (!d || d.nodeName !== 'DIALOG') return;
+    frei(d);
+    if (el) el.classList.remove('zeigen');
+    // Der Browser meldet das Schließen erst danach. Ist dasselbe Fenster dann schon wieder offen (nächster Kunde, zweite
+    // Rückfrage), gälte die Meldung sonst dem neuen Inhalt: Kunde vergessen, Rückfrage als „Abbrechen“ beantwortet
+    if (d.open) e.stopImmediatePropagation();
   }, true);
   // Gespeichert: Seiten, deren Fenster nach erfolgreichem Speichern offen bleibt, melden das (STAFL_FENSTER.gespeichert);
   // Abschicken allein zählt nicht – schlägt das Speichern fehl, bleiben die Eingaben geschützt. Zurücksetzen des Formulars
