@@ -188,10 +188,17 @@
 
   /* ================= Meine Woche ================= */
   async function ladeWoche() {
-    const q = `&kw=${encodeURIComponent(S.kw)}` + (S.wer ? `&wer=${encodeURIComponent(S.wer)}` : '');
-    const r = await api('rewe_woche', null, q);
+    const { kw, wer } = S;
+    const r = await api('rewe_woche', null, `&kw=${encodeURIComponent(kw)}` + (wer ? `&wer=${encodeURIComponent(wer)}` : ''));
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Die Woche konnte nicht geladen werden'), true); return; }
+    if (kw !== S.kw || wer !== S.wer) return;   // inzwischen andere Woche oder Liste gewählt
+    if (r.status !== 200 || !r.data.ok) {
+      toast(fehlerText(r, 'Die Woche konnte nicht geladen werden'), true);
+      if (!S.woche) return;
+      S.kw = S.woche.kw; S.wer = S.woche.wer; $('#rw-w-wer').value = S.wer;   // es bleibt bei der gezeigten Woche und Liste
+      if (S.tab === 'woche') history.replaceState(null, '', '#woche/' + S.kw);
+      return;
+    }
     S.woche = r.data.woche; S.alle = null;   // Suche über alle Listen lädt bei Bedarf neu (frischer Stand)
     if (brauchtAlle()) ladeAlle();
     renderWoche();
@@ -562,10 +569,16 @@
   $('#rw-m-neu').addEventListener('click', () => oeffneMarkt(null));
 
   async function ladeAkte(id) {
+    if (!S.akte || S.akte.markt.id !== id) { S.akte = null; $('#rw-akte').innerHTML = '<p class="rw-hilfe">Wird geladen …</p>'; }
     const r = await api('rewe_markt', null, '&id=' + encodeURIComponent(id));
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (id !== S.akteId) return;   // inzwischen anderer Markt
     if (r.status === 404) { toast('Markt nicht gefunden.', true); zeigeTab('maerkte'); return; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Die Akte konnte nicht geladen werden'), true); return; }
+    if (r.status !== 200 || !r.data.ok) {
+      const t = fehlerText(r, 'Die Akte konnte nicht geladen werden');
+      if (S.akte) toast(t, true); else $('#rw-akte').innerHTML = `<p class="rw-meldung">${esc(t)}</p>`;
+      return;
+    }
     S.akte = r.data;
     renderAkte();
   }
@@ -1179,10 +1192,17 @@
 
   /* ================= Wochenabschluss ================= */
   async function ladeAbschluss() {
-    $('#rw-a-titel').textContent = `Wochenabschluss · ${kwKurz(S.aKw)}`;
-    const r = await api('rewe_abschluss', null, '&kw=' + encodeURIComponent(S.aKw));
+    const kw = S.aKw;
+    const r = await api('rewe_abschluss', null, '&kw=' + encodeURIComponent(kw));
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Der Wochenabschluss konnte nicht geladen werden'), true); return; }
+    if (kw !== S.aKw) return;   // inzwischen andere Woche gewählt
+    if (r.status !== 200 || !r.data.ok) {
+      toast(fehlerText(r, 'Der Wochenabschluss konnte nicht geladen werden'), true);
+      if (!S.abschluss) return;
+      S.aKw = S.abschluss.kw;   // es bleibt bei der gezeigten Woche
+      if (S.tab === 'abschluss') history.replaceState(null, '', '#abschluss/' + S.aKw);
+      return;
+    }
     S.abschluss = r.data.abschluss; renderAbschluss();
   }
   function balken(liste, cls) {
@@ -1192,6 +1212,7 @@
   }
   function renderAbschluss() {
     const a = S.abschluss;
+    $('#rw-a-titel').textContent = `Wochenabschluss · ${kwKurz(a.kw)}`;
     $('#rw-a-sub').textContent = `Lieferwoche ${zeitraum(a.kw)} · Bestellungen aller Listen · Erfassung in WinAB als Einzelauftrag je Markt`;
     const dGeplant = a.dauerOffen.filter((m) => m.art === 'geplant'), dOhne = a.dauerOffen.filter((m) => m.art !== 'geplant');
     const offen = a.offen.length + dOhne.length;   // geplante Daueraufträge werden zum Bestellschluss automatisch bestellt
@@ -1239,23 +1260,26 @@
   $('#rw-a-zurueck').addEventListener('click', () => { S.aKw = kwPlus(S.aKw, -1); zeigeTab('abschluss', S.aKw); });
   $('#rw-a-vor').addEventListener('click', () => { S.aKw = kwPlus(S.aKw, 1); zeigeTab('abschluss', S.aKw); });
   $('#rw-a-export').addEventListener('click', async () => {
+    if (!S.abschluss) return;
+    const { kw } = S.abschluss;   // die gezeigte Woche, auch während eine andere geladen wird
     let res;
     $('#rw-a-export').disabled = true;
     try {
-      res = await fetch(API + '?action=rewe_export', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify({ kw: S.aKw }) });
+      res = await fetch(API + '?action=rewe_export', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify({ kw }) });
     } catch { toast('Keine Verbindung zum Server.', true); $('#rw-a-export').disabled = false; return; }
     if (res.status === 401) { zeigeAnmeldung(); return; }
     if (!res.ok) { let d = {}; try { d = await res.json(); } catch { /* keine JSON-Antwort */ } toast(d.error || `Excel konnte nicht erstellt werden (${res.status}).`, true); $('#rw-a-export').disabled = false; return; }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(await res.blob()); a.download = `REWE_WinAB_${S.aKw.replace('-', '_KW')}.xlsx`;
+    a.href = URL.createObjectURL(await res.blob()); a.download = `REWE_WinAB_${kw.replace('-', '_KW')}.xlsx`;
     document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     toast('Excel erstellt'); ladeAbschluss();
   });
   $('#rw-a-erfasst').addEventListener('click', async () => {
-    const r = await api('rewe_erfasst', { kw: S.aKw, erfasst: !S.abschluss.erfasst });
+    const { kw, erfasst } = S.abschluss;
+    const r = await api('rewe_erfasst', { kw, erfasst: !erfasst });
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); return; }
-    toast(r.data.erfasst ? `${kwText(S.aKw)} als in WinAB erfasst markiert` : 'Haken zurückgenommen'); ladeAbschluss();
+    toast(r.data.erfasst ? `${kwText(kw)} als in WinAB erfasst markiert` : 'Haken zurückgenommen'); ladeAbschluss();
   });
 
   /* ================= Einstellungen ================= */

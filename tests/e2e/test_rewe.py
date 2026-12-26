@@ -1381,6 +1381,23 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelector('#rw-akte .rw-verlaufsliste').innerText.includes('Nur einmal')")
     neu_ = [m for m in LE.call('rewe_maerkte')[1]['maerkte'] if m['ort'] == 'Doppeldorf']
     check('Doppelklick auf „Speichern“: ein Markt, eine Notiz', len(neu_) == 1 and [n['text'] for n in LE.call('rewe_markt&id=' + neu_[0]['id'])[1]['notizen']].count('Nur einmal') == 1, neu_)
+    # Überschrift, Adresse und Inhalt gehören zusammen: fehlgeschlagenes Laden, verspätete Antwort
+    pg.goto(B + f'/module/rewe/#abschluss/{ABFRAGE}'); pg.wait_for_selector('.rw-schritte')
+    stand_ = lambda: (pg.inner_text('#rw-a-titel'), pg.inner_text('#rw-a-sub'), pg.url.split('#')[1])   # noqa: E731
+    vorher_ = stand_()
+    pg.route('**/api/?action=rewe_abschluss*', lambda r: r.abort()); pg.click('#rw-a-vor')
+    check('Wochenabschluss: nächste Woche lädt nicht – Titel, Inhalt und Adresse bleiben bei der gezeigten Woche',
+          warte_auf(pg, "document.querySelector('#rw-toast.fehler.zeigen')") and stand_() == vorher_, (vorher_, stand_()))
+    pg.unroute('**/api/?action=rewe_abschluss*')
+    akte_ = {m['ort']: m['id'] for m in LE.call('rewe_maerkte')[1]['maerkte']}
+    halten = []
+    pg.route('**/api/?action=rewe_markt&id=' + akte_['Musterdorf'], lambda r: halten.append(r))
+    pg.evaluate(f"location.hash = '#markt/{akte_['Musterdorf']}'"); bis(lambda: (len(halten) == 1, len(halten)))
+    pg.evaluate(f"location.hash = '#markt/{akte_['Neustadt']}'"); pg.wait_for_selector('#rw-akte h1:text-is("Neustadt")')
+    with pg.expect_response(lambda r: 'rewe_markt&id=' + akte_['Musterdorf'] in r.url):
+        halten[0].continue_()
+    pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('Marktakte: verspätete Antwort des vorigen Marktes ändert nichts', pg.inner_text('#rw-akte h1') == 'Neustadt', pg.inner_text('#rw-akte h1'))
     ctx.close()
 
     ctx, pg = anmelden('otto', 'Ohne-Konto-66', '198.51.100.15', ziel='#rw-err:not([hidden])')
