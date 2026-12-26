@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 191 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+5 Dateien, 198 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/rewe.php`
 
@@ -201,6 +201,9 @@ _STAFL-Plattform · REWE – Oberfläche der Vordisposition Dry Aged_
 - `toast(text, fehlerhaft, aktion)` – Hinweis unten; mit aktion ({text, fn}) zusätzlich ein Knopf (z. B. „Rückgängig“), dann länger sichtbar
 - `fehler(text)`
 - `zeigeAnmeldung()`
+- `zeichne(ziel, html)` – Neu zeichnen, ohne Eingaben zu stören: Aus html wird nur übernommen, was sich gegenüber dem gezeigten Inhalt geändert hat.
+- `kinderAngleichen(alt, neu)`
+- `elementAngleichen(a, n)`
 
 **Kalenderwochen (ISO, „JJJJ-WW“)**
 
@@ -231,6 +234,8 @@ _STAFL-Plattform · REWE – Oberfläche der Vordisposition Dry Aged_
 - `zeileHtml(m)`
 - `ruhendHtml(liste, q, suche)`
 - `sende(id, teil, mitRueck)` – Antwort senden; bei Erfolg Zeile aktualisieren, bei Konflikt neu laden.
+- `senden(m, kw, aenderung, mitRueck)`
+- `sendeMenge(id, artikelId, menge)` – neue Menge eines Artikels: menge(bisher) → neu
 
 **Märkte und Marktakte**
 
@@ -316,3 +321,5 @@ _REWE (Modul rewe, Oberfläche rewe.intern unter /module/rewe/) – Vordispositi
 - `warte_auf(pg, js, ms)`
 - `tabelle_buendig(pg, sel)` – Zeilen einer Tabelle, deren Zellen nicht bündig sind: jede Zelle bleibt Tabellenzelle (display: table-cell), Ober- und Unterkante aller Zellen einer Zeile …
 - `anmelden(user, pw, ip, breite, thema, hoehe, ziel, pfad)`
+- `bis(fn, runden)` – ── Eingaben gehen beim Neuzeichnen nicht verloren (R2A-14 bis R2A-18), Team mit zwei Bearbeitern ──
+- `druecke(sel)`
