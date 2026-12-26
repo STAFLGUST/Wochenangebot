@@ -474,6 +474,16 @@ with sync_playwright() as p:
     check('Interesse steht auf dem Server', bistro['crm']['interessen'] == [{'b': ['Rind', 'Südamerika', 'Kugel', 'Tomahawk', 'frisch'], 't': 'ca. 80 kg pro Woche'}], bistro['crm']['interessen'])
     pg.click('#ku-interessen [data-interesse="0"]'); pg.wait_for_selector('#dlg-interesse[open]')
     check('Interesse bearbeiten: Bausteine und Hinweis vorbelegt, „Entfernen“ sichtbar', marken(pg, '#ie-chips')[:2] == ['Rind', 'Südamerika'] and pg.input_value('#ie-hinweis') == 'ca. 80 kg pro Woche' and pg.is_visible('#ie-entfernen'))
+    # Liste mit mehr als acht Bausteinen einfügen: nichts geht verloren, der Rest bleibt im Feld
+    pg.fill('#ie-wort', 'Hals, Nacken vom Weiderind, Beinscheibe, Tafelspitz, Bürgermeisterstück')
+    check('Interesse: eingefügte Liste – acht Bausteine, der Rest bleibt im Feld, Hinweis', len(marken(pg, '#ie-chips')) == 8 and pg.input_value('#ie-wort') == 'Tafelspitz, Bürgermeisterstück'
+          and 'Höchstens 8' in text(pg, '#interesse-meldung') and pg.is_hidden('#ie-vorschlag'), (marken(pg, '#ie-chips'), pg.input_value('#ie-wort')))
+    pg.click('#ie-speichern')
+    check('… Speichern verwirft den Rest nicht', pg.is_visible('#dlg-interesse[open]') and pg.input_value('#ie-wort') == 'Tafelspitz, Bürgermeisterstück', pg.input_value('#ie-wort'))
+    pg.click('#ie-chips [data-ie-weg="0"]'); pg.fill('#ie-wort', 'Tafelspitz, Bürgermeisterstück')
+    check('… Platz geschaffen: der nächste rückt nach, der letzte bleibt stehen', marken(pg, '#ie-chips')[-1] == 'Tafelspitz' and pg.input_value('#ie-wort') == 'Bürgermeisterstück', (marken(pg, '#ie-chips'), pg.input_value('#ie-wort')))
+    pg.fill('#ie-wort', 'x' * 41); pg.keyboard.press('Enter')
+    check('Interesse: Baustein über 40 Zeichen wird gemeldet, nicht gekürzt', pg.input_value('#ie-wort') == 'x' * 41 and '40 Zeichen' in text(pg, '#interesse-meldung'))
     pg.click('#dlg-interesse button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-interesse').open")
 
     # Notiz → Stand „In Kontakt“
