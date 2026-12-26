@@ -303,7 +303,8 @@ with sync_playwright() as p:
     check('2FA-Pflicht: eigener Administrator-Zugang gesetzt und gesperrt', z.locator(BOX).is_disabled() and z.is_checked(BOX))
     z.click('#user-body .dlg-foot [data-close]'); z.wait_for_function("!document.querySelector('#dlg-user').open")
     modus['w'] = 'all'
-    z.click('#vt-log'); z.wait_for_selector('.ltab'); z.click('#vt-users'); z.wait_for_selector('.utab')
+    z.evaluate("document.querySelector('.utab').dataset.alt = '1'")   # die bisherige Liste steht bis zur neuen Antwort noch da
+    z.click('#vt-log'); z.wait_for_selector('.ltab'); z.click('#vt-users'); z.wait_for_selector('.utab:not([data-alt])')
     z.locator('.utab tbody tr:has-text("Clara Pflicht")').click(); z.wait_for_selector('#dlg-user[open]')
     check('2FA-Pflicht: „für alle Zugänge“ → auch Bearbeiter gesetzt und gesperrt',
           z.locator(BOX).is_disabled() and z.is_checked(BOX) and 'alle Zugänge' in z.inner_text('#us-2fa-hint'), z.inner_text('#us-2fa-hint'))
