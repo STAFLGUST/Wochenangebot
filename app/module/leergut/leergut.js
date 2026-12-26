@@ -1223,7 +1223,7 @@
     const wahl = partner && S.pmap.get(partner)?.aktiv ? partner : (S.tab === 'konten' && S.pmap.get(S.kontoId)?.aktiv ? S.kontoId : '');
     sel.innerHTML = (wahl ? '' : '<option value="">Partner wählen …</option>') + partnerOptionen(wahl, true);
     $('#bw-datum').value = S.d.heute; $('#bw-typ').innerHTML = optionen(S.d.typen, 'bewegung');
-    $('#bw-beleg').value = ''; $('#bw-text').value = ''; $('#bw-alle').checked = false;
+    $('#bw-beleg').value = ''; $('#bw-text').value = ''; $('#bw-alle').checked = false; $('#bw-mengen').innerHTML = '';
     bwZeilen();
     oeffne($('#dlg-bewegung'));
     (wahl ? $('#bw-datum') : sel).focus();
@@ -1303,7 +1303,7 @@
       + (a.herkunft === 'import' ? '<li>aus der bisherigen Excel-Liste übernommen</li>' : '') : '';
     $$('#az-form input, #az-form select, #az-form textarea').forEach((x) => { if (x.id !== 'az-partner') x.disabled = nurLesen; });
     $('#az-form [type="submit"]').hidden = nurLesen; $('#az-umkehren').hidden = nurLesen;
-    await azZeilen(a ? obj(a.saldo) : null);
+    await azZeilen(a ? obj(a.saldo) : {});
     oeffne($('#dlg-auszug'));
   }
   async function azZeilen(werte) {

@@ -972,6 +972,17 @@ with sync_playwright() as p:
     neu = [b for b in k['bewegungen'] if b['beleg'] == 'UI-LS-1']
     check('Oberfläche: Bewegung gebucht (deutsche Schreibweise 1.200)', len(neu) == 1 and neu[0]['abgang'] == {'e2': 1200} and neu[0]['zugang'] == {'e2': 200} and neu[0]['quelle'] == 'hand', neu)
 
+    # Die Mengen der vorigen Buchung (bzw. einer abgebrochenen) stehen in der nächsten nicht mehr drin
+    leer = lambda tabelle: all(x.input_value() == '' for x in pg.locator(tabelle + ' input').all())
+    nach_buchung = []
+    for menge in ('7', None):
+        pg.click('#lg-neu-bewegung'); pg.wait_for_selector('#dlg-bewegung[open]'); pg.select_option('#bw-partner', SP); pg.check('#bw-alle')
+        nach_buchung.append((leer('#bw-mengen'), pg.locator('#bw-mengen input').count()))
+        if menge:
+            pg.fill('#bw-mengen [data-seite="a"][data-lm="e2"]', menge)
+        pg.click('#dlg-bewegung .btn[data-schliessen]'); zu(pg, '#dlg-bewegung')
+    check('Bewegung: nach dem Buchen und nach „Abbrechen“ öffnet die Maske ohne Mengen', all(l and n > 0 for l, n in nach_buchung), nach_buchung)
+
     # Stornieren
     pg.click(f'[data-storno="{neu[0]["id"]}"]'); pg.wait_for_selector('#dlg-storno[open]')
     pg.click('#st-form [type="submit"]')
@@ -992,6 +1003,10 @@ with sync_playwright() as p:
     pg.select_option('#az-status', 'widersprochen'); pg.fill('#az-quelle', 'UI-Auszug'); pg.fill('#az-notiz', 'Abholung fehlt')
     pg.screenshot(path=os.path.join(SH, 'leergut_auszug_1280.png'))
     pg.click('#az-form [type="submit"]'); zu(pg, '#dlg-auszug')
+    pg.click('#lg-neu-auszug'); pg.wait_for_selector('#dlg-auszug[open]')
+    check('Auszug: der nächste neue Auszug öffnet ohne die Mengen des vorigen', leer('#az-mengen') and pg.locator('#az-mengen input').count() > 0
+          and vz(saldo_sp['e2']) in text(pg, '#az-mengen [data-eigen="e2"]'), text(pg, '#az-mengen'))
+    pg.click('#dlg-auszug .btn[data-schliessen]'); zu(pg, '#dlg-auszug')
     a = [x for x in V.call('leergut_start')[1]['abstimmungen'] if x['quelle'] == 'UI-Auszug']
     check('Oberfläche: Auszug gespeichert (−120, widersprochen, Frist aus Eingang)', len(a) == 1 and a[0]['saldo'].get('e2') == -120 and a[0]['status'] == 'widersprochen'
           and a[0]['fristBis'] > HEUTE, a)
