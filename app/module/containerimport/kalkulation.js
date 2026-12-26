@@ -88,6 +88,7 @@
     if (!K.kalk) rechnen();
   }
   function zeigeFassung(nr) {
+    clearTimeout(K.timer); K.anfrage++;   // eine Antwort, die noch zur vorher gezeigten Eingabe unterwegs ist, gilt nicht für diese Fassung
     K.nr = nr;
     const f = fassung();
     K.e = f ? JSON.parse(JSON.stringify(f.eingabe)) : neueEingabe();
