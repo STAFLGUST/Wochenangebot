@@ -203,7 +203,7 @@
     const r = await C.api('controlling_umsatz', null, '&jahr=' + encodeURIComponent(jahr));
     $('#ctl-u-uebersicht').classList.remove('laedt');
     if (r.status === 401) { C.zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { C.toast(C.fehlerText(r, 'Das Jahr konnte nicht geladen werden'), true); return; }
+    if (r.status !== 200 || !r.data.ok) { zeichneJahre(); C.toast(C.fehlerText(r, 'Das Jahr konnte nicht geladen werden'), true); return; }   // Auswahl zurück auf das gezeigte Jahr
     setzeDaten(r.data); S.jahr = r.data.jahr;
     zeichneJahre(); zeichneVertreterfilter(); zeichneUebersicht();
   }
