@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 501 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 507 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/qs.php`
 
@@ -508,6 +508,7 @@ _STAFL-Plattform · Qualitätssicherung (QM-System) – Oberfläche nach dem Des
 **Übersicht**
 
 - `renderUebersicht()`
+- `zeigeDokumente(kapitel, zustand)` – Aus der Übersicht geöffnet zeigt eine Liste genau das Gezählte: früher gesetzte Filter und Suchtexte gelten dort nicht weiter
 
 **Dokumente**
 
@@ -570,7 +571,9 @@ _STAFL-Plattform · Qualitätssicherung (QM-System) – Oberfläche nach dem Des
 
 **Einstellungen: Personen, Kapitel, Überprüfung, Datenpaket**
 
+- `zeichneTabelle(teil, html)`
 - `renderEinstellungen()`
+- `speichereTeil(form, teil, werte, text)` – 409: „senden“ hat den neuen Stand schon geladen.
 
 **Audit-Bericht**
 
@@ -655,6 +658,9 @@ _Qualitätssicherung (Modul qs, Oberfläche qs.intern unter /module/qs/) – QM-
 - `toast(pg, inhalt)`
 - `nachts_erfasst(erfasst_t)`
 - `ab_setzen(route)`
+- `person(kz)` – Kapitel, Personen und Frist haben eigene Knöpfe: Speichern eines Teils lässt ungespeicherte Eingaben der anderen stehen
+- `funktion(kz, wert)`
+- `kapitel_speichern(titel)`
 
 ## `tests/e2e/test_qs_ablage.py`
 
