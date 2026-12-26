@@ -1077,7 +1077,9 @@
   const kategorienAktiv = () => !!(kategorien && kategorien.length);
   const vkVonArtikel = (code) => { const e = masterOf(code); return (e && e.vkGruppe) || (awDaten && awDaten.vkVon.get(S.normCode(code))) || ''; };
   function nachKategorienOrdnen() {
-    if (ro || !model || !kategorienAktiv()) { kategorienOhne = new Set(); return false; }
+    // Stammdaten nicht geladen und die VK-Gruppe einer Gruppe noch nicht gemerkt: nicht ordnen, sonst fiele sie aus ihrer Kategorie
+    const unbekannt = !master && !awDaten && !!model && model.groups.some((g) => !g.vk);
+    if (ro || !model || !kategorienAktiv() || unbekannt) { kategorienOhne = new Set(); return false; }
     const r = C.nachKategorien(model, kategorien, vkVonArtikel);
     kategorienOhne = new Set(r.ohne);
     return r.changed;
@@ -1090,6 +1092,7 @@
     kategorien = Array.isArray(r.kategorien) ? r.kategorien : [];
     kategorienVk = Array.isArray(r.vk) ? r.vk : [];
     if (ro || !model) return false;
+    if (kategorienAktiv() && !master) await ladeArtikelwahl().catch(() => {});   // ohne Recht auf die Stammdaten: VK-Gruppen der Artikel aus der Artikelauswahl
     if (nachKategorienOrdnen()) {
       if (!saveNote) saveNote = { type: 'kategorien' };
       changed({ render: true });

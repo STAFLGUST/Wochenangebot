@@ -169,6 +169,41 @@ with sync_playwright() as p:
     check('Entwurf gespeichert: Abschnitte = Kategorien in ihrer Reihenfolge, Artikel in Gruppenreihenfolge, VK-Gruppe gemerkt',
           secs == [SEK[3], SEK[0], SEK[1], SEK[2]] and reihe == sorted(reihe) and gs and gs[0].get('vk') == '1910', (secs, gs[:1]))
 
+    # ---------- Stammdaten nicht lesbar oder nicht geladen: Öffnen löscht nie die Bereiche ----------
+    a.goto('about:blank')
+    A.call('user_save', {'username': 'nora', 'name': 'Nora Neu', 'role': 'editor', 'active': True, 'password': 'Editor-Zugang-78', 'mustChange': False, 'deny': ['stammdaten.sehen', 'stammdaten.bearbeiten']})
+
+    def ohne_vk():   # wie nach dem Anlegen der Kategorien: keine Gruppe hat eine gemerkte VK-Gruppe (außer der oben von Hand gewählten)
+        d = A.call('draft')[1]; m = d['draft'] or d['published']
+        for g in m['groups']:
+            if g['id'] != gid: g.pop('vk', None)
+        assert A.call('save_draft', {'model': m, 'revision': d['revision']})[0] == 200
+
+    def bereiche():
+        d = A.call('draft')[1]
+        return {g['name']: g.get('section') or '' for g in (d['draft'] or d['published'])['groups']}
+
+    def oeffnen(user, pw_, gesperrt=()):
+        s_ = br.new_page(viewport={'width': 1280, 'height': 900}); s_.on('pageerror', lambda e: errors.append(str(e)))
+        for x in gesperrt: s_.route(f'**/api/?action={x}', lambda r: r.abort())
+        s_.goto(BASE + '/admin/'); s_.wait_for_selector('#screen-auth:not([hidden])')
+        s_.fill('#au-user', user); s_.fill('#pw1', pw_)
+        with s_.expect_response(lambda r: 'action=angebotskategorien' in r.url): s_.click('#auth-submit')
+        s_.wait_for_selector('#groups [data-gf="vk"]')   # Kategorien gelten: Auswahl der VK-Gruppe im Gruppenkopf
+        return s_
+
+    for fall, user, pw_, gesperrt in (('ohne Recht auf die Stammdaten', 'nora', 'Editor-Zugang-78', ()), ('Stammdaten nicht geladen (Netzfehler)', 'admin', PW, ('master', 'angebot_artikel'))):
+        ohne_vk(); vor = bereiche()
+        s_ = oeffnen(user, pw_, gesperrt)
+        # eine eigene Änderung speichert den Entwurf sicher – mit ihr dürfen die Bereiche nicht verschwinden
+        f = s_.locator('#groups input[data-f="price"]').first; f.fill('31,31'); f.press('Tab')
+        s_.wait_for_function("document.querySelector('#save-state').classList.contains('saved')")
+        check(f'{fall}: Bereiche bleiben nach dem Öffnen und Speichern', any(vor.values()) and bereiche() == vor, {k: (vor[k], v) for k, v in bereiche().items() if vor.get(k) != v})
+        if user == 'nora':
+            d = A.call('draft')[1]['draft']
+            check('… und die VK-Gruppen sind wie bei einem Administrator gemerkt', sum(1 for g in d['groups'] if g.get('vk')) >= 4, [g.get('vk') for g in d['groups']])
+        s_.close()
+
     # ---------- Nur-Ansicht und Handy ----------
     l = br.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True)
     l.on('pageerror', lambda e: errors.append(str(e)))
