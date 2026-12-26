@@ -107,7 +107,7 @@ switch ($action) {
             try {
                 if (!empty($t['uuid'])) $p = ci_traces_rufen($z, CI_TRACES_DDS, 'getDds', 'dds', '<dds:GetDdsRequest><dds:uuidList>' . $t['uuid'] . '</dds:uuidList></dds:GetDdsRequest>');
                 else $p = ci_traces_rufen($z, CI_TRACES_DDS, 'getDdsByInternalReference', 'dds', '<dds:GetDdsByInternalReferenceRequest><dds:internalReference>'
-                    . htmlspecialchars($t['interneReferenz'], ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</dds:internalReference></dds:GetDdsByInternalReferenceRequest>');
+                    . htmlspecialchars($t['interneReferenz'], ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8') . '</dds:internalReference></dds:GetDdsByInternalReferenceRequest>');
                 $liste = array_map(fn($o) => ci_traces_uebersicht($p, $o), iterator_to_array($p->query('/s:Envelope/s:Body/*/d:ddsOverviewList')));
                 $liste = array_values(array_filter($liste, fn($x) => $x['uuid'] !== ''   // über die interne Referenz zählt nur, was TRACES nach dem Senden angelegt hat
                     && (!empty($t['uuid']) ? $x['uuid'] === $t['uuid'] : ci_traces_nach_senden($x['zeit'], $t['sendet']['t'])

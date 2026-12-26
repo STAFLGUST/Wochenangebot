@@ -624,6 +624,11 @@ st, r = rufe(P, 'containerimport_traces_einreichen', {'id': t5['id']})
 t = vorgang(r, 'TR-5')
 check('Nach dem Zurückziehen: neue Erklärung in der Produktion möglich, die zurückgezogene unter „frueher“', st == 200 and t['umgebung'] == 'produktion' and t['interneReferenz'] == 'TR-5/4'
       and t['frueher'][-1]['status'] == 'WITHDRAWN', (st, r.get('error'), t))
+# Zeichen, die in XML nicht vorkommen dürfen (U+FFFF aus einer kopierten Zeile), machten die ganze Erklärung unlesbar
+z = abschliessen(container_anlegen(I, 'TR-Z', betriebe=FARMER, ware='Rindfleisch\uffff & <Knochen>', hs='0201 30', mengeKg=10))
+st, r = rufe(I, 'containerimport_traces_einreichen', {'id': z['id']})
+text = SPIEL['anfragen'][-1]['root'].find('.//c:descriptionOfGoods', NS).text
+check('In XML verbotene Zeichen in der Ware werden ersetzt, die Erklärung kommt lesbar an', st == 200 and r.get('hinweis') == '' and text == 'Rindfleisch\ufffd & <Knochen>', (st, r.get('error'), r.get('hinweis'), text))
 check('Die Seite rief TRACES nie selbst ab', not [u for u in fremd if 'traces' in u.lower() or 'europa.eu' in u], fremd)
 
 with open(os.path.join(WORK, 'php-containerimport_traces.log'), encoding='utf-8', errors='replace') as fh:
