@@ -336,11 +336,16 @@ function bericht_daten(): array
     $fw = fw_zahlen(7 * 86400);
     $gesperrtAdr = (int)(fw_status()['zahlen']['gesperrteAdressen'] ?? 0);
     $F = fw();
+    $A = abwehr_uebersicht(['role' => 'admin']);
+    $vorfaelle = array_values(array_filter($A['vorfaelle'], fn($v) => $v['status'] === 'neu' && (int)$v['t'] >= $von));
     $z = [['Angriffsmuster erkannt', (string)$fw['angriffe'], $fw['angriffe'] >= 100 ? 'warn' : 'ok'],
           ['Anfragen gesperrter Adressen abgewiesen', (string)$fw['abgewiesen'], 'info'],
           ['Adressen jetzt gesperrt', (string)$gesperrtAdr, 'info'],
+          ['Abwehrstufe', $A['lernt'] ? $A['stufeName'] : 'lernende Abwehr aus', $A['lernt'] ? ($A['stufe'] ? 'warn' : 'ok') : 'warn'],
+          ['Offene Vorfälle', (string)count($vorfaelle), $vorfaelle ? 'warn' : 'ok'],
           ['Firewall', ($F['waf'] ?? '') === 'sperren' ? 'sperrt' : (($F['waf'] ?? '') === 'protokoll' ? 'protokolliert nur' : 'aus'), ($F['waf'] ?? '') === 'sperren' ? 'ok' : (($F['waf'] ?? '') === 'aus' ? 'bad' : 'warn')]];
-    $ab[] = ['k' => 'firewall', 'titel' => 'Firewall', 'stufe' => $stufe($z), 'zeilen' => $z, 'liste' => []];
+    $ab[] = ['k' => 'firewall', 'titel' => 'Firewall und Abwehr', 'stufe' => $stufe($z), 'zeilen' => $z,
+             'liste' => array_map(fn($v) => date('d.m., H:i', (int)$v['t']) . ' Uhr · ' . $v['titel'] . ' – ' . $v['text'], array_slice($vorfaelle, 0, 6))];
 
     // Zugänge
     $aktiv = array_values(array_filter($users, function ($u) { return !empty($u['active']) && nutzer_hat_zugang($u); }));

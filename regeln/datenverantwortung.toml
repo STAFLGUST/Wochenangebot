@@ -821,6 +821,54 @@ bereich = "intern"
 schutz = "intern"
 beschreibung = "Ergebnisse der Dateiprüfung"
 
+# Abwehrzentrale (lib/abwehr.php, lib/abwehr-waechter.php; Modul Sicherheit → Abwehr)
+[[dokument]]
+name = "abwehr/*"
+dynamisch = true   # Name aus abwehr_dokument()
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Sicherheitsereignisse je Tag (Mitarbeiterseite, Postausgang): Zähler je Stunde und Art, Liste mit Adresse, Funktion, Benutzername und Programmkennung – nie Inhalte, Passwörter oder Tokens"
+historie = "Nur anhängen (gleiche Ereignisse zusammengefasst); Tagesdokumente älter als 30 Tage löscht abwehr_aufraeumen()"
+
+[[dokument]]
+name = "kundenabwehr/*"
+dynamisch = true   # Name aus abwehr_dokument()
+eigentuemer = "plattform"
+bereich = "kundenseite"
+schutz = "vertraulich"
+beschreibung = "Wie abwehr/*, geschrieben von der Kundenseite nach der Datentrennung – bei angemeldeten Kunden ohne Adresse; die Mitarbeiterseite liest beide zusammen"
+historie = "Wie abwehr/*"
+
+[[dokument]]
+name = "abwehr-gedaechtnis"
+eigentuemer = "plattform"
+bereich = "kundenseite"   # beide Seiten sperren und lernen (wie sperrliste); Merkmale werden bei jeder Anwendung erneut geprüft
+schutz = "intern"
+beschreibung = "Lernende Abwehr: gesperrte Adressen (Zahl der Sperren, 90 Tage) und Merkmale von Angreifern (Programmkennung, erfundene Funktionsnamen) mit Bewertung des Administrators"
+
+[[dokument]]
+name = "abwehr-lage"
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Lage der Abwehrzentrale: Abwehrstufe mit Grund, gelernte übliche Mengen, Vorfälle (Adressen, Benutzernamen) mit Bewertung, Verlauf"
+
+[[dokument]]
+name = "abwehr-stufe"
+eigentuemer = "plattform"
+bereich = "veroeffentlicht"
+trennstufe = 3   # Wächter schreibt innen, die Kundenseite liest nur die Kopie (ADR-007 Stufe 2c)
+schutz = "intern"
+beschreibung = "Wirksame Abwehrstufe {stufe, bis} – das Einzige, was die Kundenseite von der Lage erfährt"
+
+[[dokument]]
+name = "abwehr-konten"
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Je Mitarbeiter die Länder seiner Anmeldungen mit letztem Tag (Meldung bei einem neuen Land) – keine Adressen, keine Uhrzeiten; 365 Tage"
+
 [[dokument]]
 name = "protokoll/*"
 eigentuemer = "plattform"

@@ -1,5 +1,5 @@
 /* STAFL-Plattform · Sicherheit (Modul sicherheit, Oberfläche sicherheit.intern; docs/plattform/modul-sicherheit.md)
-   Reiter: Lagebild (mit Wochenbericht und Bereitschaft), Notfall (mit Leitfaden und Probealarm), Firewall & Sperren,
+   Reiter: Lagebild (mit Wochenbericht und Bereitschaft), Abwehr (eigene Datei abwehr.js über die Brücke window.STAFL_SIC), Notfall (mit Leitfaden und Probealarm), Firewall & Sperren,
    Anmeldung & Sitzungen, Dateiprüfung, Ereignisse, Einstellungen & Vorlagen, Konten (privilegierte und ungenutzte), System
    (Betrieb, Wartung, Module und Freigaben, Diagnose – bis 27.10.2026 Verwaltung → System). Hauptansichten zeigen Lage, Listen und Zustände; Details, Bearbeiten und Bestätigungen öffnen sich in
    einem Dialog (#sic-dlg, nie verschachtelt; mehrstufige Vorgänge ersetzen seinen Inhalt). Alle Rechte prüft der Server bei
@@ -199,7 +199,7 @@
   /* ---------- Rahmen: Anmeldung, Fehler, Reiter, Notfallband ---------- */
   function zeigeAnmeldung() { $('#sic-app').hidden = true; $('#sic-login').hidden = false; }
   function fehler(t) { $('#sic-app').hidden = true; const e = $('#sic-err'); e.textContent = t; e.hidden = false; }
-  const TABS = { lage: 'sehen', notfall: '', firewall: 'admin', sitzungen: 'admin', datei: 'admin', ereignisse: 'sehen', einstellungen: 'admin', konten: 'admin', system: 'admin' };
+  const TABS = { lage: 'sehen', abwehr: 'sehen', notfall: '', firewall: 'admin', sitzungen: 'admin', datei: 'admin', ereignisse: 'sehen', einstellungen: 'admin', konten: 'admin', system: 'admin' };
   const erlaubt = (t) => t in TABS && (!TABS[t] || !!S.rechte[TABS[t]]);
   function zeigeTab(t) {
     if (!erlaubt(t)) t = S.rechte.sehen ? 'lage' : 'notfall';
@@ -282,7 +282,7 @@
       <p class="sic-legende"><span><i class="tl-staff"></i>Mitarbeiter ${zahl(sum('staff'))}</span><span><i class="tl-kunde"></i>Kunden ${zahl(sum('kunde'))}</span><span><i class="tl-reauth"></i>Passwortbestätigung ${zahl(sum('reauth'))}</span><span>erfolgreich ${zahl(sum('ok'))}</span><span>Ländersperre ${zahl(sum('geo'))}</span></p>`;
   }
   const pruefZeilen = (l) => l.map((c) => `<tr class="cf-${esc(c.level)}"><td>${punkt(c.level)}</td><td><div class="sic-nm">${esc(c.title)}</div><div class="sub">${esc(c.area)}</div></td><td>${esc(c.text)}${c.hint ? `<div class="sub nur-schmal">${esc(c.hint)}</div>` : ''}</td><td class="sub nicht-schmal">${esc(c.hint || '')}</td></tr>`).join('');
-  const EV_ART = { anmeldung: 'Anmeldung', kunden: 'Kunden', konten: 'Zugänge', einstellungen: 'Einstellungen', notfall: 'Notfall' };
+  const EV_ART = { abwehr: 'Abwehr', anmeldung: 'Anmeldung', kunden: 'Kunden', konten: 'Zugänge', einstellungen: 'Einstellungen', notfall: 'Notfall' };
   const evZeile = (e, i) => `<tr class="sic-klick" data-ev="${i}" tabindex="0"><td class="num-s">${esc(zeit(e.t))}</td><td><span class="sic-pille ${e.stufe}">${esc(EV_ART[e.art] || e.art)}</span></td>
     <td><div class="sic-nm">${esc(e.s)}</div>${e.d && e.d.length ? `<div class="sub">${plural(e.d.length, 'Änderung', 'Änderungen')}</div>` : ''}</td><td>${esc(e.n || e.u || '—')}${e.u && e.n ? `<div class="sub">${esc(e.u)}</div>` : ''}</td><td class="mono-s">${esc(e.ip || '')}</td></tr>`;
   function evDialog(e) {
@@ -417,6 +417,8 @@
       <div class="ab-zahlen"><button type="button" data-geh="firewall"><strong class="num">${zahl(K.angriffe24)}</strong><span>Angriffsversuche erkannt</span></button>
         <button type="button" data-geh="firewall"><strong class="num">${zahl(K.abgewiesen24)}</strong><span>Anfragen abgewiesen</span></button>
         <button type="button" data-geh="firewall"><strong class="num${K.gesperrteAdressen ? ' rot' : ''}">${zahl(K.gesperrteAdressen)}</strong><span>Adressen gesperrt</span></button></div>
+      ${L.abwehr ? `<button type="button" class="ab-lagezeile" data-geh="abwehr"><span class="sic-pille ${!L.abwehr.lernt ? 'warn' : ['ok', 'warn', 'bad'][L.abwehr.stufe]}">${L.abwehr.lernt ? `Abwehrstufe ${esc(L.abwehr.stufeName)}` : 'Lernende Abwehr aus'}</span>
+        <span>${L.abwehr.offen ? `<strong>${plural(L.abwehr.offen, 'offener Vorfall', 'offene Vorfälle')}</strong> · ` : ''}${plural(L.abwehr.gelernt, 'Angreifermerkmal', 'Angreifermerkmale')} gelernt</span></button>` : ''}
       ${st.length ? `<svg class="ab-verlauf" viewBox="0 0 480 90" preserveAspectRatio="none" role="img" aria-label="Angriffsmuster und abgewiesene Anfragen je Stunde"><line x1="0" y1="89" x2="480" y2="89"></line>${balken}</svg>
       <p class="sic-legende"><span><i class="ab-abgewiesen"></i>abgewiesen</span><span><i class="ab-angriff"></i>Angriffsmuster</span><span class="ab-achse num">vor 24 h · jetzt</span></p>` : ''}
     </section>`;
@@ -961,6 +963,8 @@
         <div class="sic-feld"><span>Fehlerbremse</span><label>sperren ab <input type="number" name="fehlerLimit" min="0" max="500" value="${F.fehlerLimit}"> fehlerhaften Anfragen in 5 Minuten</label><small>0 = aus. Zählt unbekannte Aktionen und ungültige Anfragen ohne Anmeldung.</small></div>
         <div class="sic-feld"><span>Bedrohungsliste</span><label class="sic-check"><input type="checkbox" name="feed"${F.feed ? ' checked' : ''}><span>Adressen aus der Spamhaus-DROP-Liste sperren</span></label>
           <small>${feed}</small><div><button type="button" class="btn sm" data-d="feed">${icon('download')}Jetzt aktualisieren</button></div></div>
+        <div class="sic-feld"><span>Lernende Abwehr</span><label class="sic-check"><input type="checkbox" name="lernen"${F.lernen !== false ? ' checked' : ''}><span>Aus Angriffen lernen und die Abwehrstufe selbst anpassen</span></label>
+          <small>Wer schon gesperrt war oder ein bekanntes Angreifermerkmal trägt, ist nach drei Treffern gesperrt, mit jeder Wiederholung länger (bis zu einem Tag).</small></div>
         <label class="sic-feld">Nie sperren <small>(eine Adresse oder ein Bereich je Zeile)</small><textarea name="erlaubt" rows="2" placeholder="z. B. Büro: 203.0.113.0/24">${esc((F.erlaubt || []).join('\n'))}</textarea>
           <small>Zusätzlich zu den freigegebenen Adressen (IP-Freigabe). Gesperrte Adressen erreichen auch die Anmeldeseite nicht – Tipp: die Büroadresse hier eintragen.</small></label>
         <label class="sic-feld">Mitschnitt aller Anfragen<select name="mitschnittMinuten"><option value="">${d.mitschnitt ? 'läuft bis ' + esc(sekUhr(d.mitschnitt)) : 'aus'}</option><option value="15">15 Minuten starten</option><option value="60">60 Minuten starten</option>${d.mitschnitt ? '<option value="0">beenden</option>' : ''}</select></label></div>
@@ -970,7 +974,7 @@
       if (a !== 'submit') return;
       const el = (n) => form.querySelector(`[name="${n}"]`);
       const body = { waf: el('waf').value, autoSperre: el('autoSperre').checked, treffer: +el('treffer').value, sperrMinuten: +el('sperrMinuten').value,
-        fehlerLimit: +el('fehlerLimit').value, feed: el('feed').checked, erlaubt: el('erlaubt').value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean) };
+        fehlerLimit: +el('fehlerLimit').value, feed: el('feed').checked, lernen: el('lernen').checked, erlaubt: el('erlaubt').value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean) };
       if (el('mitschnittMinuten').value !== '') body.mitschnittMinuten = +el('mitschnittMinuten').value;
       fwUebernehmen(await aufruf('fw_save', { body })); dialogZu(); toast('Gespeichert.');
     } });
@@ -1078,7 +1082,7 @@
     const f = S.evF;
     S.ev = await api('sicherheit_ereignisse', { query: `&tage=${f.tage}&art=${encodeURIComponent(f.art)}&q=${encodeURIComponent(f.q)}` });
     const d = S.ev;
-    $('#ev-arten').innerHTML = [['', 'Alle', d.arten.reduce((a, x) => a + x.n, 0)], ...d.arten.map((x) => [x.key, x.label, x.n])]
+    $('#ev-arten').innerHTML = [['', 'Alle', d.gesamt], ...d.arten.map((x) => [x.key, x.label, x.n])]
       .map(([k, l, n]) => `<button type="button" class="btn sm${f.art === k ? ' an' : ''}" data-art="${k}" aria-pressed="${f.art === k}">${esc(l)} <span class="sic-zahl">${zahl(n)}</span></button>`).join('');
     $('#ev-liste').innerHTML = d.ereignisse.length ? `<div class="sic-tabrahmen"><table class="sic-tabelle ev-tab"><thead><tr><th class="num-s">Zeit</th><th>Art</th><th>Vorgang</th><th>Benutzer</th><th>IP-Adresse</th></tr></thead><tbody>${d.ereignisse.map(evZeile).join('')}</tbody></table></div>
       ${d.ereignisse.length >= 300 ? '<p class="sic-hinweis">Die neuesten 300 Ereignisse – für ältere den Zeitraum verkleinern oder exportieren.</p>' : ''}` : leer('Keine passenden Ereignisse.');
@@ -1111,7 +1115,7 @@
   /* ======================= Einstellungen & Vorlagen ======================= */
   const SEC_LABEL = { twofa: 'Zwei-Faktor-Pflicht', pwMin: 'Passwort-Mindestlänge', pwComplex: 'Passwort-Komplexität', pwLeak: 'Datenleck-Prüfung', idleMinutes: 'Abmeldung nach Inaktivität (Min.)',
     lockAfter: 'Kontosperre nach Fehlversuchen', lockMinutes: 'Kontosperre (Min.)', bestaetigungMinuten: 'Passwortbestätigung gilt (Min.)' };
-  const FW_LABEL = { waf: 'Firewall', autoSperre: 'Automatische Sperre', treffer: 'Treffer bis zur Sperre', sperrMinuten: 'Sperrdauer', fehlerLimit: 'Fehlerbremse', feed: 'Bedrohungsliste', mitschnittMinuten: 'Mitschnitt (Min.)' };
+  const FW_LABEL = { waf: 'Firewall', autoSperre: 'Automatische Sperre', treffer: 'Treffer bis zur Sperre', sperrMinuten: 'Sperrdauer', fehlerLimit: 'Fehlerbremse', feed: 'Bedrohungsliste', lernen: 'Lernende Abwehr', mitschnittMinuten: 'Mitschnitt (Min.)' };
   const TWOFA = { off: 'freiwillig', admins: 'für Administratoren', all: 'für alle Zugänge' };
   const wertText = (k, v) => (typeof v === 'boolean' ? (v ? 'an' : 'aus') : k === 'twofa' ? TWOFA[v] || v : k === 'sperrMinuten' ? DAUER[v] || v + ' Min.' : k === 'waf' && S.fw ? S.fw.modi[v] || v : String(v ?? '—'));
   async function einstellungenTab() {
@@ -1740,7 +1744,9 @@
   $('#tab-system').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr.sic-klick[data-mvziel]')) modulDialog(e.target.dataset.mvziel); });
 
   const LADEN = { lage: lageTab, notfall: notfallTab, firewall: firewallTab, sitzungen: sitzungenTab, datei: () => dateiTab(false), ereignisse: ereignisseTab, einstellungen: einstellungenTab, konten: kontenTab, system: systemTab };
-
+  /* Brücke für weitere Dateien des Moduls (abwehr.js): Zustand, Bausteine, Dialog, Schnittstelle; eigene Reiter tragen sich in LADEN ein */
+  const ereignisseZeigen = (art) => { S.evF = { tage: 7, art, q: '' }; $('#tab-ereignisse').innerHTML = ''; zeigeTab('ereignisse'); window.scrollTo({ top: 0 }); };
+  window.STAFL_SIC = { S, $, esc, icon, zahl, plural, land, sekZeit, punkt, karte, leer, block, dialog, dialogZu, dKopf, dFuss, aufruf, api, lauf, toast, ereignisseZeigen, sperrDialog: (ip) => fwSperrDialog(ip, 'mehrfach auffällig'), LADEN };
 
   /* ---------- Start ---------- */
   async function start() {

@@ -11,7 +11,7 @@
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 const FW_DEFAULTS = ['waf' => 'sperren', 'autoSperre' => true, 'treffer' => 5, 'sperrMinuten' => 60, 'fehlerLimit' => 30,
-                     'feed' => false, 'mitschnittBis' => 0, 'erlaubt' => []];
+                     'feed' => false, 'lernen' => true, 'mitschnittBis' => 0, 'erlaubt' => []];
 /* Nicht exportiert/importiert: Listen und Schalter, die vom einzelnen Server abhängen (Adressen, Länder) und die
    abgeschaltete Passwortbestätigung (bestaetigungAus) – eine unvertraute Datei darf keine Sicherheitskontrolle absenken;
    geändert wird sie nur über security_save, das jede Aktion einzeln protokolliert (Befund 22.11.2026). */
@@ -19,7 +19,7 @@ const FW_NICHT_UEBERTRAGEN = ['ipEnabled' => 1, 'adminIps' => 1, 'geoEnabled' =>
                               'bestaetigungAus' => 1];
 /* Bezeichnungen der Felder im Protokoll (Firewall speichern und aus Datei übernehmen) */
 const FW_FELD_LABEL = ['waf' => 'Firewall', 'autoSperre' => 'Automatisch sperren', 'treffer' => 'Sperren nach Treffern',
-    'sperrMinuten' => 'Sperrdauer (Min.)', 'fehlerLimit' => 'Fehlerbremse (Anfragen/5 Min.)', 'feed' => 'Bedrohungsliste', 'erlaubt' => 'Nie sperren'];
+    'sperrMinuten' => 'Sperrdauer (Min.)', 'fehlerLimit' => 'Fehlerbremse (Anfragen/5 Min.)', 'feed' => 'Bedrohungsliste', 'lernen' => 'Lernende Abwehr', 'erlaubt' => 'Nie sperren'];
 const FW_WAF_MODI = ['aus' => 'aus', 'protokoll' => 'nur protokollieren', 'sperren' => 'Anfrage abweisen'];
 const FW_SPERR_MINUTEN = [10, 60, 360, 1440, 10080];
 const FW_VERKEHR_MAX = 500;
@@ -67,12 +67,15 @@ function fw_erlaubt(string $ip): bool
     return !empty($S['adminIps']) && ip_allowed($ip, $S['adminIps']);
 }
 /* Angemeldeter Mitarbeiter? Nur nachsehen, wenn eine Sitzung mitkommt – sonst würde für jeden anonymen Besucher eine
-   Sitzung (Cookie, Datei) angelegt (sitzung_vorhanden in lib/sitzung.php) */
+   Sitzung (Cookie, Datei) angelegt (sitzung_vorhanden in lib/sitzung.php). Beim Abmelden auf einem Keycloak-Host genügt die
+   eigene Sitzung: current_user() verlangt nach Inaktivität eine neue Anmeldung und bräche das Abmelden ab, bevor es beginnt –
+   die Anmeldung bei Keycloak bliebe bestehen (Befund 26.12.2026, vgl. Aktion logout). */
 function fw_mitarbeiter(): bool
 {
     global $ME;
     if ($ME) return true;
     if (!sitzung_vorhanden()) return false;
+    if (oidc_modus() && ($GLOBALS['action'] ?? '') === 'logout') { start_session(); return ($_SESSION['uid'] ?? '') !== ''; }
     return (bool)current_user();
 }
 /* Von einer fremden Seite ausgelöst (z. B. <img src="…/wp-login.php"> oder ein Link)? Browser senden Sec-Fetch-Site;
@@ -111,6 +114,7 @@ function fw_gesperrt(string $ip): ?string
 
 /* Prüftext einer Anfrage: Abfrage (dekodiert) und – ohne Mitarbeiter-Anmeldung – alle Zeichenketten im JSON-Inhalt */
 const FW_GEHEIM = ['password', 'current', 'password2', 'pw', 'code', 'token'];   // Passwörter/Codes nie prüfen (beliebige Zeichen erlaubt)
+const FW_INHALT_MAX = 262144;   // Bytes, die ohne Mitarbeiter-Anmeldung höchstens gesendet werden (Merkliste, Bestellwunsch: wenige KB)
 function fw_werte($v, array &$out, int $tiefe = 0): void
 {
     if ($tiefe > 8 || count($out) > 2000) return;
@@ -137,7 +141,10 @@ function fw_angriff(): ?string
     $q = (string)($_SERVER['QUERY_STRING'] ?? '');
     $teile = [$q, rawurldecode($q), rawurldecode(rawurldecode($q))];
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !fw_mitarbeiter()) {
-        $raw = (string)file_get_contents('php://input', false, null, 0, 262144);
+        $raw = (string)file_get_contents('php://input', false, null, 0, FW_INHALT_MAX + 1);
+        // Ohne Mitarbeiter-Anmeldung sendet keine Seite so viel: nie nur den Anfang prüfen und den Rest durchlassen. Ausnahme: eine
+        // abgelaufene Sitzung beim Bestandsimport – die Aktion verlangt dann ohnehin eine neue Anmeldung
+        if (strlen($raw) > FW_INHALT_MAX && !sitzung_vorhanden()) return 'Übergroßer Inhalt';
         $j = json_decode($raw, true);
         if (is_array($j)) { $w = []; fw_werte($j, $w); $teile[] = implode("\n", $w); }
         else $teile[] = $raw;
@@ -145,10 +152,10 @@ function fw_angriff(): ?string
     return fw_pruefen(implode("\n", $teile));
 }
 
-/* Zähler (Treffer / Fehler) je Adresse – liefert die Anzahl im Zeitfenster */
-function fw_zaehlen(string $ip, string $art, int $fenster): int
+/* Zähler (Treffer / Fehler) je Adresse – liefert die Anzahl im Zeitfenster; $gewicht: so viele Treffer zählt dieser */
+function fw_zaehlen(string $ip, string $art, int $fenster, int $gewicht = 1): int
 {
-    return (int)with_lock('fw_zaehler', function () use ($ip, $art, $fenster) {
+    return (int)with_lock('fw_zaehler', function () use ($ip, $art, $fenster, $gewicht) {
         $now = time();
         $z = store_read('fw_zaehler') ?? [];
         foreach ($z as $k => $v) if ((int)($v['t'] ?? 0) < $now - 3600) unset($z[$k]);
@@ -156,7 +163,7 @@ function fw_zaehlen(string $ip, string $art, int $fenster): int
         $k = fw_key($ip);
         $e = $z[$k] ?? ['t' => $now];
         $l = array_values(array_filter((array)($e[$art] ?? []), fn($t) => (int)$t > $now - $fenster));
-        $l[] = $now;
+        array_push($l, ...array_fill(0, max(1, $gewicht), $now));
         $F = fw();
         $e[$art] = array_slice($l, -(max((int)$F['treffer'], (int)$F['fehlerLimit']) + 5));
         $e['t'] = $now;
@@ -165,19 +172,21 @@ function fw_zaehlen(string $ip, string $art, int $fenster): int
         return count($l);
     });
 }
-/* Automatisch sperren (Protokoll → Benachrichtigung „Sicherheitsereignisse“) */
-function fw_auto_sperren(string $ip, string $grund): void
+/* Automatisch sperren (Protokoll → Benachrichtigung „Sicherheitsereignisse“). $v: Verdacht aus abwehr_verdacht() – Zahl der
+   früheren Sperren (bestimmt die Dauer) und Gründe, warum schon weniger Treffer genügten; „fest“ = eingestellte Dauer, nichts lernen */
+function fw_auto_sperren(string $ip, string $grund, array $v): void
 {
     $F = fw();
     if (!$F['autoSperre'] || fw_erlaubt($ip)) return;
-    $min = (int)$F['sperrMinuten'];
-    $melden = with_lock('sperrliste', function () use ($ip, $grund, $min) {
+    $min = !empty($v['fest']) ? (int)$F['sperrMinuten'] : abwehr_sperrdauer((int)$F['sperrMinuten'], $v['n']);
+    $grund .= $v['gruende'] ? ' · ' . implode(', ', $v['gruende']) : '';
+    $melden = with_lock('sperrliste', function () use ($ip, $grund, $min, $v) {
         $L = fw_sperrliste();
         $now = time();
         $k = fw_key($ip);
         if (isset($L['auto'][$k]) && (int)$L['auto'][$k]['bis'] > $now) return null;   // schon gesperrt: nichts schreiben
         foreach ($L['auto'] as $kk => $a) if ((int)($a['bis'] ?? 0) < $now - 86400) unset($L['auto'][$kk]);
-        $L['auto'][$k] = ['ip' => $k, 'grund' => mb_substr($grund, 0, 80), 'bis' => $now + 60 * $min, 'n' => (int)($L['auto'][$k]['n'] ?? 0) + 1, 't' => now()];
+        $L['auto'][$k] = ['ip' => $k, 'grund' => mb_substr($grund, 0, 160), 'bis' => $now + 60 * $min, 'n' => max((int)($L['auto'][$k]['n'] ?? 0), $v['n']) + 1, 't' => now()];
         if (count($L['auto']) > 5000) $L['auto'] = array_slice($L['auto'], -5000, null, true);
         // Protokoll/Benachrichtigung höchstens einmal je Minute (bei vielen Adressen gesammelt)
         $m = $L['meldung'];
@@ -187,29 +196,41 @@ function fw_auto_sperren(string $ip, string $grund): void
         store_write('sperrliste', $L);
         return $mehr;
     });
-    if ($melden !== null && $melden >= 0) audit('security', 'Adresse ' . fw_key($ip) . ' automatisch gesperrt (' . $grund . ', ' . ($min >= 1440 ? intdiv($min, 1440) . ' Tag(e)' : $min . ' Minuten') . ')'
+    if ($melden === null) return;
+    abwehr_melden('sperre', $grund);
+    if (empty($v['fest'])) abwehr_lernen($ip, $grund);
+    if ($melden >= 0) audit('security', 'Adresse ' . fw_key($ip) . ' automatisch gesperrt (' . $grund . ', ' . fw_dauer($min) . ')'
         . ($melden ? " – seit der letzten Meldung {$melden} weitere Adresse(n) gesperrt" : ''), [], ['username' => 'firewall', 'name' => 'Firewall', 'role' => '']);
 }
-function fw_treffer(string $ip, string $grund): void
+function fw_dauer(int $min): string
 {
-    $F = fw();
+    return $min >= 1440 ? intdiv($min, 1440) . ' Tag(e)' : ($min >= 120 && $min % 60 === 0 ? intdiv($min, 60) . ' Stunden' : $min . ' Minuten');
+}
+/* Treffer zählen und bei genügend sperren. $art: Ereignisart der Abwehrzentrale (lib/abwehr.php) */
+function fw_treffer(string $ip, string $art, string $grund): void
+{
+    abwehr_melden($art, $grund);
     if (fw_erlaubt($ip) || fw_fremd() || fw_mitarbeiter()) return;   // fremde Seite oder angemeldeter Mitarbeiter: nicht zählen
-    if (fw_zaehlen($ip, 'h', FW_FENSTER) >= max(1, (int)$F['treffer'])) fw_auto_sperren($ip, $grund);
+    // Seitenaufruf (angeklickter Link): nur die eingestellten Werte, sonst sperrte ein untergeschobener Link seinen Empfänger
+    $v = strtolower((string)($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '')) === 'navigate' ? ['schwelle' => max(1, (int)fw()['treffer']), 'gruende' => [], 'n' => 0, 'fest' => true] : abwehr_verdacht($ip);
+    if (fw_zaehlen($ip, 'h', FW_FENSTER, ABWEHR_GEWICHT[$art] ?? 1) >= $v['schwelle']) fw_auto_sperren($ip, $grund, $v);
 }
 
 /* Live-Verkehr: Ringpuffer der letzten Anfragen. Parameter mit Schlüsseln/Tokens werden unkenntlich gemacht. */
 function fw_verkehr(array $e): void
 {
     try {
+        $mal = (int)($e['n'] ?? 1);
         $q = (string)($_SERVER['QUERY_STRING'] ?? '');
         $q = preg_replace('/(^|&)(t|token|k|key|code|sig|z)=[^&]*/i', '$1$2=…', $q);
         $ip = client_ip();
-        $u = fw_mitarbeiter() ? current_user() : null;
+        $u = fw_mitarbeiter() ? ($GLOBALS['ME'] ?? null) : null;
         $row = ['t' => time(), 'ip' => $ip, 'm' => substr((string)($_SERVER['REQUEST_METHOD'] ?? ''), 0, 7), 'q' => mb_substr((string)$q, 0, 160),
                 'st' => (int)($e['st'] ?? http_response_code()), 'why' => mb_substr((string)($e['why'] ?? ''), 0, 120),
                 'ua' => mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120), 'u' => $u ? $u['username'] : ''];
         if (function_exists('geo_country') && ($cc = @geo_country($ip))) $row['cc'] = $cc;
-        with_lock('verkehr', function () use ($row) {
+        if ($mal > 1) $row['n'] = $mal;
+        with_lock('verkehr', function () use ($row, $mal) {
             $v = store_read('verkehr') ?? [];
             // gleiche gesperrte Adresse innerhalb einer Minute: nur zählen statt jede Anfrage einzeln speichern
             $hit = null;
@@ -217,7 +238,7 @@ function fw_verkehr(array $e): void
                 if ($v[$i]['t'] < $row['t'] - 60) break;
                 if ($v[$i]['ip'] === $row['ip'] && $v[$i]['why'] === $row['why']) { $hit = $i; break; }
             }
-            if ($hit !== null) { $v[$hit]['n'] = (int)($v[$hit]['n'] ?? 1) + 1; $v[$hit]['t'] = $row['t']; }
+            if ($hit !== null) { $v[$hit]['n'] = (int)($v[$hit]['n'] ?? 1) + $mal; $v[$hit]['t'] = $row['t']; }
             else $v[] = $row;
             if (count($v) > FW_VERKEHR_MAX) $v = array_slice($v, -FW_VERKEHR_MAX);
             store_write('verkehr', $v);
@@ -233,16 +254,25 @@ function fw_guard(string $action): void
     // Angemeldete Mitarbeiter kommen trotz Sperre der Adresse durch (z. B. Büro über eine fremde Seite gesperrt) – sie können
     // die Sperre so selbst aufheben; ihre Anmeldung prüft Passwort, Zwei-Faktor und ggf. die IP-Freigabe weiterhin
     if (!fw_erlaubt($ip) && !fw_mitarbeiter() && ($grund = fw_gesperrt($ip)) !== null) {
-        fw_verkehr(['st' => 403, 'why' => 'Gesperrt: ' . $grund]);
+        abwehr_melden('abgewiesen', $grund);
+        // Eine Flut von einer gesperrten Adresse kostet keinen Schreibvorgang je Anfrage: gesammelt eintragen
+        if ($n = abwehr_buendeln('verkehr|' . fw_key($ip) . '|' . $grund)) fw_verkehr(['st' => 403, 'why' => 'Gesperrt: ' . $grund, 'n' => $n]);
         header('Retry-After: 600');
         fail('Der Zugriff von Ihrer Internetadresse ist vorübergehend gesperrt.', 403);
     }
     $F = fw();
-    if ($F['waf'] !== 'aus' && !fw_erlaubt($ip) && ($gruppe = fw_angriff()) !== null) {
-        $block = $F['waf'] === 'sperren';
+    if ($F['waf'] !== 'aus' && ($gruppe = fw_angriff()) !== null) {
+        // „nie sperren“ und interne Adressen: durchlassen, aber festhalten – ein befallener Rechner im Büro soll auffallen
+        $block = $F['waf'] === 'sperren' && !fw_erlaubt($ip);
         fw_verkehr(['st' => $block ? 403 : 0, 'why' => 'Firewall: ' . $gruppe . ($block ? '' : ' (nur protokolliert)')]);
-        fw_treffer($ip, $gruppe);
+        fw_treffer($ip, $gruppe === 'Angriffswerkzeug' ? 'werkzeug' : 'muster', $gruppe);
         if ($block) fail('Die Anfrage wurde von der Firewall abgewiesen.', 403);
+    }
+    // Köder (lib/abwehr.php): Funktionen, die es hier nie gab – die Antwort bleibt die jeder unbekannten Aktion
+    if ($F['waf'] !== 'aus' && !isset(AKTIONEN[$action]) && !fw_erlaubt($ip) && abwehr_koeder($action)) {
+        fw_verkehr(['st' => 404, 'why' => 'Falle: Funktion ' . abwehr_aktion_text($action)]);
+        fw_treffer($ip, 'koeder', 'Köder ' . abwehr_aktion_text($action));
+        return;   // schon gezählt, nicht noch einmal als fehlerhafte Anfrage
     }
     register_shutdown_function('fw_nachher', $action);
 }
@@ -254,11 +284,17 @@ function fw_nachher(string $action): void
         $st = (int)http_response_code();
         $F = fw();
         $ip = client_ip();
-        $fehler = in_array($st, [400, 404, 405, 415], true) && !fw_mitarbeiter();
-        if ($fehler && (int)$F['fehlerLimit'] > 0 && !fw_erlaubt($ip) && !fw_fremd() && fw_zaehlen($ip, 'e', FW_FEHLER_FENSTER) >= (int)$F['fehlerLimit']) {
-            fw_auto_sperren($ip, 'zu viele fehlerhafte Anfragen');
+        // 410: unbekannte Funktion auf der Kundenseite (bekannte ruft auch ein alter Reiter des früheren Eingabebereichs noch auf)
+        $fehler = (in_array($st, [400, 404, 405, 415], true) || ($st === 410 && !isset(AKTIONEN[$action]))) && !fw_mitarbeiter();
+        $grenze = abwehr_fehlergrenze((int)$F['fehlerLimit']);
+        if ($fehler && $grenze > 0 && !fw_erlaubt($ip) && !fw_fremd() && fw_zaehlen($ip, 'e', FW_FEHLER_FENSTER) >= $grenze) {
+            fw_auto_sperren($ip, 'zu viele fehlerhafte Anfragen', ['gruende' => []] + abwehr_verdacht($ip));
         }
-        if (in_array($action, FW_ANMELDUNG, true)) fw_verkehr(['st' => $st, 'why' => $st === 200 ? 'Anmeldung' : 'Anmeldung fehlgeschlagen']);
+        if (in_array($action, FW_ANMELDUNG, true)) {
+            // Versuche während der Anmeldebremse (429) gesammelt eintragen – sonst schreibt jede Anfrage einer Flut
+            $n = $st === 429 ? abwehr_buendeln('anmeldung|' . fw_key($ip)) : 1;
+            if ($n) fw_verkehr(['st' => $st, 'why' => $st === 200 ? 'Anmeldung' : 'Anmeldung fehlgeschlagen', 'n' => $n]);
+        }
         elseif ((int)$F['mitschnittBis'] > time() || $fehler) fw_verkehr(['st' => $st, 'why' => $fehler ? 'Fehlerhafte Anfrage' : '']);
     } catch (Throwable $ex) { error_log('[wochenangebot] firewall: ' . $ex->getMessage()); }
 }
@@ -268,9 +304,10 @@ function fw_falle(): void
 {
     $ip = client_ip();
     $p = mb_substr(preg_replace('/[^\x20-\x7e]/', '', (string)($_GET['p'] ?? '')), 0, 80);
-    if (!fw_erlaubt($ip) && fw_gesperrt($ip) === null) {   // schon gesperrt: nur antworten, nichts schreiben
+    if (fw_erlaubt($ip)) abwehr_melden('falle', 'Suche nach Schwachstellen (' . ($p !== '' ? $p : 'Pfad') . ')');   // nie sperren, aber festhalten
+    elseif (fw_gesperrt($ip) === null) {   // schon gesperrt: nur antworten, nichts schreiben
         fw_verkehr(['st' => 404, 'why' => 'Falle: ' . ($p !== '' ? $p : 'unbekannter Pfad')]);
-        fw_treffer($ip, 'Suche nach Schwachstellen (' . ($p !== '' ? $p : 'Pfad') . ')');
+        fw_treffer($ip, 'falle', 'Suche nach Schwachstellen (' . ($p !== '' ? $p : 'Pfad') . ')');
     }
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
@@ -416,7 +453,7 @@ function fw_clean(array $b, array $old): array
     return ['waf' => $waf, 'autoSperre' => (bool)($b['autoSperre'] ?? $old['autoSperre']),
             'treffer' => max(1, min(50, (int)($b['treffer'] ?? $old['treffer']))), 'sperrMinuten' => $min,
             'fehlerLimit' => max(0, min(500, (int)($b['fehlerLimit'] ?? $old['fehlerLimit']))),
-            'feed' => (bool)($b['feed'] ?? $old['feed']),
+            'feed' => (bool)($b['feed'] ?? $old['feed']), 'lernen' => (bool)($b['lernen'] ?? $old['lernen']),
             'mitschnittBis' => $mit === null ? (int)$old['mitschnittBis'] : ($mit ? time() + 60 * $mit : 0),
             'erlaubt' => $erlaubt];
 }
@@ -482,9 +519,6 @@ function fw_status(string $filter = ''): array
             'meineIp' => client_ip(), 'mitschnitt' => (int)$F['mitschnittBis'] > $now ? (int)$F['mitschnittBis'] : 0,
             'verkehr' => fw_verkehr_liste($filter, 0)];
 }
-/* Zahlen aus dem Verkehrsprotokoll für einen Zeitraum (Sekunden; Lagebild 24 h, Wochenbericht 7 Tage): Angriffsmuster,
-   abgewiesene Anfragen gesperrter Adressen, fehlgeschlagene Anmeldungen. Das Protokoll ist in der Länge begrenzt – bei sehr
-   viel Verkehr zählen nur die noch gespeicherten Einträge. */
 /* Live-Verkehr beider Seiten (Mitarbeiterseite ab Trennstufe 5: eigener Ringpuffer innen und der der Kundenseite), zeitlich sortiert */
 function fw_verkehr_alle(): array
 {
@@ -495,18 +529,34 @@ function fw_verkehr_alle(): array
     }
     return $v;
 }
+/* Zahlen für einen Zeitraum (Sekunden; Lagebild 24 h, Wochenbericht 7 Tage), auf volle Stunden gerundet */
 function fw_zahlen(int $sekunden): array
 {
-    $ab = time() - $sekunden;
-    $angriffe = 0; $gesperrt = 0; $fehlAnm = 0;
+    $out = ['angriffe' => 0, 'abgewiesen' => 0, 'anmeldungFehl' => 0];
+    foreach (fw_je_stunde(time() - $sekunden) as $h) foreach ($out as $k => $n) $out[$k] = $n + $h[$k];
+    return $out;
+}
+/* Je voller Stunde ab $ab: Angriffsmuster, abgewiesene Anfragen, fehlgeschlagene Anmeldungen. Maßgeblich sind die Stundenzähler der
+   Abwehrzentrale – der Live-Verkehr fasst nur FW_VERKEHR_MAX Einträge und wird bei einem Angriff oder im Mitschnitt in Minuten
+   überschrieben. Er zählt nur, wo er mehr weiß: in Stunden vor der ersten Aufzeichnung der Zähler. */
+function fw_je_stunde(int $ab): array
+{
+    $leer = ['angriffe' => 0, 'abgewiesen' => 0, 'anmeldungFehl' => 0];
+    $ring = []; $zahl = [];
     foreach (fw_verkehr_alle() as $e) {
-        if ((int)($e['t'] ?? 0) <= $ab) continue;
-        $w = (string)($e['why'] ?? ''); $n = (int)($e['n'] ?? 1);
-        if (strpos($w, 'Firewall:') === 0 || strpos($w, 'Falle:') === 0) $angriffe += $n;
-        if (strpos($w, 'Gesperrt:') === 0) $gesperrt += $n;
-        if ($w === 'Anmeldung fehlgeschlagen') $fehlAnm += $n;
+        $t = (int)($e['t'] ?? 0);
+        if ($t <= $ab) continue;
+        $w = (string)($e['why'] ?? '');
+        $k = strpos($w, 'Firewall:') === 0 || strpos($w, 'Falle:') === 0 ? 'angriffe' : (strpos($w, 'Gesperrt:') === 0 ? 'abgewiesen' : ($w === 'Anmeldung fehlgeschlagen' ? 'anmeldungFehl' : ''));
+        if ($k === '') continue;
+        $h = intdiv($t, 3600) * 3600;
+        $ring[$h] ??= $leer;
+        $ring[$h][$k] += (int)($e['n'] ?? 1);
     }
-    return ['angriffe' => $angriffe, 'abgewiesen' => $gesperrt, 'anmeldungFehl' => $fehlAnm];
+    foreach (abwehr_stunden($ab) as $h => $arten) $zahl[$h] = ['angriffe' => abwehr_summe($arten, 'angriff'), 'abgewiesen' => (int)($arten['abgewiesen'] ?? 0), 'anmeldungFehl' => (int)($arten['anmeldung'] ?? 0)];
+    $out = [];
+    foreach (array_unique([...array_keys($ring), ...array_keys($zahl)]) as $h) foreach ($leer as $k => $_) $out[$h][$k] = max($ring[$h][$k] ?? 0, $zahl[$h][$k] ?? 0);
+    return $out;
 }
 /* Verlauf der letzten 24 Stunden je Stunde (älteste zuerst, letzte = laufende Stunde): Angriffsmuster und abgewiesene
    Anfragen gesperrter Adressen – für das Lagebild (Modul Sicherheit) */
@@ -514,15 +564,9 @@ function fw_stunden(): array
 {
     // volle Uhrstunden wie die Beschriftung im Lagebild (volle UTC-Stunden sind zugleich volle Stunden deutscher Zeit)
     $ab = intdiv(time(), 3600) * 3600 - 23 * 3600;
-    $out = array_fill(0, 24, ['angriffe' => 0, 'abgewiesen' => 0]);
-    foreach (fw_verkehr_alle() as $e) {
-        $t = (int)($e['t'] ?? 0);
-        if ($t < $ab || $t >= $ab + 86400) continue;
-        $i = intdiv($t - $ab, 3600);
-        $w = (string)($e['why'] ?? ''); $n = (int)($e['n'] ?? 1);
-        if (strpos($w, 'Firewall:') === 0 || strpos($w, 'Falle:') === 0) $out[$i]['angriffe'] += $n;
-        elseif (strpos($w, 'Gesperrt:') === 0) $out[$i]['abgewiesen'] += $n;
-    }
+    $je = fw_je_stunde($ab - 1);
+    $out = [];
+    for ($i = 0; $i < 24; $i++) $out[] = ['angriffe' => $je[$ab + $i * 3600]['angriffe'] ?? 0, 'abgewiesen' => $je[$ab + $i * 3600]['abgewiesen'] ?? 0];
     return $out;
 }
 function fw_verkehr_liste(string $filter, int $seit): array

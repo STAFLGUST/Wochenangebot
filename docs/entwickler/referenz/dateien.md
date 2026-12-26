@@ -115,6 +115,8 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
 | `abruf.php` | plattform | Abrufe nach außen: gemeinsamer Standard für jeden Abruf fremder Dienste (Länderdaten geo.php, Ortsdaten ort.php, Bedrohungsliste lib/firewall.php, Datenleck-Prüfung lib/nutzer.php, Hafen Hamburg und Whisp im Modul … |
+| `abwehr-waechter.php` | plattform | Wächter der Abwehrzentrale (Plattformkern): bewertet die gesammelten Ereignisse (lib/abwehr.php) höchstens einmal je Minute – aufgerufen vom Dienst „postausgang“ (läuft rund um die Uhr) und von der Statusabfrage … |
+| `abwehr.php` | plattform | Abwehrzentrale (Plattformkern, Oberfläche |
 | `adressen.php` | plattform | Adressen → Koordinaten auf dem eigenen Server (Plattformkern, genutzt von der CRM-Karte) Schlägt Straße + Hausnummer + PLZ/Ort in einem Adressverzeichnis aus OpenStreetMap nach (ODbL; erzeugt von … |
 | `aktionen-liste.php` | plattform | ERZEUGT von `python3 werkzeuge/regeln.py erzeugen` aus regeln/aktionen/*.toml – nicht von Hand ändern. |
 | `angebote.php` | angebot | Angebote, Kundenpreise, Sonderpreise, Datenmodell, gemeinsames Bearbeiten |
@@ -506,6 +508,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
+| `abwehr.js` | sicherheit | STAFL-Plattform · Sicherheit – Reiter „Abwehr“ (Abwehrzentrale, app/api/lib/abwehr.php und abwehr-waechter.php) |
 | `index.html` | sicherheit | Seite „STAFL-Plattform · Sicherheit“ |
 | `sicherheit.css` | sicherheit | STAFL-Plattform · Sicherheit – „Leitstand“ (Entwurf des Inhabers 26.10.2026): dunkel ein Leitstand mit Graphit-Grund, Bordeaux- und Blaulicht, hell dieselbe Gliederung auf warmem Grau; folgt der Hell/Dunkel-Wahl am … |
 | `sicherheit.js` | sicherheit | STAFL-Plattform · Sicherheit (Modul sicherheit, Oberfläche sicherheit.intern; docs/plattform/modul-sicherheit.md) Reiter |
@@ -837,6 +840,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `smtp_test.py` | plattform | Kleiner Test-Mailserver für die Ende-zu-Ende-Tests (nimmt Nachrichten an und hält sie im Speicher). |
 | `test_ablage_grenzen.py` | plattform | Dateiablage des Plattformkerns (app/api/lib/dateiablage.php) |
 | `test_abteilungen.py` | verwaltung | Stammdaten → Abteilungen (Auftrag des Inhabers 10.11.2026) |
+| `test_abwehr.py` | sicherheit | Abwehrzentrale (lib/abwehr.php, lib/abwehr-waechter.php, Modul Sicherheit → Abwehr; docs/plattform/modul-sicherheit.md §10) |
 | `test_admin_confirmation.py` | plattform | Sensible Aktionen, kontoweite Bestätigungsbremse und Dateisperren über echte HTTP-Anfragen. |
 | `test_admin_confirmation_ui.py` | plattform | Abgelaufene Admin-Freigabe im Browser |
 | `test_aktionsregister.py` | plattform | Aktionsregister (regeln/aktionen/*.toml → app/api/lib/aktionen-liste.php) wirkt im API-Einstieg für jede Aktion. |

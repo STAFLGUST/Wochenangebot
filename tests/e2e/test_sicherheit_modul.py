@@ -99,7 +99,7 @@ nachher = {x['d']: x['staff'] for x in A.call('sicherheit_lage')[1]['lage']['tim
 check('Lagebild: Verlauf zählt Fehlanmeldung kurz nach Mitternacht beim deutschen Tag', nachher.get(str(heute), 0) - vorher.get(str(heute), 0) == 1
       and nachher.get(str(heute - dt.timedelta(days=1))) == vorher.get(str(heute - dt.timedelta(days=1))), (str(heute), vorher, nachher))
 st, r = A.call('sicherheit_ereignisse')
-check('Ereignisse: Standard 7 Tage, Arten mit Zahlen', st == 200 and r['tage'] == 7 and {x['key'] for x in r['arten']} == {'anmeldung', 'kunden', 'konten', 'einstellungen', 'notfall'}, r.get('arten'))
+check('Ereignisse: Standard 7 Tage, Arten mit Zahlen', st == 200 and r['tage'] == 7 and {x['key'] for x in r['arten']} == {'anmeldung', 'kunden', 'konten', 'einstellungen', 'notfall', 'abwehr'}, r.get('arten'))
 check('Ereignisse: Fehlanmeldung als Warnung', any(e['a'] == 'login_fail' and e['stufe'] == 'warn' and e['ip'] == '203.0.113.77' for e in r['ereignisse']))
 st, r2 = A.call('sicherheit_ereignisse&art=konten&q=nele&tage=30')
 check('Ereignisse: Filter Art und Suche', st == 200 and r2['ereignisse'] and all(e['art'] == 'konten' for e in r2['ereignisse']) and all('nele' in json.dumps(e, ensure_ascii=False).lower() for e in r2['ereignisse']), r2.get('ereignisse', [])[:2])
@@ -171,7 +171,7 @@ with sync_playwright() as p:
     ctx, pg = anmelden('admin', PW, '198.51.100.2')
     pg.wait_for_selector('#sic-app:not([hidden])'); pg.wait_for_selector('#sic-gesamt strong')
     sichtbar = pg.eval_on_selector_all('#sic-tabs [data-tab]', 'b => b.filter(x => !x.hidden).map(x => x.dataset.tab)')
-    check('Administrator: alle neun Reiter (mit System)', sichtbar == ['lage', 'notfall', 'firewall', 'sitzungen', 'datei', 'ereignisse', 'einstellungen', 'konten', 'system'], sichtbar)
+    check('Administrator: alle zehn Reiter (mit System)', sichtbar == ['lage', 'abwehr', 'notfall', 'firewall', 'sitzungen', 'datei', 'ereignisse', 'einstellungen', 'konten', 'system'], sichtbar)
     check('Kopf: Normalbetrieb, Benutzer', 'Normalbetrieb' in pg.inner_text('#sic-lage-pille') and pg.inner_text('#sic-user-name') == 'Administrator')
     pg.wait_for_function("!document.querySelector('#sic-bchecks').textContent.includes('laufen')")
     lage = pg.inner_text('#tab-lage')
@@ -390,11 +390,11 @@ with sync_playwright() as p:
     ctx.close()
     check('Administrator beendet (API)', A.call('sicherheit_notfall_aus', {})[0] == 200)
 
-    # Ansehen-Recht: Lagebild, Notfall, Ereignisse
+    # Ansehen-Recht: Lagebild, Abwehr, Notfall, Ereignisse
     ctx, pg = anmelden('sina', 'Leserin-Kennwort-6', '198.51.100.13')
     pg.wait_for_selector('#sic-gesamt strong')
     sichtbar = pg.eval_on_selector_all('#sic-tabs [data-tab]', 'b => b.filter(x => !x.hidden).map(x => x.dataset.tab)')
-    check('Recht „Sicherheit ansehen“: Lagebild, Notfall, Ereignisse', sichtbar == ['lage', 'notfall', 'ereignisse'], sichtbar)
+    check('Recht „Sicherheit ansehen“: Lagebild, Abwehr, Notfall, Ereignisse', sichtbar == ['lage', 'abwehr', 'notfall', 'ereignisse'], sichtbar)
     pg.click('#sic-tabs [data-tab="notfall"]'); pg.wait_for_selector('#tab-notfall .sic-held')
     check('… kein Auslösen, Verlauf sichtbar', pg.locator('#nf-an').count() == 0 and 'Letzte Notfälle' in pg.inner_text('#tab-notfall'))
     ctx.close()

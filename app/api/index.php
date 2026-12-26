@@ -84,6 +84,7 @@ header_remove('X-Powered-By');
 date_default_timezone_set('Europe/Berlin');
 
 require __DIR__ . '/lib/laden.php';   // Einstellungen, Speicherschicht und Funktionen der Fachbereiche ($CFG, $DATA)
+abwehr_beginnen();   // jede abgewiesene oder auffällige Anfrage ins Sicherheitszentrum (lib/abwehr.php)
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -92,6 +93,7 @@ header('Referrer-Policy: same-origin');
 set_exception_handler(function (Throwable $e) {
     store_rollback();
     error_log('[wochenangebot] ' . $e->getMessage());
+    abwehr_melden('fehler', get_class($e) . ' in ' . basename($e->getFile()) . ':' . $e->getLine());   // ohne Meldungstext (kann Daten enthalten)
     respond(['ok' => false, 'error' => 'Interner Fehler auf dem Server.'], 500);
 });
 
@@ -107,6 +109,9 @@ $AKTION = AKTIONEN[$action] ?? null;
 herkunft_pruefen($AKTION, $method);
 /* Aktion nur auf ihrem Host (lib/herkunft.php, GR-109): Aktionen eigener Modulseiten (z. B. hr.intern) nur dort */
 host_pruefen($AKTION);
+/* Schutz: Sperrliste, Firewall (Angriffsmuster), Fehlerbremse und Live-Verkehr (lib/firewall.php) – vor allen Abweisungen, die
+   nichts über die Anfrage sagen (405, 410 …): sonst ließen sich Funktionen ungebremst durchprobieren */
+fw_guard($action);
 $schreibend = $AKTION !== null && ($AKTION['schreibend'] === true || ($AKTION['schreibend'] === 'post' && $method === 'POST'));
 if ($schreibend) {
     if ($method !== 'POST') fail('Methode nicht erlaubt.', 405);
@@ -122,9 +127,6 @@ if (eigene_anmeldung_stillgelegt() && !($AKTION !== null && $AKTION['oeffentlich
 /* Keycloak-Host (lib/oidc.php): eigene Anmeldeverfahren gibt es dort nicht (GR-110) – nur zentrale Anmeldung */
 if ($AKTION !== null && $AKTION['lokale_anmeldung'] && oidc_modus()) fail('Die Anmeldung erfolgt zentral über die STAFL-Anmeldung.', 403);
 
-/* Schutz: Sperrliste, Firewall (Angriffsmuster), Fehlerbremse und Live-Verkehr (lib/firewall.php) */
-fw_guard($action);
-
 /* Ländersperre (ganze Seite oder nur Eingabebereich) */
 /* Öffentlicher Bereich = Angebotsseite inkl. Kunden-Anmeldung (Kundenangebote verlangen dort selbst eine Anmeldung) */
 $isPublic = $AKTION !== null && $AKTION['oeffentlich'] && !($action === 'offer' && !empty($_GET['draft']));
@@ -139,6 +141,7 @@ if (!empty($S['geoEnabled']) && (!$isPublic || $S['geoScope'] === 'all')) {
     $cc = geo_blocked(client_ip(), $S);
     if ($cc !== null) {
         geo_count($cc);
+        abwehr_melden('land', $cc);
         fail('Der Zugriff aus Ihrem Land ist leider nicht möglich.', 403);
     }
 }
@@ -155,6 +158,7 @@ if ($AKTION !== null && $AKTION['kunden_wartung'] && ($W = wartung()) && !kunden
    interne Adresse des Tunnels und stünde nie in der Liste. */
 if (!$isPublic && !notzugang_host()) {
     if (!empty($S['ipEnabled']) && $S['adminIps'] && !ip_allowed(client_ip(), $S['adminIps'])) {
+        abwehr_melden('ip');
         fail('Der Eingabebereich ist von dieser Internetadresse (' . client_ip() . ') aus nicht freigegeben.', 403);
     }
 }

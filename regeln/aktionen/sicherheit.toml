@@ -14,6 +14,22 @@ oberflaeche = "sicherheit.intern"   # Lagebild und Notfall-Zustand (Administrato
 [aktion.sicherheit_ereignisse]
 oberflaeche = "sicherheit.intern"   # Sicherheitsprotokoll mit Filter (Administrator, sicherheit.sehen)
 
+# Abwehrzentrale (lib/abwehr.php, lib/abwehr-waechter.php)
+[aktion.sicherheit_abwehr]
+oberflaeche = "sicherheit.intern"   # Abwehrstufe, Vorfälle, Gelerntes, Quellen (Administrator, sicherheit.sehen)
+
+[aktion.sicherheit_abwehr_stufe]
+oberflaeche = "sicherheit.intern"
+schreibend = true   # Abwehrstufe von Hand (Administrator, Bestätigung „fw_save“)
+
+[aktion.sicherheit_abwehr_merkmal]
+oberflaeche = "sicherheit.intern"
+schreibend = true   # gelerntes Merkmal bestätigen, ablehnen, wieder lernen lassen (Administrator, Bestätigung „fw_sperren“)
+
+[aktion.sicherheit_abwehr_vorfall]
+oberflaeche = "sicherheit.intern"
+schreibend = true   # Vorfall als gesehen oder Fehlalarm bewerten (Administrator)
+
 [aktion.sicherheit_konten]
 oberflaeche = "sicherheit.intern"   # privilegierte Konten (Administrator)
 

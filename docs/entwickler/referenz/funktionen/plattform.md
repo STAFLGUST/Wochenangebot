@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-133 Dateien, 1348 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+135 Dateien, 1401 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -58,6 +58,82 @@ _Abrufe nach außen: gemeinsamer Standard für jeden Abruf fremder Dienste (Län
 - `abruf_vollstaendig(neu, min, alt)` – Ist eine heruntergeladene Liste plausibel vollständig und darf den bisherigen Bestand ersetzen?
 - `abruf_http(url, kopfzeilen, frist, maxByte, methode, inhalt)`
 - `abruf_lesen(s, n)` – Höchstens $n Byte aus einem Strom lesen; weniger heißt: die Gegenstelle hat vorher aufgehört (oder die Frist lief ab)
+
+## `app/api/lib/abwehr-waechter.php`
+
+_Wächter der Abwehrzentrale (Plattformkern): bewertet die gesammelten Ereignisse (lib/abwehr.php) höchstens einmal je Minute – aufgerufen vom Dienst „postausgang“ (läuft rund um die Uhr) und von der Statusabfrage …_
+
+- `abwehr_lage()`
+- `abwehr_lage_aendern(fn)` – Lage ändern (unter Sperre) und die Stufe für beide Seiten nachziehen
+- `abwehr_ueblich(stunden, jetzt)` – Übliche Stundenwerte je Gruppe: 95-%-Wert der vollen Stunden (Stunden ohne Ereignis zählen als 0)
+- `abwehr_summe(arten, gruppe)`
+- `abwehr_letzte_stunde(stunden, jetzt)` – Mengen je Art der gleitenden letzten 60 Minuten: laufende Stunde ganz, die vorige anteilig
+- `abwehr_grenze(gruppe, ueblich, faktor)` – Grenze einer Gruppe je Stunde: das Dreifache des Üblichen, mindestens ABWEHR_MINDEST und höchstens das Zehnfache davon – wer langsam steigert, verschiebt das …
+- `abwehr_anlaesse(ereignisse, jeStunde, lage)` – Anlässe aus den Ereignissen der letzten 15 Minuten und den Mengen der letzten 60 Minuten: [{art, stufe, titel, text, adr[]}]; Stufe 0 = nur melden
+- `abwehr_faktor(lage, gruppe)`
+- `abwehr_hinweise(ereignisse, lage)` – Anlässe ohne Einfluss auf die Stufe: Mitarbeiterkonto probiert gesperrte Funktionen, gehäufte interne Fehler
+- `abwehr_vorfall(lage, x, jetzt)` – Vorfall eintragen oder fortschreiben; true = neu (dann melden)
+- `abwehr_vorfall_eintragen(x)`
+- `abwehr_waechter(immer)` – Ein Durchgang.
+- `abwehr_anstossen()` – Aus der Statusabfrage angemeldeter Mitarbeiter: nach der Antwort – für Installationen ohne den Dienst „postausgang“
+- `abwehr_stufe_setzen(l, stufe, bis, grund, von, jetzt)`
+
+**Anmeldungen der Mitarbeiter: bekannte Länder**
+
+- `abwehr_anmeldung(u)` – Nach jeder neuen Sitzung (sign_in): Land merken; ein neues Land bei einem Konto mit bekanntem Verlauf melden.
+
+**Übersicht und Bedienung (Modul Sicherheit; der Aufrufer prüft die Rechte)**
+
+- `abwehr_quellen(dokumente)` – Quellen des Sicherheitszentrums: was liefert, zuletzt wann, und was fehlt
+- `abwehr_uebersicht(me)`
+- `abwehr_vorfall_bewerten(me, id, status)` – Vorfall bewerten (Administrator): gesehen oder Fehlalarm – ein Fehlalarm verdoppelt die Grenze dieses Anlasses für 30 Tage
+- `abwehr_merkmal_setzen(art, wert, zustand)` – Gelerntes Merkmal bestätigen (fest), ablehnen (aus) oder wieder selbst lernen lassen (auto)
+- `abwehr_stufe_von_hand(me, stufe, stunden)` – Abwehrstufe von Hand (Administrator): für eine Stunde bis einen Tag festhalten – auch „normal“; so lange meldet der Wächter nur
+
+## `app/api/lib/abwehr.php`
+
+_Abwehrzentrale (Plattformkern, Oberfläche_
+
+**Sammeln**
+
+- `abwehr_lernt()`
+- `abwehr_melden(art, text)` – Ereignis dieser Anfrage vormerken (geschrieben wird erst am Ende, nach der Antwort).
+- `abwehr_einordnen(status, code, aktion, angemeldet, sitzung)` – Antwort einordnen, wenn keine Prüfung selbst gemeldet hat: Art oder null (unauffällig).
+- `abwehr_beginnen()` – Als Allerletztes nach der Antwort einsortieren – auch was andere Abschlussfunktionen (fw_nachher) noch melden
+- `abwehr_nachher()` – Fehler hier stören nie die Antwort
+- `abwehr_klartext(s, max)` – Fremder Text für Speicher und Anzeige: gültiges UTF-8 ohne Steuerzeichen, begrenzt
+- `abwehr_aktion_text(a)` – Unbekannter Funktionsname für die Anzeige: nur harmlose Zeichen
+- `abwehr_buendeln(schluessel, sek, einzeln, nachtrag)` – Wie viele gleiche Ereignisse jetzt zu speichern sind: die ersten $einzeln je Zeitraum ($sek Sekunden) sofort (1), weitere zählt eine kleine Datei im …
+- `abwehr_dokument(tag)` – Tagesdokument dieser Seite (nach der Datentrennung schreibt die Kundenseite ihr eigenes, wie beim Protokoll)
+- `abwehr_schreiben(zeilen)` – Ereignisse eintragen: Zähler der Stunde (UTC) und Liste; gleiche innerhalb von ABWEHR_ZUSAMMEN zusammenfassen
+- `abwehr_kuerzen(liste)` – Überlauf: zuerst die ältesten Ereignisse der Netze mit mehr als ABWEHR_JE_NETZ Einträgen, dann die ältesten unwichtigen – wer die Liste flutet, verdrängt …
+- `abwehr_aufraeumen(ordner, jetzt)`
+
+**Lesen (Mitarbeiterseite: beide Seiten zusammen)**
+
+- `abwehr_tag_lesen(name)` – Tagesdokument geprüft lesen: {std: {HH: {Art: Zahl}}, liste: [Ereignis …]} oder null.
+- `abwehr_dokumente(seit)` – Tagesdokumente ab $seit (Unix-Zeit): [Seite, Tag, Dokument]
+- `abwehr_ereignisse(seit, dokumente)` – Ereignisse ab $seit, neueste zuerst, mit Seite, Gruppe und Stufe
+- `abwehr_stunden(seit, dokumente)` – Zähler je volle Stunde ab $seit: [Unix-Zeit der Stunde => [Art => Zahl]]
+
+**Lernen**
+
+- `abwehr_gedaechtnis()` – Gedächtnis, geprüft gelesen: adr {Schlüssel: {n, e, t, g}} · ua / akt {Kennung: {adr[], e, t, z}} mit z = auto \| fest \| aus
+- `abwehr_netz(schluessel, v6)` – Netz einer Adresse: IPv4 /24, IPv6 /48 (ein Rechenzentrum, ein Anbieterbereich) bzw. /56 (ein Anschluss)
+- `abwehr_ua_merkmal(ua)` – Programmkennung (User-Agent) als lernbares Merkmal: Versionsnummern zählen nicht.
+- `abwehr_aktion_merkmal(a)`
+- `abwehr_merkmal_wirkt(m)` – Wirkt ein Merkmal?
+- `abwehr_koeder(aktion)` – Köder oder gelernter erfundener Name?
+- `abwehr_verdacht(ip)` – Verdacht gegen eine Adresse: wie viele Treffer bis zur Sperre genügen (nie unter ABWEHR_SCHWELLE), warum, und wie oft sie schon gesperrt war
+- `abwehr_sperrdauer(basis, bisher)` – Sperrdauer in Minuten: eingestellte Dauer, bei weiteren Sperren derselben Adresse länger – höchstens ein Tag
+- `abwehr_lernen(ip, grund)` – Nach einer automatischen Sperre: Adresse, Programmkennung und die zuvor probierten erfundenen Namen merken
+- `abwehr_vergessen(G, jetzt)` – Aufräumen: Adressen nach ABWEHR_ADRESSEN_TAGE, unbestätigte Merkmale ebenso; Obergrenzen (älteste zuerst weg)
+- `abwehr_adresse_vergessen(bereich)` – Ein Administrator hebt eine Sperre auf: Adresse(n) vergessen – auch alle eines freigegebenen Bereichs
+
+**Abwehrstufe**
+
+- `abwehr_stufe(neu)` – Wirksame Stufe 0–2 laut Wächter bzw. Administrator; ohne Lernen und nach Ablauf normal, auch wenn der Wächter gerade nicht läuft.
+- `abwehr_fehlergrenze(soll)` – Fehlerbremse: Grenze je 5 Minuten, bei erhöhter Stufe strenger (0 = ausgeschaltet bleibt ausgeschaltet)
 
 ## `app/api/lib/adressen.php`
 
@@ -240,6 +316,7 @@ _Sicherheit für IT-Administratoren_
 
 - `sec_ereignis_art(a)`
 - `sec_ereignisse(tage, art, q, max, me)` – Sicherheitsereignisse der letzten $tage Tage, neueste zuerst; Filter Art und Suchtext (Beschreibung, Benutzer, Name, IP).
+- `sec_abwehr_zeilen(tage, me)` – Ereignisse der Abwehrzentrale in der Form der Protokolleinträge (mit eigener Stufe).
 - `sec_lagebild(me)` – Lagebild: Kennzahlen, Verlauf, auffällige Adressen, Konfigurationsprüfung, Dateiprüfung, letzte Ereignisse
 - `sec_ungenutzt(tage, users)`
 - `sec_konten()`
@@ -258,9 +335,10 @@ _Schutzzentrale: Firewall (Angriffsmuster), Sperrliste (von Hand, automatisch, B
 - `fw_werte(v, out, tiefe)`
 - `fw_pruefen(text)`
 - `fw_angriff()`
-- `fw_zaehlen(ip, art, fenster)` – Zähler (Treffer / Fehler) je Adresse – liefert die Anzahl im Zeitfenster
-- `fw_auto_sperren(ip, grund)` – Automatisch sperren (Protokoll → Benachrichtigung „Sicherheitsereignisse“)
-- `fw_treffer(ip, grund)`
+- `fw_zaehlen(ip, art, fenster, gewicht)` – Zähler (Treffer / Fehler) je Adresse – liefert die Anzahl im Zeitfenster; $gewicht: so viele Treffer zählt dieser
+- `fw_auto_sperren(ip, grund, v)` – Automatisch sperren (Protokoll → Benachrichtigung „Sicherheitsereignisse“).
+- `fw_dauer(min)`
+- `fw_treffer(ip, art, grund)` – Treffer zählen und bei genügend sperren.
 - `fw_verkehr(e)` – Live-Verkehr: Ringpuffer der letzten Anfragen.
 - `fw_guard(action)` – Vor jeder Aktion
 - `fw_nachher(action)`
@@ -276,7 +354,8 @@ _Schutzzentrale: Firewall (Angriffsmuster), Sperrliste (von Hand, automatisch, B
 - `fw_vorlage_anwenden(k, me, notfall)` – Vorlage anwenden (Aktion fw_vorlage, Notfallmodus lib/notfall.php): Sicherheits- und Firewall-Einstellungen speichern.
 - `fw_status(filter)` – Übersicht für die Ansicht „Schutz“
 - `fw_verkehr_alle()` – Live-Verkehr beider Seiten (Mitarbeiterseite ab Trennstufe 5: eigener Ringpuffer innen und der der Kundenseite), zeitlich sortiert
-- `fw_zahlen(sekunden)`
+- `fw_zahlen(sekunden)` – Zahlen für einen Zeitraum (Sekunden; Lagebild 24 h, Wochenbericht 7 Tage), auf volle Stunden gerundet
+- `fw_je_stunde(ab)` – Je voller Stunde ab $ab: Angriffsmuster, abgewiesene Anfragen, fehlgeschlagene Anmeldungen.
 - `fw_stunden()` – Verlauf der letzten 24 Stunden je Stunde (älteste zuerst, letzte = laufende Stunde): Angriffsmuster und abgewiesene Anfragen gesperrter Adressen – für das …
 - `fw_verkehr_liste(filter, seit)`
 
@@ -1899,6 +1978,7 @@ _Gemeinsame Pfade für die Ende-zu-Ende-Tests (gesetzt vom Testlauf tests/run_e2
 - `__enter__()`
 - `__exit__(*exc)`
 - `wait_text(page, selector, text, timeout)` – Wartet, bis ein Element den Text enthält (statt fester Wartezeit); wirft nicht – die Prüfung danach meldet den Fehler.
+- `abwehr_bremse_loesen()` – Zwischenspeicher der Abwehrzentrale dieses Testservers leeren (abwehr_buendeln in lib/abwehr.php) – statt zu warten, bis Wächter und Abrufe wieder laufen …
 - `until(cond, timeout, step)` – Wartet, bis cond() wahr ist (Python-seitig, z. B. Anzahl von Elementen); gibt das letzte Ergebnis zurück.
 - `shot(target, path, tries)` – Bildschirmfoto für die Sichtprüfung; ein gerade neu gezeichnetes Element wird erneut versucht (kein Testfehler).
 

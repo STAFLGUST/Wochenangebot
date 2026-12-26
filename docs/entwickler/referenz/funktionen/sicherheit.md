@@ -2,13 +2,23 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 108 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+7 Dateien, 127 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/sicherheit.php`
 
 _Aktionen des Moduls Sicherheit (Oberfläche sicherheit.intern, sicherheit.dashboard-stafl.de; docs/plattform/modul-sicherheit.md)_
 
 - `sicherheit_rechte(u)` – Rechte im Modul für die Oberfläche (Anzeige; geprüft wird je Aktion)
+
+## `app/module/sicherheit/abwehr.js`
+
+_STAFL-Plattform · Sicherheit – Reiter „Abwehr“ (Abwehrzentrale, app/api/lib/abwehr.php und abwehr-waechter.php)_
+
+- `stufeHtml()`
+- `zeichnen()`
+- `laden()`
+- `stufeDialog()`
+- `merkmalDialog(m)`
 
 ## `app/module/sicherheit/sicherheit.js`
 
@@ -149,6 +159,55 @@ _STAFL-Plattform · Sicherheit (Modul sicherheit, Oberfläche sicherheit.intern;
 **Start**
 
 - `start()`
+
+## `tests/e2e/test_abwehr.py`
+
+_Abwehrzentrale (lib/abwehr.php, lib/abwehr-waechter.php, Modul Sicherheit → Abwehr; docs/plattform/modul-sicherheit.md §10)_
+
+- `check(n, c, i)`
+- `doc(name)`
+- `roh(ip, query, ua, data, kopf)`
+- `heute()`
+- `tag()`
+- `ereignisse(art, ip)`
+- `gibt(art, ip, timeout)` – Das Ereignis entsteht erst nach der Antwort – darauf warten
+- `abgelaufen(ip)` – Automatische Sperre als abgelaufen speichern (statt eine Stunde zu warten)
+- `sperren(ip, ua, n, query)`
+- `minuten(ip)`
+- `lage_schreiben(lage)` – Lage samt der daraus abgeleiteten Stufe, wie abwehr_lage_aendern()
+- `bewerten()` – Wächter sofort noch einmal laufen lassen (sonst höchstens einmal je Minute): Merker im Zwischenspeicher verwerfen
+
+**Rechte**
+
+**Sammeln**
+
+**Flut: gebündelt, Angriffe bleiben stehen**
+
+- `viele(art, ip)`
+
+**Lernen: Wiederholungstäter**
+
+**Lernen: Netz**
+
+**Lernen: Programmkennung**
+
+**Köder**
+
+**Ausnahmen gelten immer**
+
+**Wächter: Stufe**
+
+**Wächter: Übliches und Fehlalarm**
+
+**Hinweise auf Konten**
+
+**Stufe von Hand, Ausschalten**
+
+**Eine einzelne Adresse kann die Abwehr nicht umlenken**
+
+**Gefälschte Einträge der Kundenseite**
+
+- `protokoll_zahl()`
 
 ## `tests/e2e/test_notfall.py`
 
