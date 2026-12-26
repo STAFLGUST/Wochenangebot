@@ -369,6 +369,7 @@ switch ($action) {
                 $i = user_find($users, $id);
                 if ($i === null) fail('Mitarbeiter nicht gefunden.', 404);
                 $old = $users[$i];
+                if (is_string($b['stand'] ?? null) && $b['stand'] !== nutzer_stand($old)) fail('Dieser Mitarbeiter wurde inzwischen geändert. Bitte neu laden und die Änderung wiederholen.', 409);
                 if ($id === $me['id'] && !$zugang) throw new InvalidArgumentException('Den eigenen Zugang können Sie nicht entfernen.');
                 // Anmeldung neu einrichten: nur mit neuem Passwort (das bisherige ist unbrauchbar)
                 if ($zugang && !nutzer_hat_zugang($old) && !$setPw && !oidc_modus()) throw new InvalidArgumentException('Für die Anmeldung bitte ein Passwort festlegen.');

@@ -48,7 +48,15 @@ function user_public(array $u): array
             'geraete' => function_exists('geraete_public') ? geraete_public($u) : [],
             'grant' => array_values((array)($u['grant'] ?? [])), 'deny' => array_values((array)($u['deny'] ?? [])),
             'vertreter' => (string)($u['vertreter'] ?? ''),
-            'perms' => function_exists('user_perms') ? user_perms($u) : []];
+            'perms' => function_exists('user_perms') ? user_perms($u) : [], 'stand' => nutzer_stand($u)];
+}
+/* Prüfwert über alles, was „Mitarbeiter bearbeiten“ überschreibt. Die Seite schickt ihn mit: Hat inzwischen jemand den Zugang
+   deaktiviert oder Rechte entzogen, macht ein Speichern aus einer älteren Liste das nicht rückgängig (user_save, 409) */
+function nutzer_stand(array $u): string
+{
+    $x = array_intersect_key($u, array_flip(['name', 'vorname', 'nachname', 'email', 'role', 'rollen', 'active', 'zugang', 'grant', 'deny', 'vertreter', 'twofaPflicht']));
+    ksort($x);
+    return substr(hash('sha256', json_encode($x)), 0, 16);
 }
 /* Vertreter eines Mitarbeiters (Feld „vertreter“, CRM „Mein Cockpit“: seine Kunden = Vertreter oder Vertreter 2): Nummer aus
    Stammdaten → Vertreter oder leer. Eine gespeicherte Nummer, die es dort nicht mehr gibt (z. B. nach einem Import), bleibt

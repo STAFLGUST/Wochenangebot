@@ -140,6 +140,8 @@ with sync_playwright() as p:
     a.locator('#ml-form-int').scroll_into_view_if_needed()
     a.screenshot(path=os.path.join(SH, 'mail-intern-1440.png'))
     # Speichern über die Oberfläche (Absendername geändert, Passwort leer = unverändert)
+    # … Eingaben in anderen Abschnitten (Signatur, Postfach für Kunden) bleiben dabei stehen
+    a.fill('#ml-sig', 'Neue Signatur, noch nicht gespeichert'); a.fill('#ml-form [name=password]', 'Neues-Postfach-1'); a.fill('#ml-form [name=fromName]', 'Angebot neu')
     a.fill('#ml-form-int [name=fromName]', 'STAFL Verwaltung Hamburg')
     a.click('#ml-form-int [type=submit]')
     # Passwortbestätigung des Administrators, falls die letzte Anmeldung zu lange her ist
@@ -148,6 +150,10 @@ with sync_playwright() as p:
         a.fill('#reauth-password', PW); a.click('#reauth-submit')
     a.wait_for_function("document.querySelector('#ml-form-int .ml-int-st') && document.querySelector('#ml-form-int .ml-int-st').textContent.includes('Hamburg')")
     check('Oberfläche: internes Postfach gespeichert', A.call('mail_status')[1]['accountIntern']['fromName'] == 'STAFL Verwaltung Hamburg')
+    check('… ungespeicherte Eingaben in den anderen Abschnitten sind noch da', a.input_value('#ml-sig') == 'Neue Signatur, noch nicht gespeichert'
+          and a.input_value('#ml-form [name=password]') == 'Neues-Postfach-1' and a.input_value('#ml-form [name=fromName]') == 'Angebot neu')
+    a.click('[data-ml=sig]'); until(lambda: 'Neue Signatur' in json.dumps(A.call('mail_status')[1].get('signature')), 8)
+    check('… und lassen sich danach speichern', A.call('mail_status')[1]['signature'] == 'Neue Signatur, noch nicht gespeichert', A.call('mail_status')[1].get('signature'))
     a.set_viewport_size({'width': 390, 'height': 844})
     a.locator('#ml-form-int').scroll_into_view_if_needed()
     a.screenshot(path=os.path.join(SH, 'mail-intern-390.png'))
