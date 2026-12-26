@@ -680,6 +680,8 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Akquise übernommen wurden (Blatt ohne den Schlüssel `website`), liefert `crm_liste` die Website aus `akquise.website`, bis im
   Kundenblatt eine eingetragen oder gelöscht wird; `akq_uebernehmen` schreibt sie seitdem gleich ins Feld.
 - **`crm-interessenten`**: `{"rev": 2, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "vertreter": "", "vertreter2": "", "aktiv": true, "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
+  `crm_interessent_save` prüft mit `vorher` (Angaben beim Öffnen), ob inzwischen jemand anderes gespeichert hat: 409 mit den
+  betroffenen Feldern und der neuen Fassung; ohne `vorher` wird nicht geprüft.
   Für aus der Akquise übernommene Interessenten steht die Herkunft im **Kundenblatt** (`crm-kunden[id].akquise`:
   `{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03", "website": "…", "hinweis": "…", "hist": […]}`),
   nicht in der Zeile des Interessenten: `crm_kunde_save` ändert nur mitgeschickte Felder, auch in der Vorversion – ein Rückfall
@@ -750,7 +752,9 @@ Eigene Dokumente, alle unter der Sperre `marketing-beitraege`:
   Dialog zählt seine Basis nur um den eigenen Kommentar weiter (hat dazwischen jemand gespeichert, meldet das nächste Speichern 409). `marketing_beitrag_save` prüft und ändert nur
   mitgeschickte, geänderte Felder (`mkt_felder_pruefen`); fehlende ergänzt beim Lesen `mkt_beitrag_leer()`, unbekannte bleiben.
   Namen in `freigabe`, `kommentare`, `verlauf` und `verantwortlichSchnappschuss` sind Schnappschüsse (GR-106).
-- **`marketing-kampagnen`**: `{"rev": 2, "liste": [{"id": "k…", "name": "…", "ziel": "…", "von": "…", "bis": "…", "marke": "", "farbe": "#c27a1a", "archiviert": false, "erstellt": {…}}]}`.
+- **`marketing-kampagnen`**: `{"rev": 2, "liste": [{"id": "k…", "name": "…", "ziel": "…", "von": "…", "bis": "…", "marke": "", "farbe": "#c27a1a", "archiviert": false, "erstellt": {…}, "rev": 1, "geaendert": {"t": "…", "von": "…"}}]}`.
+  `rev` und `geaendert` je Kampagne seit 26.12.2026 (fehlt: 0). Kampagnen und Einstellungen prüfen ein mitgeschicktes `rev` wie
+  Beiträge: 409 mit der neuen Fassung, ohne `rev` keine Prüfung.
 - **`marketing-einstellungen`**: `{"marken": [{"id": "standard-fleisch", "name": "…", "farbe": "#8c1d2c", "aktiv": true}], "kanaele": [{"id": "instagram", "name": "Instagram", "limit": 2200, "hashtags": 30, "aktiv": true}], "formate": […], "saeulen": […]}`.
   Ohne Dokument gelten die Grundwerte `mkt_grundwerte()`. Kennungen bleiben beim Umbenennen; neue entstehen aus dem Namen und
   belegen nie eine frühere Kennung (`mkt_liste_pruefen`).

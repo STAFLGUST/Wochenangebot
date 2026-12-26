@@ -273,7 +273,8 @@ switch ($action) {
             respond(['ok' => true, 'aktivitaet' => crm_aktivitaet_aus($a), 'kunde' => crm_eintrag($key)]);
         }
 
-        /* Interessent anlegen oder ändern (eigene Adressangaben; Kunden der Verwaltung ändert das CRM nie) */
+        /* Interessent anlegen oder ändern (eigene Adressangaben; Kunden der Verwaltung ändert das CRM nie). „vorher“ = Angaben beim
+           Öffnen: hat sie inzwischen jemand geändert, 409 mit der neuen Fassung (ohne „vorher“ wie bisher) */
         case 'crm_interessent_save': {
             $me = require_perm('crm.bearbeiten', true);
             $b = body();
@@ -285,6 +286,10 @@ switch ($action) {
                 if ($id !== '' && $idx === null) fail('Interessent nicht gefunden.', 404);
                 if ($idx === null && count($doc['liste']) >= CRM_MAX_INTERESSENTEN) fail('Zu viele Interessenten (höchstens ' . CRM_MAX_INTERESSENTEN . ').', 422);
                 $alt = $idx !== null ? $doc['liste'][$idx] : null;
+                $fremd = [];
+                foreach ($alt && is_array($b['vorher'] ?? null) ? CRM_INTERESSENT_FELDER : [] as $f => [, $was])
+                    if (array_key_exists($f, $b['vorher']) && $b['vorher'][$f] !== (string)($alt[$f] ?? '')) $fremd[] = $was;
+                if ($fremd) return ['id' => $id, 'konflikt' => 'Die Adresse wurde inzwischen von ' . (($alt['geaendertVon'] ?? '') ?: 'jemand anderem') . ' geändert (' . implode(', ', $fremd) . '). Bitte prüfen und erneut speichern.'];
                 $row = crm_interessent_pruefen($b, $alt);
                 $row = ['id' => $alt['id'] ?? crm_id('i')] + $row + ['erstellt' => $alt['erstellt'] ?? now(), 'erstelltVon' => $alt['erstelltVon'] ?? $me['name'],
                         'geaendert' => now(), 'geaendertVon' => $me['name']];
@@ -292,6 +297,7 @@ switch ($action) {
                 crm_schreiben('crm-interessenten', $doc);
                 return ['id' => $row['id'], 'neu' => $idx === null];
             });
+            if (isset($res['konflikt'])) respond(['ok' => false, 'code' => 'konflikt', 'error' => $res['konflikt'], 'kunde' => crm_eintrag($res['id'])], 409);
             audit('crm', $res['neu'] ? 'CRM: Interessent angelegt' : 'CRM: Interessent geändert');
             respond(['ok' => true, 'kunde' => crm_eintrag($res['id'])]);
         }

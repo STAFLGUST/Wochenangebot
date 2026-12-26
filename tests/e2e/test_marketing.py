@@ -218,6 +218,20 @@ check('unbekannte Kampagne: 422', Bb.call('marketing_beitrag_save', {'id': b2['i
 st, r = Bb.call('marketing_kampagne_save', {'id': k1['id'], 'name': 'Grillsaison 2026', 'ziel': 'Mehr Grillpakete', 'von': TAG(0), 'bis': TAG(30), 'marke': 'fleischmeister',
                                             'farbe': '#c27a1a', 'archiviert': False})
 check('Kampagne umbenannt (gleiche Kennung)', st == 200 and r['kampagne']['id'] == k1['id'] and r['kampagne']['name'] == 'Grillsaison 2026', (st, r))
+# Zwei Bearbeiter (Durchsicht 26.12.2026): mit „rev“ 409 statt still überschreiben, ohne „rev“ (ältere Oberfläche) wie bisher
+ka = r['kampagne']
+assert F.call('marketing_kampagne_save', {**ka, 'ziel': 'Ziel von Frieda'})[0] == 200
+st, r = Bb.call('marketing_kampagne_save', {**ka, 'bis': TAG(31)})
+check('Kampagne mit altem Stand: 409 mit Name und neuer Fassung, nichts überschrieben', st == 409 and r.get('code') == 'konflikt' and 'Frieda Freigabe' in r.get('error', '') and r['kampagne']['ziel'] == 'Ziel von Frieda'
+      and next(x for x in Bb.call('marketing_start')[1]['kampagnen'] if x['id'] == ka['id'])['bis'] == ka['bis'], (st, r))
+st, r = Bb.call('marketing_kampagne_save', {**r.get('kampagne', ka), 'ziel': 'Mehr Grillpakete'})
+check('Kampagne mit dem neuen Stand gespeichert', st == 200 and r['kampagne']['ziel'] == 'Mehr Grillpakete', (st, r))
+st, r = Bb.call('marketing_kampagne_save', {f: w for f, w in ka.items() if f != 'rev'})
+check('Kampagne ohne „rev“: gespeichert wie bisher (GR-006)', st == 200 and r['kampagne']['bis'] == ka['bis'], (st, r))
+k_alt = dokument('marketing-kampagnen'); k_alt['liste'] = [{f: w for f, w in x.items() if f not in ('rev', 'geaendert')} for x in k_alt['liste']]
+storage_write('marketing-kampagnen', k_alt)
+st, r = Bb.call('marketing_kampagne_save', {**k_alt['liste'][0], 'rev': 0})
+check('Kampagne aus der Zeit vor „rev“ (zählt als 0): speicherbar', st == 200 and r['kampagne']['rev'] == 1, (st, r))
 
 # ── Einstellungen ──
 E = A.call('marketing_start')[1]['einstellungen']
@@ -243,6 +257,13 @@ st, r = Bb.call('marketing_beitrag_save', {'id': b3['id'], 'felder': {'marke': '
 check('entfernte Marke unverändert mitgeschickt: Speichern anderer Felder geht', st == 200 and r['beitrag']['marke'] == 'fleischmeister' and r['beitrag']['cta'] == 'Rezept speichern', (st, r))
 check('entfernte Marke neu wählen: 422', Bb.call('marketing_beitrag_save', {'id': b2['id'], 'felder': {'marke': 'fleischmeister'}})[0] == 422)
 A.call('marketing_einstellungen_save', {'marken': E['marken']})
+e0 = A.call('marketing_start')[1]['einstellungen']
+assert A.call('marketing_einstellungen_save', {'rev': e0['rev'], 'formate': e0['formate'] + [{'name': 'Newsletter-Text'}]})[0] == 200
+st, r = A.call('marketing_einstellungen_save', {'rev': e0['rev'], 'formate': e0['formate'], 'saeulen': e0['saeulen']})
+check('Einstellungen mit altem Stand: 409 mit Name und neuer Fassung, der neue Eintrag bleibt', st == 409 and r.get('code') == 'konflikt' and 'Administrator' in r.get('error', '')
+      and any(x['name'] == 'Newsletter-Text' for x in r['einstellungen']['formate']) and any(x['name'] == 'Newsletter-Text' for x in A.call('marketing_start')[1]['einstellungen']['formate']), (st, r))
+st, r = A.call('marketing_einstellungen_save', {'rev': r.get('einstellungen', e0)['rev'], 'formate': e0['formate']})
+check('Einstellungen mit dem neuen Stand gespeichert', st == 200 and r['einstellungen']['formate'] == e0['formate'], (st, r))
 
 # ── CSV ──
 Bb.call('marketing_beitrag_save', {'felder': {'titel': '\x01\t=HYPERLINK("https://beispiel.example","klick")', 'veroeffentlichung': TAG(6)}})
@@ -415,6 +436,20 @@ with sync_playwright() as p:
     pg.fill('#kp-bis', TAG(40)); pg.click('#kp-speichern'); pg.wait_for_selector('#dlg-kampagne', state='hidden')
     check('Kampagne über die Oberfläche angelegt', 'Weihnachtsbraten' in pg.inner_text('#tab-kampagnen'))
     pg.screenshot(path=os.path.join(SH, 'marketing_kampagnen_1440.png'), full_page=False)
+    # inzwischen speichert Frieda dieselbe Kampagne
+    kw_ = next(x for x in Bb.call('marketing_start')[1]['kampagnen'] if x['name'] == 'Weihnachtsbraten')
+    pg.click(f'[data-kampagne="{kw_["id"]}"]'); pg.wait_for_selector('#dlg-kampagne[open]')
+    assert F.call('marketing_kampagne_save', {**kw_, 'ziel': 'Ziel von Frieda'})[0] == 200
+    pg.fill('#kp-name', 'Weihnachtsbraten 2'); pg.click('#kp-speichern'); pg.wait_for_selector('#kp-neu-laden')
+    check('Kampagne inzwischen geändert: Hinweis mit Name, Fenster bleibt mit den eigenen Eingaben offen', 'Frieda Freigabe' in pg.inner_text('#kp-meldung') and pg.input_value('#kp-name') == 'Weihnachtsbraten 2'
+          and next(x for x in Bb.call('marketing_start')[1]['kampagnen'] if x['id'] == kw_['id'])['ziel'] == 'Ziel von Frieda', pg.inner_text('#kp-meldung'))
+    pg.screenshot(path=os.path.join(SH, 'marketing_kampagne_konflikt_1440.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.screenshot(path=os.path.join(SH, 'marketing_kampagne_konflikt_390.png')); pg.set_viewport_size({'width': 1440, 'height': 900})
+    pg.click('#kp-neu-laden')
+    check('… „Neue Fassung laden“ füllt das Fenster neu', pg.input_value('#kp-ziel') == 'Ziel von Frieda' and pg.input_value('#kp-name') == 'Weihnachtsbraten' and pg.locator('#kp-neu-laden').count() == 0)
+    pg.fill('#kp-name', 'Weihnachtsbraten 2'); pg.click('#kp-speichern'); pg.wait_for_selector('#dlg-kampagne', state='hidden')
+    kw_ = next(x for x in Bb.call('marketing_start')[1]['kampagnen'] if x['id'] == kw_['id'])
+    check('… danach gespeichert, beide Änderungen da', (kw_['name'], kw_['ziel']) == ('Weihnachtsbraten 2', 'Ziel von Frieda'), kw_)
     ctx.close()
 
     # Administrator: Einstellungen; dunkles Design
@@ -424,6 +459,15 @@ with sync_playwright() as p:
     pg.click('[data-zeile-neu="formate"]'); pg.locator('[data-liste="formate"] .mkt-einst-zeile').last.locator('input[data-k="name"]').fill('Podcast')
     pg.click('#einst-speichern'); pg.wait_for_function("document.querySelector('#mkt-toast').textContent.includes('Einstellungen gespeichert')")
     check('Einstellungen über die Oberfläche gespeichert', 'podcast' in [f['id'] for f in A.call('marketing_start')[1]['einstellungen']['formate']])
+    e1 = A.call('marketing_start')[1]['einstellungen']
+    assert A.call('marketing_einstellungen_save', {'kanaele': e1['kanaele'] + [{'name': 'Threads'}]})[0] == 200
+    pg.locator('[data-liste="saeulen"] input[data-k="name"]').first.fill('Produkt'); pg.click('#einst-speichern'); pg.wait_for_selector('#einst-neu-laden')
+    check('Einstellungen inzwischen geändert: Hinweis, nichts überschrieben, eigene Eingabe bleibt stehen', 'Administrator' in pg.inner_text('#einst-meldung')
+          and 'Threads' in [x['name'] for x in A.call('marketing_start')[1]['einstellungen']['kanaele']] and pg.locator('[data-liste="saeulen"] input[data-k="name"]').first.input_value() == 'Produkt')
+    pg.locator('#einst-meldung').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'marketing_einstellungen_konflikt_1440.png'))
+    pg.click('#einst-neu-laden'); pg.wait_for_function("[...document.querySelectorAll('[data-liste=kanaele] input[data-k=name]')].some((x) => x.value === 'Threads')")
+    check('… „Neue Fassung laden“ zeigt den neuen Kanal', pg.locator('#einst-neu-laden').count() == 0)
+    A.call('marketing_einstellungen_save', {'kanaele': e1['kanaele']}); pg.reload(); pg.click('#mkt-tabs button[data-tab="einstellungen"]'); pg.wait_for_selector('#einst-form')
     bg = pg.evaluate("getComputedStyle(document.body).backgroundColor")
     check('dunkles Design', bg == 'rgb(18, 16, 17)', bg)
     pg.screenshot(path=os.path.join(SH, 'marketing_einstellungen_dunkel_1440.png'), full_page=False)

@@ -429,23 +429,34 @@
   }
   function kampagneDialog(k) {
     const d = $('#dlg-kampagne');
-    d.dataset.id = k ? k.id : '';
+    d.dataset.id = k ? k.id : ''; d.dataset.rev = k ? k.rev || 0 : '';
     $('#kp-titel').textContent = k ? 'Kampagne bearbeiten' : 'Neue Kampagne';
     $('#kp-name').value = k ? k.name : ''; $('#kp-ziel').value = k ? k.ziel : ''; $('#kp-von').value = k ? k.von : ''; $('#kp-bis').value = k ? k.bis : '';
     $('#kp-marke').innerHTML = opts(S.d.einstellungen.marken, k ? k.marke : '', 'alle Marken');
     $('#kp-farbe').innerHTML = FARBEN.map((f, i) => `<option value="${f}"${(k ? k.farbe : FARBEN[0]) === f ? ' selected' : ''}>${['Bordeaux', 'Grün', 'Blau', 'Orange', 'Violett', 'Petrol', 'Rosé', 'Schiefer'][i]}</option>`).join('');
     $('#kp-archiviert').checked = !!(k && k.archiviert);
     $('#kp-meldung').textContent = ''; $('#kp-meldung').className = 'mkt-meldung';
-    d.showModal(); $('#kp-name').focus();
+    if (!d.open) d.showModal();
+    $('#kp-name').focus();
+  }
+  /* 409: inzwischen hat jemand anderes gespeichert – Hinweis und Knopf wie beim Beitrag; ein zweites Speichern nach dem Hinweis gilt */
+  function konfliktZeigen(m, text, id) {
+    m.className = 'mkt-meldung fehler';
+    m.innerHTML = `${esc(text)} <button type="button" class="btn" id="${id}">Neue Fassung laden</button>`;
+    m.scrollIntoView({ block: 'center' });
   }
   $('#kp-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = $('#dlg-kampagne');
     const body = { id: d.dataset.id || '', name: $('#kp-name').value, ziel: $('#kp-ziel').value, von: $('#kp-von').value, bis: $('#kp-bis').value,
-      marke: $('#kp-marke').value, farbe: $('#kp-farbe').value, archiviert: $('#kp-archiviert').checked };
+      marke: $('#kp-marke').value, farbe: $('#kp-farbe').value, archiviert: $('#kp-archiviert').checked, ...(d.dataset.id ? { rev: Number(d.dataset.rev) } : {}) };
     $('#kp-speichern').disabled = true;
     const r = await api('marketing_kampagne_save', body);
     $('#kp-speichern').disabled = false;
+    if (r.status === 409 && r.data.kampagne) {
+      S.d.kampagnen = r.data.kampagnen; d.dataset.rev = r.data.kampagne.rev || 0;
+      konfliktZeigen($('#kp-meldung'), r.data.error, 'kp-neu-laden'); return;
+    }
     if (r.status !== 200) { $('#kp-meldung').className = 'mkt-meldung fehler'; $('#kp-meldung').textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     S.d.kampagnen = r.data.kampagnen; d.close(); toast('Kampagne gespeichert.'); zeichne();
   });
@@ -458,7 +469,7 @@
     const E = S.d.einstellungen;
     const nutzung = (art, id) => S.d.beitraege.filter((e) => art === 'kanaele' ? e.kanaele.includes(id) : e[{ marken: 'marke', formate: 'format', saeulen: 'saeule' }[art]] === id).length;
     return `<div class="mkt-titel"><div><h1>Einstellungen</h1><p>Auswahllisten des Redaktionsplans. Nicht mehr benötigte Einträge besser abschalten als löschen – bestehende Beiträge behalten sie.</p></div></div>
-      <form id="einst-form" class="mkt-einst">${LISTEN.map(([art, titel, farbe, istKanal]) => `<section class="mkt-karte mkt-glas" data-liste="${art}">
+      <form id="einst-form" class="mkt-einst" data-rev="${Number(E.rev || 0)}">${LISTEN.map(([art, titel, farbe, istKanal]) => `<section class="mkt-karte mkt-glas" data-liste="${art}">
         <div class="mkt-karte-kopf"><h3>${esc(titel)}</h3><button type="button" class="btn" data-zeile-neu="${art}">${icon('plus')}Hinzufügen</button></div>
         <div class="mkt-einst-kopf${istKanal ? ' kanal' : ''}"><span>Name</span>${farbe ? '<span>Farbe</span>' : ''}${istKanal ? '<span title="Zeichengrenze für den Text (0 = keine)">Zeichen</span><span title="empfohlene Höchstzahl Hashtags (0 = keine)">Hashtags</span>' : ''}<span>aktiv</span><span></span></div>
         ${E[art].map((x) => einstZeile(art, x, farbe, istKanal, nutzung(art, x.id))).join('')}</section>`).join('')}
@@ -476,6 +487,7 @@
   document.addEventListener('click', (e) => {
     const neu = e.target.closest('[data-zeile-neu]');
     if (neu) { const art = neu.dataset.zeileNeu, [, , farbe, istKanal] = LISTEN.find((l) => l[0] === art); $(`[data-liste="${art}"]`).insertAdjacentHTML('beforeend', einstZeile(art, { name: '', farbe: FARBEN[$$(`[data-liste="${art}"] .mkt-einst-zeile`).length % FARBEN.length], aktiv: true }, farbe, istKanal, 0)); $(`[data-liste="${art}"] .mkt-einst-zeile:last-child input`).focus(); return; }
+    if (e.target.closest('#einst-neu-laden')) { zeichne(); return; }
     const weg = e.target.closest('[data-zeile-weg]');
     if (weg) {
       const z = weg.closest('.mkt-einst-zeile');
@@ -487,7 +499,7 @@
   document.addEventListener('submit', async (e) => {
     if (e.target.id !== 'einst-form') return;
     e.preventDefault();
-    const body = {};
+    const body = { rev: Number(e.target.dataset.rev) };
     for (const [art] of LISTEN) body[art] = $$(`[data-liste="${art}"] .mkt-einst-zeile`).map((z) => {
       const o = { id: z.dataset.id, name: $('[data-k="name"]', z).value, aktiv: $('[data-k="aktiv"]', z).checked };
       if ($('[data-k="farbe"]', z)) o.farbe = $('[data-k="farbe"]', z).value;
@@ -498,6 +510,10 @@
     const r = await api('marketing_einstellungen_save', body);
     $('#einst-speichern').disabled = false;
     const m = $('#einst-meldung');
+    if (r.status === 409 && r.data.einstellungen) {
+      S.d.einstellungen = r.data.einstellungen; e.target.dataset.rev = r.data.einstellungen.rev;
+      konfliktZeigen(m, r.data.error, 'einst-neu-laden'); return;
+    }
     if (r.status !== 200) { m.className = 'mkt-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     S.d.einstellungen = r.data.einstellungen; zeichne(); toast('Einstellungen gespeichert.');
   });
@@ -713,7 +729,10 @@
     zeichneKommentare(r.data.beitrag);
   }
   /* Kampagnen-Dialog schließen */
-  $('#dlg-kampagne').addEventListener('click', (e) => { if (e.target.closest('[data-schliessen]')) $('#dlg-kampagne').close(); });
+  $('#dlg-kampagne').addEventListener('click', (e) => {
+    if (e.target.closest('[data-schliessen]')) $('#dlg-kampagne').close();
+    if (e.target.closest('#kp-neu-laden')) kampagneDialog(kampagne($('#dlg-kampagne').dataset.id));
+  });
 
   /* ---------- Klicks in den Ansichten ---------- */
   document.addEventListener('click', (e) => {

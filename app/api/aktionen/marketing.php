@@ -5,8 +5,8 @@ declare(strict_types=1);
                     marketing.bearbeiten – Beiträge und Kampagnen anlegen und ändern, kommentieren, Status bis „Zur Freigabe“;
                     marketing.freigeben – Beiträge freigeben (Status „geplant“), zurückstufen;
                     marketing.verwalten – Einstellungen (Marken, Kanäle, Formate, Säulen), Beiträge löschen.
-   Gleichzeitiges Bearbeiten: jeder Beitrag trägt „rev“; wer einen veralteten Stand speichert, bekommt 409 mit dem
-   aktuellen Beitrag (nichts wird still überschrieben).
+   Gleichzeitiges Bearbeiten: Beiträge, Kampagnen und die Einstellungen tragen „rev“; wer einen veralteten Stand speichert,
+   bekommt 409 mit der aktuellen Fassung (nichts wird still überschrieben). Ohne „rev“ in der Anfrage wird nicht geprüft.
    Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
@@ -133,8 +133,12 @@ switch ($action) {
                 foreach ($doc['liste'] as $i => $x) if (($x['id'] ?? '') === $id && $id !== '') $idx = $i;
                 if ($id !== '' && $idx === null) fail('Kampagne nicht gefunden.', 404);
                 if ($idx === null && count($doc['liste']) >= MKT_MAX_KAMPAGNEN) fail('Zu viele Kampagnen.', 422);
-                $row = mkt_kampagne_pruefen($b, $idx !== null ? $doc['liste'][$idx] : null, $einst);
-                $row = ['id' => $idx !== null ? $doc['liste'][$idx]['id'] : mkt_id('k')] + $row + ['erstellt' => ['t' => now(), 'von' => (string)$me['name']]];
+                $alt = $idx !== null ? $doc['liste'][$idx] : null;
+                if ($alt && array_key_exists('rev', $b) && (int)$b['rev'] !== (int)($alt['rev'] ?? 0))
+                    respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Die Kampagne wurde inzwischen von ' . ($alt['geaendert']['von'] ?? 'jemand anderem') . ' geändert. Bitte die neue Fassung prüfen.',
+                             'kampagne' => $alt, 'kampagnen' => $doc['liste']], 409);
+                $row = ['rev' => (int)($alt['rev'] ?? 0) + 1, 'geaendert' => ['t' => now(), 'von' => (string)$me['name']]] + mkt_kampagne_pruefen($b, $alt, $einst);
+                $row = ['id' => $alt['id'] ?? mkt_id('k')] + $row + ['erstellt' => ['t' => now(), 'von' => (string)$me['name']]];
                 if ($idx === null) $doc['liste'][] = $row; else $doc['liste'][$idx] = $row;
                 mkt_schreiben('marketing-kampagnen', $doc);
                 return $row;
@@ -147,13 +151,17 @@ switch ($action) {
         case 'marketing_einstellungen_save': {
             $me = require_perm('marketing.verwalten', true);
             $b = body();
-            $einst = with_lock('marketing-beitraege', function () use ($b) {
+            $einst = with_lock('marketing-beitraege', function () use ($b, $me) {
                 $alt = mkt_einstellungen();
+                if (array_key_exists('rev', $b) && (int)$b['rev'] !== $alt['rev'])
+                    respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Die Einstellungen wurden inzwischen von ' . ($alt['geaendert']['von'] ?? 'jemand anderem') . ' geändert. Bitte die neue Fassung prüfen.',
+                             'einstellungen' => $alt], 409);
                 $neu = $alt;
                 $neu['marken'] = mkt_liste_pruefen($b['marken'] ?? $alt['marken'], 'Marken', true, false, $alt['marken']);
                 $neu['kanaele'] = mkt_liste_pruefen($b['kanaele'] ?? $alt['kanaele'], 'Kanäle', false, true, $alt['kanaele']);
                 $neu['formate'] = mkt_liste_pruefen($b['formate'] ?? $alt['formate'], 'Formate', false, false, $alt['formate']);
                 $neu['saeulen'] = mkt_liste_pruefen($b['saeulen'] ?? $alt['saeulen'], 'Content-Säulen', true, false, $alt['saeulen']);
+                $neu['geaendert'] = ['t' => now(), 'von' => (string)$me['name']];
                 mkt_schreiben('marketing-einstellungen', $neu);
                 return mkt_einstellungen();
             });

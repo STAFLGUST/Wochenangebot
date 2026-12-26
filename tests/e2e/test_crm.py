@@ -341,6 +341,21 @@ st, r = Bb.call('crm_interessent_save', {'id': r['kunde']['key'], 'firma': 'Ruhe
 check('… ohne „aktiv“ gespeichert (heutige Oberfläche): bleibt inaktiv', st == 200 and r['kunde']['crm']['status'] == 'Inaktiv' and r['kunde']['firma'] == 'Ruhender Interessent KG', r)
 RUHT = r['kunde']['key']
 check('Stammdaten weiterhin unverändert', storage_raw('kunden') == kunden_vorher)
+# Zwei Bearbeiter (Durchsicht 26.12.2026): „vorher“ = Angaben beim Öffnen; hat sie inzwischen jemand geändert, 409 statt still überschreiben
+st, r = Bb.call('crm_interessent_save', {'firma': 'Zwei Bearbeiter GmbH', 'ort': 'Kiel', 'vertreter': '11'})
+ZWEI = r['kunde']
+INT_F = ('firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'vertreter', 'vertreter2')
+alt_ = {f_: ZWEI[f_] for f_ in INT_F}
+assert X.call('crm_interessent_save', {**alt_, 'id': ZWEI['key'], 'telefon': '0431 777', 'email': 'neu@zwei.example', 'vorher': alt_})[0] == 200
+st, r = Bb.call('crm_interessent_save', {**alt_, 'id': ZWEI['key'], 'strasse': 'Neue Str. 1', 'vorher': alt_})
+check('Interessent mit altem Stand gespeichert: 409, Meldung nennt Person und Felder, neue Fassung dabei', st == 409 and r.get('code') == 'konflikt' and 'Xena Export' in r.get('error', '')
+      and 'Telefon, E-Mail' in r['error'] and r['kunde']['telefon'] == '0431 777' and r['kunde']['strasse'] == '', (st, r))
+neu_ = {f_: r['kunde'][f_] for f_ in INT_F}
+st, r = Bb.call('crm_interessent_save', {**neu_, 'id': ZWEI['key'], 'strasse': 'Neue Str. 1', 'vorher': neu_})
+check('… mit dem neuen Stand gespeichert: beide Änderungen da', st == 200 and r['kunde']['strasse'] == 'Neue Str. 1' and r['kunde']['telefon'] == '0431 777', (st, r))
+st, r = Bb.call('crm_interessent_save', {**alt_, 'id': ZWEI['key'], 'strasse': 'Alte Fassung 2'})
+check('… ohne „vorher“ (ältere Oberfläche) wie bisher gespeichert (GR-006)', st == 200 and r['kunde']['strasse'] == 'Alte Fassung 2' and r['kunde']['telefon'] == '', (st, r))
+d_ = dokument('crm-interessenten'); storage_write('crm-interessenten', {**d_, 'liste': [i for i in d_['liste'] if i['id'] != ZWEI['key']]})
 
 # ── Vertreter 2 aus der Kundenliste (Kunden: Schnittstelle der Verwaltung, Recht kunden.bearbeiten) ──
 check('Vertreter 2: nur ansehen → 403', V.call('crm_vertreter2', {'key': 'kaaa111111111', 'vertreter2': '12'})[0] == 403)
@@ -1890,6 +1905,22 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.screenshot(path=os.path.join(SH, 'crm_wiedervorlage_ohne_schritt_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
     pg.click('#ku-schritt [data-ku-erledigt]'); pg.wait_for_function("!document.querySelector('#ku-schritt [data-ku-erledigt]')")
     check('… im Kunden-Pop-up „Erledigt“: Wiedervorlage weg', next(k for k in Bb.call('crm_start')[1]['kunden'] if k['key'] == 'kccc333333333')['crm']['wiedervorlage'] == '')
+    ctx.close()
+
+    # Adresse eines Interessenten: inzwischen hat jemand anderes gespeichert – Hinweis, eigene Eingabe bleibt, nichts geht verloren
+    zwei_ = Bb.call('crm_interessent_save', {'firma': 'Zwei Bearbeiter GmbH', 'ort': 'Kiel', 'vertreter': '11'})[1]['kunde']
+    ctx, pg = cockpit('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
+    pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle'); pg.click(f'#k-tabelle [data-oeffnen="{zwei_["key"]}"]'); pg.wait_for_selector('#dlg-kunde[open]')
+    pg.click('#dlg-kunde [data-ku-tab="kundenblatt"]'); pg.click('[data-interessent-bearbeiten]'); pg.wait_for_selector('#dlg-interessent[open]')
+    assert X.call('crm_interessent_save', {**{f_: zwei_[f_] for f_ in INT_F}, 'id': zwei_['key'], 'telefon': '0431 777'})[0] == 200
+    pg.fill('#int-strasse', 'Neue Str. 1'); pg.click('#interessent-form [type=submit]'); pg.wait_for_selector('#interessent-meldung.fehler')
+    check('UI Interessent: Hinweis mit Name und Feld, fremde Änderung steht im Formular, eigene bleibt', 'Xena Export' in pg.inner_text('#interessent-meldung') and 'Telefon' in pg.inner_text('#interessent-meldung')
+          and pg.input_value('#int-telefon') == '0431 777' and pg.input_value('#int-strasse') == 'Neue Str. 1', pg.inner_text('#interessent-meldung'))
+    pg.screenshot(path=os.path.join(SH, 'crm_interessent_konflikt_1280.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.screenshot(path=os.path.join(SH, 'crm_interessent_konflikt_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.click('#interessent-form [type=submit]'); pg.wait_for_selector('#dlg-interessent', state='hidden')
+    z_ = next(k for k in Bb.call('crm_start')[1]['kunden'] if k['key'] == zwei_['key'])
+    check('… erneut gespeichert: beide Änderungen da', (z_['telefon'], z_['strasse']) == ('0431 777', 'Neue Str. 1'), z_)
     ctx.close()
 
     # Master-Tabelle „Vertreter im Vergleich“: „Heute dran“ und „Überfällig“ wie in der Ansicht des Vertreters – ohne heute schon

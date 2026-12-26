@@ -1207,9 +1207,11 @@
     else interessentDialog();
   }
   const INT_FELDER =['firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'vertreter', 'vertreter2'];
+  const intStand = (k) => Object.fromEntries(INT_FELDER.map((f) => [f, k[f]]));
+  let intVorher = null;   // Angaben beim Öffnen: der Server erkennt daran, dass inzwischen jemand anderes gespeichert hat
   function interessentDialog(k = null) {
     const d = $('#dlg-interessent');
-    d.dataset.id = k ? k.key : '';
+    d.dataset.id = k ? k.key : ''; intVorher = k && intStand(k);
     $('#interessent-titel').textContent = k ? 'Interessent bearbeiten' : 'Neuer Interessent';
     $('#int-vertreter').innerHTML = vOpts(k ? k.vertreter : '', '— kein Vertreter —');
     $('#int-vertreter2').innerHTML = vOpts(k ? k.vertreter2 : '', '— kein Vertreter —');
@@ -1219,9 +1221,15 @@
     $('#int-firma').focus();
   }
   async function speichereInteressent() {
-    const d = $('#dlg-interessent'), b = { id: d.dataset.id || '' };
+    const d = $('#dlg-interessent'), b = { id: d.dataset.id || '', ...(intVorher ? { vorher: intVorher } : {}) };
     for (const f of INT_FELDER) b[f] = $('#int-' + f).value;
     const r = await api('crm_interessent_save', b);
+    if (r.status === 409 && r.data.kunde) {   // fremde Änderungen ins Formular, eigene Eingaben bleiben stehen
+      ersetze(r.data.kunde);
+      const neu = intStand(r.data.kunde);
+      for (const f of INT_FELDER) if (b[f] === intVorher[f]) $('#int-' + f).value = neu[f];
+      intVorher = neu;
+    }
     if (r.status !== 200) { const m = $('#interessent-meldung'); m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     ersetze(r.data.kunde);
     d.close();
