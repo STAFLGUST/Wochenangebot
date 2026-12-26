@@ -25,9 +25,20 @@ function respond(array $data, int $status = 200): void
     store_commit(); // Intentional API errors may persist login-attempt counters.
     http_response_code($status);
     $GLOBALS['ANTWORT'] = [$status, (string)($data['code'] ?? '')];   // Abwehrzentrale (abwehr_nachher)
-    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (empty($GLOBALS['DANACH'])) { echo $json; exit; }
+    // Unter Apache endet die Antwort sonst erst mit dem Skript: Länge nennen, Verbindung danach schließen, alles hinausschicken
+    if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION)) session_write_close();   // eine leere räumt sitzung.php weg
+    if (function_exists('apache_setenv')) apache_setenv('no-gzip', '1');
+    ignore_user_abort(true);
+    header('Content-Length: ' . strlen($json)); header('Connection: close');
+    echo $json;
+    while (ob_get_level()) ob_end_flush();
+    flush();
     exit;
 }
+/* Arbeit, auf die der Besucher nicht warten soll: läuft, wenn respond() die Antwort vollständig gesendet hat */
+function danach(callable $fn): void { $GLOBALS['DANACH'] = true; register_shutdown_function($fn); }
 function fail(string $msg, int $status = 400): void { respond(['ok' => false, 'error' => $msg], $status); }
 
 function body(): array

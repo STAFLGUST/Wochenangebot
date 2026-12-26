@@ -9,7 +9,7 @@ switch ($action) {
             header('Cache-Control: no-store');
             $u = current_user();
             $noUsers = !users_load();
-            if ($u) register_shutdown_function('abwehr_anstossen');   // Wächter der Abwehrzentrale, nach der Antwort (lib/abwehr-waechter.php)
+            if ($u) danach('abwehr_anstossen');   // Wächter der Abwehrzentrale, nach der Antwort (lib/abwehr-waechter.php)
             if ($u) bericht_anstossen();   // Wochenbericht der Sicherheit: einmal je Woche, versendet nach der Antwort (lib/bereitschaft.php)
             respond(['ok' => true, 'setupRequired' => $noUsers && setup_allowed(), 'setupLocked' => $noUsers && !setup_allowed(), 'loggedIn' => (bool)$u, 'csrf' => $u ? $_SESSION['csrf'] : null,
                      'user' => $u ? me_payload($u) : null, 'company' => $CFG['company'], 'wartung' => $u ? wartung() : null, 'testumgebung' => testumgebung(),
@@ -28,7 +28,7 @@ switch ($action) {
            Abwehrzentrale die Fehlversuche bei Keycloak ab – so löst, wer Passwörter durchprobiert, die Prüfung selbst aus. */
         case 'anmeldung_pruefen': {
             header('Cache-Control: no-store');
-            register_shutdown_function('abwehr_anstossen');
+            danach('abwehr_anstossen');
             respond(['ok' => true]);
         }
 

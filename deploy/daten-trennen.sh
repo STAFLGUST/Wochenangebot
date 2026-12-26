@@ -43,6 +43,9 @@ if [ "$AKTION" = zusammenfuehren ] && [ ! -f daten/.daten-getrennt ] && [ ! -f d
   echo "Daten sind nicht getrennt – nichts zusammenzuführen, die Anwendung läuft unverändert weiter."
   exit 0
 fi
+# Kein Release dazwischen: der Timer erstellte die gestoppten Container sonst neu (gemeinsame Sperre)
+. deploy/release-gemeinsam.sh
+sperren -w "${WA_WARTEN:-600}" || { echo "Abbruch, nichts geändert: Gerade läuft ein Release – später erneut aufrufen." >&2; exit 1; }
 if [ "$AKTION" = zusammenfuehren ] && [ -f daten-intern/.zusammengefuehrt ] && [ ! -f daten/.daten-getrennt ]; then
   # Fortsetzung nach einem Abbruch beim Aufräumen: alle Daten liegen schon in daten/; eine neue Sicherung scheiterte an den
   # widersprüchlichen Kennzeichen (sichern.sh), die vom ersten Versuch liegt in sicherungen/. Trägt daten/ das Kennzeichen

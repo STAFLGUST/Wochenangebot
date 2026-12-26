@@ -43,7 +43,7 @@ den Release vorlegt.
 **Statische Prüfungen** (Schritte in dieser Reihenfolge):
 
 1. PHP-Syntax (`php -l` für `app/` und `deploy/`, ohne `app/api/geo/`)
-2. JavaScript-Syntax (`node --check` für `app/assets/`, `app/assets/vendor/`, `dashboard/`, `tests/unit/`)
+2. JavaScript-Syntax (`node --check` für alle Skripte unter `app/`, `dashboard/`, `tests/unit/`)
 3. Shell-Skripte (`shellcheck --severity=warning` für `deploy/` und `tests/deploy/`)
 4. Caddy-Konfiguration mit echtem Parser (`caddy validate` mit derselben Caddy-Fassung wie in `docker-compose.yml`, ohne Netz)
    und Browser-Zwischenspeicher mit echtem Caddy (`tests/deploy/test_zwischenspeichern.py`: Abschnitt `zwischenspeichern`
@@ -114,7 +114,8 @@ Schritte im Einzelnen:
    `deploy/release-modus-einrichten.sh`) `deploy/freigabe-einspielen.sh` auf.
 5. **`freigabe-einspielen.sh`** fragt die GitHub-API mit einem nur lesenden Token (`GITHUB_TOKEN_LESEN` in `.env`) nach
    dem neuesten erfolgreichen Release-Lauf auf `main` (selbst nach Startzeit ausgewählt, nicht der erste Eintrag der
-   Antwort), prüft erneut die CI und dass der Commit auf `main` liegt. Ein abgelehnter oder zurückgenommener Commit steht in
+   Antwort), prüft erneut die CI (bei leerer Antwort bis zu dreimal, dann nächster Versuch beim nächsten Lauf) und dass der
+   Commit auf `main` liegt. Ein abgelehnter oder zurückgenommener Commit steht in
    `.release-abgelehnt` und wird nicht erneut versucht (erneut versuchen und Verhalten beim Notfall-Rückfall:
    [`docs/release-freigabe.md`](../release-freigabe.md#notfall-rückfall-von-hand-deployrelease-zuruecksh)).
    Ein Release, der älter ist als der aktive Stand, wird nie automatisch eingespielt (nur Vermerk im Protokoll) – zurück geht
@@ -125,8 +126,9 @@ Schritte im Einzelnen:
    Image vorab gebaut (`docker compose build --pull app` als `stafl-app:release-neu`). Fehler → nichts eingespielt.
 7. **Sicherung** mit dem Sicherungsskript des neuen Commits (`deploy/.sichern-release.sh`). Ohne Sicherung kein Release.
 8. **Code wechseln.** Ändern sich `Caddyfile`, `docker-compose.yml` oder die Ergänzungsdatei, werden alle Container
-   neu erstellt; sonst bei neuem Image nur die Anwendungs-Container `app` und `app-mitarbeiter`, bei geänderter
-   `apache-oidc.conf` nur `app-mitarbeiter` (ADR-007). Das bisherige Image bleibt als `stafl-app:release-vorher`. Danach
+   neu erstellt; sonst bei neuem Image nur `app`, `app-mitarbeiter` und `postausgang`, bei geänderter `apache-oidc.conf` nur
+   `app-mitarbeiter`, bei `kunde-php.ini` oder `kunde-apache.conf` nur `app` (ADR-007, `container_erneuern` in
+   `deploy/release-gemeinsam.sh`). Das bisherige Image bleibt als `stafl-app:release-vorher`. Danach
    `deploy/bereitstellen.py`: Versionsnummern `?v=…` und Prüfliste `app/api/lib/integritaet-liste.php` aus den
    Git-Objekten genau dieses Commits.
 9. **Healthcheck** über Caddy wie ein Besucher: `status` (`"ok":true`), Angebots-API (200, 401 oder 503 im
@@ -135,10 +137,11 @@ Schritte im Einzelnen:
    `app-mitarbeiter`); zwei Erfolge hintereinander, insgesamt bis etwa 40 s.
 10. **Ergebnis:** Erfolg → `docker image prune -f` (nur hängende Images). Fehler → automatischer Rückfall auf den alten
     Commit und `stafl-app:release-vorher`. Status steht in `daten/deployment.php` und im Eingabebereich; optional
-    Meldung an `HC_DEPLOY_URL`.
+    Meldung an `HC_DEPLOY_URL`. Bricht der Lauf vorher ab (Neustart, Stromausfall), bringt der nächste ihn zu Ende
+    (Vermerk `.release-laeuft`).
 
 **Rückfall von Hand:** `sh /opt/wochenangebot/deploy/release-zurueck.sh` – zurück auf den Stand vor dem letzten
-Release (`vorher` in `daten/deployment.php`), Daten bleiben unverändert, der zurückgenommene Stand kommt nicht automatisch
+Release (`.release-vorher`), Daten bleiben unverändert, der zurückgenommene Stand kommt nicht automatisch
 wieder. Gesperrt, solange SQLite aktiv ist und der Zielstand keine Speicherschicht hat (erst
 `sh deploy/datenbank-umschalten.sh rollback`, [`docs/datenbank.md`](../datenbank.md)). Nie mit `git reset` umgehen.
 
@@ -189,7 +192,8 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | --- | --- |
 | `.env` | Domain, Mail-Zugang, Geheimnisse der Anmeldung, Token für den Release-Modus, Schlüssel für bunny.net (`CDN_SCHLUESSEL`, `CDN_PFLICHT`), Ziel der externen Kopie (`SICHERUNG_EXTERN_ZIEL`) (nur root) |
 | `.release-vorher`, `.release-abgelehnt` | Stand vor dem letzten Release (Notfall-Rückfall) bzw. abgelehnter Release (nur root) |
-| `.cdn-netzsperre`, `.cdn-netzsperre-liste.json`, `.cdn-netzsperre-regeln` | Netzsperre für bunny.net: Modus, Liste der Edge-Server, Prüfsumme der gesetzten Regeln (nur root, `cdn-netzsperre.sh`) |
+| `.release-laeuft`, `.release-sperre` | Vermerk eines laufenden oder abgebrochenen Wechsels, den der nächste Lauf zu Ende bringt, bzw. Sperre gegen gleichzeitige Wechsel (nur root, [Ablauf](../release-freigabe.md#was-der-server-beim-einspielen-macht-deployfreigabe-einspielensh)) |
+| `.cdn-netzsperre`, `.cdn-netzsperre-liste.json`, `.cdn-netzsperre-regeln`, `.cdn-netzsperre-sperre` | Netzsperre für bunny.net: Modus, Liste der Edge-Server, Prüfsumme der gesetzten Regeln, Sperre gegen gleichzeitige Läufe (nur root, `cdn-netzsperre.sh`) |
 | `.sicherung-extern-schluessel` (+`.pub`), `.sicherung-extern-passwort`, `.sicherung-extern-hosts`, `.sicherung-extern-cache/` | Externe Kopie der Datensicherung: SSH-Schlüssel für die Storage Box, Passwort des restic-Repositorys (zusätzlich außerhalb des Servers aufbewahrt), gemerkter Schlüssel der Gegenstelle, Zwischenspeicher (nur root, `sicherung-extern.sh`; nie in `daten/`, nie in den Sicherungen) |
 | `daten/` | Geschäftsdaten (Dateien oder `daten/.sqlite/store.sqlite`), Dateiablage `daten/dateien/` (hochgeladene Dateien, z. B. QM-Dokumente; gesichert als eigene Stände `sicherungen/dateien/<Zeit>/`; nach der Datentrennung in `daten-intern/dateien/`), Status von Sicherung, externer Kopie und Deployment, `mail-schluessel.php` bis zum Umzug nach `daten-geheim/` (nicht in Sicherungen), Versandaufträge der Kundenseite (`postausgang`) |
 | `daten-intern/` | Interne Dokumente nach `deploy/daten-trennen.sh trennen` (ADR-007 Stufe 2a: Personal, Nutzer, CRM, Controlling, QS mit Dateiablage …; ab Trennstufe 2 auch Kundenstamm, Bestand, Stammdaten, Postfach-Zugänge, Empfänger der Bestellwünsche); nur in `app-mitarbeiter` und `postausgang` (`/var/www/daten-intern`), nie in der Kundenseite; gesichert als `intern-<Zeit>.tar.gz`; nur root/www-data |
@@ -204,9 +208,10 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | Skript | Zweck | Wer ruft es auf |
 | --- | --- | --- |
 | `einrichten.sh` | Timer `wochenangebot-update` (alle 2 Min.) einrichten | Inhaber, einmalig |
-| `aktualisieren.sh` | Bereitstellung sicherstellen, im Release-Modus `freigabe-einspielen.sh` | systemd-Timer |
+| `aktualisieren.sh` | Bereitstellung sicherstellen, im Release-Modus `freigabe-einspielen.sh`; trägt die Gesamtfrist (2 Stunden) in eine ältere Unit nach | systemd-Timer |
 | `release-modus-einrichten.sh` | Release-Modus einschalten (`.release-modus`, Token prüfen) | Inhaber, einmalig |
 | `freigabe-einspielen.sh` | freigegebenes Release einspielen (Sicherung vorher mit `sichern.sh` und `dateien_sichern.py` des neuen Commits), Healthcheck, automatischer Rückfall | `aktualisieren.sh` |
+| `release-gemeinsam.sh` | Gemeinsames der drei Skripte, die den Stand wechseln: Sperre, Vermerk des laufenden Wechsels, Status, Auswahl der betroffenen Container | wird eingebunden |
 | `bereitstellen.py` | Versionsnummern und Prüfliste aus dem aktiven Commit; `--pruefen` nur prüfen; `--verzeichnis` für einen Programmordner | Einspiel- und Rückfallskripte, `run_e2e.py`, `tests/deploy/test_freigabe.sh` |
 | `release-zurueck.sh` | Notfall-Rückfall auf den Stand vor dem letzten Release | Inhaber |
 | `sichern.sh` | Datensicherung mit Probeentpacken und Platzprüfung, inkl. Keycloak-Datenbank und Dateiablage; `--jetzt` sofort | Timer `wochenangebot-sicherung` bzw. `aktualisieren.sh` (1×/Tag), Release |
@@ -257,7 +262,8 @@ Schreibwege) und legt seine Zwischendatei nie über einen Verweis an. Geprüft w
 `test_adressen_laden.sh`, `test_landmark_laden.sh` und `test_freigabe.sh`.
 
 Die PHP-Notfallwerkzeuge laufen im App-Container als `www-data` (`docker compose exec -T -u www-data app php …`), damit
-Datenbank-Journal und Sperrdateien nicht root gehören.
+Datenbank-Journal und Sperrdateien nicht root gehören. Gemeinsame Grundlage ist `app/api/lib/serverwerkzeug.php`; jeder Eingriff
+steht über `werkzeug_vermerk()` im Protokoll (Modul Sicherheit), mit Benachrichtigung wie bei einem Vorgang aus der Oberfläche.
 
 ### Keycloak-Verwaltung (`deploy/anmeldung/konten.sh`)
 

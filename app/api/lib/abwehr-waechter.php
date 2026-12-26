@@ -32,7 +32,7 @@ const ABWEHR_VORFAELLE_MAX = 60;
 const ABWEHR_NEU_MAX = 5;             // neue Vorfälle je Durchgang
 const ABWEHR_VORFALL_WIEDER = 21600;  // derselbe Vorfall innerhalb von 6 Stunden wird fortgeschrieben, nicht neu gemeldet
 const ABWEHR_FEHLALARM_TAGE = 30;     // so lange wirkt „Fehlalarm“ auf die Grenze der Gruppe
-const ABWEHR_WER = ['username' => 'abwehr', 'name' => 'Abwehrzentrale', 'role' => 'system'];
+const ABWEHR_WER = ['username' => 'abwehr', 'name' => 'Abwehrzentrale', 'role' => 'system', 'ip' => ''];   // ohne Adresse: der Auslöser ist ein unbeteiligter Besucher
 
 function abwehr_lage(): array { return store_read('abwehr-lage') ?? []; }
 /* Lage ändern (unter Sperre) und die Stufe für beide Seiten nachziehen */

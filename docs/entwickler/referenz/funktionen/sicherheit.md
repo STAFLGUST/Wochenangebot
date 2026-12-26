@@ -220,7 +220,7 @@ _Zentrale Anmeldung im Sicherheitszentrum (lib/abwehr-zentral.php; docs/plattfor
 - `do_POST()`
 - `do_GET()`
 - `log_message(*a)`
-- `ereignis(typ, ip, name, fehler, vor, **d)`
+- `ereignis(typ, ip, name, fehler, vor, seite, **d)` – seite: über die Anmeldeseite (Keycloak nennt dann „code_id“), sonst über den Token-Endpunkt
 - `abholen()` – Die Bremse (höchstens alle 20 Sekunden) verwerfen und die Prüfung vor der Anmeldeseite auslösen, wie Caddy es tut
 - `protokoll()`
 

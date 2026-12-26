@@ -13,7 +13,8 @@
 # Adresse bleibt 14 Tage nach dem letzten Erscheinen). Eigene Tabelle „inet stafl_netzsperre“ neben den Regeln von Docker,
 # nur für die Schnittstelle der Standardroute – Abrufe vom Server selbst (127.0.0.1, Healthcheck) und Verbindungen nach außen
 # bleiben unberührt, ebenso die Hostinger-Browserkonsole. Root-Dateien im Installationsordner (nie in daten/):
-# .cdn-netzsperre (Modus), .cdn-netzsperre-liste.json (Liste), .cdn-netzsperre-regeln (Prüfsumme und Zeit der gesetzten Regeln).
+# .cdn-netzsperre (Modus), .cdn-netzsperre-liste.json (Liste), .cdn-netzsperre-regeln (Prüfsumme und Zeit der gesetzten Regeln),
+# .cdn-netzsperre-sperre (flock: nur einer setzt oder entfernt Regeln, siehe modus_anwenden).
 set -eu
 umask 077
 BASIS=${WA_BASIS:-$(pwd)}
@@ -22,6 +23,7 @@ ENV="$BASIS/.env"
 MODUS_DATEI="$BASIS/.cdn-netzsperre"
 LISTE="$BASIS/.cdn-netzsperre-liste.json"
 STAND="$BASIS/.cdn-netzsperre-regeln"
+SPERRE="$BASIS/.cdn-netzsperre-sperre"
 NFT=${WA_NFT:-nft}
 SYSTEMCTL=${WA_SYSTEMCTL:-systemctl}
 IPBEFEHL=${WA_IP:-ip}
@@ -60,8 +62,19 @@ anwenden() {
 }
 
 entfernen() {
-  if tabelle_da; then $NFT delete table $TABELLE; fi
+  if tabelle_da; then $NFT delete table $TABELLE || return 1; fi
   rm -f "$STAND"
+}
+
+# Einzige Stelle, die Regeln setzt oder entfernt: unter der Sperre und nach dem Modus, der jetzt gilt. Zwischen Aufruf und
+# Setzen liegt der Abruf der Liste (bis 20 s) bzw. die Probe – ein „aus“ in dieser Zeit bleibt sonst nicht aus.
+modus_anwenden() {
+  exec 7>"$SPERRE"
+  flock -w "${1:-60}" 7 || { echo "Ein anderer Lauf setzt gerade Regeln und wird nicht fertig." >&2; return 1; }
+  rc=0
+  case "$(modus)" in aus) entfernen || rc=1 ;; *) anwenden "$(modus)" || rc=1 ;; esac
+  exec 7>&-
+  return $rc
 }
 
 timer_einrichten() {
@@ -112,7 +125,7 @@ case "$BEFEHL" in
     [ "$rc" != 2 ] || { echo "Abbruch: ohne bunny-Liste wird nichts gesetzt." >&2; exit 1; }
     timer_einrichten
     echo "$BEFEHL" > "$MODUS_DATEI"
-    anwenden "$BEFEHL" || { echo "Abbruch: Regeln nicht gesetzt – Modus bleibt gespeichert, der Timer versucht es erneut." >&2; exit 1; }
+    modus_anwenden || { echo "Abbruch: Regeln nicht gesetzt – Modus bleibt gespeichert, der Timer versucht es erneut." >&2; exit 1; }
     if [ "$BEFEHL" = an ]; then
       domain=$(envwert DOMAIN)
       i=0; gut=0
@@ -122,8 +135,9 @@ case "$BEFEHL" in
         sleep "$PAUSE"
       done
       if [ "$gut" != 1 ]; then
-        echo beobachten > "$MODUS_DATEI"; anwenden beobachten || true
-        echo "FEHLER: Probe über bunny (https://$domain/) gescheitert – zurück auf Modus beobachten, nichts wird verworfen." >&2
+        [ "$(modus)" = aus ] || echo beobachten > "$MODUS_DATEI"
+        modus_anwenden || true
+        echo "FEHLER: Probe über bunny (https://$domain/) gescheitert – zurück auf Modus $(modus), nichts wird verworfen." >&2
         exit 1
       fi
       echo "Probe über bunny erfolgreich: https://$domain/ erreicht den Server."
@@ -135,14 +149,16 @@ case "$BEFEHL" in
     m=$(modus)
     # ältere Unit ohne Gesamtfrist selbst nachziehen (kein Konsolenschritt nach dem Release) – nie nach „aus“, das sie entfernt hat
     if [ "$m" != aus ] && [ -f "$UNITS/$TIMER.service" ] && ! grep -q '^TimeoutStartSec=' "$UNITS/$TIMER.service"; then timer_einrichten; fi
-    if [ "$m" = aus ]; then entfernen; exit 0; fi
-    if py faellig "$LISTE" 6; then py abrufen "$LISTE" || true; fi
-    anwenden "$m"
+    if [ "$m" != aus ] && py faellig "$LISTE" 6; then py abrufen "$LISTE" || true; fi
+    modus_anwenden
     ;;
   aus)
-    entfernen
+    entfernen   # sofort, ohne auf die Sperre zu warten
+    rm -f "$MODUS_DATEI"
+    # Ein gleichzeitiger Timer-Lauf hat die Regeln vielleicht gerade wieder gesetzt; hängt er dabei, wird er beendet
+    modus_anwenden 10 || { $SYSTEMCTL stop "$TIMER.service" >/dev/null 2>&1 || true; entfernen; }
     $SYSTEMCTL disable --now "$TIMER.timer" >/dev/null 2>&1 || true
-    rm -f "$UNITS/$TIMER.service" "$UNITS/$TIMER.timer" "$MODUS_DATEI"
+    rm -f "$UNITS/$TIMER.service" "$UNITS/$TIMER.timer"
     $SYSTEMCTL daemon-reload >/dev/null 2>&1 || true
     echo "Netzsperre aus: Port 443 nimmt wieder Verbindungen von überall an (Sperre per Schlüssel und Hostinger-Firewall gelten weiter)."
     ;;
