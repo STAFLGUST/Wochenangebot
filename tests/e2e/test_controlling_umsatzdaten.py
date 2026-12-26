@@ -847,7 +847,7 @@ with sync_playwright() as p:
         wert_v1 = pg.text_content('#ctl-ua-rang [data-zeile="V1"] .ctl-ua-rangwert')
         pg.click('#ctl-ua-rang [data-zeile="V1"]')
         t = offen('vertreter')
-        check(f'{breite}px {thema}: Klick auf Vertreter öffnet Pop-up mit seinen Kunden und Artikeln', 'Vera Vertrieb' in pg.text_content('#ctl-ua-d-titel')
+        check(f'{breite}px {thema}: Klick auf Vertreter öffnet Pop-up mit seinen Kunden und Artikeln', pg.text_content('#ctl-ua-d-titel') == 'Vera Vertrieb'
               and pg.locator('#ctl-ua-dialog [data-ud-oeffnen="kunde"]').count() == 2 and 'Gasthaus Eiche' in t and 'Artikel nach Umsatz' in t
               and pg.locator('#ctl-ua-dialog [data-ud-diagramm] rect').count() == 10, t[:300])
         check(f'{breite}px {thema}: Pop-up-Umsatz = Zeile der Rangliste, Seite bleibt stehen', wert_v1 in pg.text_content('#ctl-ua-dialog .ctl-ud-kpi')
@@ -1087,6 +1087,14 @@ with sync_playwright() as p:
             check('Filter-Suche: Großschreibung zählt nicht', pg.text_content('#ctl-ua-filterdialog [data-fchips="v"]') == 'N14 – Nord 14', pg.text_content('#ctl-ua-filterdialog [data-fchips="v"]'))
             pg.click('#ctl-ua-filterdialog [data-schliessen]')
 
+            def mit_strich(route):
+                r_ = route.fetch(); j = r_.json(); j['name'] = 'Rinderhüfte – Argentinien'
+                route.fulfill(response=r_, json=j)
+            pg.route('**/api/?action=controlling_umsatz_detail&*', mit_strich)
+            pg.click('#ctl-ua-nach [data-nach="artikel"]'); pg.wait_for_function("document.querySelector('#ctl-ua-titel').textContent === 'Rangliste · Artikel'")
+            pg.click('#ctl-ua-rang [data-zeile]'); offen('artikel')
+            check('Pop-up: Gedankenstrich im Artikelnamen bleibt stehen', pg.text_content('#ctl-ua-d-titel') == 'Rinderhüfte – Argentinien', pg.text_content('#ctl-ua-d-titel'))
+            pg.click('#ctl-ua-dialog .dlg-foot [data-schliessen]'); pg.unroute_all()
         pg.click('#ctl-u-tabs [data-tab="uebersicht"]')
         check(f'{breite}px {thema}: Monatsmeldung weiter erreichbar', pg.is_visible('#ctl-u-uebersicht') and pg.url.endswith('#umsatz/uebersicht'))
         ctx.close()
