@@ -1266,8 +1266,8 @@ function hr_zeile(array $p, array $eintraege, array $tage, string $sicht): array
     $frei = hr_freie_tage($eintraege, $p['id']);   // geht jeder Abwesenheit vor, wie im Urlaubskonto
     $out = [];
     foreach ($tage as $t) {
-        if ($t['wochenende'] || $t['feiertag'] !== null) continue;
-        if (isset($frei[$t['datum']]) || !in_array(hr_wochentag($t['datum']), $p['arbeitstage'], true)) $out[$t['tag']] = $kollege ? 'A' : 'x';
+        // Wochenende: nur für Mitarbeiter, die dann arbeiten (z. B. Di–Sa)
+        if (hr_arbeitstag($p, $t['datum']) ? isset($frei[$t['datum']]) : !$t['wochenende'] && $t['feiertag'] === null) $out[$t['tag']] = $kollege ? 'A' : 'x';
     }
     $erster = $tage[0]['datum']; $letzter = $tage[count($tage) - 1]['datum'];
     foreach ($eintraege as $e) {
@@ -1275,8 +1275,7 @@ function hr_zeile(array $p, array $eintraege, array $tage, string $sicht): array
         if ($kollege && $e['status'] !== 'genehmigt') continue;
         foreach ($tage as $t) {
             $d = $t['datum'];
-            if ($d < $e['von'] || $d > $e['bis'] || $t['wochenende'] || $t['feiertag'] !== null) continue;
-            if (isset($frei[$d]) || !in_array(hr_wochentag($d), $p['arbeitstage'], true)) continue;
+            if ($d < $e['von'] || $d > $e['bis'] || isset($frei[$d]) || !hr_arbeitstag($p, $d)) continue;
             $out[$t['tag']] = $sicht === 'urlaub' ? (HR_KALENDER_ARTEN[$e['art']] ?? 'A')
                 : ($kollege ? 'A' : $e['art'] . ($e['status'] === 'beantragt' ? '?' : ''));
         }

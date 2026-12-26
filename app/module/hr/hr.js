@@ -748,7 +748,7 @@
         const offen = k.endsWith('?'), code = offen ? k.slice(0, -1) : k;
         const titel = code === 'A' ? 'abwesend' : code === 'x' ? 'freier Tag' : code === 'U+' ? ART.G : (ART[code] || '') + (offen ? ' (beantragt)' : '');
         const inhalt = code ? `<span class="hr-art ${esc(kalKlasse(code))}${offen ? ' offen' : ''}" title="${esc(titel)}">${esc(code === 'A' ? '•' : code)}</span>` : '';
-        const klick = m.voll && !p.ich && !t.wochenende && !t.feiertag;   // eigene Abwesenheiten trägt eine andere Person ein
+        const klick = m.voll && !p.ich && !t.feiertag && (!t.wochenende || k);   // eigene Abwesenheiten trägt eine andere Person ein; Wochenende nur mit Eintrag (z. B. Arbeitstage Di–Sa)
         return `<td class="${kl(t)}${t.datum === heute ? ' heute' : ''}${neuerMonat(t, i) ? ' mstart' : ''}${klick ? ' klick' : ''}"${klick ? ` data-person="${esc(p.id)}" data-datum="${t.datum}"` : ''}>${inhalt}</td>`;
       }).join('') + '</tr>';
     }

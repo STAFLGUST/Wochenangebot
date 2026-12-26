@@ -2992,19 +2992,26 @@ with sync_playwright() as p:
 # ── Durchsicht 26.12.2026 (HRC-…): eigene Mitarbeiter in eigener Abteilung, unabhängig vom Stand der Abschnitte oben ──
 UE_AUTO = [False]   # Überziehen hier nie von selbst bestätigen
 assert A.call('login', {'username': 'admin', 'password': PW})[0] == 200   # Mitarbeiter anlegen verlangt eine Anmeldung der letzten Minuten
-for u, n, extra in (('rita', 'Rita Richtig', {}), ('viktor', 'Viktor Vertreter', {}), ('pia', 'Pia Personal', {'grant': ['hr.verwalten', 'hr.genehmigen']}),
+for u, n, extra in (('rita', 'Rita Richtig', {}), ('viktor', 'Viktor Vertreter', {}), ('petra', 'Petra Zweite', {'grant': ['hr.verwalten', 'hr.genehmigen']}),
                     ('greta', 'Greta Genehmigt', {'grant': ['hr.genehmigen']})):
     st, r_ = A.call('user_save', {'id': '', 'name': n, 'username': u, 'role': 'viewer', 'active': True, 'password': 'Durchsicht-Zugang-77', 'mustChange': False, **extra})
     assert st == 200, r_
 ids = {u['username']: u['id'] for u in A.call('users')[1]['users']}
-RI, VI, PI, GR = (Client(f'198.51.100.{i_}') for i_ in (61, 62, 63, 64))
-for c_, u in ((RI, 'rita'), (VI, 'viktor'), (PI, 'pia'), (GR, 'greta')):
+RI, VI, PZ, GR = (Client(f'198.51.100.{i_}') for i_ in (61, 62, 63, 64))
+for c_, u in ((RI, 'rita'), (VI, 'viktor'), (PZ, 'petra'), (GR, 'greta')):
     assert c_.call('login', {'username': u, 'password': 'Durchsicht-Zugang-77'})[0] == 200
-rev = P.call('mitarbeiter_hr')[1]['rev']
+
+
+def angaben(u, **werte):
+    global rev
+    rev = P.call('mitarbeiter_hr')[1]['rev']
+    return hr(ids[u], **werte)
+
+
 for u in ('rita', 'viktor'):
-    hr(ids[u], abteilung='Durchsicht', jahr=Y - 1, anspruch=30, uebertrag=0)
-for u in ('pia', 'greta'):
-    hr(ids[u], aktiv=False)
+    angaben(u, abteilung='Durchsicht', jahr=Y - 1, anspruch=30, uebertrag=0)
+for u in ('petra', 'greta'):
+    angaben(u, aktiv=False)
 assert P.call('hr_einstellungen_save', {'sperren': [], 'ferien': [], 'regelSperren': False, 'schliesstage': False, 'verfallAb': None, 'uebertragBis': f'{Y}-03-31',
                                         'ueberziehenMax': 4, 'amStueckMax': 0, 'planung': {'start': '10-01', 'stichtag': '01-31', 'vertretungPflicht': False}})[0] == 200
 
@@ -3046,6 +3053,34 @@ pz_ = plan_zeile(P, ids['rita'], Y, 2)
 check('… Kalender ebenso; Kollegen sehen durchgehend „abwesend“', [pz_.get(str(FEB.day + i_)) for i_ in range(5)] == ['U', 'U', 'x', 'U', 'U']
       and [plan_zeile(VI, ids['rita'], Y, 2).get(str(FEB.day + i_)) for i_ in range(5)] == ['A'] * 5, pz_)
 aufraeumen(ids['rita'])
+
+# HRC-07: Arbeitstage Dienstag bis Samstag – der Samstag zählt im Konto und steht auch in Excel und Kalender
+angaben('rita', arbeitstage=[2, 3, 4, 5, 6])
+e_ = eintragen(ids['rita'], 'U', FEB + dt.timedelta(days=1), FEB + dt.timedelta(days=5))
+eintragen(ids['rita'], 'K', FEB + dt.timedelta(days=12), FEB + dt.timedelta(days=12))
+eintragen(ids['viktor'], 'U', FEB + dt.timedelta(days=4), FEB + dt.timedelta(days=7))
+k_, n_ = excel_zeile('Rita Richtig', Y, 2)
+check('Arbeitstage Di–Sa: Urlaub Di–Sa zählt in Excel fünf Tage wie im Konto, krank am Samstag steht da (HRC-07)', e_['tage'] == 5 and n_ == 5
+      and k_[i0:i0 + 7] == ['x', 'U', 'U', 'U', 'U', 'U', ''] and k_[i0 + 12] == 'K', (e_['tage'], k_[i0:i0 + 13]))
+pz_ = plan_zeile(P, ids['rita'], Y, 2)
+check('… Kalender ebenso', pz_.get(str(FEB.day + 5)) == 'U' and str(FEB.day + 6) not in pz_ and pz_.get(str(FEB.day + 12)) == 'K', pz_)
+k_, _ = excel_zeile('Viktor Vertreter', Y, 2)
+check('… wer Mo–Fr arbeitet: Wochenende bleibt leer', k_[i0 + 4:i0 + 8] == ['U', '', '', 'U'], k_[i0:i0 + 8])
+aufraeumen(ids['rita'], ids['viktor'])
+WOCHE_ZE = {'blaetter': [{'name': 'Bericht', 'grid': [
+    ['Vorname', 'Nachname', 'Name (Abwesenheit)', 'Abwesenheitsvergütung', 'Startdatum', 'Enddatum', 'Dauer', 'Mitarbeiternummer'],
+    ['Rita', 'Richtig', None, None, None, None, None, ''], [None, None, 'Urlaub ', 'Bezahlte Abwesenheit', *[f'{d_:%d.%m.%Y}' for d_ in (FEB + dt.timedelta(days=1), FEB + dt.timedelta(days=5))], '40:00', None],
+    ['Viktor', 'Vertreter', None, None, None, None, None, ''], [None, None, 'Urlaub ', 'Bezahlte Abwesenheit', *[f'{d_:%d.%m.%Y}' for d_ in (FEB + dt.timedelta(days=1), FEB + dt.timedelta(days=5))], '32:00', None]]}]}
+IMP_ZE = {'art': 'zeiterfassung', 'daten': WOCHE_ZE, 'quelle': 'woche.xlsx', 'optionen': {}}
+st, v_ = P.call('import_pruefen', IMP_ZE)
+t_ = {z_['name']: z_['text'] for z_ in v_.get('zeilen', []) if z_['schluessel'] == 'Abwesenheiten'}
+st2, r = P.call('import_uebernehmen', {**IMP_ZE, 'stand': v_.get('stand')})
+ze_ = {e_['person']: (e_['von'], e_['bis'], e_['tage']) for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege'] if e_['quelle'] == 'zeiterfassung' and e_['status'] == 'genehmigt'}
+check('Import aus der Zeiterfassung: Samstag nur für den, der samstags arbeitet', st == 200 and st2 == 200 and t_ == {'Rita Richtig': 'Urlaub 5 Tage', 'Viktor Vertreter': 'Urlaub 4 Tage'}
+      and ze_.get(ids['rita']) == (iso(FEB + dt.timedelta(days=1)), iso(FEB + dt.timedelta(days=5)), 5)
+      and ze_.get(ids['viktor']) == (iso(FEB + dt.timedelta(days=1)), iso(FEB + dt.timedelta(days=4)), 4), (st, st2, r.get('error'), t_, ze_))
+aufraeumen(ids['rita'], ids['viktor'])
+angaben('rita', arbeitstage=[1, 2, 3, 4, 5])
 
 check('keine JavaScript-Fehler', not fehler, fehler)
 
