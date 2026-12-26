@@ -3098,6 +3098,48 @@ ez_ = [einzeltage(2027, ['U', '2026-12-28', '2027-01-04']), einzeltage(2027, ['U
 check('Einzelne Urlaubstage: Block über den Jahreswechsel (ein Antrag oder zwei) ist kein Einzeltag; allein stehender 04.01. und Lücke am 30.12. schon; Tage anderer Jahre zählen nicht (HRC-15)',
       ez_ == [[], [], ['2027-01-04'], ['2027-01-04'], [], [], []], ez_)
 
+# HRC-01: Notiz „nur für die Personalstelle“ geht nie an den Mitarbeiter – neue, geänderte und früher gespeicherte Einträge
+def meine(c_, id_):
+    return next(e_ for j_ in (Y, Y - 1) for e_ in c_.call(f'hr_start&jahr={j_}')[1]['eintraege'] if e_['id'] == id_)
+
+
+ni_u = eintragen(ids['rita'], 'U', FEB, FEB, notiz='Intern-Eins')
+ni_k = eintragen(ids['rita'], 'K', FEB + dt.timedelta(days=1), FEB + dt.timedelta(days=1), notiz='Intern-Zwei')
+st, r = RI.call('hr_antrag', {'von': iso(FEB + dt.timedelta(days=7)), 'bis': iso(FEB + dt.timedelta(days=8)), 'notiz': 'Meine Reise'})
+ni_a = r['eintrag']['id']
+assert P.call('hr_entscheiden', {'id': ni_a, 'entscheidung': 'genehmigt'})[0] == 200
+eintragen(ids['rita'], 'U', FEB + dt.timedelta(days=7), FEB + dt.timedelta(days=9), id=ni_a, notiz='Intern-Drei')
+raw_ = RI.call(f'hr_start&jahr={Y}', raw=True)[2]
+check('Notiz der Personalstelle steht nicht in der Antwort an den Mitarbeiter (Urlaub, Krank, geänderter Antrag) (HRC-01)', 'Intern-' not in raw_ and 'notizIntern' not in raw_, raw_[:200])
+check('… eigene Notiz am Antrag sieht er weiter, auch nach der Änderung durch die Personalstelle', meine(RI, ni_a)['notiz'] == 'Meine Reise' and meine(RI, ni_a)['bis'] == iso(FEB + dt.timedelta(days=9)), meine(RI, ni_a))
+vw_ = {e_['id']: e_ for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege']}
+check('… Personalstelle sieht beide getrennt', [(vw_[i_]['notiz'], vw_[i_].get('notizIntern')) for i_ in (ni_u['id'], ni_k['id'], ni_a)]
+      == [('', 'Intern-Eins'), ('', 'Intern-Zwei'), ('Meine Reise', 'Intern-Drei')], [(vw_[i_]['notiz'], vw_[i_].get('notizIntern')) for i_ in (ni_u['id'], ni_k['id'], ni_a)])
+pn_ = next(a_ for a_ in P.call(f'hr_planung&jahr={Y}')[1]['antraege'] if a_['id'] == ni_a)['notiz']
+check('… Jahresplanung (nur Personalstelle) zeigt beide', pn_ == 'Meine Reise · Intern-Drei', pn_)
+eintragen(ids['viktor'], 'U', FEB + dt.timedelta(days=7), FEB + dt.timedelta(days=9), id=ni_a, notiz='')
+check('… Antrag einem anderen Mitarbeiter zugeordnet: dieser sieht die Notiz des ersten nicht', meine(VI, ni_a)['notiz'] == '', meine(VI, ni_a))
+# früher gespeichert (nur „notiz“): Eintrag der Personalstelle und von ihr geänderter Antrag = intern, unveränderter Antrag = eigene Notiz
+ab_ = dokument('hr-abwesenheiten')
+alt_ = {'person': ids['rita'], 'art': 'U', 'status': 'genehmigt', 'vertretung': None, 'erfasst': {'t': '2026-11-02T09:00:00Z', 'by': 'x', 'byId': 'x'}}
+ab_['eintraege'] += [{**alt_, 'id': 'nialt1', 'von': iso(FEB + dt.timedelta(days=14)), 'bis': iso(FEB + dt.timedelta(days=14)), 'quelle': 'personalstelle', 'notiz': 'Alt-Intern-1'},
+                     {**alt_, 'id': 'nialt2', 'von': iso(FEB + dt.timedelta(days=15)), 'bis': iso(FEB + dt.timedelta(days=15)), 'quelle': 'antrag', 'notiz': 'Alt-Intern-2',
+                      'geaendert': {'t': '2026-11-03T09:00:00Z', 'by': 'x', 'byId': 'x'}},
+                     {**alt_, 'id': 'nialt3', 'von': iso(FEB + dt.timedelta(days=16)), 'bis': iso(FEB + dt.timedelta(days=16)), 'quelle': 'vorplanung', 'notiz': 'Alt-Eigen'}]
+ab_['rev'] = ab_.get('rev', 0) + 1
+storage_write('hr-abwesenheiten', ab_)
+raw_ = RI.call(f'hr_start&jahr={Y}', raw=True)[2]
+check('Schon gespeicherte Notizen der Personalstelle verschwinden beim Mitarbeiter, seine eigene bleibt', 'Alt-Intern' not in raw_ and meine(RI, 'nialt3')['notiz'] == 'Alt-Eigen', raw_[:200])
+vw_ = {e_['id']: e_ for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege']}
+check('… die Personalstelle sieht sie weiter', [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3')] == ['Alt-Intern-1', 'Alt-Intern-2', ''], [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3')])
+# auch wer selbst zur Personalstelle gehört, sieht interne Notizen über sich nicht
+angaben('petra', aktiv=True)
+ni_p = eintragen(ids['petra'], 'K', FEB, FEB, notiz='Intern-Petra')
+check('Personalstelle: interne Notiz zum eigenen Eintrag fehlt in „Alle Einträge“ und Jahresplanung', 'Intern-Petra' not in PZ.call(f'hr_verwaltung&jahr={Y}', raw=True)[2]
+      and 'Intern-Petra' in P.call(f'hr_verwaltung&jahr={Y}', raw=True)[2] and 'Intern-Petra' not in PZ.call(f'hr_start&jahr={Y}', raw=True)[2])
+aufraeumen(ids['petra']); angaben('petra', aktiv=False)
+aufraeumen(ids['rita'], ids['viktor'])
+
 check('keine JavaScript-Fehler', not fehler, fehler)
 
 print(f'{sum(res)}/{len(res)} passed')

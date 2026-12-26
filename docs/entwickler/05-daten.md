@@ -552,7 +552,10 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   seit 10.11.2026 – fehlt das Feld: keine), `geaendert`, `import` (seit 23.11.2026, nur bei `quelle: zeiterfassung`:
   `{person, von, bis}` des Imports, festgehalten beim ersten Ändern durch die Personalstelle – ein erneuter Import bucht diese
   Tage nicht wieder, sie erscheinen als „abweichend, nicht übernommen“; vorher geänderte Einträge haben das Feld nicht, dort
-  zählt nur der aktuelle Zeitraum),
+  zählt nur der aktuelle Zeitraum), `notizIntern` (seit 26.12.2026: Notiz der Personalstelle aus „Abwesenheit eintragen“; geht nur
+  an `hr.verwalten`, nie an den Mitarbeiter – `notiz` ist seitdem nur die Notiz des Mitarbeiters an seinem Antrag und bleibt
+  bei Änderungen der Personalstelle stehen. Fehlt das Feld, gilt `notiz` an Einträgen der Personalstelle und an von ihr
+  geänderten Anträgen als intern (`hr_notizen`). Rückfall: die Vorversion zeigt `notizIntern` nirgends an und behält das Feld),
   `urlaubAbzug` (in der Zeiterfassung vom Urlaub abgezogene Krankheit – nur Hinweis für die Personalstelle; Krankheit
   zählt in `hr_konto` nie gegen den Urlaub, Inhaber 30.10.2026). Überschneidungen (`hr_kollision`) gelten nur zwischen aktiven
   Einträgen derselben Gruppe: Abwesenheiten (U/K/G/F) untereinander und freie Tage (X) untereinander – ein freier Tag in

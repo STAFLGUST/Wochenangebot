@@ -370,7 +370,9 @@ switch ($action) {
             foreach ($abw['eintraege'] as $e) {
                 $p = $idx[$e['person']] ?? null;
                 if (!$p) continue;
-                if ($e['von'] <= "$jahr-12-31" && $e['bis'] >= "$jahr-01-01") $eintraege[] = hr_eintrag_aus($e, $p, $freiJe[$e['person']] ??= hr_freie_tage($abw['eintraege'], $e['person'])) + ['eigen' => hr_eigen($personal, $me, $e)];
+                if ($e['von'] > "$jahr-12-31" || $e['bis'] < "$jahr-01-01") continue;
+                $eigen = hr_eigen($personal, $me, $e);
+                $eintraege[] = hr_eintrag_aus($e, $p, $freiJe[$e['person']] ??= hr_freie_tage($abw['eintraege'], $e['person']), !$eigen) + ['eigen' => $eigen];
             }
             $offen = hr_offene_antraege($personal, $abw, $me);
             usort($eintraege, function ($a, $b) { return [$a['von'], $a['name']] <=> [$b['von'], $b['name']]; });
@@ -453,9 +455,10 @@ switch ($action) {
                 if ($art !== 'X' && !hr_tage($p, $von, $bis)) fail('Im gewählten Zeitraum liegen keine Arbeitstage.', 422);
                 if ($k = hr_kollision($abw['eintraege'], $p['id'], $von, $bis, $i !== null ? $id : null, $art)) fail('Für ' . hr_name($p) . ' gibt es im Zeitraum ' . hr_zeitraum_text($k['von'], $k['bis']) . ' bereits einen Eintrag.', 409);
                 $jetzt = ['t' => now(), 'by' => $me['name'], 'byId' => $me['id']];
+                $notiz = s($b['notiz'] ?? '', 300) ?? '';   // „nur für die Personalstelle“ – eigenes Feld, die Notiz des Mitarbeiters am Antrag bleibt
                 if ($i === null) {
                     $e = ['id' => hr_neue_id('a'), 'person' => $p['id'], 'art' => $art, 'von' => $von, 'bis' => $bis, 'status' => 'genehmigt',
-                          'notiz' => s($b['notiz'] ?? '', 300) ?? '', 'vertretung' => null, 'quelle' => 'personalstelle', 'erfasst' => $jetzt];
+                          'notiz' => '', 'notizIntern' => $notiz, 'vertretung' => null, 'quelle' => 'personalstelle', 'erfasst' => $jetzt];
                     $abw['eintraege'][] = $e;
                 } else {
                     $e = $abw['eintraege'][$i];
@@ -464,7 +467,8 @@ switch ($action) {
                     if ($e['status'] === 'beantragt') fail('Offene Anträge bitte genehmigen oder ablehnen.', 409);
                     // erste Korrektur eines Imports: ursprünglichen Zeitraum festhalten, damit ein erneuter Import ihn nicht wieder bucht (hr_zeit_planen)
                     if (($e['quelle'] ?? '') === 'zeiterfassung' && !isset($e['geaendert'])) $e['import'] = ['person' => $e['person'], 'von' => $e['von'], 'bis' => $e['bis']];
-                    $e = array_merge($e, ['person' => $p['id'], 'art' => $art, 'von' => $von, 'bis' => $bis, 'notiz' => s($b['notiz'] ?? '', 300) ?? '', 'geaendert' => $jetzt]);
+                    $e = array_merge($e, ['person' => $p['id'], 'art' => $art, 'von' => $von, 'bis' => $bis, 'notizIntern' => $notiz, 'geaendert' => $jetzt,
+                                          'notiz' => $e['person'] === $p['id'] ? hr_notizen($e)['notiz'] : '']);   // anderer Mitarbeiter: die Notiz des ersten geht ihn nichts an
                     if ($art !== 'K') unset($e['urlaubAbzug']);   // „vom Urlaub abgezogen“ gilt nur für Krankheit aus der Zeiterfassung
                     $abw['eintraege'][$i] = $e;
                 }
@@ -486,7 +490,7 @@ switch ($action) {
             $mail = null;
             if ($p && $e['art'] === 'F' && $e['status'] === 'genehmigt' && $was !== 'storniert' && ($b['mail'] ?? true) !== false
                 && ($was === 'eingetragen' || $artVorher !== 'F')) $mail = hr_fehlen_mail($p, $e, $alle, $me);
-            respond(['ok' => true, 'eintrag' => $p ? hr_eintrag_aus($e, $p, $frei) : null, 'hinweis' => $hinweis, 'mail' => $mail]);
+            respond(['ok' => true, 'eintrag' => $p ? hr_eintrag_aus($e, $p, $frei, true) : null, 'hinweis' => $hinweis, 'mail' => $mail]);
         }
 
         /* Gleittage gewähren ({person, tage, grund}; negative Anzahl = Korrektur mit Grund) oder eine Gewährung stornieren

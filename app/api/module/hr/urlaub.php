@@ -24,7 +24,7 @@ declare(strict_types=1);
      mit dem Rest ins Folgejahr. Gilt wie der Verfallstag für alle Jahre (das Konto wird berechnet, nicht gespeichert).
    - Kalender: alle sehen, wer abwesend ist – nie den Grund. Mitarbeiter sehen nur die Kollegen ihrer eigenen Abteilung
      (Inhaber 11.11.2026, hr_monat); Personalstelle (hr.verwalten) und Urlaubsübersicht (hr.uebersicht) sehen alle. Gründe, Notizen und Konten nur für die Person selbst
-     und die Personalstelle. Mit dem Recht hr.kalender (Inhaber 11.11.2026, sensibel, einzeln vergeben) zusätzlich
+     und die Personalstelle; Notizen der Personalstelle nur für diese (hr_notizen). Mit dem Recht hr.kalender (Inhaber 11.11.2026, sensibel, einzeln vergeben) zusätzlich
      genehmigten Urlaub und Gleittage der Kollegen der eigenen Abteilung – nie Krankheit, Notizen, offene Anträge, Tage
      oder Konten (hr_zeile 'urlaub', hr_gleiche_abteilung).
    - Freie Tage einer verkürzten Woche (z. B. 4-Tage-Woche) ergeben sich aus den Arbeitstagen der Person (Excel: „x“).
@@ -1154,12 +1154,23 @@ function hr_uebersicht(int $jahr): array
 
 /* ---------------- Einträge (Anträge und Eintragungen der Personalstelle) ---------------- */
 
-/* Eintrag für die Ausgabe. $voll: Personalstelle oder die Person selbst (Art, Notiz, Entscheidung) */
-function hr_eintrag_aus(array $e, array $p, array $frei = []): array
+/* Notizen eines Eintrags: „notiz“ schreibt der Mitarbeiter an seinen Antrag, „notizIntern“ die Personalstelle – die geht nie an
+   den Mitarbeiter. Bis 26.12.2026 gab es nur „notiz“: an Einträgen der Personalstelle und an von ihr geänderten Anträgen gilt
+   sie deshalb als intern (dort ist nicht mehr zu erkennen, von wem sie stammt). */
+function hr_notizen(array $e): array
 {
-    return ['id' => $e['id'], 'person' => $e['person'], 'name' => hr_name($p), 'art' => $e['art'], 'artText' => HR_ARTEN[$e['art']] ?? $e['art'],
+    $n = (string)($e['notiz'] ?? '');
+    $antrag = in_array($e['quelle'] ?? '', ['antrag', 'vorplanung'], true);
+    if (array_key_exists('notizIntern', $e)) return ['notiz' => $antrag ? $n : '', 'notizIntern' => (string)$e['notizIntern']];
+    return $antrag && !isset($e['geaendert']) ? ['notiz' => $n, 'notizIntern' => ''] : ['notiz' => '', 'notizIntern' => $n];
+}
+
+/* Eintrag für die Ausgabe. $intern: mit der Notiz der Personalstelle – nur für hr.verwalten und nie zu eigenen Einträgen */
+function hr_eintrag_aus(array $e, array $p, array $frei = [], bool $intern = false): array
+{
+    return ($intern ? hr_notizen($e) : []) + ['id' => $e['id'], 'person' => $e['person'], 'name' => hr_name($p), 'art' => $e['art'], 'artText' => HR_ARTEN[$e['art']] ?? $e['art'],
             'von' => $e['von'], 'bis' => $e['bis'], 'tage' => $e['art'] === 'X' ? count(hr_tage($p, $e['von'], $e['bis'])) : hr_tage_summe(hr_tage($p, $e['von'], $e['bis'], null, null, $frei), $e['art']), 'status' => $e['status'],
-            'notiz' => (string)($e['notiz'] ?? ''), 'vertretung' => $e['vertretung'] ?? null, 'vertretung2' => $e['vertretung2'] ?? null, 'quelle' => (string)($e['quelle'] ?? ''),
+            'notiz' => hr_notizen($e)['notiz'], 'vertretung' => $e['vertretung'] ?? null, 'vertretung2' => $e['vertretung2'] ?? null, 'quelle' => (string)($e['quelle'] ?? ''),
             'urlaubAbzug' => !empty($e['urlaubAbzug']), 'erfasst' => $e['erfasst'] ?? null, 'entscheidung' => $e['entscheidung'] ?? null];
 }
 

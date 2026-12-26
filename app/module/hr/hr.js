@@ -872,7 +872,7 @@
     $('#eintraege-tabelle').innerHTML = '<thead><tr><th>Mitarbeiter</th><th>Art</th><th>Zeitraum</th><th class="zahl">Tage</th><th>Status</th><th>Notiz / Entscheidung</th><th></th></tr></thead><tbody>'
       + (l.length ? l.map((e) => `<tr><td>${esc(e.name)}${ehemalig.has(e.person) ? ' <span class="gedaempft">(ehemalig)</span>' : ''}</td><td><span class="hr-art ${esc(e.art)}">${esc(e.art === 'X' ? 'x' : e.art)}</span> ${esc(e.artText)}</td>
         <td>${esc(zeitraum(e.von, e.bis))}</td><td class="zahl">${esc(zahl(e.tage))}</td><td><span class="hr-pille ${esc(e.status)}">${esc(STATUS[e.status] || e.status)}</span></td>
-        <td class="gedaempft">${esc([e.notiz, e.entscheidung && e.entscheidung.grund, e.urlaubAbzug ? 'in der Zeiterfassung vom Urlaub abgezogen (zählt hier nicht)' : '', e.quelle === 'import' ? 'aus Excel übernommen' : '', e.quelle === 'zeiterfassung' ? 'aus der Zeiterfassung' : '', e.quelle === 'vorplanung' ? 'Vorplanung' : ''].filter(Boolean).join(' · '))}</td>
+        <td class="gedaempft">${esc([e.notiz, e.notizIntern ? `intern: ${e.notizIntern}` : '', e.entscheidung && e.entscheidung.grund, e.urlaubAbzug ? 'in der Zeiterfassung vom Urlaub abgezogen (zählt hier nicht)' : '', e.quelle === 'import' ? 'aus Excel übernommen' : '', e.quelle === 'zeiterfassung' ? 'aus der Zeiterfassung' : '', e.quelle === 'vorplanung' ? 'Vorplanung' : ''].filter(Boolean).join(' · '))}</td>
         <td>${e.status === 'genehmigt' && !e.eigen ? `<button type="button" class="btn" data-bearbeiten="${esc(e.id)}">Ändern</button>` : ''}</td></tr>`).join('')
         : '<tr><td colspan="7" class="gedaempft">Keine Einträge.</td></tr>') + '</tbody>';
   }
@@ -963,7 +963,7 @@
     d.dataset.artVorher = e.id ? (e.art || '') : '';
     $('#eintrag-mail').checked = true; mailFeld();
     $('#eintrag-von').value = e.von || ''; $('#eintrag-bis').value = e.bis || '';
-    $('#eintrag-notiz').value = e.notiz || '';
+    $('#eintrag-notiz').value = e.notizIntern || '';
     $('#eintrag-storno').hidden = !e.id;
     meldung($('#eintrag-meldung'), '');
     d.showModal();

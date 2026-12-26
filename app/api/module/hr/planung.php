@@ -474,7 +474,7 @@ function hr_planung(int $jahr, array $me): array
         $vp2 = ($e['vertretung2'] ?? null) ? ($idx[$e['vertretung2']] ?? null) : null;
         $antraege[] = ['id' => $e['id'], 'person' => $p['id'], 'name' => hr_name($p), 'abteilung' => $p['abteilung'], 'von' => $e['von'], 'bis' => $e['bis'],
                        'tage' => hr_tage_summe(hr_tage($p, $e['von'], $e['bis'], $jv, $jb, $freiJe[$p['id']] ??= hr_freie_tage($eintraege, $p['id']))),
-                       'status' => $e['status'], 'vertretung' => $vp ? hr_name($vp) : null, 'vertretung2' => $vp2 ? hr_name($vp2) : null, 'notiz' => (string)($e['notiz'] ?? ''),
+                       'status' => $e['status'], 'vertretung' => $vp ? hr_name($vp) : null, 'vertretung2' => $vp2 ? hr_name($vp2) : null, 'notiz' => implode(' · ', array_filter($eigen ? [hr_notizen($e)['notiz']] : hr_notizen($e), 'strlen')),
                        'eigen' => $eigen, 'konflikte' => $kon, 'frei' => $e['status'] === 'beantragt' && !$kon && !$eigen];
     }
     usort($antraege, function ($a, $b) { return [$a['von'], $a['name']] <=> [$b['von'], $b['name']]; });
