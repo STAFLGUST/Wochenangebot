@@ -212,11 +212,14 @@ function fw_treffer(string $ip, string $art, string $grund): void
 {
     abwehr_melden($art, $grund);
     if (fw_erlaubt($ip) || fw_fremd() || fw_mitarbeiter()) return;   // fremde Seite oder angemeldeter Mitarbeiter: nicht zählen
-    // Seitenaufruf (angeklickter Link) und Falle (auch ein Bild in einer E-Mail ruft jeden Pfad ab): nur die eingestellten Werte,
-    // sonst sperrte ein untergeschobener Link oder eine E-Mail den Empfänger immer länger aus
-    $v = $art === 'falle' || strtolower((string)($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '')) === 'navigate' ? ['schwelle' => max(1, (int)fw()['treffer']), 'gruende' => [], 'n' => 0, 'fest' => true] : abwehr_verdacht($ip);
-    abwehr_kurz_warten('fw_zaehler', function () use ($ip, $art, $grund, $v) {
-        if (fw_zaehlen($ip, 'h', FW_FENSTER, ABWEHR_GEWICHT[$art] ?? 1) >= $v['schwelle']) fw_auto_sperren($ip, $grund, $v);
+    // Angeklickter Link oder Bild in einer E-Mail: Dahinter steht vielleicht nur der Empfänger. Er bekommt die eingestellten Werte und
+    // wird nicht gemerkt, sonst sperrte eine E-Mail ihn immer länger aus. Fallen ebenso, aber gemerkt: Dort suchen Scanner nach
+    // Schwachstellen, und aus ihnen soll die Abwehr lernen
+    $opfer = strtolower((string)($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '')) === 'navigate'
+        || (in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true) && abwehr_mailprogramm((string)($_SERVER['HTTP_USER_AGENT'] ?? '')));
+    $v = $opfer || $art === 'falle' ? ['schwelle' => max(1, (int)fw()['treffer']), 'gruende' => [], 'n' => 0, 'fest' => true, 'merken' => !$opfer] : abwehr_verdacht($ip);
+    abwehr_kurz_warten('fw_zaehler', function () use ($ip, $art, $grund, $v, $opfer) {
+        if (fw_zaehlen($ip, 'h', FW_FENSTER, $opfer ? 1 : ABWEHR_GEWICHT[$art] ?? 1) >= $v['schwelle']) fw_auto_sperren($ip, $grund, $v);
     });
 }
 

@@ -866,8 +866,8 @@ beschreibung = "Wirksame Abwehrstufe {stufe, bis} – das Einzige, was die Kunde
 name = "abwehr-zentral"
 eigentuemer = "plattform"
 bereich = "intern"
-schutz = "intern"
-beschreibung = "Stand des Abrufs der Ereignisse der zentralen Anmeldung (lib/abwehr-zentral.php): Zeit des letzten Ereignisses, Kennungen der letzten Minute, Fehler – keine Namen, keine Adressen"
+schutz = "vertraulich"
+beschreibung = "Stand des Abrufs der Ereignisse der zentralen Anmeldung (lib/abwehr-zentral.php): Lesestand, Kennungen der letzten Minute, Fehler; dazu Anmeldungen und Fehlversuche der letzten zehn Minuten mit Zeit, Anschluss und bei Anmeldungen dem Konto – nie eingetippte Namen"
 
 [[dokument]]
 name = "abwehr-konten"
