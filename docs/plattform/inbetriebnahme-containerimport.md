@@ -479,9 +479,10 @@ Kriterium bleiben.
   vertraulich). Die vollständige Liste der Ohrmarken bleibt bei VISEC. Ein Fehler von VISEC überschreibt nichts – auch kein
   anderer Fehlercode als „nicht gefunden“ (die Seite meldet ihn). Fragen zwei Bearbeiter gleichzeitig ab, gilt die zuletzt
   gestellte Abfrage.
-- **Grenzen:** höchstens 30 DTE je Container; je Abfrage 15 Sekunden Frist, alle zusammen höchstens 40 Sekunden. Scheitert
-  VISEC an einer Nummer oder reicht die Zeit nicht, bleibt das bisher Geholte; die übrigen Nummern nennt die Seite („bitte
-  später erneut abfragen“). Scheitert schon die erste, kommt nur die Meldung.
+- **Grenzen:** höchstens 30 DTE je Container; je Abfrage 15 Sekunden Frist, alle zusammen höchstens 40 Sekunden. Reicht die
+  Zeit nicht für alle, nennt die Seite die Zahl der übrigen („bitte später erneut abfragen“); der nächste Klick beginnt mit
+  den nie abgefragten, danach kommen die ältesten Antworten. Scheitert VISEC an einer Nummer, werden die anderen trotzdem
+  abgefragt. Scheitern alle, kommt nur die Meldung.
 - *Getestet* mit nachgebautem Dienst (Gruppe `containerimport_visec`). Die Antwortfelder stammen aus der Beschreibung der
   Schnittstelle bei VISEC; **ein echter Abruf ist noch nicht geprüft** (Schritt 4).
 - **Rückfall:** `sh /opt/wochenangebot/deploy/release-zurueck.sh`. Die Vorversion liest alle Container weiter und behält die
