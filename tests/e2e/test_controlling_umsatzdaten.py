@@ -1063,6 +1063,25 @@ with sync_playwright() as p:
             pg.evaluate("localStorage.setItem('controlling.umsatz.ansicht.admin', '{kaputt')")
             pg.reload(); pg.wait_for_selector('#ctl-ua-rang li')
             check('Ansicht merken: unlesbarer Speicher → Standardansicht', pg.text_content('#ctl-ua-titel') == 'Rangliste · Kundengruppe')
+
+            # Daten bis Dezember: „Dieses Jahr“ und „12 Monate“ meinen dieselben Monate; dazu 15 weitere Vertreter für die Filter-Suche
+            def bis_dezember(route):
+                r_ = route.fetch(); j = r_.json()
+                j['stand']['monate'] = [m for m in j['stand']['monate'] if m <= '2025-12']
+                j['optionen']['vertreter'] += [{'nr': f'N{i}', 'name': f'Nord {i}'} for i in range(1, 16)]
+                route.fulfill(response=r_, json=j)
+
+            zeit = lambda: pg.eval_on_selector_all('#ctl-ua-zeit [aria-pressed="true"]', 'k => k.map((b) => b.dataset.zeit)')   # noqa: E731
+            pg.route('**/api/?action=controlling_umsatz_daten', bis_dezember)
+            pg.reload(); pg.wait_for_selector('#ctl-ua-rang li'); pg.wait_for_function(fertig)
+            check('Dezember: Standardansicht zeigt „Dieses Jahr“, nichts gespeichert', zeit() == ['jahr'] and pg.is_hidden('#ctl-ua-standard') and schluessel() == [], (zeit(), schluessel()))
+            pg.click('#ctl-ua-zeit [data-zeit="12"]')
+            pg.wait_for_selector('#ctl-ua-zeit [data-zeit="12"][aria-pressed="true"]'); pg.wait_for_function(fertig)
+            pg.reload(); pg.wait_for_selector('#ctl-ua-rang li'); pg.wait_for_function(fertig)
+            check('Dezember: gewählte „12 Monate“ bleiben auch nach dem Neuladen gewählt', zeit() == ['12'] and pg.is_visible('#ctl-ua-standard'), zeit())
+            pg.click('#ctl-ua-zeit [data-zeit="jahr"]')
+            pg.wait_for_selector('#ctl-ua-zeit [data-zeit="jahr"][aria-pressed="true"]'); pg.wait_for_function(fertig)
+            check('Dezember: zurück auf „Dieses Jahr“, wieder die Standardansicht', zeit() == ['jahr'] and pg.is_hidden('#ctl-ua-standard') and schluessel() == [], (zeit(), schluessel()))
         pg.click('#ctl-u-tabs [data-tab="uebersicht"]')
         check(f'{breite}px {thema}: Monatsmeldung weiter erreichbar', pg.is_visible('#ctl-u-uebersicht') and pg.url.endswith('#umsatz/uebersicht'))
         ctx.close()
