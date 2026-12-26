@@ -140,8 +140,10 @@ def pruefungen_im_code(wurzel: Path) -> dict:
         text = d.read_text(encoding="utf-8")
         treffer = list(CASE_RE.finditer(text))
         for i, m in enumerate(treffer):
-            ende = treffer[i + 1].start() if i + 1 < len(treffer) else len(text)
-            block = text[m.end():ende]
+            block, j = "", i
+            while not re.sub(r"/\*.*?\*/|//[^\n]*", "", block, flags=re.S).strip() and j < len(treffer):   # case 'a': case 'b': { … }
+                block = text[treffer[j].end():treffer[j + 1].start() if j + 1 < len(treffer) else len(text)]
+                j += 1
             gefunden = []
             for rx, form in PRUEF_RE:
                 for t in rx.finditer(block):

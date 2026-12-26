@@ -955,8 +955,9 @@ def pruefen(rw: Regelwerk) -> Regelwerk:
 
 def geaenderte_dateien(wurzel: Path, basis: str) -> list:
     def git(*args):
-        return subprocess.run(["git", *args], cwd=wurzel, capture_output=True, text=True, check=True).stdout.split("\n")
-    liste = set(git("diff", "--name-only", f"{basis}...HEAD")) | set(git("diff", "--name-only", "HEAD"))
+        return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=wurzel, capture_output=True, text=True, check=True).stdout.split("\n")
+    # --no-renames: eine verschobene Datei betrifft auch das Modul, aus dem sie kommt
+    liste = set(git("diff", "--no-renames", "--name-only", f"{basis}...HEAD")) | set(git("diff", "--no-renames", "--name-only", "HEAD"))
     liste |= set(git("ls-files", "--others", "--exclude-standard"))
     return sorted(p for p in liste if p)
 
