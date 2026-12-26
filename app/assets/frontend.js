@@ -430,7 +430,7 @@ function buildFilters() {
       `<label class="opt"><input type="checkbox" data-facet="${f.id}" value="${esc(v)}"${state[f.set].has(v) ? ' checked' : ''}><span class="lbl">${esc(optionLabel(f, v))}</span><span class="n" data-n></span></label>`).join('')}</fieldset>`);
   });
   const span = DATA.minPrice != null ? `Spanne im Angebot: ${fmtNum.format(DATA.minPrice)} – ${fmtNum.format(DATA.maxPrice)} €/kg` : '';
-  parts.splice(4, 0, fdrop('price', 'Preis je kg', `<fieldset class="facet"><legend>Preis je kg</legend>
+  parts.splice(4, 0, fdrop('price', 'Preis je kg', `<fieldset class="facet"><legend>Preis je <span class="einh">kg</span></legend>
     <div class="range">
       <div class="field"><input id="pmin" inputmode="decimal" autocomplete="off" placeholder="von" aria-label="Mindestpreis in Euro je Kilogramm" value="${state.min != null ? fmtNum.format(state.min) : ''}"><span class="unit">€/kg</span></div>
       <span aria-hidden="true">–</span>
@@ -995,8 +995,8 @@ function openDetail(id) {
   for (const d of [$('#dlg-compare')]) if (d.open) d.close();
   const m = DATA.meta;
   const prices = it.sale
-    ? `<div class="row sale"><span><span class="pl">Sonderpreis je kg – solange der Vorrat reicht</span>${it.regular != null ? `<s class="p-was">statt ${fmtNum.format(it.regular)} €/kg</s>` : ''}</span><span>${priceMain(it.price)}</span></div>`
-    : [it.price, ...it.altPrices].map((p) => `<div class="row"><span>${p.label ? `<span class="pl">${esc(p.label)}</span>` : '<span class="pl">Preis je kg</span>'}</span><span>${priceMain(p)}</span></div>`).join('');
+    ? `<div class="row sale"><span><span class="pl">Sonderpreis je <span class="einh">kg</span> – solange der Vorrat reicht</span>${it.regular != null ? `<s class="p-was">statt ${fmtNum.format(it.regular)} €/kg</s>` : ''}</span><span>${priceMain(it.price)}</span></div>`
+    : [it.price, ...it.altPrices].map((p) => `<div class="row"><span>${p.label ? `<span class="pl">${esc(p.label)}</span>` : '<span class="pl">Preis je <span class="einh">kg</span></span>'}</span><span>${priceMain(p)}</span></div>`).join('');
   const same = (it.sameCode || []).map((x) => DATA.byId.get(x)).filter(Boolean);
   const cmp = comparables(it);
   const dd = (label, val) => `<dt>${esc(label)}</dt><dd>${val}</dd>`;

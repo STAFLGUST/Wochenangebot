@@ -568,6 +568,11 @@ Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit P
   - Gekürzte Texte (`text-overflow: ellipsis`) tragen den vollen Text im `title`; Platzhalter langer Felder enden mit „…“
     (`app.css`, gilt für alle Seiten).
   - Einzahl/Mehrzahl immer passend („1 Markt“, „3 Märkte“).
+  - Einheiten behalten ihre Schreibweise auch in groß geschriebenen Beschriftungen: `Preis <span class="einh">€/kg</span>`
+    (`app.css`, geprüft in `einheit`).
+  - Einspaltige Raster in Fenstern mit `minmax(0, 1fr)` statt `1fr` – sonst macht ein langer Eintrag einer Auswahl das
+    Fenster am Handy breiter als den Bildschirm (`einheit` probiert es in jedem Fenster aus).
+  - Karten und Marken über Schriftfarbe oder Fläche zurücknehmen statt über `opacity` – sonst fällt die Schrift unter 4,5:1.
 - Eine Schleife in `admin.js` verdrahtet beim Laden **jeden** `<dialog>` der Seite: Escape oder ein Element mit
   `data-close` schließt, nicht während `data-busy` (Speichern läuft). **Auf allen Seiten** (theme.js) schützt jedes Fenster
   getippte Eingaben in einem `<form>` (ohne Formular: Textfelder und Felder mit `data-mit-warnung`) vor einem versehentlichen
@@ -989,8 +994,8 @@ Registersymbole (`icon` in `regeln/module.toml`) über `ICON` in `dashboard.js` 
 
 - Schrift Geist / Geist Mono lokal aus `app/assets/fonts/` (`--font`, `--mono`); keine fremden Server.
 - Mobil wird mit **390 px** geprüft (Definition of Done), Dashboard und Kundenseite zusätzlich bis 360 px. Häufigste
-  Grenzen in den Stylesheets: 560, 640 und 860 px; im Eingabebereich zusätzlich 900 px (Fingerbedienung,
-  `pointer: coarse`: Bedienelemente ≥ 36 px) und 1600 px (Kopfzeile). Bei Fingerbedienung gilt überall (`app.css`):
+  Grenzen in den Stylesheets: 560, 640 und 860 px (die Suche der Kundenseite steht bis 1240 px in einer eigenen Zeile); im
+  Eingabebereich zusätzlich 900 px (Fingerbedienung, `pointer: coarse`: Bedienelemente ≥ 36 px) und 1600 px (Kopfzeile). Bei Fingerbedienung gilt überall (`app.css`):
   Kästchen `.check`/`.opt` 20 px in einer mindestens 36 px hohen Zeile. Nie waagerechtes Scrollen der Seite – breite
   Tabellen scrollen in ihrer Karte; Auswahlfelder, deren Text sonst abgeschnitten würde, bekommen auf schmalen
   Bildschirmen eine eigene Zeile (Sortierung der Kundenseite ≤ 480 px).

@@ -207,6 +207,15 @@ with sync_playwright() as p:
 
     check('no JS errors', not errs, errs)
 
+    # Tablet quer: Suche in eigener Zeile, am PC in der Kopfzeile – immer genug Platz für das Suchwort
+    t = b.new_context(viewport={'width': 1024, 'height': 768}); tp = t.new_page(); tp.goto(URL); tp.wait_for_selector('tr.row')
+    FREI = "() => { const q = document.querySelector('#q'), s = getComputedStyle(q); return Math.round(q.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)); }"
+    frei = {}
+    for w in (820, 861, 1024, 1240, 1241, 1440):
+        tp.set_viewport_size({'width': w, 'height': 768}); frei[w] = tp.evaluate(FREI)
+    check('Suchfeld bei jeder Breite mindestens 200 px frei (Tablet quer)', min(frei.values()) >= 200, frei)
+    t.close()
+
     # mobile
     m = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
     mp = m.new_page(); me = []; mp.on('pageerror', lambda e: me.append(str(e)))
@@ -214,7 +223,13 @@ with sync_playwright() as p:
     mp.screenshot(path=f'{OUT}/mobile.png')
     sw = mp.evaluate('document.documentElement.scrollWidth')
     check('mobile no horizontal scroll', sw <= 390, sw)
+    knoepfe = mp.evaluate("""() => [...document.querySelectorAll('#modebar button')].map((b) => { const r = document.createRange(); r.selectNodeContents(b.querySelector('strong')); return Math.round(b.getBoundingClientRect().right - r.getBoundingClientRect().right); })""")
+    check('mobile: Beschriftung im Umschalter der Ansichten stößt nicht an den Rand (mindestens 8 px)', len(knoepfe) == 2 and min(knoepfe) >= 8, knoepfe)
+    deckend = mp.evaluate("""() => { const f = getComputedStyle(document.querySelector('.grid thead th')).backgroundColor; return [getComputedStyle(document.querySelector('.grid thead th')).position, f, !f.startsWith('rgba') && f !== 'transparent']; }""")
+    check('mobile: angehefteter Tabellenkopf der Bestellansicht deckt den Text dahinter', deckend[0] == 'sticky' and deckend[2], deckend)
     mp.click('#btn-filters-open'); mp.wait_for_timeout(300); mp.screenshot(path=f'{OUT}/mobile-filters.png')
+    preis = mp.locator('#filters-body legend', has_text='Preis je').inner_text()
+    check('mobile: Filter „Preis je kg“ schreibt die Einheit klein', preis.endswith('kg'), preis)
     mp.click('#filters-body label.opt:has-text("Schwein")'); mp.click('#btn-filters-apply'); mp.wait_for_timeout(300)
     check('mobile filter works', mp.locator('tr.row').count() == 29)
     mp.locator('tr.row .name-btn').first.click(); mp.wait_for_timeout(300); mp.screenshot(path=f'{OUT}/mobile-detail.png')
