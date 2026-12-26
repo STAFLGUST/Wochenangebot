@@ -62,6 +62,11 @@ st, r = lm(I, 'Estancia Oriental')
 check('Uruguay (keine LandMark-Daten): kein „ohne Befund“, Grund genannt', r['vorschlag'] is None and r['grund'] == 'keine_daten' and 'Für Uruguay liegen keine LandMark-Daten vor' in r['grundText'], r)
 st, r = lm(I, 'Estancia Perdida')
 check('Fläche nicht im angegebenen Land (Lage): kein Vorschlag', r['vorschlag'] is None and r['grund'] == 'lage', r)
+PUNKT = {'name': 'Estancia Punto', 'land': 'PY', 'kennung': 'LM-PUNKT', 'flaecheAngabe': 5000, 'geometrie': {'type': 'Point', 'coordinates': [-58.20, -24.0]}}
+st, r = I.call('containerimport_eudr_betriebe_save', {'sendung': '', 'betriebe': [PUNKT]})
+st, r = lm(I, next((b['id'] for b in r.get('betriebe', []) if b['name'] == 'Estancia Punto'), ''))
+check('nur als Punkt mit 5000 ha erfasst, nächste Fläche 3 km weit: kein „ohne Befund“, der Grund nennt Punkt und Fläche',
+      st == 200 and r['vorschlag'] is None and r['grund'] == 'grenzlage' and 'Punkt mit 5.000 ha' in r['grundText'] and 4900 <= r['nahM'] <= 5000, (st, r))
 check('gespeichert wird nichts: keine Gegenprüfung am Farmer', all(not b.get('pruefungen') for b in stand(I)['betriebe']))
 check('Datenstand der Testdaten gilt nicht als alt (nur Fassungen vJJJJMM können veralten)', lm(I, 'Estancia Lejana')[1]['stand']['alt'] is False)
 

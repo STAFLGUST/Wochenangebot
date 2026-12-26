@@ -563,8 +563,9 @@ Auftrag des Inhabers 16.12.2026 („geht das nicht automatisch?“): LandMark-Pr
   Fläche im angegebenen Land liegt und der Abgleich vollständig war. Sonst kein Vorschlag mit Grund – Grenzlage
   (Hinweisgebiet überschneidet oder liegt nah, Ort ohne Umriss oder Fläche näher als 1 km), keine Daten für das Land
   (Uruguay: LandMark hat dort keine Daten), Lage passt nicht zum Land, Abgleich zu aufwendig (sehr dichte Gebiete wie
-  Neuseeland bei Farmen mit vielen Punkten; ein schon gefundener Befund bleibt). Das Ergebnis bleibt dann leer, der
-  Bearbeiter entscheidet. Hinweisgebiete betreffen vor allem Argentinien (oft Zehntausende Hektar groß).
+  Neuseeland bei Farmen mit vielen Punkten; ein schon gefundener Befund bleibt). Ist ein Farmer nur als Punkt mit einer
+  angegebenen Fläche erfasst, kommt der Radius dieser Fläche zu dem einen Kilometer hinzu (5.000 ha: rund 4 km): Wo genau der
+  Betrieb liegt, sagt der Punkt nicht. Das Ergebnis bleibt dann leer, der Bearbeiter entscheidet. Hinweisgebiete betreffen vor allem Argentinien (oft Zehntausende Hektar groß).
 - **Grenzen:** Fehlt eine Fläche in LandMark, heißt das nicht, dass keine Rechte bestehen. Datenstand nur so aktuell wie
   der letzte Lauf des Skripts. Flächen über die Datumsgrenze (Chatham-Inseln) werden nicht richtig geprüft.
 - **Ohne geladene Daten** zeigt der Kasten „noch nicht geladen“; LandMark lässt sich wie bisher selbst öffnen.

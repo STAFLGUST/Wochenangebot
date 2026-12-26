@@ -203,7 +203,7 @@ switch ($action) {
             header('Cache-Control: no-store');
             $b = $liste[$i];
             $lageOk = !in_array('lage', array_column(eudr_betrieb_sicht($b)['befunde'], 'code'), true);   // vertauschte Länge/Breite: kein „ohne Befund“
-            respond(['ok' => true] + ci_landmark_abgleich($b['geometrie'], (string)$b['land'], EUDR_LAENDER[$b['land']]['name'] ?? '', $lageOk));
+            respond(['ok' => true] + ci_landmark_abgleich($b['geometrie'], (string)$b['land'], EUDR_LAENDER[$b['land']]['name'] ?? '', $lageOk, flaecheHa: $b['flaecheAngabe']));
         }
 
         /* VISEC Carne (Argentinien): die am Container gespeicherten DTE-Nummern abfragen und die Antworten je DTE ablegen

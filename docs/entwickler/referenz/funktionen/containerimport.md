@@ -278,8 +278,8 @@ _Container-Import · EUDR_
 - `ci_lm_strecken(r)` – Strecken eines flachen Rings als [ax, ay, bx, by, minx, miny, maxx, maxy]; ein Punkt ergibt eine Strecke der Länge 0
 - `ci_lm_abstand(teile, farmStrecken, rahmen, eintrag, punkt, grenze, budget, abbruch)` – Kleinster Abstand in Metern zwischen Farm und Eintrag (0 = Überschneidung oder enthalten), null = weiter als $grenze oder Rechenschritte aufgebraucht …
 - `ci_lm_beschreibung(e)` – Beschreibung eines Eintrags auf Deutsch (Art, Anerkennung, Kategorie, Quelle)
-- `ci_landmark_abgleich(geometrie, land, landName, lageOk, budget)` – Abgleich einer Farm-Geometrie (normalisiert, WGS84).
-- `ci_landmark_text(stand, treffer, vorschlag, grundText)` – Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen)
+- `ci_landmark_abgleich(geometrie, land, landName, lageOk, budget, flaecheHa)` – Abgleich einer Farm-Geometrie (normalisiert, WGS84).
+- `ci_landmark_text(stand, treffer, vorschlag, grundText, nahM)` – Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen); $nahM: näher als das ist Grenzlage
 
 ## `app/api/module/containerimport/schlachthoefe.php`
 
