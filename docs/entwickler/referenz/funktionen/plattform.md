@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-140 Dateien, 1435 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+140 Dateien, 1438 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -95,11 +95,13 @@ _Wächter der Abwehrzentrale (Plattformkern): bewertet die gesammelten Ereigniss
 _Zentrale Anmeldung (Keycloak) im Sicherheitszentrum (Plattformkern, docs/plattform/modul-sicherheit.md Abschnitt 11)_
 
 - `abwehr_zentral_abholen()`
+- `abwehr_zentral_ab(s, jetzt)` – Lesestand eines Stroms: bis (so weit ist gelesen), gesehen (Kennungen ab der Stelle, auf die der nächste Abruf zurückgreift), voll (es war mehr da, als ein …
+- `abwehr_zentral_weiter(s, gelesen, ganz, jetzt)` – Gelesene Ereignisse (älteste zuerst) gegen den Lesestand halten: [neue Ereignisse, neuer Lesestand]
 - `abwehr_zentral_fehlversuch(x)` – Ein Fehlversuch auf der Anmeldeseite.
 - `abwehr_zentral_lesen(pfad, ab, arten)` – Ereignisse ab $ab (Millisekunden): [älteste zuerst und nur mit den Feldern, die gebraucht werden, alle gelesen?]
-- `abwehr_zentral_eintragen(neu, fenster, jetzt)` – Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach Adressen bewerten ($fenster: alle geholten Ereignisse)
-- `abwehr_zentral_protokoll(versuche)` – Fehlversuche ins Protokoll, höchstens ABWEHR_ZENTRAL_TAG Einträge am Tag; gezählt und bewertet werden sie immer alle
-- `abwehr_zentral_adresse(ip, fenster, konto, jetzt)` – Eine Adresse (IPv6: das /64 des Anschlusses) mit Fehlversuchen: sperren, wenn sie Namen oder Passwörter durchprobiert; melden, wenn danach eine Anmeldung …
+- `abwehr_zentral_eintragen(neu, jetzt)` – Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach die Adressen bewerten, von denen sie kamen
+- `abwehr_zentral_protokoll(versuche)` – Fehlversuche ins Protokoll, höchstens ABWEHR_ZENTRAL_TAG Einträge am Tag; gezählt und bewertet werden sie immer alle.
+- `abwehr_zentral_adresse(ip, zeilen, jetzt)` – Eine Adresse (IPv6: das /64 des Anschlusses) bewerten, $zeilen: ihre Anmeldungen und Fehlversuche im Zeitraum.
 - `abwehr_zentral_verwaltung(neu)` – Änderungen an Keycloak, die nicht über den Client der Anwendung liefen (Serverkonsole, Verwaltungskonto): je Abruf ein Eintrag
 - `abwehr_zentral_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] oder null ohne zentrale Anmeldung
 
@@ -136,6 +138,7 @@ _Abwehrzentrale (Plattformkern, Oberfläche_
 - `abwehr_gedaechtnis()` – Gedächtnis, geprüft gelesen: adr {Schlüssel: {n, e, t, g}} · ua / akt {Kennung: {adr[], e, t, z}} mit z = auto \| fest \| aus
 - `abwehr_netz(schluessel, v6)` – Netz einer Adresse: IPv4 /24, IPv6 /48 (ein Rechenzentrum, ein Anbieterbereich) bzw. /56 (ein Anschluss)
 - `abwehr_ua_merkmal(ua)` – Programmkennung (User-Agent) als lernbares Merkmal: Versionsnummern zählen nicht.
+- `abwehr_mailprogramm(ua)` – Mailprogramm nach seiner Kennung?
 - `abwehr_aktion_merkmal(a)`
 - `abwehr_merkmal_wirkt(m)` – Wirkt ein Merkmal?
 - `abwehr_koeder(aktion)` – Köder oder gelernter erfundener Name?

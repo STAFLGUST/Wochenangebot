@@ -317,7 +317,7 @@ function sec_ereignisse(int $tage, string $art = '', string $q = '', int $max = 
     return ['ereignisse' => $out, 'arten' => $arten, 'gesamt' => $gesamt, 'tage' => $tage];
 }
 /* Ereignisse der Abwehrzentrale in der Form der Protokolleinträge (mit eigener Stufe). Fehlgeschlagene Anmeldungen stehen schon
-   mit Namen im Protokoll und kommen hier nicht doppelt. Ohne das Recht „Kunden ansehen“ bleiben Adresse und Programm bei Vorgängen
+   mit Namen im Protokoll und kommen hier nicht doppelt – außer, dort ist die Tagesgrenze der zentralen Anmeldung erreicht. Ohne das Recht „Kunden ansehen“ bleiben Adresse und Programm bei Vorgängen
    der Kunden leer (wie protokoll_maskieren) – außer bei Angriffen und Sperren, das sind keine Kunden. */
 function sec_abwehr_zeilen(int $tage, array $me): array
 {
@@ -326,7 +326,7 @@ function sec_abwehr_zeilen(int $tage, array $me): array
     $zeile = fn(string $f, string $wert) => ['k' => 'abwehr', 'code' => '', 'name' => '', 'f' => $f, 'from' => '', 'to' => $wert];
     $out = [];
     foreach (abwehr_ereignisse(time() - min($tage, ABWEHR_TAGE) * 86400) as $e) {
-        if ($e['a'] === 'anmeldung') continue;
+        if ($e['a'] === 'anmeldung' && $e['q'] !== ABWEHR_ZENTRAL_OHNE) continue;
         if (!$kundenSehen && !in_array($e['gruppe'], ['angriff', 'abwehr'], true) && ($e['seite'] === 'kunden' || $e['u'] === 'kunde' || strncmp($e['q'], 'kunde', 5) === 0)) $e['ip'] = $e['ua'] = '';
         $d = array_values(array_filter([$e['n'] > 1 ? $zeile('Anzahl', $e['n'] . '-mal seit ' . date('H:i', (int)$e['s']) . ' Uhr') : null, $e['q'] !== '' ? $zeile('Funktion', $e['q']) : null,
             $zeile('Seite', $seite[$e['seite']]), $e['ua'] !== '' ? $zeile('Programmkennung', $e['ua']) : null]));

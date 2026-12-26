@@ -205,6 +205,8 @@
     if (!erlaubt(t)) t = S.rechte.sehen ? 'lage' : 'notfall';
     S.tab = t;
     for (const b of $$('#sic-tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
+    const an = $('#sic-tabs [aria-selected="true"]'), leiste = $('#sic-tabs');
+    if (an) leiste.scrollLeft = an.offsetLeft - leiste.offsetLeft - (leiste.clientWidth - an.offsetWidth) / 2;   // Handy: gewählter Reiter im Bild
     for (const p of $$('.sic-tab')) p.hidden = p.id !== 'tab-' + t;
     if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
     if (S.lage) notfallBand();
@@ -257,9 +259,10 @@
   /* Handy: Tabellen erscheinen als Karten (sicherheit.css, .karten) – jede Zelle trägt dafür ihren Spaltenkopf */
   function tabellenBeschriften() {
     for (const tab of $$('.sic-tabrahmen > table:not(.mvtab)')) {
-      if (!tab.tHead) continue;
-      const kopf = [...tab.tHead.rows[0].cells];
+      const kopf = tab.tHead ? [...tab.tHead.rows[0].cells] : [];   // ohne Kopf: Karten ohne Beschriftung
       for (const z of [...tab.tBodies].flatMap((b) => [...b.rows])) {
+        const p = !kopf.length && $('.sic-punkt', z.cells[0]);
+        if (p && p.textContent === z.cells[0].textContent) z.cells[0].classList.add('lv-h');   // nur ein Punkt: in die Ecke
         if (z.cells.length === kopf.length) kopf.forEach((th, i) => { if ($('.sr-only', th)) z.cells[i].classList.toggle('lv-h', th.matches('.lv-h')); else z.cells[i].dataset.label = th.textContent.trim(); });
       }
       tab.classList.add('karten');

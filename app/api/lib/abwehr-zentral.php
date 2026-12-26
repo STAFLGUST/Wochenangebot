@@ -8,12 +8,16 @@ declare(strict_types=1);
    Token-Endpunkt erreicht auch eine fremde Webseite im Browser ihrer Besucher und sperrte sie sonst bei uns aus.
 
    Auslöser: jede Seite der Anmeldung (Aktion anmeldung_pruefen, von Caddy vor Keycloak gefragt) und die Statusabfrage, höchstens
-   alle ABWEHR_ZENTRAL_TAKT Sekunden und erst, wenn die Antwort gesendet ist (danach(), lib/kern.php). Zugang: Client „konten“ mit dem Leserecht view-events (konten.sh realm-aktualisieren, Stand 20);
-   fehlt es, steht das unter „Was hier zusammenläuft“. Eingetippte Namen, die kein Mitarbeiterkonto sind, werden nicht
-   gespeichert – dort landet auch einmal ein Passwort.
+   alle ABWEHR_ZENTRAL_TAKT Sekunden und erst, wenn die Antwort gesendet ist (danach(), lib/kern.php). Zugang: Client „konten“ mit
+   dem Leserecht view-events (konten.sh realm-aktualisieren, Stand 20); fehlt es, steht das unter „Was hier zusammenläuft“.
+   Eingetippte Namen, die kein Mitarbeiterkonto sind, werden nicht gespeichert – dort landet auch einmal ein Passwort.
 
-   Dokument „abwehr-zentral“ (intern): bis (Zeit des letzten Ereignisses), gesehen (Kennungen der letzten Minute), geprueft, fehler,
-   luecke (Zeit des letzten Abrufs, bei dem nicht alle Ereignisse gelesen wurden), tag ([Tag, Fehlversuche im Protokoll]). */
+   Gelesen wird der Reihe nach, älteste zuerst, und jeder Abruf macht dort weiter, wo der letzte aufhörte. Eine Flut kann Fehlversuche
+   deshalb nicht verdecken, nur verzögern (Vorfall „Rückstand“).
+
+   Dokument „abwehr-zentral“ (intern): geprueft, fehler, e und v (Lesestand der Ereignisse und der Verwaltung, abwehr_zentral_weiter),
+   fenster (Anmeldungen und Fehlversuche der letzten ABWEHR_ZENTRAL_FENSTER Sekunden: [Zeit, Anschluss, Art, wer]), tag ([Tag,
+   Fehlversuche im Protokoll]). */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 const ABWEHR_ZENTRAL_TAKT = 20;          // Sekunden zwischen zwei Abrufen
@@ -22,10 +26,14 @@ const ABWEHR_ZENTRAL_FENSTER = 600;      // Sekunden, in denen Fehlversuche eine
 const ABWEHR_ZENTRAL_NAMEN = 5;          // verschiedene unbekannte Namen von einer Adresse → Sperre
 const ABWEHR_ZENTRAL_FEHLER = 20;        // Fehlversuche von einer Adresse → Sperre
 const ABWEHR_ZENTRAL_MAX = 500;          // Ereignisse je Seite …
-const ABWEHR_ZENTRAL_SEITEN = 5;         // … und Seiten je Abruf; mehr ist eine Flut und wird gemeldet
+const ABWEHR_ZENTRAL_SEITEN = 10;        // … und Seiten je Abruf; mehr ist eine Flut, der Rest kommt beim nächsten dran
+const ABWEHR_ZENTRAL_DAUER = 6;          // Sekunden, nach denen ein Abruf keine weitere Seite beginnt
+const ABWEHR_ZENTRAL_DAVOR = 60000;      // ms, um die jeder Abruf zurückgreift: Ereignisse kommen nicht streng der Reihe nach in die Datenbank
+const ABWEHR_ZENTRAL_MERKEN = 3000;      // Anmeldungen und Fehlversuche im Zeitraum, die gemerkt werden
 const ABWEHR_ZENTRAL_ZURUECK = 30 * 86400;   // nach einer Pause so weit zurück, wie Keycloak Ereignisse aufbewahrt
 const ABWEHR_ZENTRAL_EINZELN = 25;       // Fehlversuche je Abruf einzeln ins Protokoll, mehr zusammengefasst
 const ABWEHR_ZENTRAL_TAG = 300;          // Einträge über Fehlversuche je Tag – sonst verdrängte eine Flut das Protokoll (PROTOKOLL_MAX)
+const ABWEHR_ZENTRAL_OHNE = 'zentrale Anmeldung, nicht im Protokoll';   // Feld „q“ der Einträge in der Abwehrzentrale nach der Tagesgrenze
 const ABWEHR_ZENTRAL_FEHLERTEXT = ['invalid_user_credentials' => 'Passwort oder Code falsch', 'user_not_found' => 'Benutzername unbekannt',
     'user_temporarily_disabled' => 'Konto nach Fehlversuchen gesperrt', 'user_disabled' => 'Konto deaktiviert'];
 const ABWEHR_ZENTRAL_FAKTOR = ['password' => 'Passwort', 'otp' => 'Einmalcode', 'webauthn' => 'Passkey', 'webauthn-passwordless' => 'Passkey'];
@@ -39,34 +47,49 @@ function abwehr_zentral_abholen(): void
     if (abwehr_buendeln('zentral', ABWEHR_ZENTRAL_TAKT) === 0) return;
     $GLOBALS['KONTEN_FRIST'] = 3;
     try {
-        $bis = (int)($stand['bis'] ?? 0) ?: 1000 * ($jetzt - ABWEHR_ZENTRAL_FENSTER);
-        $ab = max(min($bis - 60000, 1000 * ($jetzt - ABWEHR_ZENTRAL_FENSTER)), 1000 * ($jetzt - ABWEHR_ZENTRAL_ZURUECK));
-        [$ereignisse, $ganz] = abwehr_zentral_lesen('events', $ab, ['LOGIN', 'LOGIN_ERROR', 'UPDATE_CREDENTIAL', 'REMOVE_CREDENTIAL']);
-        [$verwaltung] = abwehr_zentral_lesen('admin-events', $ab);
+        [$ereignisse, $ganz] = abwehr_zentral_lesen('events', abwehr_zentral_ab($stand['e'] ?? [], $jetzt), ['LOGIN', 'LOGIN_ERROR', 'UPDATE_CREDENTIAL', 'REMOVE_CREDENTIAL']);
+        [$verwaltung, $ganzV] = abwehr_zentral_lesen('admin-events', abwehr_zentral_ab($stand['v'] ?? [], $jetzt));
     } catch (KontenFehler $e) {
         with_lock('abwehr-zentral', fn() => store_write('abwehr-zentral', ['geprueft' => $jetzt, 'fehler' => $e->status === 503 ? 'recht' : 'aus'] + (store_read('abwehr-zentral') ?? [])));
         return;
     } finally { unset($GLOBALS['KONTEN_FRIST']); }
 
     // Unter der Sperre entscheiden, was neu ist – zwei gleichzeitige Abrufe tragen nichts doppelt ein
-    $neu = with_lock('abwehr-zentral', function () use ($ereignisse, $verwaltung, $ganz, $bis, $jetzt) {
+    [$neuE, $neuV] = with_lock('abwehr-zentral', function () use ($ereignisse, $verwaltung, $ganz, $ganzV, $jetzt) {
         $d = store_read('abwehr-zentral') ?? [];
-        $bis = max($bis, (int)($d['bis'] ?? 0));
-        $gesehen = (array)($d['gesehen'] ?? []);
-        $neu = ['e' => [], 'v' => []]; $letzte = $bis;
-        foreach (['e' => $ereignisse, 'v' => $verwaltung] as $art => $liste) foreach ($liste as $x) {
-            if ($x['time'] <= $bis - 60000 || isset($gesehen[$k = substr($x['id'], 0, 40)])) continue;
-            $neu[$art][] = $x; $gesehen[$k] = $x['time']; $letzte = max($letzte, $x['time']);
-        }
-        $gesehen = array_filter($gesehen, fn($t) => $t > $letzte - 60000);
-        if ($neu['e'] || $neu['v'] || !$ganz || ($d['fehler'] ?? 'x') !== '' || (int)($d['geprueft'] ?? 0) < $jetzt - 600)
-            store_write('abwehr-zentral', ['bis' => $letzte, 'gesehen' => $gesehen, 'geprueft' => $jetzt, 'fehler' => ''] + ($ganz ? [] : ['luecke' => $jetzt]) + $d);
-        return $neu;
+        [$neuE, $e] = abwehr_zentral_weiter($d['e'] ?? [], $ereignisse, $ganz, $jetzt);
+        [$neuV, $v] = abwehr_zentral_weiter($d['v'] ?? [], $verwaltung, $ganzV, $jetzt);
+        if ($neuE || $neuV || !$ganz || !empty($d['e']['voll']) || ($d['fehler'] ?? 'x') !== '' || (int)($d['geprueft'] ?? 0) < $jetzt - 600)
+            store_write('abwehr-zentral', ['e' => $e, 'v' => $v, 'geprueft' => $jetzt, 'fehler' => ''] + $d);
+        return [$neuE, $neuV];
     });
-    if (!$ganz) abwehr_vorfall_eintragen(['art' => 'zentral-luecke', 'stufe' => 1, 'titel' => 'Flut an der zentralen Anmeldung: nicht alle Ereignisse gelesen',
-        'text' => 'Mehr als ' . ABWEHR_ZENTRAL_SEITEN * ABWEHR_ZENTRAL_MAX . ' Ereignisse seit dem letzten Abruf. Einzelne Fehlversuche können hier fehlen; vollständig stehen sie in Keycloak (Ereignisse des Realms).']);
-    if ($neu['e']) abwehr_zentral_eintragen($neu['e'], $ereignisse, $jetzt);
-    if ($neu['v']) abwehr_zentral_verwaltung($neu['v']);
+    if (!$ganz) abwehr_vorfall_eintragen(['art' => 'zentral-rueckstand', 'stufe' => 1, 'titel' => 'Flut an der zentralen Anmeldung: Auswertung im Rückstand',
+        'text' => 'Mehr als ' . number_format(ABWEHR_ZENTRAL_SEITEN * ABWEHR_ZENTRAL_MAX, 0, ',', '.') . ' Ereignisse auf einmal. Sie werden der Reihe nach gelesen, Sperren kommen deshalb später als sonst. Einzelne Konten sperrt Keycloak weiter sofort.']);
+    if ($neuE) abwehr_zentral_eintragen($neuE, $jetzt);
+    if ($neuV) abwehr_zentral_verwaltung($neuV);
+}
+/* Lesestand eines Stroms: bis (so weit ist gelesen), gesehen (Kennungen ab der Stelle, auf die der nächste Abruf zurückgreift), voll (es
+   war mehr da, als ein Abruf liest), genau (Ende des letzten vollen Abrufs). Nach einem vollen Abruf geht es beim letzten gelesenen
+   Ereignis weiter, ohne Rückgriff: In einer Flut läse jeder Abruf sonst wieder dasselbe. */
+function abwehr_zentral_ab(array $s, int $jetzt): int
+{
+    $bis = (int)($s['bis'] ?? 0) ?: 1000 * ($jetzt - ABWEHR_ZENTRAL_FENSTER);
+    return max(empty($s['voll']) ? $bis - ABWEHR_ZENTRAL_DAVOR : $bis, (int)($s['genau'] ?? 0), 1000 * ($jetzt - ABWEHR_ZENTRAL_ZURUECK));
+}
+/* Gelesene Ereignisse (älteste zuerst) gegen den Lesestand halten: [neue Ereignisse, neuer Lesestand] */
+function abwehr_zentral_weiter(array $s, array $gelesen, bool $ganz, int $jetzt): array
+{
+    $ab = abwehr_zentral_ab($s, $jetzt);
+    $gesehen = (array)($s['gesehen'] ?? []);
+    $neu = []; $letztes = 0;
+    foreach ($gelesen as $x) {
+        $letztes = $x['time'];
+        if ($x['time'] < $ab || isset($gesehen[$x['id']])) continue;
+        $neu[] = $x; $gesehen[$x['id']] = $x['time'];
+    }
+    $bis = $ganz ? max((int)($s['bis'] ?? 0), $letztes) : max($ab, $letztes);
+    $s = ['bis' => $bis, 'voll' => !$ganz, 'genau' => $ganz ? (int)($s['genau'] ?? 0) : $bis];
+    return [$neu, $s + ['gesehen' => array_filter($gesehen, fn($t) => $t >= ($ganz ? $bis - ABWEHR_ZENTRAL_DAVOR : $bis))]];
 }
 /* Ein Fehlversuch auf der Anmeldeseite. „code_id“ setzt Keycloak nur dort, nie am Token-Endpunkt; abgelaufene Seiten,
    Zurück-Knopf und unbekannte Clients sind keine Fehlversuche */
@@ -75,8 +98,9 @@ function abwehr_zentral_fehlversuch(array $x): bool { return $x['typ'] === 'LOGI
 /* Ereignisse ab $ab (Millisekunden): [älteste zuerst und nur mit den Feldern, die gebraucht werden, alle gelesen?] */
 function abwehr_zentral_lesen(string $pfad, int $ab, array $arten = []): array
 {
-    $j = []; $q = '&max=' . ABWEHR_ZENTRAL_MAX . '&dateFrom=' . $ab . implode('', array_map(fn($a) => '&type=' . $a, $arten));
-    for ($n = 0, $voll = true; $voll && $n < ABWEHR_ZENTRAL_SEITEN; $n++) {   // Keycloak liefert die neuesten zuerst
+    $j = []; $q = '&max=' . ABWEHR_ZENTRAL_MAX . '&direction=asc&dateFrom=' . $ab . implode('', array_map(fn($a) => '&type=' . $a, $arten));
+    $ende = microtime(true) + ABWEHR_ZENTRAL_DAUER;
+    for ($n = 0, $voll = true; $voll && $n < ABWEHR_ZENTRAL_SEITEN && ($n === 0 || microtime(true) < $ende); $n++) {
         [$st, $teil] = konten_api('GET', $pfad . '?first=' . $n * ABWEHR_ZENTRAL_MAX . $q);
         if ($st !== 200 || !is_array($teil)) throw new KontenFehler('Ereignisse der zentralen Anmeldung nicht lesbar (' . $st . ').', 502);
         $j = array_merge($j, $teil); $voll = count($teil) >= ABWEHR_ZENTRAL_MAX;
@@ -84,21 +108,21 @@ function abwehr_zentral_lesen(string $pfad, int $ab, array $arten = []): array
     $out = [];
     foreach ($j as $x) {
         if (!is_array($x) || !is_int($x['time'] ?? null) || $x['time'] < $ab) continue;
-        $wer = (array)($x['authDetails'] ?? []);
-        $out[(string)($x['id'] ?? $x['time'])] = ['id' => (string)($x['id'] ?? $x['time']), 'time' => $x['time'], 'typ' => (string)($x['type'] ?? $x['operationType'] ?? ''), 'fehler' => (string)($x['error'] ?? ''), 'ip' => (string)($x['ipAddress'] ?? $wer['ipAddress'] ?? ''),
+        $wer = (array)($x['authDetails'] ?? []); $id = substr((string)($x['id'] ?? $x['time']), 0, 13);   // Anfang der UUID genügt
+        $out[$id] = ['id' => $id, 'time' => $x['time'], 'typ' => (string)($x['type'] ?? $x['operationType'] ?? ''), 'fehler' => (string)($x['error'] ?? ''), 'ip' => (string)($x['ipAddress'] ?? $wer['ipAddress'] ?? ''),
                   'uid' => (string)($x['userId'] ?? ''), 'seite' => isset($x['details']['code_id']), 'name' => strtolower((string)($x['details']['username'] ?? '')), 'faktor' => (string)($x['details']['credential_type'] ?? ''),
                   'was' => (string)($x['resourceType'] ?? ''), 'realm' => (string)($x['realmId'] ?? ''), 'vonRealm' => (string)($wer['realmId'] ?? '')];
     }
     usort($out, fn($a, $b) => $a['time'] <=> $b['time']);
     return [$out, !$voll];
 }
-/* Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach Adressen bewerten ($fenster: alle geholten Ereignisse) */
-function abwehr_zentral_eintragen(array $neu, array $fenster, int $jetzt): void
+/* Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach die Adressen bewerten, von denen sie kamen */
+function abwehr_zentral_eintragen(array $neu, int $jetzt): void
 {
     $konten = [];
     foreach (users_load() as $u) { $konten['n:' . strtolower((string)$u['username'])] = $u; if (($u['oidcSub'] ?? '') !== '') $konten['s:' . $u['oidcSub']] = $u; }
     $konto = fn(array $x) => $konten['s:' . $x['uid']] ?? $konten['n:' . $x['name']] ?? null;
-    $versuche = [];
+    $versuche = $zeilen = $adressen = [];
     foreach ($neu as $x) {
         $u = $konto($x);
         $wer = ['username' => $u['username'] ?? '', 'name' => $u['name'] ?? '', 'role' => $u['role'] ?? '', 'ip' => $x['ip']] + ($u ? ['id' => $u['id']] : []);
@@ -108,57 +132,77 @@ function abwehr_zentral_eintragen(array $neu, array $fenster, int $jetzt): void
             $f = ABWEHR_ZENTRAL_FAKTOR[$x['faktor']] ?? 'Anmeldeverfahren';
             audit($f === 'Passwort' ? 'password' : 'twofa', 'Zentrale Anmeldung: ' . $f . ($x['typ'] === 'REMOVE_CREDENTIAL' ? ' entfernt' : ($f === 'Passwort' ? ' selbst geändert' : ' eingerichtet')) . $wann, [], $wer);
         }
-        if (abwehr_zentral_fehlversuch($x)) $versuche[] = ['wer' => $wer, 'text' => ABWEHR_ZENTRAL_FEHLERTEXT[$x['fehler']], 'wann' => $wann, 't' => min($jetzt, $t), 'n' => 1];
+        $fehl = abwehr_zentral_fehlversuch($x);
+        // Von unbekannten Namen bleiben nur 16 Bit eines Prüfwerts: genug, um verschiedene zu zählen, zu wenig, um einen zu erraten
+        if ($x['ip'] !== '' && ($fehl || $x['typ'] === 'LOGIN')) {
+            $zeilen[] = [$x['time'], fw_key($x['ip']), $fehl ? ($x['fehler'] === 'user_not_found' && !$u ? 'fremd' : 'fehl') : 'ok', $fehl ? substr(hash('sha256', $x['name']), 0, 4) : (string)($u['username'] ?? '')];
+            $adressen[fw_key($x['ip'])] = $x['ip'];
+        }
+        if ($fehl) $versuche[] = ['wer' => $wer, 'text' => ABWEHR_ZENTRAL_FEHLERTEXT[$x['fehler']], 'wann' => $wann, 't' => min($jetzt, $t), 'n' => 1];
     }
-    if (!$versuche) return;
+    if ($zeilen) $fenster = with_lock('abwehr-zentral', function () use ($zeilen) {
+        $d = store_read('abwehr-zentral') ?? [];
+        $f = array_merge((array)($d['fenster'] ?? []), $zeilen);
+        $ab = max(array_column($f, 0)) - 1000 * ABWEHR_ZENTRAL_FENSTER;   // ab dem jüngsten gelesenen Ereignis, nicht ab jetzt: Bei einem Rückstand zählt, was damals zusammenlag
+        $f = array_slice(array_values(array_filter($f, fn($z) => $z[0] > $ab)), -ABWEHR_ZENTRAL_MERKEN);
+        store_write('abwehr-zentral', ['fenster' => $f] + $d);
+        return $f;
+    });
     if (count($versuche) > ABWEHR_ZENTRAL_EINZELN) {   // viele auf einmal: je Adresse, Konto und Grund eine Zeile, Mitarbeiterkonten zuerst
         $je = [];
         foreach ($versuche as $v) { $k = fw_key($v['wer']['ip']) . '|' . $v['wer']['username'] . '|' . $v['text']; $je[$k] = ['n' => ($je[$k]['n'] ?? 0) + 1] + $v; }
         $versuche = array_values($je);
         usort($versuche, fn($a, $b) => ($a['wer']['username'] === '') <=> ($b['wer']['username'] === ''));
     }
-    abwehr_schreiben(array_map(fn($v) => ['a' => 'anmeldung', 'ip' => $v['wer']['ip'], 'q' => 'zentrale Anmeldung', 'x' => $v['text'], 'n' => $v['n'], 'u' => $v['wer']['username'], 'ua' => '', 't' => $v['t']], $versuche));
-    abwehr_zentral_protokoll($versuche);
-    $adressen = array_filter(array_column(array_column($versuche, 'wer'), 'ip', 'ip'), 'strlen');
-    foreach (array_combine(array_map('fw_key', $adressen), $adressen) as $ip) abwehr_zentral_adresse((string)$ip, $fenster, $konto, $jetzt);
+    if ($versuche) {
+        $q = abwehr_zentral_protokoll($versuche) ? 'zentrale Anmeldung' : ABWEHR_ZENTRAL_OHNE;
+        abwehr_schreiben(array_map(fn($v) => ['a' => 'anmeldung', 'ip' => $v['wer']['ip'], 'q' => $q, 'x' => $v['text'], 'n' => $v['n'], 'u' => $v['wer']['username'], 'ua' => '', 't' => $v['t']], $versuche));
+    }
+    $je = [];
+    foreach ($fenster ?? [] as $z) if (isset($adressen[$z[1]])) $je[$z[1]][] = $z;
+    foreach ($je as $k => $z) abwehr_zentral_adresse($adressen[$k], $z, $jetzt);
 }
-/* Fehlversuche ins Protokoll, höchstens ABWEHR_ZENTRAL_TAG Einträge am Tag; gezählt und bewertet werden sie immer alle */
-function abwehr_zentral_protokoll(array $versuche): void
+/* Fehlversuche ins Protokoll, höchstens ABWEHR_ZENTRAL_TAG Einträge am Tag; gezählt und bewertet werden sie immer alle. Danach
+   zeigt die Liste der Ereignisse, was in der Abwehrzentrale steht (sec_abwehr_zeilen). Liefert, ob geschrieben wurde. */
+function abwehr_zentral_protokoll(array $versuche): bool
 {
     $einzeln = array_slice($versuche, 0, ABWEHR_ZENTRAL_EINZELN); $rest = array_slice($versuche, ABWEHR_ZENTRAL_EINZELN);
-    $frei = with_lock('abwehr-zentral', function () use ($einzeln) {
-        $d = store_read('abwehr-zentral') ?? []; $heute = gmdate('Y-m-d');
+    [$schreiben, $voll] = with_lock('abwehr-zentral', function () use ($einzeln, $rest) {
+        $d = store_read('abwehr-zentral') ?? []; $heute = date('Y-m-d');
         $bisher = ($d['tag'][0] ?? '') === $heute ? (int)$d['tag'][1] : 0;
-        if ($bisher <= ABWEHR_ZENTRAL_TAG) store_write('abwehr-zentral', ['tag' => [$heute, $bisher + count($einzeln) + 1]] + $d);
-        return ABWEHR_ZENTRAL_TAG - $bisher;
+        if ($bisher >= ABWEHR_ZENTRAL_TAG) return [false, false];
+        $n = $bisher + count($einzeln) + ($rest ? 1 : 0);
+        store_write('abwehr-zentral', ['tag' => [$heute, $n]] + $d);
+        return [true, $n >= ABWEHR_ZENTRAL_TAG];
     });
-    if ($frei <= 0) return;
+    if (!$schreiben) return false;
     foreach ($einzeln as $v) audit('login_fail', 'Zentrale Anmeldung fehlgeschlagen: ' . $v['text'] . ($v['n'] > 1 ? " ({$v['n']}-mal)" : '') . $v['wann'], [], $v['wer']);
     $adr = array_unique(array_map(fn($v) => fw_key($v['wer']['ip']), $rest));
     if ($rest) audit('login_fail', 'Zentrale Anmeldung: ' . array_sum(array_column($rest, 'n')) . ' weitere Fehlversuche von ' . count($adr) . (count($adr) === 1 ? ' Adresse' : ' Adressen'), [],
         ['username' => '', 'name' => '', 'role' => '', 'ip' => count($adr) === 1 ? $rest[0]['wer']['ip'] : '']);
-    if ($frei <= count($einzeln) + 1) abwehr_vorfall_eintragen(['art' => 'zentral-flut', 'stufe' => 1, 'titel' => 'Sehr viele Fehlversuche an der zentralen Anmeldung',
-        'text' => 'Heute schon ' . ABWEHR_ZENTRAL_TAG . ' Einträge im Protokoll. Weitere Fehlversuche zählt bis Mitternacht nur noch die Abwehrzentrale, damit sie andere Einträge nicht verdrängen.']);
+    if ($voll) abwehr_vorfall_eintragen(['art' => 'zentral-flut', 'stufe' => 1, 'titel' => 'Sehr viele Fehlversuche an der zentralen Anmeldung',
+        'text' => 'Heute schon ' . ABWEHR_ZENTRAL_TAG . ' Einträge im Protokoll. Weitere stehen bis Mitternacht nur unter „Ereignisse“, Art „Abwehr“, damit sie andere Einträge nicht verdrängen. Gesperrt wird weiter.']);
+    return true;
 }
-/* Eine Adresse (IPv6: das /64 des Anschlusses) mit Fehlversuchen: sperren, wenn sie Namen oder Passwörter durchprobiert; melden, wenn
-   danach eine Anmeldung gelang. Mit einer erfolgreichen Anmeldung im selben Zeitraum gilt die doppelte Grenze – hinter einer Adresse
-   kann ein ganzes Büro sitzen. Die Abwehrstufe zählt hier nicht: sie träfe Mitarbeiter, die sich vertippen. */
-function abwehr_zentral_adresse(string $ip, array $fenster, callable $konto, int $jetzt): void
+/* Eine Adresse (IPv6: das /64 des Anschlusses) bewerten, $zeilen: ihre Anmeldungen und Fehlversuche im Zeitraum. Sperren, wenn sie
+   Namen oder Passwörter durchprobiert; melden, wenn danach eine Anmeldung gelang. Mit einer erfolgreichen Anmeldung im selben Zeitraum
+   gilt die doppelte Grenze – hinter einer Adresse kann ein ganzes Büro sitzen. Die Abwehrstufe zählt hier nicht: sie träfe
+   Mitarbeiter, die sich vertippen. Nachgeholte Versuche, die über eine Stunde her sind, sperren niemanden mehr. */
+function abwehr_zentral_adresse(string $ip, array $zeilen, int $jetzt): void
 {
-    $fehler = 0; $fremd = []; $drin = null; $anschluss = fw_key($ip);
-    foreach ($fenster as $x) {
-        if (fw_key($x['ip']) !== $anschluss || $x['time'] < 1000 * ($jetzt - ABWEHR_ZENTRAL_FENSTER)) continue;
-        if ($x['typ'] === 'LOGIN') { $drin = $x + ['vorher' => $fehler]; continue; }
-        if (!abwehr_zentral_fehlversuch($x)) continue;
+    usort($zeilen, fn($a, $b) => $a[0] <=> $b[0]);
+    $fehler = 0; $fremd = []; $drin = null;
+    foreach ($zeilen as [, , $art, $wer]) {
+        if ($art === 'ok') { $drin = [$wer, $fehler]; continue; }
         $fehler++;
-        if ($x['fehler'] === 'user_not_found' && !$konto($x)) $fremd[$x['name']] = true;
+        if ($art === 'fremd') $fremd[$wer] = true;
     }
     $mal = $drin ? 2 : 1;
-    if (count($fremd) >= ABWEHR_ZENTRAL_NAMEN * $mal || $fehler >= ABWEHR_ZENTRAL_FEHLER * $mal)
+    if (end($zeilen)[0] > 1000 * ($jetzt - 3600) && (count($fremd) >= ABWEHR_ZENTRAL_NAMEN * $mal || $fehler >= ABWEHR_ZENTRAL_FEHLER * $mal))
         fw_auto_sperren($ip, 'Ausprobieren von Zugängen an der zentralen Anmeldung', ['gruende' => [], 'n' => 0, 'fest' => true, 'merken' => true]);
-    if ($drin && $drin['vorher'] >= ABWEHR_ZENTRAL_FEHLER / 2 && ($u = $konto($drin)))
-        abwehr_vorfall_eintragen(['art' => 'erraten:' . $u['username'], 'stufe' => 1, 'titel' => 'Anmeldung nach vielen Fehlversuchen: „' . $u['username'] . '“',
-            'text' => $drin['vorher'] . ' Fehlversuche von derselben Adresse, danach erfolgreich angemeldet. Beim Mitarbeiter nachfragen; im Zweifel Sitzungen beenden und das Passwort neu setzen.', 'adr' => [$anschluss]]);
+    if ($drin && $drin[0] !== '' && $drin[1] >= ABWEHR_ZENTRAL_FEHLER / 2)
+        abwehr_vorfall_eintragen(['art' => 'erraten:' . $drin[0], 'stufe' => 1, 'titel' => 'Anmeldung nach vielen Fehlversuchen: „' . $drin[0] . '“',
+            'text' => $drin[1] . ' Fehlversuche von derselben Adresse, danach erfolgreich angemeldet. Beim Mitarbeiter nachfragen; im Zweifel Sitzungen beenden und das Passwort neu setzen.', 'adr' => [fw_key($ip)]]);
 }
 /* Änderungen an Keycloak, die nicht über den Client der Anwendung liefen (Serverkonsole, Verwaltungskonto): je Abruf ein Eintrag */
 function abwehr_zentral_verwaltung(array $neu): void
@@ -178,6 +222,6 @@ function abwehr_zentral_quelle(): ?array
     $t = (int)($d['geprueft'] ?? 0);
     if (($d['fehler'] ?? '') === 'recht') return ['bad', 'Leserecht fehlt. ' . KONTEN_EINRICHTEN, $t];
     if (($d['fehler'] ?? '') !== '') return ['warn', 'gerade nicht erreichbar', $t];
-    if ((int)($d['luecke'] ?? 0) > time() - 3600) return ['warn', 'Flut: nicht alle Ereignisse gelesen', $t];
+    if (!empty($d['e']['voll'])) return ['warn', 'Flut: liest gerade die Ereignisse von ' . date('H:i', intdiv((int)$d['e']['bis'], 1000)) . ' Uhr', $t];
     return $t ? ['ok', 'Fehlversuche, Passwörter und zweite Faktoren werden übernommen', $t] : ['warn', 'noch kein Abruf', null];
 }
