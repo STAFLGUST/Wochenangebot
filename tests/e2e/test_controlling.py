@@ -428,6 +428,17 @@ with sync_playwright() as p:
     pg.click('#ctl-b-zeit [data-zeit="30"]')
     pg.wait_for_function("document.querySelector('#ctl-b-kpis').textContent.includes('310 kg')")
     check('Zeitraum bis zur jüngsten Liste: „Bestand heute“', 'Bestand heute' in pg.text_content('#ctl-b-kpis'))
+    # Gliederung gewechselt, Antwort noch unterwegs: die gezeigten Zeilen sind noch Artikel
+    pg.evaluate("""() => { const f = window.fetch, weiter = new Promise((ok) => { window.__frei = ok; });
+      window.fetch = async (...a) => { if (String(a[0]).includes('controlling_bestand&')) await weiter; return f(...a); }; }""")
+    pg.click('#ctl-b-nach [data-nach="vkgruppe"]'); pg.select_option('#ctl-b-sort', 'absatz')
+    check('… Liste neu sortiert: weiter als Artikel beschriftet', pg.text_content('#ctl-b-zeilenbox .ctl-b-zeilenkopf span') == 'Artikel' and 'NaN' not in pg.text_content('#ctl-b-zeilenbox'),
+          text(pg, '#ctl-b-zeilenbox')[:200])
+    pg.click('#ctl-b-zeilen [data-key="10601"]'); pg.wait_for_selector('#ctl-b-dialog[open] .ctl-b-tabelle tbody tr')
+    check('… Klick auf eine Zeile öffnet den Artikel, nicht eine Artikelgruppe gleicher Nummer', text(pg, '#ctl-b-d-titel') == 'Nacken Test', text(pg, '#ctl-b-d-titel'))
+    pg.click('#ctl-b-dialog [data-zu]'); pg.evaluate('window.__frei()')
+    pg.wait_for_function("document.querySelector('#ctl-b-zeilen').textContent.includes('Schwein frisch')")
+    pg.click('#ctl-b-nach [data-nach="artikel"]'); pg.wait_for_function("document.querySelector('#ctl-b-zeilen').textContent.includes('Nacken Test')")
     pg.screenshot(path=os.path.join(SH, 'controlling_bestand_1280.png'), full_page=True)
     ctx.close()
 
