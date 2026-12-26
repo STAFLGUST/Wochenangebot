@@ -142,21 +142,22 @@ function prepare(raw) {
     return o;
   });
   const byId = new Map(items.map((i) => [i.id, i]));
+  /* „Nur Änderungen“ ist ein Anzeigefilter: Liste, Druck und CSV nehmen „sicht“, Bestellwunsch und Merkliste das ganze
+     Angebot („items“) – sonst gelten unveränderte Artikel als „nicht mehr im Angebot“. Ohne Vorwoche leer: renderEmpty sagt es. */
+  const sicht = VERGLEICH === 'aenderungen' ? items.filter(Vorwoche.geaendert) : items;
   /* Werbung dieses Angebots (der Server liefert nur den eigenen Eintrag): bis zu zwei Werbungen (erste im Eintrag, zweite in
      „weitere“), Artikel oben im Block und in der Liste hervorgehoben */
   const wr = raw.meta && raw.meta.werbung;
   const werbungen = (wr ? [wr, ...(Array.isArray(wr.weitere) ? wr.weitere : [])] : []).slice(0, 2).map((b) => {
-    const wa = b && Array.isArray(b.artikel) ? b.artikel.map((a) => ({ it: byId.get(a.id), text: a.text || '' })).filter((x) => x.it) : [];
+    const wa = b && Array.isArray(b.artikel) ? b.artikel.map((a) => ({ it: byId.get(a.id), text: a.text || '' })).filter((x) => sicht.includes(x.it)) : [];
     for (const x of wa) if (!werbAn(x.it)) x.it.werb = x.text;
     return wa.length ? { titel: b.titel || '', text: b.text || '', artikel: wa } : null;
   }).filter(Boolean);
-  const groupTotal = new Map();
-  for (const i of items) groupTotal.set(i.groupId, (groupTotal.get(i.groupId) || 0) + 1);
   const cmpMap = new Map();
   for (const i of items) { if (!cmpMap.has(i._cmp)) cmpMap.set(i._cmp, []); cmpMap.get(i._cmp).push(i); }
   const priced = items.filter((i) => i.price.status === 'value').map((i) => i.price.value);
   return {
-    meta: raw.meta, sections: raw.sections, groups: raw.groups, issues: raw.issues || [], items, byId, groupTotal, cmpMap, werbungen,
+    meta: raw.meta, sections: raw.sections, groups: raw.groups, issues: raw.issues || [], items, sicht, byId, cmpMap, werbungen,
     minPrice: priced.length ? Math.min(...priced) : null,
     maxPrice: priced.length ? Math.max(...priced) : null,
   };
@@ -191,7 +192,6 @@ async function loadData() {
   PUBLISHED_AT = body.offer.publishedAt || body.offer.savedAt || null;
   FRACHT = body.fracht || null;
   Vorwoche.setzen(VERGLEICH ? body.vorwoche : null, VERGLEICH);
-  if (VERGLEICH === 'aenderungen') body.offer.items = body.offer.items.filter(Vorwoche.geaendert);   // ohne Vorwoche leer: renderEmpty sagt es
   DATA = prepare(window.OfferCore.enrichOffer(body.offer));
 }
 
@@ -221,7 +221,7 @@ function optionLabel(f, v) {
 }
 function facetOptions(f) {
   const count = new Map();
-  for (const it of DATA.items) for (const v of f.multi ? f.multi(it) : [f.get(it)]) count.set(v, (count.get(v) || 0) + 1);
+  for (const it of DATA.sicht) for (const v of f.multi ? f.multi(it) : [f.get(it)]) count.set(v, (count.get(v) || 0) + 1);
   let vals = [...count.keys()];
   if (f.id === 'cat') vals.sort((a, b) => CATEGORY_ORDER.indexOf(a) - CATEGORY_ORDER.indexOf(b));
   else if (f.id === 'cond') vals.sort((a, b) => COND_ORDER.indexOf(a) - COND_ORDER.indexOf(b));
@@ -268,10 +268,11 @@ function sortItems(list, key = state.sortKey, dir = state.sortDir) {
   };
   return list.slice().sort(by[key] || by.offer);
 }
+const auswahl = () => (state.tab === 'fav' ? DATA.items : DATA.sicht);   // Artikel des Reiters, vor Suche und Filtern
 function compute() {
   tokens = fold(state.q).split(/\s+/).filter(Boolean);
   suchW = SU.woerter(state.q);
-  current = sortItems(DATA.items.filter((i) => passes(i)));
+  current = sortItems(auswahl().filter((i) => passes(i)));
 }
 
 /* ---------- Bausteine ---------- */
@@ -371,10 +372,10 @@ function renderStatic() {
   sub.push(`<span><span class="dot"></span><strong>${esc(m.notice || 'Angebot')}</strong><span class="opt-sm">${m.week ? ` für KW ${m.week}${m.year ? '/' + m.year : ''}` : ''}</span></span>`);
   if (m.weekStart) sub.push(`<span><span class="opt-sm">Angebotswoche: </span>Mo ${dm(m.weekStart)} – So ${dmy(m.weekEnd)}</span>`);
   sub.push('<span class="opt-sm">Preise in € je kg</span>');
-  sub.push(`<span class="opt-sm"><strong>${fmtInt.format(DATA.items.length)}</strong> Artikel</span>`);
+  sub.push(`<span class="opt-sm"><strong>${fmtInt.format(DATA.sicht.length)}</strong> Artikel</span>`);
   $('#subbar').innerHTML = sub.join('');
 
-  const items = DATA.items;
+  const items = DATA.sicht;
   const cats = CATEGORY_ORDER.filter((c) => items.some((i) => i.category === c));
   $('#quicknav').innerHTML = cats.map((c) => {
     const n = items.filter((i) => i.category === c).length;
@@ -442,7 +443,7 @@ function buildFilters() {
 
 function updateFacetUI() {
   for (const f of FACETS) {
-    const base = DATA.items.filter((i) => passes(i, f.id));
+    const base = auswahl().filter((i) => passes(i, f.id));
     const count = new Map();
     for (const it of base) for (const v of f.multi ? f.multi(it) : [f.get(it)]) count.set(v, (count.get(v) || 0) + 1);
     for (const el of $$(`input[data-facet="${f.id}"], .pill[data-facet="${f.id}"]`, $('#filters-body'))) {
@@ -496,7 +497,7 @@ function renderChips() {
 }
 
 function renderHits() {
-  const n = current.length, total = DATA.items.length;
+  const n = current.length, total = DATA.sicht.length;
   const q = state.q.trim();
   let html;
   if (state.tab === 'fav') html = `<strong>${fmtInt.format(n)}</strong> ${n === 1 ? 'gemerkter Artikel' : 'gemerkte Artikel'}${hasFilters() ? ' (gefiltert)' : ''}`;
@@ -527,10 +528,10 @@ function thHTML(key, label, cls) {
 }
 
 function groupHeaderInfo(list) {
-  const shown = new Map();
-  for (const i of list) shown.set(i.groupId, (shown.get(i.groupId) || 0) + 1);
+  const jeGruppe = (l) => { const n = new Map(); for (const i of l) n.set(i.groupId, (n.get(i.groupId) || 0) + 1); return n; };
+  const shown = jeGruppe(list), total = jeGruppe(auswahl());
   // Nur bei einer Suche/einem Filter: „3 von 12 Artikeln“. Die bloße Artikelzahl je Gruppe steht nirgends mehr (Wunsch des Inhabers 18.11.2026)
-  return (gid) => { const s = shown.get(gid) || 0, t = DATA.groupTotal.get(gid) || 0; return s === t ? '' : `${s} von ${t} Artikeln`; };
+  return (gid) => { const s = shown.get(gid) || 0, t = total.get(gid) || 0; return s === t ? '' : `${s} von ${t} Artikeln`; };
 }
 
 function renderTable(list, grouped) {
@@ -828,7 +829,7 @@ function renderEmpty() {
       <div class="row-actions"><button type="button" class="btn" data-act="tab-all">Zum Angebot</button></div></div>`;
   }
   // Kurzfassung „Nur Änderungen“ ohne Treffer: ohne Vorwoche bzw. ohne Änderung – nie still das ganze Angebot
-  if (!DATA.items.length && VERGLEICH === 'aenderungen') {
+  if (state.tab !== 'fav' && !DATA.sicht.length && VERGLEICH === 'aenderungen') {
     const [h, p] = Vorwoche.aktiv() ? ['Keine Änderungen zur Vorwoche', 'Alle Preise sind wie in der Vorwoche.'] : ['Kein Vergleich mit der Vorwoche', 'Für diese Woche gibt es keinen Vergleich mit der Vorwoche.'];
     return `<div class="empty k-leer"><div class="empty-ico">${icon('info')}</div><h3>${h}</h3><p>${p}</p></div>`;
   }
@@ -1082,7 +1083,7 @@ function renderCompare(sets = validCompareSets()) {
 /* ---------- Druck ---------- */
 const dlgPrint = $('#dlg-print');
 function openPrint(scope) {
-  const counts = { all: DATA.items.length, filtered: current.length, fav: favItems().length };
+  const counts = { all: DATA.sicht.length, filtered: current.length, fav: favItems().length };
   for (const el of $$('[data-n]', dlgPrint)) el.textContent = fmtInt.format(counts[el.dataset.n]);
   for (const r of $$('input[name="scope"]', dlgPrint)) r.disabled = !counts[r.value];
   $('#print-filter-desc').textContent = describeFilters() || 'Entspricht derzeit dem gesamten Angebot';
@@ -1106,7 +1107,7 @@ function printAltNote(it) {
 }
 function buildPrint({ scope, layout, grouped }) {
   const m = DATA.meta;
-  let list = scope === 'all' ? DATA.items.slice() : scope === 'fav' ? favItems() : current.slice();
+  let list = scope === 'all' ? DATA.sicht.slice() : scope === 'fav' ? favItems() : current.slice();
   list = grouped ? sortItems(list, 'offer', 'asc') : sortItems(list);   // ungegliedert: Reihenfolge wie die Überschrift („sortiert nach …“)
   const scopeText = scope === 'all' ? 'Gesamtes Angebot' : scope === 'fav' ? 'Merkliste' : (describeFilters() || 'Gesamtes Angebot');
   const stand = PUBLISHED_AT ? new Date(PUBLISHED_AT).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : today();   // wie in der Angebotsliste: Stand der Veröffentlichung
@@ -1500,7 +1501,7 @@ function bind() {
     const a = el.dataset.action;
     if (!menu.hidden) setMenu(false);
     if (a === 'csv-filtered') exportCSV(current, state.tab === 'fav' ? 'Merkliste' : hasFilters() ? 'Auswahl' : 'Gesamt');
-    if (a === 'csv-all') exportCSV(sortItems(DATA.items, 'offer', 'asc'), 'Gesamt');
+    if (a === 'csv-all') exportCSV(sortItems(DATA.sicht, 'offer', 'asc'), 'Gesamt');
     if (a === 'csv-fav') exportCSV(favItems(), 'Merkliste');
     if (a === 'copy-link') shareLink(false);
     if (a === 'copy-link-state') shareLink(true);
