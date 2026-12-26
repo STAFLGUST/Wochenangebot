@@ -24,6 +24,13 @@ sh "$T/deploy/sichern.sh" --jetzt >/dev/null || true
 ok "defekte Datei wird erkannt, kein Archiv und kein .tmp dieses Laufs" '[ "$(feld "$T/daten" ok)" = False ] && [ "$(feld "$T/daten" fehler)" = 1 ] && [ "$(ls "$T"/sicherungen/daten-*.tar.gz | wc -l)" -eq 1 ] \
   && [ -z "$(find "$T/sicherungen" -name "*.tmp")" ]'
 rm "$T/daten/defekt.php"
+# daten/ ist im Container beschreibbar: eine Sonderdatei darf die Prüfung nicht endlos anhalten (Sperre, Release)
+mkfifo "$T/daten/x.php"; sleep 1
+timeout 60 sh "$T/deploy/sichern.sh" --jetzt >/dev/null 2>&1 && RC=0 || RC=$?; export RC
+ok "FIFO im Datenordner: Sicherung endet mit Fehlerstatus, statt endlos zu warten" '[ "$RC" = 1 ] && [ "$(feld "$T/daten" ok)" = False ] && [ "$(feld "$T/daten" fehler)" = 1 ]'
+ln -s x.php "$T/daten/verweis.php"   # ein Verweis ist nur eine Warnung (unten), geöffnet wird er nie
+ok "… auch die Prüfung ohne Python öffnet weder FIFO noch Verweis" '[ "$(timeout 20 php "$T/deploy/sicherung-pruefen.php" "$T/daten")" = 1 ]'
+rm "$T/daten/x.php" "$T/daten/verweis.php"
 mv "$T/sicherungen" "$T/s2"; touch "$T/sicherungen"   # Ablage nicht anlegbar → unerwarteter Abbruch
 sh "$T/deploy/sichern.sh" --jetzt >/dev/null 2>&1 || true
 ok "unerwarteter Abbruch hinterlässt Fehlerstatus" '[ "$(feld "$T/daten" ok)" = False ] && grep -q "Abbruch" "$T/daten/sicherung.php"'
