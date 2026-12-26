@@ -893,7 +893,9 @@ Glas; Modulfarben nur an den Symbolen.
   feiner Linie (36 px). Seiten mit dem Seitenkopf `.r-seitenkopf` (Versand, Container-Import) setzen ihn nicht selbst:
   `rahmen.js` (`startKnopf`) stellt ihn vor den Titel und das Symbol der Anwendung (Registersymbol, Farbe über
   `data-symbol`) vor den Namen; Ziel wie der Eintrag „Start“ der Leiste (nicht auf der Startseite). Die Gruppe `einheit`
-  vergleicht Lage von „Start“ und Größe des Namens auf allen Modulseiten.
+  vergleicht Lage von „Start“ und Größe des Namens auf allen Modulseiten. Seiten mit eigenem Kopf (`<header>` mit „Start“ und
+  Modulname) geben dem Symbol `data-symbol="<Registersymbol>"` (Farbe wie in Seitenleiste und Kachel); Kopfhöhe (40 px) und
+  Abstand zur Reiterleiste setzt `rahmen.css`, die Module geben der Leiste keinen eigenen Abstand nach oben.
 - **Unter 900 px** setzt `rahmen.js` eine Kopfzeile mit Menüknopf (`#r-menue`, `aria-expanded`) vor den Inhalt; die
   Leiste wird zum Menü (unsichtbar und nicht per Tab erreichbar, solange zu). Escape, Klick daneben oder Tab aus dem
   Menü schließt es; bewegt wird sie nur beim Öffnen/Schließen (`r-bewegung`), nicht beim Wechsel der Fensterbreite.

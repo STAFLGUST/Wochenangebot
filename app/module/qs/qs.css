@@ -37,7 +37,6 @@ body.qm :focus-visible{outline:none;box-shadow:var(--qm-focus)}
 .qm-kopf{position:sticky;top:12px;z-index:5;display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:999px;background:var(--qm-kopf)}
 .qm-kopf .brand-logo{height:27px;width:auto;display:block}
 .qm-modul{display:inline-flex;align-items:center;gap:8px;padding-left:14px;border-left:1px solid var(--qm-line);font-weight:650;white-space:nowrap}
-.qm-modul .i{color:var(--qm-green)}
 .qm-aktionen{margin-left:auto;display:flex;align-items:center;gap:8px}
 .qm-user{display:flex;align-items:center;gap:8px;padding:0 12px 0 4px;height:40px;border-radius:99px;background:var(--qm-chip);font-size:13px}
 .qm-initialen{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#8c1d2c;color:#fff;font-weight:700}
@@ -324,7 +323,7 @@ mark{background:var(--qm-gelb-soft);color:inherit;border-radius:3px}
 }
 
 /* ---------- Gestaltung nach dem Designvorschlag (30.10.2026) ---------- */
-.qm-titelzeile{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:22px 0 16px}
+.qm-titel{margin:16px 0}
 .qm-titel h1{margin:0;font-size:30px;line-height:1.15;letter-spacing:-.03em;font-weight:760}
 .qm-titel p{margin:3px 0 0;color:var(--qm-muted);font-size:13px}
 .qm-zeile{display:flex;gap:12px;flex-wrap:wrap;align-items:stretch;margin-bottom:12px}
@@ -560,7 +559,7 @@ button.qm-kpi{font:inherit;text-align:left;color:inherit;cursor:pointer}
   .qm-aufgabe{grid-template-columns:auto minmax(0,1fr)}
   .qm-aufgabe>.qm-chip{grid-column:2;justify-self:start}
 }
-@media print{.qm-titelzeile,.qm-dokpanel{display:none!important}}
+@media print{.qm-tabs,.qm-titel,.qm-dokpanel{display:none!important}}
 
 /* ---------- Audit-Bericht ---------- */
 .qm-b-feld{display:flex;align-items:center;gap:6px;color:var(--qm-muted);font-size:12px;font-weight:650}

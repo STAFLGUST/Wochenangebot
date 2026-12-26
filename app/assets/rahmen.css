@@ -275,6 +275,13 @@ body.r .stafl-zurueck.kompakt { width: 36px; padding: 0; }
 body.r .r-seitenkopf a.stafl-zurueck { color: var(--r-text-2); }
 body.r .r-seitenkopf a.stafl-zurueck:hover { color: var(--r-text); }
 
+/* ── Kopf der Modulseiten mit eigenem Kopf (HR, CRM, Leergut …): Symbol in der Modulfarbe von Seitenleiste und Kachel (data-symbol);
+   Kopfzeile und Reiterleiste stehen auf jeder Seite an derselben Stelle ── */
+body.r .stafl-zurueck ~ * > svg[data-symbol] { color: var(--r-m); }
+body.r header:has(> .stafl-zurueck) { min-height: 40px; }
+body.r :has(> header > .stafl-zurueck) { gap: 24px; }
+@media (max-width: 900px) { body.r :has(> header > .stafl-zurueck) { gap: 16px; } }
+
 /* ── Hauptknopf (.btn.primary aus app.css) auf jeder Seite im Rahmen in der Akzentfarbe des Rahmens: im dunklen Design wie
    Container-Import, Versand und Eingabebereich (--r-akzent mit weißer Schrift) statt Rosa mit dunkler Schrift; hell gleich ── */
 body.r .btn.primary { background: var(--r-akzent); border-color: var(--r-akzent); color: var(--r-akzent-ink); }

@@ -36,14 +36,13 @@ body.lg :focus-visible{outline:none;box-shadow:var(--lg-focus)}
 .lg-kopf{position:sticky;top:12px;z-index:5;display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:999px;background:var(--lg-kopf)}
 .lg-kopf .brand-logo{height:27px;width:auto;display:block}
 .lg-modul{display:inline-flex;align-items:center;gap:8px;padding-left:14px;border-left:1px solid var(--lg-line);font-weight:650;white-space:nowrap}
-.lg-modul .i{color:var(--lg-green)}
 .lg-aktionen{margin-left:auto;display:flex;align-items:center;gap:8px}
 .lg-user{display:flex;align-items:center;gap:8px;padding:0 12px 0 4px;height:40px;border-radius:99px;background:var(--lg-chip);font-size:13px}
 .lg-initialen{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#8c1d2c;color:#fff;font-weight:700}
 .lg-user-name{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Leiste mit Reitern und Schnellaktionen */
-.lg-leiste{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 0 14px}
+.lg-leiste{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
 .lg-tabs{display:flex;gap:4px;width:max-content;max-width:100%;overflow:auto;padding:4px;border-radius:999px;background:var(--r-neutral-bg);scrollbar-width:none}
 .lg-tabs button{height:36px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--r-text-2);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 .lg-tabs button[aria-selected="true"]{background:var(--r-flaeche);color:var(--r-text);box-shadow:var(--r-schatten-aktiv)}
@@ -252,7 +251,7 @@ body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .lg-user{padding:0;background:transparent}
   .lg-user-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .lg-initialen{width:38px;height:38px}
-  .lg-leiste{margin:14px 0 10px}
+  .lg-leiste{margin:0 0 10px}
   .lg-tabs button{padding:0 12px}
   .lg-schnell{width:100%;display:grid;grid-template-columns:1fr 1fr}
   .lg-schnell .btn{justify-content:center}
