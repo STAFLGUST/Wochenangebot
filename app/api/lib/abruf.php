@@ -77,7 +77,7 @@ function abruf_text(string $url, $ctx, float $ende, int $max): string|false
     if (!$fh) return false;
     try {
         $roh = '';
-        while (strlen($roh) < $max && !feof($fh)) {
+        while (strlen($roh) <= $max && !feof($fh)) {
             $rest = $ende - microtime(true);
             if ($rest <= 0) return false;
             @stream_set_timeout($fh, (int)ceil($rest));
@@ -85,7 +85,7 @@ function abruf_text(string $url, $ctx, float $ende, int $max): string|false
             if ($teil === false || $teil === '' || stream_get_meta_data($fh)['timed_out']) break;
             $roh .= $teil;
         }
-        return strlen($roh) >= $max || feof($fh) ? substr($roh, 0, $max) : false;
+        return feof($fh) && strlen($roh) <= $max ? $roh : false;
     } finally {
         fclose($fh);
     }
