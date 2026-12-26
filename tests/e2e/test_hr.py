@@ -1897,6 +1897,7 @@ with sync_playwright() as p:
     check('Vorschau: schon gleich eingetragene Tage bleiben (5 Tage Anna)', v['zahlen']['unveraendert'] == 5, v['zahlen'])
     check('Vorschau: im System anders eingetragen → Fehlerzeile, bleibt unverändert', '20.01.2025 (K statt U)' in zl.get(('fehler', 'Bernd Muster'), {}).get('text', ''), zl.get(('fehler', 'Bernd Muster')))
     check('Vorschau: ungültiges Datum und unbekannte Art gemeldet', any('Hans Neumann: Start- oder Enddatum' in z['text'] for z in v['zeilen']) and '„Elternzeit“ (1×)' in hw, hw)
+    check('Vorschau: Hinweis „Krank ohne AU“ sagt, was das Konto rechnet – zählt hier nicht gegen den Urlaub (HRC-13)', 'zählt hier nicht gegen den Urlaub' in hw and 'zählt wie in der Zeiterfassung' not in hw, hw)
     # gleiche Person, andere Schreibweise: Personalnummer am Mitarbeiter eintragen → Zuordnung über die Nummer
     rev = P.call('mitarbeiter_hr')[1]['rev']
     hr(nutzer['Carla Probe']['id'], personalnummer='103')
