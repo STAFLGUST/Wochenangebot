@@ -81,7 +81,7 @@ sleep 1
 # Mitarbeiter-Hosts (nur mit COMPOSE_FILE der Anmeldung geprüft): dieselbe Testseite; MA_URL_TEST=… simuliert einen Ausfall
 lauf() { WA_BASIS="$B" WA_API="${API_TEST:-http://127.0.0.1:$API_PORT}" WA_HEALTH_URL="http://127.0.0.1:$WEB_PORT" WA_HEALTH_HOST="test.local:80:127.0.0.1" \
          WA_HEALTH_MA_URL="${MA_URL_TEST:-http://127.0.0.1:$WEB_PORT}" WA_HEALTH_MA_HOST="test.local:80:127.0.0.1" \
-         WA_PAUSE="${PAUSE_TEST:-0.1}" WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/${SKRIPT:-freigabe-einspielen.sh}" > "${AUS:-$T/out.txt}" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
+         WA_PAUSE="${PAUSE_TEST:-0.2}" WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/${SKRIPT:-freigabe-einspielen.sh}" > "${AUS:-$T/out.txt}" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
 # manueller Notfall-Rückfall mit denselben Ersatzbefehlen
 zurueck() { WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/release-zurueck.sh" > "$T/out.txt" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
 kopf() { git -C "$B" rev-parse HEAD; }
