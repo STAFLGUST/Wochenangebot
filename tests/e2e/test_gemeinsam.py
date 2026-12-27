@@ -281,6 +281,42 @@ with sync_playwright() as pw:
           and [p['label'] for p in stand()[I2]['altPrices']] == ['Flug'], a.inner_text('#toast'))
     a.click('#item-body [data-close]')
 
+    # Empfehlung und Werbung: das Fenster überschreibt eine fremde Änderung nicht still mit seinem alten Stand
+    a.click(f'tr[data-id="{I2}"] [data-act="sale"]'); a.wait_for_selector('#dlg-sale[open]'); a.fill('#sale-body [name="value"]', '9,99')
+    fremd(lambda m: next(x for x in m['items'] if x['id'] == I2).update(sale={'value': 3.33, 'since': '2026-10-01'}))
+    a.click('#sale-body [type="submit"]'); a.wait_for_function("document.querySelector('#sp-err').textContent.includes('inzwischen') || !document.querySelector('#dlg-sale').open")
+    check('recommendation changed meanwhile: shown, not overwritten', a.input_value('#sale-body [name="value"]') == '3,33' and stand()[I2]['sale']['value'] == 3.33, a.inner_text('#sp-err'))
+    a.fill('#sale-body [name="value"]', '4,44'); a.click('#sale-body [type="submit"]'); a.wait_for_selector('#dlg-sale', state='hidden'); wait_saved(a)
+    check('second click applies it', stand()[I2]['sale']['value'] == 4.44)
+    werbung = lambda *ids_, titel='Alt': (lambda m: m['meta'].update(werbung={'std': {'titel': titel, 'artikel': [{'id': i} for i in ids_]}}))
+    fremd(werbung(I2))
+    a.click('#btn-werbung'); a.fill('#wb-titel', 'Von mir')
+    fremd(werbung(I2, I3, titel='Von Erika'))
+    a.click('[data-wa="ok"]'); a.wait_for_selector('#dlg-confirm[open]'); a.click('#confirm-body [data-v="0"]'); a.wait_for_selector('#dlg-confirm', state='hidden')
+    check('advertising changed meanwhile: question, "Abbrechen" keeps the other version', liste()[1]['meta']['werbung']['std']['titel'] == 'Von Erika')
+    a.click('#btn-werbung'); a.fill('#wb-titel', 'Von mir'); a.click('[data-wa="ok"]'); a.wait_for_selector('#dlg-werbung', state='hidden'); wait_saved(a)
+    w = liste()[1]['meta']['werbung']['std']
+    check('unchanged advertising is applied without a question', w['titel'] == 'Von mir' and [x['id'] for x in w['artikel']] == [I2, I3], w)
+
+    # Stammdaten: läuft noch ein Speichern, das an einer fremden Änderung scheitert, geht die nächste Änderung nicht still verloren
+    def stammsatz(code, name):
+        r = A.call('master')[1]['master']
+        l = [x for x in r['articles'] if x['code'] != code] + [{'code': code, 'name': name, 'category': 'Rind', 'origin': None, 'condition': 'frisch'}]
+        assert A.call('master_save', {'rev': r['rev'], 'articles': l})[0] == 200
+    code2 = stand()[I2]['code']
+    stammsatz(code2, 'Stamm alt'); stammsatz('99990', 'Fremd eins')
+    a.reload(); a.wait_for_selector('#screen-editor:not([hidden]) tr[data-id]'); wait_saved(a)
+    a.click('#vt-master'); a.wait_for_selector(f'#ms-list tr[data-mcode="{code2}"]'); a.click('#vt-edit')
+    stammsatz('99991', 'Fremd zwei')
+    da, los = halten(a, 'master_save')
+    a.click(f'tr[data-id="{I3}"] [data-act="item"]'); a.click('#item-body [data-ia="to-master"]'); da(); a.click('#item-body [data-close]')
+    a.click('#vt-master'); a.click(f'#ms-list tr[data-mcode="{code2}"] .m-code'); a.fill('#master-art-body [name="name"]', 'Stamm neu'); a.click('#master-art-body [type="submit"]')
+    los(); a.wait_for_function("!document.querySelector('#dlg-master-art').open || document.querySelector('#ma-err').textContent")
+    name = next(x['name'] for x in A.call('master')[1]['master']['articles'] if x['code'] == code2)
+    check('master data change during a failing save: saved, or the window says it is not', (name == 'Stamm neu') == (a.locator('#dlg-master-art[open]').count() == 0), (name, a.locator('#dlg-master-art[open]').count()))
+    if a.locator('#dlg-master-art[open]').count(): a.click('#master-art-body [data-close]')
+    a.click('#vt-edit'); wait_saved(a)
+
     # gewähltes Kundenangebot wird anderswo gelöscht: angefangener Preis und offene Rückfrage gelten nie dem Wochenangebot
     alt = price(liste()[1], I2)
     a.click('[data-offer="kiosk"]'); f = a.locator(f'tr[data-id="{I2}"] input[data-f="vprice"]'); f.click(); f.fill('1,11')

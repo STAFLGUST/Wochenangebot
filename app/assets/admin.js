@@ -4759,10 +4759,14 @@
   function openWerbung() {
     if (!model || !window.WA.werbung) return;
     const oid = curOffer;
+    const bild = (e) => JSON.stringify(werbBloecke(e).map((b) => [b.titel || '', b.text || '', b.artikel.map((a) => [a.id, a.text || ''])]));
+    const vorher = bild(werbungVon(oid));
     window.WA.werbung.oeffnen({
       angebot: offerShort(oid), eintrag: werbungVon(oid), artikel: werbKandidaten(oid), max: WERB_MAX, ro,
       auswaehlen: (ids, fertig) => werbungAuswahl(oid, ids, fertig),
-      uebernehmen(e) {
+      async uebernehmen(e) {
+        const jetzt = bild(werbungVon(oid));
+        if (jetzt !== vorher && jetzt !== bild(e) && !(await confirmBox('Werbung inzwischen geändert', `Jemand anderes hat die Werbung in „${esc(offerShort(oid))}“ geändert, während das Fenster offen war. Ihre Fassung ersetzt sie; „Abbrechen“ behält die andere.`, 'Überschreiben', true))) return;
         if (ro || oid !== curOffer) return;
         if (!e && !werbungVon(oid)) return;
         pushUndo();
@@ -4867,7 +4871,7 @@
      alle anderen Angebote mit dem Artikel stehen auf „keine Empfehlung“. Mit Preis sehen Kunden den bisherigen Preis
      durchgestrichen und der Artikel wird ohne Bestand ausgeblendet; ohne Preis wird er nur hervorgehoben. */
   const dlgSale = $('#dlg-sale');
-  let saleId = null;
+  let saleId = null, saleAlt = '';   // saleAlt: Empfehlung beim Öffnen (saleAktuell)
   const EMPF_MODI = [['base', 'wie oben'], ['own', 'eigener Preis'], ['mark', 'ohne Preisänderung'], ['none', 'keine Empfehlung']];
   /* Auswahl einer Zeile im Empfehlungsfenster aus der Empfehlung sl (it.sale); eine neue Empfehlung gilt nur im gerade
      bearbeiteten Angebot, sonst „keine Empfehlung“ */
@@ -4878,7 +4882,7 @@
   function openSale(id) {
     const it = iById(id);
     if (!it) return;
-    saleId = id;
+    saleId = id; saleAlt = JSON.stringify(it.sale || null);
     const sl = it.sale && (typeof it.sale.value === 'number' || it.sale.mark) ? it.sale : null, a = stockOf(it.code), cls = a ? mhdClass(a.mhd) : '';
     const ids = offersOf(it).sort((x, y) => (y === curOffer) - (x === curOffer));   // gerade bearbeitetes Angebot zuerst
     const rows = ids.map((oid) => {
@@ -4901,8 +4905,15 @@
         <p class="form-err" id="sp-err" role="alert"></p>
       </div>
       <div class="dlg-foot">${sl ? `<span class="left"><button type="button" class="btn ghost danger" data-sp="remove">${icon('trash', 'sm')}Empfehlung entfernen</button></span>` : ''}<button type="button" class="btn" data-close>Abbrechen</button><button type="submit" class="btn primary">${icon('check')}Übernehmen</button></div>`;
-    dlgSale.showModal();
+    if (!dlgSale.open) dlgSale.showModal();
     $('#sale-body [name="value"]').focus();
+  }
+  /* Hat jemand anderes die Empfehlung bei offenem Fenster geändert, zeigt es den neuen Stand – sonst überschriebe „Übernehmen“ sie still */
+  function saleAktuell(it) {
+    if (JSON.stringify(it.sale || null) === saleAlt) return true;
+    openSale(it.id);
+    $('#sp-err').textContent = 'Die Empfehlung wurde inzwischen von jemand anderem geändert. Die neue Fassung ist geladen – bitte prüfen und erneut übernehmen.';
+    return false;
   }
   $('#sale-body').addEventListener('change', (e) => {
     if (!e.target.matches('[data-sm]')) return;
@@ -4914,7 +4925,7 @@
     if (e.target.closest('[data-close]')) { dlgSale.close(); return; }
     if (!e.target.closest('[data-sp="remove"]') || ro) return;
     const it = iById(saleId);
-    if (!it) return;
+    if (!it || !saleAktuell(it)) return;
     pushUndo();
     // nur in diesem Angebot entfernen – andere Angebote behalten ihre Empfehlung (Inhaber 19.11.2026)
     it.sale.offers = { ...(it.sale.offers || {}), [curOffer]: { status: 'none' } };
@@ -4926,7 +4937,7 @@
   $('#sale-body').addEventListener('submit', (e) => {
     e.preventDefault();
     const it = iById(saleId);
-    if (!it || ro) return;
+    if (!it || ro || !saleAktuell(it)) return;
     const err = (m) => { $('#sp-err').textContent = m; };
     const t = e.target.elements.value.value.trim();
     const base = t ? C.parsePrice(t) : null;
@@ -5099,6 +5110,9 @@
     el.className = 'ms-state ' + st;
     el.innerHTML = st === 'saving' ? 'Speichert …' : st === 'error' ? `Nicht gespeichert: ${esc(msg || '')} <button type="button" class="link-btn" data-ma="retry">Erneut</button>` : master && master.updatedAt ? `Gespeichert · ${esc(timeOnly(master.updatedAt))} Uhr` : '';
   }
+  /* Laufendes Speichern abwarten, bevor sich die Stammdaten ändern: scheitert es an einer fremden Änderung (409), wird der aktuelle
+     Stand geladen – eine schon eingetragene Änderung stünde nur noch im alten und ginge still verloren */
+  const masterRuhe = async () => { while (masterSaving) await new Promise((r) => setTimeout(r, 100)); };
   function masterChanged() { clearTimeout(masterTimer); setMasterState('saving'); masterTimer = setTimeout(saveMaster, 700); }
   /* Rückgabe: true = gespeichert, false = Fehler (bei 409 ist danach der aktuelle Stand geladen), undefined = eingereiht */
   async function saveMaster() {
@@ -5299,7 +5313,8 @@
     const e = masterOf(maCode);
     if (!e) return;
     if (!(await confirmBox('Stammsatz löschen?', `${esc(e.code)} · ${esc(e.name)} wird aus den Stammdaten entfernt. Das Angebot bleibt unverändert.`, 'Löschen', true))) return;
-    master.articles = master.articles.filter((x) => x !== e);
+    await masterRuhe();
+    master.articles = master.articles.filter((x) => mKey(x.code) !== mKey(e.code));
     dlgMA.close();
     saveMaster();
     renderMasterView();
@@ -5307,7 +5322,9 @@
   $('#master-art-body').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (roMaster) return;
-    const e = masterOf(maCode), form = ev.currentTarget, f = form.elements, err = $('#ma-err');
+    const form = ev.currentTarget;
+    await masterRuhe();
+    const e = masterOf(maCode), f = form.elements, err = $('#ma-err');
     if (!e) { dlgMA.close(); return; }
     err.textContent = '';
     const typed = C.clean(f.name.value);
@@ -5329,7 +5346,6 @@
     Object.assign(e, neu);
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
-    while (masterSaving) await new Promise((r) => setTimeout(r, 100));
     const ok = await saveMaster();
     btn.disabled = false;
     if (!ok) {
@@ -5459,10 +5475,10 @@
     dlgMI.showModal();
     $('#msi-ok').onclick = async () => {
       $('#msi-ok').disabled = true;
+      clearTimeout(masterTimer);
+      await masterRuhe();
       const vorher = master.articles;
       master.articles = masterZusammenfuehren(res, master.articles).articles;   // auf den Stand beim Klick anwenden
-      clearTimeout(masterTimer);
-      while (masterSaving) await new Promise((r) => setTimeout(r, 100));
       if (await saveMaster() === false) {   // nach 409 ist der aktuelle Stand geladen (master ist dann schon dieser) – erneut „Übernehmen“ führt die Datei mit ihm zusammen
         const msg = masterErr || 'Die Stammdaten wurden inzwischen an anderer Stelle geändert – der aktuelle Stand ist geladen. Bitte erneut „Übernehmen“.';
         if (masterErr) { master.articles = vorher; masterErr = null; setMasterState('saved'); }
@@ -5526,12 +5542,13 @@
   async function saveItemToMaster(it) {
     if (roMaster || !it.code) return;
     try { await loadMaster(); } catch (e) { toast(e.message); return; }
+    await masterRuhe();
     const ent = masterOf(it.code);
     const rec = { code: ent ? ent.code : it.code, name: it.name, category: it.category, origin: it.origin || null, condition: it.condition };
     const nm = namenBekannt(it.namen);   // Bezeichnungen je Angebot gehören dazu
     if (nm) rec.namen = nm; else if (ent) delete ent.namen;
     if (ent) Object.assign(ent, rec); else { master.articles.push(rec); master.articles.sort((x, y) => x.code.localeCompare(y.code, 'de', { numeric: true })); }
-    const ok = await saveMaster();   // undefined: läuft nach dem laufenden Speichern
+    const ok = await saveMaster();
     toast(ok === false ? `Nicht gespeichert: ${masterErr || 'die Stammdaten wurden inzwischen an anderer Stelle geändert – bitte erneut speichern.'}` : `Stammdaten für ${it.code} ${ent ? 'aktualisiert' : 'angelegt'}.`);
   }
 
