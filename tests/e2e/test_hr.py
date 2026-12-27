@@ -3162,6 +3162,16 @@ check('… Vorplanung über der Grenze von 4 Tagen abgelehnt, auch mit Bestätig
 VOR_FRIST = {'von': f'{Y}-02-01', 'bis': f'{Y}-02-09'}
 st, r = RI.call('hr_antrag_pruefen', {'vorplanung': True, 'zeitraeume': [VOR_FRIST] + ZR38[:2]})
 check('… 9 Tage vor dem Verfallstag und 28 danach reichen wie bisher', st == 200 and r['ueberzug'] == 0 and r['verfuegbarDanach'] == 2, (r.get('ueberzug'), r.get('verfuegbarDanach')))
+# R3A-04: was der Antrag vom verfallenden Resturlaub selbst nutzt, zählt als verfügbar – „nicht mitgezählt“ ist nur, was danach noch verfällt
+e_ = eintragen(ids['rita'], 'U', JUL, JUL + dt.timedelta(days=29))   # die 30 Tage Anspruch sind verplant, 9 Tage Resturlaub offen
+FRIST_ = f'nur bis zum 31.03.{Y} zu nehmen.'
+tx_ = [RI.call('hr_antrag_pruefen', {'vorplanung': True, 'zeitraeume': z_})[1]['ueberzugText'] or '' for z_ in (
+    [{'von': f'{Y}-02-01', 'bis': f'{Y}-02-12'}],
+    [{'von': f'{Y}-02-01', 'bis': f'{Y}-02-05'}, {'von': f'{Y}-09-06', 'bis': f'{Y}-09-07'}])]
+check('Hinweis beim Überziehen: 12 Tage im Februar brauchen den Resturlaub ganz auf, 5 im Februar und 2 im September lassen 4 Tage verfallen (R3A-04)',
+      'verfügbar 9 Tage, damit 3 Tage im Minus.' in tx_[0] and 'Nicht mitgezählt' not in tx_[0]
+      and 'verfügbar 5 Tage, damit 2 Tage im Minus.' in tx_[1] and f'Nicht mitgezählt: 4 Tage Resturlaub, {FRIST_}' in tx_[1], tx_)
+assert P.call('hr_eintrag_save', {'id': e_['id'], 'stornieren': True})[0] == 200
 # schon gespeicherte Anträge (Stand vor dieser Prüfung): Genehmigende sehen das Minus, die Jahresplanung meldet einen Konflikt, die Freigabe überspringt sie
 ab_ = dokument('hr-abwesenheiten')
 ab_['eintraege'] += [{'id': f'vf{i_}', 'person': ids['rita'], 'art': 'U', **z_, 'status': 'beantragt', 'notiz': '', 'vertretung': None, 'quelle': 'antrag',

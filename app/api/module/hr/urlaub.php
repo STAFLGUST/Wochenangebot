@@ -469,7 +469,8 @@ function hr_mit_neuen(array $p, array $eintraege, array $neu): array
 /* Überzug eines Urlaubsantrags (Inhaber 10.11.2026): um wie viele Tage gehen die verfügbaren Tage (hr_konto „verfuegbar“)
    mit den neuen Einträgen ins Minus? Je berührtem Jahr gerechnet, der größte Wert zählt – dazu spätere Jahre mit Urlaub, wenn
    ihnen der neue Antrag Übertrag nimmt. $neu wie hr_mit_neuen.
-   Rückgabe {tage, jahr, verfuegbar, bisFrist, frist (hr_konto vorher, im Jahr des größten Überzugs)} – tage 0: reicht. */
+   Rückgabe {tage, jahr (des größten Überzugs), verfuegbar (für diesen Antrag – mit dem verfallenden Resturlaub, den er noch
+   nutzt), bisFrist (Resturlaub, der dann noch bis zum Tag „frist“ zu nehmen ist)} – tage 0: reicht. */
 function hr_ueberzug(array $p, array $eintraege, array $neu): array
 {
     $jahre = [];
@@ -480,11 +481,12 @@ function hr_ueberzug(array $p, array $eintraege, array $neu): array
     $r = ['tage' => 0.0, 'jahr' => null, 'verfuegbar' => null];
     ksort($jahre);
     foreach ($jahre as $j => $beruehrt) {
-        $nach = (float)hr_konto($p, $mit, $j)['verfuegbar'];
-        if (-$nach <= $r['tage']) continue;
+        $nach = hr_konto($p, $mit, $j);
+        if (-(float)$nach['verfuegbar'] <= $r['tage']) continue;
         $k = hr_konto($p, $eintraege, $j);
-        if (!$beruehrt && $nach >= $k['verfuegbar']) continue;   // stand schon vorher so
-        $r = ['tage' => -$nach, 'jahr' => $j, 'verfuegbar' => (float)$k['verfuegbar'], 'bisFrist' => (float)$k['verfuegbar_frist'], 'frist' => $k['frist']];
+        if (!$beruehrt && $nach['verfuegbar'] >= $k['verfuegbar']) continue;   // stand schon vorher so
+        $r = ['tage' => -(float)$nach['verfuegbar'], 'jahr' => $j, 'verfuegbar' => (float)($k['verfuegbar'] + $k['verfuegbar_frist'] - $nach['verfuegbar_frist']),
+              'bisFrist' => (float)$nach['verfuegbar_frist'], 'frist' => $k['frist']];
     }
     return $r;
 }
