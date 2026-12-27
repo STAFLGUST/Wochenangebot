@@ -464,6 +464,13 @@ z = {x['ip'] for x in S.call('sicherheit_ereignisse&tage=1&art=abwehr')[1]['erei
 za = {x['ip'] for x in A.call('sicherheit_ereignisse&tage=1&art=abwehr')[1]['ereignisse']}
 check('ohne „Kunden ansehen“: Adresse bei Kundenvorgängen leer, bei Angriffen sichtbar', '198.18.9.9' not in z and '198.18.9.8' in z and {'198.18.9.9', '198.18.9.8'} <= za, (z, za))
 
+# ---------- Benachrichtigung ----------
+php = '''const WA_API = true; const WA_CLI = true; $_SERVER += ["REMOTE_ADDR" => "127.0.0.1"]; $_GET["action"] = $action = "status"; require $argv[1] . "/api/lib/laden.php";
+    abwehr_vorfall_eintragen(["art" => "probe", "stufe" => 1, "titel" => "Probe", "text" => "Anmeldung von 203.0.113.99", "adr" => []]);
+    echo json_encode($GLOBALS["notify_queue"]); $GLOBALS["notify_queue"] = [];'''
+mail = subprocess.run(['php', '-r', php, '--', os.path.dirname(os.environ['UDATA'])], capture_output=True, text=True, env={**os.environ, 'WA_POSTAUSGANG': 'warteschlange'})
+check('Warn-E-Mail nennt Anlass und Adresse, nicht nur „Meldung der Abwehrzentrale“', any('Abwehr: Probe' in x['title'] and '203.0.113.99' in x['title'] for x in json.loads(mail.stdout or '[]')), (mail.stdout[-400:], mail.stderr[-300:]))
+
 # ---------- Belegte Datenbank ----------
 if storage_sqlite():
     import sqlite3
