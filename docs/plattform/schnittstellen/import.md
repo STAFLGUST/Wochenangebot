@@ -90,7 +90,8 @@ UTF-8/Windows-1252 und Excel-Kennung.
 `window.WA.importDarstellung[<id>] = { html(ctx) → HTML, binden(root, ctx) }` – Datei beim Eigentümer
 (`app/module/<modul>/…`, in `admin/index.html` nach `admin-import.js` geladen). Liefert die Vorschau `details`, ersetzt
 `html(ctx)` die einheitlichen Zahlen, Hinweise und Zeilen; Schritte, Kopf, Optionen (außer `liste`), Fuß, Übernahme,
-Fehlerbehandlung und 409 bleiben bei der Zentrale. Wirft `html`, zeigt die Zentrale die einheitliche Vorschau.
+Fehlerbehandlung und 409 bleiben bei der Zentrale. Wirft `html`, zeigt die Zentrale die einheitliche Vorschau. Während
+`import_uebernehmen` läuft, sind „Abbrechen“, „Andere Datei“ und „Alle Importe“ gesperrt: der Import würde trotzdem übernommen.
 
 `ctx` = `{ details, vorschau, optionen, zustand, zahlen, fehler, leserHinweise, hinweiseHTML, aktualisiert, setzen(id, wert) }`:
 `zustand` bleibt für den Importlauf erhalten (Filter, Suche, Fokus); `fehler` = Fehlerzeilen von Leser und Server;

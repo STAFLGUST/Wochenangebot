@@ -203,21 +203,26 @@
         }).join('')}${z.length > 200 ? `<li><span>… und ${z.length - 200} weitere</span><span></span></li>` : ''}</ul>`;
       }
     }
+    if (a.ohneListe && a.anzahl) body += `<p class="vs-hinweis neutral">${icon('info')}<span>${plural(a.anzahl, 'Änderung', 'Änderungen')} im Entwurf. Die Liste mit Preisen sehen Sie nur mit Zugang zum Angebot.</span></p>`;
     $('#pub-inhalt').innerHTML = zu('pub-titel', `${kw(e || v)} veröffentlichen`, `Danach sehen Kunden diesen Stand.${v ? ` Der bisherige Stand (${esc(kw(v))}) wird als Version gesichert.` : ''}`)
       + `<div class="dlg-body"><p class="vs-meldung" id="pub-meldung" role="alert" hidden></p>${body}</div>
       <div class="dlg-foot">${d.rechte.angebot ? `<span class="vs-fuss-links">Etwas stimmt nicht? <a class="vs-link" href="${esc(ANGEBOT)}admin/">Im Angebot ändern</a></span>` : ''}
         <button class="vs-knopf" type="button" data-close>Abbrechen</button><button class="vs-knopf primaer" type="button" id="pub-jetzt">${icon('send')}Jetzt veröffentlichen</button></div>`;
   }
+  /* Änderungen und ihre Revision zum geladenen Stand (S.d) holen; Rückgabe: Antwort bei Fehler, sonst null */
+  async function aenderungenHolen() {
+    if (!S.d.rechte.angebot) { S.aend = { ...S.d.aenderungen, zeilen: [], angebote: {}, ohneListe: true }; return null; }   // ohne Modulzugang Angebot: nur die Zahl
+    const r = await api('versand_aenderungen');
+    if (r.status !== 200 || !r.data.ok) return r;
+    S.aend = r.data;
+    return null;
+  }
   async function pubOeffnen() {
     const d = S.d;
     if (!d.entwurf && !d.aenderungen.anzahl) return;
-    if (d.rechte.angebot) {
-      const r = await api('versand_aenderungen');
-      if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Änderungen nicht geladen'), true); return; }
-      S.aend = r.data;
-    } else S.aend = { ...d.aenderungen, zeilen: [], angebote: {}, ohneListe: true };   // ohne Modulzugang Angebot: nur die Zahl
+    const r = await aenderungenHolen();
+    if (r) { toast(fehlerText(r, 'Änderungen nicht geladen'), true); return; }
     pubZeichnen('*');
-    if (S.aend.ohneListe && S.aend.anzahl) $('#pub-inhalt .dlg-body').insertAdjacentHTML('beforeend', `<p class="vs-hinweis neutral">${icon('info')}<span>${plural(S.aend.anzahl, 'Änderung', 'Änderungen')} im Entwurf. Die Liste mit Preisen sehen Sie nur mit Zugang zum Angebot.</span></p>`);
     $('#dlg-pub').showModal();
   }
   async function veroeffentlichen(knopf) {
@@ -228,11 +233,10 @@
     knopf.disabled = false; knopf.removeAttribute('aria-busy');
     const m = $('#pub-meldung');
     if (r.status === 409 && r.data.conflict) {   // inzwischen hat jemand gespeichert: Liste neu holen, erst dann erneut bestätigen
-      await laden(true);
-      const neu = await api('versand_aenderungen');
-      if (neu.status === 200 && neu.data.ok) { S.aend = neu.data; pubZeichnen('*'); }
+      const aktuell = await laden(true) && !(await aenderungenHolen());
+      if (aktuell) pubZeichnen('*');
       const m2 = $('#pub-meldung');
-      m2.hidden = false; m2.textContent = (r.data.error || 'Der Entwurf wurde inzwischen geändert.') + ' Die Liste ist jetzt aktuell – bitte prüfen und erneut veröffentlichen.';
+      m2.hidden = false; m2.textContent = (r.data.error || 'Der Entwurf wurde inzwischen geändert.') + (aktuell ? ' Die Liste ist jetzt aktuell – bitte prüfen und erneut veröffentlichen.' : ' Der neue Stand ließ sich nicht laden – bitte das Fenster schließen und neu öffnen.');
       return;
     }
     if (r.data.code === 'woche_zurueck') {   // Rückfrage: derselbe Knopf bestätigt

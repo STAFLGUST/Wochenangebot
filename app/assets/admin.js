@@ -640,6 +640,38 @@
     });
   }
 
+  /* Neu zeichnen, ohne einen Klick zu verlieren: Wer nach einer Eingabe direkt woanders hinklickt, löst mit dem Drücken der
+     Maustaste erst „change“ aus. Würde der Knopf da schon ersetzt, käme der Klick nirgends an – deshalb wartet das Zeichnen
+     bis nach dem Loslassen. Auswahllisten und Rechtsklick melden das Loslassen nicht zuverlässig und warten nie. */
+  let maus = false;
+  const wartend = new Map();   // Schlüssel → Auftrag; je Schlüssel zählt der letzte
+  function nachKlick(schluessel, fn) { if (maus) wartend.set(schluessel, fn); else { wartend.delete(schluessel); fn(); } }
+  function mausLos() {
+    maus = false;
+    if (!wartend.size) return;
+    setTimeout(() => mitFokus(() => { const l = [...wartend.values()]; wartend.clear(); for (const fn of l) fn(); }), 0);
+  }
+  document.addEventListener('mousedown', (e) => { maus = e.button === 0 && !e.target.closest('select'); }, true);
+  for (const t of ['mouseup', 'dragend', 'contextmenu']) document.addEventListener(t, mausLos, true);
+  window.addEventListener('blur', mausLos);
+  /* fn zeichnet neu; Fokus und Schreibmarke bleiben im selben Feld (Kopfdaten, Artikelzeile, Gruppenkopf) */
+  function mitFokus(fn) {
+    const a = document.activeElement || document.body, z = a.closest('tr[data-id], [data-gid]');
+    const feld = /^m-/.test(a.id) ? '#' + a.id : z && a.dataset.f ? `tr[data-id="${CSS.escape(z.dataset.id)}"] [data-f="${a.dataset.f}"]`
+      : z && a.dataset.gf ? `[data-gid="${CSS.escape(z.dataset.gid)}"] [data-gf="${a.dataset.gf}"]` : null;
+    let sel = null; try { sel = [a.selectionStart, a.selectionEnd]; } catch { /* kein Textfeld */ }
+    fn();
+    const n = feld && $(feld);
+    if (n) { n.focus(); try { if (sel && sel[0] != null) n.setSelectionRange(sel[0], sel[1]); } catch { /* kein Textfeld */ } }
+  }
+
+  /* Ansicht sperren, solange fn auf den Server wartet: die Antwort zeichnet sie neu – ein Klick träfe bis dahin eine Zeile des
+     alten Stands, und Eingaben während des Speicherns gingen still verloren */
+  async function gesperrt(host, fn) {
+    host.inert = true;
+    try { return await fn(); } finally { host.inert = false; }
+  }
+
   /* ======================= Anmeldung ======================= */
   const ROLE_RANK = { viewer: 1, editor: 2, admin: 3 };
   const ROLE_LABEL = { viewer: 'Nur ansehen', editor: 'Bearbeiter', admin: 'Administrator' };
@@ -1070,7 +1102,9 @@
   const kategorienAktiv = () => !!(kategorien && kategorien.length);
   const vkVonArtikel = (code) => { const e = masterOf(code); return (e && e.vkGruppe) || (awDaten && awDaten.vkVon.get(S.normCode(code))) || ''; };
   function nachKategorienOrdnen() {
-    if (ro || !model || !kategorienAktiv()) { kategorienOhne = new Set(); return false; }
+    // Stammdaten nicht geladen und die VK-Gruppe einer Gruppe noch nicht gemerkt: nicht ordnen, sonst fiele sie aus ihrer Kategorie
+    const unbekannt = !master && !awDaten && !!model && model.groups.some((g) => !g.vk);
+    if (ro || !model || !kategorienAktiv() || unbekannt) { kategorienOhne = new Set(); return false; }
     const r = C.nachKategorien(model, kategorien, vkVonArtikel);
     kategorienOhne = new Set(r.ohne);
     return r.changed;
@@ -1083,6 +1117,7 @@
     kategorien = Array.isArray(r.kategorien) ? r.kategorien : [];
     kategorienVk = Array.isArray(r.vk) ? r.vk : [];
     if (ro || !model) return false;
+    if (kategorienAktiv() && !master) await ladeArtikelwahl().catch(() => {});   // ohne Recht auf die Stammdaten: VK-Gruppen der Artikel aus der Artikelauswahl
     if (nachKategorienOrdnen()) {
       if (!saveNote) saveNote = { type: 'kategorien' };
       changed({ render: true });
@@ -1249,13 +1284,12 @@
     werbungBereinigen();
     gruppenBereinigen();
     diff = C.diffOffers(published, model);
-    if (opts.render) renderGroups(); else if (opts.row) updateRow(opts.row);
-    renderMhd();
+    if (opts.render) nachKlick('gruppen', renderGroups); else if (opts.row) nachKlick('zeile ' + opts.row, () => updateRow(opts.row));
+    nachKlick('leisten', () => { renderMhd(); renderOfferBar(); });
     if (prevKey !== `${model.meta.year}-${model.meta.week}`) loadPrev().then(refreshAux, () => {});
     renderChanges();
     renderMetaInfo();
     updatePublishBtn();
-    renderOfferBar();
     setSaveState('pending');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, 700);
@@ -1382,22 +1416,18 @@
   function renderRemote(ids) {
     if (ids) pendingRemote = [...new Set([...(pendingRemote || []), ...ids])];
     if (!pendingRemote || editingNow()) return;
+    if (maus) { nachKlick('fremd', renderRemote); return; }
     const hit = pendingRemote;
     pendingRemote = null;
-    const a = document.activeElement;
-    const tr = a && a.closest ? a.closest('tr[data-id]') : null;
-    const f = a && a.dataset ? a.dataset.f : null;
-    const metaId = a && /^m-/.test(a.id || '') ? a.id : null;
-    let sel = null; try { sel = [a.selectionStart, a.selectionEnd]; } catch { /* kein Textfeld */ }
-    renderMeta();
-    diff = C.diffOffers(published, model);
-    renderOfferBar();
-    renderGroups();
-    renderMhd();
-    renderChanges();
-    updatePublishBtn();
-    const n = tr && f ? $(`tr[data-id="${CSS.escape(tr.dataset.id)}"] [data-f="${f}"]`) : metaId ? $('#' + metaId) : null;
-    if (n) { n.focus(); try { if (sel && sel[0] != null) n.setSelectionRange(sel[0], sel[1]); } catch { /* kein Textfeld */ } }
+    mitFokus(() => {
+      renderMeta();
+      diff = C.diffOffers(published, model);
+      renderOfferBar();
+      renderGroups();
+      renderMhd();
+      renderChanges();
+      updatePublishBtn();
+    });
     for (const id of hit) {
       const row = $(`tr[data-id="${CSS.escape(id)}"]`);
       if (row) { row.classList.add('remote-hit'); setTimeout(() => row.classList.remove('remote-hit'), 2600); }
@@ -1840,11 +1870,13 @@
       $(`[data-gid="${CSS.escape(g.id)}"] [data-act="${act}"]`)?.focus();
     } else if (act === 'g-del') {
       const mem = model.items.filter((i) => gruppeIn(i, curOffer) === g.id && inOffer(i, curOffer));
-      const nur = mem.filter((i) => otherOffers(i).length === 0).length;
+      const nur = mem.filter((i) => !offersOf(i).some((o) => o !== curOffer)).length;   // auch Angebote, die dem Wochenangebot folgen, behalten den Artikel (entfernen)
       if (mem.length && !(await confirmBox('Gruppe aus diesem Angebot entfernen?', `Die ${plural(mem.length, 'Artikel', 'Artikel')} der Gruppe „${esc(g.name)}“ werden aus „${esc(offerName(curOffer))}“ entfernt.${nur ? ` ${plural(nur, 'Artikel steht', 'Artikel stehen')} in keinem anderen Angebot und ${nur === 1 ? 'wird' : 'werden'} gelöscht.` : ''} Andere Angebote bleiben unverändert.`, 'Entfernen', true))) return;
+      // der Abgleich kann den Entwurf während der Rückfrage ersetzt haben: Artikel und Gruppe über ihre ID neu holen
+      const weg = mem.map((i) => iById(i.id)).filter((i) => i && gruppeIn(i, curOffer) === g.id && inOffer(i, curOffer));
       pushUndo();
-      for (const it of mem) entfernen(it, curOffer);
-      if (!model.items.some((i) => gruppenVon(i).includes(g.id))) model.groups.splice(model.groups.indexOf(g), 1);   // nicht, solange ein anderes Angebot sie benutzt
+      for (const it of weg) entfernen(it, curOffer);
+      if (!model.items.some((i) => gruppenVon(i).includes(g.id))) model.groups = model.groups.filter((x) => x.id !== g.id);   // nicht, solange ein anderes Angebot sie benutzt
       changed({ render: true });
       toast(`Gruppe „${g.name}“ aus „${offerShort(curOffer)}“ entfernt – mit „Rückgängig“ wiederherstellbar.`);
     }
@@ -1891,7 +1923,7 @@
 
   /* ======================= Artikel-Dialog ======================= */
   const dlgItem = $('#dlg-item');
-  let itemId = null;
+  let itemId = null, itemAlt = '';   // itemAlt: Zusatzpreise, wie das Fenster sie zeigt (zusatzpreiseAktuell)
   function openItem(id) {
     const it = iById(id);
     if (!it) return;
@@ -1951,6 +1983,7 @@
       $('#it-title').textContent = 'Artikel';
       $('#item-body .dlg-head p').textContent = 'Nur Ansicht – Ihre Rolle erlaubt keine Änderungen.';
     }
+    itemAlt = altBild(it);
     if (!dlgItem.open) dlgItem.showModal();
     fillItemStock(it);
     fillItemHistory(it);
@@ -1966,6 +1999,15 @@
     if (oid === OSTD) it.altPrices = l;
     else if (l.length) it.variants[oid].alt = l;
     else delete it.variants[oid].alt;
+  }
+  const altBild = (it) => JSON.stringify((zusatzpreise(it, curOffer) || []).map((p) => [p.label || '', priceToInput(p)]));
+  /* Die Zeilen der Zusatzpreise zählen nur durch: hat jemand anderes sie bei offenem Fenster geändert, träfe die Zeile einen
+     anderen Preis – dann das Fenster neu zeichnen statt etwas Falsches zu ändern oder zu löschen */
+  function zusatzpreiseAktuell(it) {
+    if (altBild(it) === itemAlt) return true;
+    openItem(it.id);
+    toast('Die Zusatzpreise wurden inzwischen anderswo geändert – das Fenster zeigt den aktuellen Stand. Bitte noch einmal.', 6000);
+    return false;
   }
   const altRow = (p, k) => `<div class="altrow" data-k="${k}"><input data-alt="label" value="${esc(p.label || '')}" placeholder="Bezeichnung, z. B. Flugware" maxlength="40" aria-label="Bezeichnung des Zusatzpreises"><input data-alt="price" value="${esc(priceToInput(p))}" placeholder="Preis €/kg" inputmode="decimal" aria-label="Zusatzpreis"><button type="button" class="ibtn danger" data-ia="alt-del" aria-label="Zusatzpreis entfernen">${icon('trash')}</button></div>`;
 
@@ -2004,6 +2046,7 @@
       if (!offerDef(el.dataset.on)) return;
       setzeGruppe(it, el.dataset.on, el.value);
     } else if (el.dataset.alt) {
+      if (!zusatzpreiseAktuell(it)) return;
       const k = +el.closest('.altrow').dataset.k, l = zusatzpreise(it, curOffer);
       const ap = l && l[k];
       if (!ap) return;
@@ -2014,6 +2057,7 @@
         el.classList.remove('invalid');
         l[k] = p;
       }
+      itemAlt = altBild(it);
     } else if (el.name) {
       if (applyField(it, el.name, el) === false) return;
       if (el.name === 'name' && autoAttr.has(it.id)) {
@@ -2057,6 +2101,7 @@
       openItem(it.id);
       $$('#altlist [data-alt="label"]').pop()?.select();
     } else if (a === 'alt-del') {
+      if (!zusatzpreiseAktuell(it)) return;
       pushUndo();
       zusatzpreiseSetzen(it, curOffer, zusatzpreise(it, curOffer).filter((_, k) => k !== +b.closest('.altrow').dataset.k));
       changed({ render: true });
@@ -2097,10 +2142,11 @@
     } else if (a === 'del') {
       const eig = explizit(it);
       if (eig.length > 1 && !(await confirmBox('In allen Angeboten löschen?', `„${esc(it.name)}“ steht in ${eig.length} Angeboten (${esc(eig.map(offerShort).join(', '))}) und wird aus allen entfernt.`, 'Löschen', true))) return;
-      pushUndo();
-      model.items.splice(model.items.indexOf(it), 1);
-      invalid.delete(it.id);
       dlgItem.close();
+      if (!iById(it.id)) { toast(`„${it.name}“ wurde inzwischen schon gelöscht.`); return; }
+      pushUndo();
+      model.items = model.items.filter((i) => i.id !== it.id);   // über die ID: der Abgleich kann den Entwurf während der Rückfrage ersetzt haben
+      invalid.delete(it.id);
       changed({ render: true });
       toast(`„${it.name}“ gelöscht – mit „Rückgängig“ wiederherstellbar.`);
     }
@@ -2121,11 +2167,16 @@
   /* ======================= Angebote (Standard + Kundenangebote) ======================= */
   async function loadOffers() {
     const r = await api('offers');
+    const bisher = model && knownOffer(curOffer) ? offerName(curOffer) : '';
     offers = r.offers || [];
     offersRev = r.rev || 0;
     stdPublic = r.stdPublic !== false;
+    const weg = !waehlbar(curOffer) && bisher;
+    // gewähltes Angebot anderswo gelöscht: angefangene Eingabe und offene Fenster gehören noch dazu, sie dürfen nie im Wochenangebot landen
+    if (weg) { document.activeElement?.blur(); for (const d of $$('dialog[open]')) d.close(); }
     if (!waehlbar(curOffer)) curOffer = OSTD;
     if (!ro) { stellenErgaenzen(); stellenErgaenzen(base); }   // auch für einen Entwurf ohne Stellen und neue Angebote mit eigener Artikelliste
+    if (weg) { renderOfferBar(); renderGroups(); renderMhd(); toast(`„${weg}“ gibt es nicht mehr – gewählt ist jetzt das Wochenangebot.`, 7000); }
   }
   /* Adresse der Angebotsseite auf diesem Host (Angebotsseite, Vorschau, Kundenangebot). Ausdrücklich index.html statt „../“:
      Auf den Hosts der zentralen Anmeldung (angebot.dashboard-stafl.de) leitet der Webserver „/“ in den Eingabebereich um
@@ -2305,7 +2356,7 @@
     const host = $('#view-angebote');
     if (!offerEdit) host.innerHTML = '<div class="loading" style="justify-content:center;padding:48px 0"><div class="spinner"></div>Angebote werden geladen …</div>';
     try {
-      const [, g, k] = await Promise.all([ofDirty ? null : loadOffers(), api('kundengruppen').catch(() => ({ groups: [] })), may('kunden.sehen') ? api('kunden').catch(() => null) : null]);
+      const [, g, k] = await gesperrt(host, () => Promise.all([ofDirty ? null : loadOffers(), api('kundengruppen').catch(() => ({ groups: [] })), may('kunden.sehen') ? api('kunden').catch(() => null) : null]));
       ofKg = g.groups || []; ofKunden = k ? k.customers : null;
     } catch (e) { host.innerHTML = `<div class="err-box">${esc(e.message)}</div>`; return; }
     if (!ofDirty) ofReset();
@@ -2484,7 +2535,7 @@
       try {
         const body = { rev: offerEdit.rev, offers: list };
         if (may('angebote.loeschen')) body.stdPublic = !!offerEdit.stdPublic;
-        const r = await api('offers_save', { body });
+        const r = await gesperrt($('#view-angebote'), () => api('offers_save', { body }));
         const dropped = angeboteUebernehmen(r);
         ofReset();
         const offen = r.offers.some((o) => JSON.stringify(o.unterangebot || null) !== JSON.stringify(o.unterangebotVeroeffentlicht || null));
@@ -2977,6 +3028,8 @@
      würde etwas anderes, als hier steht. Früher sperrte das der Dialog „Veröffentlichen“; jetzt hält der Verweis an. */
   document.addEventListener('click', (e) => {
     if (!invalid.size || !e.target.closest('a.zum-versand, #pv-versand')) return;
+    for (const k of invalid.keys()) { const [id, oid] = k.split('|'); if (!iById(id) || (oid && !knownOffer(oid))) invalid.delete(k); }   // Artikel oder Angebot inzwischen gelöscht
+    if (!invalid.size) return;
     e.preventDefault();
     toast(`${plural(invalid.size, 'Preis ist', 'Preise sind')} nicht lesbar – bitte zuerst korrigieren (rot markiert). Im Entwurf steht dort noch der bisherige Preis.`, 7000);
   });
@@ -4366,7 +4419,11 @@
     const key = `${model.meta.year}-${model.meta.week}`;
     if (key === prevKey) return;
     prevKey = key;
-    const r = await api('history_prev', { query: `&week=${encodeURIComponent(model.meta.week || '')}&year=${encodeURIComponent(model.meta.year || '')}` });
+    let r;
+    try { r = await api('history_prev', { query: `&week=${encodeURIComponent(model.meta.week || '')}&year=${encodeURIComponent(model.meta.year || '')}` }); } catch (e) {
+      if (prevKey === key) prevKey = '';   // sonst fehlte die Vorwoche nach einem Netzfehler bis zum Neuladen der Seite
+      throw e;
+    }
     if (prevKey !== key) return;
     prevWeek = r.week;
     prevMap = new Map();
@@ -4527,8 +4584,8 @@
   /* Artikel der Auswahl in das gewählte Angebot aufnehmen (andere Angebote bleiben unverändert): steht der Artikel schon
      in einem anderen Angebot, wird dieser Eintrag aufgenommen, sonst neu angelegt (Gruppe aus der VK-Gruppe).
      Rückgabe: Map(key → Artikel-ID) */
-  function artikelAufnehmen(liste, ps, pool, K) {
-    const std = curOffer === OSTD;
+  function artikelAufnehmen(liste, ps, K) {
+    const std = curOffer === OSTD, pool = poolByCode();   // erst hier: bei offenem Fenster kann der Abgleich den Entwurf ersetzen
     const ids = new Map();
     for (const a of liste) {
       const p = ps.get(K(a.code));
@@ -4600,7 +4657,7 @@
         window.WA.artikelwahl.schliessen();
         pushUndo();
         const vis = sichtbareGruppen();
-        const g = fest || (awZustand.grp && awZustand.grp !== '*' && awZustand.grp !== '–' ? zielGruppe({ code: '', vk: awZustand.grp }, true) : vis[vis.length - 1]) || zielGruppe({ code: '' }, true);
+        const g = (fest && gById(fest.id)) || (awZustand.grp && awZustand.grp !== '*' && awZustand.grp !== '–' ? zielGruppe({ code: '', vk: awZustand.grp }, true) : vis[vis.length - 1]) || zielGruppe({ code: '' }, true);
         const it = newItem(g.id);
         changed({ render: true });
         const inp = $(`tr[data-id="${CSS.escape(it.id)}"] input.e-nm`);
@@ -4610,7 +4667,7 @@
         const ps = preiseLesen(liste, preise, K);
         if (typeof ps === 'string') return ps;
         pushUndo();
-        const neu = [...artikelAufnehmen(liste, ps, pool, K).values()];
+        const neu = [...artikelAufnehmen(liste, ps, K).values()];
         changed({ render: true });
         const first = neu.map((id) => $(`tr[data-id="${CSS.escape(id)}"]`)).find(Boolean);
         if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -4645,9 +4702,13 @@
     const pool = poolByCode();
     const ohneNr = (it) => '~' + it.id;   // Positionen ohne Artikelnummer: eigener Schlüssel, ohne angezeigte Nummer
     const byIdM = new Map(model.items.map((i) => [i.id, i]));
-    const idVon = new Map();               // Schlüssel → Artikel im Angebot (beworbene zuerst)
-    for (const id of ids) { const it = byIdM.get(id); if (it) idVon.set(K(it.code || ohneNr(it)), it.id); }
-    for (const it of model.items) if (inOffer(it, oid)) { const k = K(it.code || ohneNr(it)); if (!idVon.has(k)) idVon.set(k, it.id); }
+    const imAngebot = () => {              // Schlüssel → Artikel im Angebot (beworbene zuerst)
+      const m = new Map();
+      for (const id of ids) { const it = iById(id); if (it && inOffer(it, oid)) m.set(K(it.code || ohneNr(it)), it.id); }
+      for (const it of model.items) if (inOffer(it, oid)) { const k = K(it.code || ohneNr(it)); if (!m.has(k)) m.set(k, it.id); }
+      return m;
+    };
+    const idVon = imAngebot();
     const leer = d.bestand ? { kg: 0, incomingKg: 0, totalKg: 0, mhd: null, lots: [], incoming: [] } : {};
     const art = new Map();
     const eintrag = (a, items) => {
@@ -4680,18 +4741,18 @@
       vorauswahl: ids.map((id) => { const it = byIdM.get(id); return it ? it.code || ohneNr(it) : null; }).filter(Boolean),
       uebernehmen(liste, preise) {
         if (oid !== curOffer) return true;
-        const neuL = liste.filter((a) => !a.inOffer);
+        const da = imAngebot(), neuL = liste.filter((a) => !a.inOffer && !da.has(K(a.code)));   // Stand beim Übernehmen
         const ps = preiseLesen(neuL, preise, K);
         if (typeof ps === 'string') return ps;
         let neu = new Map();
         if (neuL.length) {
           pushUndo();
-          neu = artikelAufnehmen(neuL, ps, pool, K);
+          neu = artikelAufnehmen(neuL, ps, K);
           changed({ render: true });
           toast(`${plural(neuL.length, 'Artikel', 'Artikel')} in „${offerShort(oid)}“ aufgenommen – andere Angebote bleiben unverändert.`, 5000);
         }
         // Reihenfolge: bisher beworbene zuerst (wie gehabt), dann die neu markierten in der Reihenfolge der Auswahl
-        const aus = liste.map((a) => idVon.get(K(a.code)) || neu.get(K(a.code))).filter(Boolean);
+        const aus = liste.map((a) => da.get(K(a.code)) || neu.get(K(a.code))).filter(Boolean);
         fertig([...ids.filter((id) => aus.includes(id)), ...aus.filter((id) => !ids.includes(id))], werbKandidaten(oid));
         return true;
       },
@@ -4700,10 +4761,14 @@
   function openWerbung() {
     if (!model || !window.WA.werbung) return;
     const oid = curOffer;
+    const bild = (e) => JSON.stringify(werbBloecke(e).map((b) => [b.titel || '', b.text || '', b.artikel.map((a) => [a.id, a.text || ''])]));
+    const vorher = bild(werbungVon(oid));
     window.WA.werbung.oeffnen({
       angebot: offerShort(oid), eintrag: werbungVon(oid), artikel: werbKandidaten(oid), max: WERB_MAX, ro,
       auswaehlen: (ids, fertig) => werbungAuswahl(oid, ids, fertig),
-      uebernehmen(e) {
+      async uebernehmen(e) {
+        const jetzt = bild(werbungVon(oid));
+        if (jetzt !== vorher && jetzt !== bild(e) && !(await confirmBox('Werbung inzwischen geändert', `Jemand anderes hat die Werbung in „${esc(offerShort(oid))}“ geändert, während das Fenster offen war. Ihre Fassung ersetzt sie; „Abbrechen“ behält die andere.`, 'Überschreiben', true))) return;
         if (ro || oid !== curOffer) return;
         if (!e && !werbungVon(oid)) return;
         pushUndo();
@@ -4808,7 +4873,7 @@
      alle anderen Angebote mit dem Artikel stehen auf „keine Empfehlung“. Mit Preis sehen Kunden den bisherigen Preis
      durchgestrichen und der Artikel wird ohne Bestand ausgeblendet; ohne Preis wird er nur hervorgehoben. */
   const dlgSale = $('#dlg-sale');
-  let saleId = null;
+  let saleId = null, saleAlt = '';   // saleAlt: Empfehlung beim Öffnen (saleAktuell)
   const EMPF_MODI = [['base', 'wie oben'], ['own', 'eigener Preis'], ['mark', 'ohne Preisänderung'], ['none', 'keine Empfehlung']];
   /* Auswahl einer Zeile im Empfehlungsfenster aus der Empfehlung sl (it.sale); eine neue Empfehlung gilt nur im gerade
      bearbeiteten Angebot, sonst „keine Empfehlung“ */
@@ -4819,7 +4884,7 @@
   function openSale(id) {
     const it = iById(id);
     if (!it) return;
-    saleId = id;
+    saleId = id; saleAlt = JSON.stringify(it.sale || null);
     const sl = it.sale && (typeof it.sale.value === 'number' || it.sale.mark) ? it.sale : null, a = stockOf(it.code), cls = a ? mhdClass(a.mhd) : '';
     const ids = offersOf(it).sort((x, y) => (y === curOffer) - (x === curOffer));   // gerade bearbeitetes Angebot zuerst
     const rows = ids.map((oid) => {
@@ -4842,8 +4907,15 @@
         <p class="form-err" id="sp-err" role="alert"></p>
       </div>
       <div class="dlg-foot">${sl ? `<span class="left"><button type="button" class="btn ghost danger" data-sp="remove">${icon('trash', 'sm')}Empfehlung entfernen</button></span>` : ''}<button type="button" class="btn" data-close>Abbrechen</button><button type="submit" class="btn primary">${icon('check')}Übernehmen</button></div>`;
-    dlgSale.showModal();
+    if (!dlgSale.open) dlgSale.showModal();
     $('#sale-body [name="value"]').focus();
+  }
+  /* Hat jemand anderes die Empfehlung bei offenem Fenster geändert, zeigt es den neuen Stand – sonst überschriebe „Übernehmen“ sie still */
+  function saleAktuell(it) {
+    if (JSON.stringify(it.sale || null) === saleAlt) return true;
+    openSale(it.id);
+    $('#sp-err').textContent = 'Die Empfehlung wurde inzwischen von jemand anderem geändert. Die neue Fassung ist geladen – bitte prüfen und erneut übernehmen.';
+    return false;
   }
   $('#sale-body').addEventListener('change', (e) => {
     if (!e.target.matches('[data-sm]')) return;
@@ -4855,7 +4927,7 @@
     if (e.target.closest('[data-close]')) { dlgSale.close(); return; }
     if (!e.target.closest('[data-sp="remove"]') || ro) return;
     const it = iById(saleId);
-    if (!it) return;
+    if (!it || !saleAktuell(it)) return;
     pushUndo();
     // nur in diesem Angebot entfernen – andere Angebote behalten ihre Empfehlung (Inhaber 19.11.2026)
     it.sale.offers = { ...(it.sale.offers || {}), [curOffer]: { status: 'none' } };
@@ -4867,7 +4939,7 @@
   $('#sale-body').addEventListener('submit', (e) => {
     e.preventDefault();
     const it = iById(saleId);
-    if (!it || ro) return;
+    if (!it || ro || !saleAktuell(it)) return;
     const err = (m) => { $('#sp-err').textContent = m; };
     const t = e.target.elements.value.value.trim();
     const base = t ? C.parsePrice(t) : null;
@@ -5040,6 +5112,9 @@
     el.className = 'ms-state ' + st;
     el.innerHTML = st === 'saving' ? 'Speichert …' : st === 'error' ? `Nicht gespeichert: ${esc(msg || '')} <button type="button" class="link-btn" data-ma="retry">Erneut</button>` : master && master.updatedAt ? `Gespeichert · ${esc(timeOnly(master.updatedAt))} Uhr` : '';
   }
+  /* Laufendes Speichern abwarten, bevor sich die Stammdaten ändern: scheitert es an einer fremden Änderung (409), wird der aktuelle
+     Stand geladen – eine schon eingetragene Änderung stünde nur noch im alten und ginge still verloren */
+  const masterRuhe = async () => { while (masterSaving) await new Promise((r) => setTimeout(r, 100)); };
   function masterChanged() { clearTimeout(masterTimer); setMasterState('saving'); masterTimer = setTimeout(saveMaster, 700); }
   /* Rückgabe: true = gespeichert, false = Fehler (bei 409 ist danach der aktuelle Stand geladen), undefined = eingereiht */
   async function saveMaster() {
@@ -5240,7 +5315,8 @@
     const e = masterOf(maCode);
     if (!e) return;
     if (!(await confirmBox('Stammsatz löschen?', `${esc(e.code)} · ${esc(e.name)} wird aus den Stammdaten entfernt. Das Angebot bleibt unverändert.`, 'Löschen', true))) return;
-    master.articles = master.articles.filter((x) => x !== e);
+    await masterRuhe();
+    master.articles = master.articles.filter((x) => mKey(x.code) !== mKey(e.code));
     dlgMA.close();
     saveMaster();
     renderMasterView();
@@ -5248,7 +5324,9 @@
   $('#master-art-body').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (roMaster) return;
-    const e = masterOf(maCode), form = ev.currentTarget, f = form.elements, err = $('#ma-err');
+    const form = ev.currentTarget;
+    await masterRuhe();
+    const e = masterOf(maCode), f = form.elements, err = $('#ma-err');
     if (!e) { dlgMA.close(); return; }
     err.textContent = '';
     const typed = C.clean(f.name.value);
@@ -5270,7 +5348,6 @@
     Object.assign(e, neu);
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
-    while (masterSaving) await new Promise((r) => setTimeout(r, 100));
     const ok = await saveMaster();
     btn.disabled = false;
     if (!ok) {
@@ -5400,10 +5477,10 @@
     dlgMI.showModal();
     $('#msi-ok').onclick = async () => {
       $('#msi-ok').disabled = true;
+      clearTimeout(masterTimer);
+      await masterRuhe();
       const vorher = master.articles;
       master.articles = masterZusammenfuehren(res, master.articles).articles;   // auf den Stand beim Klick anwenden
-      clearTimeout(masterTimer);
-      while (masterSaving) await new Promise((r) => setTimeout(r, 100));
       if (await saveMaster() === false) {   // nach 409 ist der aktuelle Stand geladen (master ist dann schon dieser) – erneut „Übernehmen“ führt die Datei mit ihm zusammen
         const msg = masterErr || 'Die Stammdaten wurden inzwischen an anderer Stelle geändert – der aktuelle Stand ist geladen. Bitte erneut „Übernehmen“.';
         if (masterErr) { master.articles = vorher; masterErr = null; setMasterState('saved'); }
@@ -5467,12 +5544,13 @@
   async function saveItemToMaster(it) {
     if (roMaster || !it.code) return;
     try { await loadMaster(); } catch (e) { toast(e.message); return; }
+    await masterRuhe();
     const ent = masterOf(it.code);
     const rec = { code: ent ? ent.code : it.code, name: it.name, category: it.category, origin: it.origin || null, condition: it.condition };
     const nm = namenBekannt(it.namen);   // Bezeichnungen je Angebot gehören dazu
     if (nm) rec.namen = nm; else if (ent) delete ent.namen;
     if (ent) Object.assign(ent, rec); else { master.articles.push(rec); master.articles.sort((x, y) => x.code.localeCompare(y.code, 'de', { numeric: true })); }
-    const ok = await saveMaster();   // undefined: läuft nach dem laufenden Speichern
+    const ok = await saveMaster();
     toast(ok === false ? `Nicht gespeichert: ${masterErr || 'die Stammdaten wurden inzwischen an anderer Stelle geändert – bitte erneut speichern.'}` : `Stammdaten für ${it.code} ${ent ? 'aktualisiert' : 'angelegt'}.`);
   }
 
@@ -5534,7 +5612,7 @@
 
   window.WA = {
     importLeser: IMPORT_LESER,
-    $, $$, api, esc, icon, toast, confirmBox, dateTime, timeOnly, plural, fold, SU, fmtNum, fmtInt, csvCell, ROLE_LABEL, offerName, offerShort, ausschreiben, glatt,
+    $, $$, api, esc, icon, toast, confirmBox, gesperrt, dateTime, timeOnly, plural, fold, SU, fmtNum, fmtInt, csvCell, ROLE_LABEL, offerName, offerShort, ausschreiben, glatt,
     loadOffers, pendingCount, setView, renderWartungBanner, wartungBis, OSTD, may,
     // offers: Kundenangebote (Freischaltung beim Kunden, Verwaltung) – Sonderangebote gelten nur über Kundengruppen (sonderangebote)
     get me() { return me; }, get offers() { return kundenAngebote(); }, get stdPublic() { return stdPublic; },

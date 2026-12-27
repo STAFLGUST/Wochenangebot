@@ -838,6 +838,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
+| `angebot_hilfe.py` | plattform | Gemeinsame Hilfe der Tests für den Eingabebereich |
 | `auth_helpers.py` | plattform | HTTP-Client und Zeitsteuerung ausschließlich für isolierte Testdaten/Sitzungen. |
 | `containerimport_hilfe.py` | containerimport | Gemeinsame Hilfen für die Testgruppen des Moduls Container-Import (containerimport_*) |
 | `druck_fingerabdruck.py` | plattform | Fingerabdruck des Angebotsdrucks (Inhaber 26.11.2026 |

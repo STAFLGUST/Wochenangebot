@@ -9,6 +9,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+from angebot_hilfe import halten, klick_auf
 from kunden_hilfe import Client
 from umgebung import BASE, SH, storage_raw
 
@@ -123,6 +124,30 @@ with sync_playwright() as p:
         time.sleep(0.3)
     check('Protokoll: Angebot nach den Angebotskategorien geordnet', 'nach den Angebotskategorien geordnet' in json.dumps(A.call('log')[1], ensure_ascii=False))
 
+    # Solange die Liste neu lädt oder speichert, ist sie gesperrt: ein Klick träfe die alte Zeile, Eingaben gingen still verloren
+    a.click('#vt-edit')
+    da, los = halten(a, 'angebotskategorien')
+    a.click('#vt-kategorien'); da()
+    klick_auf(a, a.locator('.ak-kat [data-ak="k-weg"]').nth(1))
+    check('Liste lädt neu: Löschen gesperrt', a.locator('#dlg-confirm[open]').count() == 0)
+    los(); a.wait_for_selector('#view-kategorien:not([inert]) .ak-kat')
+    a.locator('.ak-kat').first.locator('li[data-v="4100"] [data-ak="v-runter"]').click()
+    da, los = halten(a, 'angebotskategorien_save')
+    a.click('#ak-speichern'); da()
+    klick_auf(a, a.locator('.ak-name').nth(1)); a.keyboard.type('XX')
+    los(); a.wait_for_function("!document.querySelector('#ak-stand').textContent.includes('nicht gespeichert')")
+    namen = [x.input_value() for x in a.locator('.ak-name').all()]
+    check('Eingaben während des Speicherns gehen nicht still verloren', namen == [k['name'] for k in doc('angebotskategorien')['kategorien']] and not any('XX' in n for n in namen), namen)
+
+    # Umbenennen und direkt „Speichern“ klicken: der erste Klick wirkt (R2B-11)
+    alt = a.locator('.ak-name').nth(0).input_value()
+    a.locator('.ak-name').nth(0).click(); a.keyboard.press('End'); a.keyboard.type(' neu')
+    check('Knopf „Speichern“ schon beim Tippen frei', a.locator('#ak-speichern').is_enabled())
+    klick_auf(a, a.locator('#ak-speichern')); a.wait_for_selector('#ak-stand:not(:has(.ak-offen))')
+    check('erster Klick nach dem Tippen speichert', doc('angebotskategorien')['kategorien'][0]['name'] == alt + ' neu', doc('angebotskategorien')['kategorien'][0]['name'])
+    a.locator('.ak-name').nth(0).fill(alt); a.locator('.ak-name').nth(0).press('Tab')
+    a.click('#ak-speichern'); a.wait_for_selector('#ak-stand:not(:has(.ak-offen))')
+
     # ---------- Editor: Aufbau nach den Kategorien ----------
     a.click('#vt-edit'); a.wait_for_selector('#groups [data-gf="vk"]')
     s = gsec(a)
@@ -152,6 +177,41 @@ with sync_playwright() as p:
     reihe = [ids.index(it['groupId']) for it in dr['items']]
     check('Entwurf gespeichert: Abschnitte = Kategorien in ihrer Reihenfolge, Artikel in Gruppenreihenfolge, VK-Gruppe gemerkt',
           secs == [SEK[3], SEK[0], SEK[1], SEK[2]] and reihe == sorted(reihe) and gs and gs[0].get('vk') == '1910', (secs, gs[:1]))
+
+    # ---------- Stammdaten nicht lesbar oder nicht geladen: Öffnen löscht nie die Bereiche ----------
+    a.goto('about:blank')
+    A.call('user_save', {'username': 'nora', 'name': 'Nora Neu', 'role': 'editor', 'active': True, 'password': 'Editor-Zugang-78', 'mustChange': False, 'deny': ['stammdaten.sehen', 'stammdaten.bearbeiten']})
+
+    def ohne_vk():   # wie nach dem Anlegen der Kategorien: keine Gruppe hat eine gemerkte VK-Gruppe (außer der oben von Hand gewählten)
+        d = A.call('draft')[1]; m = d['draft'] or d['published']
+        for g in m['groups']:
+            if g['id'] != gid: g.pop('vk', None)
+        assert A.call('save_draft', {'model': m, 'revision': d['revision']})[0] == 200
+
+    def bereiche():
+        d = A.call('draft')[1]
+        return {g['name']: g.get('section') or '' for g in (d['draft'] or d['published'])['groups']}
+
+    def oeffnen(user, pw_, gesperrt=()):
+        s_ = br.new_page(viewport={'width': 1280, 'height': 900}); s_.on('pageerror', lambda e: errors.append(str(e)))
+        for x in gesperrt: s_.route(f'**/api/?action={x}', lambda r: r.abort())
+        s_.goto(BASE + '/admin/'); s_.wait_for_selector('#screen-auth:not([hidden])')
+        s_.fill('#au-user', user); s_.fill('#pw1', pw_)
+        with s_.expect_response(lambda r: 'action=angebotskategorien' in r.url): s_.click('#auth-submit')
+        s_.wait_for_selector('#groups [data-gf="vk"]')   # Kategorien gelten: Auswahl der VK-Gruppe im Gruppenkopf
+        return s_
+
+    for fall, user, pw_, gesperrt in (('ohne Recht auf die Stammdaten', 'nora', 'Editor-Zugang-78', ()), ('Stammdaten nicht geladen (Netzfehler)', 'admin', PW, ('master', 'angebot_artikel'))):
+        ohne_vk(); vor = bereiche()
+        s_ = oeffnen(user, pw_, gesperrt)
+        # eine eigene Änderung speichert den Entwurf sicher – mit ihr dürfen die Bereiche nicht verschwinden
+        f = s_.locator('#groups input[data-f="price"]').first; f.fill('31,31'); f.press('Tab')
+        s_.wait_for_function("document.querySelector('#save-state').classList.contains('saved')")
+        check(f'{fall}: Bereiche bleiben nach dem Öffnen und Speichern', any(vor.values()) and bereiche() == vor, {k: (vor[k], v) for k, v in bereiche().items() if vor.get(k) != v})
+        if user == 'nora':
+            d = A.call('draft')[1]['draft']
+            check('… und die VK-Gruppen sind wie bei einem Administrator gemerkt', sum(1 for g in d['groups'] if g.get('vk')) >= 4, [g.get('vk') for g in d['groups']])
+        s_.close()
 
     # ---------- Nur-Ansicht und Handy ----------
     l = br.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True)

@@ -730,7 +730,7 @@ function renderListe(list, grouped) {
   const units = plUnits(list, grouped, Math.max(18, Math.floor((colW - 150) / 6.6)));
   const stand = PUBLISHED_AT ? new Date(PUBLISHED_AT).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
   const m = DATA.meta || {};
-  const head = `<div class="al-head">${PL_LOGO}<div class="al-ht"><h2>${esc(m.offerName && m.offerName !== 'Wochenangebot' && !m.einzel ? m.offerName + ' · ' : '')}${esc(plTitle())}</h2><span>${stand ? 'Stand ' + esc(stand) + ' · ' : ''}Preise in € je kg${Vorwoche.legende(' · ')}</span></div></div>${werbungHTML(false)}`;
+  const head = `<div class="al-head">${PL_LOGO}<div class="al-ht"><h2>${esc(m.offerName && m.offerName !== 'Wochenangebot' && !m.einzel ? m.offerName + ' · ' : '')}${esc(plTitle())}</h2><span>${stand ? 'Stand ' + esc(stand) + ' · ' : ''}Preise in € je kg${Vorwoche.legende(' · ', '', state.tab === 'fav')}</span></div></div>${werbungHTML(false)}`;
   const bandHTML = (k) => (band) => `<div class="al-band" style="--k:${k}">${band.map(({ sec, c, cols }) => {
     // Abschnitt ohne Namen neben einem benannten: unsichtbarer Platzhalter, damit die Blöcke der Zeile oben bündig beginnen
     const kopf = sec.name ? `<div class="al-st"><h3>${plGroupName(sec.name)}</h3></div>`
@@ -783,7 +783,7 @@ function buildPrintListe(list, grouped, scopeText) {
   return window.AngebotDruck.liste({
     host: $('#print-root'), kopf, werbung: scopeText || !grouped ? '' : werbungHTML(false, true),   // Werbung wie am Bildschirm: nur im gesamten Angebot
     fuss: f, hinweis: druckHinweis(), modus: FUSS_PARAM || (f && f.modus) || 'letzte', stufe: STUFE_PARAM, raster: plRaster(),
-    bereiche: abschnitte.flatMap((a, ab) => (a.art === 'text' ? [{ fest: plTextHTML(a), kopf: !!a.kopf, ab }] : plSections(a.units).map((sec) => {
+    bereiche: abschnitte.flatMap((a, ab) => (a.art === 'text' ? [{ fest: plTextHTML(a), kopf: !!a.kopf, ab }].filter((b) => b.fest) : plSections(a.units).map((sec) => {
       return {
         k: a.spalten, ab, name: sec.name,
         // einzige Gruppe heißt wie ihr Bereich: steht der Bereich in einer Spalte, „€/kg“ im Balken statt eines zweiten Kopfes (angebot-druck.js, Wunsch 16.11.2026)
@@ -847,7 +847,7 @@ function renderEmpty() {
 function renderList() {
   const grouped = state.sortKey === 'offer';
   const liste = { cards: renderCards, table: renderTable }[state.view];   // sonst Angebotsansicht (Legende dort im Kopf)
-  $('#list').innerHTML = !current.length ? renderEmpty() : liste ? Vorwoche.legende('<p class="vw-leiste">', '</p>') + werbungHTML(true) + liste(current, grouped) + hinweisHTML('al-note list-note') : renderListe(current, grouped);
+  $('#list').innerHTML = !current.length ? renderEmpty() : liste ? Vorwoche.legende('<p class="vw-leiste">', '</p>', state.tab === 'fav') + werbungHTML(true) + liste(current, grouped) + hinweisHTML('al-note list-note') : renderListe(current, grouped);
 }
 
 function render() {

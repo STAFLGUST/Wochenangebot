@@ -443,6 +443,23 @@ with sync_playwright() as pw:
     lage = a.evaluate("[document.documentElement.scrollWidth, Math.max(...[...document.querySelectorAll('#vs-angebote a, #vs-angebote button')].map((e) => Math.round(e.getBoundingClientRect().right)))]")
     check('1024 px mit fester Seitenleiste: kein waagerechtes Scrollen, alle Knöpfe der Angebote im Bild', lage[0] <= 1024 and lage[1] <= 1024, lage)
     a.click('#r-pin'); a.wait_for_selector('.r-app:not(.r-fest)'); a.context.close()
+
+    # Veröffentlichen ohne Modulzugang Angebot (sieht nur die Zahl): speichert inzwischen jemand, führt der zweite Klick zum Ziel
+    def entwurf_preis(plus):
+        m_, rev_ = entwurf()
+        m_['items'][1]['price']['value'] = round(m_['items'][1]['price']['value'] + plus, 2)
+        assert A.call('save_draft', {'model': m_, 'revision': rev_})[0] == 200
+    A.call('user_save', {'id': uid['vera'], 'name': 'Vera Versand', 'role': 'editor', 'active': True, 'grant': ['versand.zugang'], 'deny': ['angebot.zugang']})
+    entwurf_preis(0.11)
+    v = seite('vera', USERS['vera'][2], '/module/versand/')
+    v.wait_for_selector('#vs-pub:not([disabled])'); v.click('#vs-pub'); v.wait_for_selector('#dlg-pub[open] #pub-jetzt')
+    entwurf_preis(0.11)
+    v.click('#pub-jetzt'); v.wait_for_selector('#pub-meldung:not([hidden])')
+    check('ohne Angebotszugang: veralteter Stand → Meldung, nichts veröffentlicht', 'bitte prüfen und erneut' in v.inner_text('#pub-meldung') and 'nur mit Zugang zum Angebot' in v.inner_text('#dlg-pub')
+          and A.call('draft')[1]['draft'] is not None, v.inner_text('#dlg-pub'))
+    v.click('#pub-jetzt'); v.wait_for_function("document.querySelector('#dlg-fertig').open || !document.querySelector('#pub-jetzt').disabled")
+    check('… der zweite Klick veröffentlicht', v.locator('#dlg-fertig[open]').count() == 1 and A.call('draft')[1]['draft'] is None, v.inner_text('#dlg-pub') if v.locator('#dlg-pub[open]').count() else '')
+    v.context.close()
     check('keine JavaScript-Fehler', not errs, errs[:3])
     br.close()
 

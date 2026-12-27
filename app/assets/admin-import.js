@@ -234,6 +234,13 @@
         <button type="button" class="btn primary" id="imp-ok" data-imp="ok"${nix || l.busy || l.aktualisiert ? ' disabled' : ''}>${icon('check')}${esc(v.knopf || 'Übernehmen')}</button>
       </div>`;
     if (ctx && d.binden) { try { d.binden(h, ctx); } catch (ex) { console.warn('Importdarstellung', ex); } }
+    sperren(l);
+  }
+  /* Übernahme läuft: Optionen gesperrt. Schreibt der Server schon, auch „Abbrechen“, „Andere Datei“ und „Alle Importe“ – sie
+     brächen nichts mehr ab, der Import würde trotzdem übernommen. */
+  function sperren(l) {
+    if (l.busy) for (const x of view().querySelectorAll('[data-imp-opt], [data-imp="ok"]')) x.disabled = true;
+    if (l.schreibt) for (const x of view().querySelectorAll('[data-imp]')) x.disabled = true;
   }
 
   /* ---------- Ablauf ---------- */
@@ -299,25 +306,24 @@
   }
   async function uebernehmen(btn) {
     const l = lauf;
-    l.busy = true; btn.disabled = true;
+    l.busy = true; sperren(l);
     try {
       if (l.art.inTeilen && !(await teileSenden(l, btn))) return;
-      if (l.art.inTeilen) btn.textContent = 'Wird übernommen …';
+      btn.textContent = 'Wird übernommen …';
+      l.schreibt = true; sperren(l);
       const r = await api('import_uebernehmen', { body: { ...datenAnfrage(), stand: l.vorschau.stand } });
       if (lauf !== l) return;
-      l.ergebnis = r; l.schritt = 'fertig';
+      l.ergebnis = r; l.schritt = 'fertig'; l.busy = l.schreibt = false;
       const z = r.zahlen;
       toast(`${l.art.name}: ${fmtInt.format(z.neu)} neu, ${fmtInt.format(z.geaendert)} geändert, ${fmtInt.format(z.entfaellt)} entfallen.`, 5000);
       try { await W.importLeser[l.art.id].nachher?.(); } catch { /* Ansicht lädt beim nächsten Öffnen neu */ }
       renderLauf();
     } catch (ex) {
-      l.busy = false;
+      l.busy = l.schreibt = false;
       if (lauf !== l) return;
       if (ex.status === 409) { toast(ex.message + ' Die Vorschau wurde neu geladen.', 7000); await lesen(); return; }
-      if (ex.wartung || ex.status === 401) return;
-      btn.disabled = false;
-      if (l.art.inTeilen) btn.innerHTML = `${icon('check')}${esc(l.vorschau.knopf || 'Übernehmen')}`;
-      const e = $('#imp-err'); if (e) e.textContent = ex.message;
+      renderLauf();   // Knöpfe wieder frei, auch nach abgelaufener Anmeldung
+      const e = $('#imp-err'); if (e && !ex.wartung && ex.status !== 401) e.textContent = ex.message;
     }
   }
   function starten(art, files) {

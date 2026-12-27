@@ -300,7 +300,10 @@ with sync_playwright() as p:
     check('… Merkliste vollständig, kein „nicht im Angebot“', k.locator('#list tr.row').count() == 2 and '2 Artikel auf Ihrer Merkliste' in k.inner_text('#favbar') and 'nicht im Angebot' not in k.inner_text('#favbar')
           and k.inner_text('#fav-count') == '2', k.inner_text('#favbar'))
     k.screenshot(path=SH + '/preisaenderung-nur-aenderungen-merkliste.png')
-    k.click('#tab-all'); k.screenshot(path=SH + '/preisaenderung-nur-aenderungen-kunde.png')
+    leg = lambda: k.locator('#list .vw-leg').first.inner_text()
+    check('Merkliste zeigt alle gemerkten Artikel: Legende sagt dort nicht „Nur Änderungen“', leg().startswith('Veränderung zur KW 43'), leg())
+    k.click('#tab-all'); check('… im Angebot weiter „Nur Änderungen“', leg().startswith('Nur Änderungen zur KW 43'), leg())
+    k.screenshot(path=SH + '/preisaenderung-nur-aenderungen-kunde.png')
     k.set_viewport_size({'width': 390, 'height': 844}); k.screenshot(path=SH + '/preisaenderung-nur-aenderungen-kunde-390.png'); k.set_viewport_size({'width': 1280, 'height': 900})
     laden(k, '/?angebot=kunde-a#ansicht=tabelle'); k.wait_for_selector('#orderbar:not([hidden])')
     check('… zurück im ganzen Angebot: Mengen und Merkliste wie vorher', k.locator(f'#list .qty[data-qty="{ID["U"]}"]').input_value() == '120' and k.inner_text('#orderbar .ob-sum') == leiste0

@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 
 import urllib.request
 
+from angebot_hilfe import halten, klick_auf
 from auth_helpers import expire_session
 from kunden_hilfe import Client
 from smtp_test import TestSmtp
@@ -749,6 +750,13 @@ with sync_playwright() as p:
     check('gespeichert wie eingegeben', saved and saved[0]['positions'][0] == {'code': '10601', 'name': 'Roastbeef, frisch', 'qty': 12.0, 'price': 27.5, 'notiz': ''}
           and saved[0]['positions'][1] == {'code': '', 'name': 'Sonderschnitt', 'qty': None, 'price': None, 'notiz': ''}, saved[0]['positions'] if saved else None)
     check('nach dem Speichern oben auch „Per E-Mail senden“', a.locator('#btn-ez-mail').is_visible() and a.locator('#btn-ez-druck').is_visible())
+    a.fill('#ez-hinweis', 'Lieferung ab Montag')
+    da, los = halten(a, 'einzel_save')
+    a.click('#ez-save'); da()
+    klick_auf(a, a.locator('#ez-pos tr[data-i="1"] [data-f="name"]')); a.keyboard.type('XX')
+    los(); a.wait_for_function("document.querySelector('#ez-dirty').hidden")
+    check('während des Speicherns gesperrt: keine Eingabe geht still verloren', a.input_value('#ez-pos tr[data-i="1"] [data-f="name"]') == 'Sonderschnitt'
+          and next(x for x in doc('einzelangebote')['list'] if x['id'] == saved[0]['id'])['hinweis'] == 'Lieferung ab Montag', a.input_value('#ez-pos tr[data-i="1"] [data-f="name"]'))
     a.click('#ez-freigeben'); a.wait_for_selector('#ez-entfreigeben')
     check('im Portal freigegeben (Oberfläche)', 'Im Portal freigegeben' in a.inner_text('.ez-top'), a.inner_text('.ez-top'))
 
