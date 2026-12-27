@@ -212,7 +212,7 @@ function modul_text(string $s, int $max): string
 function modul_zeit(string $s, string $feld): ?string
 {
     if ($s === '') return null;
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $s) || strtotime($s) === false) throw new InvalidArgumentException("Bitte eine gültige Uhrzeit für „{$feld}“ angeben.");
+    if (!preg_match('/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $s) || strtotime($s) === false) throw new InvalidArgumentException("Bitte eine gültige Uhrzeit für „{$feld}“ angeben, das Jahr vierstellig.");
     return $s;
 }
 

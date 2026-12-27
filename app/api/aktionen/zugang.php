@@ -38,7 +38,7 @@ switch ($action) {
             $on = !empty($b['active']);
             $msg = mb_substr(trim(str_replace("\r", '', preg_replace('/[\x00-\x08\x0b-\x1f]/u', '', (string)($b['message'] ?? '')) ?? '')), 0, 500);
             $until = (string)($b['until'] ?? '');
-            if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $until)) fail('Bitte eine gültige Uhrzeit für das voraussichtliche Ende angeben.', 422);
+            if ($until !== '' && !preg_match('/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $until)) fail('Bitte eine gültige Uhrzeit für das voraussichtliche Ende angeben, das Jahr vierstellig.', 422);
             $old = wartung_gespeichert();   // nur die von Hand eingeschaltete Wartung (der Notfallmodus hat einen eigenen Schalter)
             $new = ['active' => $on, 'message' => $msg, 'until' => $until !== '' ? $until : null, 'since' => $on ? ($old['since'] ?? now()) : null, 'by' => $me['name'], 'changed' => now()];
             store_write('wartung', $new);
