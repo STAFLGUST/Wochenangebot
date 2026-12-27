@@ -1232,13 +1232,13 @@
       <span class="wert"><b>${zahl(summe(x.mengen))}</b> Stück · ${x.maerkte} ${x.maerkte === 1 ? 'Markt' : 'Märkte'}</span></div>`).join('') || '<p class="rw-leerzeile">Keine Bestellungen.</p>';
   }
   function renderAbschluss() {
-    const a = S.abschluss;
+    const a = S.abschluss, abgesagt = a.abgesagt || [];   // fehlt nach einem Rückfall des Servers auf die Vorversion
     $('#rw-a-titel').innerHTML = `Wochenabschluss · <span class="rw-kw">${kwKurz(a.kw)}</span>`;
     $('#rw-a-sub').textContent = `Lieferwoche ${zeitraum(a.kw)} · Bestellungen aller Listen · Erfassung in WinAB als Einzelauftrag je Markt`;
     const dGeplant = a.dauerOffen.filter((m) => m.art === 'geplant'), dOhne = a.dauerOffen.filter((m) => m.art !== 'geplant');
     const offen = a.offen.length + dOhne.length;   // geplante Daueraufträge werden zum Bestellschluss automatisch bestellt
     const hinweise = (dOhne.length ? 1 : 0) + (a.ohneNr.length ? 1 : 0) + (a.nachtraege ? 1 : 0) + (a.ohneStamm ? 1 : 0);
-    const geaendert = a.nachtraege - a.abgesagt.length;
+    const geaendert = a.nachtraege - abgesagt.length;
     const stueck = a.zeilen.reduce((s, r) => s + r.menge, 0);
     const eb = $('#rw-a-erfasst');
     eb.hidden = !a.exportiert; eb.querySelector('span').textContent = a.erfasst ? 'In WinAB erfasst ✓' : 'Als in WinAB erfasst markieren';
@@ -1263,7 +1263,7 @@
         <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Je Lieferweg</h2></div>${balken(a.lieferwege, '')}</section>
         <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Je Mitarbeiter</h2></div>${balken(a.personen, 'person')}</section>
       </div>
-      ${a.abgesagt.length ? `<div class="rw-hinweisleiste"><span><b>Nach dem Excel abgesagt (${a.abgesagt.length}):</b> ${esc(a.abgesagt.map((m) => `${m.ort}${m.kdNr ? ` (Kd. ${m.kdNr})` : ''}: ${mengenText(m.mengen)}`).join(' · '))} – in WinAB stornieren. Der Hinweis bleibt, bis die Woche als in WinAB erfasst markiert ist.</span></div>` : ''}
+      ${abgesagt.length ? `<div class="rw-hinweisleiste"><span><b>Nach dem Excel abgesagt (${abgesagt.length}):</b> ${esc(abgesagt.map((m) => `${m.ort}${m.kdNr ? ` (Kd. ${m.kdNr})` : ''}: ${mengenText(m.mengen)}`).join(' · '))} – in WinAB stornieren. Der Hinweis bleibt, bis die Woche als in WinAB erfasst markiert ist.</span></div>` : ''}
       ${dGeplant.length ? `<div class="rw-hinweisleiste grau"><span><b>Daueraufträge zum Bestellschluss (${dGeplant.length}):</b> ${esc(dGeplant.map((m) => m.ort).join(', '))} – werden automatisch bestellt (spätestens beim Excel).</span></div>` : ''}
       ${dOhne.length ? `<div class="rw-hinweisleiste"><span><b>Daueraufträge ohne Bestellung (${dOhne.length}):</b> ${esc(dOhne.map((m) => `${m.ort} (${m.zustaendig || 'niemand'})`).join(', '))} – nicht automatisch (Markt ruhend oder Excel schon erstellt), nicht im Export. Bei Bedarf von Hand bestellen.</span></div>` : ''}
       ${a.offen.length ? `<div class="rw-hinweisleiste grau"><span><b>${maerkte(a.offen.length)} ohne Antwort:</b> ${esc(a.offen.slice(0, 12).map((m) => m.ort).join(', '))}${a.offen.length > 12 ? ' …' : ''}</span></div>` : ''}

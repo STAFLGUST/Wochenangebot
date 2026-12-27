@@ -10,7 +10,7 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Bestand](bestand.md) | `bestand` | 10 | 77 |
 | [Leergut](leergut.md) | `leergut` | 4 | 158 |
 | [CRM](crm.md) | `crm` | 14 | 345 |
-| [REWE](rewe.md) | `rewe` | 5 | 199 |
+| [REWE](rewe.md) | `rewe` | 5 | 200 |
 | [Qualitätssicherung](qs.md) | `qs` | 22 | 508 |
 | [Einkauf](einkauf.md) | `einkauf` | 2 | 6 |
 | [Container-Import](containerimport.md) | `containerimport` | 47 | 516 |

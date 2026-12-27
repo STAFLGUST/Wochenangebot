@@ -1505,6 +1505,13 @@ with sync_playwright() as p:
     warte_auf(pg, "document.querySelector('#rw-toast.fehler.zeigen')")
     check('Excel erstellt, danach lädt der Wochenabschluss nicht: der Knopf geht wieder', warte_auf(pg, "!document.querySelector('#rw-a-export').disabled"))
     pg.unroute('**/api/?action=rewe_abschluss*')
+
+    def vorversion(r):   # Server nach einem Rückfall auf die Vorversion: ohne „abgesagt“
+        a_ = r.fetch(); d_ = a_.json(); d_['abschluss'].pop('abgesagt'); r.fulfill(response=a_, json=d_)
+    pg.evaluate("document.querySelector('#rw-a-inhalt').innerHTML = ''")
+    pg.route('**/api/?action=rewe_abschluss*', vorversion); pg.click('#rw-a-vor')
+    check('Wochenabschluss von einem Server der Vorversion (ohne „abgesagt“) wird gezeigt', warte_auf(pg, f"document.querySelector('#rw-a-titel').textContent.includes('KW {int(kw_plus(ABFRAGE, 1)[5:])}') && document.querySelector('.rw-schritte')"), stand_())
+    pg.unroute('**/api/?action=rewe_abschluss*')
     akte_ = {m['ort']: m['id'] for m in LE.call('rewe_maerkte')[1]['maerkte']}
     halten = []
     pg.route('**/api/?action=rewe_markt&id=' + akte_['Musterdorf'], lambda r: halten.append(r))
