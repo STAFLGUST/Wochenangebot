@@ -207,17 +207,22 @@ function fw_dauer(int $min): string
 {
     return $min >= 1440 ? intdiv($min, 1440) . ' Tag(e)' : ($min >= 120 && $min % 60 === 0 ? intdiv($min, 60) . ' Stunden' : $min . ' Minuten');
 }
+/* Angeklickter Link oder Bild in einer E-Mail? Dahinter steht vielleicht nur der Empfänger. Für ihn gelten immer nur die eingestellten
+   Werte (FW_FEST), und er wird nicht gemerkt – sonst sperrte eine E-Mail ihn immer länger aus */
+const FW_FEST = ['gruende' => [], 'n' => 0, 'fest' => true];
+function fw_opfer(): bool
+{
+    return strtolower((string)($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '')) === 'navigate'
+        || (in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true) && abwehr_mailprogramm((string)($_SERVER['HTTP_USER_AGENT'] ?? '')));
+}
 /* Treffer zählen und bei genügend sperren. $art: Ereignisart der Abwehrzentrale (lib/abwehr.php) */
 function fw_treffer(string $ip, string $art, string $grund): void
 {
     abwehr_melden($art, $grund);
     if (fw_erlaubt($ip) || fw_fremd() || fw_mitarbeiter()) return;   // fremde Seite oder angemeldeter Mitarbeiter: nicht zählen
-    // Angeklickter Link oder Bild in einer E-Mail: Dahinter steht vielleicht nur der Empfänger. Er bekommt die eingestellten Werte und
-    // wird nicht gemerkt, sonst sperrte eine E-Mail ihn immer länger aus. Fallen ebenso, aber gemerkt: Dort suchen Scanner nach
-    // Schwachstellen, und aus ihnen soll die Abwehr lernen
-    $opfer = strtolower((string)($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '')) === 'navigate'
-        || (in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true) && abwehr_mailprogramm((string)($_SERVER['HTTP_USER_AGENT'] ?? '')));
-    $v = $opfer || $art === 'falle' ? ['schwelle' => max(1, (int)fw()['treffer']), 'gruende' => [], 'n' => 0, 'fest' => true, 'merken' => !$opfer] : abwehr_verdacht($ip);
+    // Fallen auch sonst mit den eingestellten Werten, aber gemerkt: Dort suchen Scanner nach Schwachstellen, und aus ihnen soll die Abwehr lernen
+    $opfer = fw_opfer();
+    $v = $opfer || $art === 'falle' ? ['schwelle' => max(1, (int)fw()['treffer']), 'merken' => !$opfer] + FW_FEST : abwehr_verdacht($ip);
     abwehr_kurz_warten('fw_zaehler', function () use ($ip, $art, $grund, $v, $opfer) {
         if (fw_zaehlen($ip, 'h', FW_FENSTER, $opfer ? 1 : ABWEHR_GEWICHT[$art] ?? 1) >= $v['schwelle']) fw_auto_sperren($ip, $grund, $v);
     });
@@ -295,7 +300,7 @@ function fw_nachher(string $action): void
         $fehler = (in_array($st, [400, 404, 405, 415], true) || ($st === 410 && !isset(AKTIONEN[$action]))) && !fw_mitarbeiter();
         $grenze = abwehr_fehlergrenze((int)$F['fehlerLimit']);
         if ($fehler && $grenze > 0 && !fw_erlaubt($ip) && !fw_fremd()) abwehr_kurz_warten('fw_zaehler', function () use ($ip, $grenze) {
-            if (fw_zaehlen($ip, 'e', FW_FEHLER_FENSTER) >= $grenze) fw_auto_sperren($ip, 'zu viele fehlerhafte Anfragen', ['gruende' => []] + abwehr_verdacht($ip));
+            if (fw_zaehlen($ip, 'e', FW_FEHLER_FENSTER) >= $grenze) fw_auto_sperren($ip, 'zu viele fehlerhafte Anfragen', fw_opfer() ? FW_FEST : ['gruende' => []] + abwehr_verdacht($ip));
         });
         if (in_array($action, FW_ANMELDUNG, true)) {
             // Versuche während der Anmeldebremse (429) gesammelt eintragen – sonst schreibt jede Anfrage einer Flut

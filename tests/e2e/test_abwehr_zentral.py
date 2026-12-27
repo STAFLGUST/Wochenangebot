@@ -21,7 +21,7 @@ from umgebung import AUX_PORT, BASE, abwehr_bremse_loesen, storage_raw, storage_
 PW = 'Sicheres-Passwort-1'
 res = []
 EREIGNISSE, VERWALTUNG, ANFRAGEN = [], [], []
-LAGE = {'status': 200, 'pause': 0}
+LAGE = {'status': 200, 'pause': 0, 'fehler_ab': 0}   # fehler_ab: ab dieser Stelle antwortet Keycloak mit einem Fehler
 
 
 def check(n, c, i=''):
@@ -55,6 +55,8 @@ class Keycloak(http.server.BaseHTTPRequestHandler):
         liste = VERWALTUNG if u.path.endswith('/admin-events') else EREIGNISSE
         out = [e for e in liste if e['time'] >= ab and (arten is None or e['type'] in arten)]
         erste = int(q.get('first', ['0'])[0])
+        if LAGE['fehler_ab'] and erste >= LAGE['fehler_ab']:
+            return self.antwort(500, {'error': 'x'})
         vorzeichen = 1 if q.get('direction') == ['asc'] else -1   # ohne Angabe liefert Keycloak die neuesten zuerst
         self.antwort(200, sorted(out, key=lambda e: vorzeichen * e['time'])[erste:erste + int(q['max'][0])])
 
@@ -138,6 +140,10 @@ check('fünf unbekannte Namen von einer Adresse: gesperrt', '203.0.113.20' in au
 check('… die Anmeldeseite ist von dort zu', Client('203.0.113.20').call('anmeldung_pruefen')[0] == 403)
 check('… die abfragende Adresse nicht', '198.51.100.2' not in auto() and A.call('status')[0] == 200)
 check('… gemerkt wird die Adresse, nicht das Programm des Abrufers', '203.0.113.20' in doc('abwehr-gedaechtnis')['adr'] and not doc('abwehr-gedaechtnis')['ua'], doc('abwehr-gedaechtnis'))
+assert A.call('fw_freigeben', {'ip': '203.0.113.20'})[0] == 200
+ereignis('LOGIN_ERROR', '203.0.113.20', 'eddi', 'invalid_user_credentials', vor=0)
+abholen()
+check('vom Administrator aufgehoben: ein Tippfehler danach sperrt nicht gleich wieder', '203.0.113.20' not in auto(), auto())
 for i in range(20):
     ereignis('LOGIN_ERROR', '203.0.113.21', 'carl', 'invalid_user_credentials', vor=20 - i / 2)
 abholen()
@@ -195,6 +201,13 @@ for i in range(80):
 abholen()
 f = [e for e in protokoll() if e['a'] == 'login_fail']
 check('Flut: 25 einzelne Einträge und eine Zusammenfassung', len(f) - n0 == 26 and any('55 weitere Fehlversuche von 55 Adressen' in e['s'] for e in f), len(f) - n0)
+for i in range(26):
+    ereignis('LOGIN_ERROR', f'198.18.{100 + i}.1', 'berta', 'invalid_user_credentials', vor=9)
+abholen()
+e = [x for x in A.call('sicherheit_ereignisse&tage=1&art=abwehr')[1]['ereignisse'] if x['u'] == 'berta']
+f = [e for e in protokoll() if e['a'] == 'login_fail']
+check('… ein Mitarbeiterkonto, das in der Zusammenfassung verschwindet, steht mit Adresse unter „Ereignisse“', len(e) == 1 and e[0]['ip'].startswith('198.18.1')
+      and not any(x['ip'] == e[0]['ip'] and x['u'] == 'berta' for x in f), e)
 n0 = len(f)
 for i in range(60):
     ereignis('LOGIN_ERROR', '198.18.200.1', f'q{i}', 'user_not_found', vor=9)
@@ -252,8 +265,35 @@ abholen()
 v = A.call('sicherheit_abwehr')[1]['abwehr']['vorfaelle']
 check('hält die Flut an, wird derselbe Vorfall fortgeschrieben', [x['n'] for x in v if x['art'] == 'zentral-rueckstand'] == [2] and all(isinstance(x['adr'], list) for x in v), v[:2])
 EREIGNISSE.clear()
+# Scheitert eine spätere Seite, zählt trotzdem, was davor gelesen wurde
+storage_write('abwehr-zentral', {})
+abholen()
+LAGE['fehler_ab'] = 1000
+for i in range(5):
+    ereignis('LOGIN_ERROR', '203.0.113.57', f'vorn{i}', 'user_not_found', vor=9)
+for i in range(1200):
+    ereignis('LOGIN_ERROR', '198.18.204.1', '', 'client_not_found', vor=5, seite=False)
+for i in range(5):
+    ereignis('LOGIN_ERROR', '203.0.113.58', f'hinten{i}', 'user_not_found', vor=2)
+abholen()
+check('dritte Seite nicht lesbar: die ersten beiden zählen', '203.0.113.57' in auto() and '203.0.113.58' not in auto(), list(auto())[-3:])
+LAGE['fehler_ab'] = 0
+abholen()
+check('… der nächste Abruf holt den Rest nach', '203.0.113.58' in auto(), list(auto())[-3:])
+EREIGNISSE.clear()
 
 # ---------- Nach einer Pause ----------
+# Ein Abruf über mehr als zehn Minuten: bewertet wird, was damals zusammenlag, nicht nur das Ende
+storage_write('abwehr-zentral', {'e': {'bis': int((time.time() - 3000) * 1000)}, 'geprueft': int(time.time()) - 3000, 'fehler': ''})
+for i in range(20):
+    ereignis('LOGIN_ERROR', '203.0.113.59', 'carl', 'invalid_user_credentials', vor=1200 - i)
+for i in range(4):
+    ereignis('LOGIN_ERROR', '203.0.113.60', f'langsam{i}', 'user_not_found', vor=1500 - 400 * i)
+ereignis('LOGIN_ERROR', '203.0.113.60', 'langsam4', 'user_not_found', vor=1)
+ereignis('LOGIN', '203.0.113.61', 'berta', vor=0)
+abholen()
+check('Fehlversuche vor zwanzig Minuten sperren auch dann, wenn im selben Abruf Neueres liegt', '203.0.113.59' in auto(), list(auto())[-3:])
+check('… fünf Namen über 25 Minuten verteilt nicht', '203.0.113.60' not in auto(), auto().get('203.0.113.60'))
 storage_write('abwehr-zentral', {'e': {'bis': int((time.time() - 60 * 3600) * 1000)}, 'geprueft': int(time.time()) - 60 * 3600, 'fehler': ''})
 ereignis('LOGIN_ERROR', '203.0.113.52', 'carl', 'invalid_user_credentials', vor=50 * 3600)
 ereignis('LOGIN_ERROR', '203.0.113.52', 'berta', 'invalid_user_credentials', vor=2 * 3600)
@@ -270,6 +310,14 @@ check('fehlendes Leserecht: rot mit dem nötigen Befehl', q['stufe'] == 'bad' an
 n1 = len(ANFRAGEN)
 abholen()
 check('… danach fünf Minuten Pause', len(ANFRAGEN) == n1, len(ANFRAGEN) - n1)
+# Meldungen der Abwehrzentrale nennen Adressen und Schwachstellen: „Protokoll ansehen“ allein genügt dafür nicht
+u = next(x for x in A.call('users')[1]['users'] if x['username'] == 'carl')
+assert A.call('user_save', {'id': u['id'], 'name': u['name'], 'role': 'editor', 'active': True, 'grant': ['protokoll.sehen']})[0] == 200
+C = Client('198.51.100.7')
+assert C.call('login', {'username': 'carl', 'password': 'Editor-Zugang-77'})[0] == 200
+voll, knapp = ([e for e in X.call('log')[1]['entries'] if e['u'] == 'abwehr'] for X in (A, C))
+check('Protokoll ohne „Sicherheit ansehen“: Meldungen der Abwehr nur als Vorgang', len(voll) == len(knapp) > 0 and all(e['s'].startswith('Abwehr:') for e in voll)
+      and all(e['s'] == 'Meldung der Abwehrzentrale' and e.get('masked') for e in knapp), knapp[:2])
 storage_write('abwehr-zentral', {})
 LAGE.update(status=200, pause=30)
 abwehr_bremse_loesen()
