@@ -319,7 +319,7 @@ ok = st == 200 and ok
 NR_ABW = r.get('massnahme', {}).get('nr')
 st, r = Be.call('qs_nachweis_save', {'pruefung': P2['id'], 'datum': tag(-30), 'ergebnis': 'io', 'bemerkung': '', 'durch': ''})
 ok = ok and st == 200 and Be.call('qs_nachweis_storno', {'id': r['nachweis']['id'], 'grund': 'falsche Prüfung'})[0] == 200
-ok = ok and Be.call('qs_massnahme_save', {'quelle': 'intern', 'feststellung': '=HYPERLINK("http://x.invalid";"klick")', 'massnahme': '+1', 'status': 'offen'})[0] == 200
+ok = ok and Be.call('qs_massnahme_save', {'quelle': 'intern', 'feststellung': '=HYPERLINK("http://x.invalid";"klick")', 'massnahme': '+1\uffff', 'status': 'offen'})[0] == 200
 check('Testdaten: Prüfungen, Nachweise, Abweichung mit Maßnahme, Storno, Maßnahme mit Formeltext', ok and P1 and P2 and P3 and P4 and NR_ABW)
 
 st, s = L.call('qs_start')
@@ -351,7 +351,11 @@ daten = ant.read()
 check('Excel: Typ, Dateiname mit Zeitraum, nicht zwischengespeichert, nosniff', 'spreadsheetml.sheet' in ant.headers.get('Content-Type', '')
       and f'QM-Audit-Bericht_{VON}_{BIS}.xlsx' in ant.headers.get('Content-Disposition', '') and 'no-store' in ant.headers.get('Cache-Control', '')
       and ant.headers.get('X-Content-Type-Options') == 'nosniff' and int(ant.headers.get('Content-Length', 0)) == len(daten), dict(ant.headers))
-wb = openpyxl.load_workbook(io.BytesIO(daten))
+try:
+    wb = openpyxl.load_workbook(io.BytesIO(daten))
+except Exception as e:
+    check('Excel mit in XML verbotenem Zeichen in einer Maßnahme (U+FFFF aus kopiertem Text) bleibt lesbar', False, e); raise
+check('Excel mit in XML verbotenem Zeichen in einer Maßnahme (U+FFFF aus kopiertem Text) bleibt lesbar', any('+1\ufffd' in row for row in wb.worksheets[4].iter_rows(values_only=True)))
 titel = [row[1] for row in wb['Prüfplan'].iter_rows(min_row=2, values_only=True) if row and row[1]]
 check('Excel: Prüfplan mit allen Prüfungen des Berichts', len(titel) == len(r['pruefungen']) and 'Wareneingang Bericht' in titel, titel)
 mx = zipfile.ZipFile(io.BytesIO(daten)).read('xl/worksheets/sheet5.xml').decode()

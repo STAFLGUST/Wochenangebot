@@ -776,6 +776,17 @@ z8 = {ws8.cell(z, 3).value: z for z in range(9, 20) if ws8.cell(z, 3).value}
 check('August: 4-Tage-Woche mit „x“', 'x' in [ws8.cell(z8['Andre Vierzig'], c).value for c in range(4, 35)])
 check('nicht mehr im Urlaubsplan: nur in Monaten mit genehmigten Abwesenheiten im Export', 'Lena Leser' in zeile and 'Lena Leser' not in z8, (sorted(zeile), sorted(z8)))
 hr(ids['lena'], aktiv=True)
+# In XML verbotenes Zeichen (U+FFFF aus kopiertem Text) in der Abteilung: die Datei bleibt lesbar
+hr(ids['lena'], abteilung='Verwaltung\uffff')
+req = urllib.request.Request(B + '/api/?action=hr_export', data=json.dumps({'jahr': Y, 'monate': [2]}).encode(),
+                             headers={'Content-Type': 'application/json', 'X-CSRF-Token': P.csrf, 'X-Forwarded-For': P.ip})
+try:
+    wx = openpyxl.load_workbook(io.BytesIO(P.http.open(req).read()))[f'Februar {Y}']
+    abt_ = [c.value for c in wx['B'] if c.value]
+except Exception as e:
+    abt_ = [repr(e)]
+check('Export mit in XML verbotenem Zeichen in der Abteilung bleibt lesbar', 'Verwaltung\ufffd' in abt_, abt_)
+hr(ids['lena'], abteilung='Verwaltung')
 check('Export ohne Monat: 422', P.call('hr_export', {'jahr': Y, 'monate': []})[0] == 422)
 
 # ── Verfallstag des Resturlaubs einstellbar (Verwaltung → Urlaub; Standard 31.03.) ──

@@ -641,6 +641,12 @@ erfasst7(True); mit_haken = abschluss7()[1]; erfasst7(False); ohne_haken = absch
 check('Haken „in WinAB erfasst“ erledigt die Absagen, ohne Haken stehen sie wieder da', mit_haken == {} and set(ohne_haken) == {'Absagedorf'}, (mit_haken, ohne_haken))
 antworte(zur_m, 'kein')
 check('nach dem Haken abgesagt: Menge, wie sie zuletzt in WinAB erfasst war (auch ein von Hand erfasster Nachtrag)', abschluss7()[1] == {'Zurückdorf': ('1799022', {'rb': 1})}, abschluss7()[1])
+antworte(nach_m, 'bestellt', mengen={'rb': 20}, notiz='Rampe hinten\uffff')
+try:
+    notizen7 = [r_[15] for r_ in excel7() if r_[3] == 1799023]
+except Exception as e:
+    notizen7 = repr(e)
+check('Excel mit in XML verbotenem Zeichen in der Notiz (U+FFFF aus kopiertem Text) bleibt lesbar', notizen7 == ['Rampe hinten\ufffd'], notizen7)
 # Testmärkte wieder ohne Dauerauftrag (die folgenden Prüfungen zählen Märkte und Wochen)
 for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values(), *rueck.values(), zaehl_m, feier_m, abs_m, zur_m, nach_m):
     LE.call('rewe_markt_save', {'id': mm['id'], 'dauer': {'rhythmus': 0}, 'kauf': 'ausgelistet'})
