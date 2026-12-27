@@ -473,7 +473,9 @@
         rev: daten.einstRev } });   // 409, wenn inzwischen jemand anderes gespeichert hat: Hinweis, nichts überschrieben
       Object.assign(daten, { sperren: r.sperren, ferien: r.ferien, uebertragBis: r.uebertragBis, verfallAb: r.verfallAb, regelSperren: r.regelSperren, schliesstage: r.schliesstage, ueberziehenMax: r.ueberziehenMax, amStueckMax: r.amStueckMax, sperrenAuto: r.sperrenAuto, regeln: r.regeln, planung: r.planung });
       toast('Urlaubseinstellungen gespeichert.');
-      renderUrlaub();
+      const mail = $('#hr-mail-hinweis') && $('#hr-mail-hinweis').textContent && $('#hr-mail');   // ungespeicherte E-Mail-Karte bleibt stehen
+      await renderUrlaub();
+      if (mail && $('#hr-mail')) $('#hr-mail').replaceWith(mail);
     } catch (ex) { $('#hr-einst-err').textContent = ex.message; }
   });
   // Schalter „Urlaubsanträge über die Plattform“: speichert sofort; bei einem Fehler springt er zurück

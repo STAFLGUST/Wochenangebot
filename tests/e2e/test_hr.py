@@ -3423,6 +3423,18 @@ with sync_playwright() as p:
     check('Erste Angaben: kein „gültig ab“; nur angelegter Mitarbeiter: Vorgabe Jahresbeginn, weitere Haken lassen den gewählten Tag stehen (R3A-01)', neu_ and vorgabe_ == f'{Y - 1}-01-01' and bleibt_ == f'{Y - 1}-02-01'
           and pers_('ole')['arbeitstage'] == [1, 2, 3] and pers_('ole')['arbeitstageFrueher'] == [{'bis': f'{Y - 1}-01-31', 'tage': [1, 2, 3, 4, 5]}], (neu_, vorgabe_, bleibt_, pers_('ole')))
     angaben('ole', aktiv=False)
+    # R3A-06: „Speichern“ der Urlaubseinstellungen lässt angefangene Eingaben der E-Mail-Karte stehen
+    pg.click('#vt-urlaub'); pg.wait_for_selector('#hr-mail')
+    pg.fill('#hrm-test-adresse', 'angefangen@example.org'); pg.check('#hrm-geburtstag-an')
+    pg.evaluate("document.querySelector('#hr-einst').dataset.alt = '1'")
+    pg.click('#hr-einst [type="submit"]'); pg.wait_for_selector('#hr-einst:not([data-alt])'); pg.wait_for_selector('#hr-mail')
+    try: pg.wait_for_function("document.querySelector('#hrm-test-adresse').value === 'angefangen@example.org'", timeout=5000)
+    except Exception: pass   # die Prüfung darunter meldet den Fehler
+    offen_ = (pg.input_value('#hrm-test-adresse'), pg.is_checked('#hrm-geburtstag-an'), pg.text_content('#hr-mail-hinweis'))
+    pg.click('#hr-mail [type="submit"]'); pg.wait_for_function("!document.querySelector('#hr-mail-hinweis').textContent")
+    check('Urlaubseinstellungen gespeichert: Eingaben der E-Mail-Karte bleiben stehen und lassen sich danach speichern (R3A-06)', offen_ == ('angefangen@example.org', True, 'Geändert – bitte speichern, dann senden.')
+          and P.call('mitarbeiter_hr')[1]['mail']['einst']['test']['adresse'] == 'angefangen@example.org', (offen_, pg.text_content('#hr-mail-err')))
+    assert P.call('hr_mail_save', MB)[0] == 200
     # HRC-01/02/05: Karte unter „Anträge“ (Überzug, „Vertritt selbst“), getrennte Notizen in Liste, Dialog und „Mein Urlaub“
     angaben('rita', jahr=Y, anspruch=5, uebertrag=3, vertretung=ids['viktor']); angaben('viktor', vertretung=ids['rita'])
     V_ANTRAG = VI.call('hr_antrag', {'von': iso(AUG), 'bis': iso(AUG + dt.timedelta(days=4))})[1]['eintrag']['id']
