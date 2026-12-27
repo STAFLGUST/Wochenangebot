@@ -17,7 +17,7 @@ declare(strict_types=1);
    späterer Import sie wieder enthält. Beginnt die nächste Datei erst danach, warnt die Vorschau; die Kennzahlen nennen offene Tage.
    Kennzahlen gibt es zweimal: „laut Zeiterfassung“ (alle Tage) und „bereinigt“ (nur Tage ohne Stempelfehler).
 
-   Dokumente: ARBEITSZEIT (Verzeichnis: Mitarbeiter, Jahre, Importverlauf, Revision) und ARBEITSZEIT/JJJJ (Tage des Jahres).
+   Dokumente: ARBEITSZEIT (Verzeichnis: Mitarbeiter mit Abteilung und Tag der Angabe, Jahre, Importverlauf, Revision) und ARBEITSZEIT/JJJJ (Tage des Jahres).
    Ein Import ersetzt den Zeitraum seiner Datei (erster bis letzter Tag); Tage davor und danach bleiben. Das Verzeichnis
    entscheidet, welche Jahre gelten: die Übernahme schreibt erst die Jahresdokumente, dann das Verzeichnis und löscht leer
    gewordene Jahre zuletzt; die Auswertung liest nur Jahre, die im Verzeichnis stehen. Ein abgebrochener Import kann so
@@ -112,7 +112,7 @@ function az_fehler(array $t): array
 
 /* ---------- Zeitbericht lesen (Importzentrale: daten = { blaetter: [{ name, grid }] }) ---------- */
 
-/* Ergebnis: tage (Schlüssel „pid|JJJJ-MM-TT“ → Tag), personen (pid → name, nr, abt), von, bis, fehler (Zeilen), zeilen (gelesen) */
+/* Ergebnis: tage (Schlüssel „pid|JJJJ-MM-TT“ → Tag), personen (pid → name, nr, abt, abtTag = Tag dieser Angabe), von, bis, fehler (Zeilen), zeilen (gelesen) */
 function az_zeitbericht(array $e): array
 {
     $grid = $e['blaetter'][0]['grid'] ?? null;
@@ -183,8 +183,6 @@ function az_zeitbericht(array $e): array
     $heute = date('Y-m-d');   // heute und später: Tag noch nicht abgeschlossen (laufend)
     foreach ($tage as $key => &$t) $t = az_tag_speichern($t, substr($key, -10) >= $heute);
     unset($t);
-    foreach ($personen as &$p) unset($p['abtTag']);
-    unset($p);
     return ['tage' => $tage, 'personen' => $personen, 'von' => $von, 'bis' => $bis, 'fehler' => $fehler, 'zeilen' => $zeilen];
 }
 /* Gespeicherte Form eines Tages: [Soll, Ist, Abwesenheit, Pause, Saldo, Stempel, Fehler, laufend] (Minuten) */
@@ -285,6 +283,8 @@ function arbeitszeit_import_uebernehmen(array $e, array $me): array
         $index = az_index();
         if ((int)($e['stand'] ?? -1) !== (int)$index['rev']) fail('Die Arbeitszeitdaten wurden inzwischen geändert. Die Vorschau wird neu geladen.', 409);
         $v = az_vergleich($in);
+        // vor dem 27.12.2026 ohne „abtTag“ gespeichert: die Angabe gilt als so jung wie der jüngste gespeicherte Tag
+        $bisher = $index['jahre'] ? end($index['jahre'])['bis'] : '';
         $loeschen = [];
         for ($j = (int)substr($in['von'], 0, 4); $j <= (int)substr($in['bis'], 0, 4); $j++) {
             $jahr = (string)$j;
@@ -301,7 +301,12 @@ function arbeitszeit_import_uebernehmen(array $e, array $me): array
             }
         }
         ksort($index['jahre']);
-        foreach ($in['personen'] as $pid => $p) $index['personen'][$pid] = $p;
+        foreach ($in['personen'] as $pid => $p) {
+            $alt = $index['personen'][$pid] ?? null;
+            // ein älterer Zeitraum und Tage ohne Angabe setzen die Abteilung nicht zurück
+            if ($alt && $alt['abt'] !== '' && $p['abtTag'] < ($alt['abtTag'] ?? $bisher)) $p = ['abt' => $alt['abt'], 'abtTag' => $alt['abtTag'] ?? $bisher] + $p;
+            $index['personen'][$pid] = $p;
+        }
         $zahlen = ['neu' => count($v['neu']), 'geaendert' => count($v['geaendert']), 'entfaellt' => count($v['entfaellt']), 'unveraendert' => count($v['unveraendert'])];
         array_unshift($index['importe'], ['t' => now(), 'von' => $in['von'], 'bis' => $in['bis'], 'quelle' => s($e['quelle'] ?? '', 120) ?? '', 'wer' => $me['name'] ?? $me['username'] ?? '',
                                           'personen' => count($in['personen']), 'tage' => count($in['tage'])] + $zahlen);

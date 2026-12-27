@@ -16,7 +16,7 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Container-Import](containerimport.md) | `containerimport` | 47 | 516 |
 | [HR](hr.md) | `hr` | 14 | 339 |
 | [Marketing](marketing.md) | `marketing` | 4 | 81 |
-| [Controlling](controlling.md) | `controlling` | 17 | 262 |
+| [Controlling](controlling.md) | `controlling` | 17 | 265 |
 | [Versand](versand.md) | `versand` | 4 | 31 |
 | [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 242 |
 | [Sicherheit](sicherheit.md) | `sicherheit` | 9 | 149 |

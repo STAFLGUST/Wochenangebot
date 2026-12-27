@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-17 Dateien, 262 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+17 Dateien, 265 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/module/controlling/arbeitszeit.php`
 
@@ -19,7 +19,7 @@ _Controlling · Bereich Arbeitszeit (Auftrag des Inhabers 02.11.2026)_
 
 **Zeitbericht lesen (Importzentrale: daten = { blaetter: [{ name, grid }] })**
 
-- `az_zeitbericht(e)` – Ergebnis: tage (Schlüssel „pid\|JJJJ-MM-TT“ → Tag), personen (pid → name, nr, abt), von, bis, fehler (Zeilen), zeilen (gelesen)
+- `az_zeitbericht(e)` – Ergebnis: tage (Schlüssel „pid\|JJJJ-MM-TT“ → Tag), personen (pid → name, nr, abt, abtTag = Tag dieser Angabe), von, bis, fehler (Zeilen), zeilen (gelesen)
 - `az_tag_speichern(t, laufend)` – Gespeicherte Form eines Tages: [Soll, Ist, Abwesenheit, Pause, Saldo, Stempel, Fehler, laufend] (Minuten)
 
 **Speicher**
@@ -419,6 +419,9 @@ _Controlling (Modul controlling, Oberfläche controlling.intern unter /module/co
 - `zb(cl, daten, stand)`
 - `text(pg, sel)`
 - `neu(breite, thema, ip)`
+- `tagz(datum, k, g, nr, name, abt, saldo)` – ── Durchsicht Runde 3 (R3A-07 bis R3A-10): Importe, die Gespeichertes nicht still verändern dürfen ──
+- `importiert(*zeilen)`
+- `greta(feld)`
 
 ## `tests/e2e/test_controlling_umsatzdaten.py`
 
