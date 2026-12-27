@@ -656,7 +656,7 @@
   window.addEventListener('blur', mausLos);
   /* fn zeichnet neu; Fokus und Schreibmarke bleiben im selben Feld (Kopfdaten, Artikelzeile, Gruppenkopf) */
   function mitFokus(fn) {
-    const a = document.activeElement, z = a.closest('tr[data-id], [data-gid]');
+    const a = document.activeElement || document.body, z = a.closest('tr[data-id], [data-gid]');
     const feld = /^m-/.test(a.id) ? '#' + a.id : z && a.dataset.f ? `tr[data-id="${CSS.escape(z.dataset.id)}"] [data-f="${a.dataset.f}"]`
       : z && a.dataset.gf ? `[data-gid="${CSS.escape(z.dataset.gid)}"] [data-gf="${a.dataset.gf}"]` : null;
     let sel = null; try { sel = [a.selectionStart, a.selectionEnd]; } catch { /* kein Textfeld */ }
@@ -2176,7 +2176,7 @@
     if (weg) { document.activeElement?.blur(); for (const d of $$('dialog[open]')) d.close(); }
     if (!waehlbar(curOffer)) curOffer = OSTD;
     if (!ro) { stellenErgaenzen(); stellenErgaenzen(base); }   // auch für einen Entwurf ohne Stellen und neue Angebote mit eigener Artikelliste
-    if (weg) { renderGroups(); renderMhd(); toast(`„${weg}“ gibt es nicht mehr – gewählt ist jetzt das Wochenangebot.`, 7000); }
+    if (weg) { renderOfferBar(); renderGroups(); renderMhd(); toast(`„${weg}“ gibt es nicht mehr – gewählt ist jetzt das Wochenangebot.`, 7000); }
   }
   /* Adresse der Angebotsseite auf diesem Host (Angebotsseite, Vorschau, Kundenangebot). Ausdrücklich index.html statt „../“:
      Auf den Hosts der zentralen Anmeldung (angebot.dashboard-stafl.de) leitet der Webserver „/“ in den Eingabebereich um

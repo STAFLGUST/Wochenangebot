@@ -309,7 +309,7 @@
     l.busy = true; sperren(l);
     try {
       if (l.art.inTeilen && !(await teileSenden(l, btn))) return;
-      if (l.art.inTeilen) btn.textContent = 'Wird übernommen …';
+      btn.textContent = 'Wird übernommen …';
       l.schreibt = true; sperren(l);
       const r = await api('import_uebernehmen', { body: { ...datenAnfrage(), stand: l.vorschau.stand } });
       if (lauf !== l) return;
