@@ -74,7 +74,7 @@ After=docker.service
 Type=oneshot
 # Nach einem Rückfall auf einen älteren Stand gibt es das Skript nicht: dann still auslassen
 ExecStart=/bin/sh -c '[ ! -f $BASIS/deploy/server-ereignisse.sh ] || exec sh $BASIS/deploy/server-ereignisse.sh jetzt'
-TimeoutStartSec=5min
+TimeoutStartSec=6min
 Nice=10
 UNIT
   cat > "$UNITS/$TIMER.timer" <<'UNIT'

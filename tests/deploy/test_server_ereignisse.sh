@@ -31,6 +31,7 @@ for n, z in enumerate(open(T + '/journal', encoding='utf-8') if os.path.exists(T
     kennung, uid, text = json.loads(z)
     if ab and n <= int(ab[1:]): continue
     if not (kennung in ('sshd', 'sshd-session') and uid == 0 or kennung in ('sudo', 'su')): continue
+    if text == 'BINAER': text = [255, 254]   # so liefert journalctl Meldungen, die kein Text sind
     print(json.dumps({'__CURSOR': 'z%d' % n, '__REALTIME_TIMESTAMP': str(int(time.time() * 1e6)), 'SYSLOG_IDENTIFIER': kennung, 'MESSAGE': text}))
 PY
 cat > "$T/bin/docker" <<'STUB'
@@ -146,7 +147,7 @@ j sshd 0 'Accepted password for root from 203.0.113.9 port 80 ssh2'
 lauf jetzt
 ok "viele Adressen: höchstens zehn einzeln, der Rest als eine Zahl; wer danach hineinkam, steht vorn" '[ "$(grep -c "^sshfehler" "$M")" = 11 ] && [ "$(grep "^sshfehler" "$M" | head -1)" = "sshfehler 40 203.0.113.9" ] && zeile "sshfehler 16 -"'
 AUS=$(lies vorfaelle)
-ok "Anmeldung nach Fehlversuchen: schwerer Vorfall mit der Zahl" 'echo "$AUS" | grep -q "^ssh:203.0.113.0/24 | 2 | .*mit Passwort.*dazu 40 Fehlversuche von dort"'
+ok "Anmeldung nach Fehlversuchen: schwerer Vorfall mit der Zahl" 'echo "$AUS" | grep -q "^ssh-raten:203.0.113.9 | 2 | .*mit Passwort.*dazu 40 Fehlversuche von dort"'
 
 # ── Container, Netzsperre, Platte ──
 printf '%s /wa-app-1 5\n%s /wa-app-mitarbeiter-1 0\n' "$A" "$B" > "$T/container"; printf 'die %s 137\ndie %s 0\n' "$A" "$B" > "$T/ereignisse"
@@ -206,7 +207,7 @@ p = sys.argv[1]; s = open(p, encoding='utf-8').read(); s, n = re.subn(r'^FRIST =
 PY
 VORHER=$(sed 's/.*"zeiger": "\([^"]*\)".*/\1/' "$T/zustand/stand.json"); touch "$T/journal-haengt"; lauf jetzt
 ok "Journal hängt: nach der Frist weiter, der Zeiger bleibt" '[ $CODE = 0 ] && zeile "quelle journal fehlt" && grep -q "\"zeiger\": \"$VORHER\"" "$T/zustand/stand.json"'
-rm "$T/journal-haengt"; for i in $(seq 1 40); do j sshd 0 'Server listening on 0.0.0.0 port 22.'; done
+rm "$T/journal-haengt"; for i in $(seq 1 40); do j sudo 1000 BINAER; done
 j sshd 0 'Accepted publickey for root from 198.51.100.202 port 5 ssh2: x'
 lauf jetzt; AUS=$(lies karte; lies quelle)
 ok "mehr Einträge, als ein Lauf liest: Karte und Quelle nennen den Rückstand" 'zeile "rueckstand [0-9]{10}" && echo "$AUS" | grep -q "^warn | Journal im Rückstand" && ! zeile "ssh .*"'

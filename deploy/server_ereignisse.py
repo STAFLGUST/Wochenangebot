@@ -87,8 +87,8 @@ def journal(zeiger):
                 zeit = int(e['__REALTIME_TIMESTAMP']) // 1000000
             except (ValueError, KeyError, TypeError):
                 continue   # vom Ende der Frist abgeschnitten
-            if isinstance(e.get('MESSAGE'), str):
-                eintraege.append((e.get('SYSLOG_IDENTIFIER'), e['MESSAGE'], zeit))
+            text = e.get('MESSAGE')   # binäre Meldungen liefert journalctl als Zahlenliste: mitzählen, damit der Zeiger auch an ihnen vorbeikommt
+            eintraege.append((e.get('SYSLOG_IDENTIFIER'), text if isinstance(text, str) else '', zeit))
             voll = len(eintraege) >= JOURNAL_MAX
             if voll:
                 break

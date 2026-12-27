@@ -128,17 +128,18 @@ const LOG_KUNDENDATEN_TEXT = ['customers' => 'Kundendaten geändert', 'kunde_log
    (aus Name und Zeitraum ließe sich auf Krankheit schließen), ohne „CRM ansehen“ und ohne „Kunden ansehen“ die Vorgänge des CRM
    (Kundenblätter tragen Umsatz und Deckungsbeitrag je Kunde). Ohne Zugang zum Angebot zeigen dessen Vorgänge (LOG_ANGEBOT) den
    Text ohne Detailliste – dort stehen Kundenpreise „alt → neu“ (GR-002, wie draft und versand_vorschau). Meldungen der Abwehrzentrale
-   (Adressen, Schwachstellen des Servers) nur mit „Sicherheit ansehen“. Jeder Leser derselben Daten setzt damit dieselbe Bedingung
+   (Adressen, Schwachstellen des Servers) nur mit „Sicherheit ansehen“; $abwehr: ausdrücklich zeigen – die Benachrichtigung
+   „Sicherheitsereignisse“, deren Empfänger ein Administrator bestimmt. Jeder Leser derselben Daten setzt damit dieselbe Bedingung
    serverseitig durch (GR-103). */
 const LOG_ANGEBOT = ['draft', 'import', 'publish', 'offers', 'discard', 'history'];
-function protokoll_maskieren(array $entries, array $me): array
+function protokoll_maskieren(array $entries, array $me, bool $abwehr = false): array
 {
     $kunden = may($me, 'kunden.sehen');
     $hr = may($me, 'hr.verwalten');
     // Vorgangsarten, die dieser Leser nur als Vorgang sieht
     $nur = array_filter(['crm' => $kunden || may($me, 'crm.sehen') ? null : 'Vorgang im CRM', 'hr' => $hr ? null : 'Vorgang der Urlaubsverwaltung']);
     $angebot = modul_zugang_frei($me, 'angebot');
-    $abwehr = may($me, 'sicherheit.sehen');
+    $abwehr = $abwehr || may($me, 'sicherheit.sehen');
     if ($kunden && !$nur && $angebot && $abwehr) return $entries;
     foreach ($entries as &$e) {
         if (!$abwehr && ($e['u'] ?? '') === ABWEHR_WER['username'] && ($e['r'] ?? '') === ABWEHR_WER['role']) { $e['s'] = 'Meldung der Abwehrzentrale'; unset($e['d']); $e['masked'] = true; }

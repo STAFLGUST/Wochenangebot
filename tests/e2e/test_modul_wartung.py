@@ -60,7 +60,7 @@ st, r = A.call('modul_wartung_save', {'bereich': 'einkauf.intern', 'active': Tru
 check('nicht freigegebener Bereich abgewiesen (Wartung ohne Wirkung)', st == 422 and 'nicht freigegeben' in r.get('error', ''), r)
 check('Sicherheitszentrale (mit dem Reiter System) nicht sperrbar (Aussperrschutz)', 'Aussperrung' in A.call('modul_wartung_save', {'bereich': 'sicherheit.intern', 'active': True, 'grund': 'Test'})[1].get('error', ''))
 check('frühere Oberfläche Verwaltung → System gibt es nicht mehr', A.call('modul_wartung_save', {'bereich': 'verwaltung.system', 'active': True, 'grund': 'Test'})[0] == 422)
-check('ungültige Uhrzeit abgewiesen', A.call('modul_wartung_save', {'bereich': 'angebot.eingabe', 'active': True, 'grund': 'Test', 'until': 'morgen'})[0] == 422)
+check('ungültige Uhrzeit abgewiesen, auch ein zweistelliges Jahr', all(A.call('modul_wartung_save', {'bereich': 'angebot.eingabe', 'active': True, 'grund': 'Test', 'until': u})[0] == 422 for u in ('morgen', '0027-01-04T15:00')))
 
 # ── Geplante Wartung: wirkt erst ab Beginn ──
 spaeter = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
