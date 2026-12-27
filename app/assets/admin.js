@@ -1850,7 +1850,7 @@
       $(`[data-gid="${CSS.escape(g.id)}"] [data-act="${act}"]`)?.focus();
     } else if (act === 'g-del') {
       const mem = model.items.filter((i) => gruppeIn(i, curOffer) === g.id && inOffer(i, curOffer));
-      const nur = mem.filter((i) => otherOffers(i).length === 0).length;
+      const nur = mem.filter((i) => !offersOf(i).some((o) => o !== curOffer)).length;   // auch Angebote, die dem Wochenangebot folgen, behalten den Artikel (entfernen)
       if (mem.length && !(await confirmBox('Gruppe aus diesem Angebot entfernen?', `Die ${plural(mem.length, 'Artikel', 'Artikel')} der Gruppe „${esc(g.name)}“ werden aus „${esc(offerName(curOffer))}“ entfernt.${nur ? ` ${plural(nur, 'Artikel steht', 'Artikel stehen')} in keinem anderen Angebot und ${nur === 1 ? 'wird' : 'werden'} gelöscht.` : ''} Andere Angebote bleiben unverändert.`, 'Entfernen', true))) return;
       // der Abgleich kann den Entwurf während der Rückfrage ersetzt haben: Artikel und Gruppe über ihre ID neu holen
       const weg = mem.map((i) => iById(i.id)).filter((i) => i && gruppeIn(i, curOffer) === g.id && inOffer(i, curOffer));

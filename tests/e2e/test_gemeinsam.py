@@ -207,6 +207,12 @@ with sync_playwright() as pw:
                 it.setdefault('variants', {})[oid] = {'status': 'value', 'value': 5.55}
         assert A.call('save_draft', {'model': m, 'revision': d['revision']})[0] == 200
 
+    # Kundenangebote, die dem Wochenangebot folgen, behalten die Artikel: „werden gelöscht“ wäre falsch (R2B-14)
+    a.locator('#groups section.gcard').nth(2).locator('[data-act="g-del"]').click(); a.wait_for_selector('#dlg-confirm[open]')
+    frage = a.inner_text('#confirm-body p')
+    check('group question does not announce a deletion that will not happen', any(o['fallback'] == 'standard' for o in A.call('offers')[1]['offers']) and 'entfernt' in frage and 'gelöscht' not in frage, frage)
+    a.click('#confirm-body [data-v="0"]'); a.wait_for_selector('#dlg-confirm', state='hidden')
+
     ANDERER = I6
     angebote_setzen(lambda l: l + [{'id': 'kiosk', 'name': 'Kiosk', 'fallback': 'hidden', 'gruppen': []}, {'id': 'markt', 'name': 'Markt', 'fallback': 'hidden', 'gruppen': []}])
     for oid in ('kiosk', 'markt'):
