@@ -130,9 +130,11 @@
     if (fokus) { const el = body.querySelector(fokus); if (el) el.focus(); }
     standZeigen();
   }
+  const vorlageOffen = () => !!z.vorlage && !gleich(z.vorlage, z.vorlageStart);
+  const wahlOffen = () => !gleich([z.wahl, z.angepasst ? z.entwurf : null], z.start);
   function standZeigen() {
-    const geaendert = z.reiter === 'vorlagen' ? !!z.vorlage && !gleich(z.vorlage, z.vorlageStart) : !gleich([z.wahl, z.angepasst ? z.entwurf : null], z.start);
-    if (geaendert) dlg.dataset.geaendert = '1'; else { delete dlg.dataset.geaendert; delete dlg.dataset.warnung; }
+    const geaendert = z.reiter === 'vorlagen' ? vorlageOffen() : wahlOffen();
+    if (vorlageOffen() || wahlOffen()) dlg.dataset.geaendert = '1'; else { delete dlg.dataset.geaendert; delete dlg.dataset.warnung; }
     const el = body.querySelector('#ds-stand');
     if (el) { el.textContent = geaendert ? 'Geändert – noch nicht gespeichert' : ''; el.classList.toggle('geaendert', geaendert); }
   }
@@ -197,7 +199,8 @@
       Object.assign(z.daten, { offen: r.offen, freigegeben: r.freigegeben });
       uebernehmen(r.wahl, r.wirksam);
       delete dlg.dataset.geaendert;
-      dlg.close();
+      // im anderen Reiter ist noch eine Vorlage in Arbeit: dorthin statt schließen, sonst wäre sie weg
+      if (vorlageOffen()) { z.reiter = 'vorlagen'; z.fehler = 'Diese Vorlage ist noch nicht gespeichert.'; zeichnen(); vorschau(true); } else dlg.close();
       const name = r.wahl ? (z.daten.vorlagen.find((v) => v.id === r.wahl.vorlage) || { name: 'Standard' }).name + (r.wahl.anpassung ? ' (angepasst)' : '') : 'Standard';
       const wann = !r.offen ? '' : z.einzel ? (r.freigegeben ? ' – für den Kunden sichtbar nach Speichern des Einzelangebots' : ' – für den Kunden sichtbar mit der Freigabe') : ' – für Kunden sichtbar nach „Veröffentlichen“';
       toast(`Design von „${z.name}“ gespeichert: ${name}${wann}.`, 6000);
@@ -253,11 +256,14 @@
     if (t.id === 'ds-anpassen') { z.angepasst = true; zeichnen('.ds-editor [data-ds="format"][aria-checked="true"]'); vorschau(); return; }
     if (t.id === 'ds-zuruecksetzen') { z.angepasst = false; z.entwurf = basis(z.wahl); zeichnen('#ds-anpassen'); vorschau(); return; }
     const a = t.dataset.ds, i = +t.dataset.i, d = aktuell();
-    if (a === 'reiter') { z.reiter = t.dataset.wert; z.vorlage = null; z.fehler = ''; zeichnen('#ds-r-' + z.reiter); vorschau(true); return; }
+    if (a === 'reiter') { z.reiter = t.dataset.wert; z.fehler = ''; zeichnen('#ds-r-' + z.reiter); vorschau(true); return; }
     if (a === 'ansicht') { z.ansicht = t.dataset.wert; for (const b of body.querySelectorAll('[data-ds="ansicht"]')) b.setAttribute('aria-checked', String(b === t)); vorschau(true); return; }
     if (a === 'speichern') { speichern(t); return; }
     if (a === 'v-neu') { z.vorlage = { id: '', name: '', ...kopie(z.daten.standard) }; z.vorlageStart = kopie(z.vorlage); zeichnen('#ds-name'); vorschau(); return; }
-    if (a === 'v-zurueck') { z.vorlage = null; z.fehler = ''; zeichnen(); vorschau(true); return; }
+    if (a === 'v-zurueck') {
+      if (vorlageOffen() && !(await confirmBox('Änderungen verwerfen?', 'Die Vorlage ist noch nicht gespeichert.', 'Verwerfen', true))) return;
+      z.vorlage = null; z.fehler = ''; zeichnen(); vorschau(true); return;
+    }
     if (a === 'v-speichern') { vorlageSpeichern(t); return; }
     const vid = t.closest('.ds-v') && t.closest('.ds-v').dataset.id, v = vid && z.daten.vorlagen.find((x) => x.id === vid);
     if (a === 'v-bearbeiten' && v) { z.vorlage = kopie({ id: v.id, name: v.name, raster: v.raster, abschnitte: v.abschnitte }); z.vorlageStart = kopie(z.vorlage); zeichnen('#ds-name'); vorschau(); return; }
