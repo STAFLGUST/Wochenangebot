@@ -93,8 +93,8 @@
           <small class="hr-fld-hint" id="hr-vertretung-hint">Steht in jedem Urlaubsantrag fest und muss im Zeitraum da sein – der Mitarbeiter kann sie nicht ändern, aber eine zusätzliche Vertretung wählen. Leer: wählt selbst.</small></label>
         <div class="span2 hr-tage-feld"><span class="hr-lbl">Arbeitstage</span><div class="hr-tage">${WT.map((w, i) => `<label class="check"><input type="checkbox" name="hr_tag" value="${i + 1}"${at.includes(i + 1) ? ' checked' : ''}${aus}> ${w}</label>`).join('')}</div>
           ${tageSeit(p) ? `<small class="hr-fld-hint">Gilt ab ${esc(datumDe(tageSeit(p)))}. Davor: ${esc(p.arbeitstageFrueher.map((a) => `${tageListe(a.tage)} (bis ${datumDe(a.bis)})`).join(', '))}</small>` : ''}
-          <label class="fld hr-tage-ab" hidden><span>Neue Arbeitstage gültig ab</span><input name="hr_tage_ab" type="date" value="${heuteIso()}">
-            <small class="hr-fld-hint">Davor rechnet das Urlaubskonto weiter mit den bisherigen Arbeitstagen.</small></label></div>
+          <label class="fld hr-tage-ab"${tageSeit(p) ? '' : ' hidden'}><span>Arbeitstage gültig ab</span><input name="hr_tage_ab" type="date" value="${tageSeit(p)}"${aus}>
+            <small class="hr-fld-hint">Davor rechnet das Urlaubskonto mit den bisherigen Arbeitstagen. Ein falscher Tag lässt sich hier jederzeit berichtigen.</small></label></div>
         <label class="fld"><span>Urlaubsanspruch ${JAHR} <small class="muted">(volles Jahr laut Vertrag)</small></span><input name="hr_anspruch" type="number" min="0" max="100" step="0.5" value="${esc(jv.anspruch ?? (p && (p.konto.anspruchVoll ?? p.konto.anspruch) ? (p.konto.anspruchVoll ?? p.konto.anspruch) : ''))}" aria-describedby="hr-eintritt-hint"${aus}></label>
         <label class="fld"><span>Übertrag aus ${JAHR - 1}</span><input name="hr_uebertrag" type="number" min="-100" max="100" step="0.5" value="${esc(jv.uebertrag ?? '')}" placeholder="${p ? 'automatisch (' + esc(zahl(p.konto.uebertrag)) + ')' : 'automatisch'}"${aus}></label>
         <small class="hr-fld-hint span2" id="hr-eintritt-hint">${esc(eintrittText(p))}</small>
@@ -118,11 +118,18 @@
       + (a.mindest ? ' (gesetzlicher Mindesturlaub, weil vor dem 01.07. eingetreten).' : '.');
   }
 
-  /* Arbeitstage geändert: nach dem ersten Tag fragen, ab dem sie gelten (neue Mitarbeiter: gelten von Anfang an) */
+  /* Arbeitstage geändert: nach dem ersten Tag fragen, ab dem sie gelten (ohne gespeicherte Angaben: von Anfang an). Vorgabe heute;
+     ist noch kein Anspruch eingetragen (Mitarbeiter bisher nur angelegt), der Jahresbeginn – Mo–Fr war dann nur die Voreinstellung */
   const tageGewaehlt = (form) => [...form.querySelectorAll('[name="hr_tag"]:checked')].map((x) => Number(x.value));
+  const tageVorgabe = (p) => (Object.values(p.jahre).some((j) => j.anspruch !== null) ? [heuteIso(), tageSeit(p)].sort()[1] : `${JAHR}-01-01`);
   document.addEventListener('change', (e) => {
     const teil = e.target.name === 'hr_tag' && e.target.closest('#hr-teil'), p = teil && person(teil.dataset.uid);
-    if (p) teil.querySelector('.hr-tage-ab').hidden = String(tageGewaehlt(teil)) === String(p.arbeitstage);
+    if (!p || !p.gespeichert) return;
+    const ab = teil.querySelector('.hr-tage-ab'), neu = String(tageGewaehlt(teil)) !== String(p.arbeitstage);
+    if (neu === (ab.dataset.neu === '1')) return;   // weitere Haken lassen den gewählten Tag stehen
+    ab.dataset.neu = neu ? '1' : '';
+    ab.hidden = !neu && !tageSeit(p);
+    ab.querySelector('input').value = neu ? tageVorgabe(p) : tageSeit(p);
   });
 
   /* HR-Angaben aus dem Formular speichern (nach dem Speichern des Mitarbeiters, mit dessen Kennung) */
@@ -137,7 +144,7 @@
       vertretung: wert('hr_vertretung') || null, eintritt: wert('hr_eintritt') || null, geburtsdatum: wert('hr_geburtsdatum') || null };
     if (!form.querySelector('.hr-tage-ab').hidden) {
       body.arbeitstageAb = wert('hr_tage_ab');
-      if (!body.arbeitstageAb) throw new Error('Bitte den ersten Tag wählen, ab dem die neuen Arbeitstage gelten.');
+      if (!body.arbeitstageAb) throw new Error('Bitte den ersten Tag wählen, ab dem die Arbeitstage gelten.');
     }
     // Abteilung: Nummer aus den Stammdaten („=“ = bisherige Angabe ohne Eintrag dort, bleibt unverändert) oder freier Text
     const abtSel = form.querySelector('[name="hr_abteilungNr"]');

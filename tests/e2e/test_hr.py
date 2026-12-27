@@ -3255,10 +3255,41 @@ aufraeumen(ids['rita'])
 PHP_TAGE = ("define('WA_API', true); function store_read($n) { return []; } require $argv[1]; $p = hr_person_norm(['id' => 'p', 'eintritt' => '2026-03-01', 'jahre' => ['2026' => ['anspruch' => 30]]]);"
             "$o = [hr_anspruch_info($p, 2026)['mindest']]; foreach (json_decode($argv[2], true) as [$t, $ab]) { $p = hr_person_norm(array_merge($p, hr_arbeitstage_ab($p, $t, $ab)));"
             "$o[] = array_map(function ($a) { return $a['bis'] . ':' . implode('', $a['tage']); }, $p['arbeitstageFrueher']); } $p['eintritt'] = '2026-06-15'; $o[] = hr_anspruch_info($p, 2026)['tage']; echo json_encode($o);")
-pt_ = json.loads(subprocess.run(['php', '-r', PHP_TAGE, HR_PHP, json.dumps([[[1, 2, 3, 4], '2027-01-01'], [[1, 3, 5], '2027-07-01'], [[1, 2], '2027-03-01'], [[1, 2, 3, 4], '2027-02-01']])],
+pt_ = json.loads(subprocess.run(['php', '-r', PHP_TAGE, HR_PHP, json.dumps([[[1, 2, 3, 4], '2027-01-01'], [[1, 3, 5], '2027-07-01'], [[1, 2], '2027-03-01'], [[1, 2, 3, 4], '2027-02-01'],
+                                                                             [[1, 2, 3, 4], '2027-04-01'], [[1, 2, 3, 4], '2026-06-01']])],
                                 check=True, capture_output=True, text=True).stdout)
-check('Mehrere Wechsel: Abschnitte aufsteigend, ein früherer Wechsel ersetzt spätere, gleiche Tage verschmelzen; Mindesturlaub im Eintrittsjahr nach den damaligen fünf Tagen',
-      pt_ == [False, ['2026-12-31:12345'], ['2026-12-31:12345', '2027-06-30:1234'], ['2026-12-31:12345', '2027-02-28:1234'], ['2026-12-31:12345'], 20], pt_)
+check('Mehrere Wechsel: Abschnitte aufsteigend, ein früherer Wechsel ersetzt spätere, gleiche Tage verschmelzen, ihr Beginn lässt sich nach hinten und vorn berichtigen; Mindesturlaub im Eintrittsjahr nach den damaligen Tagen',
+      pt_ == [False, ['2026-12-31:12345'], ['2026-12-31:12345', '2027-06-30:1234'], ['2026-12-31:12345', '2027-02-28:1234'], ['2026-12-31:12345'],
+              ['2027-03-31:12345'], ['2026-05-31:12345'], 16], pt_)
+
+# R3A-01/02: die ersten Angaben eines Mitarbeiters gelten von Anfang an, ein falsches „gültig ab“ lässt sich berichtigen
+for u, n in (('nadja', 'Nadja Neu'), ('ole', 'Ole Angelegt')):
+    st, r_ = A.call('user_save', {'id': '', 'name': n, 'username': u, 'role': 'viewer', 'active': True, 'password': 'Durchsicht-Zugang-77', 'mustChange': False})
+    assert st == 200, r_
+ids = {u['username']: u['id'] for u in A.call('users')[1]['users']}
+pers_ = lambda u_, j_=Y: next(p_ for p_ in P.call(f'mitarbeiter_hr&jahr={j_}')[1]['personen'] if p_['id'] == ids[u_])   # noqa: E731
+angaben('nadja', jahr=Y, anspruch=24, eintritt=f'{Y}-06-01', arbeitstage=[1, 2, 3, 4], arbeitstageAb=f'{Y}-09-01')
+eintragen(ids['nadja'], 'U', montag(Y, 7, 2), montag(Y, 7, 2) + dt.timedelta(days=11))   # zwei Wochen Mo–Do = 8 Tage
+n_ = pers_('nadja')
+check('Erste Angaben (Eintritt 01.06., 24 Tage, Mo–Do): gelten von Anfang an – Mindesturlaub 16, zwei Wochen Urlaub 8 Tage (R3A-01)',
+      n_['arbeitstageFrueher'] == [] and [n_['konto'][f_] for f_ in ('anspruch', 'geplant', 'rest')] == [16, 8, 8], (n_['arbeitstageFrueher'], n_['konto']))
+angaben('nadja', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=f'{Y}-10-01')
+stand_ = []
+for ab_ in (f'{Y}-07-01', f'{Y}-11-01', f'{Y}-11-01'):
+    angaben('nadja', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=ab_)
+    n_ = pers_('nadja'); stand_.append((n_['arbeitstageFrueher'], n_['konto']['geplant']))
+check('Falsches „gültig ab“ bei gleichen Arbeitstagen berichtigt, nach vorn und nach hinten: der Urlaub im Juli zählt 10 bzw. 8 Tage (R3A-02)',
+      stand_ == [([{'bis': f'{Y}-06-30', 'tage': [1, 2, 3, 4]}], 10)] + [([{'bis': f'{Y}-10-31', 'tage': [1, 2, 3, 4]}], 8)] * 2, stand_)
+lg_ = json.dumps(A.call('log')[1], ensure_ascii=False)
+check('… im Protokoll steht jede Berichtigung einmal, Speichern ohne Änderung nicht', [lg_.count(f'(Arbeitstage ab 01.{m_}.{Y}: Mo Di Mi Do Fr)') for m_ in ('10', '07', '11')] == [1, 1, 1], lg_[:900])
+angaben('nadja', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb='1995-04-01')
+check('… Beginn vor 2000 (langjährige Mitarbeiter): gilt für alle Zeit', pers_('nadja')['arbeitstageFrueher'] == [], pers_('nadja')['arbeitstageFrueher'])
+hr(ids['paul'], arbeitstage=[1, 2, 3, 4, 5]); hr(ids['paul'], arbeitstage=[1, 2, 3, 4], arbeitstageAb=f'{Y}-01-01')
+eigen_ = [P.call('mitarbeiter_hr_save', {'nutzer': ids['paul'], 'rev': P.call('mitarbeiter_hr')[1]['rev'], 'arbeitstage': [1, 2, 3, 4], 'arbeitstageAb': ab_})[0] for ab_ in (f'{Y}-02-01', f'{Y}-01-01')]
+check('… den eigenen Beginn ändert nur eine andere Person (Vier-Augen-Prinzip), unverändert geschickt stört er nicht', eigen_ == [403, 200] and pers_('paul')['arbeitstageFrueher'][0]['bis'] == f'{Y - 1}-12-31', eigen_)
+rev = P.call('mitarbeiter_hr')[1]['rev']
+hr(ids['paul'], arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=f'{Y}-01-01')
+aufraeumen(ids['nadja']); angaben('nadja', aktiv=False)
 
 # HRC-05: wer in der Zeit selbst jemanden vertritt – Hinweis für Genehmigende und Konflikt in der Jahresplanung, keine Ablehnung
 angaben('rita', vertretung=ids['viktor']); angaben('viktor', abteilung='Durchsicht Zwei')   # Viktor vertritt Rita fest, andere Abteilung
@@ -3349,8 +3380,29 @@ with sync_playwright() as p:
     rita_dialog()
     txt_ = pg.inner_text('#dlg-hr-person .hr-tage-feld')
     check('… gespeichert: Liste und Dialog nennen den Beginn und die bisherigen Tage; 390 px ohne waagerechtes Scrollen', f'Gilt ab 01.01.{Y + 1}. Davor: Mo Di Mi Do Fr (bis 31.12.{Y})' in txt_ and breit_ <= 391, (txt_, breit_))
-    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_gespeichert.png'))
-    pg.click('#dlg-hr-person [data-close]')
+    # R3A-02: der gespeicherte Beginn steht im Feld und lässt sich berichtigen, ohne die Arbeitstage zu ändern
+    da_ = pg.is_visible('.hr-tage-ab') and pg.input_value('[name="hr_tage_ab"]')
+    pg.locator('.hr-tage-ab').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_gespeichert.png'))
+    pg.fill('[name="hr_tage_ab"]', f'{Y + 1}-04-01')
+    pg.click('#dlg-hr-person button[type="submit"]'); pg.wait_for_selector('#dlg-hr-person', state='hidden')
+    pg.wait_for_selector(f'tr[data-hr-uid="{ids["rita"]}"]:has-text("ab 01.04.{Y + 1}")')
+    check('… Feld zeigt den gespeicherten Beginn; ein anderer Tag berichtigt ihn (R3A-02)', da_ == f'{Y + 1}-01-01' and pers_('rita')['arbeitstageFrueher'] == [{'bis': f'{Y + 1}-03-31', 'tage': [1, 2, 3, 4, 5]}], (da_, pers_('rita')['arbeitstageFrueher']))
+
+    # R3A-01: Ole hat noch keine Angaben – kein Datum, die Arbeitstage gelten von Anfang an; nur angelegt (ohne Anspruch): Vorgabe Jahresbeginn statt heute
+    def ole_dialog():
+        pg.reload(); pg.click('#vt-users'); pg.wait_for_selector(f'tr[data-hr-uid="{ids["ole"]}"]')
+        pg.click(f'tr[data-hr-uid="{ids["ole"]}"] button'); pg.wait_for_selector('#dlg-hr-person[open] [name="hr_tag"]')
+        pg.uncheck('#dlg-hr-person [name="hr_tag"][value="5"]')
+
+    ole_dialog(); neu_ = pg.is_hidden('.hr-tage-ab')
+    angaben('ole', arbeitstage=[1, 2, 3, 4, 5], jahr=Y - 1, anspruch='', uebertrag='')   # wie „Mitarbeiter anlegen“ des Administrators
+    ole_dialog(); vorgabe_ = pg.input_value('[name="hr_tage_ab"]') if pg.is_visible('.hr-tage-ab') else None
+    pg.fill('[name="hr_tage_ab"]', f'{Y - 1}-02-01'); pg.uncheck('#dlg-hr-person [name="hr_tag"][value="4"]'); bleibt_ = pg.input_value('[name="hr_tage_ab"]')
+    pg.fill('[name="hr_anspruch"]', '24')
+    pg.click('#dlg-hr-person button[type="submit"]'); pg.wait_for_selector('#dlg-hr-person', state='hidden')
+    check('Erste Angaben: kein „gültig ab“; nur angelegter Mitarbeiter: Vorgabe Jahresbeginn, weitere Haken lassen den gewählten Tag stehen (R3A-01)', neu_ and vorgabe_ == f'{Y - 1}-01-01' and bleibt_ == f'{Y - 1}-02-01'
+          and pers_('ole')['arbeitstage'] == [1, 2, 3] and pers_('ole')['arbeitstageFrueher'] == [{'bis': f'{Y - 1}-01-31', 'tage': [1, 2, 3, 4, 5]}], (neu_, vorgabe_, bleibt_, pers_('ole')))
+    angaben('ole', aktiv=False)
     # HRC-01/02/05: Karte unter „Anträge“ (Überzug, „Vertritt selbst“), getrennte Notizen in Liste, Dialog und „Mein Urlaub“
     angaben('rita', jahr=Y, anspruch=5, uebertrag=3, vertretung=ids['viktor']); angaben('viktor', vertretung=ids['rita'])
     V_ANTRAG = VI.call('hr_antrag', {'von': iso(AUG), 'bis': iso(AUG + dt.timedelta(days=4))})[1]['eintrag']['id']

@@ -111,9 +111,11 @@ function hr_arbeitstage(array $p, string $d): array
     return $p['arbeitstage'];
 }
 /* Neue Arbeitstage ab einem Tag (Felder für hr_angaben_setzen): davor bleibt alles, wie es war – sonst änderte sich genommener
-   Urlaub vergangener Jahre und damit der Übertrag. Später beginnende Abschnitte entfallen. */
+   Urlaub vergangener Jahre und damit der Übertrag. Später beginnende Abschnitte entfallen. Dieselben Arbeitstage ab einem
+   anderen Tag berichtigen den Beginn: bis dahin gelten die davor. */
 function hr_arbeitstage_ab(array $p, array $tage, string $ab): array
 {
+    if ($tage === $p['arbeitstage'] && $p['arbeitstageFrueher']) $p['arbeitstage'] = array_pop($p['arbeitstageFrueher'])['tage'];
     $bis = hr_plus($ab, -1);
     $frueher = array_values(array_filter($p['arbeitstageFrueher'], function ($a) use ($bis) { return $a['bis'] < $bis; }));
     $frueher[] = ['bis' => $bis, 'tage' => hr_arbeitstage($p, $bis)];
@@ -844,7 +846,7 @@ function hr_eigene_angaben_pruefen(array &$werte, ?int &$jahr, ?array &$jv, stri
     foreach (hr_personal()['personen'] as $x) if ($x['nutzer'] === $uid) { $ist = $x; break; }
     $ist = $ist ?? hr_person_norm(['id' => $uid, 'nutzer' => $uid, 'aktiv' => !nutzer_hat_zugang($u) || !empty($u['active'])]);
     $nein = 'Ihre eigenen Urlaubsangaben (Anspruch, Übertrag, Verfall, Arbeitstage, Urlaubsplan, Personalnummer, Vertretung, Eintritt) ändert eine andere Person der Personalstelle.';
-    foreach (['aktiv', 'arbeitstage', 'personalnummer', 'verfall', 'vertretung', 'eintritt'] as $f) {
+    foreach (['aktiv', 'arbeitstage', 'arbeitstageFrueher', 'personalnummer', 'verfall', 'vertretung', 'eintritt'] as $f) {
         if (!array_key_exists($f, $werte)) continue;
         if ($werte[$f] !== $ist[$f]) fail($nein, 403);
         unset($werte[$f]);
