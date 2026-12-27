@@ -480,6 +480,12 @@
       toast('Mindestens eine Menge – sonst „Kein Bedarf“ wählen.', true); eingabenZurueck(id); return null;
     });
   }
+  /* Rückfrage „Wirklich zurücksetzen?“ beenden */
+  function frageWeg() {
+    const b = S.zurueckFrage && $(`[data-zurueck="${CSS.escape(S.zurueckFrage)}"]`);
+    S.zurueckFrage = ''; clearTimeout(S.zurueckTimer);
+    if (b) { b.textContent = 'Zurücksetzen'; b.classList.remove('frage'); }
+  }
   const finde = (id) => (sicht() || S.woche).gruppen.flatMap((g) => g.maerkte).find((x) => x.id === id);
   $('#rw-w-gruppen').addEventListener('click', async (ev) => {
     const t = ev.target.closest('button'); if (!t || t.disabled) return;
@@ -487,13 +493,13 @@
     if (t.dataset.zurueck) {   // Antwort zurücksetzen (wieder offen): erst nachfragen, zweiter Klick setzt zurück
       const id = t.dataset.zurueck;
       if (S.zurueckFrage !== id) {
+        frageWeg();
         S.zurueckFrage = id; t.textContent = zurueckFrageText(); t.classList.add('frage');
-        clearTimeout(S.zurueckTimer);
-        S.zurueckTimer = setTimeout(() => { if (S.zurueckFrage !== id) return; S.zurueckFrage = ''; const b = $(`[data-zurueck="${CSS.escape(id)}"]`); if (b) { b.textContent = 'Zurücksetzen'; b.classList.remove('frage'); } }, 5000);
+        S.zurueckTimer = setTimeout(frageWeg, 5000);
         return;
       }
       if (ev.detail > 1) return;   // der zweite Klick eines Doppelklicks bestätigt nicht
-      S.zurueckFrage = ''; clearTimeout(S.zurueckTimer);
+      frageWeg();
       sende(id, { status: '', notiz: '' }); return;
     }
     if (t.dataset.vor) {   // künftige Woche aus dem Verlauf: dort die Vorbestellung eintragen

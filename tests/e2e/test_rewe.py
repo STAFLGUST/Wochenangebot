@@ -1405,6 +1405,9 @@ with sync_playwright() as p:
     check('Speichern fehlgeschlagen: „ohne Berechnung“ zeigt wieder den gespeicherten Stand', warte_auf(pg, feld_('data-ob') + '.checked === true'))
     pg.click(f'{zn} [data-notiz]'); pg.keyboard.press('End'); pg.keyboard.type(' oder später'); pg.keyboard.press('Enter')
     check('… Notiz mit Enter ebenso, auch wenn das Feld noch den Fokus hat', warte_auf(pg, feld_('data-notiz', zn) + ".value === 'Lieferung nur bis 8 Uhr'"), pg.input_value(f'{zn} [data-notiz]'))
+    pg.click(f'{zm} [data-zurueck]'); pg.wait_for_selector(f'{zm} [data-zurueck].frage'); pg.click(f'{zm} [data-zurueck]')
+    check('… „Wirklich zurücksetzen?“ heißt wieder „Zurücksetzen“', warte_auf(pg, "document.querySelector('#rw-toast').classList.contains('fehler') && " + feld_('data-zurueck') + ".textContent === 'Zurücksetzen'"),
+          pg.inner_text(f'{zm} [data-zurueck]'))
     pg.unroute('**/api/?action=rewe_antwort')
     halten = []
     pg.route('**/api/?action=rewe_antwort', lambda r: halten.append(r))
