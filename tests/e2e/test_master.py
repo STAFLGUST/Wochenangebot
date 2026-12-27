@@ -150,7 +150,10 @@ with sync_playwright() as p:
     a.click('[data-ma=new]'); a.wait_for_selector('#dlg-master-new[open]')
     a.fill('#master-new-body [name=code]', '11872'); a.press('#master-new-body [name=code]', 'Tab'); a.wait_for_timeout(200)
     check('new: name prefilled from stock without frisch', a.input_value('#master-new-body [name=name]') == 'Rinderfett, EG', a.input_value('#master-new-body [name=name]'))
-    a.click('#master-new-body [type=submit]'); wait_master(a)
+    m_ = get(a, 'master')['master']; assert post(a, 'master_save', {'rev': m_['rev'], 'articles': m_['articles']})[0] == 200   # ein Kollege speichert inzwischen
+    a.click('#master-new-body [type=submit]'); a.wait_for_function("document.querySelector('#mn-err').textContent")
+    check('new: nach fremdem Speichern bleibt das Fenster mit den Eingaben offen', a.input_value('#master-new-body [name=name]') == 'Rinderfett, EG' and 'erneut' in a.inner_text('#mn-err'), a.inner_text('#mn-err'))
+    a.click('#master-new-body [type=submit]'); a.wait_for_selector('#dlg-master-new:not([open])', state='attached'); wait_master(a)
     try: a.wait_for_selector('.mtab tr[data-mcode="11872"]', timeout=8000)   # Liste wird nach dem Speichern neu gezeichnet
     except Exception: pass
     check('new master row', a.locator('.mtab tr[data-mcode="11872"]').count() == 1)

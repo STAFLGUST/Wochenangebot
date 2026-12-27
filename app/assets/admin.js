@@ -642,25 +642,30 @@
 
   /* Neu zeichnen, ohne einen Klick zu verlieren: Wer nach einer Eingabe direkt woanders hinklickt, löst mit dem Drücken der
      Maustaste erst „change“ aus. Würde der Knopf da schon ersetzt, käme der Klick nirgends an – deshalb wartet das Zeichnen
-     bis nach dem Loslassen. Auswahllisten und Rechtsklick melden das Loslassen nicht zuverlässig und warten nie. */
-  let maus = false;
+     bis nach dem Loslassen. Eine Auswahlliste meldet das Loslassen nicht zuverlässig und klappte beim Ersetzen wieder zu – dort
+     wartet es bis zur Auswahl, zum Verlassen oder zum nächsten Klick. Genauso bei der Tabulatortaste: Das nächste Feld bekommt
+     erst den Fokus, dann wird gezeichnet. Rechtsklick wartet nie. */
+  let maus = false, auswahl = null, tabulator = false;
   const wartend = new Map();   // Schlüssel → Auftrag; je Schlüssel zählt der letzte
-  function nachKlick(schluessel, fn) { if (maus) wartend.set(schluessel, fn); else { wartend.delete(schluessel); fn(); } }
+  function nachKlick(schluessel, fn) { if (maus || tabulator) wartend.set(schluessel, fn); else { wartend.delete(schluessel); fn(); } }
   function mausLos() {
-    maus = false;
+    maus = tabulator = false;
     if (!wartend.size) return;
     setTimeout(() => mitFokus(() => { const l = [...wartend.values()]; wartend.clear(); for (const fn of l) fn(); }), 0);
   }
-  document.addEventListener('mousedown', (e) => { maus = e.button === 0 && !e.target.closest('select'); }, true);
-  for (const t of ['mouseup', 'dragend', 'contextmenu']) document.addEventListener(t, mausLos, true);
-  window.addEventListener('blur', mausLos);
-  /* fn zeichnet neu; Fokus und Schreibmarke bleiben im selben Feld (Kopfdaten, Artikelzeile, Gruppenkopf) */
+  document.addEventListener('mousedown', (e) => { maus = e.button === 0; auswahl = maus ? e.target.closest('select') : null; }, true);
+  for (const t of ['mouseup', 'dragend', 'contextmenu']) document.addEventListener(t, () => { if (!auswahl) mausLos(); }, true);
+  for (const t of ['change', 'focusout']) document.addEventListener(t, (e) => { if (auswahl && e.target === auswahl) { auswahl = null; mausLos(); } }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Tab') { tabulator = true; setTimeout(mausLos, 0); } }, true);
+  window.addEventListener('blur', () => { if (!auswahl) mausLos(); });
+  /* fn zeichnet neu; Fokus und Schreibmarke bleiben im selben Feld bzw. Knopf (Kopfdaten, Artikelzeile, Gruppenkopf, Angebotssuche) */
   function mitFokus(fn) {
     const a = document.activeElement || document.body, z = a.closest('tr[data-id], [data-gid]');
-    const feld = /^m-/.test(a.id) ? '#' + a.id : z && a.dataset.f ? `tr[data-id="${CSS.escape(z.dataset.id)}"] [data-f="${a.dataset.f}"]`
-      : z && a.dataset.gf ? `[data-gid="${CSS.escape(z.dataset.gid)}"] [data-gf="${a.dataset.gf}"]` : null;
+    const art = ['f', 'gf', 'act'].find((k) => a.dataset[k]);
+    const feld = a.id ? '#' + CSS.escape(a.id) : z && art ? `${z.dataset.id ? `tr[data-id="${CSS.escape(z.dataset.id)}"]` : `[data-gid="${CSS.escape(z.dataset.gid)}"]`} [data-${art}="${CSS.escape(a.dataset[art])}"]` : null;
     let sel = null; try { sel = [a.selectionStart, a.selectionEnd]; } catch { /* kein Textfeld */ }
     fn();
+    if (document.activeElement === a) return;
     const n = feld && $(feld);
     if (n) { n.focus(); try { if (sel && sel[0] != null) n.setSelectionRange(sel[0], sel[1]); } catch { /* kein Textfeld */ } }
   }
@@ -668,8 +673,12 @@
   /* Ansicht sperren, solange fn auf den Server wartet: die Antwort zeichnet sie neu – ein Klick träfe bis dahin eine Zeile des
      alten Stands, und Eingaben während des Speicherns gingen still verloren */
   async function gesperrt(host, fn) {
-    host.inert = true;
-    try { return await fn(); } finally { host.inert = false; }
+    const a = document.activeElement;
+    host.inert = true;   // nimmt dem Feld darin den Fokus
+    try { return await fn(); } finally {
+      host.inert = false;
+      if (document.activeElement === document.body && a && host.contains(a)) a.focus({ preventScroll: true });
+    }
   }
 
   /* ======================= Anmeldung ======================= */
@@ -1242,7 +1251,9 @@
 
   /* ======================= Speichern ======================= */
   let saveTimer = null, saving = false, queued = false, saveError = null;
-  function setSaveState(st, msg) {
+  function setSaveState(st, msg) { lastSaveState = [st, msg]; if (maus && !auswahl) nachKlick('stand', renderSaveState); else renderSaveState(); }
+  function renderSaveState() {
+    const [st, msg] = lastSaveState;
     const el = $('#save-state');
     el.className = 'save-state ' + st;
     const hasChanges = !!diff && !!model && pendingCount() > 0;   // dieselbe Zählung wie die Zahl in der Statuszeile (auch Angebotspreise, Empfehlungen, Werbung, Aufbau)
@@ -1253,7 +1264,6 @@
     else if (!hasChanges && !published) text = 'Noch nichts veröffentlicht';
     else if (!hasChanges) text = 'Keine Änderungen gegenüber der veröffentlichten Fassung' + (zumVersand('Zum Versand') ? ' · ' + zumVersand('Zum Versand') : '');
     else text = `Entwurf gespeichert${savedAt ? ' · ' + timeOnly(savedAt) + ' Uhr' : ''} · ${offenHTML()}`;
-    lastSaveState = [st, msg];
     el.innerHTML = `<span class="dot"></span><span>${text}</span>${editorsHTML()}`;
   }
   /* Veröffentlichen und Versand liegen seit 13.11.2026 im Modul Versand (app/module/versand/). Im Eingabebereich steht nur noch
@@ -2172,8 +2182,9 @@
     offersRev = r.rev || 0;
     stdPublic = r.stdPublic !== false;
     const weg = !waehlbar(curOffer) && bisher;
-    // gewähltes Angebot anderswo gelöscht: angefangene Eingabe und offene Fenster gehören noch dazu, sie dürfen nie im Wochenangebot landen
-    if (weg) { document.activeElement?.blur(); for (const d of $$('dialog[open]')) d.close(); }
+    // gewähltes Angebot anderswo gelöscht: angefangene Eingabe und offene Fenster der Angebotsansicht gehören noch dazu, sie dürfen nie im
+    // Wochenangebot landen. Fenster anderer Ansichten (Sonderangebote, Stammdaten …) haben mit dem gewählten Angebot nichts zu tun
+    if (weg && currentView === 'edit') { document.activeElement?.blur(); for (const d of $$('dialog[open]')) d.close(); }
     if (!waehlbar(curOffer)) curOffer = OSTD;
     if (!ro) { stellenErgaenzen(); stellenErgaenzen(base); }   // auch für einen Entwurf ohne Stellen und neue Angebote mit eigener Artikelliste
     if (weg) { renderOfferBar(); renderGroups(); renderMhd(); toast(`„${weg}“ gibt es nicht mehr – gewählt ist jetzt das Wochenangebot.`, 7000); }
@@ -5522,23 +5533,34 @@
       f.category.value = sug.category; f.condition.value = sug.condition; if (sug.origin) f.origin.value = sug.origin;
     }
   });
-  $('#master-new-body').addEventListener('submit', (e) => {
+  $('#master-new-body').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const f = e.target.elements, err = $('#mn-err');
+    const f = e.target.elements, err = $('#mn-err'), btn = e.target.querySelector('[type=submit]');
+    btn.disabled = true;
+    try { await stammsatzAnlegen(f, err); } finally { btn.disabled = false; }
+  });
+  async function stammsatzAnlegen(f, err) {
+    err.textContent = '';
+    await masterRuhe();
     const code = f.code.value.trim();
     if (!/^[0-9A-Za-z./-]{1,20}$/.test(code)) { err.textContent = 'Ungültige Artikelnummer.'; return; }
     if (masterOf(code)) { err.textContent = `Für ${code} gibt es bereits Stammdaten.`; return; }
     const typed = C.clean(f.name.value);
     if (!typed) { err.textContent = 'Bitte eine Bezeichnung angeben.'; return; }
     const name = typed;   // wie eingegeben (Vorschlag aus der Bestandsliste steht schon ohne „frisch“ im Feld)
-    master.articles.push({ code, name, category: f.category.value, origin: C.clean(f.origin.value) || null, condition: f.condition.value });
+    const neu = { code, name, category: f.category.value, origin: C.clean(f.origin.value) || null, condition: f.condition.value };
+    master.articles.push(neu);
     master.articles.sort((x, y) => x.code.localeCompare(y.code, 'de', { numeric: true }));
+    if (await saveMaster() === false) {   // nach einem Konflikt ist der aktuelle Stand geladen, der neue Stammsatz steht nicht darin
+      master.articles = master.articles.filter((x) => x !== neu);
+      err.textContent = masterErr || 'Die Stammdaten wurden inzwischen an anderer Stelle geändert, der aktuelle Stand ist geladen. Bitte erneut „Anlegen“.';
+      return;
+    }
     dlgMN.close();
-    saveMaster();
     masterQ = code;
     renderMasterView();
     toast(`Stammdaten für ${code} angelegt.`);
-  });
+  }
 
   /* Artikel-Dialog: aktuellen Artikel als Stammdaten speichern */
   async function saveItemToMaster(it) {

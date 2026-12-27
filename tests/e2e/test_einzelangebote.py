@@ -213,7 +213,9 @@ bestaetigung_ablaufen(E)
 check('E-Mail ohne Passwortbestätigung → Bestätigung verlangt', (lambda r: r[0] == 403 and r[1].get('code') == 'confirmation_required')(E.call('einzel_senden', {'id': e1['id']})))
 check('Passwortbestätigung mit Recht „Einzelangebote bearbeiten“ möglich', E.call('reauth', {'password': 'Editor-Zugang-77'})[0] == 200)
 n0 = len(smtp.messages)
-st, r = E.call('einzel_senden', {'id': e1['id'], 'note': 'Wie besprochen.'})
+check('E-Mail mit überholtem Stand → 409, nichts gesendet (der Kunde bekäme Preise, die der Absender nicht sieht)',
+      E.call('einzel_senden', {'id': e1['id'], 'revision': e1['revision'] - 1})[0] == 409 and len(smtp.messages) == n0 and not e1['gesendet'])
+st, r = E.call('einzel_senden', {'id': e1['id'], 'revision': e1['revision'], 'note': 'Wie besprochen.'})
 check('E-Mail gesendet', st == 200 and len(r['angebot']['gesendet']) == 1 and r['angebot']['gesendet'][0]['ok'], r)
 until(lambda: len(smtp.messages) > n0)
 m = smtp.messages[-1] if len(smtp.messages) > n0 else {}
@@ -235,6 +237,7 @@ check('CRM: Passwortbestätigung möglich', V.call('reauth', {'password': 'Weg-K
 check('CRM: Einzelangebot über das Pop-up eines anderen Kunden → 404', V.call('crm_einzel_senden', {'key': kid2, 'id': e1['id']})[0] == 404)
 check('CRM: ohne „CRM ansehen“ → 403 (auch nach Bestätigung)', E.call('crm_einzel_senden', {'key': kid, 'id': e1['id']})[0] == 403)
 n0 = len(smtp.messages)
+check('CRM: E-Mail mit überholtem Stand → 409, nichts gesendet', V.call('crm_einzel_senden', {'key': kid, 'id': e1['id'], 'revision': e1['revision'] - 1})[0] == 409 and len(smtp.messages) == n0)
 st, r = V.call('crm_einzel_senden', {'key': kid, 'id': e1['id'], 'note': 'Aus dem CRM.'})
 check('CRM: E-Mail gesendet und am Angebot vermerkt', st == 200 and r['angebot']['gesendet'][-1]['ok'] and r['angebot']['gesendet'][-1]['format'] == 'liste'
       and len(r['angebot']['gesendet']) == 2, r.get('angebot', {}).get('gesendet'))
@@ -784,6 +787,15 @@ with sync_playwright() as p:
     check('E-Mail-Dialog: Liste oder PDF-Anhang, Liste vorgewählt, PDF-Vorschau', a.is_checked('#dlg-einzel-mail input[value="liste"]') and a.locator('#dlg-einzel-mail input[value="pdf"]').count() == 1
           and 'einzel_pdf' in a.get_attribute('#dlg-einzel-mail .ez-pdf-vorschau a', 'href'))
     a.screenshot(path=SH + '/einzelangebot-mail.png')
+    offen_ = next(x for x in doc('einzelangebote')['list'] if x['id'] == saved[0]['id'])
+    assert A.call('einzel_save', {k_: offen_[k_] for k_ in ('id', 'revision', 'kid', 'titel', 'gueltigBis', 'positions')} | {'hinweis': 'Lieferung ab Dienstag'})[0] == 200
+    n0 = len(smtp.messages); a.fill('#einzel-mail-body [name="note"]', 'Bitte prüfen'); a.click('#einzel-mail-body [type=submit]')
+    a.wait_for_function("document.querySelector('#dlg-reauth').open || document.querySelector('#em-err').textContent")
+    if a.locator('#dlg-reauth[open]').count():
+        a.fill('#reauth-password', 'Sicheres-Passwort-1'); a.click('#reauth-submit')
+    a.wait_for_function("document.querySelector('#em-err').textContent.includes('neue Fassung')")
+    check('E-Mail: ein Kollege hat inzwischen gespeichert – nichts gesendet, neue Fassung steht da, die Nachricht bleibt', len(smtp.messages) == n0
+          and a.input_value('#ez-hinweis') == 'Lieferung ab Dienstag' and a.input_value('#einzel-mail-body [name="note"]') == 'Bitte prüfen', a.input_value('#ez-hinweis'))
     a.click('#dlg-einzel-mail [data-close]'); a.wait_for_selector('#dlg-einzel-mail', state='hidden')
     a.click('#ez-zurueck'); a.wait_for_selector('#view-einzel tr[data-ez]')
     kl = [a.locator('#btn-ez-druck').is_hidden(), a.locator('#btn-drucken').is_hidden()]

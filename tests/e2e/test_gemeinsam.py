@@ -235,6 +235,24 @@ with sync_playwright() as pw:
     tippen_und_klicken(I3, '31,03', '[data-offer="markt"]')
     check('first click after typing switches the offer', a.inner_text('#oh-name') == 'Markt')
     a.click('[data-offer="std"]'); wait_saved(a)
+    tippen_und_klicken(I3, '31,04', zeile(I3) + 'select[data-f="condition"]'); a.wait_for_timeout(150)
+    check('select of the same row keeps the first click after typing', a.evaluate("(() => { const x = document.activeElement; return [x.isConnected, x.dataset.f, x.closest('tr')?.dataset.id]; })()") == [True, 'condition', I3])
+    a.keyboard.press('Escape')
+    a.evaluate("window.__halt = (e) => { if (e.target.closest('a.zum-versand')) { window.__versand = 1; e.preventDefault(); } }; window.addEventListener('click', window.__halt)")
+    tippen_und_klicken(I3, '31,05', '#save-state a.zum-versand')
+    check('first click after typing reaches the link to the shipping module', a.evaluate('window.__versand') == 1)
+    a.evaluate("window.removeEventListener('click', window.__halt)")
+    # Tabulator nach einer Änderung: weiter zum nächsten Feld derselben Zeile, nicht zurück an den Anfang
+    ziele = []
+    for wert in (None, '31,03'):
+        pin(a, I3).click()
+        if wert:
+            a.keyboard.press('Control+A'); a.keyboard.type(wert)
+        a.keyboard.press('Tab')
+        a.wait_for_timeout(100)   # das verschobene Zeichnen ist dann durch
+        ziele.append(a.evaluate("(() => { const x = document.activeElement; return [x.tagName, x.dataset.act || x.dataset.f || '', x.closest('tr')?.dataset.id || '']; })()"))
+    check('Tab after a change moves on like without one', ziele[0] == ziele[1] and ziele[0][2] == I3, ziele)
+    wait_saved(a)
     n = stand()[I3]
     check('typed prices and name kept', price(liste()[1], I3) == 31.03 and n['name'].endswith('X') and pin(a, I3).input_value() == '31,03', (n['price'], n['name']))
 
@@ -338,6 +356,14 @@ with sync_playwright() as pw:
     check('open question closes with the deleted offer', a.locator('dialog[open]').count() == 0 and a.inner_text('#oh-name') == 'Wochenangebot')
     versteckt = lambda st: {i for i, x in st.items() if ((x.get('variants') or {}).get('std') or {}).get('status') == 'hidden'}
     check('weekly offer untouched', set(stand()) == set(vorher) and versteckt(stand()) == versteckt(vorher))
+
+    # … aber ein Fenster einer anderen Ansicht gehört nicht zum gewählten Angebot und bleibt offen
+    angebote_setzen(lambda l: l + [{'id': 'halle', 'name': 'Halle', 'fallback': 'hidden', 'gruppen': []}]); sync(a)
+    a.click('[data-offer="halle"]'); a.click('#vt-sonder'); a.click('#so-neu'); a.wait_for_selector('#dlg-sonder[open]'); a.fill('#so-name', 'Aktion Januar')
+    angebote_setzen(lambda l: [x for x in l if x['id'] != 'halle'])
+    abgleich('gibt es nicht mehr')
+    check('dialog of another view survives', a.locator('#dlg-sonder[open]').count() == 1 and a.input_value('#so-name') == 'Aktion Januar')
+    a.click('#dlg-sonder [data-close]'); a.click('#vt-edit')
 
     # Stammdaten → Angebote: ein Klick, solange die Liste neu lädt, träfe die Zeile der alten Liste; Eingaben beim Speichern gingen verloren
     a.evaluate("WA.setView('angebote')"); a.wait_for_selector('#view-angebote:not([inert]) tr[data-oi]'); a.evaluate("WA.setView('edit')")

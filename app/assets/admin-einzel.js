@@ -381,10 +381,14 @@
     const format = (e.target.querySelector('input[name="format"]:checked') || {}).value || 'liste';
     mailFormat = format;
     try {
-      const r = await api('einzel_senden', { body: { id: ed.id, note: e.target.note.value, format } });
+      const r = await api('einzel_senden', { body: { id: ed.id, revision: ed.revision, note: e.target.note.value, format } });
       const fr = ed.fracht; ed = r.angebot; ed.fracht = fr; dlgMail.close();
       toast(`Angebot ${ed.nr} per E-Mail gesendet${format === 'pdf' ? ' (PDF im Anhang)' : ''}.`); renderEditor();
-    } catch (ex) { $('#em-err').textContent = ex.message; btn.disabled = false; }
+    } catch (ex) {
+      btn.disabled = false;
+      if (ex.status === 409) await oeffnen(ed.id);   // jemand anders hat gespeichert: neue Fassung hinter dem Fenster zeigen, die Nachricht bleibt stehen
+      $('#em-err').textContent = ex.status === 409 ? `${ex.message} Dahinter steht jetzt die neue Fassung – bitte prüfen und erneut senden.` : ex.message;
+    }
   });
 
   /* ---------- Kopfleiste: Drucken / E-Mail des geöffneten Einzelangebots ---------- */

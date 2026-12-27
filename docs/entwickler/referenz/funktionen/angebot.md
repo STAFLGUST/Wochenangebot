@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-65 Dateien, 1043 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+65 Dateien, 1046 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -554,7 +554,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `confirmBox(title, text, okLabel, danger)`
 - `nachKlick(schluessel, fn)`
 - `mausLos()`
-- `mitFokus(fn)` – fn zeichnet neu; Fokus und Schreibmarke bleiben im selben Feld (Kopfdaten, Artikelzeile, Gruppenkopf)
+- `mitFokus(fn)` – fn zeichnet neu; Fokus und Schreibmarke bleiben im selben Feld bzw. Knopf (Kopfdaten, Artikelzeile, Gruppenkopf, Angebotssuche)
 - `gesperrt(host, fn)` – Ansicht sperren, solange fn auf den Server wartet: die Antwort zeichnet sie neu – ein Klick träfe bis dahin eine Zeile des alten Stands, und Eingaben während …
 
 **Anmeldung**
@@ -599,6 +599,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 **Speichern**
 
 - `setSaveState(st, msg)`
+- `renderSaveState()`
 - `offenHTML()`
 - `editorsHTML()`
 - `changed(opts)`
@@ -853,6 +854,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `masterZusammenfuehren(res, basis)` – Gelesene Zeilen mit den Stammdaten zusammenführen: neue Artikel mit vorgeschlagenen Merkmalen, bestehende nur um Originalbezeichnung (Bezeichnung1), …
 - `masterImportDatei(file)`
 - `openMasterNew(code)`
+- `stammsatzAnlegen(f, err)`
 - `saveItemToMaster(it)` – Artikel-Dialog: aktuellen Artikel als Stammdaten speichern
 
 **Schnittstelle für admin-verwaltung.js**
@@ -1359,6 +1361,7 @@ _Design je Angebot (Inhaber 16.11.2026, GR-010)_
 - `rahmen(a)`
 - `satz_im_rahmen(a, spalten, fmt)`
 - `oeffnen(a)`
+- `fremd(name, neu)`
 
 ## `tests/e2e/test_angebote.py`
 

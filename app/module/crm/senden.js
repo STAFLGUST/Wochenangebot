@@ -87,13 +87,17 @@
     $('#senden-note').value = vorher ? String(vorher.note || '') : '';
     $('#senden-verlauf-zeile').hidden = !C.darf(); $('#senden-verlauf').checked = vorher ? !!vorher.verlauf : true;
     $('#senden-pw-zeile').hidden = true; $('#senden-pw').value = '';
-    meldung(vorher && !da ? 'Das gewählte Angebot ist nicht mehr gültig – bitte ein Angebot wählen.' : '');
+    meldung(vorher && !da ? 'Das gewählte Angebot ist nicht mehr gültig – bitte ein Angebot wählen.'
+      : vorher && vorher.revision !== stand(w) ? 'Das Einzelangebot wurde inzwischen geändert. Bitte im Reiter „Angebote“ prüfen, dann erneut senden.' : '');
     $('#dlg-senden').showModal();
   }
+  /* Stand eines gewählten Einzelangebots, wie ihn diese Seite kennt (Wochenangebot: keiner) */
+  const stand = (wahl) => (L.liste.find((e) => 'e:' + e.id === wahl) || {}).revision;
   async function senden() {
     const knopf = $('#senden-knopf');
     const w = { key: offenFuer, wahl: ($('[name="senden-angebot"]:checked') || {}).value || '', an: $$('#senden-an input:checked').map((x) => x.value),
       note: $('#senden-note').value, verlauf: C.darf() && $('#senden-verlauf').checked, format: '' };
+    w.revision = stand(w.wahl);
     if (!w.wahl) { meldung('Bitte ein Angebot wählen.'); return; }
     if (!w.an.length) { meldung('Bitte mindestens einen Empfänger wählen.'); return; }
     const einzel = w.wahl.startsWith('e:');
@@ -105,7 +109,13 @@
         if (pr.status !== 200) { meldung(C.fehlerText(pr, 'Passwort nicht bestätigt')); $('#senden-pw').value = ''; $('#senden-pw').focus(); return; }
       }
       const r = await C.api(einzel ? 'crm_einzel_senden' : 'crm_angebot_senden',
-        { key: w.key, an: w.an, note: w.note, verlauf: w.verlauf, format: w.format, ...(einzel ? { id: w.wahl.slice(2) } : {}) });
+        { key: w.key, an: w.an, note: w.note, verlauf: w.verlauf, format: w.format, ...(einzel ? { id: w.wahl.slice(2), revision: w.revision } : {}) });
+      if (r.status === 409) {   // jemand anders hat das Angebot geändert: neuen Stand laden, gesendet wird erst nach einem zweiten Klick
+        await laden(w.key, true);
+        if (window.STAFL_CRM_EINZEL) window.STAFL_CRM_EINZEL.neu(w.key);
+        meldung(`${C.fehlerText(r, 'E-Mail nicht gesendet')} Bitte im Reiter „Angebote“ prüfen, dann erneut senden.`);
+        return;
+      }
       if (r.status === 403 && r.data.code === 'reauth_required' && typeof r.data.anmelden === 'string' && r.data.anmelden.startsWith('/oidc/')) {
         try { sessionStorage.setItem(MERK, JSON.stringify(w)); } catch { /* ohne Speicher: danach erneut auswählen */ }
         location.assign(r.data.anmelden + encodeURIComponent(location.href));

@@ -331,12 +331,15 @@ function einzel_entfernen(string $id): void
    gehört, prüft der Aufrufer (crm_empfaenger). $ergebnisse: je Adresse email, name, ok, error. Fehler 502 nur, wenn keine
    E-Mail zugestellt wurde. Die Passwortbestätigung (require_perm_confirmed, Schlüssel einzel_senden) und das Postfach
    (require_mail) prüft die Aktion. $b['kid'] (CRM): das Angebot muss noch diesem Kunden gehören – die Adressen sind seine.
+   $b['revision'] = Stand, den der Absender vor sich hat: ist er überholt, 409 – der Kunde bekäme sonst Preise, die der Absender nie
+   gesehen hat (ohne Angabe wie bisher, ältere offene Fenster).
    Einzelangebote für Empfänger ohne Kundenzugang gehen nur an genannte Adressen ($an): ob der Kontakt ein Angebot bekommen
    darf, weiß nur der Aufrufer (CRM: „Kein Interesse heißt kein Angebot“). */
 function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$ergebnisse = null): array
 {
     $e = einzel_holen((string)($b['id'] ?? ''));
     if ($e === null || (isset($b['kid']) && $b['kid'] !== $e['kid'])) fail('Einzelangebot nicht gefunden.', 404);
+    if (isset($b['revision']) && $b['revision'] !== (int)$e['revision']) fail('Das Einzelangebot wurde inzwischen geändert und nicht gesendet.', 409);
     if (!$e['positions']) fail('Das Einzelangebot hat noch keine Positionen.', 422);
     if (($e['status'] ?? '') === 'zurueckgezogen') fail('Das Einzelangebot ist zurückgezogen und wird nicht mehr versendet.', 422);
     if (!einzel_gueltig($e)) fail('Das Einzelangebot ist abgelaufen. Bitte zuerst „gültig bis“ anpassen.', 422);

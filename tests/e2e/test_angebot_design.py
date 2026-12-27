@@ -611,6 +611,18 @@ with sync_playwright() as p:
     a.click('[data-ds="v-speichern"]'); a.wait_for_selector('.ds-v:has-text("Messe klein")')
     namen = [v['name'] for v in A.call('angebot_designs')[1]['vorlagen']]
     check('Kopie gespeichert und umbenannt', 'Messe klein' in namen and 'Kopie von Messe' not in namen and 'Messe' in namen, namen)
+    # ein Kollege speichert inzwischen eine andere Vorlage: die eigenen Eingaben bleiben, erneutes Speichern genügt; dieselbe Vorlage: sagt es
+    ds_ = lambda: A.call('angebot_designs')[1]
+    def fremd(name, neu):
+        d_ = ds_(); v_ = next(v for v in d_['vorlagen'] if v['name'] == name)
+        assert A.call('angebot_design_speichern', {'rev': d_['rev'], 'id': v_['id'], 'name': neu, 'raster': v_['raster'], 'abschnitte': v_['abschnitte']})[0] == 200
+    a.click('.ds-v:has-text("Messe klein") [data-ds="v-bearbeiten"]'); a.fill('#ds-name', 'Messe mini'); fremd('Messe', 'Messe groß')
+    a.click('[data-ds="v-speichern"]'); a.wait_for_function("(document.querySelector('#ds-err') || {}).textContent.includes('diese hier nicht')")
+    check('Vorlage nach dem Speichern eines Kollegen: Eingaben bleiben stehen', a.input_value('#ds-name') == 'Messe mini', a.inner_text('#ds-err'))
+    fremd('Messe klein', 'Messe Kollege'); a.click('[data-ds="v-speichern"]'); a.wait_for_function("document.querySelector('#ds-err').textContent.includes('von jemand anderem')")
+    check('… hat er dieselbe Vorlage geändert, sagt es die Meldung; überschrieben ist nichts', a.input_value('#ds-name') == 'Messe mini' and 'Messe Kollege' in [v['name'] for v in ds_()['vorlagen']])
+    a.fill('#ds-name', 'Messe klein'); a.click('[data-ds="v-speichern"]'); a.wait_for_selector('.ds-v:has-text("Messe klein")'); fremd('Messe groß', 'Messe')
+    a.keyboard.press('Escape'); a.wait_for_selector('#dlg-design:not([open])', state='attached'); oeffnen(a); a.click('#ds-r-vorlagen')
     a.click('.ds-v:has-text("Messe klein") [data-ds="v-loeschen"]'); a.click('#confirm-body [data-v="1"]')
     a.wait_for_function("![...document.querySelectorAll('.ds-v b')].some((b) => b.textContent === 'Messe klein')")
     a.click('.ds-v:has-text("Gastro") [data-ds="v-loeschen"]'); a.click('#confirm-body [data-v="1"]')

@@ -526,7 +526,9 @@ Der Editor hat bei ~280 Artikeln rund 12 000 Elemente. Deshalb zeichnet `renderG
 
 Gezeichnet wird nach einer Eingabe über `nachKlick()`: Klickt jemand nach dem Tippen direkt auf einen Knopf, löst das Drücken der
 Maustaste erst `change` aus – würde der Knopf da schon ersetzt, ginge der Klick verloren. `changed()` und `renderRemote()` zeichnen
-deshalb erst nach dem Loslassen, Fokus und Schreibmarke bleiben (`mitFokus`).
+deshalb erst nach dem Loslassen, Fokus und Schreibmarke bleiben (`mitFokus`). Eine Auswahlliste klappte beim Ersetzen wieder zu:
+Dort wartet das Zeichnen bis zur Auswahl, zum Verlassen oder zum nächsten Klick. Bei der Tabulatortaste bekommt erst das nächste Feld
+den Fokus, dann wird gezeichnet.
 
 Neue Funktionen im Editor halten das bei: Ausgabe einer Zeile nur über `rowHTML`/`stdCellHTML`/`variantCellHTML`, damit
 Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit Playwright: Zeit vom Klick bis zwei

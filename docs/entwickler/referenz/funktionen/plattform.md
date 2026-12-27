@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-141 Dateien, 1448 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+141 Dateien, 1453 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -658,6 +658,7 @@ _Postausgang von innen (ADR-007, Zielarchitektur Kundenseite Regel 4)_
 - `postausgang_ereignisse(items)` – Ereignisse der Kundenseite: nur Sicherheitsereignisse (Anmeldesperre, Datenleck …), Texte gekürzt – Empfänger bestimmen die internen Einstellungen …
 - `postausgang_hinweis(a)` – Abmeldehinweis: Kunde aus den internen Stammdaten (nur die Kennung kommt aus dem Auftrag); nur wenn die Änderung dort auch gespeichert ist.
 - `postausgang_bestellung(nr, versuche)` – Bestellwunsch: offene Versandaufträge senden; sicher nicht zugestellte nach POSTAUSGANG_WIEDERHOLEN erneut versuchen.
+- `postausgang_anlauf(a)` – Vor dem Versand eines Auftrags zählen, zum wievielten Mal er begonnen wird: Bricht der Dienst dabei ab, zählt nur dieser Auftrag, nicht die übrigen fälligen
 - `postausgang_abhaken(a, sekunden)` – Auftrag aus der Liste nehmen; mit $sekunden kommt er nach dieser Zeit erneut dran
 
 ## `app/api/lib/protokoll.php`
@@ -709,6 +710,7 @@ _Nutzerrechte: was eine Rolle bzw. ein einzelner Nutzer im Eingabebereich sehen 
 - `rollen_eigene()`
 - `rolle_existiert(id)`
 - `rolle_name(id)`
+- `rolle_stand(id, roles)` – Stand einer Rolle (Name, Beschreibung, Rechte): Die Seite schickt ihn beim Speichern zurück – hat inzwischen jemand anders dieselbe Rolle geändert, lehnt …
 - `user_rollen(u)` – Alle Rollen eines Mitarbeiters (bekannte, ohne Doppelte); Administrator nur als Hauptrolle
 - `rollen_text(u)`
 - `rights_roles()` – Rechte je Rolle (Standardrollen gespeichert oder Standard, dazu die eigenen Rollen).
@@ -959,6 +961,7 @@ _Wochenangebot – Eingabebereich, Verwaltung → Rollen und Rechte (nur Adminis
 - `standAktualisieren()`
 - `weiterOhneSpeichern()`
 - `laden(id)`
+- `nachKonflikt()` – Jemand anders hat diese Rolle inzwischen geändert (409) oder gelöscht (404): neuen Stand laden, die eigenen Änderungen bleiben.
 
 ## `app/assets/detailkarte.js`
 
@@ -1885,6 +1888,7 @@ _Rollen und Rechte: eigene Rollen (anlegen, umbenennen, kopieren, löschen), Mod
 **Mitarbeiter „ohne Anmeldung“ kann sich nie anmelden (auch mit von außen gesetztem Passwort)**
 
 - `seite(user, password, w, ziel)`
+- `fremde_rolle(rid, **neu)` – ein zweiter Administrator speichert inzwischen: eine andere Rolle stört nicht, dieselbe wird nicht still überschrieben
 
 ## `tests/e2e/test_rollen_host.py`
 
@@ -2027,6 +2031,7 @@ _Testgruppe users: Mitarbeiterzugänge – Rollen, serverseitige Rechte, Protoko
 - `fertig()`
 - `nutzer_roh(name)`
 - `users_modus(route)`
+- `status_zentral(r_)`
 
 ## `tests/e2e/testdaten.py`
 

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 523 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 524 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -414,6 +414,7 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `whispDeuten(ergebnis)` – Deutung eines Whisp-Ergebnisses mit den Quellen aus dem Geodaten-Katalog: { katalog, e } (eudr-whisp.js)
 - `whispZeigen(el, ergebnis, b)` – Ergebnis von Whisp als Vorschlag zeigen (Deutung: eudr-whisp.js); „Übernehmen“ füllt nur das Formular
 - `betriebAusFenster(b, w)` – Felder des Fensters als Betrieb für den Server
+- `nochEinzutragen(name)` – Speichern baut das Fenster neu auf: Eine angefangene Gegenprüfung oder Anmerkung zum Quittieren (eigene Knöpfe) ginge dabei verloren. true = es steht noch …
 - `betriebSpeichern(zusatz)`
 - `pruefungEintragen()`
 - `betriebPruefungNeu(id)` – Nach dem Eintragen im Fenster „Farmer“ nur die Prüfung neu zeichnen – ungespeicherte Eingaben bleiben.

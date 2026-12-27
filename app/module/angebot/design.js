@@ -226,7 +226,17 @@
       toast(`Vorlage „${v.name.trim()}“ gespeichert – Angebote mit dieser Vorlage zeigen sie nach dem nächsten Veröffentlichen.`, 6000);
     } catch (e) {
       knopf.disabled = false;
-      if (e.status === 409) { await neuLaden(e.message); z.vorlage = null; zeichnen(); return; }
+      if (e.status === 409) {   // die Revision gilt für alle Vorlagen: eigene Eingaben bleiben, geprüft wird nur diese Vorlage
+        const stand = (id) => JSON.stringify(z.daten.vorlagen.filter((x) => x.id === id).map((x) => [x.name, x.raster, x.abschnitte])), vorher = v.id && stand(v.id);
+        await neuLaden();
+        const weg = v.id && !z.daten.vorlagen.some((x) => x.id === v.id);
+        if (weg) v.id = '';
+        z.fehler = weg ? 'Diese Vorlage wurde inzwischen gelöscht. „Vorlage speichern“ legt sie neu an, „Zurück zur Liste“ verwirft sie.'
+          : v.id && stand(v.id) !== vorher ? 'Diese Vorlage wurde inzwischen von jemand anderem geändert. „Vorlage speichern“ ersetzt die andere Fassung, „Zurück zur Liste“ behält sie.'
+            : 'Die Vorlagen wurden inzwischen geändert, diese hier nicht. Bitte erneut „Vorlage speichern“.';
+        zeichnen();
+        return;
+      }
       if (e.status !== 401) fehler(e.message || 'Nicht gespeichert.');
     }
   }

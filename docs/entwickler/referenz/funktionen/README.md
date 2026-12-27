@@ -6,14 +6,14 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 
 | Modul | Kennung | Dateien | Funktionen |
 | --- | --- | --- | --- |
-| [Angebot](angebot.md) | `angebot` | 65 | 1043 |
+| [Angebot](angebot.md) | `angebot` | 65 | 1046 |
 | [Bestand](bestand.md) | `bestand` | 10 | 77 |
 | [Leergut](leergut.md) | `leergut` | 4 | 158 |
 | [CRM](crm.md) | `crm` | 14 | 345 |
 | [REWE](rewe.md) | `rewe` | 5 | 200 |
 | [Qualitätssicherung](qs.md) | `qs` | 22 | 508 |
 | [Einkauf](einkauf.md) | `einkauf` | 2 | 6 |
-| [Container-Import](containerimport.md) | `containerimport` | 47 | 523 |
+| [Container-Import](containerimport.md) | `containerimport` | 47 | 524 |
 | [HR](hr.md) | `hr` | 14 | 339 |
 | [Marketing](marketing.md) | `marketing` | 4 | 81 |
 | [Controlling](controlling.md) | `controlling` | 17 | 265 |
@@ -21,4 +21,4 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 246 |
 | [Sicherheit](sicherheit.md) | `sicherheit` | 9 | 149 |
 | [Dashboard](dashboard.md) | `dashboard` | 2 | 44 |
-| [Plattformkern](plattform.md) | `plattform` | 141 | 1448 |
+| [Plattformkern](plattform.md) | `plattform` | 141 | 1453 |
