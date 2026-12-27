@@ -1493,12 +1493,17 @@ with sync_playwright() as p:
     neu_ = [m for m in LE.call('rewe_maerkte')[1]['maerkte'] if m['ort'] == 'Doppeldorf']
     check('Doppelklick auf „Speichern“: ein Markt, eine Notiz', len(neu_) == 1 and [n['text'] for n in LE.call('rewe_markt&id=' + neu_[0]['id'])[1]['notizen']].count('Nur einmal') == 1, neu_)
     # Überschrift, Adresse und Inhalt gehören zusammen: fehlgeschlagenes Laden, verspätete Antwort
+    assert LE.call('rewe_antwort', {'markt': markt_['Musterdorf'], 'kw': ABFRAGE, 'status': 'bestellt', 'mengen': {'rb': 1}})[0] == 200
     pg.goto(B + f'/module/rewe/#abschluss/{ABFRAGE}'); pg.wait_for_selector('.rw-schritte')
     stand_ = lambda: (pg.inner_text('#rw-a-titel'), pg.inner_text('#rw-a-sub'), pg.url.split('#')[1])   # noqa: E731
     vorher_ = stand_()
     pg.route('**/api/?action=rewe_abschluss*', lambda r: r.abort()); pg.click('#rw-a-vor')
     check('Wochenabschluss: nächste Woche lädt nicht – Titel, Inhalt und Adresse bleiben bei der gezeigten Woche',
           warte_auf(pg, "document.querySelector('#rw-toast.fehler.zeigen')") and stand_() == vorher_, (vorher_, stand_()))
+    with pg.expect_download():
+        pg.click('#rw-a-export')
+    warte_auf(pg, "document.querySelector('#rw-toast.fehler.zeigen')")
+    check('Excel erstellt, danach lädt der Wochenabschluss nicht: der Knopf geht wieder', warte_auf(pg, "!document.querySelector('#rw-a-export').disabled"))
     pg.unroute('**/api/?action=rewe_abschluss*')
     akte_ = {m['ort']: m['id'] for m in LE.call('rewe_maerkte')[1]['maerkte']}
     halten = []

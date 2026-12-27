@@ -1221,6 +1221,7 @@
       if (!S.abschluss) return;
       S.aKw = S.abschluss.kw;   // es bleibt bei der gezeigten Woche
       if (S.tab === 'abschluss') history.replaceState(null, '', '#abschluss/' + S.aKw);
+      renderAbschluss();   // gibt auch den Knopf „Excel“ wieder frei
       return;
     }
     S.abschluss = r.data.abschluss; renderAbschluss();
