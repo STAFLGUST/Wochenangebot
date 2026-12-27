@@ -91,9 +91,10 @@ function notify_from_audit(string $a, string $s, array $d, ?array $who): void
     // Was nach außen geht, entscheidet dieselbe Quelle wie für Leser des Protokolls (protokoll_maskieren in lib/protokoll.php).
     // Empfänger einer Benachrichtigung haben keine geprüften Rechte, darum gilt der Leser ohne Rechte: bei Kundenvorgängen also
     // ohne IP-Adresse (die der Protokolleintrag selbst nicht speichert), ohne Namen des Kundenzugangs und ohne Änderungsliste.
+    // Meldungen der Abwehrzentrale stehen im Wortlaut da: Ohne Adresse und Anlass wäre die Warnung wertlos.
     $w = is_array($who) ? $who : [];
     $e = protokoll_maskieren([['a' => $a, 's' => $s, 'r' => (string)($w['role'] ?? ''), 'ip' => (string)($w['ip'] ?? client_ip()),
-                              'n' => (string)($w['name'] ?? ''), 'u' => (string)($w['username'] ?? ''), 'd' => $d]], [])[0];
+                              'n' => (string)($w['name'] ?? ''), 'u' => (string)($w['username'] ?? ''), 'd' => $d]], [], true)[0];
     $ch = is_array($e['d'] ?? null) ? $e['d'] : [];
     $facts = [];
     if (($e['n'] ?? '') !== '') $facts[] = ['Durch', $e['n'] . (($e['u'] ?? '') !== '' ? " ({$e['u']})" : '')];

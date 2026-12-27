@@ -309,7 +309,8 @@ gesendet ist (`danach()` in `lib/kern.php`); ein langsames Keycloak hält die An
 - Fällt Keycloak aus, bleibt die Anmeldeseite davon unberührt; der nächste Abruf folgt nach einer Minute
   (fehlt das Leserecht: nach fünf).
 - Meldungen der Abwehrzentrale nennen Adressen und Schwachstellen. Wer nur „Protokoll ansehen“ darf, sieht sie als „Meldung der
-  Abwehrzentrale“; der Wortlaut braucht „Sicherheit ansehen“.
+  Abwehrzentrale“; der Wortlaut braucht „Sicherheit ansehen“. Die E-Mail „Sicherheitsereignisse“ nennt ihn immer: Ihre Empfänger
+  bestimmt ein Administrator.
 
 Nicht gesammelt werden Anfragen ohne Anmeldung an `/api/` der Mitarbeiter-Adressen: Apache weist sie schon vor der Anwendung mit 401 ab.
 
