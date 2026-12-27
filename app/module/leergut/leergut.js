@@ -440,7 +440,7 @@
 
   /* Dachser-Liste einlesen: Text der Mail oder .eml → Vorschau (Server liest und gleicht ab) → übernehmen */
   const gleicheMengen = (a, b) => { const x = obj(a), y = obj(b); return Object.keys({ ...x, ...y }).every((k) => (x[k] || 0) === (y[k] || 0)); };
-  function dachserZuruecksetzen() { S.dachser = null; $('#dl-uebernehmen').disabled = true; $('#dl-vorschau').innerHTML = ''; $('#dl-meldung').textContent = ''; $('#dl-meldung').className = 'lg-meldung'; }
+  function dachserZuruecksetzen() { S.dachser = null; S.dlLauf = {}; $('#dl-uebernehmen').disabled = true; $('#dl-vorschau').innerHTML = ''; $('#dl-meldung').textContent = ''; $('#dl-meldung').className = 'lg-meldung'; }
   $('#lg-d-dachser').addEventListener('click', () => { $('#dl-text').value = ''; $('#dl-dateiname').textContent = ''; dachserZuruecksetzen(); oeffne($('#dlg-dachser')); $('#dl-text').focus(); });
   $('#dl-text').addEventListener('input', () => { $('#dl-dateiname').textContent = ''; dachserZuruecksetzen(); });
   $('#dl-datei').addEventListener('change', async (ev) => {
@@ -459,9 +459,10 @@
     dachserZuruecksetzen();
     if (!text.trim()) { m.textContent = 'Bitte zuerst den Text der Mail einfügen oder die Mail als Datei wählen.'; return; }
     $('#dl-pruefen').disabled = true;
-    const r = await api('leergut_dachser_import', { text, vorschau: true });
+    const lauf = S.dlLauf, r = await api('leergut_dachser_import', { text, vorschau: true });
     $('#dl-pruefen').disabled = false;
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (S.dlLauf !== lauf) return;   // Text inzwischen geändert: das Ergebnis gilt nicht mehr
     if (r.status !== 200 || !r.data.ok) { m.textContent = fehlerText(r, 'Die Liste konnte nicht geprüft werden'); return; }
     const d = r.data;
     if (d.fehler.length) { $('#dl-vorschau').innerHTML = `<p class="lg-meldung">${zahl(d.fehler.length)} unlesbare Zeilen – nichts übernommen:</p><ul class="lg-fehlerliste">${d.fehler.map((x) => `<li>Zeile ${zahl(x.zeile)}: ${esc(x.text)}</li>`).join('')}</ul>`; return; }
