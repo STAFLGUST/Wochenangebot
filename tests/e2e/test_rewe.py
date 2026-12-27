@@ -1416,6 +1416,27 @@ with sync_playwright() as p:
     pg.unroute('**/api/?action=rewe_antwort'); pg.keyboard.press('Tab')
     ok, wert = bis(lambda: (lambda b: (b['notiz'] == 'Lieferung nur bis 8 Uhr, Tor 2 links', b))(antw('Neustadt')))
     check('… nach dem Absenden weitergetippt: der Text bleibt stehen und wird beim Verlassen gespeichert', ok, wert)
+    # Kollege hat inzwischen geändert (409): wartende Klicks werden verworfen, auch solche während des Neuladens
+    markt_ = {o: pg.get_attribute(z_, 'data-id') for o, z_ in (('Musterdorf', zm), ('Neustadt', zn))}
+    kollege = lambda menge, kw_=FERN: LE.call('rewe_antwort', {'markt': markt_['Musterdorf'], 'kw': kw_, 'status': 'bestellt', 'mengen': {'rb': menge}})[0] == 200   # noqa: E731
+    halten, laden_, auf = [], [], []
+    pg.route('**/api/?action=rewe_antwort', lambda r: r.continue_() if auf else halten.append(r))
+    pg.route('**/api/?action=rewe_woche*', lambda r: r.continue_() if len(auf) > 1 else laden_.append(r))
+    assert kollege(20)
+    plus = f'{zm} [data-menge="rb"][data-d="1"]'
+    pg.click(plus); pg.click(plus); pg.click(plus); pg.click(f'{zm} [data-ob]')
+    bis(lambda: (len(halten) == 1, len(halten))); auf.append(1); halten.pop().continue_()
+    bis(lambda: (len(laden_) > 0, len(laden_))); pg.click(plus)
+    auf.append(1); [r.continue_() for r in laden_]
+    warte_auf(pg, feld_('data-mzahl') + ".defaultValue === '20'")
+    pg.click(f'{zm} [data-notiz]'); pg.keyboard.type('Stand vom Kollegen'); pg.keyboard.press('Tab')   # läuft hinter allem, was noch wartet
+    ok, wert = bis(lambda: (lambda a: (a['notiz'] == 'Stand vom Kollegen', a))(antw('Musterdorf')))
+    check('Konflikt: wartende Klicks laufen nicht auf den Stand des Kollegen auf (20 Stück, mit Berechnung)', ok and wert['mengen'] == {'rb': 20} and wert['ohneBerechnung'] is False
+          and pg.input_value(f'{zm} [data-mzahl="rb"]') == '20' and not pg.is_checked(f'{zm} [data-ob]'), (wert, pg.input_value(f'{zm} [data-mzahl="rb"]')))
+    pg.click(plus)
+    ok, wert = bis(lambda: (lambda a: (a['mengen'] == {'rb': 21}, a))(antw('Musterdorf')))
+    check('… danach zählt „+“ wieder, vom gezeigten Stand aus', ok, wert)
+    pg.unroute('**/api/?action=rewe_antwort'); pg.unroute('**/api/?action=rewe_woche*')
     # Marktkarte: angefangene Notiz bleibt, wenn die Karte neu geladen wird; Pop-up „Dauerauftrag“: Speichern gleich nach der Menge
     pg.click(f'{zn} .rw-mname'); pg.wait_for_selector('#kt-ntext')
     pg.fill('#kt-ntext', 'Neue Kühltheke ab Februar'); pg.fill('#kt-nwv', (HEUTE + datetime.timedelta(days=30)).isoformat())

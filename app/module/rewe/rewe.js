@@ -431,13 +431,15 @@
   /* Antwort senden; bei Erfolg Zeile aktualisieren, bei Konflikt neu laden. Ändert sich die Antwort (Bestellt, Kein Bedarf,
      … oder zurückgesetzt), bietet der Hinweis „Rückgängig“ an: stellt die vorige Antwort samt Mengen und Notiz wieder her.
      Änderungen an einem Markt laufen nacheinander, keine geht verloren: teil ist die Änderung oder eine Funktion (bisherige
-     Antwort → Änderung, null = keine), die erst rechnet, wenn die vorige gespeichert ist. */
+     Antwort → Änderung, null = keine), die erst rechnet, wenn die vorige gespeichert ist. Hat ein Kollege die Antwort geändert
+     (409), entfallen die wartenden: Sie galten dem alten Stand. */
   function sende(id, teil, mitRueck = true) {
     const m = finde(id), kw = S.woche.kw; if (!m) return;
-    const weiter = () => senden(S.woche.kw === kw ? finde(id) || m : m, kw, teil, mitRueck);
-    const lauf = (S.reihe.get(id) || Promise.resolve()).then(weiter, weiter);
-    S.reihe.set(id, lauf);
-    lauf.finally(() => { if (S.reihe.get(id) === lauf) S.reihe.delete(id); });
+    const platz = `${kw}/${id}`, reihe = S.reihe.get(platz) || { lauf: Promise.resolve(), konflikt: false };
+    const weiter = async () => { if (!reihe.konflikt) reihe.konflikt = await senden(S.woche.kw === kw ? finde(id) || m : m, kw, teil, mitRueck) === 409; };
+    const lauf = reihe.lauf = reihe.lauf.then(weiter, weiter);
+    S.reihe.set(platz, reihe);
+    lauf.finally(() => { if (reihe.lauf === lauf) S.reihe.delete(platz); });
   }
   async function senden(m, kw, aenderung, mitRueck) {
     const id = m.id, a = m.antwort || {}, teil = typeof aenderung === 'function' ? aenderung(a) : aenderung;
@@ -447,7 +449,7 @@
     if (body.status !== 'bestellt') { body.mengen = {}; body.ohneBerechnung = false; }
     const r = await api('rewe_antwort', body);
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status === 409) { toast(r.data.error || 'Inzwischen geändert – neu geladen.', true); await ladeWoche(); eingabenZurueck(id); return; }
+    if (r.status === 409) { toast(r.data.error || 'Inzwischen geändert – neu geladen.', true); await ladeWoche(); eingabenZurueck(id); return 409; }
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); eingabenZurueck(id); return; }
     m.antwort = r.data.antwort;
     if (S.woche.kw === kw) {
