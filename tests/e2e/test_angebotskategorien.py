@@ -135,9 +135,10 @@ with sync_playwright() as p:
     da, los = halten(a, 'angebotskategorien_save')
     a.click('#ak-speichern'); da()
     klick_auf(a, a.locator('.ak-name').nth(1)); a.keyboard.type('XX')
+    waehrend = a.locator('.ak-name').nth(1).input_value()   # angenommen und danach verworfen wäre ein stiller Verlust
     los(); a.wait_for_function("!document.querySelector('#ak-stand').textContent.includes('nicht gespeichert')")
     namen = [x.input_value() for x in a.locator('.ak-name').all()]
-    check('Eingaben während des Speicherns gehen nicht still verloren', namen == [k['name'] for k in doc('angebotskategorien')['kategorien']] and not any('XX' in n for n in namen), namen)
+    check('Eingaben während des Speicherns gehen nicht still verloren', namen == [k['name'] for k in doc('angebotskategorien')['kategorien']] and 'XX' not in waehrend, (waehrend, namen))
 
     # Umbenennen und direkt „Speichern“ klicken: der erste Klick wirkt (R2B-11)
     alt = a.locator('.ak-name').nth(0).input_value()

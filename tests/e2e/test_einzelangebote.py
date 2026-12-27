@@ -752,9 +752,10 @@ with sync_playwright() as p:
     da, los = halten(a, 'einzel_save')
     a.click('#ez-save'); da()
     klick_auf(a, a.locator('#ez-pos tr[data-i="1"] [data-f="name"]')); a.keyboard.type('XX')
+    waehrend = a.input_value('#ez-pos tr[data-i="1"] [data-f="name"]')   # angenommen und danach verworfen wäre ein stiller Verlust
     los(); a.wait_for_function("document.querySelector('#ez-dirty').hidden")
-    check('während des Speicherns gesperrt: keine Eingabe geht still verloren', a.input_value('#ez-pos tr[data-i="1"] [data-f="name"]') == 'Sonderschnitt'
-          and next(x for x in doc('einzelangebote')['list'] if x['id'] == saved[0]['id'])['hinweis'] == 'Lieferung ab Montag', a.input_value('#ez-pos tr[data-i="1"] [data-f="name"]'))
+    check('während des Speicherns gesperrt: keine Eingabe geht still verloren', waehrend == a.input_value('#ez-pos tr[data-i="1"] [data-f="name"]') == 'Sonderschnitt'
+          and next(x for x in doc('einzelangebote')['list'] if x['id'] == saved[0]['id'])['hinweis'] == 'Lieferung ab Montag', waehrend)
     a.click('#ez-freigeben'); a.wait_for_selector('#ez-entfreigeben')
     check('im Portal freigegeben (Oberfläche)', 'Im Portal freigegeben' in a.inner_text('.ez-top'), a.inner_text('.ez-top'))
 

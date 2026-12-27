@@ -354,8 +354,9 @@ with sync_playwright() as pw:
     da, los = halten(a, 'offers_save')
     a.click('#view-angebote [data-ofa="save"]'); da()
     klick_auf(a, a.locator('#view-angebote [data-of="name"]').nth(1)); a.keyboard.type('XX')
+    waehrend = namen()   # angenommen und danach verworfen wäre ein stiller Verlust
     los(); a.wait_for_function("document.querySelector('#toast').textContent.includes('Angebote gespeichert')")
-    check('nothing typed during saving gets lost silently', namen() == server() and server()[0] == 'Neuer Name' and not any('XX' in x for x in namen()), (namen(), server()))
+    check('nothing typed during saving gets lost silently', namen() == server() and server()[0] == 'Neuer Name' and not any('XX' in x for x in waehrend), (waehrend, server()))
     check('no page errors', not errs, errs[:3])
     br.close()
 
