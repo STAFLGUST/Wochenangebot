@@ -548,7 +548,8 @@
     $('#nummern-vorschau').innerHTML = `<p class="ci-meldung neutral">${icon('info')} Übernommen – zum Festhalten den Container speichern.</p>`;
   }
   /* Hat TRACES in der Produktion diese Referenznummer vergeben (aktueller oder früherer Vorgang)? Wie ci_traces_nummer_vergeben (traces.php) */
-  const nummerVonTraces = (nr, t) => !!nr && [t || {}, ...(t?.frueher || [])].some((v) => v.umgebung === 'produktion' && v.referenz === nr);
+  const nummerNorm = (t) => (t || '').toLowerCase().replace(/[\s._/-]+/g, '');
+  const nummerVonTraces = (nr, t) => !!nummerNorm(nr) && [t || {}, ...(t?.frueher || [])].some((v) => v.umgebung === 'produktion' && nummerNorm(v.referenz) === nummerNorm(nr));
   function sendungOeffnen(id) {
     const neu = !id;
     const s = neu ? { id: '', rev: 0, partie: '', akte: '', container: '', stand: 'gekauft', nummer: '', lieferant: '', lieferantNr: '', land: 'PY', ware: '', hs: '', mengeKg: null, schlachtVon: '', schlachtBis: '', lose: '', betriebe: [], offeneNummern: [],
@@ -731,10 +732,11 @@
   }
   /* Container speichern; true = gespeichert und das Fenster zeigt den neuen Stand */
   async function sendungSpeichern(zusatz = {}) {
-    const noch = fensterMerken('sendung');
-    const r = await api('containerimport_eudr_sendung_save', { ...sendungAusFenster(), ...zusatz });
+    const noch = fensterMerken('sendung'), eingabe = sendungAusFenster(), nr = eingabe.dds.referenz;
+    const r = await api('containerimport_eudr_sendung_save', { ...eingabe, ...zusatz });
     if (!uebernehmen(r, 'Der Container konnte nicht gespeichert werden')) return false;
-    toast('Container gespeichert.');
+    if (nr && nr !== sendung(r.data.id).dds.referenz) toast(`Container gespeichert – ohne die Referenznummer ${nr}: Sie gehört zu einer früheren oder zurückgezogenen Erklärung bei TRACES.`, true);
+    else toast('Container gespeichert.');
     if (!noch()) return false;
     sendungOeffnen(r.data.id);
     return true;

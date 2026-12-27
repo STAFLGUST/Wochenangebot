@@ -616,6 +616,17 @@ st, r = I.call('containerimport_eudr_sendung_save', {**fenster, 'notiz': 'nur di
 b5 = container(r, 'TR-5')
 check('Zurückgezogene Nummer kommt über ein vorher geöffnetes Fenster nicht zurück, die Notiz wird gespeichert',
       fenster['dds']['referenz'] == '26DE7XTVCZAQ2S' and st == 200 and b5['notiz'] == 'nur die Notiz' and b5['dds'] == {'referenz': '', 'datum': ''} and b5['ddsVerifikation'] == '', (st, r.get('error'), b5.get('dds')))
+with sync_playwright() as pw:   # von Hand in Kleinbuchstaben: ebenfalls nicht, und die Seite sagt es
+    br = pw.chromium.launch()
+    p = seite(br, 'ina', errs, fremd)
+    p.click('#ci-sendungen tr:has-text("TR-5")'); p.wait_for_selector('#dlg-sendung[open]')
+    p.fill('#dlg-sendung [name=d_referenz]', '26de 7xtvczaq2s'); p.click('#dlg-sendung .dlg-foot button[type=submit]')
+    p.wait_for_function("document.querySelector('#ci-toast').textContent.startsWith('Container gespeichert')")
+    b5 = container(stand(I), 'TR-5')
+    check('Zurückgezogene Nummer von Hand in anderer Schreibweise eingetragen: nicht übernommen, die Meldung nennt sie', b5['dds'] == {'referenz': '', 'datum': ''}
+          and '26de 7xtvczaq2s' in p.inner_text('#ci-toast') and 'zurückgezogenen Erklärung' in p.inner_text('#ci-toast'), (b5['dds'], p.inner_text('#ci-toast')))
+    shot(p, os.path.join(SH, 'containerimport-traces-zurueckgezogen-1280.png'))
+    p.context.close(); br.close()
 st, r = I.call('containerimport_eudr_sendung_save', {**b5, 'dds': {'referenz': '26DE0000000055', 'datum': ''}, 'ddsVerifikation': 'HAND55'})
 h5 = container(r, 'TR-5')
 check('Nach dem Zurückziehen lässt sich eine andere Nummer von Hand eintragen und wieder löschen', st == 200 and h5['dds']['referenz'] == '26DE0000000055' and h5['ddsVerifikation'] == 'HAND55'
