@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-140 Dateien, 1442 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+140 Dateien, 1444 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -101,7 +101,7 @@ _Zentrale Anmeldung (Keycloak) im Sicherheitszentrum (Plattformkern, docs/plattf
 - `abwehr_zentral_lesen(pfad, ab, arten)` – Ereignisse ab $ab (Millisekunden): [älteste zuerst und nur mit den Feldern, die gebraucht werden, alle gelesen?]
 - `abwehr_zentral_eintragen(neu, jetzt)` – Neue Ereignisse der Mitarbeiter: Protokoll und Abwehrzentrale, danach die Adressen bewerten, von denen sie kamen
 - `abwehr_zentral_protokoll(versuche)` – Fehlversuche ins Protokoll, höchstens ABWEHR_ZENTRAL_TAG Einträge am Tag; gezählt und bewertet werden sie immer alle.
-- `abwehr_zentral_adresse(ip, zeilen, jetzt)` – Eine Adresse (IPv6: das /64 des Anschlusses) bewerten, $zeilen: ihre Anmeldungen und Fehlversuche im Zeitraum.
+- `abwehr_zentral_adresse(ip, zeilen, jetzt)` – Eine Adresse (IPv6: das /64 des Anschlusses) bewerten, $zeilen: ihre Anmeldungen und Fehlversuche [Zeit, Art, wer, neu?].
 - `abwehr_zentral_verwaltung(neu)` – Änderungen an Keycloak, die nicht über den Client der Anwendung liefen (Serverkonsole, Verwaltungskonto): je Abruf ein Eintrag
 - `abwehr_zentral_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] oder null ohne zentrale Anmeldung
 
@@ -356,6 +356,7 @@ _Schutzzentrale: Firewall (Angriffsmuster), Sperrliste (von Hand, automatisch, B
 - `fw_zaehlen(ip, art, fenster, gewicht)` – Zähler (Treffer / Fehler) je Adresse – liefert die Anzahl im Zeitfenster; $gewicht: so viele Treffer zählt dieser
 - `fw_auto_sperren(ip, grund, v)` – Automatisch sperren (Protokoll → Benachrichtigung „Sicherheitsereignisse“).
 - `fw_dauer(min)`
+- `fw_opfer()`
 - `fw_treffer(ip, art, grund)` – Treffer zählen und bei genügend sperren.
 - `fw_verkehr(e)` – Live-Verkehr: Ringpuffer der letzten Anfragen.
 - `fw_guard(action)` – Vor jeder Aktion
@@ -742,7 +743,8 @@ _Server im Sicherheitszentrum (Plattformkern, docs/plattform/modul-sicherheit.md
 - `server_zahl(n, eins, viele)`
 - `server_werkzeug(modus)` – Aufruf vom Server (deploy/server-ereignisse.sh): „melden“ liest die Meldung von der Standardeingabe, „aus“ vergisst den Server.
 - `server_karte(stunden)` – Karte „Server“ im Reiter „Abwehr“: {stufe, wert, zeilen[{stufe, text}], befehl}.
-- `server_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] – hier zählt nur, ob die Meldungen ankommen
+- `server_luecken(l)` – Was in den Meldungen fehlt oder veraltet ist – die Karte sagt dann nicht „in Ordnung“
+- `server_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] – hier zählt nur, ob die Meldungen vollständig ankommen
 
 ## `app/api/lib/serverwerkzeug.php`
 
@@ -1283,12 +1285,12 @@ _Server-Ereignisse sammeln, Teil auf dem Server – aufgerufen von deploy/server
 - `befehl(args, frist, erlaubt)` – Ausgabe eines Werkzeugs oder None, wenn es fehlt, scheitert oder zu lange braucht
 - `adresse(text)`
 - `name(text, laenge)`
-- `journal(zeiger)` – ([(Kennung, Text, Zeit)], neuer Zeiger, lesbar?).
+- `journal(zeiger)` – ([(Kennung, Text, Zeit)], neuer Zeiger, lesbar?, noch mehr da?).
 - `anmeldungen(eintraege)`
 - `container(alt)` – Neuer Stand {seit, neustarts: {Kennung: Zahl}} oder None, wenn Docker nicht antwortet.
 - `netzsperre(alt)` – Neuer Zählerstand; None ohne Netzsperre.
 - `zustand()`
-- `serverpruefung()`
+- `serverpruefung()` – Lief die Prüfung bis zum Ende?
 - `main(alt_pfad, neu_pfad)`
 
 ## `tests/deploy/github_stub.py`

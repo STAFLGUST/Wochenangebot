@@ -118,6 +118,32 @@ check('nach „Fehlalarm“ meldet sich ein Container erst bei doppelter Zahl, e
 n = len(protokoll())
 melden(*[f'ssh {t} root 198.18.{i}.1 publickey 1' for i in range(12)])
 check('zwölf neue Netze in einer Meldung: fünf einzeln, der Rest in einem Eintrag', len(protokoll()) == n + 6 and '7 weitere' in protokoll()[-1]['s'], [x['s'][:80] for x in protokoll()[n:]])
+storage_write('server-lage', {**doc('server-lage'), 'gesehen': {}})
+storage_write('abwehr-lage', {**doc('abwehr-lage'), 'vorfaelle': []})
+n = len(protokoll())
+melden(*[f'container wa-dienst-{i} 5 1 0' for i in range(6)], 'platte 1 4')
+check('sechs Abstürze und eine volle Platte: die Platte steht an erster Stelle im Protokoll', 'Platte des Servers fast voll' in protokoll()[n]['s'], [x['s'][:80] for x in protokoll()[n:]])
+
+# ---------- Erraten, Uhr ----------
+melden(f'ssh {t} root 203.0.113.140 publickey 1')
+n = len(protokoll())
+melden('sshfehler 400 203.0.113.141')
+melden(f'ssh {t} root 203.0.113.141 password 1')
+P = [x['s'] for x in protokoll()[n:]]
+check('Fehlversuche im vorigen Lauf, dann eine Anmeldung aus einem bekannten Netz: schwerer Vorfall mit der Zahl', len(P) == 1 and 'nach vielen Fehlversuchen' in P[0] and 'dazu 400 Fehlversuche von dort' in P[0]
+      and next(v for v in abwehr()['vorfaelle'] if v['art'] == 'ssh:203.0.113.0/24')['stufe'] == 2, P)
+melden(f'ssh {t + 4000} root 198.18.200.1 publickey 1')
+e = [x for x in liste('ssh') if x['ip'] == '198.18.200.1']
+check('Uhr des Servers ging vor: die Anmeldung zählt mit der jetzigen Zeit', len(e) == 1 and abs(e[0]['t'] - time.time()) < 60, e)
+
+# ---------- Lücken ----------
+melden('platte 62 248', 'neustart 0', 'pruefung 0')
+gut = doc('server-lage')
+storage_write('server-lage', {**gut, 'geprueft': int(time.time()) - 20 * 86400})
+check('Serverprüfung seit 20 Tagen nicht gelungen: Karte und Quelle gelb, nicht „keine Warnung“', karte()[0] == 'warn' and 'Serverprüfung zuletzt am' in karte()[2] and 'keine Warnung' not in karte()[2] and quelle()['stufe'] == 'warn', (karte(), quelle()))
+storage_write('server-lage', gut)
+rc = melden('lauf 1798330000123', 'sudofehler 5', 'platte 62 248'), melden('lauf 1798330000123', 'sudofehler 5', 'platte 62 248')
+check('dieselbe Meldung zweimal: das zweite Mal nur bestätigt', rc == ((0, 'Gemeldet.'), (0, 'Schon übernommen.')), rc)
 
 # ---------- Erfundenes und Beschädigtes ----------
 melden('platte 62 248', 'neustart 0', 'pruefung 0')
@@ -125,12 +151,12 @@ lage, tag, n = doc('server-lage'), doc('abwehr/' + time.strftime('%Y-%m-%d', tim
 SCHLECHT = {
     'Steuerzeichen': 'warnung rot\x1b[31m', 'Nullzeichen': 'warnung a\x00b', 'Wagenrücklauf': 'neustart 1\r', 'Zeilentrenner': 'warnung a\u2028ssh', 'Schreibrichtung': 'warnung a\u202eb',
     'übergroße Zeile': 'warnung ' + 'x' * 5000, 'zu langer Text': 'warnung ' + 'x' * 201, 'erfundenes Wort': 'befehl rm', 'erfundene Quelle': 'quelle bunny ok', 'leere Zeile': '',
-    'Zusatzfeld': f'ssh {t} root 192.0.2.7 publickey 1 --root', 'Zukunft': f'ssh {t + 4000} root 203.0.113.1 publickey 1', 'uralt': f'ssh {t - 40 * 86400} root 203.0.113.1 publickey 1', 'keine Adresse': f'ssh {t} root 999.1.1.1 publickey 1',
+    'Zusatzfeld': f'ssh {t} root 192.0.2.7 publickey 1 --root', 'uralt': f'ssh {t - 40 * 86400} root 203.0.113.1 publickey 1', 'keine Adresse': f'ssh {t} root 999.1.1.1 publickey 1',
     'Benutzer mit Auszeichnung': f'ssh {t} <b> 203.0.113.1 publickey 1', 'negative Zahl': 'sshfehler -5 -', 'zu große Zahl': 'sudofehler 99999999999', 'Kommazahl': 'verworfen 1.5', 'mehr als alles frei': 'platte 101 5',
     'Containername mit Pfad': 'container ../x 1 1 0', 'Großschreibung': 'ENDE'}
 falsch = {k: r for k, z in SCHLECHT.items() if (r := melden(z)) != (0, 'Gemeldet. Verworfen: 1 Zeile.')}
 check(f'{len(SCHLECHT)} unzulässige Zeilen: jede verworfen und gezählt', not falsch, falsch)
-check('ungültiges UTF-8: verworfen', werkzeug('melden', b'warnung \xff\xfe\nende\n') == (0, 'Gemeldet. Verworfen: 1 Zeile.'))
+check('ungültiges UTF-8: verworfen', werkzeug('melden', '\n'.join([*QUELLEN, 'platte 62 248', 'warnung ']).encode() + b'\xff\xfe\nende\n') == (0, 'Gemeldet. Verworfen: 1 Zeile.'))
 check('… nichts davon gespeichert oder gemeldet', {**doc('server-lage'), **{k: lage[k] for k in ('t', 'platte', 'quellen', 'ungueltig')}} == lage and doc('abwehr/' + time.strftime('%Y-%m-%d', time.gmtime())) == tag and len(protokoll()) == n, doc('server-lage'))
 check('… und die Quelle wird gelb', quelle()['stufe'] == 'warn' and '1 Zeile der letzten Meldung verworfen' in quelle()['text'], quelle())
 rc = melden(*[f'ssh {t} root 192.0.2.{i} publickey 1' for i in range(60)], 'platte 50 1', 'platte 60 1')
