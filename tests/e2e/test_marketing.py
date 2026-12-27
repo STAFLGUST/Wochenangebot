@@ -264,6 +264,11 @@ check('Marke entfernt', st == 200 and [m['id'] for m in r['einstellungen']['mark
 st, r = Bb.call('marketing_beitrag_save', {'id': b3['id'], 'felder': {'marke': 'fleischmeister', 'cta': 'Rezept speichern'}})
 check('entfernte Marke unverändert mitgeschickt: Speichern anderer Felder geht', st == 200 and r['beitrag']['marke'] == 'fleischmeister' and r['beitrag']['cta'] == 'Rezept speichern', (st, r))
 check('entfernte Marke neu wählen: 422', Bb.call('marketing_beitrag_save', {'id': b2['id'], 'felder': {'marke': 'fleischmeister'}})[0] == 422)
+k_marke = next(x for x in Bb.call('marketing_start')[1]['kampagnen'] if x['id'] == k1['id'])
+st, r = Bb.call('marketing_kampagne_save', {**k_marke, 'archiviert': True})
+check('Kampagne mit inzwischen entfernter Marke lässt sich archivieren, die Marke bleibt', st == 200 and r['kampagne']['archiviert'] is True and r['kampagne']['marke'] == 'fleischmeister', (st, r))
+check('entfernte Marke bei einer neuen Kampagne: 422', Bb.call('marketing_kampagne_save', {'name': 'Neu', 'marke': 'fleischmeister'})[0] == 422)
+assert Bb.call('marketing_kampagne_save', {**r.get('kampagne', k_marke), 'archiviert': False})[0] == 200
 A.call('marketing_einstellungen_save', {'marken': E['marken']})
 # Kanal „pinterest“ entfernen: Link und Kennzahlen des Beitrags bleiben, auch wenn die Listen im Ganzen kommen
 ERG = {'reichweite': 4200, 'interaktionen': None, 'aufrufe': None}
