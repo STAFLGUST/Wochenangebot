@@ -1064,7 +1064,7 @@
     if (w.quelle === 'csv') for (const b of w.belege) if (b.datum < ab && b.kd) { n++; for (const [k, v] of Object.entries(delta(b))) s[k] = (s[k] || 0) + v; }
     return { n, saldo: s };
   }
-  function zeigeWinabVorschau(st, r) {
+  function zeigeWinabVorschau(st, r, abHinweis) {
     const w = st.w, z = r.zahlen, inf = w.info, csv = w.quelle === 'csv';
     const anz = (n, eins, mehr) => (n ? `${zahl(n)} ${n === 1 ? eins : mehr}` : '');
     const weg = [anz(inf.sammel, 'Zeile aus Sammelrechnungen', 'Zeilen aus Sammelrechnungen'), anz(inf.karton, 'Kartonzeile', 'Kartonzeilen'),
@@ -1092,6 +1092,7 @@
     };
     $('#lg-w-vorschau').innerHTML = `${csv ? `<div class="lg-w-ab"><label>Übernehmen ab<input type="date" class="lg-eingabe" id="lg-w-ab" min="${esc(w.dateiVon)}" max="${esc(w.bis)}" value="${esc(req.bericht.von)}"></label>
         <span class="lg-hilfe">Datei vom ${esc(datum(w.dateiVon))} bis ${esc(datum(w.bis))}. Salden der Konten beginnen mit diesem Tag; Lieferung und Rückgabe je Kunde gelten aus der ganzen Datei. Konten mit Excel-Liste beginnen nach deren letzter Buchung, Konten mit „WinAB-Belege ab“ an diesem Tag.</span></div>
+        ${abHinweis ? `<p class="lg-meldung" id="lg-w-ab-meldung" role="alert">${esc(abHinweis)}</p>` : ''}
         <label class="lg-check lg-w-aeltere"><input type="checkbox" id="lg-w-aeltere"${st.aeltere ? ' checked' : ''}> Schon gebuchte WinAB-Belege vor „Übernehmen ab“ stornieren (Konten ohne Excel-Liste und ohne eigenes „WinAB-Belege ab“)</label>` : ''}
       <div class="lg-vorschau">${kacheln.map(([k, n, t]) => `<div data-z="${k}"><b>${zahl(n)}</b><span>${t}</span></div>`).join('')}</div>
       <p class="lg-hinweis">${csv ? `WinAB-Datei bis ${esc(datum(w.bis))}` : `Bericht vom ${esc(datum(w.bericht.datum || w.bericht.bis))}`} · übernommen wird der Zeitraum ${esc(datum(req.bericht.von))} bis ${esc(datum(req.bericht.bis))}.${weg.length ? ' Weggelassen: ' + esc(weg.join(', ')) + '.' : ''}${inf.korrektur ? ` ${esc(anz(inf.korrektur, 'Korrekturzeile', 'Korrekturzeilen'))} mit Minus verrechnet.` : ''}</p>
@@ -1140,7 +1141,7 @@
   }
   /* Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung. Es zählt nur die
      letzte Anfrage; solange ein Datum getippt wird, zeichnet keine Antwort das Feld neu (das Verlassen des Feldes prüft wieder) */
-  async function winabPruefen(fokus) {
+  async function winabPruefen(fokus, abHinweis = '') {
     const st = S.winabStand, m = $('#lg-w-meldung');
     if (!st) return;
     const nr = st.nr = (st.nr || 0) + 1;
@@ -1155,7 +1156,7 @@
       $('#lg-w-vorschau').innerHTML = `<p class="lg-meldung">${zahl(r.data.fehler.length)} Fehler – nichts übernommen:</p><ul class="lg-fehlerliste">${r.data.fehler.map((x) => `<li>Beleg ${zahl(x.zeile)}: ${esc(x.text)}</li>`).join('')}</ul>`;
       return;
     }
-    zeigeWinabVorschau(st, r.data);
+    zeigeWinabVorschau(st, r.data, abHinweis);
     if (fokus) $(fokus)?.focus();
     const z = r.data.zahlen;
     if (!z.kunden && !z.lieferantenNeu && !z.neu && !z.geaendert && !z.ausgeglichen && !z.doppeltStorniert && !z.vorBeginnStorniert && !z.daten && !Object.keys(st.zuordnung).length) {
@@ -1163,12 +1164,14 @@
     }
     $('#lg-w-knoepfe').hidden = false;
   }
-  /* „Übernehmen ab“: beim Tippen meldet der Browser nach jeder Ziffer eine Änderung – geprüft wird erst mit Enter oder beim Verlassen des Feldes */
+  /* „Übernehmen ab“: beim Tippen meldet der Browser nach jeder Ziffer eine Änderung – geprüft wird erst mit Enter oder beim Verlassen des Feldes.
+     Ein Tag außerhalb der Datei gilt nicht („26“ ist das Jahr 0026 und hieße sonst: alles ab Dateibeginn buchen) */
   function winabAb(fokus) {
     const st = S.winabStand, f = $('#lg-w-ab');
     st.tippt = false;
-    if (f.value) st.ab = f.value; else f.value = st.ab;
-    winabPruefen(fokus);
+    if (f.value && f.validity.valid) { st.ab = f.value; winabPruefen(fokus); return; }
+    f.value = st.ab;
+    winabPruefen(fokus, `Datum nicht übernommen, es bleibt beim ${datum(st.ab)}. Möglich ist ${datum(st.w.dateiVon)} bis ${datum(st.w.bis)}, das Jahr bitte vierstellig eingeben.`);
   }
   $('#lg-w-vorschau').addEventListener('keydown', (ev) => {
     if (ev.target.id !== 'lg-w-ab' || !S.winabStand) return;
@@ -1207,9 +1210,12 @@
     S.winabStand = { w, ab, zuordnung: {} };
     await winabPruefen();
   });
+  // Drücken der Maustaste verlässt das Datumsfeld und prüft neu – der Klick gilt nur der Vorschau, die beim Drücken zu sehen war
+  let gedrueckt = 0;
+  $('#lg-w-uebernehmen').addEventListener('mousedown', () => { gedrueckt = S.winabStand?.nr; });
   $('#lg-w-uebernehmen').addEventListener('click', async (ev) => {
     const st = S.winabStand, m = $('#lg-w-meldung');
-    if (!st) return;
+    if (!st || (ev.detail && gedrueckt !== st.nr)) return;   // detail 0: Tastatur
     ev.target.disabled = true;
     const r = await api('leergut_winab_import', winabAnfrage(st.w, st.ab, st.zuordnung, st.aeltere));
     ev.target.disabled = false;
