@@ -317,6 +317,20 @@ with sync_playwright() as pw:
     pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
     pg.click('[data-kk-fassung="1"]'); pg.wait_for_selector('[data-kk-fassung="1"][aria-pressed=true]')
     check('die offene Fassung zeigt weiter die heutigen Stammdaten', 'P-470099' in pg.inner_text('.kk-titel'), pg.inner_text('.kk-titel'))
+    # Langsame Verbindung: Was während des Speicherns im Feld steht, ist auch gespeichert
+    halten = []
+    pg.route('**/api/?action=containerimport_kalkulation_speichern', lambda x: halten.append(x))
+    pg.fill('[data-k=kurs]', '1,10')
+    with pg.expect_request('**/api/?action=containerimport_kalkulation_speichern'):
+        pg.click('#kk-speichern')
+    k = pg.locator('[data-k=seefracht]').bounding_box()
+    pg.mouse.dblclick(k['x'] + 20, k['y'] + 10); pg.keyboard.type('4500')
+    gezeigt = pg.input_value('[data-k=seefracht]')
+    with pg.expect_response(lambda x: x.request == halten[0].request):
+        halten[0].continue_()
+    pg.unroute('**/api/?action=containerimport_kalkulation_speichern'); pg.wait_for_function("document.querySelector('#kk-ungespeichert').hidden")
+    kopf = laden(I, c3)[1]['kalkulation']['fassungen'][1]['eingabe']['kopf']
+    check('während des Speicherns getippt: im Feld steht, was gespeichert ist', kopf['kurs'] == 1.1 and str(kopf['seefracht']) == gezeigt == pg.input_value('[data-k=seefracht]'), (gezeigt, kopf['seefracht'], pg.input_value('[data-k=seefracht]')))
     pg.click('#kk-zurueck'); pg.wait_for_selector('#kk-liste')
     pg.context.close()
 

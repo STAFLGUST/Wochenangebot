@@ -40,14 +40,21 @@
   /* ---------- Aufruf der API: wirft nie, liefert { status, data } ---------- */
   async function api(action, body, query = '', sperre = true) {   // sperre = false: Abfrage im Hintergrund, hält keine Eingabe auf
     if (sperre && body && S.sendet) return { status: 0, data: { error: 'Bitte einen Moment – die letzte Eingabe wird noch verarbeitet.' } };   // kein Doppeltes durch Doppelklick
+    // Eingaben bis zur Antwort sperren: Danach baut sich das Fenster neu auf und verwürfe, was inzwischen getippt wurde. Schließen (im Kopf) geht weiter
+    const felder = body && sperre ? $$('dialog[open] .dlg-body, dialog[open] .dlg-foot, #kk-editor') : [], fokus = document.activeElement;
     if (body && sperre) S.sendet = true;
+    felder.forEach((el) => { el.inert = true; });
     let res;
     try {
       res = await fetch(API + '?action=' + action + query, {
         method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
         headers: body ? { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf } : {}, body: body ? JSON.stringify(body) : undefined,
       });
-    } catch { return { status: 0, data: {} }; } finally { if (body && sperre) S.sendet = false; }
+    } catch { return { status: 0, data: {} }; } finally {
+      if (body && sperre) S.sendet = false;
+      felder.forEach((el) => { el.inert = false; });
+      if (felder.length && document.activeElement === document.body) fokus.focus({ preventScroll: true });   // nach einem Fehler dort weitertippen
+    }
     let data = null;
     try { data = await res.json(); } catch { /* keine JSON-Antwort */ }
     return { status: res.status, data: data || {} };
@@ -69,6 +76,12 @@
     if (!neu || neu === document.activeElement) return;
     neu.focus();
     if (typeof stelle === 'number') neu.setSelectionRange(stelle, stelle);
+  }
+  /* Ist das Fenster „sendung“ bzw. „betrieb“ nach dem Speichern noch dasselbe? Nein, wenn es inzwischen geschlossen wurde oder
+     etwas anderes zeigt – dann darf die Antwort es nicht neu aufbauen */
+  function fensterMerken(name) {
+    const inhalt = $(`#${name}-inhalt`).firstElementChild;
+    return () => inhalt.isConnected && $(`#dlg-${name}`).open;
   }
   /* Antwort einer speichernden Aktion: neuen Stand übernehmen. false = Fehler (Meldung gezeigt) */
   function uebernehmen(r, fallback) {
@@ -462,11 +475,11 @@
     };
   }
   async function betriebSpeichern(zusatz = {}) {
-    const id = $('#betrieb-inhalt').dataset.id, b = betrieb(id);
+    const id = $('#betrieb-inhalt').dataset.id, b = betrieb(id), noch = fensterMerken('betrieb');
     const r = await api('containerimport_eudr_betriebe_save', { betriebe: [{ ...betriebAusFenster(b, werte($('#betrieb-inhalt'))), ...zusatz }] });
     if (!uebernehmen(r, 'Der Farmer konnte nicht gespeichert werden')) return;
     toast('Farmer gespeichert.');
-    betriebOeffnen(id);
+    if (noch()) betriebOeffnen(id);
   }
   async function pruefungEintragen() {
     const gp = $('#gp'), id = gp.dataset.id, w = werte(gp), imFarmer = !!gp.closest('#dlg-betrieb');
@@ -716,10 +729,13 @@
     const zuletzt = !alt && !sel.value && S.d.sendungen.filter((x) => x.schlachthof && lieferantSchluessel(x) === lieferantSchluessel(lieferant)).sort((a, b) => b.erstellt.t.localeCompare(a.erstellt.t))[0];
     if (zuletzt && [...sel.options].some((o) => o.value === zuletzt.schlachthof)) sel.value = zuletzt.schlachthof;
   }
+  /* Container speichern; true = gespeichert und das Fenster zeigt den neuen Stand */
   async function sendungSpeichern(zusatz = {}) {
+    const noch = fensterMerken('sendung');
     const r = await api('containerimport_eudr_sendung_save', { ...sendungAusFenster(), ...zusatz });
     if (!uebernehmen(r, 'Der Container konnte nicht gespeichert werden')) return false;
     toast('Container gespeichert.');
+    if (!noch()) return false;
     sendungOeffnen(r.data.id);
     return true;
   }

@@ -452,6 +452,46 @@ with sync_playwright() as pw:
     f.fill('#dlg-sendung [name=mengeKg]', 'viel'); f.click('#sendung-abschliessen')
     f.wait_for_function("document.querySelector('#dlg-abschluss').open || document.querySelector('#ci-toast').textContent.startsWith('Menge')")
     check('Abschließen mit ungültiger Eingabe: Meldung, kein Abschluss, die Eingabe bleibt', not f.is_visible('#dlg-abschluss') and f.input_value('#dlg-sendung [name=mengeKg]') == 'viel', f.inner_text('#ci-toast'))
+    f.evaluate("document.querySelector('#ci-toast').textContent = ''"); f.press('#dlg-sendung [name=mengeKg]', 'Enter')
+    f.wait_for_function("document.querySelector('#ci-toast').textContent.startsWith('Menge')")
+    check('Speichern abgelehnt: der Cursor bleibt im Feld', f.evaluate('document.activeElement.name') == 'mengeKg', f.evaluate('document.activeElement.outerHTML')[:200])
+    f.fill('#dlg-sendung [name=mengeKg]', '1.234,5')
+
+    # Langsame Verbindung: Was während des Speicherns im Fenster steht, ist auch gespeichert
+    def angehalten(aktion, knopf, feld, text):
+        """Speichern, die Anfrage anhalten, sofort in ein anderes Feld tippen, weiterlaufen lassen → (angehaltene Anfrage, dort gezeigter Text)"""
+        halten = []
+        f.route(f'**/api/?action={aktion}', lambda x: halten.append(x))
+        with f.expect_request(f'**/api/?action={aktion}'):
+            f.click(knopf)
+        f.locator(feld).scroll_into_view_if_needed(); k = f.locator(feld).bounding_box()
+        f.mouse.click(k['x'] + 20, k['y'] + 10); f.keyboard.type(text)
+        return halten[0], f.input_value(feld)
+
+    def weiter(aktion, x):
+        with f.expect_response(lambda y: y.request == x.request):
+            x.continue_()
+        f.unroute(f'**/api/?action={aktion}')
+        f.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+
+    f.fill('#dlg-sendung [name=ware]', 'Rump')
+    x, gezeigt = angehalten('containerimport_eudr_sendung_save', '#dlg-sendung .dlg-foot button[type=submit]', '#dlg-sendung [name=notiz]', ' Ankunft Dienstag')
+    weiter('containerimport_eudr_sendung_save', x); f.wait_for_selector('#sendung-abschliessen')
+    c = container(stand(I), 'P-290020')
+    check('Container: während des Speicherns getippt – nichts erscheint, was nicht gespeichert ist', c['ware'] == 'Rump' and c['notiz'] == gezeigt == f.input_value('#dlg-sendung [name=notiz]'), (gezeigt, c['notiz'], f.input_value('#dlg-sendung [name=notiz]')))
+    f.fill('#dlg-sendung [name=ware]', 'Hüfte')
+    x, _ = angehalten('containerimport_eudr_sendung_save', '#dlg-sendung .dlg-foot button[type=submit]', '#dlg-sendung [name=notiz]', '')
+    f.click('#dlg-sendung .dlg-head [data-zu]'); f.wait_for_selector('#dlg-sendung', state='hidden')
+    f.click('#ci-sendungen tr:has-text("P-290010")'); f.wait_for_selector('#dlg-sendung[open]'); f.fill('#dlg-sendung [name=notiz]', 'der nächste Container')
+    weiter('containerimport_eudr_sendung_save', x)
+    check('Container geschlossen und den nächsten geöffnet, bevor gespeichert war: der nächste bleibt offen, der erste ist gespeichert', f.input_value('#dlg-sendung [name=partie]') == 'P-290010'
+          and f.input_value('#dlg-sendung [name=notiz]') == 'der nächste Container' and container(stand(I), 'P-290020')['ware'] == 'Hüfte', (f.input_value('#dlg-sendung [name=partie]'), f.input_value('#dlg-sendung [name=notiz]')))
+    f.click('#dlg-sendung .dlg-head [data-zu]'); f.wait_for_selector('#dlg-sendung', state='hidden')
+    f.click('#ci-neu'); farmer_oeffnen(); f.fill('#dlg-betrieb [name=region]', 'Alto Chaco')
+    x, gezeigt = angehalten('containerimport_eudr_betriebe_save', '#dlg-betrieb button[type=submit]', '#dlg-betrieb [name=notiz]', ' noch mehr')
+    weiter('containerimport_eudr_betriebe_save', x)
+    check('Farmer: während des Speicherns getippt – nichts erscheint, was nicht gespeichert ist', farmer_ui()['region'] == 'Alto Chaco' and farmer_ui()['notiz'] == gezeigt == f.input_value('#dlg-betrieb [name=notiz]'),
+          (gezeigt, farmer_ui()['notiz'], f.input_value('#dlg-betrieb [name=notiz]')))
     f.context.close()
 
     le = seite(br, 'lea', errs, fremd)

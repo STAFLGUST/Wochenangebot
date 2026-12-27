@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 520 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 523 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -379,6 +379,7 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `fehler(text)`
 - `zeigeAnmeldung()`
 - `fokusBehalten(zeichne)` – Neu zeichnen, ohne die Tastatur zu stören: Fokus und Schreibmarke gehen an das Element mit derselben id zurück (Suchfeld beim Tippen, Listenzeile bei einer …
+- `fensterMerken(name)` – Ist das Fenster „sendung“ bzw. „betrieb“ nach dem Speichern noch dasselbe?
 - `uebernehmen(r, fallback)` – Antwort einer speichernden Aktion: neuen Stand übernehmen. false = Fehler (Meldung gezeigt)
 
 **Formate und Bezeichnungen**
@@ -431,7 +432,7 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `schnappschussKarte(id, el)` – Karte einer abgeschlossenen Bewertung: der Stand bringt die Farmer des Schnappschusses ohne Umriss mit, die Umrisse holt erst das Fenster
 - `sendungAusFenster()`
 - `schlachthofWahlNeu()` – Lieferant im Fenster geändert: zur Wahl stehen nur seine Schlachthöfe; der gewählte bleibt, wenn er dazugehört
-- `sendungSpeichern(zusatz)`
+- `sendungSpeichern(zusatz)` – Container speichern; true = gespeichert und das Fenster zeigt den neuen Stand
 - `abschlussBeginnen(id, wiederOeffnen)` – Vor „Bewertung abschließen“ und „wieder öffnen“ geänderte Eingaben speichern: Festgehalten wird der gespeicherte Stand, und danach baut sich das Fenster neu …
 - `abschlussOeffnen(id, wiederOeffnen)` – Fenster „Bewertung abschließen“ bzw. „wieder öffnen“
 - `abschlussSenden()`
@@ -782,6 +783,8 @@ _Container-Import: Farmer je Container (Auftrag des Inhabers 19.11.2026) – eig
 
 - `farmer_oeffnen()`
 - `gegenpruefung(bemerkung)`
+- `angehalten(aktion, knopf, feld, text)` – Speichern, die Anfrage anhalten, sofort in ein anderes Feld tippen, weiterlaufen lassen → (angehaltene Anfrage, dort gezeigter Text)
+- `weiter(aktion, x)`
 
 ## `tests/e2e/test_containerimport_geodaten.py`
 
