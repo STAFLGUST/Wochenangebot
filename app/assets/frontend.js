@@ -783,7 +783,7 @@ function buildPrintListe(list, grouped, scopeText) {
   return window.AngebotDruck.liste({
     host: $('#print-root'), kopf, werbung: scopeText || !grouped ? '' : werbungHTML(false, true),   // Werbung wie am Bildschirm: nur im gesamten Angebot
     fuss: f, hinweis: druckHinweis(), modus: FUSS_PARAM || (f && f.modus) || 'letzte', stufe: STUFE_PARAM, raster: plRaster(),
-    bereiche: abschnitte.flatMap((a, ab) => (a.art === 'text' ? [{ fest: plTextHTML(a), kopf: !!a.kopf, ab }] : plSections(a.units).map((sec) => {
+    bereiche: abschnitte.flatMap((a, ab) => (a.art === 'text' ? [{ fest: plTextHTML(a), kopf: !!a.kopf, ab }].filter((b) => b.fest) : plSections(a.units).map((sec) => {
       return {
         k: a.spalten, ab, name: sec.name,
         // einzige Gruppe heißt wie ihr Bereich: steht der Bereich in einer Spalte, „€/kg“ im Balken statt eines zweiten Kopfes (angebot-druck.js, Wunsch 16.11.2026)
