@@ -1400,7 +1400,19 @@ with sync_playwright() as p:
     pg.route('**/api/?action=rewe_antwort', lambda r: r.abort())
     pg.fill(f'{zm} [data-mzahl="rb"]', '55'); pg.keyboard.press('Tab')
     check('Speichern fehlgeschlagen: das Feld zeigt wieder die gespeicherte Menge', warte_auf(pg, "document.querySelector('.rw-zeile [data-mzahl=\"rb\"]').value === '9'"))
+    feld_ = lambda was, zeile=zm: f"document.querySelector('.rw-zeile[data-id=\"{pg.get_attribute(zeile, 'data-id')}\"] [{was}]')"   # noqa: E731
+    pg.click(f'{zm} [data-ob]')
+    check('Speichern fehlgeschlagen: „ohne Berechnung“ zeigt wieder den gespeicherten Stand', warte_auf(pg, feld_('data-ob') + '.checked === true'))
+    pg.click(f'{zn} [data-notiz]'); pg.keyboard.press('End'); pg.keyboard.type(' oder später'); pg.keyboard.press('Enter')
+    check('… Notiz mit Enter ebenso, auch wenn das Feld noch den Fokus hat', warte_auf(pg, feld_('data-notiz', zn) + ".value === 'Lieferung nur bis 8 Uhr'"), pg.input_value(f'{zn} [data-notiz]'))
     pg.unroute('**/api/?action=rewe_antwort')
+    halten = []
+    pg.route('**/api/?action=rewe_antwort', lambda r: halten.append(r))
+    pg.click(f'{zn} [data-notiz]'); pg.keyboard.press('End'); pg.keyboard.type(', Tor 2'); pg.keyboard.press('Enter'); bis(lambda: (len(halten) == 1, len(halten)))
+    pg.keyboard.type(' links'); halten.pop().abort(); warte_auf(pg, "document.querySelector('#rw-toast').classList.contains('fehler')")
+    pg.unroute('**/api/?action=rewe_antwort'); pg.keyboard.press('Tab')
+    ok, wert = bis(lambda: (lambda b: (b['notiz'] == 'Lieferung nur bis 8 Uhr, Tor 2 links', b))(antw('Neustadt')))
+    check('… nach dem Absenden weitergetippt: der Text bleibt stehen und wird beim Verlassen gespeichert', ok, wert)
     # Marktkarte: angefangene Notiz bleibt, wenn die Karte neu geladen wird; Pop-up „Dauerauftrag“: Speichern gleich nach der Menge
     pg.click(f'{zn} .rw-mname'); pg.wait_for_selector('#kt-ntext')
     pg.fill('#kt-ntext', 'Neue Kühltheke ab Februar'); pg.fill('#kt-nwv', (HEUTE + datetime.timedelta(days=30)).isoformat())

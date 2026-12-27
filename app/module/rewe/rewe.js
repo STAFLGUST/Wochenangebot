@@ -466,10 +466,10 @@
       } });
     }
   }
-  /* Nicht gespeichert: Die Felder des Marktes zeigen wieder den gespeicherten Stand, außer dem, das gerade ausgefüllt wird.
-     Erst nach dem laufenden Ereignis – beim Verlassen eines Feldes hat es sonst noch den Fokus. */
+  /* Nicht gespeichert: Die Felder des Marktes zeigen wieder den gespeicherten Stand, außer einem Textfeld, in dem seit dem Absenden
+     weitergetippt wurde. Erst nach dem laufenden Ereignis – beim Verlassen eines Feldes hat es sonst noch den Fokus. */
   const eingabenZurueck = (id) => setTimeout(() => $$(`#rw-w-gruppen .rw-zeile[data-id="${CSS.escape(id)}"] input`).forEach((i) => {
-    if (i !== document.activeElement) { i.value = i.defaultValue; i.checked = i.defaultChecked; }
+    if (i !== document.activeElement || i.type === 'checkbox' || i.value === i.gesendet) { i.value = i.defaultValue; i.checked = i.defaultChecked; }
   }));
   /* neue Menge eines Artikels: menge(bisher) → neu */
   function sendeMenge(id, artikelId, menge) {
@@ -525,6 +525,7 @@
       sendeMenge(t.dataset.markt, t.dataset.mzahl, () => n);
     } else if (t.dataset.notiz) { const notiz = t.value.trim(); sende(t.dataset.notiz, (a) => (a.status ? { notiz } : null)); }
     else if (t.dataset.ob) { const ohneBerechnung = t.checked; sende(t.dataset.ob, (a) => (a.status === 'bestellt' ? { ohneBerechnung } : null)); }
+    t.gesendet = t.value;   // für eingabenZurueck
   });
   $('#rw-w-zurueck').addEventListener('click', () => { S.kw = kwPlus(S.kw, -1); neuAnsehen(); zeigeTab('woche', S.kw); });
   $('#rw-w-vor').addEventListener('click', () => { S.kw = kwPlus(S.kw, 1); neuAnsehen(); zeigeTab('woche', S.kw); });
