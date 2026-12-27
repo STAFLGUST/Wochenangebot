@@ -248,7 +248,7 @@
     if (a.ez === 'liste') { if (E.dirty && !E.verwerfen) { E.verwerfen = true; zeichnen(); return; } E.ed = null; E.dirty = false; E.verwerfen = false; zeichnen(); return; }
     if (a.ez === 'frei') { hinzufuegen(null); return; }
     if (a.ez === 'speichern') { vorgang(speichern); return; }
-    if (a.ez === 'loeschen') { vorgang(loeschen); return; }
+    if (a.ez === 'loeschen') { if (!E.loeschen || e.detail < 2) vorgang(loeschen); return; }
     if (a.ez === 'mail') E.c.senden(E.ed.id);   // Fenster „Angebot senden“ (senden.js) mit diesem Angebot
   });
 

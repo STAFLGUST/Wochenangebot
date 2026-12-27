@@ -655,7 +655,7 @@
   $('#ka-datei').addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = '';
     if (!f) return;
-    const partner = S.kontoId, meldung = $('#ka-meldung'), hilfe = $('#ka-hilfe'), knopf = $('#ka-uebernehmen');
+    const partner = S.kontoId, meldung = $('#ka-meldung'), hilfe = $('#ka-hilfe'), knopf = $('#ka-uebernehmen'), lauf = S.kaLauf = {};
     S.kontoauszug = null; knopf.disabled = true; knopf.textContent = 'Übernehmen'; $('#ka-vorschau').innerHTML = '';
     hilfe.hidden = true; hilfe.textContent = '';   // erst die geprüfte Vorschau sagt, welcher Modus gilt
     $('#ka-kopf').textContent = `${partnerName(partner)} · ${f.name}`;
@@ -667,9 +667,10 @@
       const b = new Uint8Array(await f.arrayBuffer());
       if (b[0] !== 0x50 || b[1] !== 0x4b) throw new Error('Bitte eine Excel-Datei im Format .xlsx wählen.');
       st = leseKonto(await window.StockCore.readStockWorkbook(b.buffer, f.name), f.name, partner);
-    } catch (e) { meldung.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    } catch (e) { if (S.kaLauf === lauf) meldung.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
     const r = await api('leergut_konto_import', { ...st.body, vorschau: true });
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (S.kaLauf !== lauf) return;   // inzwischen andere Datei oder anderes Konto gewählt
     if (r.status !== 200 || !r.data.ok) { meldung.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
     if ((r.data.fehler || []).length) {
       const wo = (x) => (x.teil === 'bewegungen' ? `Blatt „Pro Tag“, Zeile ${zahl(st.zeilen[x.zeile - 1])}` : `Stand Monatsende, ${datum((st.body.abstimmungen[x.zeile - 1] || {}).stichtag)}`);
@@ -705,8 +706,11 @@
   async function ladeBilanz() {
     const feld = $('#lg-b-tag');
     if (!feld.value) feld.value = S.d.heute;
-    const r = await api('leergut_bilanz', null, '&stichtag=' + encodeURIComponent(feld.value));
+    const tag = feld.value;
+    if (tag < '2000') return;   // die Jahreszahl wird noch getippt (0002, 0020 …)
+    const r = await api('leergut_bilanz', null, '&stichtag=' + encodeURIComponent(tag));
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (tag !== feld.value) return;   // inzwischen anderer Stichtag gewählt
     if (r.status !== 200 || !r.data.ok) { $('#lg-b-tabelle').innerHTML = `<p class="lg-meldung">${esc(fehlerText(r, 'Bilanz konnte nicht berechnet werden'))}</p>`; return; }
     const b = S.bilanz = r.data.bilanz;
     const ids = new Set(); b.zeilen.forEach((z) => Object.keys(obj(z.saldo)).forEach((k) => ids.add(k))); Object.keys(obj(b.bestand)).forEach((k) => ids.add(k));
@@ -737,7 +741,7 @@
     html += zeile('Summe aller Konten', b.summe, b.euro.konten);
     if (b.inventur) html += zeile(`Eigener Bestand (Inventur ${esc(datum(b.inventur.stichtag))})`, b.bestand, b.euro.bestand);
     html += zeile('<b>Gesamt</b>', b.gesamt, b.euro.gesamt);
-    $('#lg-b-tabelle').innerHTML = b.zeilen.length || b.inventur ? `<table class="lg-tabelle lg-karten"><thead><tr><th>Konto</th><th>Art</th>${lms.map((id) => `<th class="lg-zahl">${esc(kurz(id))}</th>`).join('')}<th class="lg-zahl">Wert</th><th>Letzte Abstimmung</th></tr></thead><tbody>${html}</tbody></table>`
+    $('#lg-b-tabelle').innerHTML = b.zeilen.length || b.inventur ? `<p class="lg-hilfe">Stichtag ${esc(datum(b.stichtag))}</p><table class="lg-tabelle lg-karten"><thead><tr><th>Konto</th><th>Art</th>${lms.map((id) => `<th class="lg-zahl">${esc(kurz(id))}</th>`).join('')}<th class="lg-zahl">Wert</th><th>Letzte Abstimmung</th></tr></thead><tbody>${html}</tbody></table>`
       : '<p class="lg-leerzeile">Zum Stichtag gibt es noch keine Salden.</p>';
     const ohneWert = S.d.lademittel.filter((l) => ids.has(l.id) && (l.wert === null || l.wert === undefined)).map((l) => l.name);
     $('#lg-b-fuss').textContent = `Bewertung: ${S.d.lademittel.filter((l) => l.wert !== null && l.wert !== undefined).map((l) => `${l.name} ${euro(l.wert)}`).join(', ') || 'keine Werte hinterlegt'}.`
@@ -782,7 +786,19 @@
         <td class="lg-zahl" data-label="Frist">${p.fristTage ? zahl(p.fristTage) + ' Tage' : '—'}</td><td data-label="E-Mail">${esc(p.email) || '—'}</td>
         <td data-label="Lademittel">${(p.lademittel || []).map((id) => esc(kurz(id))).join(', ')}</td><td>${p.aktiv ? '' : '<span class="lg-chip">inaktiv</span>'}</td></tr>`).join('')}</tbody></table>`
       : '<p class="lg-leerzeile">Noch keine Partner – einzeln anlegen oder das Datenpaket übernehmen.</p>';
-    $('#lg-e-lm').innerHTML = S.d.lademittel.map((l) => lmZeile(l)).join('');
+    if (!$('#lg-e-lm tr[data-id=""]') && !$$('#lg-e-lm [data-f]').some(lmGeaendert)) zeigeLademittel(S.d.lademittel);   // Lademittel in Arbeit bleiben stehen
+  }
+  const lmGeaendert = (i) => (i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
+  /* Lademittel zeichnen; eigene, noch nicht gespeicherte Eingaben und neue Zeilen bleiben. S.lmStand = Stand, auf dem die Eingaben beruhen */
+  function zeigeLademittel(liste) {
+    const tb = $('#lg-e-lm'), eigene = $$('tr:not([data-id=""]) [data-f]', tb).filter(lmGeaendert), neu = $$('tr[data-id=""]', tb);
+    S.lmStand = liste;
+    tb.innerHTML = liste.map((l) => lmZeile(l)).join('');
+    eigene.forEach((i) => {
+      const f = $(`tr[data-id="${CSS.escape(i.closest('tr').dataset.id)}"] [data-f="${i.dataset.f}"]`, tb);
+      if (f) { f.value = i.value; f.checked = i.checked; }
+    });
+    tb.append(...neu);
   }
   const lmZeile = (l) => `<tr data-id="${esc(l.id || '')}"><td data-label="Bezeichnung"><input class="lg-eingabe" data-f="name" maxlength="40" value="${esc(l.name || '')}" aria-label="Bezeichnung"></td>
     <td data-label="Kurzbez."><input class="lg-eingabe lg-kurz" data-f="kurz" maxlength="8" value="${esc(l.kurz || '')}" aria-label="Kurzbezeichnung"></td>
@@ -798,8 +814,8 @@
     const lademittel = $$('#lg-e-lm tr').map((tr) => ({ ...(tr.dataset.id ? { id: tr.dataset.id } : {}), name: $('[data-f="name"]', tr).value.trim(), kurz: $('[data-f="kurz"]', tr).value.trim(),
       winabNr: $('[data-f="winabNr"]', tr).value.trim(), wert: $('[data-f="wert"]', tr).value.trim(), aktiv: $('[data-f="aktiv"]', tr).checked }))
       .filter((l) => l.id || l.name);
-    const d = await senden(ev.target, 'leergut_lademittel_save', { lademittel });
-    if (d) { toast('Lademittel gespeichert'); await neuLaden(); }
+    const d = await senden(ev.target, 'leergut_lademittel_save', { lademittel, vorher: S.lmStand });
+    if (d) { $('#lg-e-lm').innerHTML = ''; zeigeLademittel(d.lademittel); toast('Lademittel gespeichert'); await neuLaden(); }
   });
 
   /* Datenpaket: Datei lesen → Vorschau prüfen → übernehmen */
@@ -1122,14 +1138,16 @@
         <tbody>${liste.map((x) => `<tr><td data-label="Konto">${esc(x.name)}</td><td data-label="Datum">${esc(datum(x.datum))}</td><td data-label="WinAB-Beleg">${esc(x.beleg)}</td>
           <td data-label="laut WinAB">${mengen(x.winab, { leer: '0' })}</td><td data-label="storniert">${mengen(x.gebucht, { leer: '0' })}<span class="lg-sub">${esc(x.grund)}</span></td></tr>`).join('')}</tbody></table></div>`;
   }
-  /* Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung */
+  /* Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung. Es zählt nur die
+     letzte Anfrage; solange ein Datum getippt wird, zeichnet keine Antwort das Feld neu (das Verlassen des Feldes prüft wieder) */
   async function winabPruefen(fokus) {
     const st = S.winabStand, m = $('#lg-w-meldung');
     if (!st) return;
+    const nr = st.nr = (st.nr || 0) + 1;
     $('#lg-w-knoepfe').hidden = true;
     m.className = 'lg-meldung ok'; m.textContent = 'Abgleich wird geprüft …';
     const r = await api('leergut_winab_import', { ...winabAnfrage(st.w, st.ab, st.zuordnung, st.aeltere), vorschau: true });
-    if (S.winabStand !== st) return;
+    if (S.winabStand !== st || st.nr !== nr || st.tippt) return;
     if (r.status === 401) { zeigeAnmeldung(); return; }
     m.className = 'lg-meldung'; m.textContent = '';
     if (r.status !== 200 || !r.data.ok) { m.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
@@ -1145,10 +1163,22 @@
     }
     $('#lg-w-knoepfe').hidden = false;
   }
+  /* „Übernehmen ab“: beim Tippen meldet der Browser nach jeder Ziffer eine Änderung – geprüft wird erst mit Enter oder beim Verlassen des Feldes */
+  function winabAb(fokus) {
+    const st = S.winabStand, f = $('#lg-w-ab');
+    st.tippt = false;
+    if (f.value) st.ab = f.value; else f.value = st.ab;
+    winabPruefen(fokus);
+  }
+  $('#lg-w-vorschau').addEventListener('keydown', (ev) => {
+    if (ev.target.id !== 'lg-w-ab' || !S.winabStand) return;
+    if (ev.key !== 'Enter') { if (/^(\d|Arrow(Up|Down)|Backspace|Delete)$/.test(ev.key)) S.winabStand.tippt = true; } else if (S.winabStand.tippt) winabAb('#lg-w-ab');
+  });
+  $('#lg-w-vorschau').addEventListener('focusout', (ev) => { if (ev.target.id === 'lg-w-ab' && S.winabStand && S.winabStand.tippt) winabAb(); });
   $('#lg-w-vorschau').addEventListener('change', (ev) => {
     const st = S.winabStand;
     if (!st) return;
-    if (ev.target.id === 'lg-w-ab') { if (/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { st.ab = ev.target.value; winabPruefen('#lg-w-ab'); } return; }
+    if (ev.target.id === 'lg-w-ab') { if (!st.tippt) winabAb('#lg-w-ab'); return; }   // im Kalender gewählt
     if (ev.target.id === 'lg-w-aeltere') { st.aeltere = ev.target.checked; winabPruefen('#lg-w-aeltere'); return; }
     const lf = ev.target.dataset.lf;
     if (lf === undefined) return;
@@ -1156,7 +1186,7 @@
     winabPruefen(`#lg-w-vorschau [data-lf="${lf}"]`);
   });
   $('#lg-w-datei').addEventListener('change', async (ev) => {
-    const f = ev.target.files[0], m = $('#lg-w-meldung');
+    const f = ev.target.files[0], m = $('#lg-w-meldung'), lauf = S.winabLauf = {};
     S.winabStand = null; $('#lg-w-vorschau').innerHTML = ''; $('#lg-w-knoepfe').hidden = true; m.textContent = ''; m.className = 'lg-meldung';
     if (!f) return;
     $('#lg-w-dateiname').textContent = f.name;
@@ -1170,7 +1200,8 @@
       const istXls = !(/^"?[A-Za-zÄÖÜäöü]/.test(anfang) && anfang.split(/\r?\n/)[0].includes(';'));   // sonst altes Excel-Format (Bericht „… Kunden“)
       if (istXls) { if (f.size > 40 * 1024 * 1024) throw new Error('Der Bericht ist zu groß (höchstens 40 MB).'); w = leseWinab(await window.StockCore.readStockWorkbook(b.buffer), f.name); w.quelle = 'xls'; }
       else w = leseWinabCsv(b, f.name);
-    } catch (e) { m.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    } catch (e) { if (S.winabLauf === lauf) m.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    if (S.winabLauf !== lauf) return;   // inzwischen andere Datei gewählt
     if (!w.belege.length && !(w.quelle === 'csv' ? w.kunden.size : w.kunden.length)) { m.textContent = 'In der Datei stehen keine Lademittelbewegungen.'; return; }
     const ab = w.quelle === 'csv' ? (WINAB_AB_STANDARD < w.dateiVon || WINAB_AB_STANDARD > w.bis ? w.dateiVon : WINAB_AB_STANDARD) : '';
     S.winabStand = { w, ab, zuordnung: {} };
@@ -1205,6 +1236,7 @@
     if (r.status === 401) { zeigeAnmeldung(); return null; }
     m.textContent = fehlerText(r, 'Speichern fehlgeschlagen');
     if (r.status === 409 && r.data.code === 'konflikt') await neuLaden();
+    if (r.data.lademittel) zeigeLademittel(r.data.lademittel);   // von jemand anderem geändert: neuer Stand mit den eigenen Eingaben
     return null;
   }
   /* Mengen aus Eingaben mit data-lm (und optional data-seite) einsammeln; ungültige markieren */

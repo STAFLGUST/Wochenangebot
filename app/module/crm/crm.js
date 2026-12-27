@@ -1116,21 +1116,32 @@
   }
   const verlaufZeile = (a) => `<li><span class="ico" aria-hidden="true">${icon(ART_ICON[a.art] || 'notiz')}</span><div class="text"><div class="kopf"><b>${esc(a.art)}</b><span class="wer">${esc(a.von)}</span><time>${esc(deZeit(a.at))}</time></div>${a.notiz ? `<p>${esc(a.notiz)}</p>` : ''}${a.naechster ? `<span class="crm-ku-wv">${icon('kalender')}${a.faellig ? `Wiedervorlage ${esc(de(a.faellig))}: ` : 'Nächster Schritt: '}${esc(a.naechster)}</span>` : ''}</div></li>`;
   function blattStatus(text, art = '') { const s = $('#blatt-status'); if (s) { s.textContent = text; s.className = 'crm-status ' + art; } }
+  /* Datum mit unvollständigem Jahr: beim Tippen von 2027 meldet der Browser auch 0002, 0020 und 0202, „27“ bleibt 0027 */
+  const jahrFehlt = (el) => el.type === 'date' && el.value !== '' && el.value < '2000';
+  // Feld verlassen und das Jahr ist unvollständig: gespeichert wurde nichts, das Feld zeigt wieder den gespeicherten Tag
+  document.addEventListener('focusout', (e) => {
+    const el = e.target, k = S.byKey.get(offenKey);
+    if (!k || !el.matches('[data-blatt]') || !jahrFehlt(el)) return;
+    el.value = k.crm[el.dataset.blatt] ?? '';
+    blattStatus('Nicht gespeichert – bitte das Jahr vierstellig eingeben.', 'fehler');
+  });
   /* Änderung eines Feldes im Kundenblatt speichern */
   document.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.id === 'kt-haupt') { delete el.dataset.vorschlag; return; }   // bewusst gewählt: bleibt auch nach einem Konflikt
     if (el.matches('[data-blatt]') && offenKey) {
-      const name = el.dataset.blatt, schalt = el.type === 'checkbox';   // Schalter: anrufAktiv
+      const name = el.dataset.blatt, schalt = el.type === 'checkbox', key = offenKey;   // Schalter: anrufAktiv
+      if (jahrFehlt(el)) { blattStatus(''); return; }
       blattStatus('Wird gespeichert …');
-      const k = await speichereFelder(offenKey, { [name]: schalt ? el.checked : el.value });
-      uebersichtNeu(S.byKey.get(offenKey));
+      const k = await speichereFelder(key, { [name]: schalt ? el.checked : el.value });
+      if (offenKey !== key) return;   // inzwischen anderer Kunde offen
+      uebersichtNeu(S.byKey.get(key));
       const stamm = name === 'website' && k && $('#kunde-inhalt .crm-stamm');   // Website steht verlinkt in den Stammdaten rechts
       if (stamm) stamm.outerHTML = stammdaten(k);
       if (k) blattStatus('Gespeichert.', 'ok');
       else {
         blattStatus('Nicht gespeichert – bitte Eingabe prüfen.', 'fehler');
-        const alt = S.byKey.get(offenKey); if (!alt) return;
+        const alt = S.byKey.get(key); if (!alt) return;
         if (schalt) el.checked = !!alt.crm[name]; else el.value = alt.crm[name] ?? '';
       }
       const zusatz = el.nextElementSibling;   // <small> unter dem Datum, <b> am Schalter
@@ -1185,13 +1196,17 @@
       e.preventDefault();
       const m = $('#akt-meldung'), key = offenKey;
       const b = { key, art: $('#akt-art').value, notiz: $('#akt-notiz').value, naechster: $('#akt-naechster').value, faellig: $('#akt-faellig').value };
-      $('#akt-speichern').disabled = true;
+      const knopf = $('#akt-speichern');
+      knopf.disabled = true;
       const r = await api('crm_aktivitaet', b);
-      $('#akt-speichern').disabled = false;
+      knopf.disabled = false;
+      const offen = offenKey === key;   // sonst inzwischen geschlossen oder anderer Kunde offen: nicht zurückspringen
+      if (r.status !== 200 && !offen) { toast(`Notiz bei „${(S.byKey.get(key) || { firma: 'Kunde' }).firma}“ nicht gespeichert: ${fehlerText(r, 'Speichern fehlgeschlagen')}`, true); return; }
       if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
       ersetze(r.data.kunde);
       if (r.data.kunde && r.data.kunde.art !== 'akquise') neueAktivitaet(r.data.aktivitaet);   // Kontakte der Akquise zählen im Cockpit nicht mit
       toast('Notiz gespeichert.');
+      if (!offen) { if (!offenKey) amOrt(zeichne); return; }
       e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
       return;
@@ -1252,15 +1267,15 @@
     if (wp) { $('#akt-faellig').value = wp.dataset.wv; if (!$('#akt-naechster').value.trim()) $('#akt-naechster').focus(); return; }
     if (t.closest('#verlauf-mehr')) { verlaufZeigen(true); return; }
     if (t.closest('[data-ku-erledigt]')) {
-      const k = await speichereFelder(offenKey, { naechsterSchritt: '', wiedervorlage: '' });
-      if (k) { toast('Nächster Schritt erledigt.'); oeffne(offenKey); }
+      const key = offenKey, k = await speichereFelder(key, { naechsterSchritt: '', wiedervorlage: '' });
+      if (k) { toast('Nächster Schritt erledigt.'); if (offenKey === key) oeffne(key); }
       return;
     }
     if (t.closest('[data-ku-verschieben]')) { const v = $('.crm-ku-verschieben'); if (v) { v.hidden = !v.hidden; if (!v.hidden) $('#ku-wv').focus(); } return; }
     if (t.closest('[data-ku-wv-speichern]')) {
       const d = $('#ku-wv').value; if (!d) return;
-      const k = await speichereFelder(offenKey, { wiedervorlage: d });
-      if (k) { toast('Wiedervorlage verschoben.'); oeffne(offenKey); }
+      const key = offenKey, k = await speichereFelder(key, { wiedervorlage: d });
+      if (k) { toast('Wiedervorlage verschoben.'); if (offenKey === key) oeffne(key); }
       return;
     }
     const chip = t.closest('[data-k-chip]');
@@ -1281,8 +1296,9 @@
     const ke = t.closest('[data-kontakt-ergaenzen]'); if (ke) { await oeffne(ke.dataset.kontaktErgaenzen, 'kundenblatt'); kontaktDialog(); return; }
     if (t.closest('#kt-entfernen')) {
       const kn = $('#kt-entfernen');
-      if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt
-      speichereKontakt(true); return;
+      if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt – nicht der eines Doppelklicks
+      if (e.detail < 2) speichereKontakt(true);
+      return;
     }
     if (t.id === 'wv-wann-alle') { for (const c of $$('[data-wann]')) c.checked = false; S.wv.wann = []; $('#wv-wann summary').textContent = 'Wann: alle'; wiedervorlagen(true); return; }
     if (t.closest('#wv-neu-sortieren')) { wvReihenfolge(); wiedervorlagen(true); toast('Nach dem nächsten Anruf geordnet.'); return; }

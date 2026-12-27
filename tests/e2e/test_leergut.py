@@ -258,6 +258,12 @@ for name, aend in (('WinAB-Nr. doppelt', {'winabNr': '1'}), ('WinAB-Nr. mit Buch
     st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, **aend} if x['id'] == 'dolavbox' else x) for x in lm2]})
     check(f'Lademittel: {name} → 422', st == 422 and r.get('error'), (st, r))
 st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, 'winabNr': '8', 'kurz': 'DB'} if x['id'] == 'dolavbox' else x) for x in lm2]})
+lm3 = r['lademittel']
+st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, 'wert': 9} if x['id'] == 'h1' else x) for x in lm2], 'vorher': lm2})
+check('Lademittel: mit altem Stand („vorher“) → 409, nennt das geänderte Lademittel, nichts gespeichert', st == 409 and r.get('code') == 'konflikt' and '(Dolav-Box)' in r.get('error', '')
+      and r.get('lademittel') == lm3 and L.call('leergut_start')[1]['lademittel'] == lm3, (st, r))
+st, r = V.call('leergut_lademittel_save', {'lademittel': lm3, 'vorher': lm3})
+check('Lademittel: mit aktuellem Stand gespeichert', st == 200 and r['lademittel'] == lm3, (st, r))
 check('Lademittel: eigene WinAB-Nr. und Kurzbezeichnung', st == 200 and [(x['winabNr'], x['kurz']) for x in r['lademittel'] if x['id'] == 'dolavbox'] == [('8', 'DB')], r)
 
 # ── Datenpaket ──
@@ -926,6 +932,19 @@ with sync_playwright() as p:
         pg.goto(B + '/module/leergut/'); pg.wait_for_selector(ziel)
         return ctx, pg
 
+    def zurueckhalten(pg, muster, anzahl=1):
+        """Hält die ersten Anfragen an; liefert die Liste der gehaltenen (route.continue_() lässt sie später weiterlaufen)."""
+        halten = []
+        pg.route(muster, lambda x: halten.append(x) if len(halten) < anzahl else x.continue_())
+        return halten
+
+    def verspaetet(pg, route):
+        """Gehaltene Anfrage beantworten lassen und warten, bis die Seite die Antwort verarbeitet hat."""
+        with pg.expect_response(lambda x: x.request == route.request) as antwort:
+            route.continue_()
+        antwort.value.finished()
+        pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+
     def zu(pg, sel):
         pg.wait_for_selector(sel + '[open]', state='hidden')
 
@@ -1074,6 +1093,17 @@ with sync_playwright() as p:
     # Bilanz, Inventur, CSV
     pg.click('#lg-tabs [data-tab="bilanz"]'); pg.wait_for_selector('#lg-b-tabelle table')
     check('Bilanz: Stichtag heute, je Firma, Gesamt', pg.input_value('#lg-b-tag') == HEUTE and 'Matthies Fleischwaren' in text(pg, '#lg-b-tabelle') and 'Gesamt' in text(pg, '#lg-b-tabelle'))
+    check('Bilanz: Tabelle nennt ihren Stichtag', f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle'))
+    halten = zurueckhalten(pg, '**/api/?action=leergut_bilanz*')
+    pg.fill('#lg-b-tag', '2026-02-28'); pg.wait_for_timeout(50); pg.fill('#lg-b-tag', HEUTE)
+    pg.wait_for_function("performance.getEntriesByType('resource').some((x) => x.name.includes('leergut_bilanz'))")
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_bilanz*')
+    check('Bilanz: verspätete Antwort eines früheren Stichtags wird verworfen', f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle') and pg.input_value('#lg-b-tag') == HEUTE, text(pg, '#lg-b-tabelle')[:200])
+    pg.focus('#lg-b-tag'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight')   # Jahr (letzter Teil des Feldes)
+    pg.keyboard.type('202'); pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('Bilanz: angefangene Jahreszahl zeigt keine Fehlermeldung', pg.input_value('#lg-b-tag').startswith('0202-') and pg.locator('#lg-b-tabelle .lg-meldung').count() == 0
+          and f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle'), (pg.input_value('#lg-b-tag'), text(pg, '#lg-b-tabelle')[:200]))
+    pg.fill('#lg-b-tag', HEUTE); pg.wait_for_selector('#lg-b-tabelle table')
     n_inv = len(V.call('leergut_start')[1]['inventur'])
     pg.click('#lg-i-neu'); pg.wait_for_selector('#dlg-inventur[open]')
     check('Inventur: drei Positionen wie in der Excel-Liste', pg.locator('#iv-zeilen tr').count() == 3)
@@ -1089,6 +1119,8 @@ with sync_playwright() as p:
 
     # Einstellungen: Partner, Lademittel, Datenpaket
     pg.click('#lg-tabs [data-tab="einstellungen"]')
+    lm_feld = lambda k, f: f'#lg-e-lm tr[data-id="{k}"] [data-f="{f}"]'   # noqa: E731
+    pg.fill(lm_feld('e2', 'wert'), '4,75'); pg.click('#lg-e-lm-plus'); pg.fill('#lg-e-lm tr:last-child [data-f="name"]', 'Dolly')   # noch nicht gespeichert
     pg.click('#lg-e-partner-neu'); pg.wait_for_selector('#dlg-partner[open]')
     check('Partner: Frist 14 Tage und E2/H1 vorgeschlagen', pg.input_value('#pa-frist') == '14' and pg.is_checked('#pa-lm input[value="e2"]') and pg.is_checked('#pa-lm input[value="h1"]'))
     pg.fill('#pa-name', 'UI-Kühlhaus'); pg.select_option('#pa-art', 'kuehlhaus'); pg.fill('#pa-email', 'kein-at')
@@ -1106,6 +1138,18 @@ with sync_playwright() as p:
           pg.input_value('#lg-e-lm tr[data-id="wk2"] [data-f="winabNr"]') == '7' and pg.input_value('#lg-e-lm tr[data-id="wk2"] [data-f="kurz"]') == 'WK2'
           and pg.input_value('#lg-e-lm tr[data-id="karton"] [data-f="winabNr"]') == '5' and not pg.is_checked('#lg-e-lm tr[data-id="karton"] [data-f="aktiv"]'))
     pg.screenshot(path=os.path.join(SH, 'leergut_einstellungen_1280.png'), full_page=True)
+    check('Lademittel in Arbeit bleiben stehen, wenn ein Partner gespeichert wird', pg.input_value(lm_feld('e2', 'wert')) == '4,75' and pg.input_value('#lg-e-lm tr:last-child [data-f="name"]') == 'Dolly')
+    # Ein zweiter Bearbeiter ändert H1, danach speichert die Seite mit altem Stand
+    V.call('leergut_lademittel_save', {'lademittel': [({**x, 'wert': 41.5} if x['id'] == 'h1' else x) for x in V.call('leergut_start')[1]['lademittel']]})
+    werte_ = lambda: {x['name']: x['wert'] for x in V.call('leergut_start')[1]['lademittel']}   # noqa: E731
+    alt_ = werte_()
+    pg.click('#lg-e-lm-form [type="submit"]'); pg.wait_for_function("document.querySelector('#lg-e-lm-meldung').textContent.includes('inzwischen geändert')")
+    pg.wait_for_function("document.querySelector('#lg-e-lm tr[data-id=\"h1\"] [data-f=\"wert\"]').value === '41,50'")
+    check('Lademittel: fremde Änderung wird genannt und angezeigt, eigene Eingaben bleiben, nichts überschrieben', werte_() == alt_ and pg.input_value(lm_feld('e2', 'wert')) == '4,75'
+          and pg.input_value('#lg-e-lm tr:last-child [data-f="name"]') == 'Dolly', (text(pg, '#lg-e-lm-meldung'), alt_, werte_()))
+    pg.click('#lg-e-lm-form [type="submit"]'); pg.wait_for_function("document.querySelector('#lg-toast').textContent === 'Lademittel gespeichert' && !!document.querySelector('#lg-e-lm tr[data-id=\"dolly\"]')")
+    neu_ = werte_()
+    check('… erneut gespeichert: beide Änderungen und das neue Lademittel da', [v for k, v in neu_.items() if v != alt_.get(k)] == [4.75] and 'Dolly' in neu_ and 41.5 in neu_.values(), neu_)
     pg.fill('#lg-e-lm tr[data-id="e2"] [data-f="wert"]', '6,25'); pg.click('#lg-e-lm-form [type="submit"]')
     from umgebung import until as _until   # gespeicherten Stand abwarten (das Feld zeigt den Wert schon vor dem Speichern)
     check('Oberfläche: Wert E2 geändert (6,25 €)', _until(lambda: V.call('leergut_start')[1]['lademittel'][0]['wert'] == 6.25, timeout=10))
@@ -1247,6 +1291,27 @@ with sync_playwright() as p:
           and pg.evaluate("document.activeElement?.dataset?.lf") == '2930028', text(pg, '#lg-w-vorschau'))
     pg.select_option('[data-lf="2300004"]', SP)
     pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('1 Lieferantenbeleg wird nicht gebucht') && !document.querySelector('#lg-w-knoepfe').hidden")
+    # Datum tippen: keine Prüfung nach jeder Ziffer, das getippte Jahr bleibt stehen; erst das Verlassen des Feldes prüft
+    anfragen = []
+    zaehlen = lambda x: anfragen.append(1) if 'leergut_winab_import' in x.url else None   # noqa: E731
+    pg.on('request', zaehlen)
+    pg.focus('#lg-w-ab'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('2022', delay=60)
+    check('CSV-Vorschau: Jahr bei „Übernehmen ab“ getippt – Feld wie getippt, noch keine Prüfung', pg.input_value('#lg-w-ab') == '2022-01-01' and not anfragen, (pg.input_value('#lg-w-ab'), anfragen))
+    pg.keyboard.press('Enter')
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Vor dem 01.01.2022') && !document.querySelector('#lg-w-knoepfe').hidden")
+    check('CSV-Vorschau: Enter prüft einmal mit dem getippten Datum, Fokus bleibt im Feld', len(anfragen) == 1 and pg.evaluate("document.activeElement?.id") == 'lg-w-ab', anfragen)
+    pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('2026', delay=60)
+    pg.locator('#lg-w-uebernehmen').hover(); pg.mouse.down(); pg.mouse.up()   # das Verlassen des Feldes prüft zuerst neu, der Klick übernimmt nicht die alte Vorschau
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Vor dem 01.01.2026') && !document.querySelector('#lg-w-knoepfe').hidden")
+    check('CSV-Vorschau: Klick auf „Übernehmen“ direkt nach dem Tippen prüft erst neu, nichts übernommen', len(anfragen) == 2 and not [p for p in V.call('leergut_start')[1]['partner'] if p.get('kundenNr') == '9100008'], anfragen)
+    pg.remove_listener('request', zaehlen)
+    # Zwei Prüfungen gleichzeitig: es zählt die zuletzt gewählte Angabe, auch wenn die erste Antwort später kommt
+    vor_ = [kachel(k) for k in ('belege', 'neuKd', 'neu')]
+    halten = zurueckhalten(pg, '**/api/?action=leergut_winab_import')
+    pg.fill('#lg-w-ab', '2021-06-05'); pg.fill('#lg-w-ab', '2026-01-01')
+    pg.wait_for_function("!document.querySelector('#lg-w-knoepfe').hidden")
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_winab_import')
+    check('CSV-Vorschau: verspätete Antwort einer früheren Prüfung ändert nichts', [kachel(k) for k in ('belege', 'neuKd', 'neu')] == vor_, (vor_, [kachel(k) for k in ('belege', 'neuKd', 'neu')]))
     pg.fill('#lg-w-ab', '2021-06-05'); pg.dispatch_event('#lg-w-ab', 'change')
     pg.wait_for_function("(document.querySelector('#lg-w-vorschau [data-z=\"belege\"] b')?.textContent || '') === '7'")
     check('CSV-Vorschau: ganze Geschichte – älterer Beleg dabei, Hinweis entfällt', [kachel(k) for k in ('belege', 'neuKd', 'neu')] == ['7', '3', '6'] and pg.locator('#lg-w-vorher').count() == 0)
@@ -1617,6 +1682,19 @@ with sync_playwright() as p:
     check('Kontoauszug UI: zweimal dieselbe Datei – „Alles schon erfasst“, Übernehmen gesperrt', 'Alles schon erfasst' in text(pg, '#ka-meldung') and pg.is_disabled('#ka-uebernehmen')
           and [kachel(n) for n in ('neu', 'gleich', 'abstimmungenNeu', 'abstimmungenDa')] == ['0', '5', '0', '4'], text(pg, '#ka-vorschau'))
     pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    # Datei gewählt, Fenster geschlossen, anderes Konto: die verspätete Vorschau des ersten Kontos erscheint nicht im Fenster des zweiten
+    halten = zurueckhalten(pg, '**/api/?action=leergut_konto_import')
+    pg.click(f'#lg-k-liste [data-konto="{P3}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Handy')")
+    with pg.expect_request('**/api/?action=leergut_konto_import'):
+        pg.set_input_files('#ka-datei', xlsx)
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    pg.click(f'#lg-k-liste [data-konto="{P4}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Anfang')")
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-vorschau .lg-vorschau')
+    vor_ = text(pg, '#ka-vorschau')
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_konto_import')
+    check('Kontoauszug UI: verspätete Vorschau eines anderen Kontos wird verworfen', text(pg, '#ka-vorschau') == vor_ and 'test-spedition anfang' in text(pg, '#ka-kopf').lower(), text(pg, '#ka-vorschau')[:300])
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    pg.click(f'#lg-k-liste [data-konto="{P2}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Excel')")
     # Dateien mit Fehlern in Kopfzeilen und Monaten: klare Meldung, nichts zu übernehmen
     import openpyxl
 

@@ -141,6 +141,8 @@ POS = [{'code': '10601', 'name': 'Roastbeef, frisch', 'qty': 10, 'price': 23.9, 
 check('Kunde fehlt → 422', A.call('einzel_save', {'kid': '', 'positions': POS})[0] == 422)
 check('unbekannter Kunde → 422', A.call('einzel_save', {'kid': 'kxxxxxx', 'positions': POS})[0] == 422)
 check('ungültiges Datum → 422', A.call('einzel_save', {'kid': kid, 'gueltigBis': '2026-02-30', 'positions': POS})[0] == 422)
+st, r = A.call('einzel_save', {'kid': kid, 'gueltigBis': '0027-01-15', 'positions': POS})
+check('„Gültig bis“ mit zweistelligem Jahr (0027) → 422 mit verständlicher Meldung', st == 422 and 'Jahr vierstellig' in r.get('error', ''), (st, r.get('error')))
 check('negativer Preis → 422', A.call('einzel_save', {'kid': kid, 'positions': [{'code': '1', 'name': 'X', 'price': -1}]})[0] == 422)
 check('Menge 0 → 422', A.call('einzel_save', {'kid': kid, 'positions': [{'code': '1', 'name': 'X', 'qty': 0}]})[0] == 422)
 check('Position ohne Bezeichnung → 422', A.call('einzel_save', {'kid': kid, 'positions': [{'code': '1', 'name': ' '}]})[0] == 422)

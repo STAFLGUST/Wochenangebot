@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 341 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 345 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -186,7 +186,7 @@ _STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: m�
 **Leiste über der Übersicht eines Kontakts (Kunden-Pop-up)**
 
 - `leiste(k, CK)`
-- `sicher(kn, frage)` – Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner)
+- `sicher(kn, frage, e)` – Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner)
 - `standSetzen(key, stand, grund)`
 - `uebernehmen(key)`
 - `zuweisen(ids, vt, ausLeiste)` – An Verkäufer geben: die Kontakte werden Interessenten des Vertreters (Antwort: ihre Einträge der Kundenliste) – aus dem Pool-Fenster (mehrere) oder aus der …
@@ -195,7 +195,7 @@ _STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: m�
 
 - `poolMeldung(t)`
 - `poolFuss()` – Fuß des Fensters nach der Auswahl: „Ziehen“ und – mit „Master-Cockpit“, wie der Import – die Pflege des Pools: ab einem gewählten Kontakt löschen, ab zwei …
-- `poolPflegen(kn, aktion)` – Gewählte Kontakte zusammenfassen bzw. löschen – zweiter Klick bestätigt; danach die Liste neu
+- `poolPflegen(kn, aktion, e)` – Gewählte Kontakte zusammenfassen bzw. löschen – zweiter Klick bestätigt; danach die Liste neu
 - `poolOeffnen()`
 - `poolSuchen()`
 - `poolZeichnen()`
@@ -471,7 +471,8 @@ _STAFL-Plattform · CRM · „Interessiert sich für“ (Inhaber 03.12.2026) Was
 - `treffer(t)` – Vorschläge zur Eingabe: gleich geschriebene zuerst, dann Wortanfang, dann Wortmitte (Suchregel der Plattform)
 - `vorschlag()`
 - `zeichne()`
-- `nimm(w)` – Baustein übernehmen – in der Schreibweise der Liste, wenn es ihn dort gibt; false, wenn das Interesse voll ist
+- `nimm(w)` – Baustein übernehmen – in der Schreibweise der Liste, wenn es ihn dort gibt; false, wenn er nicht passt (Interesse voll, zu lang)
+- `teilen(letztesAuch)` – Eingabe am Komma teilen: jedes Stück wird ein Baustein.
 - `eingabeLeeren()`
 - `speichern(entfernen)`
 
@@ -510,6 +511,9 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `zelle()` – Spalte „Kontakt“: jede Nummer steht bei ihrem Besitzer (vorher zwei unabhängige Spalten, Firmennummer neben dem ersten Namen)
 - `je_wert(sel, werte)`
 - `rel_(iso)` – Abstand eines Datums zu heute wie relTag in crm.js („heute“, „in 3 Tagen“, „vor 5 Tagen“)
+- `jahr_tippen(text_)`
+- `halte_an(aktion)`
+- `weiter(halten, aktion)`
 - `vj(d_)`
 - `summe(kunden, von, bis)`
 - `kennzahlen_auf(pg)`

@@ -212,6 +212,7 @@ switch ($action) {
                 $wv = trim((string)($b['wiedervorlage'] ?? ''));
                 if ($wv !== '') {
                     if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $wv, $t) || !checkdate((int)$t[2], (int)$t[3], (int)$t[1])) throw new InvalidArgumentException('Wiedervorlage: ungültiges Datum.');
+                    if ($wv < '2000') throw new InvalidArgumentException('Wiedervorlage: bitte das Jahr vierstellig angeben (2000 bis 2099).');
                     if ($wv > date('Y-m-d', strtotime('+2 years'))) throw new InvalidArgumentException('Wiedervorlage: höchstens zwei Jahre im Voraus.');
                 }
                 $doc = rw_notiz_neu($doc, $m['id'], $art, $text, $me, $wv);
@@ -263,7 +264,15 @@ switch ($action) {
             $me = require_perm('rewe.verwalten', true);
             $b = body();
             $team = rw_team_pruefen($b['team'] ?? null);
-            with_lock('rewe-maerkte', function () use ($team) { $s = rw_stamm(); $s['team'] = $team; rw_schreiben('rewe-stamm', $s); });
+            $vorher = is_array($b['vorher'] ?? null) ? $b['vorher'] : null;   // Häkchen beim Laden der Seite (ältere Oberflächen schicken sie nicht)
+            with_lock('rewe-maerkte', function () use ($team, $vorher) {
+                $s = rw_stamm(); $fremd = [];
+                foreach ($vorher === null ? [] : rw_personen() as $p) {
+                    foreach (['alle', 'export'] as $f) if (!empty($s['team'][$p['id']][$f]) !== !empty($vorher[$p['id']][$f])) $fremd[$p['id']] = $p['name'];
+                }
+                if ($fremd) fail('Das Team wurde inzwischen geändert (' . implode(', ', $fremd) . '). Bitte prüfen und erneut speichern.', 409);
+                $s['team'] = $team; rw_schreiben('rewe-stamm', $s);
+            });
             audit('rewe', 'REWE: Team geändert – ' . count(array_filter($team, function ($t) { return $t['alle']; })) . ' mit allen Listen, '
                 . count(array_filter($team, function ($t) { return $t['export']; })) . ' mit Wochenabschluss');
             respond(['ok' => true]);

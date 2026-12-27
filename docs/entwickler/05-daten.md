@@ -838,6 +838,8 @@ Mengen sind Zuordnungen Lademittel → ganze Stückzahl (`{"e2": 40, "h1": 2}`),
   (Belege ohne Wirkung auf den Saldo werden nicht gebucht); spätere Berichte führen es fort (erste = früheste, letzte = späteste Angabe).
   Ohne Dokument gelten die Grundwerte `lg_grund_lademittel()` (E2 5,50 €, H1 36,00 €, übrige ohne Wert). Lademittel werden nie
   entfernt, nur deaktiviert (sonst wären Buchungen nicht mehr lesbar); neue Kennungen entstehen aus dem Namen.
+  `leergut_lademittel_save` prüft mit `vorher` (Lademittel beim Laden der Seite), ob inzwischen jemand anderes gespeichert hat
+  (`lg_lademittel_fremd`): 409 mit den Namen und der neuen Fassung; ohne `vorher` keine Prüfung.
 - **`leergut-bewegungen`** (Historie): `{"rev": 9, "liste": [{"id": "b…", "partner": "p…", "datum": "2026-10-26", "typ": "bewegung",
   "abgang": {"e2": 63}, "zugang": {}, "beleg": "", "text": "", "quelle": "hand|import|winab|konto", "erfasst": {"t": "…", "von": "…", "vonId": "u…"},
   "storno": null, "winab": {"kd": "9100001", "art": "Lieferschein", "beleg": "500001"} | {"lf": "2850008", "art": …, "beleg": …}?}]}`.
@@ -925,7 +927,8 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   und die Artikel Roastbeef, Filetkopf, Vac. Set. Lieferwege und Artikel werden nie entfernt, nur deaktiviert. `team` ist die Zuweisung
   im Modul („alle Listen“, „Wochenabschluss“) und wirkt zusätzlich zu den Rechten `rewe.alle` und `rewe.exportieren` – außer bei
   einem Verbot am Konto: `deny` auf `rewe.alle` sperrt beide Zuweisungen, `deny` auf `rewe.exportieren` den Wochenabschluss
-  (`rw_alle()`, `rw_export()`; wie in `rechte.php` setzt der Wochenabschluss „alle Listen“ voraus).
+  (`rw_alle()`, `rw_export()`; wie in `rechte.php` setzt der Wochenabschluss „alle Listen“ voraus). `rewe_team_save` prüft mit
+  `vorher` (Häkchen beim Laden der Seite), ob inzwischen jemand anderes gespeichert hat: 409; ohne `vorher` keine Prüfung.
   **Extra-Artikel** (seit 12.11.2026, Inhaber: „bei jedem Roastbeef Dry Aged ist schon ein Filetkopf dabei“): `extra` und
   `extraHinweis` sind optional und stehen nur im Speicher, wenn sie in den Einstellungen gesetzt wurden. Fehlt `extra`, gilt es für den
   Filetkopf (Kennung `fk` oder Name „Filetkopf“) mit dem Hinweis „1 Filetkopf ist bei jedem Roastbeef Dry Aged schon dabei“ – so auch

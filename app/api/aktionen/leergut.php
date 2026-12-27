@@ -288,6 +288,8 @@ switch ($action) {
             $b = body();
             $lm = with_lock('leergut-bewegungen', function () use ($b) {
                 $stamm = lg_stamm();
+                if ($fremd = lg_lademittel_fremd($b['vorher'] ?? null, $stamm['lademittel']))
+                    respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Die Lademittel wurden inzwischen geändert (' . implode(', ', $fremd) . '). Bitte prüfen und erneut speichern.', 'lademittel' => $stamm['lademittel']], 409);
                 $stamm['lademittel'] = lg_lademittel_pruefen($b['lademittel'] ?? null, $stamm['lademittel']);
                 lg_schreiben('leergut-stamm', $stamm);
                 return $stamm['lademittel'];

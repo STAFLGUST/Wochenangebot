@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-4 Dateien, 153 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+4 Dateien, 158 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/leergut.php`
 
@@ -48,6 +48,7 @@ _Leergut · Leergutkonten und Abstimmung_
 **Stammdaten: Lademittel und Partner**
 
 - `lg_lademittel_pruefen(v, alt)`
+- `lg_lademittel_fremd(vorher, alt)` – Namen der Lademittel, die jemand anderes geändert oder angelegt hat, seit die Seite sie geladen hat („vorher“; ältere Oberflächen schicken es nicht)
 - `lg_partner_pruefen(b, alt, stamm)`
 - `lg_partner_finden(stamm, id)`
 
@@ -198,6 +199,7 @@ _STAFL-Plattform · Leergut – Oberfläche der Leergutkonten_
 **Einstellungen**
 
 - `renderEinstellungen()`
+- `zeigeLademittel(liste)` – Lademittel zeichnen; eigene, noch nicht gespeicherte Eingaben und neue Zeilen bleiben.
 
 **WinAB-Bericht „Lademittelbewegungen Kunden“ (.XLS)**
 
@@ -214,7 +216,8 @@ _STAFL-Plattform · Leergut – Oberfläche der Leergutkonten_
 - `zeigeWinabVorschau(st, r)`
 - `excelAbgleich(z, abw)` – Abgleich mit der Excel-Liste: bis zur letzten Excel-Buchung eines Kontos gilt die Excel-Liste.
 - `stornierteBelege(z, liste)` – Von Hand stornierte WinAB-Belege: bleiben storniert, auch wenn sie weiter in der Datei stehen
-- `winabPruefen(fokus)` – Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung
+- `winabPruefen(fokus)` – Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung.
+- `winabAb(fokus)` – „Übernehmen ab“: beim Tippen meldet der Browser nach jeder Ziffer eine Änderung – geprüft wird erst mit Enter oder beim Verlassen des Feldes
 
 **Eingabemasken: gemeinsame Hilfen**
 
@@ -269,6 +272,8 @@ _Leergut (Modul leergut, Oberfläche leergut.intern unter /module/leergut/) – 
 - `vz(n)`
 - `text(pg, sel)`
 - `anmelden(user, pw, ip, breite, thema, hoehe, ziel)`
+- `zurueckhalten(pg, muster, anzahl)` – Hält die ersten Anfragen an; liefert die Liste der gehaltenen (route.continue_() lässt sie später weiterlaufen).
+- `verspaetet(pg, route)` – Gehaltene Anfrage beantworten lassen und warten, bis die Seite die Antwort verarbeitet hat.
 - `zu(pg, sel)`
 - `neues_konto(name, **mehr)` – ── Kontoauszug aus Excel (ergänzt nur, ändert nichts): API ──
 - `saldo_bis(liste, bis)`
