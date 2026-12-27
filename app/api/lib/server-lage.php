@@ -80,7 +80,8 @@ function server_meldung_eintragen(array $m, int $jetzt): void
         $neu = server_neu($l, 'netz:' . $netz, 365, $jetzt);
         $vorher = $raten[$ip][0] ?? 0;
         if (!$neu && $vorher < SERVER_RATEN_AB) continue;
-        $vorfaelle[] = ['art' => 'ssh:' . $netz, 'stufe' => $vorher ? 2 : 1, 'titel' => 'SSH-Anmeldung am Server ' . ($neu ? 'aus einem neuen Netz' : 'nach vielen Fehlversuchen'), 'adr' => [$ip],
+        unset($raten[$ip]);   // gemeldet: die nächste Anmeldung von dort ist wieder gewöhnlich
+        $vorfaelle[] = ['art' => $vorher < SERVER_RATEN_AB ? 'ssh:' . $netz : 'ssh-raten:' . $ip, 'stufe' => $vorher ? 2 : 1, 'titel' => 'SSH-Anmeldung am Server ' . ($neu ? 'aus einem neuen Netz' : 'nach vielen Fehlversuchen'), 'adr' => [$ip],
             'text' => '„' . $wer . '“ mit ' . $womit . ' von ' . $ip . ' am ' . date('d.m. \u\m H:i', $t) . ' Uhr' . ($vorher ? ', dazu ' . server_zahl($vorher, 'Fehlversuch', 'Fehlversuche') . ' von dort' : '')
                 . '. Waren Sie das nicht, sofort den Notfall auslösen und den Server prüfen.'];
     }
@@ -109,7 +110,8 @@ function server_meldung_eintragen(array $m, int $jetzt): void
             'text' => 'Die Adressen des Servers sind wieder am Zwischenspeicher vorbei erreichbar. War das keine Absicht, auf dem Server nachsehen: sh deploy/cdn-netzsperre.sh status'];
     }
     // Das Wichtigste zuerst: Ins Protokoll kommen je Meldung nur wenige einzeln
-    usort($vorfaelle, fn($a, $b) => [$b['art'] === 'platte', $b['stufe']] <=> [$a['art'] === 'platte', $a['stufe']]);
+    $rang = fn(array $x): array => [$x['art'] === 'platte', str_starts_with($x['art'], 'ssh'), $x['stufe']];
+    usort($vorfaelle, fn($a, $b) => $rang($b) <=> $rang($a));
     if ($zeilen) abwehr_schreiben($zeilen);
     foreach (array_slice($vorfaelle, 0, ABWEHR_NEU_MAX) as $x) abwehr_vorfall_eintragen($x);
     if (count($vorfaelle) > ABWEHR_NEU_MAX) abwehr_vorfall_eintragen(['art' => 'server-viele', 'stufe' => 2, 'titel' => 'Sehr viele Vorfälle am Server auf einmal', 'adr' => [],
