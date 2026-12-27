@@ -3127,6 +3127,16 @@ check('… Personalstelle sieht beide getrennt', [(vw_[i_]['notiz'], vw_[i_].get
       == [('', 'Intern-Eins'), ('', 'Intern-Zwei'), ('Meine Reise', 'Intern-Drei')], [(vw_[i_]['notiz'], vw_[i_].get('notizIntern')) for i_ in (ni_u['id'], ni_k['id'], ni_a)])
 pn_ = next(a_ for a_ in P.call(f'hr_planung&jahr={Y}')[1]['antraege'] if a_['id'] == ni_a)['notiz']
 check('… Jahresplanung (nur Personalstelle) zeigt beide', pn_ == 'Meine Reise · Intern-Drei', pn_)
+# R3A-05: eine vor dem Release geöffnete Seite schickt keinen Stand und als Notiz, was sie zeigt (die des Mitarbeiters bzw. nichts)
+eintragen(ids['rita'], 'U', FEB, FEB, id=ni_u['id'], notiz='')
+eintragen(ids['rita'], 'U', FEB + dt.timedelta(days=7), FEB + dt.timedelta(days=8), id=ni_a, notiz='Meine Reise')
+ni_l = lambda *l_: [next((e_['notiz'], e_['notizIntern'], e_['bis']) for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege'] if e_['id'] == i_) for i_ in l_]   # noqa: E731
+alt_seite = ni_l(ni_u['id'], ni_a)
+check('Alte Seite ändert nur den Zeitraum: die interne Notiz bleibt (R3A-05)', alt_seite == [('', 'Intern-Eins', iso(FEB)), ('Meine Reise', 'Intern-Drei', iso(FEB + dt.timedelta(days=8)))], alt_seite)
+eintragen(ids['rita'], 'U', FEB, FEB, id=ni_u['id'], notiz='Intern-Neu')
+neu_n = ni_l(ni_u['id'])
+eintragen(ids['rita'], 'U', FEB, FEB, id=ni_u['id'], notiz='', stand=next(e_['stand'] for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege'] if e_['id'] == ni_u['id']))
+check('… ein neuer Text ersetzt sie, die heutige Seite kann sie leeren', neu_n[0][1] == 'Intern-Neu' and ni_l(ni_u['id'])[0][1] == '', (neu_n, ni_l(ni_u['id'])))
 eintragen(ids['viktor'], 'U', FEB + dt.timedelta(days=7), FEB + dt.timedelta(days=9), id=ni_a, notiz='')
 check('… Antrag einem anderen Mitarbeiter zugeordnet: dieser sieht die Notiz des ersten nicht', meine(VI, ni_a)['notiz'] == '', meine(VI, ni_a))
 # früher gespeichert (nur „notiz“): Eintrag der Personalstelle und von ihr geänderter Antrag = intern, unveränderter Antrag = eigene Notiz
