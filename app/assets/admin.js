@@ -1280,7 +1280,7 @@
     const link = zumVersand('Zum Versand');
     return info + (link ? ' · ' + link : '');
   }
-  let lastSaveState = ['clean'];
+  let lastSaveState = ['clean'];   // maßgeblich – die Statuszeile zeigt ihn beim Klicken erst nach dem Loslassen
   function editorsHTML() {
     if (!editors.length) return '';
     const names = editors.map((e) => e.name).filter(Boolean);
@@ -1338,7 +1338,7 @@
       if (queued) { queued = false; saveNow(); }
     }
   }
-  const unsaved = () => saving || saveTimer && $('#save-state').classList.contains('pending') || !!saveError;
+  const unsaved = () => saving || saveTimer && lastSaveState[0] === 'pending' || !!saveError;
   /* Entwurf sicher gespeichert – oder Fehler (Export für WinAB: nie einen älteren Stand als „Entwurf“ ausgeben). Anders als
      saveNow() wartet es auf ein laufendes Speichern und meldet Scheitern; die letzte Eingabe im Feld zählt mit. */
   async function entwurfGespeichert() {
@@ -1357,7 +1357,7 @@
      Alle paar Sekunden: Stand des Entwurfs abfragen. Haben andere gespeichert, werden deren Änderungen
      übernommen und mit den eigenen zusammengeführt (je Feld, je Artikel, je Kundenpreis). */
   let syncTimer = null, pendingRemote = null, pulling = false, pullPromise = null;
-  const savePending = () => saving || queued || $('#save-state').classList.contains('pending');
+  const savePending = () => saving || queued || lastSaveState[0] === 'pending';
   function startSync() {
     clearInterval(syncTimer);
     syncTimer = setInterval(syncTick, 8000);
