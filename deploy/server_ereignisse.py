@@ -3,17 +3,19 @@
 
     python3 deploy/server_ereignisse.py STAND NEUER_STAND > Meldung
 
-Liest, was seit STAND (JSON: Zeiger des Journals, Neustartzähler, Zähler der Netzsperre, Tag der Serverprüfung)
+Liest, was seit STAND (JSON: Zeiger des Journals, Neustartzähler, Zähler der Netzsperre, Tag und letzter Versuch der Serverprüfung)
 geschehen ist, und gibt es Zeile für Zeile aus. Ändert nichts am Server; NEUER_STAND gilt erst, wenn die Anwendung die Meldung
 angenommen hat. Fehlt ein Werkzeug oder antwortet es nicht rechtzeitig, meldet die Zeile „quelle“ das, der Rest läuft weiter.
 
+    lauf <Zeit in ms>                                        Kennung: Kommt dieselbe Meldung noch einmal, zählt sie nicht doppelt
     quelle journal|docker ok|fehlt · quelle netzsperre an|beobachten|aus
+    rueckstand <Zeit>                                        mehr Einträge, als ein Lauf liest; gelesen bis dahin
     ssh <Zeit> <Benutzer> <Adresse> <Verfahren> <Zahl>       erfolgreiche Anmeldungen, je Benutzer, Adresse und Verfahren
     sshfehler <Zahl> <Adresse|->                             gescheiterte: die häufigsten Adressen, der Rest unter „-“
     sudofehler <Zahl> · verworfen <Zahl>                     sudo/su; fremde Verbindungen laut Netzsperre
     container <Name> <Neustarts> <Ausgangscode|-> <0|1>      von selbst neu gestartet; 1 = Speichermangel
     platte <Prozent frei> <GiB frei> · neustart <0|1>
-    pruefung <Zahl der Warnungen> · warnung <Text>           deploy/server-pruefen.sh, höchstens einmal am Tag
+    pruefung <Zahl der Warnungen> · warnung <Text>           deploy/server-pruefen.sh, einmal am Tag; scheitert es, stündlich noch einmal
     ende                                                     nur damit gilt die Meldung als vollständig
 
 Was jemand von außen auslösen kann, steht hier nur als Zahl. Nie ausgegeben werden Befehlszeilen, Schlüssel und
@@ -39,7 +41,8 @@ SSH_OK = re.compile(r'Accepted ([a-z0-9/-]{1,40}) for (.+?) from (\S+) port \d+ 
 # Den Namen bestimmt hier der Angreifer. Adresse und Port stehen am Ende, das gierige .* nimmt deshalb den letzten Treffer
 SSH_FEHLER = re.compile(r'(?:(Failed) \S+ for|Invalid user|(?:Connection (?:closed|reset)|Disconnected) (?:by|from) (?:authenticating|invalid) user)'
                         r' (?:.* )?(\S+) port (\d+)(?: ssh2(?:: .*)?| \[preauth\])?', re.S)
-SUDO_FEHLER = re.compile(r'(\d+) incorrect password attempts? ;|user NOT in sudoers ;|command not allowed ;|FAILED SU \(')
+# Zeilen mit dieser Kennung kann jedes Konto des Servers schreiben: Zahl begrenzt, sonst kostet eine lange Ziffernfolge den ganzen Lauf
+SUDO_FEHLER = re.compile(r'(?<!\d)(\d{1,4}) incorrect password attempts? ;|user NOT in sudoers ;|command not allowed ;|FAILED SU \(')
 
 
 def befehl(args, frist=FRIST, erlaubt=(0,)):
@@ -53,7 +56,7 @@ def befehl(args, frist=FRIST, erlaubt=(0,)):
 
 def adresse(text):
     try:
-        a = ipaddress.ip_address(text)
+        a = ipaddress.ip_address(text.split('%')[0])   # fe80::1%eth0: ohne Zone
     except ValueError:
         return None
     return str(getattr(a, 'ipv4_mapped', None) or a)
@@ -64,14 +67,14 @@ def name(text, laenge):
 
 
 def journal(zeiger):
-    """([(Kennung, Text, Zeit)], neuer Zeiger, lesbar?). Ein Zeiger, den journalctl ablehnt, fällt weg: Der nächste Lauf beginnt
-    dann wie der erste bei der letzten Stunde."""
+    """([(Kennung, Text, Zeit)], neuer Zeiger, lesbar?, noch mehr da?). Ein Zeiger, den journalctl ablehnt, fällt weg: Der nächste
+    Lauf beginnt dann wie der erste bei der letzten Stunde."""
     ab = '--after-cursor=' + zeiger if zeiger else '--since=-1h'
     try:
         p = subprocess.Popen(['journalctl', '--quiet', '--no-pager', '--output=json', '--output-fields=MESSAGE,SYSLOG_IDENTIFIER', ab] + JOURNAL_FILTER,
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
-        return [], zeiger, False
+        return [], zeiger, False, False
     uhr = threading.Timer(FRIST, p.kill)
     uhr.start()
     eintraege, neu = [], zeiger
@@ -93,8 +96,8 @@ def journal(zeiger):
     if voll:
         p.kill()
     if p.wait() == 0 or eintraege:
-        return eintraege, neu, True
-    return [], zeiger if p.returncode < 0 else None, False
+        return eintraege, neu, True, voll or p.returncode < 0   # nach Ablauf der Frist fehlt ebenfalls der Rest
+    return [], zeiger if p.returncode < 0 else None, False, False
 
 
 def anmeldungen(eintraege):
@@ -124,7 +127,7 @@ def anmeldungen(eintraege):
     if rang[ADRESSEN_MAX:]:
         print('sshfehler', sum(n for _, n in rang[ADRESSEN_MAX:]), '-')
     if sudo:
-        print('sudofehler', sudo)
+        print('sudofehler', min(sudo, 999999))
 
 
 def container(alt):
@@ -182,13 +185,15 @@ def zustand():
 
 
 def serverpruefung():
+    """Lief die Prüfung bis zum Ende?"""
     aus = befehl(['sh', 'deploy/server-pruefen.sh'], frist=60, erlaubt=(0, 1))
     if aus is None or '== Zusammenfassung' not in aus:
-        return
+        return False
     warnungen = [re.sub(r'\s+', ' ', z[7:]).strip()[:200] for z in aus.splitlines() if z.startswith('WARNUNG ')]
     print('pruefung', len(warnungen))
     for w in warnungen[:WARNUNGEN_MAX]:
         print('warnung', w)
+    return True
 
 
 def main(alt_pfad, neu_pfad):
@@ -197,19 +202,22 @@ def main(alt_pfad, neu_pfad):
             alt = json.load(f)
     except (OSError, ValueError):
         alt = {}
-    eintraege, zeiger, lesbar = journal(alt.get('zeiger'))
+    print('lauf %d' % (time.time() * 1000))
+    eintraege, zeiger, lesbar, mehr = journal(alt.get('zeiger'))
     print('quelle journal', 'ok' if lesbar else 'fehlt')
+    if mehr:
+        print('rueckstand', eintraege[-1][2])
     anmeldungen(eintraege)
     docker = container(alt.get('docker'))
     print('quelle docker', 'ok' if docker else 'fehlt')
     netz = netzsperre(alt.get('netz'))
     zustand()
-    heute, geprueft = time.strftime('%Y-%m-%d'), alt.get('geprueft')
-    if geprueft is None or (geprueft != heute and time.localtime().tm_hour >= 8):   # nach den nächtlichen Updates
-        serverpruefung()
-        geprueft = heute
+    heute, geprueft, versuch = time.strftime('%Y-%m-%d'), alt.get('geprueft'), alt.get('versuch', 0)
+    if (geprueft is None or (geprueft != heute and time.localtime().tm_hour >= 8)) and versuch < time.time() - 3600:   # nach den nächtlichen Updates
+        versuch = int(time.time())
+        geprueft = heute if serverpruefung() else geprueft
     print('ende')
-    neu = {'zeiger': zeiger, 'docker': docker or alt.get('docker'), 'netz': netz, 'geprueft': geprueft}
+    neu = {'zeiger': zeiger, 'docker': docker or alt.get('docker'), 'netz': netz, 'geprueft': geprueft, 'versuch': versuch}
     with open(neu_pfad, 'w', encoding='utf-8') as f:
         json.dump(neu, f)
 

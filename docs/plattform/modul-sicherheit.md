@@ -334,10 +334,10 @@ sh /opt/wochenangebot/deploy/server-ereignisse.sh aus          # Timer und gespe
 
 | Quelle | Angaben | Folge |
 |---|---|---|
-| Journal, SSH | erfolgreiche Anmeldungen: Zeit, Benutzer, Adresse, Verfahren | Ereignis; aus einem neuen Netz (/24, /48; ein Jahr nicht gesehen) ein Vorfall |
+| Journal, SSH | erfolgreiche Anmeldungen: Zeit, Benutzer, Adresse, Verfahren | Ereignis; aus einem neuen Netz (/24, /48; ein Jahr nicht gesehen) ein Vorfall; nach zehn und mehr Fehlversuchen von dort am selben Tag immer, dann rot |
 | Journal, SSH | gescheiterte: Zahl, dazu die zehn häufigsten Adressen | nur gezählt |
 | Journal, sudo und su | gescheiterte: Zahl | nur gezählt |
-| Netzsperre | Zahl der verworfenen Verbindungen aus dem Zähler der Regeln | nur gezählt |
+| Netzsperre | Zahl der verworfenen Verbindungen aus dem Zähler der Regeln | nur gezählt; war sie an und ist weg, ein Vorfall |
 | Docker | Container, die Docker selbst neu gestartet hat: Name, Zahl, Ausgangscode, Speichermangel | Vorfall; ab drei Neustarts in fünf Minuten oder bei Speichermangel rot |
 | Platte | freier Platz des Datenordners | unter 10 % ein Vorfall |
 | Serverprüfung | Warnungen von `server-pruefen.sh`, einmal am Tag ab 8 Uhr (auch wartende Sicherheitsupdates) | Vorfall nur für Warnungen, die 30 Tage lang nicht da waren |
@@ -345,6 +345,13 @@ sh /opt/wochenangebot/deploy/server-ereignisse.sh aus          # Timer und gespe
 
 Jeder neue Vorfall steht auch im Protokoll und löst die Benachrichtigung „Sicherheitsereignisse“ aus. Was andauert, meldet sich nicht noch
 einmal; die Karte bleibt gelb oder rot, bis es behoben ist. Nach über 30 Minuten ohne Meldung wird die Quelle „Server“ gelb.
+
+**Was fehlt, steht da.** Karte und Quelle sagen nur „in Ordnung“, wenn alles angekommen ist. Gelb sind sie auch, wenn Journal oder Docker
+nicht lesbar ist, der freie Platz fehlt, die Serverprüfung seit zwei Tagen nicht gelungen ist, das Journal im Rückstand liegt (mehr als
+50.000 Einträge je Lauf) oder die Netzsperre verschwunden ist (sieben Tage lang; danach war es Absicht).
+
+**E-Mail:** Benachrichtigt wird nur, wenn unter Verwaltung → E-Mail die „Sicherheitsereignisse“ eingeschaltet sind. Vor dem Einrichten
+nachsehen.
 
 ### Was sich von außen auslösen lässt
 
@@ -360,15 +367,19 @@ gespeichert. Eine erfolgreiche Anmeldung zählt nur, wenn `sshd` selbst (root) s
   den Server im Dokument der Kundenseite (`kundenabwehr/<Tag>`), gelten sie nicht.
 - `lib/server-lage.php` prüft jede Zeile gegen eine feste Form. Unzulässige Zeilen werden verworfen und gezählt (Quelle gelb), eine
   unvollständige Meldung wird ganz abgelehnt.
-- Der Server merkt sich seinen Stand erst, wenn die Anwendung angenommen hat. Nach einem Release holt der nächste
-  Lauf alles nach.
+- Der Server merkt sich seinen Stand erst, wenn die Anwendung angenommen hat. Nach einem Release schickt der nächste Lauf zuerst dieselbe
+  Meldung noch einmal und holt dann den Rest nach. Jede Meldung trägt eine Kennung (`lauf`): Kam nur die Antwort nicht an, zählt nichts
+  doppelt.
+- Zeilen mit der Kennung `sudo` kann jedes Konto des Servers ins Journal schreiben. Der Sammler liest daraus nur kurze Zahlen, damit eine
+  präparierte Zeile weder den Lauf aufhält noch die Summe verfälscht.
 - Fehlt ein Werkzeug, läuft der Rest weiter und die Quelle wird gelb. Ausgangscode und Speichermangel stehen nur in den letzten 256
   Ereignissen von Docker; bei sehr vielen Ereignissen steht der Neustart ohne diese Angaben da.
 
 ### Gespeicherte Daten und Datenschutz
 
 - `server-lage` (intern): letzter Zustand und die Netze, aus denen sich Administratoren per SSH angemeldet haben, je mit letztem Tag, ein
-  Jahr. Ereignisse mit Benutzer und voller Adresse stehen 30 Tage in `abwehr/<Tag>`, Vorfälle zusätzlich im Protokoll (sechs Monate).
+  Jahr; dazu einen Tag lang die Adressen mit Fehlversuchen. Ereignisse mit Benutzer und voller Adresse stehen 30 Tage in `abwehr/<Tag>`,
+  Vorfälle sechs Monate, dort und im Protokoll. `aus` löscht `server-lage`; Ereignisse und Vorfälle verfallen zu diesen Fristen.
 - Betroffen sind nur Personen mit Zugang zum Server. Der Zweck ist die Abwehr von Angriffen. Hat jemand außer dem Inhaber Zugang, gehört
   ein Satz dazu in die Datenschutzhinweise für Mitarbeiter.
 - Auf dem Server liegen in `/var/lib/wochenangebot-ereignisse/` (nur root) der Zeiger des Journals, Zählerstände und die letzte Meldung.

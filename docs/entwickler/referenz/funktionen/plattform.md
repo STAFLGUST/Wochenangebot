@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-140 Dateien, 1438 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+140 Dateien, 1439 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -739,7 +739,8 @@ _Server im Sicherheitszentrum (Plattformkern, docs/plattform/modul-sicherheit.md
 - `server_zahl(n, eins, viele)`
 - `server_werkzeug(modus)` – Aufruf vom Server (deploy/server-ereignisse.sh): „melden“ liest die Meldung von der Standardeingabe, „aus“ vergisst den Server.
 - `server_karte(stunden)` – Karte „Server“ im Reiter „Abwehr“: {stufe, wert, zeilen[{stufe, text}], befehl}.
-- `server_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] – hier zählt nur, ob die Meldungen ankommen
+- `server_luecken(l)` – Was in den Meldungen fehlt oder veraltet ist – die Karte sagt dann nicht „in Ordnung“
+- `server_quelle()` – Stand für „Was hier zusammenläuft“: [Stufe, Text, Zeit] – hier zählt nur, ob die Meldungen vollständig ankommen
 
 ## `app/api/lib/serverwerkzeug.php`
 
@@ -1280,12 +1281,12 @@ _Server-Ereignisse sammeln, Teil auf dem Server – aufgerufen von deploy/server
 - `befehl(args, frist, erlaubt)` – Ausgabe eines Werkzeugs oder None, wenn es fehlt, scheitert oder zu lange braucht
 - `adresse(text)`
 - `name(text, laenge)`
-- `journal(zeiger)` – ([(Kennung, Text, Zeit)], neuer Zeiger, lesbar?).
+- `journal(zeiger)` – ([(Kennung, Text, Zeit)], neuer Zeiger, lesbar?, noch mehr da?).
 - `anmeldungen(eintraege)`
 - `container(alt)` – Neuer Stand {seit, neustarts: {Kennung: Zahl}} oder None, wenn Docker nicht antwortet.
 - `netzsperre(alt)` – Neuer Zählerstand; None ohne Netzsperre.
 - `zustand()`
-- `serverpruefung()`
+- `serverpruefung()` – Lief die Prüfung bis zum Ende?
 - `main(alt_pfad, neu_pfad)`
 
 ## `tests/deploy/github_stub.py`
