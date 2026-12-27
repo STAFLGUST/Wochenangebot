@@ -457,7 +457,7 @@ with sync_playwright() as pw:
     v.click('#pub-jetzt'); v.wait_for_selector('#pub-meldung:not([hidden])')
     check('ohne Angebotszugang: veralteter Stand → Meldung, nichts veröffentlicht', 'bitte prüfen und erneut' in v.inner_text('#pub-meldung') and 'nur mit Zugang zum Angebot' in v.inner_text('#dlg-pub')
           and A.call('draft')[1]['draft'] is not None, v.inner_text('#dlg-pub'))
-    v.click('#pub-jetzt'); v.wait_for_function("document.querySelector('#dlg-fertig').open || !document.querySelector('#pub-jetzt').disabled")
+    v.click('#pub-jetzt'); v.wait_for_function("document.querySelector('#dlg-fertig').open || (document.querySelector('#dlg-pub').open && !document.querySelector('#pub-jetzt').disabled)")
     check('… der zweite Klick veröffentlicht', v.locator('#dlg-fertig[open]').count() == 1 and A.call('draft')[1]['draft'] is None, v.inner_text('#dlg-pub') if v.locator('#dlg-pub[open]').count() else '')
     v.context.close()
     check('keine JavaScript-Fehler', not errs, errs[:3])
