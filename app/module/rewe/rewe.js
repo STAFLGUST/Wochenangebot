@@ -1066,7 +1066,7 @@
     if (b.dataset.ddRh) { e.rhythmus = +b.dataset.ddRh; D.beenden = false; renderDauerDlg(); return; }
     if (b.dataset.ddAb) { e.ab = b.dataset.ddAb; renderDauerDlg(); return; }
     if (b.dataset.ddMenge) { e.mengen[b.dataset.ddMenge] = Math.min(999, Math.max(0, (e.mengen[b.dataset.ddMenge] || 0) + Number(b.dataset.d))); renderDauerDlg(); return; }
-    if (b.dataset.ddEnde !== undefined) { if (!D.beenden) { D.beenden = true; renderDauerDlg(); return; } if (ev.detail > 1) return; b.disabled = true; await dauerSpeichern(true); return; }
+    if (b.dataset.ddEnde !== undefined) { if (!D.beenden) { D.beenden = true; renderDauerDlg(); return; } if (ev.detail > 1) return; b.disabled = true; await dauerSpeichern(true); if (dd.open) b.disabled = false; return; }
     if (b.dataset.ddSpeichern !== undefined) { b.disabled = true; await dauerSpeichern(false); if (dd.open) b.disabled = false; }
   });
   dd.addEventListener('input', (ev) => {

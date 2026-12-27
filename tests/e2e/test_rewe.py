@@ -1473,6 +1473,18 @@ with sync_playwright() as p:
     pg.click('#dlg-karte [data-schliessen]')
     ok, wert = bis(lambda: (hinweis_() == 'Rampe wieder frei', hinweis_()))
     check('… und wird beim Schließen gespeichert', ok, wert)
+    # Dauerauftrag beenden, während ein Kollege den Markt geändert hat: nach dem Hinweis geht es ohne Schließen weiter
+    pg.click('#rw-tabs [data-tab="dauer"]'); pg.click(f'#rw-d-liste [data-dauer="{markt_["Neustadt"]}"]'); pg.wait_for_selector('#dlg-dauer[open]')
+    assert LE.call('rewe_markt_save', {'id': markt_['Neustadt'], 'hinweis': 'Rampe frei'})[0] == 200
+    pg.click('[data-dd-ende]'); pg.wait_for_selector('[data-dd-ende].frage'); pg.click('[data-dd-ende]')
+    warte_auf(pg, "document.querySelector('#dd-meldung').textContent.includes('erneut speichern')")
+    frei_ = warte_auf(pg, "!document.querySelector('[data-dd-ende]').disabled")
+    if frei_:
+        pg.click('[data-dd-ende]')
+    check('Dauerauftrag beenden nach einem Konflikt: der Knopf geht wieder, der zweite Versuch beendet', frei_ and warte_auf(pg, "!document.querySelector('#dlg-dauer').open")
+          and LE.call('rewe_markt&id=' + markt_['Neustadt'])[1]['markt']['dauer']['rhythmus'] == 0, pg.inner_text('#dd-meldung') if not frei_ else '')
+    if not frei_:
+        pg.keyboard.press('Escape')
     # Doppelklick auf „Speichern“
     pg.click('#rw-tabs [data-tab="maerkte"]'); pg.click('#rw-m-neu'); pg.fill('#mk-name', 'REWE Doppel'); pg.fill('#mk-ort', 'Doppeldorf')
     pg.dblclick('#mk-form [type="submit"]'); pg.wait_for_selector('#rw-a-notiz')
