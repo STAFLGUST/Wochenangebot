@@ -565,6 +565,27 @@ with sync_playwright() as p:
     pg.click(f'#tab-liste [data-oeffnen="{s_["id"]}"]'); pg.locator('[data-v="reichweite"]').press_sequentially('1.234.567'); pg.locator('[data-v="interaktionen"]').press_sequentially('12.500')
     pg.click('#bt-speichern'); fertig('#bt-meldung', 'Gespeichert')
     check('Kennzahlen mit Tausenderpunkt getippt: vollständig gespeichert', alle('Doppelter Beitrag')[0]['ergebnisse']['instagram'] == {'reichweite': 1234567, 'interaktionen': 12500, 'aufrufe': None}, alle('Doppelter Beitrag')[0]['ergebnisse'])
+    # Links und Kennzahlen in Arbeit: ein Kommentar oder eine fremde Fassung dazwischen lässt sie stehen, wenn danach ein Kanal dazukommt
+    feld_v = lambda n, kanal='instagram': pg.locator(f'#bt-veroeff-felder [data-vk="{kanal}"] [data-v="{n}"]')   # noqa: E731
+    kanal_an = lambda k: pg.locator(f'#bt-kanaele input[value="{k}"]').check(force=True)   # noqa: E731
+    feld_v('url').fill('https://www.instagram.com/p/spaeter/'); feld_v('aufrufe').fill('777')
+    pg.fill('#bt-kommentar', 'Zahlen folgen'); pg.click('#bt-kommentar-add'); pg.wait_for_selector('#bt-kommentare li:has-text("Zahlen folgen")')
+    kanal_an('facebook'); pg.wait_for_selector('#bt-veroeff-felder [data-vk="facebook"]')
+    check('Link und Kennzahl getippt, Kommentar gesendet, Kanal ergänzt: beides steht noch da', (feld_v('url').input_value(), feld_v('aufrufe').input_value()) == ('https://www.instagram.com/p/spaeter/', '777'),
+          (feld_v('url').input_value(), feld_v('aufrufe').input_value()))
+    pg.click('#bt-speichern'); fertig('#bt-meldung', 'Gespeichert')
+    s_ = alle('Doppelter Beitrag')[0]
+    check('… und wird gespeichert', s_['veroeffentlicht'] == {'instagram': 'https://www.instagram.com/p/spaeter/'} and s_['ergebnisse']['instagram']['aufrufe'] == 777, (s_['veroeffentlicht'], s_['ergebnisse']))
+    feld_v('aufrufe').fill('888')
+    assert F.call('marketing_beitrag_save', {'id': s_['id'], 'rev': s_['rev'], 'felder': {'ergebnisse': {**s_['ergebnisse'], 'instagram': {**s_['ergebnisse']['instagram'], 'reichweite': 2000000}}}})[0] == 200
+    pg.click('#bt-speichern'); pg.wait_for_selector('#bt-neu-laden')
+    kanal_an('linkedin'); pg.wait_for_selector('#bt-veroeff-felder [data-vk="linkedin"]')
+    check('Inzwischen fremd geändert, danach Kanal ergänzt: die eigene Kennzahl steht noch da', feld_v('aufrufe').input_value() == '888', feld_v('aufrufe').input_value())
+    pg.click('#bt-neu-laden')
+    check('… „Neue Fassung laden“ zeigt die gespeicherten Zahlen', (feld_v('aufrufe').input_value(), feld_v('reichweite').input_value()) == ('777', '2000000'), (feld_v('aufrufe').input_value(), feld_v('reichweite').input_value()))
+    feld_v('aufrufe').fill('999'); pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.click('#bt-verwerfen-ja'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
+    pg.click(f'#tab-liste [data-oeffnen="{s_["id"]}"]'); pg.wait_for_selector('#dlg-beitrag[open]')
+    check('Verworfene Kennzahl kommt beim nächsten Öffnen nicht zurück', feld_v('aufrufe').input_value() == '777', feld_v('aufrufe').input_value())
     pg.click('#dlg-beitrag .mkt-dfuss [data-schliessen]'); pg.wait_for_selector('#dlg-beitrag', state='hidden')
     # Beitrag ansehen und schließen lässt Eingaben auf der Seite stehen
     pg.click('#mkt-tabs button[data-tab="uebersicht"]'); pg.fill('#idee-titel', 'Noch nicht gespeichert')
