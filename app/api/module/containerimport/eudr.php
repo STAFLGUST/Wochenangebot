@@ -303,8 +303,11 @@ function eudr_geo_befunde(array $b, string $kennung): array
     return geo_pruefen($b['geometrie']);
 }
 
+/* Name zum Vergleichen: ohne Rücksicht auf Groß- und Kleinschreibung und doppelte Leerzeichen */
+function eudr_name_norm(string $name): string { return mb_strtolower((string)preg_replace('/\s+/u', ' ', trim($name))); }
+
 /* Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren → Betrieb,
-   Umriss mit Name bzw. Umriss allein → alle Betriebe damit (in der Reihenfolge der Liste) */
+   Umriss mit Name (genau und normiert) bzw. Umriss allein → alle Betriebe damit (in der Reihenfolge der Liste) */
 function eudr_bekannt_tabelle(array $liste): array
 {
     $tabelle = [];
@@ -313,10 +316,11 @@ function eudr_bekannt_tabelle(array $liste): array
         $g = eudr_geo_kennung($b['geometrie']);
         $tabelle['g ' . $g][] = $b;
         $tabelle['gn ' . $g . ' ' . $b['name']][] = $b;
+        $tabelle['gk ' . $g . ' ' . eudr_name_norm($b['name'])][] = $b;
     }
     return $tabelle;
 }
-/* Betriebe unter einem Schlüssel der Tabelle („g …“, „gn …“), die der eingelesene sein können: Nennen beide eine Nummer aus
+/* Betriebe unter einem Schlüssel der Tabelle („g …“, „gn …“, „gk …“), die der eingelesene sein können: Nennen beide eine Nummer aus
    den Papieren und ist es nicht dieselbe, sind es trotz gleichem Umriss zwei Farmer (zwei Tierhalter auf demselben Land) */
 function eudr_bekannt_umriss(array $neu, array $tabelle, string $schluessel): array
 {
@@ -324,29 +328,40 @@ function eudr_bekannt_umriss(array $neu, array $tabelle, string $schluessel): ar
     return array_values(array_filter($tabelle[$schluessel] ?? [], fn($b) => $n === '' || in_array(ci_nummer_norm($b['kennung']), ['', $n], true)));
 }
 /* Gespeicherte Betriebe, die ein eingelesener sicher trifft: gleiche Nummer aus den Papieren im selben Land, sonst gleicher
-   Umriss mit gleichem Namen ([] = keiner) */
+   Umriss mit gleichem Namen ([] = keiner). Heißen dort zwei Tierhalter mit verschiedenen Nummern gleich, ist keiner sicher. */
 function eudr_bekannt_sicher(array $neu, array $tabelle): array
 {
     $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
     if ($k !== '' && isset($tabelle['k ' . $k])) return [$tabelle['k ' . $k]];
-    return eudr_bekannt_umriss($neu, $tabelle, 'gn ' . eudr_geo_kennung($neu['geometrie']) . ' ' . $neu['name']);
+    $g = eudr_geo_kennung($neu['geometrie']);
+    $gleich = eudr_bekannt_umriss($neu, $tabelle, "gn $g {$neu['name']}") ?: eudr_bekannt_umriss($neu, $tabelle, "gk $g " . eudr_name_norm($neu['name']));
+    $nummern = array_map(fn($b) => ci_nummer_norm($b['kennung']), $gleich);
+    if ($genau = array_keys($nummern, ci_nummer_norm($neu['kennung']), true)) return array_map(fn($i) => $gleich[$i], $genau);
+    return count(array_unique($nummern)) > 1 ? [] : $gleich;
 }
 /* Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids,
-   $vorbehalt: ids, die ein Ort des Durchgangs sicher trifft – eudr_bekannt_sicher). Nummer: immer dieser Betrieb. Umriss
-   mit Name: der erste noch freie (gespeicherte Zwillinge eins zu eins), sonst der erste – derselbe Ort zweimal meldet dann
-   ci_doppelte_nummern_melden. Umriss allein (Name geändert, Ersatzname verschoben): der erste weder vergebene noch
-   vorbehaltene, sonst neu – zwei Flächen mit gleichem Umriss und verschiedenen Namen werden zwei Farmer, beim ersten
-   Einlesen wie bei jedem weiteren. Über den Umriss nie ein Farmer mit einer anderen Nummer (eudr_bekannt_umriss). */
-function eudr_bekannt(array $neu, array $tabelle, array $vergeben = [], array $vorbehalt = []): ?array
+   $vorbehalt: ids, die ein Ort des Durchgangs sicher trifft – eudr_bekannt_sicher; $mitName: die Datei nennt einen Namen).
+   Nummer: immer dieser Betrieb. Umriss mit Name: der erste noch freie (gespeicherte Zwillinge eins zu eins), sonst der erste –
+   derselbe Ort zweimal meldet dann ci_doppelte_nummern_melden. Umriss allein (Name geändert, Ersatzname verschoben): nur,
+   wenn genau einer weder vergeben noch vorbehalten ist, und mit einem anderen Namen nur, wenn keiner der beiden eine Nummer
+   nennt – sonst könnte es ein zweiter Tierhalter auf demselben Land sein. Im Zweifel neu, nie der falsche Farmer; die
+   Vorschau nennt die Farmer mit diesem Umriss. */
+function eudr_bekannt(array $neu, bool $mitName, array $tabelle, array $vergeben = [], array $vorbehalt = []): ?array
 {
-    $k = ci_nummer_schluessel($neu['land'], $neu['kennung']);
-    if ($k !== '' && isset($tabelle['k ' . $k])) return $tabelle['k ' . $k];
-    $g = eudr_geo_kennung($neu['geometrie']);
-    $gleich = eudr_bekannt_umriss($neu, $tabelle, 'gn ' . $g . ' ' . $neu['name']);
-    foreach ($gleich as $b) if (!isset($vergeben[$b['id']])) return $b;
-    if ($gleich) return $gleich[0];   // alle vergeben: derselbe Ort noch einmal – meldet ci_doppelte_nummern_melden
-    foreach (eudr_bekannt_umriss($neu, $tabelle, 'g ' . $g) as $b) if (!isset($vergeben[$b['id']]) && !isset($vorbehalt[$b['id']])) return $b;
-    return null;
+    $sicher = eudr_bekannt_sicher($neu, $tabelle);
+    foreach ($sicher as $b) if (!isset($vergeben[$b['id']])) return $b;
+    if ($sicher) return $sicher[0];   // alle vergeben: derselbe Ort noch einmal – meldet ci_doppelte_nummern_melden
+    $frei = array_values(array_filter(eudr_bekannt_umriss($neu, $tabelle, 'g ' . eudr_geo_kennung($neu['geometrie'])), fn($b) => !isset($vergeben[$b['id']]) && !isset($vorbehalt[$b['id']])));
+    if (count($frei) !== 1) return null;
+    $ohneNummer = ci_nummer_norm($neu['kennung']) === '' && ci_nummer_norm($frei[0]['kennung']) === '';
+    return !$mitName || $ohneNummer || eudr_name_norm($neu['name']) === eudr_name_norm($frei[0]['name']) ? $frei[0] : null;
+}
+/* Hinweis der Vorschau: gespeicherte Farmer $gleich haben denselben Umriss wie der neue Farmer $name (höchstens drei genannt) */
+function eudr_zwilling_hinweis(string $name, array $gleich): string
+{
+    $namen = implode(', ', array_map(fn($b) => '„' . $b['name'] . '“ (' . ci_farmer_nr($b['nr']) . ')', array_slice($gleich, 0, 3)));
+    return "$name: gleicher Umriss wie " . (count($gleich) === 1 ? "der gespeicherte Farmer $namen" : "die gespeicherten Farmer $namen" . (count($gleich) > 3 ? ' und weitere' : ''))
+        . ' – wird als eigener Farmer angelegt.';
 }
 
 /* Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen) */
@@ -538,14 +553,16 @@ function eudr_dateien_pruefen(array $dateien, array $liste): array
     foreach ($orte as [, , $b]) foreach (eudr_bekannt_sicher($b, $bekannt) as $t) $vorbehalt[$t['id']] = true;
     $vergeben = []; $punkte = 0;
     foreach ($orte as [$n, $ort, $b, $ersatz]) {
-        $alt = eudr_bekannt($b, $bekannt, $vergeben, $vorbehalt);
+        $alt = eudr_bekannt($b, isset($ort['name']), $bekannt, $vergeben, $vorbehalt);
         $eingabe = ['geometrie' => $b['geometrie'], 'quelle' => $b['quelle']] + array_diff_key($ort, ['koordinaten' => 1]) + ($alt ? [] : ['name' => $ersatz]);
         if ($alt) {
             try { $b = ['nr' => $alt['nr']] + eudr_betrieb_pruefen($eingabe, $alt); }
             catch (InvalidArgumentException $e) { $aus[$n]['fehler'][] = (is_string($ort['name'] ?? null) ? $ort['name'] . ': ' : '') . $e->getMessage(); continue; }
             $vergeben[$alt['id']] = true;
-        } elseif ($zwilling = $bekannt['g ' . eudr_geo_kennung($b['geometrie'])][0] ?? null) {
-            $aus[$n]['hinweise'][] = "{$b['name']}: gleicher Umriss wie der gespeicherte Farmer „{$zwilling['name']}“ (" . ci_farmer_nr($zwilling['nr']) . ') – wird als eigener Farmer angelegt.';
+            if (eudr_name_norm($b['name']) !== eudr_name_norm($alt['name']))
+                $aus[$n]['hinweise'][] = "{$b['name']}: gespeichert als „{$alt['name']}“ (" . ci_farmer_nr($alt['nr']) . ') – der Name wird geändert.';
+        } elseif ($gleich = $bekannt['g ' . eudr_geo_kennung($b['geometrie'])] ?? []) {
+            $aus[$n]['hinweise'][] = eudr_zwilling_hinweis($b['name'], $gleich);
         }
         // Budget des Durchgangs halten, bevor die teure Prüfung des Umrisses läuft (eudr_betrieb_sicht → geo_pruefen)
         $punkte += geo_punktzahl($b['geometrie']);
