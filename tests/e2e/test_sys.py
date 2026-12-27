@@ -139,6 +139,8 @@ with sync_playwright() as p:
     a.wait_for_function("document.activeElement && document.activeElement.dataset.f === 'name'")
     nm = a.locator(':focus'); nm.fill('Aktions-Rumpsteak, frisch'); nm.press('Tab')
     ar = a.locator('tr[data-id]:has(input[data-f=name][value="Aktions-Rumpsteak, frisch"])')
+    try: ar.wait_for(timeout=5000)   # nach dem Tabulator wird die Zeile erst gezeichnet, wenn das nächste Feld den Fokus hat
+    except Exception: pass
     check('Bezeichnung bleibt wie eingegeben (auch mit „frisch“, Inhaber 05.11.2026)', ar.count() == 1, a.locator('tr.is-new input[data-f=name]').evaluate_all('e => e.map(x => x.value)'))
     ar.locator('[data-act="item"]').click(); a.wait_for_selector('#dlg-item[open]')
     a.select_option('#item-body [name=groupId]', '__neu'); a.wait_for_selector('#dlg-item', state='hidden')
