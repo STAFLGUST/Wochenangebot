@@ -6,10 +6,10 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 
 | Modul | Kennung | Dateien | Funktionen |
 | --- | --- | --- | --- |
-| [Angebot](angebot.md) | `angebot` | 65 | 1046 |
+| [Angebot](angebot.md) | `angebot` | 65 | 1049 |
 | [Bestand](bestand.md) | `bestand` | 10 | 77 |
 | [Leergut](leergut.md) | `leergut` | 4 | 158 |
-| [CRM](crm.md) | `crm` | 14 | 345 |
+| [CRM](crm.md) | `crm` | 14 | 346 |
 | [REWE](rewe.md) | `rewe` | 5 | 200 |
 | [Qualitätssicherung](qs.md) | `qs` | 22 | 508 |
 | [Einkauf](einkauf.md) | `einkauf` | 2 | 6 |

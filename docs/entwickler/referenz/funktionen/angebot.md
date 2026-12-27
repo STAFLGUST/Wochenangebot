@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-65 Dateien, 1046 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+65 Dateien, 1049 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -708,6 +708,8 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `openVersions()`
 
 **Menü & Kopf**
+
+- `nachSpeichernZu(adresse)` – Direkt nach einer Eingabe geklickt: erst speichern, dann wechseln – im Modul Versand stünde sonst noch der alte Preis
 
 **Preisverlauf**
 
@@ -1633,6 +1635,8 @@ _Einzelangebote (Angebot bearbeiten → Einzelangebote)_
 
 - `ed_count(pg)`
 - `wochenpreis_6835(route)` – Preise rundet der Browser wie der Server: Wochenpreis 6,835 → 6,84; Summe 1,005 € × 100 kg = 101,00 € (nicht 100,00 €)
+- `kollege(hinweis)`
+- `per_mail()`
 
 ## `tests/e2e/test_fehlerpruefung.py`
 

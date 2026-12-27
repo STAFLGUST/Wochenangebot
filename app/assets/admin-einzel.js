@@ -386,8 +386,9 @@
       toast(`Angebot ${ed.nr} per E-Mail gesendet${format === 'pdf' ? ' (PDF im Anhang)' : ''}.`); renderEditor();
     } catch (ex) {
       btn.disabled = false;
-      if (ex.status === 409) await oeffnen(ed.id);   // jemand anders hat gespeichert: neue Fassung hinter dem Fenster zeigen, die Nachricht bleibt stehen
-      $('#em-err').textContent = ex.status === 409 ? `${ex.message} Dahinter steht jetzt die neue Fassung – bitte prüfen und erneut senden.` : ex.message;
+      const neu = ex.code === 'konflikt';
+      if (neu) await oeffnen(ed.id);   // jemand anders hat gespeichert: neue Fassung hinter dem Fenster zeigen, die Nachricht bleibt stehen
+      $('#em-err').textContent = neu ? `${ex.message} Dahinter steht jetzt die neue Fassung – bitte prüfen und erneut senden.` : ex.message;
     }
   });
 

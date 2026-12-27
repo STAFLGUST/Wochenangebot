@@ -792,6 +792,9 @@ with sync_playwright() as pw:
           'Folgt mit den Papieren, abgestimmt' in p.inner_text('#sendung-profil') and p.locator('#sendung-profil li:has(.ci-quittung:not(.alt)) .ci-kr-stand').inner_text() == 'quittiert'
           and p.input_value('[data-quittung-text="rueckverfolgung"]') == 'angefangene Anmerkung' and p.is_visible('[data-quittung-text="rueckverfolgung"]'))
     shot(p.locator('#dlg-sendung'), os.path.join(SH, 'containerimport-sendung-pruefung-1280.png'))
+    p.click('#dlg-sendung button[type=submit]'); p.wait_for_function("document.querySelector('#ci-toast').textContent.includes('noch nicht übernommen')")
+    check('Speichern mit angefangener Anmerkung, auch nach dem Quittieren eines anderen Punkts: Hinweis, nichts geht verloren', p.input_value('[data-quittung-text="rueckverfolgung"]') == 'angefangene Anmerkung')
+    p.fill('[data-quittung-text="rueckverfolgung"]', '')
     # Jemand anderes ändert den Container, während das Fenster offen ist: Aufheben holt den neuen Stand, Speichern darf ihn
     # trotzdem nicht mit den alten Feldern überschreiben (409)
     s1 = next(x for x in stand()['sendungen'] if x['partie'] == 'P-260001')

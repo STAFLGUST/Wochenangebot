@@ -339,7 +339,7 @@ function einzel_mail(array $b, array $me, array $cfg, array $an = [], ?array &$e
 {
     $e = einzel_holen((string)($b['id'] ?? ''));
     if ($e === null || (isset($b['kid']) && $b['kid'] !== $e['kid'])) fail('Einzelangebot nicht gefunden.', 404);
-    if (isset($b['revision']) && $b['revision'] !== (int)$e['revision']) fail('Das Einzelangebot wurde inzwischen geändert und nicht gesendet.', 409);
+    if (isset($b['revision']) && $b['revision'] !== (int)$e['revision']) respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Das Einzelangebot wurde inzwischen geändert und nicht gesendet.'], 409);
     if (!$e['positions']) fail('Das Einzelangebot hat noch keine Positionen.', 422);
     if (($e['status'] ?? '') === 'zurueckgezogen') fail('Das Einzelangebot ist zurückgezogen und wird nicht mehr versendet.', 422);
     if (!einzel_gueltig($e)) fail('Das Einzelangebot ist abgelaufen. Bitte zuerst „gültig bis“ anpassen.', 422);

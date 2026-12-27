@@ -71,7 +71,14 @@
     if (r.status !== 200 || !r.data.ok) { E.c.toast(E.c.fehlerText(r, 'Einzelangebot nicht geladen'), true); return; }
     E.ed = r.data.angebot; E.fracht = r.data.fracht || []; E.dirty = false; E.verwerfen = false; E.loeschen = false;
     E.ed.positions = E.ed.positions.map((p) => ({ ...p, qty: text(p.qty), price: preisText(p.price) }));
+    standMerken();
     zeichnen();
+  }
+  /* „Per E-Mail senden“ schickt den Stand mit, der im Fenster steht – nicht den der Liste, den ein Kollege inzwischen überholt hat */
+  function standMerken() {
+    const zeile = E.ed && E.daten.liste.find((e) => e.id === E.ed.id);
+    if (zeile) zeile.revision = E.ed.revision;
+    E.c.einzelListe(E.key, E.daten.liste);
   }
   async function artikelLaden() {
     if (E.artikel || !darf()) return;
@@ -192,7 +199,7 @@
   async function nachLaden() {
     const r = await api('crm_einzel_liste', null, '&key=' + encodeURIComponent(E.key));
     if (!r) return;
-    if (r.status === 200 && r.data.ok) { E.daten = r.data; E.c.einzelListe(E.key, r.data.liste); }
+    if (r.status === 200 && r.data.ok) { E.daten = r.data; standMerken(); }
     zeichnen();
   }
   async function status(s) {

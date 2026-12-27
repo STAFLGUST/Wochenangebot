@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 345 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 346 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -430,6 +430,7 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 
 - `liste()`
 - `oeffnen(id)`
+- `standMerken()` – „Per E-Mail senden“ schickt den Stand mit, der im Fenster steht – nicht den der Liste, den ein Kollege inzwischen überholt hat
 - `artikelLaden()`
 
 **Zeichnen**

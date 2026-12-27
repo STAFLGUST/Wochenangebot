@@ -1042,6 +1042,20 @@ with sync_playwright() as p:
           and s_.evaluate("document.querySelector('#dlg-senden').scrollWidth <= document.querySelector('#dlg-senden').clientWidth + 1"))
     s_.screenshot(path=SH + '/crm-angebot-pdf-senden-mobil.png')
     s_.keyboard.press('Escape'); s_.wait_for_function("!document.querySelector('#dlg-senden').open")
+    # Einzelangebot aus dem Reiter „Angebote“: ein Kollege speichert, bevor es geöffnet wird (kein falscher Alarm) bzw. danach (Hinweis statt E-Mail)
+    s_.set_viewport_size({'width': 1280, 'height': 900})
+    def kollege(hinweis):
+        x_ = next(x for x in doc('einzelangebote')['list'] if x['id'] == e1['id'])
+        assert A.call('einzel_save', {k_: x_[k_] for k_ in ('id', 'revision', 'kid', 'titel', 'gueltigBis', 'positions')} | {'hinweis': hinweis})[0] == 200
+    def per_mail():
+        s_.click('[data-ez="mail"]'); s_.wait_for_selector('#dlg-senden[open]'); s_.click('#senden-knopf')
+        s_.wait_for_function("!document.querySelector('#dlg-senden').open || document.querySelector('#senden-meldung').textContent")
+        return s_.text_content('#senden-meldung')
+    s_.click('#kunde-reiter [data-ku-tab="angebote"]'); s_.wait_for_selector(f'[data-ez-oeffnen="{e1["id"]}"]'); kollege('Vor dem Öffnen')
+    s_.click(f'[data-ez-oeffnen="{e1["id"]}"]'); s_.wait_for_selector('[data-ez="mail"]'); n0 = len(smtp.messages); t_ = per_mail(); until(lambda: len(smtp.messages) > n0)
+    check('CRM: vor dem Öffnen geändert – der neue Stand steht da und geht hinaus', not t_ and len(smtp.messages) == n0 + 1 and 'Vor dem Öffnen' in smtp.messages[-1]['text'], t_)
+    s_.wait_for_selector('[data-ez="mail"]'); kollege('Nach dem Öffnen'); n0 = len(smtp.messages); t_ = per_mail()
+    check('CRM: nach dem Öffnen geändert – Hinweis, keine E-Mail, neue Fassung im Reiter', 'inzwischen geändert' in t_ and len(smtp.messages) == n0 and s_.input_value('[data-k="hinweis"]') == 'Nach dem Öffnen', t_)
     sctx.close()
     br.close()
 

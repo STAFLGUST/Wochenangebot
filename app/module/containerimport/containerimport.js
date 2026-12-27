@@ -679,7 +679,7 @@
     if (!s || !$('#dlg-sendung').open || !$('#sendung-profil')) return;
     const getippt = $$('[data-quittung-text]').filter((t) => t.value).map((t) => [t.dataset.quittungText, t.value]);   // angefangene Anmerkungen behalten
     $('#sendung-profil').innerHTML = profilHtml(s, S.d.rechte.bearbeiten && !s.abschluss);
-    for (const [k, v] of getippt) { const t = $(`[data-quittung-text="${k}"]`); if (t) { t.value = v; t.closest('details').open = true; } }
+    for (const [k, v] of getippt) { const t = $(`[data-quittung-text="${k}"]`); if (t) { t.value = v; t.closest('details').open = true; t.closest('details').dataset.getippt = ''; } }
     $('#sendung-gesamt').innerHTML = gesamtHtml(s.farmerPruefung);
     $('#sendung-inhalt .ci-dlg-reiter').innerHTML = reiterHtml(s, false);
     if (mitPruefung) gpZeigen(s);   // nach einer Quittung nicht: dort liefe sonst eine Whisp-Abfrage ins Leere

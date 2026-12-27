@@ -500,7 +500,7 @@
     }
     if (!res.ok || !data || !data.ok) {
       const msg = data && data.error ? data.error : res.status === 404 && !data ? 'API nicht gefunden – liegt der Ordner „api“ auf dem Server und ist PHP aktiv?' : `Serverfehler (${res.status}).`;
-      throw Object.assign(new Error(msg), { status: res.status });
+      throw Object.assign(new Error(msg), { status: res.status, code: data?.code });
     }
     return data;
   }
@@ -3035,12 +3035,20 @@
   });
 
   $('#btn-undo').addEventListener('click', undo);
+  /* Direkt nach einer Eingabe geklickt: erst speichern, dann wechseln – im Modul Versand stünde sonst noch der alte Preis */
+  async function nachSpeichernZu(adresse) {
+    try { await entwurfGespeichert(); location.assign(adresse); } catch (ex) { toast(ex.message, 7000); }
+  }
   /* „Zum Versand“ mit einem nicht lesbaren Preis im Fenster: Der Entwurf enthält dann noch den bisherigen Preis – veröffentlicht
      würde etwas anderes, als hier steht. Früher sperrte das der Dialog „Veröffentlichen“; jetzt hält der Verweis an. */
   document.addEventListener('click', (e) => {
-    if (!invalid.size || !e.target.closest('a.zum-versand, #pv-versand')) return;
+    const ziel = e.target.closest('a.zum-versand, #pv-versand');
+    if (!ziel) return;
     for (const k of invalid.keys()) { const [id, oid] = k.split('|'); if (!iById(id) || (oid && !knownOffer(oid))) invalid.delete(k); }   // Artikel oder Angebot inzwischen gelöscht
-    if (!invalid.size) return;
+    if (!invalid.size) {
+      if (unsaved() && !(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); nachSpeichernZu(ziel.href); }
+      return;
+    }
     e.preventDefault();
     toast(`${plural(invalid.size, 'Preis ist', 'Preise sind')} nicht lesbar – bitte zuerst korrigieren (rot markiert). Im Entwurf steht dort noch der bisherige Preis.`, 7000);
   });

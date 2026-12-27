@@ -110,7 +110,7 @@
       }
       const r = await C.api(einzel ? 'crm_einzel_senden' : 'crm_angebot_senden',
         { key: w.key, an: w.an, note: w.note, verlauf: w.verlauf, format: w.format, ...(einzel ? { id: w.wahl.slice(2), revision: w.revision } : {}) });
-      if (r.status === 409) {   // jemand anders hat das Angebot geändert: neuen Stand laden, gesendet wird erst nach einem zweiten Klick
+      if (r.status === 409 && r.data.code === 'konflikt') {   // jemand anders hat das Angebot geändert: neuen Stand laden, gesendet wird erst nach einem zweiten Klick
         await laden(w.key, true);
         if (window.STAFL_CRM_EINZEL) window.STAFL_CRM_EINZEL.neu(w.key);
         meldung(`${C.fehlerText(r, 'E-Mail nicht gesendet')} Bitte im Reiter „Angebote“ prüfen, dann erneut senden.`);

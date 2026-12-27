@@ -238,10 +238,10 @@ with sync_playwright() as pw:
     tippen_und_klicken(I3, '31,04', zeile(I3) + 'select[data-f="condition"]'); a.wait_for_timeout(150)
     check('select of the same row keeps the first click after typing', a.evaluate("(() => { const x = document.activeElement; return [x.isConnected, x.dataset.f, x.closest('tr')?.dataset.id]; })()") == [True, 'condition', I3])
     a.keyboard.press('Escape')
-    a.evaluate("window.__halt = (e) => { if (e.target.closest('a.zum-versand')) { window.__versand = 1; e.preventDefault(); } }; window.addEventListener('click', window.__halt)")
     tippen_und_klicken(I3, '31,05', '#save-state a.zum-versand')
-    check('first click after typing reaches the link to the shipping module', a.evaluate('window.__versand') == 1)
-    a.evaluate("window.removeEventListener('click', window.__halt)")
+    a.wait_for_url('**/module/versand/**')
+    check('first click after typing saves and then opens the shipping module', price(liste()[1], I3) == 31.05, price(liste()[1], I3))
+    a.goto(B + '/admin/'); a.wait_for_selector('#screen-editor:not([hidden]) tr[data-id]')
     # Tabulator nach einer Änderung: weiter zum nächsten Feld derselben Zeile, nicht zurück an den Anfang
     ziele = []
     for wert in (None, '31,03'):
