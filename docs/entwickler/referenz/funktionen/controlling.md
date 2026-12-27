@@ -19,7 +19,7 @@ _Controlling · Bereich Arbeitszeit (Auftrag des Inhabers 02.11.2026)_
 
 **Zeitbericht lesen (Importzentrale: daten = { blaetter: [{ name, grid }] })**
 
-- `az_zeitbericht(e)` – Ergebnis: tage (Schlüssel „pid\|JJJJ-MM-TT“ → Tag), personen (pid → name, nr, abt, abtTag = Tag dieser Angabe), von, bis, fehler (Zeilen), zeilen (gelesen)
+- `az_zeitbericht(e)` – Ergebnis: tage (Schlüssel „pid\|JJJJ-MM-TT“ → Tag), personen (pid → name, nr, abt, abtTag = Tag dieser Angabe), von, bis, fehler (Zeilen), unlesbar (Schlüssel …
 - `az_tag_speichern(t, laufend)` – Gespeicherte Form eines Tages: [Soll, Ist, Abwesenheit, Pause, Saldo, Stempel, Fehler, laufend] (Minuten)
 
 **Speicher**
@@ -29,7 +29,7 @@ _Controlling · Bereich Arbeitszeit (Auftrag des Inhabers 02.11.2026)_
 - `az_tag(d)`
 - `az_anzahl(n)`
 - `az_stunden(min)`
-- `az_vergleich(in)` – Vergleich Datei ↔ gespeichert im Zeitraum der Datei: je Tag neu/geaendert/unveraendert, gespeicherte Tage ohne Gegenstück entfallen
+- `az_vergleich(in)` – Vergleich Datei ↔ gespeichert im Zeitraum der Datei: je Tag neu/geaendert/unveraendert, gespeicherte Tage ohne Gegenstück entfallen; steht der Tag in der …
 
 **Importzentrale**
 
