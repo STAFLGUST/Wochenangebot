@@ -93,8 +93,9 @@
     if (b.dataset.ab === 'sperren') window.STAFL_SIC.sperrDialog(b.dataset.ip);
     if (b.dataset.ab === 'ereignisse') window.STAFL_SIC.ereignisseZeigen('abwehr');
     if (b.dataset.ab === 'gesehen' || b.dataset.ab === 'fehlalarm') lauf(b, async () => {
+      const lernt = (A.vorfaelle.find((v) => v.id === b.dataset.id) || {}).lernt;
       uebernehmen(await api('sicherheit_abwehr_vorfall', { body: { id: b.dataset.id, status: b.dataset.ab } }));
-      toast(b.dataset.ab === 'gesehen' ? 'Als gesehen vermerkt.' : 'Als Fehlalarm vermerkt. Dieser Anlass meldet sich 30 Tage lang erst bei doppelter Menge.');
+      toast(b.dataset.ab === 'gesehen' ? 'Als gesehen vermerkt.' : `Als Fehlalarm vermerkt.${lernt ? ' Dieser Anlass meldet sich 30 Tage lang erst bei doppelter Menge.' : ''}`);
     });
   });
   host.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-merkmal]')) merkmalDialog(A.merkmale[+e.target.dataset.merkmal]); });

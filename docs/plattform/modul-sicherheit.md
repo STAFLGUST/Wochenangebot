@@ -258,7 +258,8 @@ Nur gemeldet werden: ungewöhnliche Mengen (das Dreifache des Stundenwerts, der 
 mindestens `ABWEHR_MINDEST`), ein Mitarbeiterkonto mit acht verschiedenen gesperrten Funktionen, Angriffsmuster aus dem eigenen
 Netz, gehäufte interne Fehler, Anmeldung aus einem neuen Land. Mengen heben die Stufe nie: Sonst hielte eine einzelne Adresse sie
 dauerhaft oben. Neue Vorfälle gehen ins Protokoll und damit in die Benachrichtigung „Sicherheitsereignisse“, höchstens fünf je
-Durchgang. „Fehlalarm“ verdoppelt die Grenze dieses Anlasses für 30 Tage.
+Durchgang. „Fehlalarm“ verdoppelt die Grenze dieses Anlasses für 30 Tage. Anlässe ohne Menge (neues
+Anmeldeland, erratenes Passwort, neues SSH-Netz, neue Warnung der Serverprüfung) lernen daraus nichts.
 
 ### Vertrauen zwischen den Seiten
 

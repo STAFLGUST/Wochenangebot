@@ -302,18 +302,24 @@ function abwehr_uebersicht(array $me): array
             'hand' => abwehr_lernt() && (int)($L['hand'] ?? 0) > time() ? (int)$L['hand'] : null,
             'grund' => $stufe ? (string)($L['grund'] ?? '') : '', 'von' => $stufe ? (string)($L['von'] ?? '') : '', 'gruppen' => $je, 'server' => server_karte($stunden),
             // Fehlanmeldungen können von Kunden stammen: deren Adressen nur mit dem Recht „Kunden ansehen“ (wie im Protokoll)
-            'vorfaelle' => array_map(fn($v) => $v['art'] === 'anmeldung' && !$kundenSehen ? ['adr' => []] + $v : $v, array_slice((array)($L['vorfaelle'] ?? []), 0, 30)), 'verlauf' => (array)($L['verlauf'] ?? []),
+            'vorfaelle' => array_map(fn($v) => ($v['art'] === 'anmeldung' && !$kundenSehen ? ['adr' => []] : []) + $v + ['lernt' => abwehr_art_lernt($v['art'])], array_slice((array)($L['vorfaelle'] ?? []), 0, 30)), 'verlauf' => (array)($L['verlauf'] ?? []),
             'merkmale' => array_slice($merkmale, 0, 60), 'merkmaleGesamt' => count($merkmale), 'merkmalAb' => ABWEHR_MERKMAL_AB,
             'adressenGemerkt' => count($G['adr']), 'wiederholung' => $taeter, 'quellen' => abwehr_quellen($dok), 'tage' => ABWEHR_TAGE];
 }
-/* Vorfall bewerten (Administrator): gesehen oder Fehlalarm – ein Fehlalarm verdoppelt die Grenze dieses Anlasses für 30 Tage */
+/* Lernt dieser Anlass aus „Fehlalarm“? Nur wo eine Menge gegen eine Grenze steht (abwehr_faktor). Ein neues Anmeldeland oder ein
+   erratenes Passwort hat keine Menge, die sich verdoppeln ließe – die Seite verspricht es dort auch nicht. */
+function abwehr_art_lernt(string $art): bool
+{
+    return isset(ABWEHR_MINDEST[$art]) || in_array($art, ['angriff', 'anmeldung', 'eigen', 'technik', 'platte'], true) || preg_match('/^(konto|container):/', $art) === 1;
+}
+/* Vorfall bewerten (Administrator): gesehen oder Fehlalarm – ein Fehlalarm verdoppelt die Grenze dieses Anlasses für 30 Tage (abwehr_art_lernt) */
 function abwehr_vorfall_bewerten(array $me, string $id, string $status): void
 {
     if (!in_array($status, ['gesehen', 'fehlalarm'], true)) fail('Unbekannte Bewertung.', 422);
     $v = abwehr_lage_aendern(function (array &$l) use ($me, $id, $status) {
         foreach ((array)($l['vorfaelle'] ?? []) as $i => $v) {
             if ($v['id'] !== $id) continue;
-            if ($status === 'fehlalarm' && $v['status'] !== 'fehlalarm') {
+            if ($status === 'fehlalarm' && $v['status'] !== 'fehlalarm' && abwehr_art_lernt($v['art'])) {
                 $l['faktor'] = array_filter((array)($l['faktor'] ?? []), fn($f) => (int)($f['bis'] ?? 0) > time());
                 $l['faktor'][$v['art']] = ['x' => min(8, 2 * abwehr_faktor($l, $v['art'])), 'bis' => time() + ABWEHR_FEHLALARM_TAGE * 86400];
             }

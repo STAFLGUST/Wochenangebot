@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-141 Dateien, 1453 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+141 Dateien, 1454 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -86,7 +86,8 @@ _Wächter der Abwehrzentrale (Plattformkern): bewertet die gesammelten Ereigniss
 
 - `abwehr_quellen(dokumente)` – Quellen des Sicherheitszentrums: was liefert, zuletzt wann, und was fehlt
 - `abwehr_uebersicht(me)`
-- `abwehr_vorfall_bewerten(me, id, status)` – Vorfall bewerten (Administrator): gesehen oder Fehlalarm – ein Fehlalarm verdoppelt die Grenze dieses Anlasses für 30 Tage
+- `abwehr_art_lernt(art)` – Lernt dieser Anlass aus „Fehlalarm“?
+- `abwehr_vorfall_bewerten(me, id, status)` – Vorfall bewerten (Administrator): gesehen oder Fehlalarm – ein Fehlalarm verdoppelt die Grenze dieses Anlasses für 30 Tage (abwehr_art_lernt)
 - `abwehr_merkmal_setzen(art, wert, zustand)` – Gelerntes Merkmal bestätigen (fest), ablehnen (aus) oder wieder selbst lernen lassen (auto)
 - `abwehr_stufe_von_hand(me, stufe, stunden)` – Abwehrstufe von Hand (Administrator): für eine Stunde bis einen Tag festhalten – auch „normal“; so lange meldet der Wächter nur
 

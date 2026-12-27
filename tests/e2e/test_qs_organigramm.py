@@ -579,6 +579,8 @@ with sync_playwright() as pw:
     pg.click('#qm-dk [data-og="bearbeiten"]'); pg.wait_for_selector('#dlg-og[open] .og-kasten')
     pg.locator('#og-liste .og-zeile').first.click()
     dialoge.clear(); pg.click('[data-og-tat="loeschen"]'); antworten(pg, True)
+    try: pg.wait_for_function("document.querySelector('#og-baum').textContent.includes('nimmt das Organigramm')", timeout=5000)   # das Schließen der Rückfrage meldet der Browser verzögert
+    except Exception: pass
     check('alle Stellen gelöscht: Hinweis, dass Speichern das Organigramm entfernt', dialoge == ['„Geschäftsführung“ mit 3 untergeordneten Stellen löschen?']
           and 'nimmt das Organigramm aus dem Entwurf' in pg.text_content('#og-baum') and pg.is_enabled('#og-speichern'), dialoge)
     pg.click('#og-speichern'); meldung(pg, 'Organigramm gespeichert.')
