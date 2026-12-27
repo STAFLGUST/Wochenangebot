@@ -187,6 +187,7 @@
     z.angepasst = !!(w && w.anpassung);
     z.entwurf = kopie(wirksam);
     z.start = [z.wahl, z.angepasst ? kopie(z.entwurf) : null];
+    z.vorher = w || null;   // geht beim Speichern mit: der Server lehnt ab, wenn inzwischen jemand anders gespeichert hat
   }
   async function neuLaden(meldung) {
     z.daten = await laden(z.angebot);
@@ -195,7 +196,7 @@
   async function speichern(knopf) {
     knopf.disabled = true;
     try {
-      const r = await api('angebot_design_setzen', { body: { angebot: z.angebot, design: { vorlage: z.wahl, anpassung: z.angepasst ? { raster: z.entwurf.raster, abschnitte: z.entwurf.abschnitte } : null } } });
+      const r = await api('angebot_design_setzen', { body: { angebot: z.angebot, vorher: z.vorher, design: { vorlage: z.wahl, anpassung: z.angepasst ? { raster: z.entwurf.raster, abschnitte: z.entwurf.abschnitte } : null } } });
       Object.assign(z.daten, { offen: r.offen, freigegeben: r.freigegeben });
       uebernehmen(r.wahl, r.wirksam);
       delete dlg.dataset.geaendert;
@@ -206,6 +207,7 @@
       toast(`Design von „${z.name}“ gespeichert: ${name}${wann}.`, 6000);
     } catch (e) {
       knopf.disabled = false;
+      if (e.status === 409) { await neuLaden(e.message); z.vorher = z.daten.wahl || null; zeichnen(); return; }   // eigene Eingaben bleiben stehen
       if (e.status !== 401) fehler(e.message || 'Nicht gespeichert.');
     }
   }

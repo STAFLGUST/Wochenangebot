@@ -233,7 +233,7 @@ _Angebot · Design je Angebot (Inhaber 16.11.2026)_
 - `design_liste(me, oid)` – Daten für das Fenster „Design“: Vorlagen mit Nutzung und – mit $oid – das Design dieses Angebots
 - `design_vorlage_speichern(me, b)` – Vorlage anlegen ($b ohne id) oder ändern: {rev, id?, name, raster, abschnitte}; Recht prüft die Aktion.
 - `design_vorlage_loeschen(me, b)` – Vorlage löschen: {rev, id} – nicht, solange ein Angebot sie nutzt (409 mit den Namen).
-- `design_setzen(me, oid, design)` – Design eines Angebots wählen ($design null = Standard): Kunden- und Sonderangebote, Wochenangebot („std“), Einzelangebote („e-…“).
+- `design_setzen(me, oid, design, vorher)` – Design eines Angebots wählen ($design null = Standard): Kunden- und Sonderangebote, Wochenangebot („std“), Einzelangebote („e-…“).
 
 ## `app/api/module/angebot/druck.php`
 

@@ -233,7 +233,7 @@ switch ($action) {
             $oid = is_string($b['angebot'] ?? null) ? $b['angebot'] : '';
             if (!preg_match('/^[a-z0-9-]{1,40}$/', $oid)) fail('Unbekanntes Angebot.', 404);
             $me = require_perm(strncmp($oid, 'e-', 2) === 0 ? 'einzelangebote.bearbeiten' : 'angebot.bearbeiten', true);
-            respond(['ok' => true] + design_setzen($me, $oid, $b['design'] ?? null));
+            respond(['ok' => true] + design_setzen($me, $oid, $b['design'] ?? null, array_key_exists('vorher', $b) ? $b['vorher'] : false));
         }
         /* Sonderangebote (module/angebot/sonderangebote.php): Liste für den Reiter „Sonderangebote“ – mit Modulzugang Angebot
            (wie der Editor); Namen der Kundengruppen nur mit Stammdaten-, Kunden- oder Verwaltungsrecht, Kundenzahl nur mit kunden.sehen */

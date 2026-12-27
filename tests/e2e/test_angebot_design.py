@@ -568,6 +568,10 @@ with sync_playwright() as p:
     shot(a.locator('#dlg-design'), f'{SH}/design-fenster-offen-1280-hell.png')
     a.click('#ds-zuruecksetzen')
     satz_im_rahmen(a, 2, 'hoch')
+    E.call('angebot_design_setzen', {'angebot': 'std', 'design': None})   # inzwischen speichert jemand anders
+    a.click('#ds-fuss [data-ds="speichern"]'); a.wait_for_function("document.querySelector('#ds-err').textContent.includes('inzwischen geändert')")
+    check('Design inzwischen von jemand anderem geändert: Hinweis statt stillem Überschreiben, die eigene Auswahl bleibt stehen',
+          'stdDesign' not in doc('angebote') and a.input_value('#ds-wahl') == gid and a.locator('#dlg-design[open]').count() == 1, doc('angebote').get('stdDesign'))
     a.click('#ds-fuss [data-ds="speichern"]'); a.wait_for_selector('#dlg-design:not([open])', state='attached')
     check('„Auf Vorlage zurücksetzen“ und Speichern: Anpassung weg', doc('angebote')['stdDesign'] == {'vorlage': gid}, doc('angebote').get('stdDesign'))
 
