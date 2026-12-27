@@ -532,7 +532,9 @@ function rw_markt_finden(array $doc, $id, array $me, string $kw = ''): array
 /* ---------- Dauerauftrag ----------
    dauer = {rhythmus (Wochen, 0 = keiner), mengen, ab (KW der ersten Lieferung, setzt den Takt), pauseBis, pauseVon?, bis?}.
    Pause: Lieferwochen von pauseVon bis einschließlich pauseBis entfallen; ohne pauseVon gilt sie sofort (wie vor 12.11.2026).
-   bis: läuft bis einschließlich dieser KW, danach ist der Auftrag nicht mehr fällig. Fehlende Felder = keine (GR-006). */
+   bis: läuft bis einschließlich dieser KW, danach ist der Auftrag nicht mehr fällig. Fehlende Felder = keine (GR-006).
+   Am Markt daneben dauerGiltAb: ab dieser KW gelten der Auftrag und die Kaufbereitschaft in ihrer heutigen Fassung (rewe_markt_save);
+   davor ist nichts fällig. */
 function rw_dauer(array $m): array
 {
     $d = is_array($m['dauer'] ?? null) ? $m['dauer'] : [];
@@ -551,7 +553,7 @@ function rw_dauer_naechste(array $m, string $kw): string
 {
     $d = rw_dauer($m);
     if ($d['rhythmus'] < 1 || !$d['mengen'] || $d['ab'] === '') return '';
-    $k = rw_dauer_im_takt($d, $kw < $d['ab'] ? $d['ab'] : $kw);
+    $k = rw_dauer_im_takt($d, max($kw, $d['ab'], (string)($m['dauerGiltAb'] ?? '')));
     if ($d['pauseBis'] !== '' && $k <= $d['pauseBis'] && ($d['pauseVon'] === '' || $k >= $d['pauseVon'])) $k = rw_dauer_im_takt($d, rw_kw_plus($d['pauseBis'], 1));
     return $d['bis'] !== '' && $k > $d['bis'] ? '' : $k;
 }
@@ -580,7 +582,8 @@ function rw_dauer_zusatz(array $m): string
      - vor Änderungen an Dauerauftrag, Kaufbereitschaft und Zuständigkeit (rw_dauer_festschreiben) und
      - beim Excel-Export ($sofort: auch vor dem Bestellschluss – der Export schließt die Woche ab),
    nur für die laufende und die vorige Abschlusswoche und nur, solange die Woche noch nicht exportiert ist: ältere oder
-   schon abgeschlossene Wochen bleiben, wie sie waren (keine nachträglichen Bestellungen in der Geschichte).
+   schon abgeschlossene Wochen bleiben, wie sie waren (keine nachträglichen Bestellungen in der Geschichte). Ein geänderter Auftrag
+   bestellt nichts für Wochen, die bei der Änderung schon geschlossen waren (dauerGiltAb, rw_dauer_naechste).
    Ohne Sperre aufrufen; schreibt selbst unter der Sperre „rewe-maerkte“. Liefert die Zahl neuer Antworten. */
 function rw_dauer_automatisch(string $kw, bool $sofort = false): int
 {

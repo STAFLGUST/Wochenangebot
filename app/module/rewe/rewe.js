@@ -130,7 +130,7 @@
   }
   const summe = (m) => Object.values(obj(m)).reduce((a, n) => a + n, 0);
   /* Dauerauftrag – dieselbe Regel wie rw_dauer_naechste im Server: Takt ab „ab“ im Rhythmus (Wochen), Pause von (fehlt = sofort)
-     bis einschließlich, läuft bis einschließlich „bis“ */
+     bis einschließlich, läuft bis einschließlich „bis“. Gerechnet wird nur ab der Abfragewoche; für frühere gilt der Server (dauerGiltAb) */
   const kwAbstand = (a, b) => Math.round((montag(b) - montag(a)) / 604800000);
   const dauerVon = (d) => ({ rhythmus: +((d || {}).rhythmus) || 0, mengen: obj((d || {}).mengen), ab: (d || {}).ab || '', pauseBis: (d || {}).pauseBis || '', pauseVon: (d || {}).pauseVon || '', bis: (d || {}).bis || '' });
   function dauerImTakt(d, start) { const r = d.rhythmus, rest = ((kwAbstand(d.ab, start) % r) + r) % r; return rest === 0 ? start : kwPlus(start, r - rest); }

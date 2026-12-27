@@ -527,13 +527,13 @@ check('Protokoll: genau einmal „automatisch bestellt (Bestellschluss)“ für 
 ab = r['abschluss']
 check('Wochenabschluss: automatische Bestellung als „auto“, ruhender Markt als Dauerauftrag ohne Bestellung', any(z['markt'] == 'REWE Autodorf' and z['auto'] for z in ab['zeilen'])
       and ab['auto'] >= 1 and [(x_['ort'], x_['art']) for x_ in ab['dauerOffen']] == [('Ruhedorf', 'ohne')] and ab['bestellschluss'] is True, (ab['dauerOffen'], ab['auto']))
+alt_w = wochenmarkt(kw_plus(ABSCHLUSS, -2), auto_m['id'])
+check('ältere Wochen (vor der vorigen Abschlusswoche) bleiben, wie sie waren: keine nachträgliche Bestellung', alt_w['antwort'] is None
+      and [x_['art'] for x_ in SA.call(f'rewe_abschluss&kw={kw_plus(ABSCHLUSS, -2)}')[1]['abschluss']['dauerOffen'] if x_['ort'] == 'Autodorf'] == ['ohne'], alt_w['antwort'])
 LE.call('rewe_markt_save', {'id': auto_m['id'], 'dauer': {**W1, 'mengen': {'rb': 5}}})
 LE.call('rewe_zuweisen', {'maerkte': [auto_m['id']], 'ab': kw_plus(ABSCHLUSS, -3), 'nutzer': ids['evi']})
 aa3 = wochenmarkt(ABSCHLUSS, auto_m['id'])['antwort']
 check('Schnappschuss (GR-106): spätere Änderung von Menge und Zuständigkeit ändert die abgeschlossene Woche nicht', aa3['mengen'] == {'rb': 2} and aa3['zustaendig'] == 'Nina Neu' and aa3['r'] == aa['r'], aa3)
-alt_w = wochenmarkt(kw_plus(ABSCHLUSS, -2), auto_m['id'])
-check('ältere Wochen (vor der vorigen Abschlusswoche) bleiben, wie sie waren: keine nachträgliche Bestellung', alt_w['antwort'] is None
-      and [x_['art'] for x_ in SA.call(f'rewe_abschluss&kw={kw_plus(ABSCHLUSS, -2)}')[1]['abschluss']['dauerOffen'] if x_['ort'] == 'Autodorf'] == ['ohne'], alt_w['antwort'])
 KWO = kw_plus(ABFRAGE, 1)   # die Abfragewoche ist oben schon exportiert
 offen_w = wochenmarkt(KWO, auto_m['id'])
 check('vor dem Bestellschluss (Woche ohne Excel): nichts geschrieben, „wird automatisch bestellt“', offen_w['antwort'] is None and offen_w['dauerFaellig'] is True
@@ -550,6 +550,24 @@ for kw_ in (ABSCHLUSS, kw_plus(ABSCHLUSS, -1)):
     zl = {z['ort']: (z['menge'], z['auto'], z['zustaendig']) for z in SA.call(f'rewe_abschluss&kw={kw_}')[1]['abschluss']['zeilen'] if z['ort'] in wechsel}
     check(f'Dauerauftrag, Kaufbereitschaft oder Zuständigkeit geändert: geschlossene Woche {kw_} bleibt bestellt (2 Stück, Nina)',
           zl == {o: (2, True, 'Nina Neu') for o in wechsel}, zl)
+# Umgekehrt: Was in der geschlossenen Woche nicht fällig war (Pause, Takt, ruhend), wird durch die Änderung nicht rückwirkend bestellt
+VORIGE = kw_plus(ABSCHLUSS, -1)
+W4 = {**W1, 'mengen': {'rb': 4}}
+rueck = {}
+for ort, kd, vorher, aendern in (
+        ('Pausendorf', '1799034', {'dauer': {**W4, 'pauseVon': VORIGE, 'pauseBis': ABSCHLUSS}}, {'dauer': {**W4, 'mengen': {'rb': 5}}}),
+        ('Zweiwochendorf', '1799035', {'dauer': {**W4, 'rhythmus': 2}}, {'dauer': {**W4, 'mengen': {'rb': 6}}}),   # in der vorigen Woche fällig, in der letzten nicht
+        ('Weckdorf', '1799036', {'dauer': W4, 'kauf': 'ruhend'}, {'kauf': 'gelegentlich'}),
+        ('Donnerstagsdorf', '1799037', {}, {'dauer': {**W4, 'ab': ABSCHLUSS}})):   # erste Lieferung ausdrücklich in der geschlossenen Woche (Seite noch von vor dem Bestellschluss offen)
+    rueck[ort] = neuer_markt(ort, kd, **vorher)
+    assert LE.call('rewe_markt_save', {'id': rueck[ort]['id'], **aendern})[0] == 200
+ist = {kw_: {z['ort']: z['menge'] for z in SA.call(f'rewe_abschluss&kw={kw_}')[1]['abschluss']['zeilen'] if z['ort'] in rueck} for kw_ in (VORIGE, ABSCHLUSS)}
+check('geänderter Dauerauftrag bestellt nichts rückwirkend; Fälliges nach dem alten Auftrag und eine ausdrücklich gewählte erste Lieferung bleiben',
+      ist == {VORIGE: {'Zweiwochendorf': 4}, ABSCHLUSS: {'Donnerstagsdorf': 4}}, ist)
+warnt = {x_['ort'] for x_ in SA.call(f'rewe_abschluss&kw={ABSCHLUSS}')[1]['abschluss']['dauerOffen']} & set(rueck)
+naechste = {o: wochenmarkt(ABSCHLUSS, m_['id'])['dauerNaechste'] for o, m_ in rueck.items() if o != 'Donnerstagsdorf'}
+check('… geschlossene Woche: kein „Dauerauftrag ohne Bestellung“, nächste Lieferung ist die Abfragewoche; danach gilt der neue Auftrag', not warnt
+      and naechste == {o: ABFRAGE for o in naechste} and all(wochenmarkt(KWO, m_['id'])['dauerAuto'] for m_ in rueck.values()), (warnt, naechste))
 KW5 = kw_plus(ABFRAGE, 5)
 st, r, roh = SA.call('rewe_export', {'kw': KW5}, raw=True)
 check('Excel-Export vor dem Bestellschluss bestellt fällige Daueraufträge spätestens jetzt', st == 200 and wochenmarkt(KW5, auto_m['id'])['antwort']['auto'] is True)
@@ -624,7 +642,7 @@ check('Haken „in WinAB erfasst“ erledigt die Absagen, ohne Haken stehen sie 
 antworte(zur_m, 'kein')
 check('nach dem Haken abgesagt: Menge, wie sie zuletzt in WinAB erfasst war (auch ein von Hand erfasster Nachtrag)', abschluss7()[1] == {'Zurückdorf': ('1799022', {'rb': 1})}, abschluss7()[1])
 # Testmärkte wieder ohne Dauerauftrag (die folgenden Prüfungen zählen Märkte und Wochen)
-for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values(), zaehl_m, feier_m, abs_m, zur_m, nach_m):
+for mm in (takt, sechs, auto_m, anders_m, kein_m, ruhe_m, *wechsel.values(), *rueck.values(), zaehl_m, feier_m, abs_m, zur_m, nach_m):
     LE.call('rewe_markt_save', {'id': mm['id'], 'dauer': {'rhythmus': 0}, 'kauf': 'ausgelistet'})
 
 # ── Team: Mitarbeiter hinzufügen und entfernen (Wunsch des Inhabers 11.11.2026) ──
@@ -1243,7 +1261,8 @@ with sync_playwright() as p:
         check(f'{breite}px {thema}: kein waagerechtes Scrollen', not breit, breit)
         if breite == 390:   # kompakte Marktzeilen am Handy (Inhaber 12.11.2026); vorher Beispielstadt 440 px, Musterdorf 711 px
             pg.goto(B + f'/module/rewe/#woche/{WOCHE}'); pg.wait_for_selector('.rw-gruppe')
-            pg.click('#rw-w-filter [data-f="alle"]'); pg.wait_for_selector('.rw-zeile:has-text("Musterdorf")')
+            pg.click('#rw-w-filter [data-f="alle"]'); pg.click('.rw-dkm:text-is("Beispielstadt")')   # Dauerauftrag seit KW 43 geändert, dort nicht fällig: trotzdem abfragen
+            pg.wait_for_selector('.rw-zeile:has-text("Beispielstadt")')
             h390 = pg.evaluate("[...document.querySelectorAll('.rw-zeile')].map(z => [z.querySelector('.rw-mname').textContent, Math.round(z.getBoundingClientRect().height), Math.round(Math.min(...[...z.querySelectorAll('.rw-seg.antwort button')].map(k => k.getBoundingClientRect().height), 99))])")
             check(f'{breite}px {thema}: Marktzeilen kompakt (höchstens {HOEHE390_GRENZE} px, vorher 440/711), Antwortknöpfe mind. 40 px, ohne waagerechtes Scrollen',
                   {n for n, _, _ in h390} == set(HOEHE390_GRENZE) and all(h <= HOEHE390_GRENZE[n] for n, h, _ in h390) and min(k for _, _, k in h390) >= 40 and pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), h390)

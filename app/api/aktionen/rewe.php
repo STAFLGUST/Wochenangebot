@@ -173,11 +173,18 @@ switch ($action) {
                 if (array_key_exists('kdNr', $f)) rw_kdnr_frei($doc, $f['kdNr'], $id);
                 $neu = $f + $alt;
                 $neu['rev'] = (int)($alt['rev'] ?? 0) + 1; $neu['geaendert'] = rw_wer($me);
+                $kaufNeu = ($alt['kauf'] ?? 'regelmaessig') !== ($neu['kauf'] ?? 'regelmaessig'); $dauerNeu = rw_dauer($alt) != rw_dauer($neu);
+                if ($kaufNeu || $dauerNeu) {
+                    // Gilt erst ab der Abfragewoche – die geschlossenen Wochen sind oben nach dem alten Stand bestellt. Nur eine neu gewählte erste
+                    // Lieferung davor zählt auch dort (Seite noch von vor dem Bestellschluss offen)
+                    $ab = rw_dauer($neu)['ab'];
+                    $neu['dauerGiltAb'] = $ab !== '' && $ab !== rw_dauer($alt)['ab'] ? min($kw, $ab) : $kw;
+                }
                 $doc['liste'][$i] = $neu;
                 rw_schreiben('rewe-maerkte', $doc);
                 $text = [];
-                if (($alt['kauf'] ?? 'regelmaessig') !== ($neu['kauf'] ?? 'regelmaessig')) $text[] = 'Kaufbereitschaft: ' . (RW_KAUF[$alt['kauf'] ?? 'regelmaessig'] ?? '') . ' → ' . RW_KAUF[$neu['kauf']];
-                if (array_key_exists('dauer', $f) && rw_dauer($alt) != rw_dauer($neu)) $text[] = rw_dauer_text($neu, $stamm) ? rw_dauer_text($neu, $stamm) . rw_dauer_zusatz($neu) : 'Dauerauftrag beendet';
+                if ($kaufNeu) $text[] = 'Kaufbereitschaft: ' . (RW_KAUF[$alt['kauf'] ?? 'regelmaessig'] ?? '') . ' → ' . RW_KAUF[$neu['kauf']];
+                if ($dauerNeu) $text[] = rw_dauer_text($neu, $stamm) ? rw_dauer_text($neu, $stamm) . rw_dauer_zusatz($neu) : 'Dauerauftrag beendet';
                 if ($text) rw_system_notiz($id, implode(' · ', $text), $me);
                 return [$neu, false];
             });
