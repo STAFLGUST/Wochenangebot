@@ -775,7 +775,8 @@
     if (id !== K.id) return;
     if (r.status === 401) { zeigeAnmeldung(); return; }
     if (r.status !== 200 || !r.data.ok) { $('#kt-inhalt').innerHTML = `<p class="rw-meldung">${esc(fehlerText(r, 'Die Marktkarte konnte nicht geladen werden'))}</p>`; return; }
-    const offen = $('#kt-hinweis') && K.akte && K.akte.markt.id === id ? $('#kt-hinweis').value : null;   // getippter Hinweis bleibt stehen
+    const f = $('#kt-hinweis'), alt = K.akte && K.akte.markt.id === id ? K.akte.markt.hinweis : null;
+    const offen = f && alt !== null && f.value.trim() !== alt.trim() ? f.value : null;   // nur ein selbst getippter Hinweis bleibt stehen
     K.akte = r.data;
     renderKarte(offen);
   }
@@ -835,7 +836,9 @@
             || '<p class="rw-hilfe">Keine offenen Wiedervorlagen. Eine Wiedervorlage legen Sie mit einer Notiz an.</p>'}
         </div>
       </div>`);
-    if (hinweisText !== null && hinweisText !== m.hinweis) kStatus('noch nicht gespeichert');
+    const f = $('#kt-hinweis'), text = hinweisText ?? m.hinweis;
+    if (f.value !== text) f.value = text;   // ein schon benutztes Textfeld übernimmt neuen Inhalt nicht von selbst
+    if (text !== m.hinweis) kStatus('noch nicht gespeichert');
   }
   /* Hinweis speichern (nach kurzer Pause beim Tippen, beim Verlassen des Feldes und beim Schließen) */
   async function hinweisSpeichern() {

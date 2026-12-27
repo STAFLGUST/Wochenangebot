@@ -1457,7 +1457,22 @@ with sync_playwright() as p:
     zu = warte_auf(pg, "!document.querySelector('#dlg-dauer').open && document.querySelector('#dlg-karte').innerText.includes('7 Roastbeef')")
     check('Dauerauftrag: Menge getippt, „Speichern“ mit dem ersten Klick', zu and next(m for m in LE.call('rewe_maerkte')[1]['maerkte'] if m['ort'] == 'Neustadt')['dauer']['mengen'] == {'rb': 7})
     check('Marktkarte: angefangene Notiz und Wiedervorlage bleiben nach dem Speichern des Dauerauftrags', pg.input_value('#kt-ntext') == 'Neue Kühltheke ab Februar' and pg.input_value('#kt-nwv') != '')
-    pg.fill('#kt-ntext', ''); pg.click('#dlg-karte [data-schliessen]')
+    pg.fill('#kt-ntext', '')
+    # Hinweis in der Marktkarte: der eines Kollegen bleibt, wenn man selbst nichts getippt hat; selbst Getipptes bleibt stehen
+    hinweis_ = lambda: LE.call('rewe_markt&id=' + markt_['Neustadt'])[1]['markt']['hinweis']   # noqa: E731
+    notiz_neu = lambda t: (pg.fill('#kt-ntext', t), pg.click('#kt-nsave'), warte_auf(pg, f"document.querySelector('#dlg-karte .rw-verlaufsliste').innerText.includes('{t}')"))   # noqa: E731
+    pg.fill('#kt-hinweis', 'Rampe frei'); pg.press('#kt-hinweis', 'Tab'); warte_auf(pg, "document.querySelector('#kt-hstatus').textContent === '✓ gespeichert'")
+    assert LE.call('rewe_markt_save', {'id': markt_['Neustadt'], 'hinweis': 'ACHTUNG: Rampe gesperrt'})[0] == 200
+    notiz_neu('kurz telefoniert')
+    check('Marktkarte: Hinweis eines Kollegen erscheint nach „Hinzufügen“, nicht „noch nicht gespeichert“', pg.input_value('#kt-hinweis') == 'ACHTUNG: Rampe gesperrt'
+          and pg.inner_text('#kt-hstatus') == '', (pg.input_value('#kt-hinweis'), pg.inner_text('#kt-hstatus')))
+    pg.route('**/api/?action=rewe_markt_save', lambda r: r.abort())
+    pg.fill('#kt-hinweis', 'Rampe wieder frei'); pg.press('#kt-hinweis', 'Tab'); warte_auf(pg, "document.querySelector('#kt-hstatus').textContent === 'nicht gespeichert'")
+    pg.unroute('**/api/?action=rewe_markt_save'); notiz_neu('zweites Telefonat')
+    check('… selbst getippter, nicht gespeicherter Hinweis bleibt stehen', pg.input_value('#kt-hinweis') == 'Rampe wieder frei' and hinweis_() == 'ACHTUNG: Rampe gesperrt', (pg.input_value('#kt-hinweis'), hinweis_()))
+    pg.click('#dlg-karte [data-schliessen]')
+    ok, wert = bis(lambda: (hinweis_() == 'Rampe wieder frei', hinweis_()))
+    check('… und wird beim Schließen gespeichert', ok, wert)
     # Doppelklick auf „Speichern“
     pg.click('#rw-tabs [data-tab="maerkte"]'); pg.click('#rw-m-neu'); pg.fill('#mk-name', 'REWE Doppel'); pg.fill('#mk-ort', 'Doppeldorf')
     pg.dblclick('#mk-form [type="submit"]'); pg.wait_for_selector('#rw-a-notiz')
