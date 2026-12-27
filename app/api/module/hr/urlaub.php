@@ -1219,12 +1219,13 @@ function hr_uebersicht(int $jahr): array
 
 /* Notizen eines Eintrags: „notiz“ schreibt der Mitarbeiter an seinen Antrag, „notizIntern“ die Personalstelle – die geht nie an
    den Mitarbeiter. Bis 26.12.2026 gab es nur „notiz“: an Einträgen der Personalstelle und an von ihr geänderten Anträgen gilt
-   sie deshalb als intern (dort ist nicht mehr zu erkennen, von wem sie stammt). */
+   sie deshalb als intern (dort ist nicht mehr zu erkennen, von wem sie stammt). Steht an einem Eintrag der Personalstelle neben
+   „notizIntern“ noch eine „notiz“, hat sie die Vorversion nach einem Rückfall geschrieben: auch intern. */
 function hr_notizen(array $e): array
 {
     $n = (string)($e['notiz'] ?? '');
     $antrag = in_array($e['quelle'] ?? '', ['antrag', 'vorplanung'], true);
-    if (array_key_exists('notizIntern', $e)) return ['notiz' => $antrag ? $n : '', 'notizIntern' => (string)$e['notizIntern']];
+    if (array_key_exists('notizIntern', $e)) return ['notiz' => $antrag ? $n : '', 'notizIntern' => implode(' · ', array_filter([(string)$e['notizIntern'], $antrag ? '' : $n], 'strlen'))];
     return $antrag && !isset($e['geaendert']) ? ['notiz' => $n, 'notizIntern' => ''] : ['notiz' => '', 'notizIntern' => $n];
 }
 

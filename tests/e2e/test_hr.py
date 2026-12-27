@@ -3145,13 +3145,14 @@ alt_ = {'person': ids['rita'], 'art': 'U', 'status': 'genehmigt', 'vertretung': 
 ab_['eintraege'] += [{**alt_, 'id': 'nialt1', 'von': iso(FEB + dt.timedelta(days=14)), 'bis': iso(FEB + dt.timedelta(days=14)), 'quelle': 'personalstelle', 'notiz': 'Alt-Intern-1'},
                      {**alt_, 'id': 'nialt2', 'von': iso(FEB + dt.timedelta(days=15)), 'bis': iso(FEB + dt.timedelta(days=15)), 'quelle': 'antrag', 'notiz': 'Alt-Intern-2',
                       'geaendert': {'t': '2026-11-03T09:00:00Z', 'by': 'x', 'byId': 'x'}},
+                     {**alt_, 'id': 'nialt4', 'von': iso(FEB + dt.timedelta(days=17)), 'bis': iso(FEB + dt.timedelta(days=17)), 'quelle': 'personalstelle', 'notizIntern': 'Alt-Intern-4', 'notiz': 'Alt-Intern-Rückfall'},
                      {**alt_, 'id': 'nialt3', 'von': iso(FEB + dt.timedelta(days=16)), 'bis': iso(FEB + dt.timedelta(days=16)), 'quelle': 'vorplanung', 'notiz': 'Alt-Eigen'}]
 ab_['rev'] = ab_.get('rev', 0) + 1
 storage_write('hr-abwesenheiten', ab_)
 raw_ = RI.call(f'hr_start&jahr={Y}', raw=True)[2]
 check('Schon gespeicherte Notizen der Personalstelle verschwinden beim Mitarbeiter, seine eigene bleibt', 'Alt-Intern' not in raw_ and meine(RI, 'nialt3')['notiz'] == 'Alt-Eigen', raw_[:200])
 vw_ = {e_['id']: e_ for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege']}
-check('… die Personalstelle sieht sie weiter', [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3')] == ['Alt-Intern-1', 'Alt-Intern-2', ''], [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3')])
+check('… die Personalstelle sieht sie weiter', [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3', 'nialt4')] == ['Alt-Intern-1', 'Alt-Intern-2', '', 'Alt-Intern-4 · Alt-Intern-Rückfall'], [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3', 'nialt4')])
 # auch wer selbst zur Personalstelle gehört, sieht interne Notizen über sich nicht
 angaben('petra', aktiv=True)
 ni_p = eintragen(ids['petra'], 'K', FEB, FEB, notiz='Intern-Petra')
