@@ -29,12 +29,18 @@ const ABWEHR_RATER_AB = 3;            // ein, zwei Vertipper zählen nicht
 const ABWEHR_KONTO_AB = 8;            // verschiedene verweigerte Funktionen eines Mitarbeiters in 15 Minuten
 const ABWEHR_FEHLER_AB = 10;          // interne Fehler in 15 Minuten
 const ABWEHR_VORFAELLE_MAX = 60;
+const ABWEHR_VORFALL_TAGE = 183;      // danach verfallen Vorfälle wie das Protokoll – sie nennen Adressen
 const ABWEHR_NEU_MAX = 5;             // neue Vorfälle je Durchgang
 const ABWEHR_VORFALL_WIEDER = 21600;  // derselbe Vorfall innerhalb von 6 Stunden wird fortgeschrieben, nicht neu gemeldet
 const ABWEHR_FEHLALARM_TAGE = 30;     // so lange wirkt „Fehlalarm“ auf die Grenze der Gruppe
 const ABWEHR_WER = ['username' => 'abwehr', 'name' => 'Abwehrzentrale', 'role' => 'system', 'ip' => ''];   // ohne Adresse: der Auslöser ist ein unbeteiligter Besucher
 
-function abwehr_lage(): array { return store_read('abwehr-lage') ?? []; }
+function abwehr_lage(): array
+{
+    $l = store_read('abwehr-lage') ?? [];
+    if (!empty($l['vorfaelle'])) $l['vorfaelle'] = array_values(array_filter($l['vorfaelle'], fn($v) => (int)$v['t'] > time() - ABWEHR_VORFALL_TAGE * 86400));
+    return $l;
+}
 /* Lage ändern (unter Sperre) und die Stufe für beide Seiten nachziehen */
 function abwehr_lage_aendern(callable $fn)
 {

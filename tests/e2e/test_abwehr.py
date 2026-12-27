@@ -311,6 +311,13 @@ for i, (programm, q) in enumerate((('Mozilla/4.0 (compatible; ms-office; MSOffic
     check(f'Mailprogramm lädt vier Bilder ({q[:7]}): nicht gesperrt, auch wenn die Adresse schon einmal gesperrt war', roh(ip, 'offer', programm)[0] == 200 and ip not in doc('sperrliste')['auto'])
     roh(ip, q, programm)
     check('… fünf: eingestellte Dauer, gemerkt wird nichts', until(lambda: ip in doc('sperrliste')['auto'], timeout=8) and minuten(ip) <= 60 and doc('abwehr-gedaechtnis')['adr'][ip]['n'] == 4, doc('abwehr-gedaechtnis'))
+# … auch nicht über die Bremse für fehlerhafte Anfragen: Bilder, die auf erfundene Funktionen zeigen
+storage_write('abwehr-gedaechtnis', {'adr': {'198.19.54.3': {'n': 4, 'e': int(time.time()), 't': int(time.time()), 'g': 'Test'}}})
+for i in range(60):
+    if roh('198.19.54.3', f'bild{i}', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)')[0] == 403:
+        break
+check('Bilder auf erfundene Funktionen: höchstens die eingestellte Dauer, gemerkt wird nichts', until(lambda: '198.19.54.3' in doc('sperrliste')['auto'], timeout=8)
+      and minuten('198.19.54.3') <= 60 and doc('abwehr-gedaechtnis')['adr']['198.19.54.3']['n'] == 4, (doc('sperrliste')['auto'].get('198.19.54.3'), doc('abwehr-gedaechtnis')))
 storage_write('abwehr-gedaechtnis', {})
 for i in range(3):
     sperren(f'198.19.{55 + i}.1', 'Fallenwerk/3.1', query='waf_probe&p=/wp-login.php')
@@ -319,6 +326,9 @@ check('aus Fallen lernt die Abwehr Adressen und Programm eines Scanners', len(G[
 storage_write('abwehr-gedaechtnis', {})
 check('beide Seiten erfahren nur Stufe und Ablauf', set(doc('abwehr-stufe')) == {'stufe', 'bis'} and doc('abwehr-stufe')['stufe'] == 2, doc('abwehr-stufe'))
 check('… Vorfälle und Konten bleiben innen', trennstufe() < 3 or _storage_raw(os.environ['UDATA'], 'abwehr-lage') is None)
+v = doc('abwehr-lage')['vorfaelle'][0]
+lage_schreiben({**doc('abwehr-lage'), 'vorfaelle': [v, {**v, 'id': 'alt', 't': int(time.time()) - 190 * 86400}]})
+check('Vorfälle verfallen nach sechs Monaten', [x['id'] for x in A.call('sicherheit_abwehr')[1]['abwehr']['vorfaelle']] == [v['id']])
 lage_schreiben({**doc('abwehr-lage'), 'bis': int(time.time()) - 1})
 storage_write(heute(), {'std': {}, 'liste': []})
 check('abgelaufen: sofort wieder normal, auch ohne Wächter', A.call('sicherheit_abwehr')[1]['abwehr']['stufe'] == 0)
@@ -328,8 +338,10 @@ check('… der Wächter hält das Ende fest', until(lambda: doc('abwehr-lage').g
 # ---------- Wächter: Übliches und Fehlalarm ----------
 std = time.gmtime()
 gestern = [time.gmtime(time.time() - d * 86400) for d in range(1, 8)]
+davor = time.strftime('%Y-%m-%d %H', time.gmtime(time.time() - 3600))   # ohne die vorige Stunde: Sie zählt anteilig zur laufenden, kurz nach Mitternacht wäre das die letzte von gestern
 for g in gestern:
-    storage_write('abwehr/' + time.strftime('%Y-%m-%d', g), {'std': {f'{h:02d}': {'anfrage': 40} for h in range(24)}, 'liste': []})
+    tag_ = time.strftime('%Y-%m-%d', g)
+    storage_write('abwehr/' + tag_, {'std': {f'{h:02d}': {'anfrage': 40} for h in range(24) if f'{tag_} {h:02d}' != davor}, 'liste': []})
 lage_schreiben({})
 storage_write(heute(), {'std': {time.strftime('%H', std): {'anfrage': 110}}, 'liste': []})
 bewerten()

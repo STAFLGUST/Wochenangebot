@@ -116,8 +116,9 @@ const LOG_KUNDENDATEN_TEXT = ['customers' => 'Kundendaten geändert', 'kunde_log
    ohne IP und ohne Benutzername/Name des Kundenzugangs. Ohne Recht „HR verwalten“ ebenso die Vorgänge der Urlaubsverwaltung
    (aus Name und Zeitraum ließe sich auf Krankheit schließen), ohne „CRM ansehen“ und ohne „Kunden ansehen“ die Vorgänge des CRM
    (Kundenblätter tragen Umsatz und Deckungsbeitrag je Kunde). Ohne Zugang zum Angebot zeigen dessen Vorgänge (LOG_ANGEBOT) den
-   Text ohne Detailliste – dort stehen Kundenpreise „alt → neu“ (GR-002, wie draft und versand_vorschau). Jeder Leser derselben
-   Daten setzt damit dieselbe Bedingung serverseitig durch (GR-103). */
+   Text ohne Detailliste – dort stehen Kundenpreise „alt → neu“ (GR-002, wie draft und versand_vorschau). Meldungen der Abwehrzentrale
+   (Adressen, Schwachstellen des Servers) nur mit „Sicherheit ansehen“. Jeder Leser derselben Daten setzt damit dieselbe Bedingung
+   serverseitig durch (GR-103). */
 const LOG_ANGEBOT = ['draft', 'import', 'publish', 'offers', 'discard', 'history'];
 function protokoll_maskieren(array $entries, array $me): array
 {
@@ -126,8 +127,10 @@ function protokoll_maskieren(array $entries, array $me): array
     // Vorgangsarten, die dieser Leser nur als Vorgang sieht
     $nur = array_filter(['crm' => $kunden || may($me, 'crm.sehen') ? null : 'Vorgang im CRM', 'hr' => $hr ? null : 'Vorgang der Urlaubsverwaltung']);
     $angebot = modul_zugang_frei($me, 'angebot');
-    if ($kunden && !$nur && $angebot) return $entries;
+    $abwehr = may($me, 'sicherheit.sehen');
+    if ($kunden && !$nur && $angebot && $abwehr) return $entries;
     foreach ($entries as &$e) {
+        if (!$abwehr && ($e['u'] ?? '') === ABWEHR_WER['username'] && ($e['r'] ?? '') === ABWEHR_WER['role']) { $e['s'] = 'Meldung der Abwehrzentrale'; unset($e['d']); $e['masked'] = true; }
         if (!$angebot && isset($e['d']) && in_array($e['a'] ?? '', LOG_ANGEBOT, true)) { unset($e['d']); $e['masked'] = true; }
         if (!$kunden && ((($e['r'] ?? '') === 'kunde') || in_array($e['a'] ?? '', LOG_KUNDENDATEN, true))) {
             $e['s'] = LOG_KUNDENDATEN_TEXT[$e['a'] ?? ''] ?? 'Vorgang mit Kundendaten';
