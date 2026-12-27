@@ -684,7 +684,7 @@ function akq_import(array $b, array $me, bool $uebernehmen): array
         if ($uebernehmen && $neu) {
             $doc['liste'] = array_merge($doc['liste'], $neu);
             akq_schreiben($doc);
-            audit('crm', 'CRM: Akquise – Liste „' . $quelle . '“ importiert (' . count($neu) . ' neue Kontakte)');
+            audit('crm', 'CRM: Akquise – Liste „' . $quelle . '“ importiert (' . plural_de(count($neu), 'neuer Kontakt', 'neue Kontakte') . ')');
         }
         return ['ok' => true, 'uebernommen' => $uebernehmen && (bool)$neu, 'zahlen' => $zahlen, 'zeilen' => $vorschau,
                 'spalten' => array_map(fn($f) => akq_felder()[$f][1] ?? 'Bereich', array_keys($spalten))];   // erkannte Spalten mit ihrem Namen

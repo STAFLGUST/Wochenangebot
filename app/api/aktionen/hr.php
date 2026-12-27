@@ -677,7 +677,7 @@ switch ($action) {
                 hr_personal_schreiben($roh);
                 return [$p, $n, $doppelt, $name];
             });
-            audit('hr', 'HR: Eintrag der Urlaubsliste „' . $name . '“ dem Mitarbeiter ' . $u['name'] . ' zugeordnet (' . $n . ' Abwesenheiten' . ($doppelt ? ", $doppelt doppelte storniert" : '') . ')');
+            audit('hr', 'HR: Eintrag der Urlaubsliste „' . $name . '“ dem Mitarbeiter ' . $u['name'] . ' zugeordnet (' . plural_de($n, 'Abwesenheit', 'Abwesenheiten') . ($doppelt ? ", $doppelt doppelte storniert" : '') . ')');
             $personal = hr_personal();
             respond(['ok' => true, 'rev' => $personal['rev'], 'abwesenheiten' => $n, 'doppelt' => $doppelt]);
         }

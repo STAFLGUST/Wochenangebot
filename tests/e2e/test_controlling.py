@@ -796,10 +796,11 @@ importiert(*(tagz(d_) for d_ in WOCHE)); gut_ = GTAG('2026-08-18')
 v = importiert(tagz(WOCHE[0]), tagz(WOCHE[1], k='7.00 h'), tagz(WOCHE[2]))
 check('Tag steht in der Datei, ist aber nicht lesbar: der gespeicherte bleibt, die Vorschau meldet Zeile, Mitarbeiter und Tag (R3A-09)', GTAG('2026-08-18') == gut_ is not None
       and v['zahlen'] == {'neu': 0, 'geaendert': 0, 'entfaellt': 0, 'unveraendert': 2, 'fehler': 1} and [z_['name'] for z_ in v['zeilen'] if z_['art'] == 'fehler'] == ['Greta Wechsel 18.08.2026']
-      and '1 gespeicherter Tag dazu bleibt unverändert' in ' '.join(h_['text'] for h_ in v['hinweise']), (GTAG('2026-08-18'), v))
+      and '1 Zeile ist nicht lesbar und wird übersprungen. 1 gespeicherter Tag dazu bleibt unverändert.' in ' '.join(h_['text'] for h_ in v['hinweise']), (GTAG('2026-08-18'), v))
 v = importiert(tagz(WOCHE[0]), tagz(WOCHE[2], g='15:00', saldo='01:00'))
+check('… Einzahl in den Hinweisen (R3A-10)', '1 gespeicherter Tag im Zeitraum steht nicht mehr in der Datei und wird gelöscht.' in ' '.join(h_['text'] for h_ in v['hinweise'])
+      and '1 Tag mit Stempelfehlern' in ' '.join(h_['text'] for h_ in v['hinweise']) and 'Er wird übernommen' in ' '.join(h_['text'] for h_ in v['hinweise']), v['hinweise'])
 check('… fehlt der Tag ganz, entfällt er wie bisher', GTAG('2026-08-18') is None and v['zahlen']['entfaellt'] == 1, v['zahlen'])
-HINW = ' '.join(h_['text'] for h_ in v['hinweise'])
 
 check('keine JavaScript-Fehler', not fehler, fehler)
 print(f'{sum(res)}/{len(res)} passed')

@@ -245,7 +245,7 @@ function hr_zeit_vorschau(array $e, array $me): array
         foreach (['U' => 'Urlaub', 'K' => 'Krank', 'K!' => 'Krank (in der Zeiterfassung vom Urlaub abgezogen)', 'G' => 'Gleittag'] as $k => $txt) if (!empty($arten[$k])) $t[] = "$txt {$arten[$k]} " . ($arten[$k] === 1 ? 'Tag' : 'Tage');
         $z[] = ['art' => 'neu', 'schluessel' => 'Abwesenheiten', 'name' => $namen[$pid] ?? $pid, 'text' => implode(' · ', $t)];
     }
-    if ($pl['alt']) { $n['entfaellt'] += count($pl['alt']); $z[] = ['art' => 'entfaellt', 'schluessel' => 'Abwesenheiten', 'name' => 'frühere Übernahme', 'text' => count($pl['alt']) . ' Einträge der letzten Übernahme aus der Zeiterfassung werden ersetzt']; }
+    if ($pl['alt']) { $n['entfaellt'] += count($pl['alt']); $z[] = ['art' => 'entfaellt', 'schluessel' => 'Abwesenheiten', 'name' => 'frühere Übernahme', 'text' => plural_de(count($pl['alt']), 'Eintrag der letzten Übernahme aus der Zeiterfassung wird', 'Einträge der letzten Übernahme aus der Zeiterfassung werden') . ' ersetzt']; }
     $abw = [];
     foreach ($pl['abweichend'] as [$name, $d, $ist, $neu, $korr]) $abw[$name][$korr ? 1 : 0][] = hr_de($d) . " ($ist statt $neu)";
     foreach ($abw as $name => $je) foreach ($je as $korr => $tage) {
@@ -254,8 +254,9 @@ function hr_zeit_vorschau(array $e, array $me): array
             . implode(', ', array_slice($tage, 0, 10)) . (count($tage) > 10 ? ' …' : '')];
     }
     foreach ($l['fehler'] as $f) { $n['fehler']++; $z[] = ['art' => 'fehler', 'zeile' => $f['zeile'], 'schluessel' => $f['schluessel'], 'name' => '', 'text' => $f['text']]; }
-    $h = [['stufe' => 'info', 'text' => 'Abwesenheitsbericht ' . ($l['von'] ? hr_de($l['von']) . '–' . hr_de($l['bis']) : '') . ': ' . count($l['personen']) . ' Mitarbeiter, ' . count($l['eintraege']) . ' Abwesenheiten (ohne Feiertage).']];
-    if ($pl['gleich']) $h[] = ['stufe' => 'info', 'text' => $pl['gleich'] . ' Tage sind schon gleich eingetragen (Antrag, Personalstelle oder Excel-Planung) und bleiben, wie sie sind.'];
+    $h = [['stufe' => 'info', 'text' => 'Abwesenheitsbericht ' . ($l['von'] ? hr_de($l['von']) . '–' . hr_de($l['bis']) : '') . ': ' . count($l['personen']) . ' Mitarbeiter, ' . plural_de(count($l['eintraege']), 'Abwesenheit', 'Abwesenheiten') . ' (ohne Feiertage).']];
+    if ($pl['gleich']) $h[] = ['stufe' => 'info', 'text' => ($pl['gleich'] === 1 ? '1 Tag ist schon gleich eingetragen (Antrag, Personalstelle oder Excel-Planung) und bleibt, wie er ist.'
+        : $pl['gleich'] . ' Tage sind schon gleich eingetragen (Antrag, Personalstelle oder Excel-Planung) und bleiben, wie sie sind.')];
     if ($pl['abtFremd']) $h[] = ['stufe' => 'warn', 'text' => 'Nicht in den Stammdaten (Stammdaten → Abteilungen), daher nicht übernommen: Abteilung '
         . implode(', ', array_map(function ($a) { return "„{$a}“"; }, $pl['abtFremd'])) . '. Bitte dort anlegen oder im Mitarbeiter wählen.'];
     if ($l['unbekannt']) $h[] = ['stufe' => 'warn', 'text' => 'Nicht übernommen (unbekannte Arten): ' . implode(', ', array_map(function ($k, $v) { return "„{$k}“ ({$v}×)"; }, array_keys($l['unbekannt']), $l['unbekannt'])) . '.'];

@@ -257,11 +257,11 @@ function arbeitszeit_import_vorschau(array $e, array $me): array
     foreach ($in['tage'] as $t) if ($t[6]) { $fehlerTage++; foreach ($t[6] as $c) $codes[$c] = ($codes[$c] ?? 0) + 1; }
     $h = [];
     $h[] = ['stufe' => 'info', 'text' => 'Zeitraum der Datei: ' . az_tag($in['von']) . ' – ' . az_tag($in['bis']) . ', ' . az_anzahl(count($in['personen'])) . ' Mitarbeiter, '
-        . az_anzahl(count($in['tage'])) . ' Tage. Gespeicherte Tage dieses Zeitraums werden ersetzt, Tage davor und danach bleiben.'];
+        . umsatzdaten_zahlwort(count($in['tage']), 'Tag', 'Tage') . '. Gespeicherte Tage dieses Zeitraums werden ersetzt, Tage davor und danach bleiben.'];
     if ($fehlerTage) {
         arsort($codes);
-        $h[] = ['stufe' => 'warn', 'text' => az_anzahl($fehlerTage) . ' Tage mit Stempelfehlern (' . implode(', ', array_map(fn($c) => AZ_FEHLER[$c] . ' ' . az_anzahl($codes[$c]), array_keys($codes)))
-            . '). Sie werden übernommen, in der Auswertung markiert und nicht in den bereinigten Saldo gerechnet – nichts wird geschätzt.'];
+        $h[] = ['stufe' => 'warn', 'text' => umsatzdaten_zahlwort($fehlerTage, 'Tag', 'Tage') . ' mit Stempelfehlern (' . implode(', ', array_map(fn($c) => AZ_FEHLER[$c] . ' ' . az_anzahl($codes[$c]), array_keys($codes)))
+            . '). ' . ($fehlerTage === 1 ? 'Er wird' : 'Sie werden') . ' übernommen, in der Auswertung markiert und nicht in den bereinigten Saldo gerechnet – nichts wird geschätzt.'];
     }
     $laufend = count(array_filter($in['tage'], fn($t) => $t[7] === 1));
     $h[] = ['stufe' => 'info', 'text' => ($laufend === 1 ? '1 Tag ab heute gilt als noch nicht abgeschlossen und wird erst gewertet, wenn ein späterer Import ihn wieder enthält. '
@@ -276,8 +276,8 @@ function arbeitszeit_import_vorschau(array $e, array $me): array
         . ' noch nicht abgeschlossen (ab ' . az_tag(min($offen)) . ') und ' . (count($offen) === 1 ? 'zählt' : 'zählen') . ' so in keiner Summe – bitte den Zeitbericht ab diesem Tag exportieren.'];
     $ohneNr = count(array_filter($in['personen'], fn($p) => $p['nr'] === ''));
     if ($ohneNr) $h[] = ['stufe' => 'info', 'text' => az_anzahl($ohneNr) . ' Mitarbeiter ohne Mitarbeiternummer – sie werden über den Namen zugeordnet. Ändert sich der Name, entsteht ein neuer Eintrag.'];
-    if ($n['entfaellt']) $h[] = ['stufe' => 'warn', 'text' => az_anzahl($n['entfaellt']) . ' gespeicherte Tage im Zeitraum stehen nicht mehr in der Datei und werden gelöscht.'];
-    if ($in['fehler']) $h[] = ['stufe' => 'warn', 'text' => az_anzahl(count($in['fehler'])) . ' Zeilen sind nicht lesbar und werden übersprungen.'
+    if ($n['entfaellt']) $h[] = ['stufe' => 'warn', 'text' => umsatzdaten_zahlwort($n['entfaellt'], 'gespeicherter Tag im Zeitraum steht nicht mehr in der Datei und wird', 'gespeicherte Tage im Zeitraum stehen nicht mehr in der Datei und werden') . ' gelöscht.'];
+    if ($in['fehler']) $h[] = ['stufe' => 'warn', 'text' => umsatzdaten_zahlwort(count($in['fehler']), 'Zeile ist nicht lesbar und wird', 'Zeilen sind nicht lesbar und werden') . ' übersprungen.'
         . ($v['bleibt'] ? ' ' . umsatzdaten_zahlwort(count($v['bleibt']), 'gespeicherter Tag dazu bleibt', 'gespeicherte Tage dazu bleiben') . ' unverändert.' : '')];
     usort($h, fn($a, $b) => ($a['stufe'] === 'warn' ? 0 : 1) <=> ($b['stufe'] === 'warn' ? 0 : 1));
     return ['zahlen' => $n, 'zeilen' => $zeilen, 'hinweise' => $h, 'stand' => $index['rev']];
@@ -328,7 +328,7 @@ function arbeitszeit_import_uebernehmen(array $e, array $me): array
     });
     // Protokoll ohne Namen und Stunden (Personaldaten): nur Zeitraum und Anzahl
     audit('controlling', 'Zeitbericht der Zeiterfassung übernommen: ' . az_tag($in['von']) . ' – ' . az_tag($in['bis']) . ', ' . az_anzahl(count($in['personen'])) . ' Mitarbeiter, '
-        . az_anzahl($erg['zahlen']['neu']) . ' Tage neu, ' . az_anzahl($erg['zahlen']['geaendert']) . ' geändert, ' . az_anzahl($erg['zahlen']['entfaellt']) . ' entfallen');
+        . umsatzdaten_zahlwort($erg['zahlen']['neu'], 'Tag', 'Tage') . ' neu, ' . az_anzahl($erg['zahlen']['geaendert']) . ' geändert, ' . az_anzahl($erg['zahlen']['entfaellt']) . ' entfallen');
     return ['zahlen' => $erg['zahlen'], 'zeilen' => [], 'hinweise' => [], 'stand' => $erg['stand']];
 }
 
