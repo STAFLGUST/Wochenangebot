@@ -21,7 +21,7 @@ from umgebung import AUX_PORT, BASE, abwehr_bremse_loesen, storage_raw, storage_
 PW = 'Sicheres-Passwort-1'
 res = []
 EREIGNISSE, VERWALTUNG, ANFRAGEN = [], [], []
-LAGE = {'status': 200, 'pause': 0, 'fehler_ab': 0}   # fehler_ab: ab dieser Stelle antwortet Keycloak mit einem Fehler
+LAGE = {'status': 200, 'pause': 0, 'fehler_ab': 0, 'ohne_verwaltung': False}   # fehler_ab: ab dieser Stelle antwortet Keycloak mit einem Fehler
 
 
 def check(n, c, i=''):
@@ -51,6 +51,8 @@ class Keycloak(http.server.BaseHTTPRequestHandler):
         time.sleep(LAGE['pause'])
         if LAGE['status'] != 200:
             return self.antwort(LAGE['status'], {'error': 'x'})
+        if LAGE['ohne_verwaltung'] and u.path.endswith('/admin-events'):
+            return self.antwort(500, {'error': 'x'})
         ab, arten = int(q['dateFrom'][0]), q.get('type')
         liste = VERWALTUNG if u.path.endswith('/admin-events') else EREIGNISSE
         out = [e for e in liste if e['time'] >= ab and (arten is None or e['type'] in arten)]
@@ -280,6 +282,28 @@ check('dritte Seite nicht lesbar: die ersten beiden zählen', '203.0.113.57' in 
 LAGE['fehler_ab'] = 0
 abholen()
 check('… der nächste Abruf holt den Rest nach', '203.0.113.58' in auto(), list(auto())[-3:])
+EREIGNISSE.clear()
+# Scheitern nur die Änderungen an Keycloak, zählen die Fehlversuche trotzdem
+LAGE['ohne_verwaltung'] = True
+for i in range(5):
+    ereignis('LOGIN_ERROR', '203.0.113.62', f'allein{i}', 'user_not_found')
+abholen()
+q = {x['name']: x for x in A.call('sicherheit_abwehr')[1]['abwehr']['quellen']}['Zentrale Anmeldung']
+check('Verwaltungsereignisse nicht lesbar: gesperrt wird weiter, die Quelle ist gelb', '203.0.113.62' in auto() and q['stufe'] == 'warn' and 'Fehlversuche schon' in q['text'], q)
+LAGE['ohne_verwaltung'] = False
+# Uhr ging vor und wurde zurückgestellt
+storage_write('abwehr-zentral', {**doc('abwehr-zentral'), 'geprueft': int(time.time()) + 7200, 'fehler': ''})
+for i in range(5):
+    ereignis('LOGIN_ERROR', '203.0.113.63', f'uhr{i}', 'user_not_found')
+abholen()
+check('letzter Abruf liegt nach einem Uhrsprung in der Zukunft: es wird trotzdem gelesen', '203.0.113.63' in auto())
+# Alte Zeilen vom letzten Abruf: eine gewöhnliche Anmeldung Tage später meldet den alten Anlass nicht noch einmal
+storage_write('abwehr-lage', {**doc('abwehr-lage'), 'vorfaelle': []})
+drei = int((time.time() - 3 * 86400) * 1000)
+storage_write('abwehr-zentral', {**doc('abwehr-zentral'), 'fenster': [[drei + i, '203.0.113.64', 'fehl', 'abcd'] for i in range(12)] + [[drei + 50, '203.0.113.64', 'ok', 'eddi']]})
+ereignis('LOGIN', '203.0.113.64', 'berta', vor=0)
+abholen()
+check('gewöhnliche Anmeldung Tage nach einem Vorfall: keine neue Meldung', not any(x['art'].startswith('erraten:') for x in doc('abwehr-lage')['vorfaelle']), doc('abwehr-lage')['vorfaelle'])
 EREIGNISSE.clear()
 
 # ---------- Nach einer Pause ----------

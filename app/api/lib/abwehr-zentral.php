@@ -15,7 +15,7 @@ declare(strict_types=1);
    Gelesen wird der Reihe nach, älteste zuerst, und jeder Abruf macht dort weiter, wo der letzte aufhörte. Eine Flut kann Fehlversuche
    deshalb nicht verdecken, nur verzögern (Vorfall „Rückstand“).
 
-   Dokument „abwehr-zentral“ (intern): geprueft, fehler, e und v (Lesestand der Ereignisse und der Verwaltung, abwehr_zentral_weiter),
+   Dokument „abwehr-zentral“ (intern): geprueft, fehler (aus, recht, verwaltung = nur deren Ereignisse), e und v (Lesestand der Ereignisse und der Verwaltung, abwehr_zentral_weiter),
    fenster (Anmeldungen und Fehlversuche der letzten ABWEHR_ZENTRAL_FENSTER Sekunden: [Zeit, Anschluss, Art, wer]), tag ([Tag,
    Fehlversuche im Protokoll]). */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
@@ -43,12 +43,14 @@ function abwehr_zentral_abholen(): void
     if (!store_innen() || !konten_eingerichtet()) return;
     $stand = store_read('abwehr-zentral') ?? [];
     $jetzt = time();
-    if ((int)($stand['geprueft'] ?? 0) > $jetzt - (ABWEHR_ZENTRAL_PAUSE[$stand['fehler'] ?? ''] ?? 0)) return;
+    if (abs($jetzt - (int)($stand['geprueft'] ?? 0)) < (ABWEHR_ZENTRAL_PAUSE[$stand['fehler'] ?? ''] ?? 0)) return;
     if (abwehr_buendeln('zentral', ABWEHR_ZENTRAL_TAKT) === 0) return;
     $GLOBALS['KONTEN_FRIST'] = 3;
+    $verwaltung = null; $ganzV = false;
     try {
         [$ereignisse, $ganz] = abwehr_zentral_lesen('events', abwehr_zentral_ab($stand['e'] ?? [], $jetzt), ['LOGIN', 'LOGIN_ERROR', 'UPDATE_CREDENTIAL', 'REMOVE_CREDENTIAL']);
-        [$verwaltung, $ganzV] = abwehr_zentral_lesen('admin-events', abwehr_zentral_ab($stand['v'] ?? [], $jetzt));
+        try { [$verwaltung, $ganzV] = abwehr_zentral_lesen('admin-events', abwehr_zentral_ab($stand['v'] ?? [], $jetzt)); }
+        catch (KontenFehler $e) { error_log('[wochenangebot] abwehr-zentral: ' . $e->getMessage()); }   // die Fehlversuche zählen trotzdem
     } catch (KontenFehler $e) {
         with_lock('abwehr-zentral', fn() => store_write('abwehr-zentral', ['geprueft' => $jetzt, 'fehler' => $e->status === 503 ? 'recht' : 'aus'] + (store_read('abwehr-zentral') ?? [])));
         return;
@@ -58,13 +60,14 @@ function abwehr_zentral_abholen(): void
     [$neuE, $neuV] = with_lock('abwehr-zentral', function () use ($ereignisse, $verwaltung, $ganz, $ganzV, $jetzt) {
         $d = store_read('abwehr-zentral') ?? [];
         [$neuE, $e] = abwehr_zentral_weiter($d['e'] ?? [], $ereignisse, $ganz, $jetzt);
-        [$neuV, $v] = abwehr_zentral_weiter($d['v'] ?? [], $verwaltung, $ganzV, $jetzt);
-        if ($neuE || $neuV || !$ganz || !empty($d['e']['voll']) || ($d['fehler'] ?? 'x') !== '' || (int)($d['geprueft'] ?? 0) < $jetzt - 600)
-            store_write('abwehr-zentral', ['e' => $e, 'v' => $v, 'geprueft' => $jetzt, 'fehler' => ''] + $d);
+        [$neuV, $v] = $verwaltung === null ? [[], $d['v'] ?? []] : abwehr_zentral_weiter($d['v'] ?? [], $verwaltung, $ganzV, $jetzt);
+        $fehler = $verwaltung === null ? 'verwaltung' : '';
+        if ($neuE || $neuV || !$ganz || !empty($d['e']['voll']) || ($d['fehler'] ?? 'x') !== $fehler || abs($jetzt - (int)($d['geprueft'] ?? 0)) > 600)
+            store_write('abwehr-zentral', ['e' => $e, 'v' => $v, 'geprueft' => $jetzt, 'fehler' => $fehler] + $d);
         return [$neuE, $neuV];
     });
     if (!$ganz) abwehr_vorfall_eintragen(['art' => 'zentral-rueckstand', 'stufe' => 1, 'titel' => 'Flut an der zentralen Anmeldung: Auswertung im Rückstand',
-        'text' => 'Mehr als ' . number_format(ABWEHR_ZENTRAL_SEITEN * ABWEHR_ZENTRAL_MAX, 0, ',', '.') . ' Ereignisse auf einmal. Sie werden der Reihe nach gelesen, Sperren kommen deshalb später als sonst. Einzelne Konten sperrt Keycloak weiter sofort.']);
+        'text' => 'Mehr Ereignisse, als ein Abruf liest. Sie werden der Reihe nach gelesen, Sperren kommen deshalb später als sonst. Einzelne Konten sperrt Keycloak weiter sofort.']);
     if ($neuE) abwehr_zentral_eintragen($neuE, $jetzt);
     if ($neuV) abwehr_zentral_verwaltung($neuV);
 }
@@ -205,7 +208,7 @@ function abwehr_zentral_adresse(string $ip, array $zeilen, int $jetzt): void
             if ($a !== 'ok') $fehler--;
             if ($a === 'fremd' && --$fremd[$w] === 0) unset($fremd[$w]);
         }
-        if ($art === 'ok') { if (!$drin || $fehler > $drin[1]) $drin = [$wer, $fehler]; continue; }
+        if ($art === 'ok') { if ($istNeu && (!$drin || $fehler > $drin[1])) $drin = [$wer, $fehler]; continue; }
         $fehler++;
         if ($art === 'fremd') $fremd[$wer] = ($fremd[$wer] ?? 0) + 1;
         if ($sperren || !$istNeu || $t <= 1000 * ($jetzt - 3600) || (count($fremd) < ABWEHR_ZENTRAL_NAMEN && $fehler < ABWEHR_ZENTRAL_FEHLER)) continue;
@@ -234,6 +237,7 @@ function abwehr_zentral_quelle(): ?array
     $d = store_read('abwehr-zentral') ?? [];
     $t = (int)($d['geprueft'] ?? 0);
     if (($d['fehler'] ?? '') === 'recht') return ['bad', 'Leserecht fehlt. ' . KONTEN_EINRICHTEN, $t];
+    if (($d['fehler'] ?? '') === 'verwaltung') return ['warn', 'Änderungen an Keycloak von Hand gerade nicht lesbar, Fehlversuche schon', $t];
     if (($d['fehler'] ?? '') !== '') return ['warn', 'gerade nicht erreichbar', $t];
     if (!empty($d['e']['voll'])) return ['warn', 'Flut: liest gerade die Ereignisse von ' . date('H:i', intdiv((int)$d['e']['bis'], 1000)) . ' Uhr', $t];
     return $t ? ['ok', 'Fehlversuche, Passwörter und zweite Faktoren werden übernommen', $t] : ['warn', 'noch kein Abruf', null];
