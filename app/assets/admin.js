@@ -3028,6 +3028,8 @@
      würde etwas anderes, als hier steht. Früher sperrte das der Dialog „Veröffentlichen“; jetzt hält der Verweis an. */
   document.addEventListener('click', (e) => {
     if (!invalid.size || !e.target.closest('a.zum-versand, #pv-versand')) return;
+    for (const k of invalid.keys()) { const [id, oid] = k.split('|'); if (!iById(id) || (oid && !knownOffer(oid))) invalid.delete(k); }   // Artikel oder Angebot inzwischen gelöscht
+    if (!invalid.size) return;
     e.preventDefault();
     toast(`${plural(invalid.size, 'Preis ist', 'Preise sind')} nicht lesbar – bitte zuerst korrigieren (rot markiert). Im Entwurf steht dort noch der bisherige Preis.`, 7000);
   });

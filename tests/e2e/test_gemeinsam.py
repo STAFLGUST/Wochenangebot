@@ -238,6 +238,11 @@ with sync_playwright() as pw:
     n = stand()[I3]
     check('typed prices and name kept', price(liste()[1], I3) == 31.03 and n['name'].endswith('X') and pin(a, I3).input_value() == '31,03', (n['price'], n['name']))
 
+    # nicht lesbarer Preis eines Artikels, der danach gelöscht wird, hält „Zum Versand“ nicht auf Dauer auf
+    a.click('[data-offer="markt"]'); f = a.locator(f'tr[data-id="{I1}"] input[data-f="vprice"]'); f.fill('abc'); f.press('Enter')
+    a.click('a.zum-versand >> nth=0'); check('unreadable price stops the way to the dispatch module', 'nicht lesbar' in a.inner_text('#toast') and '/versand' not in a.url)
+    a.click('[data-offer="std"]')
+
     vorher = stand()
     a.click(f'tr[data-id="{I1}"] [data-act="item"]'); a.click('#item-body [data-ia="del"]'); a.wait_for_selector('#dlg-confirm[open]')
     fremd(lambda m: set_price(m, ANDERER, 71.01))
@@ -245,6 +250,8 @@ with sync_playwright() as pw:
     weg = set(vorher) - set(stand())
     check('delete confirmed after a foreign save removes exactly the chosen article', weg == {I1}, [vorher[i]['name'] for i in weg])
     check('foreign save kept', price(liste()[1], ANDERER) == 71.01)
+    halt = a.evaluate("""() => { const l = document.querySelector('a.zum-versand'); let h = null; window.addEventListener('click', (e) => { h = e.defaultPrevented; e.preventDefault(); }, { once: true }); l.click(); return h; }""")
+    check('deleted article no longer blocks the way to the dispatch module', halt is False, halt)
 
     vorher = stand()
     karte = a.locator('#groups section.gcard').nth(2)
