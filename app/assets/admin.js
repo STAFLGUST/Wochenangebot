@@ -4397,7 +4397,11 @@
     const key = `${model.meta.year}-${model.meta.week}`;
     if (key === prevKey) return;
     prevKey = key;
-    const r = await api('history_prev', { query: `&week=${encodeURIComponent(model.meta.week || '')}&year=${encodeURIComponent(model.meta.year || '')}` });
+    let r;
+    try { r = await api('history_prev', { query: `&week=${encodeURIComponent(model.meta.week || '')}&year=${encodeURIComponent(model.meta.year || '')}` }); } catch (e) {
+      if (prevKey === key) prevKey = '';   // sonst fehlte die Vorwoche nach einem Netzfehler bis zum Neuladen der Seite
+      throw e;
+    }
     if (prevKey !== key) return;
     prevWeek = r.week;
     prevMap = new Map();
