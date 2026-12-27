@@ -40,6 +40,8 @@
     return { status: res.status, data: data || {}, json: data !== null };
   }
   const fehlerText = (r, fallback) => (r.data && r.data.error) || (r.status === 0 ? 'Keine Verbindung zum Server.' : `${fallback} (${r.status}).`);
+  /* 409: Die Seite lädt den neuen Stand selbst, die Aufforderung des Servers dazu entfällt */
+  const konfliktText = (r) => (r.data.error || 'Inzwischen geändert.').replace(' Bitte neu laden.', '');
   /* Hinweis unten; mit aktion ({text, fn}) zusätzlich ein Knopf (z. B. „Rückgängig“), dann länger sichtbar */
   function toast(text, fehlerhaft = false, aktion = null) {
     const t = $('#rw-toast');
@@ -453,7 +455,7 @@
     if (body.status !== 'bestellt') { body.mengen = {}; body.ohneBerechnung = false; }
     const r = await api('rewe_antwort', body);
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status === 409) { toast(r.data.error || 'Inzwischen geändert – neu geladen.', true); await ladeWoche(); eingabenZurueck(id); return 409; }
+    if (r.status === 409) { toast(konfliktText(r) + ' Der neue Stand ist geladen, bitte prüfen.', true); await ladeWoche(); eingabenZurueck(id); return 409; }
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); eingabenZurueck(id); return; }
     m.antwort = r.data.antwort;
     if (S.woche.kw === kw) {
@@ -850,7 +852,7 @@
     K.speichert = true; kStatus('wird gespeichert …');
     const r = await api('rewe_markt_save', { id: m.id, rev: m.rev, hinweis: text });
     K.speichert = false;
-    if (r.status === 409) { kStatus('nicht gespeichert'); toast((r.data.error || 'Inzwischen geändert.') + ' Ihr Text steht noch im Feld.', true); if (K.akte.markt.id === m.id) ladeKarte(); return; }
+    if (r.status === 409) { kStatus('nicht gespeichert'); toast(konfliktText(r) + ' Ihr Text steht noch im Feld.', true); if (K.akte.markt.id === m.id) ladeKarte(); return; }
     if (r.status !== 200 || !r.data.ok) { kStatus('nicht gespeichert'); toast(fehlerText(r, 'Hinweis nicht gespeichert'), true); return; }
     if (K.akte && K.akte.markt.id === m.id) K.akte.markt = r.data.markt;
     if (K.akte && K.akte.markt.id === m.id && $('#kt-hinweis')) kStatus($('#kt-hinweis').value === text ? '✓ gespeichert' : 'noch nicht gespeichert');
@@ -1037,7 +1039,7 @@
     if (S.tab === 'woche') ladeWoche(); else if (S.tab === 'maerkte' && S.akteId) ladeAkte(S.akteId); else ladeMaerkte();
   }
   async function dauerSpeichern(ende) {
-    const m = D.m, e = D.e, meld = (t) => { $('#dd-meldung').textContent = t; };
+    const m = D.m, e = D.e, meld = (t) => { const f = $('#dd-meldung'); f.textContent = t; f.scrollIntoView({ block: 'nearest' }); };   // am Handy steht sie sonst unter dem sichtbaren Teil
     if (!m) { meld('Bitte einen Markt wählen.'); return; }
     const mengen = Object.fromEntries(Object.entries(e.mengen).filter(([, n]) => n > 0));
     if (!ende && !Object.keys(mengen).length) { meld('Bitte mindestens eine Menge angeben.'); return; }
@@ -1051,7 +1053,7 @@
     if (r.status === 409) {
       const f = await api('rewe_markt', null, '&id=' + encodeURIComponent(m.id));
       if (f.status === 200 && f.data.ok) D.m = { ...m, rev: f.data.markt.rev };
-      meld((r.data.error || 'Der Markt wurde inzwischen geändert.') + ' Bitte prüfen und erneut speichern.'); return;
+      meld(konfliktText(r) + ' Bitte prüfen und erneut speichern.'); return;
     }
     if (r.status !== 200 || !r.data.ok) { meld(fehlerText(r, 'Speichern fehlgeschlagen')); return; }
     dd.close();

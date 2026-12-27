@@ -192,7 +192,7 @@ function qs_xml_ersetzen(string $xml, string $gruppe, string $tt, array $werte, 
             if (empty($s['neu'])) continue;
             $attr = $s['attr'];
             if (preg_match('/^\s|\s$/u', $s['t']) && strpos($attr, 'xml:space') === false) $attr .= ' xml:space="preserve"';
-            $aenderungen[] = [$s['pos'], $s['laenge'], '<' . $tt . $attr . '>' . htmlspecialchars($s['t'], ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</' . $tt . '>'];
+            $aenderungen[] = [$s['pos'], $s['laenge'], '<' . $tt . $attr . '>' . htmlspecialchars($s['t'], ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8') . '</' . $tt . '>'];
         }
         $n += $k;
     };
@@ -221,7 +221,7 @@ function qs_excel_kopf_ersetzen(string $xml, array $werte, array &$offen, int &$
             $n++;
             return str_replace('&', '&&', (string)$werte[$feld]);
         }, $t) ?? $t;
-        return $neu === $t ? $m[0] : '<' . $m[1] . '>' . htmlspecialchars($neu, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</' . $m[1] . '>';
+        return $neu === $t ? $m[0] : '<' . $m[1] . '>' . htmlspecialchars($neu, ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8') . '</' . $m[1] . '>';
     }, $xml) ?? $xml;
 }
 /* Word-/Excel-Datei ausfüllen. $werte: nur diese Felder werden ersetzt (andere bekannte Platzhalter bleiben und stehen in „offen“).
