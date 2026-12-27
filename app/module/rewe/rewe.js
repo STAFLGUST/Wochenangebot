@@ -20,7 +20,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TABS = ['woche', 'dauer', 'maerkte', 'zuweisung', 'abschluss', 'einstellungen'];
   const S = {
-    csrf: '', d: null, tab: 'woche', kw: '', wer: '', filter: 'offen', filterVorher: '', suche: '', woche: null, alle: null, alleLaedt: '', offenSeg: new Set(), reihe: new Map(), gezeichnet: '', sichtbar: new Set(), bestelltZu: true, zeigeNach: '',
+    csrf: '', d: null, tab: 'woche', kw: '', wer: '', filter: 'offen', filterVorher: '', suche: '', woche: null, alle: null, alleLaedt: '', offenSeg: new Set(), reihe: new Map(), sichtbar: new Set(), bestelltZu: true, zeigeNach: '',
     dSuche: '', dFilter: '', dOffen: '', zurueckFrage: '', zurueckTimer: 0,
     maerkte: null, mSuche: '', mLw: '', mKauf: '', akteId: '', akte: null, aKw: '', abschluss: null,
     zAuswahl: new Set(), zSuche: '', zWer: '', zLw: '', zKauf: '', zEntfernen: '', zEntfernenTimer: 0, paket: null, edit: null, notizMarkt: '', toast: 0,
@@ -199,6 +199,11 @@
       if (S.tab === 'woche') history.replaceState(null, '', '#woche/' + S.kw);
       return;
     }
+    if (S.woche && (S.woche.kw !== r.data.woche.kw || S.woche.wer !== r.data.woche.wer)) {   // andere Woche oder Liste: Getipptes noch in der bisherigen speichern (Feld verlassen), dann leeren
+      const g = $('#rw-w-gruppen');
+      if (g.contains(document.activeElement)) document.activeElement.blur();
+      g.innerHTML = '';
+    }
     S.woche = r.data.woche; S.alle = null;   // Suche über alle Listen lädt bei Bedarf neu (frischer Stand)
     if (brauchtAlle()) ladeAlle();
     renderWoche();
@@ -244,8 +249,7 @@
   const neuAnsehen = () => { S.offenSeg.clear(); S.sichtbar.clear(); };
   function renderWoche() {
     const w = S.woche; if (!w) return;
-    const eigen = !w.wer, stand = `${w.kw}|${w.wer}`;
-    if (S.gezeichnet !== stand) { $('#rw-w-gruppen').innerHTML = ''; S.gezeichnet = stand; }   // andere Woche oder Liste: nichts Getipptes mitnehmen
+    const eigen = !w.wer;
     $('#rw-w-titel').innerHTML = `${esc(eigen ? 'Meine Woche' : w.werName)} · <span class="rw-kw">${kwText(w.kw)}</span>`;   // KW 46/2026 wie überall
     const alleM = w.gruppen.flatMap((g) => g.maerkte);
     const ziel = w.kw === S.d.abfrage ? ' · aktuelle Abfragewoche' : '';

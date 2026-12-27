@@ -1437,6 +1437,18 @@ with sync_playwright() as p:
     ok, wert = bis(lambda: (lambda a: (a['mengen'] == {'rb': 21}, a))(antw('Musterdorf')))
     check('… danach zählt „+“ wieder, vom gezeigten Stand aus', ok, wert)
     pg.unroute('**/api/?action=rewe_antwort'); pg.unroute('**/api/?action=rewe_woche*')
+    # Während die nächste Woche lädt, in der noch gezeigten getippt: gehört in die gezeigte Woche
+    NACHBAR, laden_ = kw_plus(FERN, 1), []
+    assert kollege(3, NACHBAR)
+    pg.route('**/api/?action=rewe_woche*', lambda r: laden_.append(r))
+    pg.click('#rw-w-vor'); bis(lambda: (len(laden_) == 1, len(laden_)))
+    pg.click(f'{zm} [data-mzahl="rb"]', click_count=3); pg.keyboard.type('77')
+    laden_[0].continue_(); pg.wait_for_function(f"document.querySelector('#rw-w-titel').textContent.includes('KW {int(NACHBAR[5:])}/')")
+    pg.unroute('**/api/?action=rewe_woche*')
+    nachbar = lambda: next(x for g in LE.call(f'rewe_woche&kw={NACHBAR}&wer=*')[1]['woche']['gruppen'] for x in g['maerkte'] if x['ort'] == 'Musterdorf')['antwort']   # noqa: E731
+    ok, wert = bis(lambda: (lambda a, b: (a['mengen'] == {'rb': 77} and b['mengen'] == {'rb': 3}, (a, b)))(antw('Musterdorf'), nachbar()))
+    check('Menge getippt, während die nächste Woche lädt: gespeichert in der gezeigten Woche, die nächste unverändert', ok and pg.input_value(f'{zm} [data-mzahl="rb"]') == '3', wert)
+    pg.click('#rw-w-zurueck'); pg.wait_for_function(f"document.querySelector('#rw-w-titel').textContent.includes('KW {int(FERN[5:])}/')")
     # Marktkarte: angefangene Notiz bleibt, wenn die Karte neu geladen wird; Pop-up „Dauerauftrag“: Speichern gleich nach der Menge
     pg.click(f'{zn} .rw-mname'); pg.wait_for_selector('#kt-ntext')
     pg.fill('#kt-ntext', 'Neue Kühltheke ab Februar'); pg.fill('#kt-nwv', (HEUTE + datetime.timedelta(days=30)).isoformat())
