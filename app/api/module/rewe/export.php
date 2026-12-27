@@ -122,7 +122,7 @@ function rw_xl_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv(
 function rw_xl_text(string $t): string
 {
     $t = preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '';
-    return htmlspecialchars($t, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars($t, ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8');
 }
 /* Stile: 0 Standard, 1 Kopfzeile (fett, weiß auf Bordeaux), 2 Titel (fett, groß), 3 Hinweis (kursiv grau), 4 fett */
 function rw_xl_stile(): string

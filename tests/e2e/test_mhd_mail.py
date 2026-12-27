@@ -10,6 +10,7 @@ import os
 import re
 import struct
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
@@ -45,7 +46,7 @@ tag = lambda n: (heute + dt.timedelta(days=n)).isoformat()   # noqa: E731
 ARTIKEL = [
     {'code': '700001', 'name': 'Test Abgelaufen', 'kg': 40.0, 'mhd': tag(-2), 'mhdKg': 15.5, 'lots': []},
     {'code': '700002', 'name': 'Test Bald', 'kg': 120.25, 'mhd': tag(3), 'mhdKg': 60.0, 'lots': []},
-    {'code': '700003', 'name': 'Test Zwei Wochen <b>fett</b>', 'kg': 80.0, 'mhd': tag(10), 'mhdKg': 80.0, 'lots': []},
+    {'code': '700003', 'name': 'Test Zwei Wochen <b>fett</b>\uffff', 'kg': 80.0, 'mhd': tag(10), 'mhdKg': 80.0, 'lots': []},
     {'code': '700004', 'name': 'Test Später', 'kg': 300.0, 'mhd': tag(30), 'mhdKg': 300.0, 'lots': []},
     {'code': '700005', 'name': 'Test Ohne MHD', 'kg': 50.0, 'lots': []},
 ]
@@ -120,6 +121,11 @@ check('Excel-Datei im Anhang', len(xl) == 1 and xl[0].get_content_disposition() 
 z = zipfile.ZipFile(io.BytesIO(xl[0].get_content()))
 check('Excel: gültiges Paket (Arbeitsmappe, Blatt, Formate)', {'[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml', 'xl/styles.xml'} <= set(z.namelist()) and z.testzip() is None)
 blatt = z.read('xl/worksheets/sheet1.xml').decode()
+try:
+    xml_ok = ET.fromstring(blatt) is not None
+except ET.ParseError as e:
+    xml_ok = False; print(e)
+check('Excel: mit in XML verbotenem Zeichen im Artikelnamen (U+FFFF aus kopiertem Text) weiter lesbar', xml_ok and 'fett&lt;/b&gt;\ufffd' in blatt)
 codes = re.findall(r'<t xml:space="preserve">(70000\d)</t>', blatt)
 check('Excel: genau die MHD-Liste, früheste zuerst (ohne MHD in 30 Tagen, ohne Artikel ohne MHD)', codes == IN_LISTE, codes)
 check('Excel: Name sicher (kein HTML), Mengen als Zahlen, Summen als Formel', '&lt;b&gt;fett&lt;/b&gt;' in blatt and '<v>120.25</v>' in blatt and '<v>25.5</v>' in blatt and '<f>SUM(' in blatt)
@@ -173,7 +179,7 @@ with sync_playwright() as p:
     a.fill('#st-q', 'MHD'); a.wait_for_function("document.querySelectorAll('.stab tr.srow').length === 3")
     zeilen = a.eval_on_selector_all('.stab tr.srow', 'e => e.map(x => [x.querySelector(".s-code").textContent, x.querySelector(".s-name").textContent.trim(), !!x.querySelector(".s-merk")])')
     check('MHD-Liste: immer nach kürzestem MHD, trotz gemerkter Sortierung nach Bezeichnung', [z[0] for z in zeilen] == IN_LISTE, zeilen)
-    check('MHD-Liste: volle Bezeichnung der Warenwirtschaft, keine Merkmalzeile', [z[1] for z in zeilen] == ['Test Abgelaufen', 'Bald Original WinAB', 'Test Zwei Wochen <b>fett</b>']
+    check('MHD-Liste: volle Bezeichnung der Warenwirtschaft, keine Merkmalzeile', [z[1] for z in zeilen] == ['Test Abgelaufen', 'Bald Original WinAB', 'Test Zwei Wochen <b>fett</b>\uffff']
           and not any(z[2] for z in zeilen), zeilen)
     check('MHD-Liste: Kopf zeigt die feste Sortierung, Spalten nicht umsortierbar, Filter bleiben', a.get_attribute('.stab th.s-mhd', 'aria-sort') == 'ascending'
           and a.locator('.stab [data-ssort]').count() == 0 and a.locator('.stab [data-sfilter]').count() == 10)

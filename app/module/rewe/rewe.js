@@ -20,7 +20,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TABS = ['woche', 'dauer', 'maerkte', 'zuweisung', 'abschluss', 'einstellungen'];
   const S = {
-    csrf: '', d: null, tab: 'woche', kw: '', wer: '', filter: 'offen', filterVorher: '', suche: '', woche: null, alle: null, alleLaedt: '', offenSeg: new Set(), reihe: new Map(), gezeichnet: '', sichtbar: new Set(), bestelltZu: true, zeigeNach: '',
+    csrf: '', d: null, tab: 'woche', kw: '', wer: '', filter: 'offen', filterVorher: '', suche: '', woche: null, alle: null, alleLaedt: '', offenSeg: new Set(), reihe: new Map(), sichtbar: new Set(), bestelltZu: true, zeigeNach: '',
     dSuche: '', dFilter: '', dOffen: '', zurueckFrage: '', zurueckTimer: 0,
     maerkte: null, mSuche: '', mLw: '', mKauf: '', akteId: '', akte: null, aKw: '', abschluss: null,
     zAuswahl: new Set(), zSuche: '', zWer: '', zLw: '', zKauf: '', zEntfernen: '', zEntfernenTimer: 0, paket: null, edit: null, notizMarkt: '', toast: 0,
@@ -130,7 +130,7 @@
   }
   const summe = (m) => Object.values(obj(m)).reduce((a, n) => a + n, 0);
   /* Dauerauftrag – dieselbe Regel wie rw_dauer_naechste im Server: Takt ab „ab“ im Rhythmus (Wochen), Pause von (fehlt = sofort)
-     bis einschließlich, läuft bis einschließlich „bis“ */
+     bis einschließlich, läuft bis einschließlich „bis“. Gerechnet wird nur ab der Abfragewoche; für frühere gilt der Server (dauerGiltAb) */
   const kwAbstand = (a, b) => Math.round((montag(b) - montag(a)) / 604800000);
   const dauerVon = (d) => ({ rhythmus: +((d || {}).rhythmus) || 0, mengen: obj((d || {}).mengen), ab: (d || {}).ab || '', pauseBis: (d || {}).pauseBis || '', pauseVon: (d || {}).pauseVon || '', bis: (d || {}).bis || '' });
   function dauerImTakt(d, start) { const r = d.rhythmus, rest = ((kwAbstand(d.ab, start) % r) + r) % r; return rest === 0 ? start : kwPlus(start, r - rest); }
@@ -199,6 +199,11 @@
       if (S.tab === 'woche') history.replaceState(null, '', '#woche/' + S.kw);
       return;
     }
+    if (S.woche && (S.woche.kw !== r.data.woche.kw || S.woche.wer !== r.data.woche.wer)) {   // andere Woche oder Liste: Getipptes noch in der bisherigen speichern (Feld verlassen), dann leeren
+      const g = $('#rw-w-gruppen');
+      if (g.contains(document.activeElement)) document.activeElement.blur();
+      g.innerHTML = '';
+    }
     S.woche = r.data.woche; S.alle = null;   // Suche über alle Listen lädt bei Bedarf neu (frischer Stand)
     if (brauchtAlle()) ladeAlle();
     renderWoche();
@@ -244,8 +249,7 @@
   const neuAnsehen = () => { S.offenSeg.clear(); S.sichtbar.clear(); };
   function renderWoche() {
     const w = S.woche; if (!w) return;
-    const eigen = !w.wer, stand = `${w.kw}|${w.wer}`;
-    if (S.gezeichnet !== stand) { $('#rw-w-gruppen').innerHTML = ''; S.gezeichnet = stand; }   // andere Woche oder Liste: nichts Getipptes mitnehmen
+    const eigen = !w.wer;
     $('#rw-w-titel').innerHTML = `${esc(eigen ? 'Meine Woche' : w.werName)} · <span class="rw-kw">${kwText(w.kw)}</span>`;   // KW 46/2026 wie überall
     const alleM = w.gruppen.flatMap((g) => g.maerkte);
     const ziel = w.kw === S.d.abfrage ? ' · aktuelle Abfragewoche' : '';
@@ -431,13 +435,15 @@
   /* Antwort senden; bei Erfolg Zeile aktualisieren, bei Konflikt neu laden. Ändert sich die Antwort (Bestellt, Kein Bedarf,
      … oder zurückgesetzt), bietet der Hinweis „Rückgängig“ an: stellt die vorige Antwort samt Mengen und Notiz wieder her.
      Änderungen an einem Markt laufen nacheinander, keine geht verloren: teil ist die Änderung oder eine Funktion (bisherige
-     Antwort → Änderung, null = keine), die erst rechnet, wenn die vorige gespeichert ist. */
+     Antwort → Änderung, null = keine), die erst rechnet, wenn die vorige gespeichert ist. Hat ein Kollege die Antwort geändert
+     (409), entfallen die wartenden: Sie galten dem alten Stand. */
   function sende(id, teil, mitRueck = true) {
     const m = finde(id), kw = S.woche.kw; if (!m) return;
-    const weiter = () => senden(S.woche.kw === kw ? finde(id) || m : m, kw, teil, mitRueck);
-    const lauf = (S.reihe.get(id) || Promise.resolve()).then(weiter, weiter);
-    S.reihe.set(id, lauf);
-    lauf.finally(() => { if (S.reihe.get(id) === lauf) S.reihe.delete(id); });
+    const platz = `${kw}/${id}`, reihe = S.reihe.get(platz) || { lauf: Promise.resolve(), konflikt: false };
+    const weiter = async () => { if (!reihe.konflikt) reihe.konflikt = await senden(S.woche.kw === kw ? finde(id) || m : m, kw, teil, mitRueck) === 409; };
+    const lauf = reihe.lauf = reihe.lauf.then(weiter, weiter);
+    S.reihe.set(platz, reihe);
+    lauf.finally(() => { if (reihe.lauf === lauf) S.reihe.delete(platz); });
   }
   async function senden(m, kw, aenderung, mitRueck) {
     const id = m.id, a = m.antwort || {}, teil = typeof aenderung === 'function' ? aenderung(a) : aenderung;
@@ -447,7 +453,7 @@
     if (body.status !== 'bestellt') { body.mengen = {}; body.ohneBerechnung = false; }
     const r = await api('rewe_antwort', body);
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status === 409) { toast(r.data.error || 'Inzwischen geändert – neu geladen.', true); await ladeWoche(); eingabenZurueck(id); return; }
+    if (r.status === 409) { toast(r.data.error || 'Inzwischen geändert – neu geladen.', true); await ladeWoche(); eingabenZurueck(id); return 409; }
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); eingabenZurueck(id); return; }
     m.antwort = r.data.antwort;
     if (S.woche.kw === kw) {
@@ -466,10 +472,10 @@
       } });
     }
   }
-  /* Nicht gespeichert: Die Felder des Marktes zeigen wieder den gespeicherten Stand, außer dem, das gerade ausgefüllt wird.
-     Erst nach dem laufenden Ereignis – beim Verlassen eines Feldes hat es sonst noch den Fokus. */
+  /* Nicht gespeichert: Die Felder des Marktes zeigen wieder den gespeicherten Stand, außer einem Textfeld, in dem seit dem Absenden
+     weitergetippt wurde. Erst nach dem laufenden Ereignis – beim Verlassen eines Feldes hat es sonst noch den Fokus. */
   const eingabenZurueck = (id) => setTimeout(() => $$(`#rw-w-gruppen .rw-zeile[data-id="${CSS.escape(id)}"] input`).forEach((i) => {
-    if (i !== document.activeElement) { i.value = i.defaultValue; i.checked = i.defaultChecked; }
+    if (i !== document.activeElement || i.type === 'checkbox' || i.value === i.gesendet) { i.value = i.defaultValue; i.checked = i.defaultChecked; }
   }));
   /* neue Menge eines Artikels: menge(bisher) → neu */
   function sendeMenge(id, artikelId, menge) {
@@ -480,6 +486,12 @@
       toast('Mindestens eine Menge – sonst „Kein Bedarf“ wählen.', true); eingabenZurueck(id); return null;
     });
   }
+  /* Rückfrage „Wirklich zurücksetzen?“ beenden */
+  function frageWeg() {
+    const b = S.zurueckFrage && $(`[data-zurueck="${CSS.escape(S.zurueckFrage)}"]`);
+    S.zurueckFrage = ''; clearTimeout(S.zurueckTimer);
+    if (b) { b.textContent = 'Zurücksetzen'; b.classList.remove('frage'); }
+  }
   const finde = (id) => (sicht() || S.woche).gruppen.flatMap((g) => g.maerkte).find((x) => x.id === id);
   $('#rw-w-gruppen').addEventListener('click', async (ev) => {
     const t = ev.target.closest('button'); if (!t || t.disabled) return;
@@ -487,13 +499,13 @@
     if (t.dataset.zurueck) {   // Antwort zurücksetzen (wieder offen): erst nachfragen, zweiter Klick setzt zurück
       const id = t.dataset.zurueck;
       if (S.zurueckFrage !== id) {
+        frageWeg();
         S.zurueckFrage = id; t.textContent = zurueckFrageText(); t.classList.add('frage');
-        clearTimeout(S.zurueckTimer);
-        S.zurueckTimer = setTimeout(() => { if (S.zurueckFrage !== id) return; S.zurueckFrage = ''; const b = $(`[data-zurueck="${CSS.escape(id)}"]`); if (b) { b.textContent = 'Zurücksetzen'; b.classList.remove('frage'); } }, 5000);
+        S.zurueckTimer = setTimeout(frageWeg, 5000);
         return;
       }
       if (ev.detail > 1) return;   // der zweite Klick eines Doppelklicks bestätigt nicht
-      S.zurueckFrage = ''; clearTimeout(S.zurueckTimer);
+      frageWeg();
       sende(id, { status: '', notiz: '' }); return;
     }
     if (t.dataset.vor) {   // künftige Woche aus dem Verlauf: dort die Vorbestellung eintragen
@@ -525,6 +537,7 @@
       sendeMenge(t.dataset.markt, t.dataset.mzahl, () => n);
     } else if (t.dataset.notiz) { const notiz = t.value.trim(); sende(t.dataset.notiz, (a) => (a.status ? { notiz } : null)); }
     else if (t.dataset.ob) { const ohneBerechnung = t.checked; sende(t.dataset.ob, (a) => (a.status === 'bestellt' ? { ohneBerechnung } : null)); }
+    t.gesendet = t.value;   // für eingabenZurueck
   });
   $('#rw-w-zurueck').addEventListener('click', () => { S.kw = kwPlus(S.kw, -1); neuAnsehen(); zeigeTab('woche', S.kw); });
   $('#rw-w-vor').addEventListener('click', () => { S.kw = kwPlus(S.kw, 1); neuAnsehen(); zeigeTab('woche', S.kw); });
@@ -762,7 +775,8 @@
     if (id !== K.id) return;
     if (r.status === 401) { zeigeAnmeldung(); return; }
     if (r.status !== 200 || !r.data.ok) { $('#kt-inhalt').innerHTML = `<p class="rw-meldung">${esc(fehlerText(r, 'Die Marktkarte konnte nicht geladen werden'))}</p>`; return; }
-    const offen = $('#kt-hinweis') && K.akte && K.akte.markt.id === id ? $('#kt-hinweis').value : null;   // getippter Hinweis bleibt stehen
+    const f = $('#kt-hinweis'), alt = K.akte && K.akte.markt.id === id ? K.akte.markt.hinweis : null;
+    const offen = f && alt !== null && f.value.trim() !== alt.trim() ? f.value : null;   // nur ein selbst getippter Hinweis bleibt stehen
     K.akte = r.data;
     renderKarte(offen);
   }
@@ -822,7 +836,9 @@
             || '<p class="rw-hilfe">Keine offenen Wiedervorlagen. Eine Wiedervorlage legen Sie mit einer Notiz an.</p>'}
         </div>
       </div>`);
-    if (hinweisText !== null && hinweisText !== m.hinweis) kStatus('noch nicht gespeichert');
+    const f = $('#kt-hinweis'), text = hinweisText ?? m.hinweis;
+    if (f.value !== text) f.value = text;   // ein schon benutztes Textfeld übernimmt neuen Inhalt nicht von selbst
+    if (text !== m.hinweis) kStatus('noch nicht gespeichert');
   }
   /* Hinweis speichern (nach kurzer Pause beim Tippen, beim Verlassen des Feldes und beim Schließen) */
   async function hinweisSpeichern() {
@@ -1050,7 +1066,7 @@
     if (b.dataset.ddRh) { e.rhythmus = +b.dataset.ddRh; D.beenden = false; renderDauerDlg(); return; }
     if (b.dataset.ddAb) { e.ab = b.dataset.ddAb; renderDauerDlg(); return; }
     if (b.dataset.ddMenge) { e.mengen[b.dataset.ddMenge] = Math.min(999, Math.max(0, (e.mengen[b.dataset.ddMenge] || 0) + Number(b.dataset.d))); renderDauerDlg(); return; }
-    if (b.dataset.ddEnde !== undefined) { if (!D.beenden) { D.beenden = true; renderDauerDlg(); return; } if (ev.detail > 1) return; b.disabled = true; await dauerSpeichern(true); return; }
+    if (b.dataset.ddEnde !== undefined) { if (!D.beenden) { D.beenden = true; renderDauerDlg(); return; } if (ev.detail > 1) return; b.disabled = true; await dauerSpeichern(true); if (dd.open) b.disabled = false; return; }
     if (b.dataset.ddSpeichern !== undefined) { b.disabled = true; await dauerSpeichern(false); if (dd.open) b.disabled = false; }
   });
   dd.addEventListener('input', (ev) => {
@@ -1205,6 +1221,7 @@
       if (!S.abschluss) return;
       S.aKw = S.abschluss.kw;   // es bleibt bei der gezeigten Woche
       if (S.tab === 'abschluss') history.replaceState(null, '', '#abschluss/' + S.aKw);
+      renderAbschluss();   // gibt auch den Knopf „Excel“ wieder frei
       return;
     }
     S.abschluss = r.data.abschluss; renderAbschluss();
@@ -1215,13 +1232,13 @@
       <span class="wert"><b>${zahl(summe(x.mengen))}</b> Stück · ${x.maerkte} ${x.maerkte === 1 ? 'Markt' : 'Märkte'}</span></div>`).join('') || '<p class="rw-leerzeile">Keine Bestellungen.</p>';
   }
   function renderAbschluss() {
-    const a = S.abschluss;
+    const a = S.abschluss, abgesagt = a.abgesagt || [];   // fehlt nach einem Rückfall des Servers auf die Vorversion
     $('#rw-a-titel').innerHTML = `Wochenabschluss · <span class="rw-kw">${kwKurz(a.kw)}</span>`;
     $('#rw-a-sub').textContent = `Lieferwoche ${zeitraum(a.kw)} · Bestellungen aller Listen · Erfassung in WinAB als Einzelauftrag je Markt`;
     const dGeplant = a.dauerOffen.filter((m) => m.art === 'geplant'), dOhne = a.dauerOffen.filter((m) => m.art !== 'geplant');
     const offen = a.offen.length + dOhne.length;   // geplante Daueraufträge werden zum Bestellschluss automatisch bestellt
     const hinweise = (dOhne.length ? 1 : 0) + (a.ohneNr.length ? 1 : 0) + (a.nachtraege ? 1 : 0) + (a.ohneStamm ? 1 : 0);
-    const geaendert = a.nachtraege - a.abgesagt.length;
+    const geaendert = a.nachtraege - abgesagt.length;
     const stueck = a.zeilen.reduce((s, r) => s + r.menge, 0);
     const eb = $('#rw-a-erfasst');
     eb.hidden = !a.exportiert; eb.querySelector('span').textContent = a.erfasst ? 'In WinAB erfasst ✓' : 'Als in WinAB erfasst markieren';
@@ -1246,7 +1263,7 @@
         <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Je Lieferweg</h2></div>${balken(a.lieferwege, '')}</section>
         <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Je Mitarbeiter</h2></div>${balken(a.personen, 'person')}</section>
       </div>
-      ${a.abgesagt.length ? `<div class="rw-hinweisleiste"><span><b>Nach dem Excel abgesagt (${a.abgesagt.length}):</b> ${esc(a.abgesagt.map((m) => `${m.ort}${m.kdNr ? ` (Kd. ${m.kdNr})` : ''}: ${mengenText(m.mengen)}`).join(' · '))} – in WinAB stornieren. Der Hinweis bleibt, bis die Woche als in WinAB erfasst markiert ist.</span></div>` : ''}
+      ${abgesagt.length ? `<div class="rw-hinweisleiste"><span><b>Nach dem Excel abgesagt (${abgesagt.length}):</b> ${esc(abgesagt.map((m) => `${m.ort}${m.kdNr ? ` (Kd. ${m.kdNr})` : ''}: ${mengenText(m.mengen)}`).join(' · '))} – in WinAB stornieren. Der Hinweis bleibt, bis die Woche als in WinAB erfasst markiert ist.</span></div>` : ''}
       ${dGeplant.length ? `<div class="rw-hinweisleiste grau"><span><b>Daueraufträge zum Bestellschluss (${dGeplant.length}):</b> ${esc(dGeplant.map((m) => m.ort).join(', '))} – werden automatisch bestellt (spätestens beim Excel).</span></div>` : ''}
       ${dOhne.length ? `<div class="rw-hinweisleiste"><span><b>Daueraufträge ohne Bestellung (${dOhne.length}):</b> ${esc(dOhne.map((m) => `${m.ort} (${m.zustaendig || 'niemand'})`).join(', '))} – nicht automatisch (Markt ruhend oder Excel schon erstellt), nicht im Export. Bei Bedarf von Hand bestellen.</span></div>` : ''}
       ${a.offen.length ? `<div class="rw-hinweisleiste grau"><span><b>${maerkte(a.offen.length)} ohne Antwort:</b> ${esc(a.offen.slice(0, 12).map((m) => m.ort).join(', '))}${a.offen.length > 12 ? ' …' : ''}</span></div>` : ''}

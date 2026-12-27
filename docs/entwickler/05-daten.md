@@ -951,7 +951,7 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
 - **`rewe-maerkte`**: `{"rev": 5, "liste": [{"id": "m…", "rev": 3, "kdNr": "<WinAB-Kd.-Nr.>", "reweNr": "", "name": "…", "strasse": "", "plz": "",
   "ort": "…", "region": "", "telefon": "", "kauf": "regelmaessig|gelegentlich|interessiert|kein_interesse|ruhend|ausgelistet",
   "zustaendig": [{"ab": "2026-01", "nutzer": "u…|"}], "lieferweg": [{"ab": "2026-01", "id": "l…"}], "dauer": {"rhythmus": 0-4|6|8,
-  "mengen": {…}, "ab": "JJJJ-WW", "pauseBis": "", "pauseVon"?: "JJJJ-WW", "bis"?: "JJJJ-WW"}, "abfragetag": "mo…fr|", "ansprechpartner": [{"name": "…", "rolle": "", "telefon": "",
+  "mengen": {…}, "ab": "JJJJ-WW", "pauseBis": "", "pauseVon"?: "JJJJ-WW", "bis"?: "JJJJ-WW"}, "dauerGiltAb"?: "JJJJ-WW", "abfragetag": "mo…fr|", "ansprechpartner": [{"name": "…", "rolle": "", "telefon": "",
   "email": ""}], "hinweis": "", "erstellt": {…}, "geaendert": {…}}]}`. `zustaendig` und `lieferweg` sind „ab KW“-Historien (gilt der
   letzte Eintrag mit `ab` ≤ KW). Steht die Kd.-Nr. im Kundenstamm der Verwaltung, kommen Name, Anschrift und Telefon von dort.
   `hinweis` bis 4.000 Zeichen (seit 03.11.2026, vorher 1.000; mehrzeilig).
@@ -966,6 +966,9 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   Takt (erste Lieferung), Pause von `pauseVon` bis einschließlich `pauseBis` (ohne `pauseVon` gilt sie sofort – so wie vorher),
   `bis` = läuft bis einschließlich dieser KW. `pauseVon` und `bis` stehen nur im Speicher, wenn sie gesetzt sind (GR-006); fehlen sie,
   liest der Code leere Werte. Die Oberfläche rechnet die Lieferwochen mit derselben Regel wie `rw_dauer_naechste`.
+  `dauerGiltAb` (seit 27.12.2026, fehlt = keine Grenze) setzt der Server bei jeder Änderung von Dauerauftrag oder Kaufbereitschaft auf die
+  Abfragewoche: Davor ist der geänderte Auftrag nicht fällig, er bestellt also nichts rückwirkend für die geschlossene Woche. Wählt jemand
+  dabei eine frühere erste Lieferung (`ab`), gilt er ab dieser. Die Vorversion übergeht das Feld.
 - **`rewe-wochen/<Jahr>`** (ein Dokument je ISO-Jahr): `{"rev": 9, "maerkte": {"m…": {"45": {"s": "bestellt|kein|ne|pause", "m": {"rb": 2},
   "ob": true?, "n": "<Notiz>"?, "lw": "l…", "zu": "u…", "zuName": "…", "q": "hand|dauer|excel", "r": 2, "t": "…", "von": "…", "vonId": "u…",
   "nachtrag": true?, "auto": true?}}}, "abschluss": {"45": {"exportiert": {"t", "von", "vonId", "zeilen", "stueck"}, "erfasst": {"t", "von", "vonId"}|null, "uebergeben"?: {"m…": {"rb": 3}}}}}`.

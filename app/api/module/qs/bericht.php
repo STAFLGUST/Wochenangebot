@@ -232,7 +232,7 @@ function qs_bericht_periode(string $art, string $per): string
 }
 function qs_bericht_monat(string $m): string { return ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'][(int)substr($m, 5, 2) - 1] . ' ' . substr($m, 2, 2); }
 function qs_xl_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv($n - 1, 26)) $s = chr(65 + ($n - 1) % 26) . $s; return $s; }
-function qs_xl_text(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES, 'UTF-8'); }
+function qs_xl_text(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8'); }
 /* Stile: 0 Standard, 1 Kopfzeile, 2 Titel, 3 Hinweis, 4 fett, 5 Prozent, 6 Text mit Umbruch */
 function qs_xl_stile(): string
 {
