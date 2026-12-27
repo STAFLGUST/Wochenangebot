@@ -497,7 +497,8 @@ Entwurf danach (`OfferCore.nachKategorien`: VK-Gruppe der Angebotsgruppe `groups
 Artikel – einmal gemerkt; Abschnitt `section` = Kategorie; Gruppen ohne Kategorie am Ende ohne Abschnitt; Artikel in der
 Reihenfolge ihrer Basisgruppen; ein Artikel mit eigener Gruppe je Angebot `gruppen`, der zwischen Artikeln anderer
 Basisgruppen steht, bleibt hinter seinem Vorgänger). Leer =
-Reihenfolge von Hand wie früher.
+Reihenfolge von Hand wie früher. Ohne Recht auf die Stammdaten kommen die VK-Gruppen der Artikel aus `angebot_artikel`; sind sie
+gar nicht bekannt (Netzfehler), ordnet der Editor nicht (`nachKategorienOrdnen`), sonst fielen alle Gruppen aus ihrer Kategorie.
 
 **`stammdaten`**: Artikelstammdaten aus `clean_master()`.
 `{"rev": 12, "updatedAt": "…", "updatedBy": "…", "articles": [{"code": "1001", "name": "Testartikel Rinderhüfte", "category": "Rind", "origin": "DE", "condition": "frisch", "vkGruppe?": "200", "gtin?": "4000000000000", "nameWawi?": "Testartikel Hüfte, DE, frisch", "namen?": {"kunde-a": "Rinderhüfte Spezial"}}]}`.

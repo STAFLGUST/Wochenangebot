@@ -97,6 +97,7 @@ Eintrag. Lokal nachstellen, was ein CI-Teil ausführt: `WA_TEIL=2/3 python3 test
 | `smtp_test.py` | `TestSmtp(port, …)` – Test-Mailserver im Speicher (EHLO, optional STARTTLS/TLS, AUTH, `messages`); Empfänger `abgelehnt@…` werden mit 550 abgewiesen |
 | `testdaten.py` | Erwartungswerte aus den Fixtures berechnen (`angebot()`, `artikel()`, `preis()`, `de()` für deutsches Zahlenformat) – nie Preise oder Mengen fest eintragen |
 | `order_setup.py` | gemeinsame Vorbereitung der Bestellgruppen (Kunde mit Zugang, veröffentlichtes Angebot, Test-Mailserver) |
+| `angebot_hilfe.py` | `halten(seite, aktion)` hält Anfragen einer Aktion an (`da()` wartet darauf, `los()` schickt sie ab) – für alles, was während des Wartens geschieht; `klick_auf(seite, stelle)` klickt mit der Maus, auch auf gesperrte Elemente |
 | `versand_hilfe.py` | `veroeffentlichen(seite)` – veröffentlicht den gespeicherten Entwurf über das Modul Versand (`versand_start` → `versand_veroeffentlichen` mit Revision) und wartet, bis der offene Eingabebereich den Stand übernommen hat; für Gruppen, die „veröffentlicht“ nur als Zwischenschritt brauchen (die Seite muss als Mitarbeiter mit Zugang zum Versand angemeldet sein) |
 
 ### Unit-, Regelwerk- und Deploy-Tests

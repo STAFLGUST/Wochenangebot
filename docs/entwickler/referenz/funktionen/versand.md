@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-4 Dateien, 31 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+4 Dateien, 33 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/versand.php`
 
@@ -48,6 +48,7 @@ _STAFL-Plattform · Modul Versand – Wochenangebot und Kundenangebote veröffen
 **Fenster „Veröffentlichen“**
 
 - `pubZeichnen(filter)`
+- `aenderungenHolen()` – Änderungen und ihre Revision zum geladenen Stand (S.d) holen; Rückgabe: Antwort bei Fehler, sonst null
 - `pubOeffnen()`
 - `veroeffentlichen(knopf)`
 
@@ -90,3 +91,4 @@ _Modul Versand (app/module/versand/, Oberfläche versand.intern, Auftrag des Inh
 **Oberfläche**
 
 - `seite(user, password, pfad, vp, schema)`
+- `entwurf_preis(plus)` – Veröffentlichen ohne Modulzugang Angebot (sieht nur die Zahl): speichert inzwischen jemand, führt der zweite Klick zum Ziel

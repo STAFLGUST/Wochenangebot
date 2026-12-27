@@ -116,7 +116,7 @@ flowchart TD
 ```js
 window.WA = {
   importLeser: IMPORT_LESER,
-  $, $$, api, esc, icon, toast, confirmBox, dateTime, timeOnly, plural, fold, fmtNum, fmtInt, csvCell, ROLE_LABEL, offerName, offerShort,
+  $, $$, api, esc, icon, toast, confirmBox, gesperrt, dateTime, timeOnly, plural, fold, fmtNum, fmtInt, csvCell, ROLE_LABEL, offerName, offerShort,
   loadOffers, pendingCount, setView, renderWartungBanner, wartungBis, OSTD, may,
   get me() { return me; }, get offers() { return offers; }, get stdPublic() { return stdPublic; },
   /* … Getter/Setter für wartungSt, wartungEingabe … */
@@ -524,6 +524,10 @@ Der Editor hat bei ~280 Artikeln rund 12 000 Elemente. Deshalb zeichnet `renderG
 - **CSS:** `#groups > .gcard { content-visibility: auto; contain-intrinsic-size: auto 640px }` – Gruppen außerhalb des
   Bildschirms werden nicht gestylt, gesetzt und gezeichnet (beim Drucken aus).
 
+Gezeichnet wird nach einer Eingabe über `nachKlick()`: Klickt jemand nach dem Tippen direkt auf einen Knopf, löst das Drücken der
+Maustaste erst `change` aus – würde der Knopf da schon ersetzt, ginge der Klick verloren. `changed()` und `renderRemote()` zeichnen
+deshalb erst nach dem Loslassen, Fokus und Schreibmarke bleiben (`mitFokus`).
+
 Neue Funktionen im Editor halten das bei: Ausgabe einer Zeile nur über `rowHTML`/`stdCellHTML`/`variantCellHTML`, damit
 Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit Playwright: Zeit vom Klick bis zwei
 `requestAnimationFrame` später, Aufteilung über CDP `Performance.getMetrics`.
@@ -587,6 +591,14 @@ Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit P
   nicht – deshalb neue Dialoge als leeres Gerüst ins HTML schreiben.
 - `confirmBox(title, html, okLabel, danger)` → `Promise<boolean>` über `#dlg-confirm`. Der Text wird als HTML
   eingesetzt: Werte vorher mit `esc()` maskieren.
+- **Nach einem `await` gilt der alte Stand nicht mehr** (Befund 26.12.2026): Solange eine Rückfrage oder ein Fenster offen ist,
+  kann der Abgleich (`pullOnce`) `model` ersetzen, die Angebotsliste neu laden oder das gewählte Angebot verschwinden. Danach
+  deshalb Artikel, Gruppen und Listeneinträge über ihre ID neu holen (`iById`, `gById`), nie `indexOf` eines vorher gemerkten
+  Objekts oder einen gemerkten Zeilenindex benutzen. Ist das gewählte Angebot weg, schließt `loadOffers()` offene Fenster und
+  meldet es, damit nichts im Wochenangebot landet. Fenster, die einen ganzen Eintrag zurückschreiben, merken sich den Stand (bzw.
+  die Revision) beim Öffnen und zeigen bei Abweichung die neue Fassung (`saleAktuell`, `openWerbung`, `sonderangebote.js`).
+- `gesperrt(host, fn)` sperrt eine Ansicht (`inert`), solange `fn` auf den Server wartet: Die Antwort zeichnet sie neu, ein Klick
+  träfe bis dahin eine alte Zeile und eine Eingabe ginge still verloren (Angebote verwalten, Angebotskategorien, Einzelangebot).
 - `toast(msg, ms = 3200)` → `#toast` (`role="status"`, `aria-live="polite"`). Jeder Toast einer Seite (`[role=status]`
   mit Klasse `toast` bzw. `…-toast`) liegt als Popover in der obersten Ebene; `theme.js` holt ihn beim Öffnen eines Fensters
   erneut nach oben, damit er nicht hinter dem abgedunkelten Hintergrund verschwindet (Prüfung in `einheit`). Neue Toasts
@@ -696,7 +708,8 @@ Leiste senkrecht, schmal ist sie eine waagerechte Spur. Mit `body.bereich-import
   dieselbe Ansicht nur mit diesen Artikeln („Nur Änderungen“; ohne Vorwoche bzw. ohne Änderung ein Hinweis statt des ganzen
   Angebots). Das ist ein Anzeigefilter (`DATA.sicht` in `frontend.js`: Liste, Druck, CSV); Bestellwunsch und Merkliste rechnen
   mit dem ganzen Angebot (`DATA.items`). `assets/angebot-vorwoche.js` (`window.Vorwoche`) schlägt nur nach: `Vorwoche.html(it)` ist der Hinweis
-  „▼ 2,00“ / „▲ 1,00“ / „neu“, `Vorwoche.legende()` die Legende – beide `''` ohne Vergleich (Farben `--vw-g`/`--vw-t`/`--vw-n`
+  „▼ 2,00“ / „▲ 1,00“ / „neu“, `Vorwoche.legende()` die Legende (in der Merkliste ohne „Nur
+  Änderungen“, dort stehen alle gemerkten Artikel) – beide `''` ohne Vergleich (Farben `--vw-g`/`--vw-t`/`--vw-n`
   in `app.css`, hell und dunkel; im Druck die hellen Werte an `.pl-doc`). Der Hinweis steht immer am Ende der Namenszelle;
   Angebotsansicht: per CSS rechts in der Bezeichnung (Name einzeilig abgeschnitten); Karten und Tabelle (auch Bestellansicht):
   Pille unter dem Preis (`priceHTML`), Legende über der Liste. Druck: Hinweis absolut am Ende der Bezeichnung in der Höhe ihrer

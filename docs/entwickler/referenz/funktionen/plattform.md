@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-140 Dateien, 1442 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+141 Dateien, 1446 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -1401,6 +1401,15 @@ _Browser-Zwischenspeicher (Caddyfile, Abschnitt „zwischenspeichern“) mit ech
 - `hostport(p)`
 - `abruf(basis, pfad, kopf)`
 - `csp(pfad)`
+
+## `tests/e2e/angebot_hilfe.py`
+
+_Gemeinsame Hilfe der Tests für den Eingabebereich_
+
+- `halten(page, aktion)` – Anfragen einer Aktion anhalten.
+- `da()`
+- `los()`
+- `klick_auf(page, stelle)` – Klick mit der Maus auf die Mitte des Elements, auch wenn es gerade gesperrt ist (Playwrights click() wartete darauf).
 
 ## `tests/e2e/auth_helpers.py`
 
