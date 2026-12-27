@@ -16,7 +16,8 @@
 # Zustand in /var/lib/wochenangebot-ereignisse/ (nur root): stand.json (Zeiger des Journals, Zählerstände), meldung (zuletzt
 # angenommen). Nicht in sicherungen/: Der Zeiger gilt nur für das Journal dieses Servers und gehört in keine Sicherung.
 # Der neue Stand gilt erst, wenn die Anwendung die Meldung angenommen hat. Ist sie gerade nicht erreichbar (Release, Neustart),
-# holt der nächste Lauf alles nach. Test: tests/deploy/test_server_ereignisse.sh.
+# schickt der nächste Lauf zuerst dieselbe Meldung noch einmal und holt dann alles nach. Kam nur die Antwort nicht an, erkennt die
+# Anwendung die Meldung wieder und zählt nichts doppelt. Test: tests/deploy/test_server_ereignisse.sh.
 set -eu
 umask 077
 cd "$(dirname "$0")/.."
@@ -39,18 +40,27 @@ im_dienst() { # melden|aus
   case "$AUS" in *' Ende 0') AUS=${AUS% Ende 0} ;; *) return 1 ;; esac
 }
 
-jetzt() {
-  mkdir -p "$ZUSTAND" && chmod 700 "$ZUSTAND"
-  exec 9>"$ZUSTAND/sperre"
-  flock -n 9 || { echo "Ein anderer Lauf ist noch nicht fertig."; return 0; }
-  if ! timeout -k 5 200 python3 deploy/server_ereignisse.py "$ZUSTAND/stand.json" "$ZUSTAND/stand.neu" > "$ZUSTAND/meldung.neu"; then
-    echo "Sammeln abgebrochen. Der nächste Lauf holt es nach." >&2; return 1
-  fi
+senden() {
   if ! im_dienst melden < "$ZUSTAND/meldung.neu"; then
     printf '%s\n' "Die Anwendung hat die Meldung nicht angenommen. Der nächste Lauf holt es nach." "$AUS" >&2; return 1
   fi
   mv -f "$ZUSTAND/stand.neu" "$ZUSTAND/stand.json"
   mv -f "$ZUSTAND/meldung.neu" "$ZUSTAND/meldung"
+}
+
+jetzt() {
+  mkdir -p "$ZUSTAND" && chmod 700 "$ZUSTAND"
+  exec 9>"$ZUSTAND/sperre"
+  flock -n 9 || { echo "Ein anderer Lauf ist noch nicht fertig."; return 0; }
+  # Vom letzten Lauf nicht bestätigt: dieselbe Meldung noch einmal. Abgelehnt oder über eine Stunde alt: neu sammeln
+  if [ -f "$ZUSTAND/stand.neu" ] && [ "$(tail -n 1 "$ZUSTAND/meldung.neu" 2>/dev/null)" = ende ] && [ -n "$(find "$ZUSTAND/meldung.neu" -mmin -60)" ]; then
+    senden || case "$AUS" in *unvollständig*) ;; *) return 1 ;; esac
+  fi
+  rm -f "$ZUSTAND/stand.neu"
+  if ! timeout -k 5 200 python3 deploy/server_ereignisse.py "$ZUSTAND/stand.json" "$ZUSTAND/stand.neu" > "$ZUSTAND/meldung.neu"; then
+    echo "Sammeln abgebrochen. Der nächste Lauf holt es nach." >&2; return 1
+  fi
+  senden || return 1
   echo "$AUS"
 }
 

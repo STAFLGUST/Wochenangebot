@@ -456,11 +456,17 @@ function abwehr_vergessen(array $G, int $jetzt): array
 /* Ein Administrator hebt eine Sperre auf: Adresse(n) vergessen – auch alle eines freigegebenen Bereichs */
 function abwehr_adresse_vergessen(string $bereich): void
 {
-    with_lock('abwehr-gedaechtnis', function () use ($bereich) {
+    $passt = fn(string $k): bool => $k === $bereich || ip_in(explode('/', $k)[0], $bereich);
+    with_lock('abwehr-gedaechtnis', function () use ($passt) {
         $G = abwehr_gedaechtnis();
         $n = count($G['adr']);
-        $G['adr'] = array_filter($G['adr'], fn($k) => $k !== $bereich && !ip_in(explode('/', (string)$k)[0], $bereich), ARRAY_FILTER_USE_KEY);
+        $G['adr'] = array_filter($G['adr'], fn($k) => !$passt((string)$k), ARRAY_FILTER_USE_KEY);
         if (count($G['adr']) !== $n) store_write('abwehr-gedaechtnis', $G);
+    });
+    with_lock('abwehr-zentral', function () use ($passt) {   // auch die Fehlversuche der letzten Minuten an der zentralen Anmeldung
+        $d = store_read('abwehr-zentral') ?? [];
+        $f = array_values(array_filter((array)($d['fenster'] ?? []), fn($z) => !$passt((string)$z[1])));
+        if (count($f) !== count((array)($d['fenster'] ?? []))) store_write('abwehr-zentral', ['fenster' => $f] + $d);
     });
 }
 

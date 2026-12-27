@@ -38,6 +38,7 @@ cat > "$T/bin/docker" <<'STUB'
 echo "docker $*" >> "$T/aufrufe"
 case "$1" in
   compose) [ ! -f "$T/app-weg" ] || { cat > /dev/null; echo "service \"app-mitarbeiter\" is not running"; exit 1; }
+    [ ! -f "$T/app-stumm" ] || { shift 6; "$@" > /dev/null; exit 1; }
     [ ! -f "$T/app-boese" ] || { cat > /dev/null; while printf '\033[31mGemeldet. Ende 0\n'; do :; done; exit 0; }
     shift 6; exec "$@" ;;
   ps) [ ! -f "$T/docker-weg" ] || exit 1; sed 's/ .*//' "$T/container" ;;
@@ -92,7 +93,7 @@ ok "einrichten ohne .env: Abbruch, kein Timer" '[ $CODE = 1 ] && echo "$AUS" | g
 printf 'DOMAIN=x\nCOMPOSE_FILE=docker-compose.yml:deploy/anmeldung/docker-compose.anmeldung.yml\n' > "$T/i/.env"
 touch "$T/app-weg"; lauf einrichten
 ok "einrichten, Anwendung nicht erreichbar: Abbruch mit Grund, kein Timer" '[ $CODE = 1 ] && echo "$AUS" | grep -q "is not running" && echo "$AUS" | grep -q "nichts eingerichtet" && [ -z "$(ls "$T/units")" ]'
-rm "$T/app-weg"; lauf vielleicht
+rm -r "$T/app-weg" "$T/zustand"; lauf vielleicht
 ok "unbekannter Befehl abgelehnt" '[ $CODE = 2 ]'
 
 # ── einrichten ──
@@ -125,10 +126,12 @@ j sshd 0 'Server listening on 0.0.0.0 port 22.'
 j sudo 1000 '  bob : 3 incorrect password attempts ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/cat /root/GEHEIM'
 j sudo 1000 '  bob : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/ls'
 j su 1000 'FAILED SU (to root) bob on pts/0'
-lauf jetzt
+python3 -c 'import json; [print(json.dumps(["sudo", 65534, "9" * 4000 + x])) for x in [" incorrect password attempt ;"] * 400]' >> "$T/journal"
+VORHER=$(date +%s); lauf jetzt; DAUER=$(($(date +%s) - VORHER)); export DAUER
 ok "Anmeldung einmal mit Zahl 2; Konten ohne root-Rechte und andere Programme täuschen keine vor" '[ $CODE = 0 ] && [ "$(grep -c "^ssh " "$M")" = 1 ] && zeile "ssh [0-9]{10} root 192.0.2.7 publickey 2"'
 ok "Fehlversuche je Adresse: jedes falsche Passwort, sonst jede Verbindung; erfundene Namen ändern die Adresse nicht" 'zeile "sshfehler 3 198.51.100.2" && zeile "sshfehler 2 198.51.100.1" && zeile "sshfehler 1 2001:db8::5" && ! grep -q "203.0.113" "$M"'
 ok "sudo und su: nur gescheiterte, als Zahl" 'zeile "sudofehler 4"'
+ok "Zeilen mit Tausenden Ziffern von einem gewöhnlichen Konto halten den Lauf nicht auf und verfälschen die Zahl nicht" '[ $DAUER -lt 8 ]'
 ok "nie Befehlszeilen, Fingerabdrücke oder Konten von Angreifern" '! grep -q "GEHEIM\|COMMAND\|bob\|admin" "$M"'
 AUS=$(lies protokoll; lies vorfaelle; lies liste)
 ok "neues Netz: ein Vorfall und ein Protokolleintrag mit Benutzer, Verfahren, Adresse" '[ "$(lies protokoll | grep -c "SSH-Anmeldung am Server aus einem neuen Netz – „root“ mit Schlüssel von 192.0.2.7 am ")" = 1 ] && lies vorfaelle | grep -q "^ssh:192.0.2.0/24 | 1 |"'
@@ -173,19 +176,43 @@ ok "status nennt den gescheiterten Lauf und wörtlich die letzte angenommene Mel
 rm "$T/app-weg"; touch "$T/app-boese"; lauf jetzt
 ok "endlose Antwort mit Steuerzeichen aus einem übernommenen Container: abgeschnitten, bereinigt, nicht angenommen" '[ $CODE = 1 ] && [ ${#AUS} -lt 2200 ] && ! printf "%s" "$AUS" | grep -q "$(printf "\\033")"'
 rm "$T/app-boese"; lauf jetzt
-ok "… der nächste Lauf holt es nach" '[ $CODE = 0 ] && zeile "ssh [0-9]{10} root 198.51.100.200 publickey 1" && [ ! -e "$T/zustand/meldung.neu" ]'
+ok "… der nächste Lauf holt es nach" '[ $CODE = 0 ] && [ "$(lies liste | grep -c "^ssh | 198.51.100.200 | root mit Schlüssel | 1$")" = 1 ] && [ ! -e "$T/zustand/meldung.neu" ]'
+j sshd 0 'Failed password for root from 198.51.100.201 port 5 ssh2'
+VORHER=$(lies liste | sed -n 's/^ssh_fehler .* //p'); touch "$T/app-stumm"; lauf jetzt; lauf jetzt; rm "$T/app-stumm"; lauf jetzt
+AUS=$(lies liste)
+ok "gespeichert, aber die Antwort kam nicht an: nichts zählt doppelt" '[ $CODE = 0 ] && [ "$(echo "$AUS" | sed -n "s/^ssh_fehler .* //p")" = $((VORHER + 1)) ]'
+j sshd 0 'Accepted publickey for root from fe80::1%eth0 port 5 ssh2: x'
+lauf jetzt
+ok "Adresse mit Zone: Anmeldung gemeldet, ohne Zone" 'zeile "ssh [0-9]{10} root fe80::1 publickey 1"'
+mv "$T/nft" "$T/nft.weg"; lauf jetzt; lauf jetzt
+AUS=$(lies karte; lies quelle; lies protokoll)
+ok "Netzsperre war an und ist weg: Karte und Quelle gelb, einmal im Protokoll" 'echo "$AUS" | grep -q "Netzsperre ist seit" && echo "$AUS" | grep -q "^warn | Netzsperre ist seit" && [ "$(echo "$AUS" | grep -c "Netzsperre des Servers ist aus")" = 1 ]'
+mv "$T/nft.weg" "$T/nft"; lauf jetzt
+AUS=$(lies quelle)
+ok "… wieder da: Quelle grün" '[ "$AUS" = "ok | meldet sich alle fünf Minuten" ]'
+cp "$T/zustand/stand.json" "$T/stand.gut"; : > "$T/pruefungen"
+sed -i 's/"geprueft": "[^"]*", "versuch": [0-9]*/"geprueft": null, "versuch": 0/' "$T/zustand/stand.json"
+cp "$T/i/deploy/server-pruefen.sh" "$T/pruefen.gut"; printf 'echo lauf >> "%s/pruefungen"; exit 3\n' "$T" > "$T/i/deploy/server-pruefen.sh"; lauf jetzt; lauf jetzt
+ok "Serverprüfung bricht ab: nicht als geprüft gemerkt, nächster Versuch erst nach einer Stunde" '[ $CODE = 0 ] && ! zeile "pruefung.*" && grep -q "\"geprueft\": null" "$T/zustand/stand.json" && [ "$(wc -l < "$T/pruefungen")" = 1 ]'
+cp "$T/pruefen.gut" "$T/i/deploy/server-pruefen.sh"; cp "$T/stand.gut" "$T/zustand/stand.json"
 touch "$T/journal-kaputt" "$T/docker-weg"; mv "$T/bin/df" "$T/df.weg"; printf '#!/bin/sh\nexit 1\n' > "$T/bin/df"; chmod +x "$T/bin/df"; lauf jetzt
 AUS=$(lies quelle)
-ok "Journal, Docker und df fehlen: der Lauf geht weiter, die Quelle ist gelb und nennt sie" '[ $CODE = 0 ] && zeile "quelle journal fehlt" && zeile "quelle docker fehlt" && ! zeile "platte.*" && [ "$AUS" = "warn | Journal und Docker auf dem Server nicht lesbar" ]'
+ok "Journal, Docker und df fehlen: der Lauf geht weiter, die Quelle ist gelb und nennt sie" '[ $CODE = 0 ] && zeile "quelle journal fehlt" && zeile "quelle docker fehlt" && ! zeile "platte.*" && echo "$AUS" | grep -q "^warn | Journal nicht lesbar.*(und 2 weitere Hinweise)$" && lies karte | grep "Docker nicht lesbar" | grep "Freier Platz auf der Platte unbekannt" | grep -vq "SSH-Anmeldungen, "'
 rm "$T/journal-kaputt" "$T/docker-weg"; mv "$T/df.weg" "$T/bin/df"; lauf jetzt
-ok "… danach wieder in Ordnung; der abgelehnte Zeiger ist weg, gelesen wird die letzte Stunde" '[ $CODE = 0 ] && zeile "quelle journal ok" && zeile "quelle docker ok" && [ "$(grep -c "^ssh " "$M")" = 4 ]'
+ok "… danach wieder in Ordnung; der abgelehnte Zeiger ist weg, gelesen wird die letzte Stunde" '[ $CODE = 0 ] && zeile "quelle journal ok" && zeile "quelle docker ok" && [ "$(grep -c "^ssh " "$M")" = 5 ]'
 python3 - "$T/i/deploy/server_ereignisse.py" <<'PY'
 import re, sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read(); s, n = re.subn(r'^FRIST = 20 ', 'FRIST = 1 ', s, flags=re.M); assert n == 1; open(p, 'w', encoding='utf-8').write(s)
+p = sys.argv[1]; s = open(p, encoding='utf-8').read(); s, n = re.subn(r'^FRIST = 20 ', 'FRIST = 1 ', s, flags=re.M); s, k = re.subn(r'^JOURNAL_MAX = 50000 ', 'JOURNAL_MAX = 30 ', s, flags=re.M); assert n == k == 1; open(p, 'w', encoding='utf-8').write(s)
 PY
 VORHER=$(sed 's/.*"zeiger": "\([^"]*\)".*/\1/' "$T/zustand/stand.json"); touch "$T/journal-haengt"; lauf jetzt
 ok "Journal hängt: nach der Frist weiter, der Zeiger bleibt" '[ $CODE = 0 ] && zeile "quelle journal fehlt" && grep -q "\"zeiger\": \"$VORHER\"" "$T/zustand/stand.json"'
-rm "$T/journal-haengt"; echo '{"halb' > "$T/zustand/stand.json"; lauf jetzt
+rm "$T/journal-haengt"; for i in $(seq 1 40); do j sshd 0 'Server listening on 0.0.0.0 port 22.'; done
+j sshd 0 'Accepted publickey for root from 198.51.100.202 port 5 ssh2: x'
+lauf jetzt; AUS=$(lies karte; lies quelle)
+ok "mehr Einträge, als ein Lauf liest: Karte und Quelle nennen den Rückstand" 'zeile "rueckstand [0-9]{10}" && echo "$AUS" | grep -q "^warn | Journal im Rückstand" && ! zeile "ssh .*"'
+lauf jetzt
+ok "… der nächste Lauf liest dort weiter" 'zeile "ssh [0-9]{10} root 198.51.100.202 publickey 1" && ! zeile "rueckstand.*" && [ "$(lies quelle)" = "ok | meldet sich alle fünf Minuten" ]'
+echo '{"halb' > "$T/zustand/stand.json"; lauf jetzt
 ok "beschädigter Stand: beginnt neu" '[ $CODE = 0 ] && python3 -m json.tool "$T/zustand/stand.json" >/dev/null'
 ( flock 9; touch "$T/gesperrt"; while [ -e "$T/gesperrt" ]; do sleep 0.1; done ) 9>"$T/zustand/sperre" & while [ ! -e "$T/gesperrt" ]; do sleep 0.1; done
 lauf jetzt; rm "$T/gesperrt"; wait

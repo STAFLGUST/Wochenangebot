@@ -255,6 +255,10 @@ _Server im Sicherheitszentrum (lib/server-lage.php, Modul Sicherheit → Abwehr;
 
 **Container, Platte, Serverprüfung**
 
+**Erraten, Uhr**
+
+**Lücken**
+
 **Erfundenes und Beschädigtes**
 
 **Stumm, belegte Datenbank, ausschalten**
