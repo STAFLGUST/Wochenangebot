@@ -139,6 +139,15 @@ with sync_playwright() as p:
     namen = [x.input_value() for x in a.locator('.ak-name').all()]
     check('Eingaben während des Speicherns gehen nicht still verloren', namen == [k['name'] for k in doc('angebotskategorien')['kategorien']] and not any('XX' in n for n in namen), namen)
 
+    # Umbenennen und direkt „Speichern“ klicken: der erste Klick wirkt (R2B-11)
+    alt = a.locator('.ak-name').nth(0).input_value()
+    a.locator('.ak-name').nth(0).click(); a.keyboard.press('End'); a.keyboard.type(' neu')
+    check('Knopf „Speichern“ schon beim Tippen frei', a.locator('#ak-speichern').is_enabled())
+    klick_auf(a, a.locator('#ak-speichern')); a.wait_for_selector('#ak-stand:not(:has(.ak-offen))')
+    check('erster Klick nach dem Tippen speichert', doc('angebotskategorien')['kategorien'][0]['name'] == alt + ' neu', doc('angebotskategorien')['kategorien'][0]['name'])
+    a.locator('.ak-name').nth(0).fill(alt); a.locator('.ak-name').nth(0).press('Tab')
+    a.click('#ak-speichern'); a.wait_for_selector('#ak-stand:not(:has(.ak-offen))')
+
     # ---------- Editor: Aufbau nach den Kategorien ----------
     a.click('#vt-edit'); a.wait_for_selector('#groups [data-gf="vk"]')
     s = gsec(a)

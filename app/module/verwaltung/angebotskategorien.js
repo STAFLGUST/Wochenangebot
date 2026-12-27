@@ -32,14 +32,16 @@
     try { anzahl = (await api('vkgruppen')).artikel || {}; } catch { anzahl = {}; }
   }
   function markieren() { geaendert = true; render(); }
+  const standHTML = () => `${plural(entwurf.length, 'Kategorie', 'Kategorien')} · ${daten.vk.length - frei().length} von ${plural(daten.vk.length, 'VK-Gruppe', 'VK-Gruppen')} zugeordnet${geaendert ? ' · <strong class="ak-offen">nicht gespeichert</strong>' : ''}`;
+  const knoepfe = (an = geaendert) => { for (const id of ['#ak-speichern', '#ak-verwerfen']) $(id).disabled = !an; };
 
   function render() {
     const el = host();
     if (!el) return;
     const edit = may('stammdaten.bearbeiten');
-    const f = frei(), n = daten.vk.length - f.length;
+    const f = frei();
     const vorschlagDa = !!(W.angebot && W.angebot.kategorienVorschlag);
-    const stand = `${plural(entwurf.length, 'Kategorie', 'Kategorien')} · ${n} von ${plural(daten.vk.length, 'VK-Gruppe', 'VK-Gruppen')} zugeordnet${geaendert ? ' · <strong class="ak-offen">nicht gespeichert</strong>' : ''}`;
+    const stand = standHTML();
     el.innerHTML = `
       ${edit ? `<div class="ed-toolbar ak-leiste">
         <span class="ak-stand" id="ak-stand">${stand}</span>
@@ -152,14 +154,19 @@
     if (!may('stammdaten.bearbeiten')) return;
     if (t.dataset.ak === 'name') {
       const i = Number(t.closest('.ak-kat').dataset.k), name = t.value.replace(/\s+/g, ' ').trim();
-      if (!name) { t.value = entwurf[i].name; toast('Die Kategorie braucht eine Bezeichnung.'); return; }
-      if (entwurf.some((k, x) => x !== i && fold(k.name) === fold(name))) { t.value = entwurf[i].name; toast(`Die Kategorie „${name}“ gibt es schon.`); return; }
-      entwurf[i].name = name; markieren(); return;
+      const falsch = !name ? 'Die Kategorie braucht eine Bezeichnung.' : entwurf.some((k, x) => x !== i && fold(k.name) === fold(name)) ? `Die Kategorie „${name}“ gibt es schon.` : '';
+      if (falsch) { t.value = entwurf[i].name; toast(falsch); knoepfe(); return; }
+      // nicht neu zeichnen: Wer nach dem Tippen direkt auf einen Knopf klickt, träfe sonst einen gerade ersetzten
+      entwurf[i].name = t.value = name; geaendert = true; knoepfe();
+      $('#ak-stand').innerHTML = standHTML();
+      for (const o of host().querySelectorAll(`[data-ak="zu"] option[value="${i}"]`)) o.textContent = name;
+      return;
     }
     if (t.dataset.ak === 'v-dazu' && t.value) { entwurf[Number(t.closest('.ak-kat').dataset.k)].vk.push(t.value); markieren(); return; }
     if (t.dataset.ak === 'zu' && t.value !== '') { entwurf[Number(t.value)].vk.push(t.closest('li[data-v]').dataset.v); markieren(); }
   });
   host() && host().addEventListener('input', (e) => {
+    if (e.target.dataset.ak === 'name') knoepfe(true);   // schon beim Tippen: ein gesperrter Knopf nähme den ersten Klick nicht an
     if (e.target.id !== 'ak-q') return;
     q = e.target.value;
     const l = $('#ak-freiliste');

@@ -219,6 +219,25 @@ with sync_playwright() as pw:
         eigener_preis(oid, {I1, I2})
     a.reload(); a.wait_for_selector('#screen-editor:not([hidden]) tr[data-id]'); wait_saved(a)
 
+    # Preis tippen und direkt woanders hinklicken: der erste Klick wirkt, die Eingabe bleibt (R2B-11)
+    def tippen_und_klicken(iid, wert, ziel):
+        pin(a, iid).click(); a.keyboard.press('Control+A'); a.keyboard.type(wert)
+        ziel = a.locator(ziel); ziel.scroll_into_view_if_needed(); b = ziel.bounding_box()
+        a.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); a.mouse.down(); a.mouse.up()
+
+    zeile = lambda iid: f'tr[data-id="{iid}"] '
+    tippen_und_klicken(I3, '31,01', zeile(I3) + '[data-act="sale"]')
+    check('first click after typing opens the recommendation window', a.locator('#dlg-sale[open]').count() == 1)
+    a.click('#sale-body [data-close]')
+    tippen_und_klicken(I3, '31,02', zeile(I3) + 'input[data-f="name"]')
+    a.wait_for_function("iid => { const x = document.activeElement; return x.isConnected && x.dataset.f === 'name' && x.closest('tr').dataset.id === iid; }", arg=I3)
+    a.keyboard.press('End'); a.keyboard.type('X'); a.keyboard.press('Enter')
+    tippen_und_klicken(I3, '31,03', '[data-offer="markt"]')
+    check('first click after typing switches the offer', a.inner_text('#oh-name') == 'Markt')
+    a.click('[data-offer="std"]'); wait_saved(a)
+    n = stand()[I3]
+    check('typed prices and name kept', price(liste()[1], I3) == 31.03 and n['name'].endswith('X') and pin(a, I3).input_value() == '31,03', (n['price'], n['name']))
+
     vorher = stand()
     a.click(f'tr[data-id="{I1}"] [data-act="item"]'); a.click('#item-body [data-ia="del"]'); a.wait_for_selector('#dlg-confirm[open]')
     fremd(lambda m: set_price(m, ANDERER, 71.01))

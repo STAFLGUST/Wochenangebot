@@ -640,6 +640,31 @@
     });
   }
 
+  /* Neu zeichnen, ohne einen Klick zu verlieren: Wer nach einer Eingabe direkt woanders hinklickt, löst mit dem Drücken der
+     Maustaste erst „change“ aus. Würde der Knopf da schon ersetzt, käme der Klick nirgends an – deshalb wartet das Zeichnen
+     bis nach dem Loslassen. Auswahllisten und Rechtsklick melden das Loslassen nicht zuverlässig und warten nie. */
+  let maus = false;
+  const wartend = new Map();   // Schlüssel → Auftrag; je Schlüssel zählt der letzte
+  function nachKlick(schluessel, fn) { if (maus) wartend.set(schluessel, fn); else { wartend.delete(schluessel); fn(); } }
+  function mausLos() {
+    maus = false;
+    if (!wartend.size) return;
+    setTimeout(() => mitFokus(() => { const l = [...wartend.values()]; wartend.clear(); for (const fn of l) fn(); }), 0);
+  }
+  document.addEventListener('mousedown', (e) => { maus = e.button === 0 && !e.target.closest('select'); }, true);
+  for (const t of ['mouseup', 'dragend', 'contextmenu']) document.addEventListener(t, mausLos, true);
+  window.addEventListener('blur', mausLos);
+  /* fn zeichnet neu; Fokus und Schreibmarke bleiben im selben Feld (Kopfdaten, Artikelzeile, Gruppenkopf) */
+  function mitFokus(fn) {
+    const a = document.activeElement, z = a.closest('tr[data-id], [data-gid]');
+    const feld = /^m-/.test(a.id) ? '#' + a.id : z && a.dataset.f ? `tr[data-id="${CSS.escape(z.dataset.id)}"] [data-f="${a.dataset.f}"]`
+      : z && a.dataset.gf ? `[data-gid="${CSS.escape(z.dataset.gid)}"] [data-gf="${a.dataset.gf}"]` : null;
+    let sel = null; try { sel = [a.selectionStart, a.selectionEnd]; } catch { /* kein Textfeld */ }
+    fn();
+    const n = feld && $(feld);
+    if (n) { n.focus(); try { if (sel && sel[0] != null) n.setSelectionRange(sel[0], sel[1]); } catch { /* kein Textfeld */ } }
+  }
+
   /* Ansicht sperren, solange fn auf den Server wartet: die Antwort zeichnet sie neu – ein Klick träfe bis dahin eine Zeile des
      alten Stands, und Eingaben während des Speicherns gingen still verloren */
   async function gesperrt(host, fn) {
@@ -1259,13 +1284,12 @@
     werbungBereinigen();
     gruppenBereinigen();
     diff = C.diffOffers(published, model);
-    if (opts.render) renderGroups(); else if (opts.row) updateRow(opts.row);
-    renderMhd();
+    if (opts.render) nachKlick('gruppen', renderGroups); else if (opts.row) nachKlick('zeile ' + opts.row, () => updateRow(opts.row));
+    nachKlick('leisten', () => { renderMhd(); renderOfferBar(); });
     if (prevKey !== `${model.meta.year}-${model.meta.week}`) loadPrev().then(refreshAux, () => {});
     renderChanges();
     renderMetaInfo();
     updatePublishBtn();
-    renderOfferBar();
     setSaveState('pending');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, 700);
@@ -1392,22 +1416,18 @@
   function renderRemote(ids) {
     if (ids) pendingRemote = [...new Set([...(pendingRemote || []), ...ids])];
     if (!pendingRemote || editingNow()) return;
+    if (maus) { nachKlick('fremd', renderRemote); return; }
     const hit = pendingRemote;
     pendingRemote = null;
-    const a = document.activeElement;
-    const tr = a && a.closest ? a.closest('tr[data-id]') : null;
-    const f = a && a.dataset ? a.dataset.f : null;
-    const metaId = a && /^m-/.test(a.id || '') ? a.id : null;
-    let sel = null; try { sel = [a.selectionStart, a.selectionEnd]; } catch { /* kein Textfeld */ }
-    renderMeta();
-    diff = C.diffOffers(published, model);
-    renderOfferBar();
-    renderGroups();
-    renderMhd();
-    renderChanges();
-    updatePublishBtn();
-    const n = tr && f ? $(`tr[data-id="${CSS.escape(tr.dataset.id)}"] [data-f="${f}"]`) : metaId ? $('#' + metaId) : null;
-    if (n) { n.focus(); try { if (sel && sel[0] != null) n.setSelectionRange(sel[0], sel[1]); } catch { /* kein Textfeld */ } }
+    mitFokus(() => {
+      renderMeta();
+      diff = C.diffOffers(published, model);
+      renderOfferBar();
+      renderGroups();
+      renderMhd();
+      renderChanges();
+      updatePublishBtn();
+    });
     for (const id of hit) {
       const row = $(`tr[data-id="${CSS.escape(id)}"]`);
       if (row) { row.classList.add('remote-hit'); setTimeout(() => row.classList.remove('remote-hit'), 2600); }
