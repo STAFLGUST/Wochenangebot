@@ -892,7 +892,7 @@
     const gewaehlt = $$('#lesen-ergebnis [data-ort]:checked').map((el) => orte[Number(el.dataset.ort)]);
     if (!gewaehlt.length) return;
     const w = werte($('#lesen-inhalt'));   // Container, Lieferant und Ablage wie jetzt im Fenster, nicht wie beim Prüfen
-    const r = await api('containerimport_eudr_betriebe_save', { sendung: w.sendung, betriebe: gewaehlt.map((o) => ({ ...o.eingabe, quelle: { ...o.eingabe.quelle, lieferant: w.lieferant }, id: o.bekannt, rev: o.bekanntRev })) });
+    const r = await api('containerimport_eudr_betriebe_save', { sendung: w.sendung, betriebe: gewaehlt.map((o) => ({ ...o.eingabe, quelle: { ...o.eingabe.quelle, lieferant: w.lieferant || undefined }, id: o.bekannt, rev: o.bekanntRev })) });
     if (!uebernehmen(r, 'Die Farmer konnten nicht gespeichert werden')) return;
     const pruefsummen = new Set(gewaehlt.map((o) => o.quelle.sha256));
     const originale = w.qm ? [...dateien].filter(([sha]) => pruefsummen.has(sha)) : [];

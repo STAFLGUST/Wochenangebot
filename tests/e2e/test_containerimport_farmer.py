@@ -214,6 +214,10 @@ v, st, r = einlesen({'art': 'geojson', 'datei': 'EUDR_P-290090.geojson', 'sha256
 check('Eigene Datei für TRACES wieder eingelesen: jeder Farmer an Name und Nummer erkannt, auch zwei auf derselben Fläche; Namen und Nummern bleiben',
       [b for _, b in zuordnung(v)] == [allein['id'], maria['id'], norte['id'], uno['id']] and st == 200 and v['dateien'][0]['hinweise'] == []
       and {b['id']: (b['name'], b['kennung']) for b in r['betriebe']} == vorher, (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error')))
+# Unterlagen ohne Lieferanten: der gespeicherte bleibt
+mit = geojson('lieferant.geojson', ('Mit Lieferant', -50.7)); einlesen(mit)
+v, st, r = einlesen({**mit, 'lieferant': ''})
+check('Erneut eingelesen ohne Angabe des Lieferanten: der gespeicherte bleibt am Farmer', st == 200 and betrieb('Mit Lieferant', r)['quelle']['lieferant'] == 'Frigorifico Beispiel', (st, betrieb('Mit Lieferant', r)['quelle']))
 # Länge und Breite vertauscht: fällt in jedem Land auf, sonst ginge eine Fläche im Meer oder in der Antarktis an TRACES
 ORTE = {'CO': (-74.1, 4.7), 'EC': (-79.0, -2.0), 'PE': (-75.0, -10.0), 'BY': (27.6, 53.9), 'MX': (-88.0, 20.5), 'NZ': (175.5, -38.0), 'PY': (-57.6, -25.2)}
 
@@ -397,6 +401,7 @@ with sync_playwright() as pw:
     e.wait_for_function("document.querySelector('#lesen-ergebnis').innerText.includes('Argentinien') && !document.querySelector('#lesen-ok').disabled")
     e.click('#lesen-ok'); e.wait_for_selector('#dlg-lesen', state='hidden')
     check('Einlesen: Land nach der Datei geändert – neu geprüft und so übernommen', betrieb('Estancia Später')['land'] == 'AR', betrieb('Estancia Später')['land'])
+    check('Einlesen: Feld Lieferant leer gelassen – der gespeicherte Lieferant bleibt am Farmer', betrieb('Estancia Später')['quelle']['lieferant'] == 'Lieferant danach', betrieb('Estancia Später')['quelle'])
     e.context.close()
 
     # Ungespeicherte Eingaben überstehen das Eintragen einer Gegenprüfung und das Abschließen

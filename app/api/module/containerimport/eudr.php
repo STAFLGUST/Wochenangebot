@@ -248,7 +248,7 @@ function eudr_betrieb_pruefen(array $b, ?array $alt): array
             'art' => eudr_wahl($q['art'] ?? null, EUDR_QUELLEN, 'Quelle', 'koordinaten'),
             'datei' => eudr_text($q['datei'] ?? '', 200, 'Dateiname'),
             'sha256' => $sha,
-            'lieferant' => eudr_text($q['lieferant'] ?? '', 120, 'Lieferant'),
+            'lieferant' => eudr_text($q['lieferant'] ?? $alt['quelle']['lieferant'] ?? '', 120, 'Lieferant'),
             'anbieter' => eudr_text($q['anbieter'] ?? '', 120, 'Ersteller des Berichts'),
             'bezug' => eudr_text($q['bezug'] ?? '', 40, 'Bezugssystem'),
             'korrekturen' => array_values(array_unique($korrekturen)),
@@ -566,7 +566,9 @@ function eudr_dateien_pruefen(array $dateien, array $liste): array
     $vergeben = []; $punkte = 0;
     foreach ($orte as [$n, $ort, $b, $ersatz]) {
         $alt = eudr_bekannt($b, isset($ort['name']), $bekannt, $vergeben, $vorbehalt);
-        $eingabe = ['geometrie' => $b['geometrie'], 'quelle' => $b['quelle']] + array_diff_key($ort, ['koordinaten' => 1]) + ($alt ? [] : ['name' => $ersatz]);
+        $quelle = $b['quelle'];
+        if ($quelle['lieferant'] === '') unset($quelle['lieferant']);   // nicht genannt: der gespeicherte bleibt
+        $eingabe = ['geometrie' => $b['geometrie'], 'quelle' => $quelle] + array_diff_key($ort, ['koordinaten' => 1]) + ($alt ? [] : ['name' => $ersatz]);
         if ($alt) {
             try { $b = ['nr' => $alt['nr']] + eudr_betrieb_pruefen($eingabe, $alt); }
             catch (InvalidArgumentException $e) { $aus[$n]['fehler'][] = (is_string($ort['name'] ?? null) ? $ort['name'] . ': ' : '') . $e->getMessage(); continue; }
