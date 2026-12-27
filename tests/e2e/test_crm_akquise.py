@@ -140,6 +140,10 @@ check('Import: Spalten nach genauer Überschrift – „Firma“ geht vor „Nam
       and d['zeilen'][0]['firma'] == 'Echte Firma GmbH' and d['zeilen'][0]['ort'] == '24103 Kiel', d)
 st, d = M.call('crm_akquise_import', {**IMP, 'grid': [['Name', 'PLZ'], ['Nur Name GmbH', '24103']]})
 check('Import: ohne Spalte „Firma“ gilt „Name“ als Firma', st == 200 and set(d['spalten']) == {'Firma', 'PLZ'} and d['zeilen'][0]['firma'] == 'Nur Name GmbH', d)
+st, d = M.call('crm_akquise_import', {**IMP, 'grid': [['Firma', 'Kontakt-E-Mail', 'Kontakt', 'Kontakttelefon', 'PLZ', 'Ort'], ['Musterfleischerei Nord', '', '', '', 'D-20095', 'Hamburg'],
+                                                      ['Andere Beispiel GmbH', 'chefin@andere.example', 'Frau Andere', '040 5550 77', 'DE 22113', 'Oststeinbek']]})
+check('Import: „Kontakt-E-Mail“ und „Kontakttelefon“ sind E-Mail und Telefon, nicht der Name; „D-20095“ ist 20095 – der Kunde wird erkannt (R3A)', st == 200
+      and d['spalten'] == ['Firma', 'E-Mail', 'Ansprechpartner', 'Telefon', 'PLZ', 'Ort'] and [(z['art'], z['ort']) for z in d['zeilen']] == [('kunde', '20095 Hamburg'), ('neu', '22113 Oststeinbek')], d)
 check('Import: ohne Namen der Liste → 422', M.call('crm_akquise_import', {**IMP, 'quelle': ' '})[0] == 422)
 check('Import: ohne Spalte „Firma“ → 422', M.call('crm_akquise_import', {**IMP, 'grid': [['Ort', 'PLZ'], ['Kiel', '24103']]})[0] == 422)
 check('Import: nur Kopfzeile → 422', M.call('crm_akquise_import', {**IMP, 'grid': [KOPF]})[0] == 422)

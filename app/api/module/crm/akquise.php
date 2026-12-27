@@ -92,11 +92,12 @@ function akq_worte(string $firma): array
 }
 /* Name zum Vergleichen: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung */
 function akq_name(string $firma): string { return implode('', akq_worte($firma)); }
-/* PLZ zum Vergleichen: ohne Leerzeichen und führende Nullen (Excel liest „01067“ als 1067) – leer, wenn keine Ziffer darin steht
-   („k. A.“ ist keine PLZ, an der sich etwas wiedererkennen ließe) */
+const AKQ_PLZ_LAND = '/^de?[\s-]*(?=\d{4,5}$)/i';   // Länderkennung vor einer deutschen PLZ: „D-20095“, „DE 20095“
+/* PLZ zum Vergleichen: ohne Länderkennung, Leerzeichen und führende Nullen (Excel liest „01067“ als 1067) – leer, wenn keine Ziffer
+   darin steht („k. A.“ ist keine PLZ, an der sich etwas wiedererkennen ließe) */
 function akq_plz(string $plz): string
 {
-    $plz = ltrim(preg_replace('/\s+/', '', $plz) ?? '', '0');
+    $plz = ltrim(preg_replace(['/\s+/', AKQ_PLZ_LAND], '', $plz) ?? '', '0');
     return preg_match('/\d/', $plz) ? $plz : '';
 }
 /* Wörter eines Firmennamens, an denen sich ein ähnlicher Name erkennen lässt: ab 3 Zeichen („am“, „e“ zählen nicht), jedes einmal */
@@ -609,6 +610,7 @@ function akq_spalten(array $kopf): array
     foreach ([AKQ_SPALTEN, AKQ_SPALTEN_ERSATZ] as $muster) {
         foreach ($kopf as $i => $zelle) {
             $k = mb_strtolower(akq_zelle($zelle));
+            $k = preg_replace('/^(ansprechpartner|kontakt|inhaber)[\s:-]*(?=e-?mail|mail|tel|phone)/u', '', $k) ?? $k;   // „Kontakt-E-Mail“ ist die E-Mail, nicht der Name
             if ($k === '' || in_array($i, $spalten, true)) continue;
             foreach ($muster as $f => $m) if (!isset($spalten[$f]) && preg_match($m, $k)) { $spalten[$f] = $i; break; }
         }
@@ -642,6 +644,7 @@ function akq_import_zeilen(array $grid, array $spalten, string $standard): array
         $row = [];
         foreach (akq_felder() as $f => [$max]) $row[$f] = mb_substr(isset($spalten[$f]) ? akq_zelle($z[$spalten[$f]] ?? '') : '', 0, $max);
         if (implode('', $row) === '') continue;
+        $row['plz'] = preg_replace(AKQ_PLZ_LAND, '', $row['plz']) ?? $row['plz'];
         if (preg_match('/^\d{4}$/', $row['plz']) && crm_land_de($row['land'])) $row['plz'] = '0' . $row['plz'];
         if ($row['email'] !== '' && filter_var($row['email'], FILTER_VALIDATE_EMAIL) === false) $row['email'] = '';
         $zeilen[] = [$n + 2, $row, (isset($spalten['bereich']) ? akq_bereich(akq_zelle($z[$spalten['bereich']] ?? '')) : '') ?: $standard];
