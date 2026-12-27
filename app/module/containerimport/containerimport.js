@@ -474,7 +474,17 @@
       bericht: { datum: w.b_datum, entwaldung: w.b_entwaldung, entwaldungHa: w.b_entwaldungHa, schutzgebiet: w.b_schutzgebiet, indigen: w.b_indigen, landnutzung: w.b_landnutzung, umwelt: w.b_umwelt, bilderBis: Number.isInteger(jahr) && jahr > 0 ? jahr : null },
     };
   }
+  /* Speichern baut das Fenster neu auf: Eine angefangene Gegenprüfung oder Anmerkung zum Quittieren (eigene Knöpfe) ginge dabei
+     verloren. true = es steht noch eine da (Hinweis gezeigt), dann wird nicht gespeichert */
+  function nochEinzutragen(name) {
+    const teil = $$(`#dlg-${name} [data-getippt]`).find((x) => $$('textarea, [name="p_bemerkung"], [name="p_verlustHa"]', x).some((f) => f.value.trim()));
+    if (!teil) return false;
+    toast(teil.id === 'gp' ? 'Die angefangene Gegenprüfung ist noch nicht eingetragen. Bitte zuerst „Gegenprüfung eintragen“ oder die Bemerkung leeren.'
+      : 'Die angefangene Anmerkung ist noch nicht übernommen. Bitte zuerst „Quittieren“ oder den Text leeren.', true);
+    return true;
+  }
   async function betriebSpeichern(zusatz = {}) {
+    if (nochEinzutragen('betrieb')) return;
     const id = $('#betrieb-inhalt').dataset.id, b = betrieb(id), noch = fensterMerken('betrieb');
     const r = await api('containerimport_eudr_betriebe_save', { betriebe: [{ ...betriebAusFenster(b, werte($('#betrieb-inhalt'))), ...zusatz }] });
     if (!uebernehmen(r, 'Der Farmer konnte nicht gespeichert werden')) return;
@@ -732,6 +742,7 @@
   }
   /* Container speichern; true = gespeichert und das Fenster zeigt den neuen Stand */
   async function sendungSpeichern(zusatz = {}) {
+    if (nochEinzutragen('sendung')) { sendungReiter('pruefung'); return false; }
     const noch = fensterMerken('sendung'), eingabe = sendungAusFenster(), nr = eingabe.dds.referenz, nummern = ($('#nummern-text') || { value: '' }).value.trim();
     const r = await api('containerimport_eudr_sendung_save', { ...eingabe, ...zusatz });
     if (!uebernehmen(r, 'Der Container konnte nicht gespeichert werden')) return false;
@@ -1014,6 +1025,7 @@
     e.target.click();     // Zeile einer Liste öffnen wie mit der Maus
   });
   document.addEventListener('input', (e) => {
+    const teil = e.target.closest('#gp, .ci-quittieren'); if (teil) teil.dataset.getippt = '';   // nochEinzutragen
     const { suche } = e.target.dataset;
     if (suche === undefined) return;
     S.suche[suche] = e.target.value;

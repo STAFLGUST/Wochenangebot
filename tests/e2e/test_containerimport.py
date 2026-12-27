@@ -757,7 +757,10 @@ with sync_playwright() as pw:
     check('Prüfung im Container: Wahl der Farmer, Portale samt LandMark, Formular', p.locator('#sendung-gp [data-gp-farmer]').count() == 2
           and 'landmarkmap.org' in p.eval_on_selector_all('#sendung-gp .ci-portale a', 'as => as.map(a => a.hostname).join()') and p.locator('#sendung-gp [name=p_portal]').count() == 1)
     gp_vorher = len(next(x for x in stand()['betriebe'] if x['id'] == p.evaluate("document.querySelector('#gp').dataset.id"))['pruefungen'])
-    p.select_option('#sendung-gp [name=p_portal]', 'landmark'); p.fill('#sendung-gp [name=p_bemerkung]', 'im Container geprüft'); p.press('#sendung-gp [name=p_bemerkung]', 'Enter')
+    p.select_option('#sendung-gp [name=p_portal]', 'landmark'); p.fill('#sendung-gp [name=p_bemerkung]', 'im Container geprüft')
+    p.click('#dlg-sendung button[type=submit]'); p.wait_for_function("document.querySelector('#ci-toast').textContent.includes('noch nicht eingetragen')")
+    check('Container speichern mit angefangener Gegenprüfung: Hinweis, nichts geht verloren', p.input_value('#sendung-gp [name=p_bemerkung]') == 'im Container geprüft')
+    p.press('#sendung-gp [name=p_bemerkung]', 'Enter')
     p.wait_for_function("(n) => document.querySelectorAll('#sendung-gp .ci-pruefungen li').length === n + 1", arg=gp_vorher)
     check('Prüfung im Container eingetragen (Enter im Feld trägt ein, speichert nicht den Container), Fenster bleibt offen und im Reiter „Prüfung“',
           p.is_visible('#st-pruefung') and p.locator('#dlg-sendung[open]').count() == 1 and 'Gegenprüfung eingetragen' in p.text_content('#ci-toast'))
