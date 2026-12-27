@@ -149,8 +149,9 @@
   }
   async function kontoLaden(id) {
     if (S.konto[id]) return S.konto[id];
-    const r = await api('leergut_konto', null, '&partner=' + encodeURIComponent(id));
+    const stand = S.konto, r = await api('leergut_konto', null, '&partner=' + encodeURIComponent(id));
     if (r.status === 401) { zeigeAnmeldung(); return null; }
+    if (S.konto !== stand) return kontoLaden(id);   // inzwischen neu geladen: die Antwort kann älter sein als der Stand der Seite
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Konto konnte nicht geladen werden'), true); return null; }
     S.konto[id] = r.data;
     return r.data;

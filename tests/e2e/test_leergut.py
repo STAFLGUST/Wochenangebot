@@ -1015,6 +1015,22 @@ with sync_playwright() as p:
     check('Oberfläche: storniert, Saldo wieder wie vorher, Zeile durchgestrichen', {x['id']: x for x in V.call('leergut_start')[1]['konten']}[SP]['saldo'] == saldo_sp
           and 'UI-Test doppelt' in text(pg, '#lg-k-detail'))
 
+    # Konto lädt noch, inzwischen wird gebucht: die alte Antwort kommt zuletzt an und darf die Buchung nicht wieder verdecken
+    alt_konto = []
+    pg.route('**/api/?action=leergut_konto&*', lambda x: x.continue_() if alt_konto else alt_konto.append((x, x.fetch())))
+    pg.goto('about:blank'); pg.goto(B + '/module/leergut/#konten/' + SP); pg.wait_for_selector('#lg-neu-bewegung')
+    pg.click('#lg-neu-bewegung'); pg.wait_for_selector('#dlg-bewegung[open]'); pg.select_option('#bw-partner', SP)
+    pg.fill('#bw-mengen [data-seite="a"][data-lm="e2"]', '3'); pg.fill('#bw-beleg', 'UI-LS-SPAET'); pg.click('#bw-form [type="submit"]'); zu(pg, '#dlg-bewegung')
+    pg.wait_for_function("(document.querySelector('#lg-k-detail')?.textContent || '').includes('UI-LS-SPAET')")
+    with pg.expect_response(lambda x: x.request == alt_konto[0][0].request):
+        alt_konto[0][0].fulfill(response=alt_konto[0][1])
+    pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('Konto: verspätete Antwort von vor der Buchung verdeckt sie nicht', 'UI-LS-SPAET' in text(pg, '#lg-k-detail'))
+    pg.unroute('**/api/?action=leergut_konto&*')
+    spaet = next(b for b in V.call('leergut_konto&partner=' + SP)[1]['bewegungen'] if b['beleg'] == 'UI-LS-SPAET')
+    assert V.call('leergut_bewegung_storno', {'id': spaet['id'], 'grund': 'UI-Test verspätet'})[0] == 200
+    pg.reload(); pg.wait_for_selector('#lg-k-detail .lg-saldo')
+
     # Auszug erfassen mit umgekehrtem Vorzeichen
     pg.click('[data-k-aktion="auszug"]'); pg.wait_for_selector('#az-mengen [data-eigen]')
     check('Auszug: Stichtag und Eingang heute, unser Saldo zum Stichtag', pg.input_value('#az-stichtag') == HEUTE and pg.input_value('#az-eingang') == HEUTE
