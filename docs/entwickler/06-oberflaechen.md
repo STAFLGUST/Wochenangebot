@@ -1085,7 +1085,9 @@ Caddy setzt auf allen Hosts `script-src 'self'` (ohne `'unsafe-inline'`), `conne
   `schlachthoefe.js` und `app/api/module/containerimport/schlachthoefe.php`, damit `containerimport.js` und `eudr.php` nicht
   weiter wachsen. Weitere Dateien des Moduls nutzen die Brücke `window.STAFL_CI` (wie `STAFL_QS`): `containerimport.js` lädt
   zuerst und stellt Hilfen und Zustand bereit, die Datei trägt ihre Ansicht in `STAFL_CI.sichten` ein und hängt ihre eigenen
-  Ereignisse an; gestartet wird erst mit `DOMContentLoaded`. Neue Ansichten folgen diesem Muster. Die Regel „gleicher
+  Ereignisse an; gestartet wird erst mit `DOMContentLoaded`. Neue Ansichten folgen diesem Muster. Speichern geht
+  über `api()` der Brücke: Bis zur Antwort sind die Felder des offenen Fensters gesperrt (`inert`), denn danach baut es sich neu auf;
+  Abfragen im Hintergrund geben `sperre = false` mit. Die Regel „gleicher
   Lieferant“ (Nummer der Stammdaten, sonst Name) steht als Schlüssel auf dem Server (`ci_lieferant_schluessel`) und zum
   Filtern der Auswahl in `containerimport.js` (`lieferantSchluessel`) – beide zusammen ändern. Den Namen des Schlachthofs
   löst `eudr_sendung_sicht` für Container mit offener Bewertung beim Lesen auf; festgeschrieben wird er beim Abschluss

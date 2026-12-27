@@ -554,8 +554,7 @@
     if (!zeigen) return;
     const gewaehlt = $$('#bt-kanaele input:checked').map((x) => x.value);
     const ver = (e && e.veroeffentlicht) || {}, erg = (e && e.ergebnisse) || {}, dis = darfBearbeiten() ? '' : ' disabled';
-    const vorhanden = $('#bt-veroeff-felder').dataset.fuer === (e ? e.id + ':' + e.rev : '') ? Object.fromEntries($$('#bt-veroeff-felder [data-vk]').map((z) => [z.dataset.vk, { url: $('[data-v="url"]', z).value, reichweite: $('[data-v="reichweite"]', z).value, interaktionen: $('[data-v="interaktionen"]', z).value, aufrufe: $('[data-v="aufrufe"]', z).value }])) : {};
-    $('#bt-veroeff-felder').dataset.fuer = e ? e.id + ':' + e.rev : '';
+    const vorhanden = Object.fromEntries($$('#bt-veroeff-felder [data-vk]').map((z) => [z.dataset.vk, { url: $('[data-v="url"]', z).value, reichweite: $('[data-v="reichweite"]', z).value, interaktionen: $('[data-v="interaktionen"]', z).value, aufrufe: $('[data-v="aufrufe"]', z).value }]));   // Getipptes behalten; fuelle leert die Felder vorher
     $('#bt-veroeff-felder').innerHTML = gewaehlt.map((k) => { const v = vorhanden[k] || { url: ver[k] || '', ...(erg[k] || {}) }; return `<div class="mkt-vk" data-vk="${esc(k)}"><b>${esc(kanalKurz(k))}</b>
       <input type="url" data-v="url" value="${esc(v.url || '')}" placeholder="Link zum Beitrag" aria-label="Link ${esc(kanalKurz(k))}"${dis}>
       <div class="mkt-felder drei"><label>Reichweite<input type="text" inputmode="numeric" maxlength="20" data-v="reichweite" value="${esc(v.reichweite ?? '')}"${dis}></label><label>Interaktionen<input type="text" inputmode="numeric" maxlength="20" data-v="interaktionen" value="${esc(v.interaktionen ?? '')}"${dis}></label><label>Aufrufe<input type="text" inputmode="numeric" maxlength="20" data-v="aufrufe" value="${esc(v.aufrufe ?? '')}"${dis}></label></div></div>`; }).join('')
@@ -607,6 +606,7 @@
     $('#bt-datum').value = (x.veroeffentlichung || '').slice(0, 10); $('#bt-zeit').value = (x.veroeffentlichung || '').slice(11, 16);
     $('#bt-ki').checked = !!x.ki; $('#bt-ki-hinweis').hidden = !x.ki;
     checkliste = (x.checkliste || []).map((p) => ({ ...p })); links = (x.links || []).map((l) => ({ ...l }));
+    $('#bt-veroeff-felder').innerHTML = '';
     zeichneCheck(); zeichneLinks(); zeichneZaehler(); zeichneAblauf(e); zeichneVeroeff(e); zeichneKommentare(e);
     const b = darfBearbeiten();
     for (const el of $$('input, select, textarea', dlg)) if (!el.closest('[data-schliessen]') && el.id !== 'bt-kommentar') el.disabled = !b;
@@ -677,7 +677,6 @@
     ersetze(n);
     if (weiter) {   // während des Speicherns weitergetippt: die Eingaben bleiben, das nächste Speichern beruht auf der neuen Fassung
       S.offen = n.id; S.basis = n.rev; S.schnappschuss = gesendet; $('#bt-konflikt').hidden = true;
-      $('#bt-veroeff-felder').dataset.fuer = n.id + ':' + n.rev;   // Links und Kennzahlen im Formular behalten
       zeichneAblauf(n); zeichneVeroeff(n); zeichneKommentare(n);
     } else {
       fuelle(n);

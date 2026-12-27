@@ -1015,6 +1015,22 @@ with sync_playwright() as p:
     check('Oberfläche: storniert, Saldo wieder wie vorher, Zeile durchgestrichen', {x['id']: x for x in V.call('leergut_start')[1]['konten']}[SP]['saldo'] == saldo_sp
           and 'UI-Test doppelt' in text(pg, '#lg-k-detail'))
 
+    # Konto lädt noch, inzwischen wird gebucht: die alte Antwort kommt zuletzt an und darf die Buchung nicht wieder verdecken
+    alt_konto = []
+    pg.route('**/api/?action=leergut_konto&*', lambda x: x.continue_() if alt_konto else alt_konto.append((x, x.fetch())))
+    pg.goto('about:blank'); pg.goto(B + '/module/leergut/#konten/' + SP); pg.wait_for_selector('#lg-neu-bewegung')
+    pg.click('#lg-neu-bewegung'); pg.wait_for_selector('#dlg-bewegung[open]'); pg.select_option('#bw-partner', SP)
+    pg.fill('#bw-mengen [data-seite="a"][data-lm="e2"]', '3'); pg.fill('#bw-beleg', 'UI-LS-SPAET'); pg.click('#bw-form [type="submit"]'); zu(pg, '#dlg-bewegung')
+    pg.wait_for_function("(document.querySelector('#lg-k-detail')?.textContent || '').includes('UI-LS-SPAET')")
+    with pg.expect_response(lambda x: x.request == alt_konto[0][0].request):
+        alt_konto[0][0].fulfill(response=alt_konto[0][1])
+    pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('Konto: verspätete Antwort von vor der Buchung verdeckt sie nicht', 'UI-LS-SPAET' in text(pg, '#lg-k-detail'))
+    pg.unroute('**/api/?action=leergut_konto&*')
+    spaet = next(b for b in V.call('leergut_konto&partner=' + SP)[1]['bewegungen'] if b['beleg'] == 'UI-LS-SPAET')
+    assert V.call('leergut_bewegung_storno', {'id': spaet['id'], 'grund': 'UI-Test verspätet'})[0] == 200
+    pg.reload(); pg.wait_for_selector('#lg-k-detail .lg-saldo')
+
     # Auszug erfassen mit umgekehrtem Vorzeichen
     pg.click('[data-k-aktion="auszug"]'); pg.wait_for_selector('#az-mengen [data-eigen]')
     check('Auszug: Stichtag und Eingang heute, unser Saldo zum Stichtag', pg.input_value('#az-stichtag') == HEUTE and pg.input_value('#az-eingang') == HEUTE
@@ -1084,6 +1100,14 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'leergut_dachser_1280.png'))
     pg.fill('#dl-text', pg.input_value('#dl-text') + ' ')
     check('Dachser-Dialog: Text geändert → erst wieder prüfen', pg.is_disabled('#dl-uebernehmen') and not text(pg, '#dl-vorschau'))
+    halten = zurueckhalten(pg, '**/api/?action=leergut_dachser_import')
+    voll = pg.input_value('#dl-text')
+    pg.click('#dl-pruefen'); pg.wait_for_function("document.querySelector('#dl-pruefen').disabled")
+    pg.fill('#dl-text', 'Rest der Mail fehlt noch')
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_dachser_import')
+    check('Dachser-Dialog: Text während der Prüfung geändert – die alte Prüfung gilt nicht, der neue Text bleibt', pg.is_disabled('#dl-uebernehmen') and not text(pg, '#dl-vorschau')
+          and pg.input_value('#dl-text') == 'Rest der Mail fehlt noch' and pg.is_enabled('#dl-pruefen'), (pg.is_disabled('#dl-uebernehmen'), text(pg, '#dl-vorschau')[:200], pg.input_value('#dl-text')[:60]))
+    pg.fill('#dl-text', voll)
     pg.click('#dl-pruefen'); pg.wait_for_selector('#dl-uebernehmen:not([disabled])')
     pg.click('#dl-uebernehmen'); zu(pg, '#dlg-dachser')
     pg.wait_for_function("(document.querySelector('#lg-d-liste')?.textContent || '').includes('Ui-Markt Süd')")
@@ -1301,10 +1325,27 @@ with sync_playwright() as p:
     pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Vor dem 01.01.2022') && !document.querySelector('#lg-w-knoepfe').hidden")
     check('CSV-Vorschau: Enter prüft einmal mit dem getippten Datum, Fokus bleibt im Feld', len(anfragen) == 1 and pg.evaluate("document.activeElement?.id") == 'lg-w-ab', anfragen)
     pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('2026', delay=60)
-    pg.locator('#lg-w-uebernehmen').hover(); pg.mouse.down(); pg.mouse.up()   # das Verlassen des Feldes prüft zuerst neu, der Klick übernimmt nicht die alte Vorschau
+    pg.locator('#lg-w-uebernehmen').hover(); pg.mouse.down()   # das Verlassen des Feldes prüft zuerst neu; auch ein langsamer Klick übernimmt nicht ungesehen
     pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Vor dem 01.01.2026') && !document.querySelector('#lg-w-knoepfe').hidden")
+    pg.locator('#lg-w-uebernehmen').hover(); pg.mouse.up()
+    pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
     check('CSV-Vorschau: Klick auf „Übernehmen“ direkt nach dem Tippen prüft erst neu, nichts übernommen', len(anfragen) == 2 and not [p for p in V.call('leergut_start')[1]['partner'] if p.get('kundenNr') == '9100008'], anfragen)
     pg.remove_listener('request', zaehlen)
+    # Jahr zweistellig (das Feld liest „26“ als Jahr 0026): der bisherige Tag bleibt, statt still die ganze Datei zu nehmen
+    pg.fill('#lg-w-ab', '2026-09-03')
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Zeitraum 03.09.2026 bis') && !document.querySelector('#lg-w-knoepfe').hidden")
+    ab_vor = [kachel(k) for k in ('belege', 'neu')]
+    pg.focus('#lg-w-ab'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('26', delay=60)
+    getippt = pg.input_value('#lg-w-ab')
+    pg.locator('#lg-w-ab').blur(); pg.wait_for_selector('#lg-w-ab-meldung'); pg.wait_for_selector('#lg-w-knoepfe:not([hidden])')
+    check('CSV-Vorschau: Jahr zweistellig getippt – Datum gilt nicht, der bisherige Tag und die Belege bleiben, mit Hinweis', getippt == '0026-09-03' and pg.input_value('#lg-w-ab') == '2026-09-03'
+          and [kachel(k) for k in ('belege', 'neu')] == ab_vor and 'bleibt beim 03.09.2026' in text(pg, '#lg-w-ab-meldung') and '05.06.2021 bis' in text(pg, '#lg-w-ab-meldung'),
+          (getippt, pg.input_value('#lg-w-ab'), ab_vor, [kachel(k) for k in ('belege', 'neu')], text(pg, '#lg-w-ab-meldung')))
+    pg.locator('#lg-w-ab').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'leergut_winab_ab_hinweis_1280.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.locator('#lg-w-ab').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'leergut_winab_ab_hinweis_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.fill('#lg-w-ab', '2026-01-01')
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Zeitraum 01.01.2026 bis') && !document.querySelector('#lg-w-knoepfe').hidden")
+    check('CSV-Vorschau: gültiges Datum danach – der Hinweis ist weg', pg.locator('#lg-w-ab-meldung').count() == 0)
     # Zwei Prüfungen gleichzeitig: es zählt die zuletzt gewählte Angabe, auch wenn die erste Antwort später kommt
     vor_ = [kachel(k) for k in ('belege', 'neuKd', 'neu')]
     halten = zurueckhalten(pg, '**/api/?action=leergut_winab_import')

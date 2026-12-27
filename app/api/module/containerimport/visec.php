@@ -73,14 +73,13 @@ function ci_visec_datum($v): string { return is_string($v) && preg_match('/^\d{4
 
 /* Eine DTE-Nummer bei VISEC abfragen → verdichtetes Ergebnis (Form CI_VISEC_LEER) oder ein Hinweis (Text): Kennt VISEC den
    DTE nicht (NOT_FOUND), ist das ein Ergebnis; jeder andere Fehlercode ist ein Hinweis – das zuletzt abgelegte Ergebnis bleibt.
-   Token abgelehnt: fail (die übrigen Nummern brauchen es nicht zu versuchen); nicht erreichbar, Serverfehler oder fremde
-   Antwort: CiVisecFehler. */
+   Token abgelehnt (Code 401), nicht erreichbar, Serverfehler oder fremde Antwort: CiVisecFehler. */
 function ci_visec_dte(string $nummer): array|string
 {
     $a = abruf_http((getenv('WA_VISEC_URL') ?: CI_VISEC_URL) . '/dte',   // WA_VISEC_URL nur in den Tests
         ['User-Agent: STAFL-Plattform (Container-Import)', 'Authorization: Bearer ' . ci_visec_token(), 'Accept: application/json', 'Content-Type: application/json'],
         CI_VISEC_ZEITLIMIT, CI_VISEC_MAX_BYTE, 'POST', json_encode(['numero' => $nummer], JSON_THROW_ON_ERROR));
-    if ($a['status'] === 401) fail('VISEC lehnt den Zugangstoken ab (fehlt, ungültig oder abgelaufen). Bitte bei VISEC im Profil einen neuen Token erzeugen und vom Administrator in .env eintragen lassen.', 503);
+    if ($a['status'] === 401) throw new CiVisecFehler('VISEC lehnt den Zugangstoken ab (fehlt, ungültig oder abgelaufen). Bitte bei VISEC im Profil einen neuen Token erzeugen und vom Administrator in .env eintragen lassen.', 401);
     if ($a['fehler'] !== '' || $a['status'] === 0) throw new CiVisecFehler('VISEC ist gerade nicht erreichbar.');
     if ($a['status'] !== 200) {
         error_log('[containerimport] VISEC antwortet mit ' . $a['status']);
@@ -119,7 +118,8 @@ function ci_visec_dte(string $nummer): array|string
    als Text oder '']. $bisher = abgelegte Antworten des Containers (Nummer → Ergebnis): nie abgefragte Nummern zuerst, dann die
    mit der ältesten Antwort – reicht das Zeitbudget nicht für alle, holt der nächste Aufruf die übrigen. Scheitert eine Nummer
    (CiVisecFehler oder Hinweis), bleibt ihr alter Stand und es geht mit der nächsten weiter: Sie stünde sonst jedes Mal vorn
-   und hielte alle anderen auf. */
+   und hielte alle anderen auf. Lehnt VISEC den Token ab, brauchen es die übrigen nicht zu versuchen – was schon geholt ist, gilt;
+   ohne ein einziges Ergebnis: fail. */
 function ci_visec_abfragen(array $nummern, array $bisher): array
 {
     $ende = microtime(true) + CI_VISEC_BUDGET;
@@ -128,7 +128,12 @@ function ci_visec_abfragen(array $nummern, array $bisher): array
     foreach ($nummern as $n) {
         if (microtime(true) + CI_VISEC_ZEITLIMIT > $ende) break;
         $t = now();   // Zeit der Abfrage, nicht der Ablage: eine langsamere ältere Abfrage überschreibt keine neuere (ci_visec_ablegen)
-        try { $r = ci_visec_dte($n); } catch (CiVisecFehler $f) { $hinweise[] = $f->getMessage(); continue; }
+        try { $r = ci_visec_dte($n); } catch (CiVisecFehler $f) {
+            $hinweise[] = $f->getMessage();
+            if ($f->getCode() !== 401) continue;
+            if (!$aus) fail($f->getMessage(), 503);
+            break;
+        }
         if (is_string($r)) $hinweise[] = $r; else $aus[$n] = ['t' => $t] + $r;
     }
     return [$aus, implode(' ', array_unique($hinweise))];

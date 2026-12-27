@@ -213,11 +213,11 @@ _STAFL-Plattform · Leergut – Oberfläche der Leergutkonten_
 - `leseWinabCsv(buf, datei)`
 - `winabAnfrage(w, ab, zuordnung, aeltere)` – Was an den Server geht: CSV ab „Übernehmen ab“ (Belege davor nur gezählt), Bericht (.XLS) unverändert
 - `winabVorher(w, ab)`
-- `zeigeWinabVorschau(st, r)`
+- `zeigeWinabVorschau(st, r, abHinweis)`
 - `excelAbgleich(z, abw)` – Abgleich mit der Excel-Liste: bis zur letzten Excel-Buchung eines Kontos gilt die Excel-Liste.
 - `stornierteBelege(z, liste)` – Von Hand stornierte WinAB-Belege: bleiben storniert, auch wenn sie weiter in der Datei stehen
-- `winabPruefen(fokus)` – Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung.
-- `winabAb(fokus)` – „Übernehmen ab“: beim Tippen meldet der Browser nach jeder Ziffer eine Änderung – geprüft wird erst mit Enter oder beim Verlassen des Feldes
+- `winabPruefen(fokus, abHinweis)` – Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung.
+- `winabAb(fokus)` – „Übernehmen ab“: beim Tippen meldet der Browser nach jeder Ziffer eine Änderung – geprüft wird erst mit Enter oder beim Verlassen des Feldes.
 
 **Eingabemasken: gemeinsame Hilfen**
 

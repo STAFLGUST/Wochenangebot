@@ -38,7 +38,7 @@ DATEN = {   # DTE-Nummer → Antwort von POST /api/Visec/dte
     '100200300': {'dte': dte('100200300', tiere('VALIDA', 'VALIDA', 'VALIDA'))},
     '100200301': {'dte': dte('100200301', tiere('VALIDA', 'VALIDA', 'EN_VALIDACION', vorsilbe='AR-U'))},
 }
-SPIEL = {'modus': 'ok', 'anfragen': [], 'warten': 0}   # modus: ok | token | kaputt | fremd | abbruch; warten: Sekunden vor jeder Antwort
+SPIEL = {'modus': 'ok', 'anfragen': [], 'warten': 0, 'token_bis': None}   # modus: ok | token | kaputt | fremd | abbruch; warten: Sekunden vor jeder Antwort; token_bis: Anfrage, nach der der Token abgelaufen ist
 
 
 class Visec(http.server.BaseHTTPRequestHandler):
@@ -52,7 +52,7 @@ class Visec(http.server.BaseHTTPRequestHandler):
         inhalt = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'null')
         SPIEL['anfragen'].append({'pfad': self.path, 'token': self.headers.get('Authorization'), 'inhalt': inhalt})
         time.sleep(SPIEL['warten'])
-        if self.headers.get('Authorization') != 'Bearer ' + TOKEN or SPIEL['modus'] == 'token':
+        if self.headers.get('Authorization') != 'Bearer ' + TOKEN or SPIEL['modus'] == 'token' or (SPIEL['token_bis'] and len(SPIEL['anfragen']) > SPIEL['token_bis']):
             return self.antwort(401, b'')
         if SPIEL['modus'] == 'kaputt':
             return self.antwort(500, json.dumps({'error': {'code': 'X', 'description': 'boom'}}).encode())
@@ -141,6 +141,14 @@ for modus, status, text in (('token', 503, 'Zugangstoken ab'), ('kaputt', 502, '
     check(f'VISEC {modus}: {status} mit verständlicher Meldung, Ergebnisse unverändert, kein Token in der Antwort',
           st == status and text in r.get('error', '') and TOKEN not in roh and container(stand(I), 'VISEC-1')['visec'] == vorher, (st, r.get('error')))
 SPIEL['modus'] = 'ok'
+# Der Token läuft mitten in der Abfrage ab: Was schon geholt ist, bleibt – hier ein ungültiges Tier
+DATEN['100200300'] = {'dte': dte('100200300', tiere('VALIDA', 'INVALIDA'))}
+SPIEL['token_bis'] = len(SPIEL['anfragen']) + 1
+st, r = I.call('containerimport_visec_abfragen', {'id': ar['id']})
+s = container(r if st == 200 else stand(I), 'VISEC-1')
+check('Token läuft mitten in der Abfrage ab: geholte Antworten sind abgelegt, die übrigen stehen in „offen“ mit dem Grund',
+      st == 200 and s['visec'][0]['zahlen']['INVALIDA'] == 1 and s['visec'][0]['stand'] == 'kritisch' and r.get('offen') == ['100200301'] and 'Zugangstoken ab' in r.get('hinweis', ''), (st, r.get('error'), r.get('offen'), r.get('hinweis')))
+SPIEL['token_bis'] = None
 
 DATEN['100200300'] = {'dte': dte('100200300', tiere('VALIDA', 'VALIDA', 'VALIDA'), tropa='T-0043')}
 st, r = I.call('containerimport_eudr_sendung_save', {**container(stand(I), 'VISEC-1'), 'visecDte': '100200300\n777000777\n100200301'})

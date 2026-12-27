@@ -140,6 +140,8 @@ check('Steht der Zwilling vor dem gespeicherten Farmer, nimmt er ihm nichts weg:
       zuordnung(v) == [('Davor', ''), ('Solo', solo['id'])] and st == 200 and betrieb('Solo', r)['id'] == solo['id'] and betrieb('Davor', r)['id'] != solo['id'], (zuordnung(v), st, r.get('error')))
 o = I.call('containerimport_eudr_pruefen', {'dateien': [geojson('umbenannt.geojson', ('Neuer Name', -53.8))]})[1]['dateien'][0]['orte'][0]
 check('Ein einzelner Ort mit bekanntem Umriss unter neuem Namen wird weiter am Umriss erkannt (wie bisher)', o['bekannt'] == betrieb('Neu daneben')['id'], o.get('bekannt'))
+v = I.call('containerimport_eudr_pruefen', {'dateien': [geojson('umbenannt.geojson', ('Neuer Name', -53.8))]})[1]
+check('… und die Vorschau sagt, dass sich sein Name ändert', v['dateien'][0]['hinweise'] == [f'Neuer Name: gespeichert als „Neu daneben“ ({betrieb("Neu daneben")["farmerNr"]}) – der Name wird geändert.'], v['dateien'][0]['hinweise'])
 v, st, r = einlesen(geojson('tausch.geojson', ('Tausch A', -53.3), ('Tausch B', -53.2)))
 tausch = {n: betrieb(n, r)['id'] for n in ('Tausch A', 'Tausch B')}
 v = I.call('containerimport_eudr_pruefen', {'dateien': [geojson('tausch.geojson', ('Tausch A', -53.2), ('Tausch B', -53.3))]})[1]
@@ -179,9 +181,43 @@ for name in ('Rancho Halter', 'Estancia Halter'):   # anderer wie gleicher Name
     v, st, r = einlesen(ort(name, 'H-200' if name == 'Rancho Halter' else 'H-300', -51.2))
     neu = next((b for b in r.get('betriebe', []) if b['kennung'] in ('H-200', 'H-300') and b['name'] == name), {})
     check(f'Gleicher Umriss, andere Nummer aus den Papieren („{name}“): ein eigener Farmer mit Hinweis, der gespeicherte behält Name und Nummer',
-          zuordnung(v) == [(name, '')] and any('gleicher Umriss wie der gespeicherte Farmer „Estancia Halter“' in h for h in v['dateien'][0]['hinweise'])
+          zuordnung(v) == [(name, '')] and any('gleicher Umriss' in h and f'„Estancia Halter“ ({halter["farmerNr"]})' in h for h in v['dateien'][0]['hinweise'])
           and st == 200 and neu.get('id') != halter['id'] and [b['name'] for b in r['betriebe'] if b['id'] == halter['id'] and b['kennung'] == 'H-100'] == ['Estancia Halter'],
           (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error'), [(b['name'], b['kennung']) for b in r.get('betriebe', []) if b['id'] == halter['id']]))
+# … und eine Datei ohne Nummern nennt nur einen von ihnen: im Zweifel ein neuer Farmer mit Hinweis, nie der falsche geändert
+einlesen(ort('Rancho Norte', 'G-100', -56.5)); einlesen(ort('Rancho Maria', 'G-200', -56.5))
+norte, maria = betrieb('Rancho Norte'), betrieb('Rancho Maria')
+v, st, r = einlesen(ort('RANCHO  MARIA', '', -56.5))
+check('Zwei Tierhalter, Datei ohne Nummer in anderer Schreibweise: am Namen erkannt, der andere Farmer bleibt unberührt', zuordnung(v) == [('RANCHO  MARIA', maria['id'])] and st == 200
+      and next(b for b in r['betriebe'] if b['id'] == norte['id']) == norte and next(b for b in r['betriebe'] if b['id'] == maria['id'])['kennung'] == 'G-200', (zuordnung(v), st, r.get('error')))
+v, st, r = einlesen(ort('Rancho Mitte', '', -56.5))
+check('… unter einem Namen, den keiner hat: ein eigener Farmer, der Hinweis nennt beide', zuordnung(v) == [('Rancho Mitte', '')] and st == 200
+      and v['dateien'][0]['hinweise'] == [f'Rancho Mitte: gleicher Umriss wie die gespeicherten Farmer „Rancho Norte“ ({norte["farmerNr"]}), „RANCHO  MARIA“ ({maria["farmerNr"]}) – wird als eigener Farmer angelegt.']
+      and next(b for b in r['betriebe'] if b['id'] == norte['id']) == norte, (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error')))
+check('… dieselbe Datei noch einmal trifft ihn wieder', zuordnung(einlesen(ort('Rancho Mitte', '', -56.5))[0]) == [('Rancho Mitte', betrieb('Rancho Mitte')['id'])])
+v, st, r = einlesen(ort('Estancia Halter', '', -51.2))
+check('Zwei Tierhalter mit gleichem Namen und verschiedenen Nummern, Datei ohne Nummer: keiner von beiden wird geändert', zuordnung(v) == [('Estancia Halter', '')] and st == 200
+      and next(b for b in r['betriebe'] if b['id'] == halter['id'])['rev'] == halter['rev'], (zuordnung(v), st, r.get('error')))
+einlesen(ort('Rancho Allein', 'G-300', -56.4)); allein = betrieb('Rancho Allein')
+v = I.call('containerimport_eudr_pruefen', {'dateien': [ort('Estancia Fremd', '', -56.4)]})[1]
+check('Ein Farmer mit Nummer, Datei ohne Nummer mit anderem Namen: nicht umbenannt, sondern neu mit Hinweis', zuordnung(v) == [('Estancia Fremd', '')]
+      and 'gleicher Umriss wie der gespeicherte Farmer „Rancho Allein“' in ' '.join(v['dateien'][0]['hinweise']), (zuordnung(v), v['dateien'][0]['hinweise']))
+v, st, r = einlesen({**ort('', '', -56.4), 'datei': 'ohne Namen.txt'})
+check('… Datei ohne Namen und Nummer: der eine Farmer auf dieser Fläche, Name und Nummer bleiben', zuordnung(v) == [('Rancho Allein', allein['id'])] and st == 200
+      and (betrieb('Rancho Allein')['kennung'], betrieb('Rancho Allein')['rev']) == ('G-300', allein['rev'] + 1), (zuordnung(v), st, r.get('error')))
+# Eigene GeoJSON-Datei für TRACES wieder einlesen: der Ort heißt dort „Name (Nummer)“
+container_anlegen(I, 'P-290090', betriebe=[norte['id'], maria['id'], allein['id'], uno['id']])
+export = I.call('containerimport_eudr_export&sendung=' + container(stand(I), 'P-290090')['id'])[1]['geojson']
+export['features'].reverse()
+vorher = {b['id']: (b['name'], b['kennung']) for b in stand(I)['betriebe']}
+v, st, r = einlesen({'art': 'geojson', 'datei': 'EUDR_P-290090.geojson', 'sha256': 'f' * 64, 'land': 'PY', 'text': json.dumps(export)})
+check('Eigene Datei für TRACES wieder eingelesen: jeder Farmer an Name und Nummer erkannt, auch zwei auf derselben Fläche; Namen und Nummern bleiben',
+      [b for _, b in zuordnung(v)] == [allein['id'], maria['id'], norte['id'], uno['id']] and st == 200 and v['dateien'][0]['hinweise'] == []
+      and {b['id']: (b['name'], b['kennung']) for b in r['betriebe']} == vorher, (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error')))
+# Unterlagen ohne Lieferanten: der gespeicherte bleibt
+mit = geojson('lieferant.geojson', ('Mit Lieferant', -50.7)); einlesen(mit)
+v, st, r = einlesen({**mit, 'lieferant': ''})
+check('Erneut eingelesen ohne Angabe des Lieferanten: der gespeicherte bleibt am Farmer', st == 200 and betrieb('Mit Lieferant', r)['quelle']['lieferant'] == 'Frigorifico Beispiel', (st, betrieb('Mit Lieferant', r)['quelle']))
 # Länge und Breite vertauscht: fällt in jedem Land auf, sonst ginge eine Fläche im Meer oder in der Antarktis an TRACES
 ORTE = {'CO': (-74.1, 4.7), 'EC': (-79.0, -2.0), 'PE': (-75.0, -10.0), 'BY': (27.6, 53.9), 'MX': (-88.0, 20.5), 'NZ': (175.5, -38.0), 'PY': (-57.6, -25.2)}
 
@@ -365,6 +401,7 @@ with sync_playwright() as pw:
     e.wait_for_function("document.querySelector('#lesen-ergebnis').innerText.includes('Argentinien') && !document.querySelector('#lesen-ok').disabled")
     e.click('#lesen-ok'); e.wait_for_selector('#dlg-lesen', state='hidden')
     check('Einlesen: Land nach der Datei geändert – neu geprüft und so übernommen', betrieb('Estancia Später')['land'] == 'AR', betrieb('Estancia Später')['land'])
+    check('Einlesen: Feld Lieferant leer gelassen – der gespeicherte Lieferant bleibt am Farmer', betrieb('Estancia Später')['quelle']['lieferant'] == 'Lieferant danach', betrieb('Estancia Später')['quelle'])
     e.context.close()
 
     # Ungespeicherte Eingaben überstehen das Eintragen einer Gegenprüfung und das Abschließen
@@ -415,6 +452,53 @@ with sync_playwright() as pw:
     f.fill('#dlg-sendung [name=mengeKg]', 'viel'); f.click('#sendung-abschliessen')
     f.wait_for_function("document.querySelector('#dlg-abschluss').open || document.querySelector('#ci-toast').textContent.startsWith('Menge')")
     check('Abschließen mit ungültiger Eingabe: Meldung, kein Abschluss, die Eingabe bleibt', not f.is_visible('#dlg-abschluss') and f.input_value('#dlg-sendung [name=mengeKg]') == 'viel', f.inner_text('#ci-toast'))
+    f.evaluate("document.querySelector('#ci-toast').textContent = ''"); f.press('#dlg-sendung [name=mengeKg]', 'Enter')
+    f.wait_for_function("document.querySelector('#ci-toast').textContent.startsWith('Menge')")
+    check('Speichern abgelehnt: der Cursor bleibt im Feld', f.evaluate('document.activeElement.name') == 'mengeKg', f.evaluate('document.activeElement.outerHTML')[:200])
+    f.fill('#dlg-sendung [name=mengeKg]', '1.234,5')
+
+    # Langsame Verbindung: Was während des Speicherns im Fenster steht, ist auch gespeichert
+    def angehalten(aktion, knopf, feld, text):
+        """Speichern, die Anfrage anhalten, sofort in ein anderes Feld tippen, weiterlaufen lassen → (angehaltene Anfrage, dort gezeigter Text)"""
+        halten = []
+        f.route(f'**/api/?action={aktion}', lambda x: halten.append(x))
+        with f.expect_request(f'**/api/?action={aktion}'):
+            f.click(knopf)
+        f.locator(feld).scroll_into_view_if_needed(); k = f.locator(feld).bounding_box()
+        f.mouse.click(k['x'] + 20, k['y'] + 10); f.keyboard.type(text)
+        return halten[0], f.input_value(feld)
+
+    def weiter(aktion, x):
+        with f.expect_response(lambda y: y.request == x.request):
+            x.continue_()
+        f.unroute(f'**/api/?action={aktion}')
+        f.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+
+    f.fill('#dlg-sendung [name=ware]', 'Rump')
+    x, gezeigt = angehalten('containerimport_eudr_sendung_save', '#dlg-sendung .dlg-foot button[type=submit]', '#dlg-sendung [name=notiz]', ' Ankunft Dienstag')
+    weiter('containerimport_eudr_sendung_save', x); f.wait_for_selector('#sendung-abschliessen')
+    c = container(stand(I), 'P-290020')
+    check('Container: während des Speicherns getippt – nichts erscheint, was nicht gespeichert ist', c['ware'] == 'Rump' and c['notiz'] == gezeigt == f.input_value('#dlg-sendung [name=notiz]'), (gezeigt, c['notiz'], f.input_value('#dlg-sendung [name=notiz]')))
+    reiter(f, 'farmer'); f.fill('#nummern-text', 'N-1\nN-2')
+    f.evaluate("document.querySelector('#ci-toast').textContent = ''"); f.click('#dlg-sendung .dlg-foot button[type=submit]')
+    f.wait_for_function("document.querySelector('#ci-toast').textContent.startsWith('Container gespeichert')")
+    check('Farmer-Nummern eingefügt, aber nicht geprüft: Speichern lässt sie stehen und sagt, dass sie fehlen', f.input_value('#nummern-text') == 'N-1\nN-2' and 'Farmer-Nummern fehlen noch' in f.inner_text('#ci-toast')
+          and container(stand(I), 'P-290020')['offeneNummern'] == [], (f.input_value('#nummern-text'), f.inner_text('#ci-toast')[:40], container(stand(I), 'P-290020')['offeneNummern']))
+    shot(f, os.path.join(SH, 'containerimport-nummern-offen-1280.png'))
+    f.fill('#nummern-text', ''); reiter(f, 'daten')
+    f.fill('#dlg-sendung [name=ware]', 'Hüfte')
+    x, _ = angehalten('containerimport_eudr_sendung_save', '#dlg-sendung .dlg-foot button[type=submit]', '#dlg-sendung [name=notiz]', '')
+    f.click('#dlg-sendung .dlg-head [data-zu]'); f.wait_for_selector('#dlg-sendung', state='hidden')
+    f.click('#ci-sendungen tr:has-text("P-290010")'); f.wait_for_selector('#dlg-sendung[open]'); f.fill('#dlg-sendung [name=notiz]', 'der nächste Container')
+    weiter('containerimport_eudr_sendung_save', x)
+    check('Container geschlossen und den nächsten geöffnet, bevor gespeichert war: der nächste bleibt offen, der erste ist gespeichert', f.input_value('#dlg-sendung [name=partie]') == 'P-290010'
+          and f.input_value('#dlg-sendung [name=notiz]') == 'der nächste Container' and container(stand(I), 'P-290020')['ware'] == 'Hüfte', (f.input_value('#dlg-sendung [name=partie]'), f.input_value('#dlg-sendung [name=notiz]')))
+    f.click('#dlg-sendung .dlg-head [data-zu]'); f.wait_for_selector('#dlg-sendung', state='hidden')
+    f.click('#ci-neu'); farmer_oeffnen(); f.fill('#dlg-betrieb [name=region]', 'Alto Chaco')
+    x, gezeigt = angehalten('containerimport_eudr_betriebe_save', '#dlg-betrieb button[type=submit]', '#dlg-betrieb [name=notiz]', ' noch mehr')
+    weiter('containerimport_eudr_betriebe_save', x)
+    check('Farmer: während des Speicherns getippt – nichts erscheint, was nicht gespeichert ist', farmer_ui()['region'] == 'Alto Chaco' and farmer_ui()['notiz'] == gezeigt == f.input_value('#dlg-betrieb [name=notiz]'),
+          (gezeigt, farmer_ui()['notiz'], f.input_value('#dlg-betrieb [name=notiz]')))
     f.context.close()
 
     le = seite(br, 'lea', errs, fremd)

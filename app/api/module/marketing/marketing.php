@@ -354,7 +354,7 @@ function mkt_kampagne_pruefen(array $b, ?array $alt, array $einst): array
     $row['von'] = mkt_datum($b['von'] ?? '', 'Beginn');
     $row['bis'] = mkt_datum($b['bis'] ?? '', 'Ende');
     if ($row['von'] !== '' && $row['bis'] !== '' && $row['bis'] < $row['von']) throw new InvalidArgumentException('Das Ende liegt vor dem Beginn.');
-    $row['marke'] = mkt_wahl($b['marke'] ?? '', mkt_ids($einst['marken']), 'Marke');
+    $row['marke'] = mkt_wahl($b['marke'] ?? '', [...mkt_ids($einst['marken']), $alt['marke'] ?? ''], 'Marke');   // die bisherige bleibt auch nach dem Entfernen erlaubt
     $row['farbe'] = mkt_farbe($b['farbe'] ?? MKT_FARBEN[0], 'Farbe');
     $row['archiviert'] = !empty($b['archiviert']);
     return $row;
