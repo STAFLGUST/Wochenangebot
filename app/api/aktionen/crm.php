@@ -248,6 +248,7 @@ switch ($action) {
                 foreach ($vorher as $f => $v) if ($v !== $blatt[$f]) return 'Das Feld „' . $F[$f][0] . '“ wurde inzwischen von ' . ($blatt['geaendertVon'] ?: 'jemand anderem') . ' geändert. Die neue Fassung ist geladen – bitte prüfen und erneut eintragen.';
                 $d = crm_protokoll_aenderungen($key, $nr, $blatt, $neu);
                 if (!$d) return null;
+                if (($neu['anrufStatus'] ?? $blatt['anrufStatus']) !== $blatt['anrufStatus']) $neu['anrufErledigtAm'] = $neu['anrufStatus'] === 'Erledigt' ? date('Y-m-d') : '';
                 $doc['eintraege'][$key] = array_merge($alt, $neu, ['geaendert' => now(), 'geaendertVon' => $me['name']]);
                 crm_schreiben('crm-kunden', $doc);
                 audit('crm', 'CRM: Kundenblätter bearbeitet', $d, null, true);
@@ -272,7 +273,8 @@ switch ($action) {
             respond(['ok' => true, 'aktivitaet' => crm_aktivitaet_aus($a), 'kunde' => crm_eintrag($key)]);
         }
 
-        /* Interessent anlegen oder ändern (eigene Adressangaben; Kunden der Verwaltung ändert das CRM nie) */
+        /* Interessent anlegen oder ändern (eigene Adressangaben; Kunden der Verwaltung ändert das CRM nie). „vorher“ = Angaben beim
+           Öffnen: hat sie inzwischen jemand geändert, 409 mit der neuen Fassung (ohne „vorher“ wie bisher) */
         case 'crm_interessent_save': {
             $me = require_perm('crm.bearbeiten', true);
             $b = body();
@@ -284,6 +286,7 @@ switch ($action) {
                 if ($id !== '' && $idx === null) fail('Interessent nicht gefunden.', 404);
                 if ($idx === null && count($doc['liste']) >= CRM_MAX_INTERESSENTEN) fail('Zu viele Interessenten (höchstens ' . CRM_MAX_INTERESSENTEN . ').', 422);
                 $alt = $idx !== null ? $doc['liste'][$idx] : null;
+                if ($fremd = crm_fremd_geaendert($b, $alt, CRM_INTERESSENT_FELDER)) return ['id' => $id, 'konflikt' => 'Die Adresse ' . $fremd];
                 $row = crm_interessent_pruefen($b, $alt);
                 $row = ['id' => $alt['id'] ?? crm_id('i')] + $row + ['erstellt' => $alt['erstellt'] ?? now(), 'erstelltVon' => $alt['erstelltVon'] ?? $me['name'],
                         'geaendert' => now(), 'geaendertVon' => $me['name']];
@@ -291,6 +294,7 @@ switch ($action) {
                 crm_schreiben('crm-interessenten', $doc);
                 return ['id' => $row['id'], 'neu' => $idx === null];
             });
+            if (isset($res['konflikt'])) respond(['ok' => false, 'code' => 'konflikt', 'error' => $res['konflikt'], 'kunde' => crm_eintrag($res['id'])], 409);
             audit('crm', $res['neu'] ? 'CRM: Interessent angelegt' : 'CRM: Interessent geändert');
             respond(['ok' => true, 'kunde' => crm_eintrag($res['id'])]);
         }
@@ -442,7 +446,7 @@ switch ($action) {
         case 'crm_export': {
             $me = require_perm('crm.exportieren', true);
             $liste = crm_liste();
-            audit('crm', 'CRM: Liste als CSV heruntergeladen (' . count($liste) . ' Einträge)');
+            audit('crm', 'CRM: Liste als CSV heruntergeladen (' . plural_de(count($liste), 'Eintrag', 'Einträge') . ')');
             $name = 'CRM_' . date('Y-m-d') . '.csv';
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . $name . '"');

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 242 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 246 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/auswertung.php`
 
@@ -170,6 +170,7 @@ _Wochenangebot – Eingabebereich, Importzentrale (Verwaltung → Import, Roadma
 - `hinweiseHTML(list)`
 - `kontext(l)`
 - `renderLauf()`
+- `sperren(l)` – Übernahme läuft: Optionen gesperrt.
 
 **Ablauf**
 
@@ -243,7 +244,7 @@ _Wochenangebot – Eingabebereich, Verwaltung Mitarbeiter, Bestellungen, Kunden,
 **E-Mail-Einstellungen (Administrator)**
 
 - `openMailCfg()`
-- `renderMailView()`
+- `renderMailView(gespeichert)`
 - `kontoForm(m, intern)` – Postfach-Formular: Kunden-E-Mails (id ml-form) oder interne E-Mails an Mitarbeiter (id ml-form-int, z. B. verwaltung@…)
 - `frachtCard(m)`
 - `notifyCard(m)` – Benachrichtigungen an Mitarbeiter: je Ereignis an/aus und Empfänger
@@ -305,6 +306,16 @@ _Angebotskategorien (Stammdaten der Verwaltung, Inhaber 05.11.2026)_
 **Schnittstelle**
 
 - `gsec(pg)`
+
+**Ansicht: Vorschlag aus dem Wochenangebot**
+
+**Editor: Aufbau nach den Kategorien**
+
+**Stammdaten nicht lesbar oder nicht geladen: Öffnen löscht nie die Bereiche**
+
+- `ohne_vk()`
+- `bereiche()`
+- `oeffnen(user, pw_, gesperrt)`
 
 ## `tests/e2e/test_auswertung.py`
 

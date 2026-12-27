@@ -287,6 +287,9 @@ $e['ort frist'] = $messen(function () use ($frist, $DATA) {
     try { ort_build($a, $DATA . '/geo/y.dat.php', '2026-01-01'); return 'keine Ausnahme'; } finally { fclose($a); }
 });
 $e['abruf_text frist'] = $messen(fn() => var_export(abruf_text('attrappe://tropf', stream_context_create([]), microtime(true) + 1, 1 << 20), true));
+/* Mengengrenze einer ganzen Antwort: 5000 Byte bei Grenze 3000, 4999 und 5000, dazu ein endloser Strom */
+$text = fn(string $url, int $max) => ($r = abruf_text($url, stream_context_create([]), microtime(true) + 20, $max)) === false ? 'false' : strlen($r);
+$e['abruf_text menge'] = [...array_map(fn($max) => $text('data:text/plain,' . str_repeat('x', 5000), $max), [3000, 4999, 5000]), $text('attrappe://flut', 200000)];
 /* Mengengrenze: endloser Strom gültiger Zeilen, Grenze 4096 Byte, Frist weit weg */
 $e['menge'] = $messen(function () use ($DATA) {
     $a = abruf_frist_strom(fopen('attrappe://flut', 'rb'), microtime(true) + 120, 4096, 'Ortsdaten');
@@ -317,6 +320,7 @@ check('tröpfelnde Gegenstelle: Länderdaten-Abruf endet mit der Gesamtfrist', '
       (ab.get('geo frist'), ABRUF.stderr[-300:]))
 check('… ebenso der Ortsdaten-Abruf (fgetcsv wartet sonst beliebig lange auf das Zeilenende)', 'zu lange gedauert' in str(ab.get('ort frist')) and dauer('ort frist') < 20, ab.get('ort frist'))
 check('… abruf_text liefert dann keinen abgeschnittenen Text, sondern false', ab.get('abruf_text frist', [''])[0] == 'false' and dauer('abruf_text frist') < 20, ab.get('abruf_text frist'))
+check('… ebenso über der Mengengrenze; genau an der Grenze kommt die ganze Antwort', ab.get('abruf_text menge') == ['false', 'false', 5000, 'false'], ab.get('abruf_text menge'))
 check('endloser Strom: Mengengrenze bricht den Abruf ab', 'unerwartet viele Daten' in str(ab.get('menge')), ab.get('menge'))
 check('mitgelieferte Länderdatenbank gilt als Bestand', (ab.get('bestand') or {}).get('v4', 0) > 300000, ab.get('bestand'))
 check('vollständiger Abruf ersetzt die Länderdatenbank und wirkt', ab.get('geo voll wirkt') == [170000, True, 'DE'], (ab.get('geo voll'), ab.get('geo voll wirkt')))

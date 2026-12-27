@@ -4,7 +4,7 @@ declare(strict_types=1);
    rw_abschluss: alle Bestellungen einer KW über alle Listen – Zeilen je Markt und Artikel, Summen je Lieferweg, je
    Mitarbeiter und je Artikel, offene Märkte (in der Abfrage ohne Antwort), Hinweise (fällige Daueraufträge ohne Antwort – vor
    dem Bestellschluss „geplant“, danach sind sie automatisch bestellt und als „auto“ markiert, rw_dauer_automatisch –,
-   Artikel ohne WinAB-Nummer, Nachträge nach dem Export) und den Stand des Abschlusses (exportiert, in WinAB erfasst).
+   Artikel ohne WinAB-Nummer, Nachträge und Absagen nach dem Export) und den Stand des Abschlusses (exportiert, in WinAB erfasst).
    In WinAB wird von Hand erfasst, immer als Einzelauftrag je Markt (Inhaber 30.10.2026): jede Zeile trägt die Nummer ihres
    Auftrags (ein Auftrag = ein Markt der Woche, Positionen = Artikel).
    rw_xlsx: Arbeitsmappe mit den Blättern „WinAB-Erfassung“, „Je Lieferweg“, „Je Mitarbeiter“ – ohne PHP-Erweiterung „zip“
@@ -18,9 +18,16 @@ function rw_abschluss(string $kw): array
     $jahr = (int)substr($kw, 0, 4); $ww = substr($kw, 5, 2);
     $w = rw_wochen_doc($jahr);
     $zeilen = []; $jeLw = []; $jePerson = []; $jeArtikel = []; $offen = []; $dauerOffen = []; $nachtraege = 0;
-    $geplant = $kw > rw_kw_abschluss();   // Bestellschluss noch nicht erreicht: fällige Daueraufträge werden dann automatisch bestellt
+    $ab = $w['abschluss'][$ww] ?? [];
+    $schluss = $kw <= rw_kw_abschluss();
+    $geplant = !$schluss && empty($ab['exportiert']);   // Bestellschluss noch nicht erreicht: fällige Daueraufträge werden dann automatisch bestellt (nach dem Excel nicht mehr)
     $lwName = function ($id) use ($stamm) { $l = rw_lieferweg($stamm, $id); return $l ? $l['name'] : 'Ohne Lieferweg'; };
+    $weg = rw_abgesagt($w, $ww); $abgesagt = [];
     foreach (rw_maerkte_doc()['liste'] as $m) {
+        if (isset($weg[$m['id']])) {
+            $an = rw_anzeige($m);
+            $abgesagt[] = ['id' => $m['id'], 'name' => $an['name'], 'ort' => $an['ort'], 'kdNr' => (string)($m['kdNr'] ?? ''), 'mengen' => $weg[$m['id']]];
+        }
         $e = rw_antwort($w, $m['id'], $kw);
         if (!$e) {
             $faellig = rw_dauer_faellig($m, $kw);
@@ -66,12 +73,20 @@ function rw_abschluss(string $kw): array
     foreach ($jePerson as $name => $x) $pListe[] = ['name' => (string)$name, 'maerkte' => $x['maerkte'], 'mengen' => $x['mengen'] ?? []];
     usort($pListe, function ($a, $b) { return strcasecmp($a['name'], $b['name']); });
     $ohneNr = array_values(array_map(function ($a) { return rw_artikel_anzeige($a); }, array_filter($stamm['artikel'], function ($a) use ($jeArtikel) { return !empty($jeArtikel[$a['id']]) && $a['nr'] === ''; })));
-    $ab = $w['abschluss'][$ww] ?? [];
     return ['kw' => $kw, 'kwText' => rw_kw_text($kw), 'zeitraum' => rw_kw_zeitraum($kw), 'zeilen' => $zeilen, 'lieferwege' => $lwListe, 'personen' => $pListe,
             'artikel' => (object)$jeArtikel, 'maerkte' => count(array_unique(array_column($zeilen, 'marktId'))), 'offen' => $offen, 'dauerOffen' => $dauerOffen,
             'ohneStamm' => count(array_unique(array_column(array_filter($zeilen, function ($r) { return !$r['winab']; }), 'marktId'))),
-            'ohneNr' => $ohneNr, 'nachtraege' => $nachtraege, 'exportiert' => $ab['exportiert'] ?? null, 'erfasst' => $ab['erfasst'] ?? null,
-            'auto' => count(array_unique(array_column(array_filter($zeilen, function ($r) { return $r['auto']; }), 'marktId'))), 'bestellschluss' => !$geplant];
+            'ohneNr' => $ohneNr, 'nachtraege' => $nachtraege + count($abgesagt), 'abgesagt' => $abgesagt, 'exportiert' => $ab['exportiert'] ?? null, 'erfasst' => $ab['erfasst'] ?? null,
+            'auto' => count(array_unique(array_column(array_filter($zeilen, function ($r) { return $r['auto']; }), 'marktId'))), 'bestellschluss' => $schluss];
+}
+
+/* Nach dem Excel abgesagte oder zurückgesetzte Bestellungen: Markt-ID → übergebene Menge. Der Auftrag steht noch in WinAB, im nächsten Excel fehlt er
+   ohne Vermerk – deshalb gelistet, bis „in WinAB erfasst“ abgehakt ist (auch über ein weiteres Excel hinweg). */
+function rw_abgesagt(array $w, string $ww): array
+{
+    $ab = $w['abschluss'][$ww] ?? [];
+    if (!empty($ab['erfasst'])) return [];
+    return array_filter($ab['uebergeben'] ?? [], function ($mid) use ($w, $ww) { return ($w['maerkte'][$mid][$ww]['s'] ?? '') !== 'bestellt'; }, ARRAY_FILTER_USE_KEY);
 }
 
 /* Wochenabschluss vermerken (unter der Sperre): exportiert bzw. in WinAB erfasst */
@@ -81,7 +96,8 @@ function rw_abschluss_setzen(string $kw, string $feld, ?array $wert): array
     $w = rw_wochen_doc($jahr);
     $ab = $w['abschluss'][$ww] ?? [];
     $ab[$feld] = $wert;
-    if ($feld === 'exportiert' && $wert) {   // ab jetzt sind Änderungen Nachträge; frühere Nachträge sind mit exportiert
+    if ($feld === 'exportiert' && $wert) {   // ab jetzt sind Änderungen Nachträge; frühere Nachträge sind mit exportiert (Absagen stehen nicht im Excel)
+        $ab['uebergeben'] = rw_abgesagt($w, $ww);
         foreach ($w['maerkte'] as $mid => $wochen) if (isset($wochen[$ww]['nachtrag'])) unset($w['maerkte'][$mid][$ww]['nachtrag']);
     }
     $w['abschluss'][$ww] = $ab;
@@ -106,7 +122,7 @@ function rw_xl_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv(
 function rw_xl_text(string $t): string
 {
     $t = preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '';
-    return htmlspecialchars($t, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars($t, ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8');
 }
 /* Stile: 0 Standard, 1 Kopfzeile (fett, weiß auf Bordeaux), 2 Titel (fett, groß), 3 Hinweis (kursiv grau), 4 fett */
 function rw_xl_stile(): string

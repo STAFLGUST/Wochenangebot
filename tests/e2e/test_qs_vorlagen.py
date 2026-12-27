@@ -282,7 +282,7 @@ check('Vorlage beim Ändern → 422', st == 422 and 'Anlegen' in r.get('error', 
 check('ohne Recht: Lisa legt nicht an (403)', neu(L, vorlage=VF)[0] == 403)
 
 # ── Dokument aus Vorlage (Word) ──
-st, r = neu(Be, titel='Temperatur & Hygiene', zustaendig='QB', vertreter='BB', vorlage=VF, aenderungen='Neu aus Vorlage')
+st, r = neu(Be, titel='Temperatur & Hygiene', zustaendig='QB', vertreter='BB', vorlage=VF, aenderungen='Neu\uffff aus Vorlage')   # U+FFFF ist in XML verboten
 d1 = r.get('dokument', {}); v1 = (d1.get('versionen') or [{}])[0]; f1 = (v1.get('dateien') or [{}])[0]
 check('aus Vorlage angelegt: Nummer 1.4-F15, eine Datei im Entwurf, Name aus Nr. und Titel, .docx', st == 200 and d1['nr'] == '1.4-F15' and len(v1['dateien']) == 1
       and f1['name'] == '1.4-F15 Temperatur & Hygiene.docx' and f1['art'] == 'docx' and f1['mime'].endswith('wordprocessingml.document') and f1['vorlage']['nr'] == 'Vorlage F', r)
@@ -323,7 +323,12 @@ check('ausgefüllte Fassung: neue Kennung, Rohfassung bleibt, Felder gezählt, k
 st, inhalt = roh(L, 'qs_datei&id=' + g1['id'])
 t = word_text(inhalt)
 check('Lenkungsangaben: Version 1, Freigabedatum, Kürzel erstellt BB, geprüft und freigegeben FF, Änderungen', st == 200
-      and f'Version 1 vom {HEUTE_DE} · erstellt BB · geprüft FF · freigegeben FF' in t and 'Änderungen: Neu aus Vorlage – ' in t and '{{Unbekannt}}' in t, t)
+      and f'Version 1 vom {HEUTE_DE} · erstellt BB · geprüft FF · freigegeben FF' in t and 'Änderungen: Neu\ufffd aus Vorlage – ' in t and '{{Unbekannt}}' in t, t)
+try:
+    ElementTree.fromstring(zipfile.ZipFile(io.BytesIO(inhalt)).read('word/document.xml')); xml_ok = True
+except ElementTree.ParseError as e:
+    xml_ok = str(e)
+check('in XML verbotene Zeichen einer Angabe machen die Word-Datei nicht unlesbar', xml_ok is True, xml_ok)
 check('Größe und Prüfsumme der ausgefüllten Fassung', g1['groesse'] == len(inhalt) and g1['sha256'] == hashlib.sha256(inhalt).hexdigest())
 check('Datei ohne Platzhalter bleibt unverändert', fa['Anhang ohne Platzhalter.docx']['id'] == ohne and 'roh' not in fa['Anhang ohne Platzhalter.docx'])
 check('nicht lesbare Datei hält die Freigabe nicht auf (Verlauf)', fa['Defekt.docx']['id'] == defekt and v['status'] == 'freigegeben'
@@ -356,6 +361,14 @@ check('Kürzel zurück (FF), Prüfdatei wieder entfernt', V.call('qs_stamm_save'
       and st == 200 and Q.call('qs_datei_entfernen', {'datei': r['datei'], 'grund': 'nur Test'})[0] == 200)
 
 # ── Überarbeitung übernimmt die Rohfassungen ──
+# fehlt eine Datei in der Ablage, steht das im Verlauf – sie fiel vorher ohne Meldung weg
+os.rename(blob(f1['id']), blob(f1['id']) + '.weg')
+st, r = Be.call('qs_version_save', {'dokument': D1, 'aenderungen': 'Test', 'grund': 'Test', 'dateien': True})
+vf = r['dokument']['versionen'][-1] if st == 200 else {}
+check('Überarbeitung, eine Datei fehlt in der Ablage: übrige übernommen, die fehlende im Verlauf genannt', len(vf.get('dateien', [])) == 3
+      and 'in der Ablage nicht gefunden: „1.4-F15 Temperatur & Hygiene.docx“' in json.dumps(vf['verlauf'], ensure_ascii=False), vf)
+os.rename(blob(f1['id']) + '.weg', blob(f1['id']))
+check('… Entwurf verworfen', Be.call('qs_version_schritt', {'dokument': D1, 'version': vf['id'], 'schritt': 'verwerfen'})[0] == 200)
 st, r = Be.call('qs_version_save', {'dokument': D1, 'aenderungen': 'Grenzwerte angepasst', 'grund': 'Kundenaudit', 'dateien': True})
 v2 = r['dokument']['versionen'][-1] if st == 200 else {}
 kop = {f['name']: f for f in v2.get('dateien', [])}

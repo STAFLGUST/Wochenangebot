@@ -104,12 +104,12 @@ switch ($action) {
             if ($liste === 'kunden') {
                 $heute = date('Y-m-d');
                 $zeilen = lg_kunden_leergut($stamm, lg_doc('leergut-bewegungen')['liste'], $heute);
-                audit('leergut', 'Leergut: Leergut bei Kunden als CSV heruntergeladen (' . count($zeilen) . ' Kunden)');
+                audit('leergut', 'Leergut: Leergut bei Kunden als CSV heruntergeladen (' . plural_de(count($zeilen), 'Kunde', 'Kunden') . ')');
                 lg_csv_senden(lg_csv_kunden($zeilen, $stamm), 'Leergut-Kunden_' . $heute . '.csv');
             }
             $tag = lg_datum($b['stichtag'] ?? date('Y-m-d'), 'Stichtag');
             $bil = lg_bilanz($tag, $stamm, lg_doc('leergut-bewegungen')['liste'], lg_doc('leergut-abstimmungen')['liste'], lg_doc('leergut-inventur')['liste']);
-            audit('leergut', 'Leergut: Bilanz zum ' . $tag . ' als CSV heruntergeladen (' . count($bil['zeilen']) . ' Konten)');
+            audit('leergut', 'Leergut: Bilanz zum ' . $tag . ' als CSV heruntergeladen (' . plural_de(count($bil['zeilen']), 'Konto', 'Konten') . ')');
             lg_csv_senden(lg_csv_bilanz($bil, $stamm), 'Leergut-Bilanz_' . $tag . '.csv');
         }
 
@@ -288,6 +288,8 @@ switch ($action) {
             $b = body();
             $lm = with_lock('leergut-bewegungen', function () use ($b) {
                 $stamm = lg_stamm();
+                if ($fremd = lg_lademittel_fremd($b['vorher'] ?? null, $stamm['lademittel']))
+                    respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Die Lademittel wurden inzwischen geändert (' . implode(', ', $fremd) . '). Bitte prüfen und erneut speichern.', 'lademittel' => $stamm['lademittel']], 409);
                 $stamm['lademittel'] = lg_lademittel_pruefen($b['lademittel'] ?? null, $stamm['lademittel']);
                 lg_schreiben('leergut-stamm', $stamm);
                 return $stamm['lademittel'];
@@ -315,7 +317,8 @@ switch ($action) {
                 }
                 return ['fehler' => [], 'zahlen' => $z, 'neueKunden' => array_slice($neu, 0, 50), 'summe' => $summe, 'bericht' => $w['bericht'],
                         'lieferanten' => array_slice($lief['liste'], 0, 200), 'lieferantenNeu' => $lief['neu'], 'summeLieferanten' => $lief['summe'],
-                        'abweichend' => $lief['abweichend']];   // WinAB-Belege, die am selben Tag anders in der Excel-Liste stehen (nicht gebucht)
+                        'abweichend' => $lief['abweichend'],   // WinAB-Belege, die am selben Tag anders in der Excel-Liste stehen (nicht gebucht)
+                        'storniert' => $lief['storniert']];    // von Hand stornierte WinAB-Belege (nicht wieder gebucht)
             });
             if ($erg['fehler']) {
                 if ($vorschau) respond(['ok' => true, 'fehler' => $erg['fehler']]);

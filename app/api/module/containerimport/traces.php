@@ -84,7 +84,7 @@ function ci_traces_hs(string $text): string
    fehlenden Angaben. */
 function ci_traces_erklaerung(array $s, array $bs, string $interneReferenz): array
 {
-    $x = fn($t) => htmlspecialchars((string)$t, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    $x = fn($t) => htmlspecialchars((string)$t, ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8');
     $hs = ci_traces_hs($s['hs']);
     if ($s['mengeKg'] === null || $s['mengeKg'] <= 0) throw new InvalidArgumentException('Für TRACES fehlt die Nettomasse („Menge netto (kg)“ am Container).');
     if (trim($s['ware']) === '') throw new InvalidArgumentException('Für TRACES fehlt die Bezeichnung der Ware am Container.');
@@ -116,7 +116,7 @@ function ci_traces_kopf(array $z): string
     $jetzt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     $erstellt = $jetzt->format('Y-m-d\TH:i:s.v\Z');
     $nonce = random_bytes(16);
-    $x = fn($t) => htmlspecialchars($t, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    $x = fn($t) => htmlspecialchars($t, ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8');
     return '<soapenv:Header><wsse:Security xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">'
         . '<wsu:Timestamp wsu:Id="TS-1"><wsu:Created>' . $erstellt . '</wsu:Created><wsu:Expires>' . $jetzt->modify('+5 minutes')->format('Y-m-d\TH:i:s.v\Z') . '</wsu:Expires></wsu:Timestamp>'
         . '<wsse:UsernameToken wsu:Id="UT-1"><wsse:Username>' . $x($z['benutzer']) . '</wsse:Username>'
@@ -204,10 +204,12 @@ function ci_traces_nach_senden(string $datum, string $sendet): bool
 /* Hat „traces“ einen Vorgang (vorgemerkt oder mit Kennung)? Sonst stehen dort nur frühere Vorgänge und die Zahl der Versuche. */
 function ci_traces_vorgang(?array $t): bool { return !empty($t['uuid']) || !empty($t['sendet']); }
 /* Hat TRACES in der Produktion diese Referenznummer vergeben (aktueller oder früherer Vorgang)? Dann ist sie in „dds“ nicht von
-   Hand änderbar (eudr_dds_pruefen); jede andere Nummer dort ist von Hand eingetragen. Wie nummerVonTraces in containerimport.js. */
+   Hand änderbar (eudr_dds_pruefen); jede andere Nummer dort ist von Hand eingetragen. Verglichen ohne Rücksicht auf die
+   Schreibweise (ci_nummer_norm). Wie nummerVonTraces in containerimport.js. */
 function ci_traces_nummer_vergeben(string $nr, ?array $t): bool
 {
-    foreach ([$t ?? [], ...($t['frueher'] ?? [])] as $v) if ($nr !== '' && ($v['umgebung'] ?? '') === 'produktion' && ($v['referenz'] ?? '') === $nr) return true;
+    $n = ci_nummer_norm($nr);
+    foreach ([$t ?? [], ...($t['frueher'] ?? [])] as $v) if ($n !== '' && ($v['umgebung'] ?? '') === 'produktion' && ci_nummer_norm($v['referenz'] ?? '') === $n) return true;
     return false;
 }
 

@@ -266,14 +266,16 @@
      Tage wie im Urlaubskonto: U, K, G nur an Arbeitstagen der Person (ohne Feiertage und freie Tage), freie Tage (x)
      an jedem Tag des Zeitraums. Beantragt = umrandet. Tage mit Eintrag sind Knöpfe: Klick öffnet „Korrektur melden“. */
   const WT_JS = [7, 1, 2, 3, 4, 5, 6];   // Date.getDay() → ISO-Wochentag
+  // arbeitet der Mitarbeiter an diesem Wochentag? Frühere Arbeitstage gelten bis zu ihrem letzten Tag (Server: hr_arbeitstage)
+  const arbeitet = (ich, t) => (((ich.arbeitstageFrueher || []).find((a) => iso(t) <= a.bis) || {}).tage || ich.arbeitstage).includes(WT_JS[t.getDay()]);
   function zeigeMiniKalender() {
-    const d = S.start, jahr = d.jahr, ft = d.feiertage || {}, sl = d.schliesstage || {}, arbeit = new Set((d.ich && d.ich.arbeitstage) || [1, 2, 3, 4, 5]);
+    const d = S.start, jahr = d.jahr, ft = d.feiertage || {}, sl = d.schliesstage || {};
     const tag = {};   // Datum → { art, offen, id }
     const aktiv = d.eintraege.filter((e) => e.status === 'genehmigt' || e.status === 'beantragt');
     const jeden = (e, f) => { for (let x = ausIso(e.von), ende = ausIso(e.bis); x <= ende; x.setDate(x.getDate() + 1)) { const s = iso(x); if (s.startsWith(String(jahr))) f(s, x); } };
     for (const e of aktiv.filter((x) => x.art === 'X')) jeden(e, (s) => { tag[s] = { art: 'X', offen: false, id: e.id }; });
     for (const e of aktiv.filter((x) => x.art !== 'X')) jeden(e, (s, x) => {
-      if (!arbeit.has(WT_JS[x.getDay()]) || ft[s] || (tag[s] && tag[s].art === 'X')) return;
+      if (!arbeitet(d.ich, x) || ft[s] || (tag[s] && tag[s].art === 'X')) return;
       tag[s] = { art: e.art, offen: e.status === 'beantragt', id: e.id };
     });
     const titel = ART;
@@ -358,8 +360,7 @@
     if (bis < von) { out.textContent = 'Das Ende liegt vor dem Beginn.'; return; }
     let n = 0, betrieb = 0;
     for (let t = ausIso(von), i = 0; iso(t) <= bis && i < 400; t.setDate(t.getDate() + 1), i++) {
-      const w = ((t.getDay() + 6) % 7) + 1;
-      if (!d.ich.arbeitstage.includes(w) || (d.feiertage || {})[iso(t)]) continue;
+      if (!arbeitet(d.ich, t) || (d.feiertage || {})[iso(t)]) continue;
       if ((d.schliesstage || {})[iso(t)]) betrieb++; else n++;   // 24.12./31.12.: Betriebsurlaub, zählt automatisch
     }
     if (server) n = nServer;
@@ -748,7 +749,7 @@
         const offen = k.endsWith('?'), code = offen ? k.slice(0, -1) : k;
         const titel = code === 'A' ? 'abwesend' : code === 'x' ? 'freier Tag' : code === 'U+' ? ART.G : (ART[code] || '') + (offen ? ' (beantragt)' : '');
         const inhalt = code ? `<span class="hr-art ${esc(kalKlasse(code))}${offen ? ' offen' : ''}" title="${esc(titel)}">${esc(code === 'A' ? '•' : code)}</span>` : '';
-        const klick = m.voll && !p.ich && !t.wochenende && !t.feiertag;   // eigene Abwesenheiten trägt eine andere Person ein
+        const klick = m.voll && !p.ich && !t.feiertag && (!t.wochenende || k);   // eigene Abwesenheiten trägt eine andere Person ein; Wochenende nur mit Eintrag (z. B. Arbeitstage Di–Sa)
         return `<td class="${kl(t)}${t.datum === heute ? ' heute' : ''}${neuerMonat(t, i) ? ' mstart' : ''}${klick ? ' klick' : ''}"${klick ? ` data-person="${esc(p.id)}" data-datum="${t.datum}"` : ''}>${inhalt}</td>`;
       }).join('') + '</tr>';
     }
@@ -847,8 +848,10 @@
         <h3>${esc(a.name)}${a.art === 'G' ? ' <span class="hr-pille gleit">Gleittag</span>' : ''}</h3>
         <div class="zeitraum">${esc(zeitraum(a.von, a.bis))} · ${esc(tageText(a.tage))}</div>
         <dl><dt>${gleit ? 'Gleittage' : 'Resturlaub'} ${a.tageImJahr != null && a.tageImJahr < a.tage ? esc(String(k.jahr)) + ' ' : ''}danach</dt><dd${nach < 0 ? ' style="color:var(--hr-fehler);font-weight:700"' : ''}>${esc(tageText(nach))} (von ${esc(zahl(k.rest))})</dd>
+        ${a.ueberzug && a.ueberzug.tage > 0 ? `<dt>Mit allen Anträgen</dt><dd class="minus">${esc(tageText(a.ueberzug.tage))} im Minus (${a.ueberzug.jahr})${a.ueberzug.bisFrist > 0 ? ` – ${esc(tageText(a.ueberzug.bisFrist))} Resturlaub ${a.ueberzug.bisFrist === 1 ? 'verfällt' : 'verfallen'} am ${esc(de(a.ueberzug.frist))}` : ''}</dd>` : ''}
         ${a.vertretungName ? `<dt>Vertretung</dt><dd>${esc(a.vertretungName)}</dd>` : ''}
         ${a.vertretung2Name ? `<dt>Zusätzliche Vertretung</dt><dd>${esc(a.vertretung2Name)}</dd>` : ''}
+        ${(a.vertritt || []).length ? `<dt>Vertritt selbst</dt><dd class="minus">${esc(a.vertritt.join(', '))}</dd>` : ''}
         ${a.kollegen.length ? `<dt>Gleichzeitig weg</dt><dd>${esc(a.kollegen.join(', '))}</dd>` : ''}
         ${a.notiz ? `<dt>Notiz</dt><dd>${esc(a.notiz)}</dd>` : ''}
         <dt>Beantragt</dt><dd>${esc(a.erfasst ? window.STAFL_FORMAT.datum(a.erfasst.t) : '')}</dd></dl>
@@ -872,7 +875,7 @@
     $('#eintraege-tabelle').innerHTML = '<thead><tr><th>Mitarbeiter</th><th>Art</th><th>Zeitraum</th><th class="zahl">Tage</th><th>Status</th><th>Notiz / Entscheidung</th><th></th></tr></thead><tbody>'
       + (l.length ? l.map((e) => `<tr><td>${esc(e.name)}${ehemalig.has(e.person) ? ' <span class="gedaempft">(ehemalig)</span>' : ''}</td><td><span class="hr-art ${esc(e.art)}">${esc(e.art === 'X' ? 'x' : e.art)}</span> ${esc(e.artText)}</td>
         <td>${esc(zeitraum(e.von, e.bis))}</td><td class="zahl">${esc(zahl(e.tage))}</td><td><span class="hr-pille ${esc(e.status)}">${esc(STATUS[e.status] || e.status)}</span></td>
-        <td class="gedaempft">${esc([e.notiz, e.entscheidung && e.entscheidung.grund, e.urlaubAbzug ? 'in der Zeiterfassung vom Urlaub abgezogen (zählt hier nicht)' : '', e.quelle === 'import' ? 'aus Excel übernommen' : '', e.quelle === 'zeiterfassung' ? 'aus der Zeiterfassung' : '', e.quelle === 'vorplanung' ? 'Vorplanung' : ''].filter(Boolean).join(' · '))}</td>
+        <td class="gedaempft">${esc([e.notiz, e.notizIntern ? `intern: ${e.notizIntern}` : '', e.entscheidung && e.entscheidung.grund, e.urlaubAbzug ? 'in der Zeiterfassung vom Urlaub abgezogen (zählt hier nicht)' : '', e.quelle === 'import' ? 'aus Excel übernommen' : '', e.quelle === 'zeiterfassung' ? 'aus der Zeiterfassung' : '', e.quelle === 'vorplanung' ? 'Vorplanung' : ''].filter(Boolean).join(' · '))}</td>
         <td>${e.status === 'genehmigt' && !e.eigen ? `<button type="button" class="btn" data-bearbeiten="${esc(e.id)}">Ändern</button>` : ''}</td></tr>`).join('')
         : '<tr><td colspan="7" class="gedaempft">Keine Einträge.</td></tr>') + '</tbody>';
   }
@@ -954,7 +957,7 @@
     if (!S.verw) { meldung($('#kal-meldung'), 'Personaldaten nicht verfügbar. Bitte die Seite neu laden.'); return; }
     meldung($('#kal-meldung'), '');
     const d = $('#dlg-eintrag');
-    d.dataset.id = e.id || '';
+    d.dataset.id = e.id || ''; d.dataset.stand = e.stand || '';
     $('#dlg-eintrag-titel').textContent = e.id ? 'Abwesenheit ändern' : 'Abwesenheit eintragen';
     $('#eintrag-person').innerHTML = '<option value="">– bitte wählen –</option>' + S.verw.personen.filter((p) => (p.aktiv || p.id === e.person) && !(S.start && S.start.ich && p.id === S.start.ich.id))
       .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
@@ -963,7 +966,7 @@
     d.dataset.artVorher = e.id ? (e.art || '') : '';
     $('#eintrag-mail').checked = true; mailFeld();
     $('#eintrag-von').value = e.von || ''; $('#eintrag-bis').value = e.bis || '';
-    $('#eintrag-notiz').value = e.notiz || '';
+    $('#eintrag-notiz').value = e.notizIntern || '';
     $('#eintrag-storno').hidden = !e.id;
     meldung($('#eintrag-meldung'), '');
     d.showModal();
@@ -975,19 +978,31 @@
   }
   $('#eintrag-art').addEventListener('change', mailFeld);
   $('#eintrag-von').addEventListener('change', () => { if (!$('#eintrag-bis').value || $('#eintrag-bis').value < $('#eintrag-von').value) $('#eintrag-bis').value = $('#eintrag-von').value; });
-  async function nachEintrag() {
-    $('#dlg-eintrag').close();
+  async function eintraegeNeu() {
     await ladeVerwaltung(S.tab === 'kalender' ? S.kal.jahr : undefined);
     if (S.tab === 'kalender') await ladeKalender();
+  }
+  async function nachEintrag() {
+    $('#dlg-eintrag').close();
+    await eintraegeNeu();
     ladeStart();
+  }
+  // Speichern und Stornieren schicken den Stand beim Öffnen mit; hat inzwischen jemand anderes geändert (409), lädt die Liste dahinter neu
+  async function eintragSenden(b, fehler) {
+    const stand = $('#dlg-eintrag').dataset.stand;
+    const r = await api('hr_eintrag_save', stand ? { ...b, stand } : b);
+    if (r.status === 200) return r;
+    meldung($('#eintrag-meldung'), fehlerText(r, fehler));
+    if (r.status === 409) eintraegeNeu();
+    return null;
   }
   $('#eintrag-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const b = { id: $('#dlg-eintrag').dataset.id, person: $('#eintrag-person').value, art: $('#eintrag-art').value,
       von: $('#eintrag-von').value, bis: $('#eintrag-bis').value, notiz: $('#eintrag-notiz').value };
     if (b.art === 'F') b.mail = $('#eintrag-mail').checked;
-    const r = await api('hr_eintrag_save', b);
-    if (r.status !== 200) { meldung($('#eintrag-meldung'), fehlerText(r, 'Speichern fehlgeschlagen')); return; }
+    const r = await eintragSenden(b, 'Speichern fehlgeschlagen');
+    if (!r) return;
     await nachEintrag();
     meldung($('#eintraege-meldung'), r.data.hinweis || '', 'warn');   // z. B. Gleittag über das Gleittage-Konto hinaus
     // Unentschuldigt: Ergebnis der E-Mail an den Mitarbeiter (gesendet, keine Adresse, Versandfehler) dort, wo der Dialog geöffnet wurde
@@ -996,9 +1011,7 @@
       : `Eingetragen – keine E-Mail gesendet: ${mm.grund}`, mm.gesendet ? 'ok' : 'warn');
   });
   $('#eintrag-storno').addEventListener('click', async () => {
-    const r = await api('hr_eintrag_save', { id: $('#dlg-eintrag').dataset.id, stornieren: true });
-    if (r.status !== 200) { meldung($('#eintrag-meldung'), fehlerText(r, 'Stornieren fehlgeschlagen')); return; }
-    nachEintrag();
+    if (await eintragSenden({ id: $('#dlg-eintrag').dataset.id, stornieren: true }, 'Stornieren fehlgeschlagen')) nachEintrag();
   });
 
   /* ---------- Geburtstage (hr.uebersicht oder Personalstelle): nächste Geburtstage, Geburtsdatum pflegt die Verwaltung ---------- */

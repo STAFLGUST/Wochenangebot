@@ -72,7 +72,7 @@
   const datumVon = (e) => (e.veroeffentlichung || '').slice(0, 10);
   const zeitVon = (e) => (e.veroeffentlichung || '').slice(11, 16);
   const de = (s) => s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '';
-  const deKurz = (s) => s ? `${WT[(ausIso(s).getDay() + 6) % 7]} ${s.slice(8, 10)}.${s.slice(5, 7)}.` : '';
+  const deKurz = (s) => s ? `${WT[(ausIso(s).getDay() + 6) % 7]} ${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4) !== heute().slice(0, 4) ? s.slice(0, 4) : ''}` : '';   // Jahr nur, wenn es nicht das laufende ist
   const terminText = (e) => e.veroeffentlichung ? deKurz(datumVon(e)) + (zeitVon(e) ? ' ' + zeitVon(e) : '') : 'ohne Termin';
   const deZeit = (s) => { const d = new Date(s); return isNaN(d) ? '' : window.STAFL_FORMAT.datumZeit(d); };   // 02.11.2026, 14:05 wie überall
   const tageBis = (s) => Math.round((ausIso(s) - ausIso(heute())) / 86400000);
@@ -99,9 +99,9 @@
     + (wert && !finde(liste, wert) ? `<option value="${esc(wert)}" selected>${esc(wert)} (entfernt)</option>` : '');
 
   /* ---------- Filter ---------- */
-  function passt(e, ohneStatus = false) {
+  function passt(e, ohneStatus = false) {   // ohneStatus: Kalender und Board haben keinen Statusfilter
     const f = S.f;
-    if (!f.verworfen && e.status === 'verworfen' && f.status !== 'verworfen') return false;
+    if (!f.verworfen && e.status === 'verworfen' && (ohneStatus || f.status !== 'verworfen')) return false;
     if (f.marke && e.marke !== f.marke) return false;
     if (f.kanal && !e.kanaele.includes(f.kanal)) return false;
     if (f.verantwortlich && e.verantwortlich !== f.verantwortlich) return false;
@@ -121,7 +121,7 @@
       <select data-f="verantwortlich" aria-label="Verantwortlich"><option value="">Alle Verantwortlichen</option>${S.d.team.map((t) => `<option value="${esc(t.id)}"${t.id === f.verantwortlich ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
       <select data-f="kampagne" aria-label="Kampagne">${opts(S.d.kampagnen.filter((k) => !k.archiviert || k.id === f.kampagne), f.kampagne, 'Alle Kampagnen')}</select>
       <label class="mkt-check-z"><input type="checkbox" data-f="meine"${f.meine ? ' checked' : ''}> nur meine</label>
-      ${Object.values(f).some((v) => v) ? '<button type="button" class="btn mkt-klein-btn" data-filter-leeren>Filter zurücksetzen</button>' : ''}
+      ${Object.entries(f).some(([k, v]) => v && (mitStatus || k !== 'status')) ? '<button type="button" class="btn mkt-klein-btn" data-filter-leeren>Filter zurücksetzen</button>' : ''}
     </div>`;
   }
   document.addEventListener('input', (e) => {
@@ -154,12 +154,19 @@
   }
   $('#mkt-tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) zeigeTab(b.dataset.tab); });
   /* nurInhalt: beim Tippen in der Suche nur die Ergebnisse neu zeichnen, damit das Suchfeld den Fokus behält */
-  function zeichne(nurInhalt = false) {
+  function zeichneFreigabeZahl() {
     const n = S.d.beitraege.filter((e) => e.status === 'freigabe').length;
     $('#mkt-freigabe-zahl').hidden = !n; $('#mkt-freigabe-zahl').textContent = n || '';
+  }
+  /* Ansicht hinter dem Beitragsfenster; die Einstellungen zeigen keine Beiträge und behalten, was dort noch nicht gespeichert ist */
+  function zeichneDahinter() { if (S.tab === 'einstellungen') zeichneFreigabeZahl(); else zeichne(); }
+  function zeichne(nurInhalt = false) {
+    zeichneFreigabeZahl();
     const ansicht = { uebersicht, kalender, board, liste, kampagnen, einstellungen }[S.tab];
     if (nurInhalt && $(`#tab-${S.tab} [data-ergebnis]`)) { $(`#tab-${S.tab} [data-ergebnis]`).innerHTML = ansicht(true); return; }
+    const idee = $('#idee-titel') ? $('#idee-titel').value : '';
     $(`#tab-${S.tab}`).innerHTML = ansicht(false);
+    if ($('#idee-titel')) $('#idee-titel').value = idee;   // getippte Idee bleibt
   }
 
   /* ---------- Daten ---------- */
@@ -276,7 +283,7 @@
       <div data-ergebnis>${inhalt}</div>`;
   }
   function tagesEintraege(tag) {
-    const B = S.d.beitraege.filter((e) => passt(e));
+    const B = S.d.beitraege.filter((e) => passt(e, true));
     const pub = B.filter((e) => datumVon(e) === tag).sort((a, b) => (zeitVon(a) || '99').localeCompare(zeitVon(b) || '99'));
     const ter = S.kal.termine ? [...B.filter((e) => e.drehtermin === tag).map((e) => [e, 'Dreh']), ...B.filter((e) => e.produktionBis === tag && !['geplant', 'veroeffentlicht'].includes(e.status)).map((e) => [e, 'Produktion bis'])] : [];
     return [pub, ter];
@@ -288,7 +295,7 @@
   }
   function terminChip([e, art]) { return `<button type="button" class="mkt-chip termin" data-oeffnen="${esc(e.id)}" title="${esc(art + ': ' + e.titel)}">${icon(art === 'Dreh' ? 'kamera' : 'uhr')}<span class="t">${esc(art)}: ${esc(e.titel)}</span></button>`; }
   function kalenderInhalt() {
-    const ohne = S.d.beitraege.filter((e) => passt(e) && !e.veroeffentlichung && !['veroeffentlicht', 'verworfen'].includes(e.status));
+    const ohne = S.d.beitraege.filter((e) => passt(e, true) && !e.veroeffentlichung && !['veroeffentlicht', 'verworfen'].includes(e.status));
     const seite = `<aside class="mkt-ohne mkt-glas" data-ablage><h3>Ohne Termin <span class="mkt-klein">${ohne.length}</span></h3>
       ${darfBearbeiten() ? '<p class="mkt-klein mkt-zieh-hinweis">In den Kalender ziehen, um einen Termin zu setzen.</p>' : ''}
       <div class="mkt-ohne-liste">${ohne.map((e) => karte(e, true)).join('') || '<p class="mkt-leer">Alle Beiträge haben einen Termin.</p>'}</div></aside>`;
@@ -338,8 +345,8 @@
 
   /* ---------- Ziehen und Ablegen (Kalender: Termin, Board: Status) ---------- */
   let gezogen = '';
-  document.addEventListener('dragstart', (e) => { const el = e.target.closest('[data-zieh][draggable="true"]'); if (!el) return; gezogen = el.dataset.zieh; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', gezogen); } catch { /* egal */ } el.classList.add('zieht'); });
-  document.addEventListener('dragend', (e) => { const el = e.target.closest && e.target.closest('[data-zieh]'); if (el) el.classList.remove('zieht'); $$('.ziel').forEach((x) => x.classList.remove('ziel')); });
+  document.addEventListener('dragstart', (e) => { const el = e.target.closest && e.target.closest('[data-zieh][draggable="true"]'); gezogen = el ? el.dataset.zieh : ''; if (!el) return; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', gezogen); } catch { /* egal */ } el.classList.add('zieht'); });
+  document.addEventListener('dragend', (e) => { gezogen = ''; const el = e.target.closest && e.target.closest('[data-zieh]'); if (el) el.classList.remove('zieht'); $$('.ziel').forEach((x) => x.classList.remove('ziel')); });
   document.addEventListener('dragover', (e) => {
     if (!gezogen) return;
     const ziel = e.target.closest('[data-tag], [data-spalte], [data-ablage]');
@@ -429,23 +436,34 @@
   }
   function kampagneDialog(k) {
     const d = $('#dlg-kampagne');
-    d.dataset.id = k ? k.id : '';
+    d.dataset.id = k ? k.id : ''; d.dataset.rev = k ? k.rev || 0 : '';
     $('#kp-titel').textContent = k ? 'Kampagne bearbeiten' : 'Neue Kampagne';
     $('#kp-name').value = k ? k.name : ''; $('#kp-ziel').value = k ? k.ziel : ''; $('#kp-von').value = k ? k.von : ''; $('#kp-bis').value = k ? k.bis : '';
     $('#kp-marke').innerHTML = opts(S.d.einstellungen.marken, k ? k.marke : '', 'alle Marken');
     $('#kp-farbe').innerHTML = FARBEN.map((f, i) => `<option value="${f}"${(k ? k.farbe : FARBEN[0]) === f ? ' selected' : ''}>${['Bordeaux', 'Grün', 'Blau', 'Orange', 'Violett', 'Petrol', 'Rosé', 'Schiefer'][i]}</option>`).join('');
     $('#kp-archiviert').checked = !!(k && k.archiviert);
     $('#kp-meldung').textContent = ''; $('#kp-meldung').className = 'mkt-meldung';
-    d.showModal(); $('#kp-name').focus();
+    if (!d.open) d.showModal();
+    $('#kp-name').focus();
+  }
+  /* 409: inzwischen hat jemand anderes gespeichert – Hinweis und Knopf wie beim Beitrag; ein zweites Speichern nach dem Hinweis gilt */
+  function konfliktZeigen(m, text, id) {
+    m.className = 'mkt-meldung fehler';
+    m.innerHTML = `${esc(text)} <button type="button" class="btn" id="${id}">Neue Fassung laden</button>`;
+    m.scrollIntoView({ block: 'center' });
   }
   $('#kp-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = $('#dlg-kampagne');
     const body = { id: d.dataset.id || '', name: $('#kp-name').value, ziel: $('#kp-ziel').value, von: $('#kp-von').value, bis: $('#kp-bis').value,
-      marke: $('#kp-marke').value, farbe: $('#kp-farbe').value, archiviert: $('#kp-archiviert').checked };
+      marke: $('#kp-marke').value, farbe: $('#kp-farbe').value, archiviert: $('#kp-archiviert').checked, ...(d.dataset.id ? { rev: Number(d.dataset.rev) } : {}) };
     $('#kp-speichern').disabled = true;
     const r = await api('marketing_kampagne_save', body);
     $('#kp-speichern').disabled = false;
+    if (r.status === 409 && r.data.kampagne) {
+      S.d.kampagnen = r.data.kampagnen; d.dataset.rev = r.data.kampagne.rev || 0;
+      konfliktZeigen($('#kp-meldung'), r.data.error, 'kp-neu-laden'); return;
+    }
     if (r.status !== 200) { $('#kp-meldung').className = 'mkt-meldung fehler'; $('#kp-meldung').textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     S.d.kampagnen = r.data.kampagnen; d.close(); toast('Kampagne gespeichert.'); zeichne();
   });
@@ -458,7 +476,7 @@
     const E = S.d.einstellungen;
     const nutzung = (art, id) => S.d.beitraege.filter((e) => art === 'kanaele' ? e.kanaele.includes(id) : e[{ marken: 'marke', formate: 'format', saeulen: 'saeule' }[art]] === id).length;
     return `<div class="mkt-titel"><div><h1>Einstellungen</h1><p>Auswahllisten des Redaktionsplans. Nicht mehr benötigte Einträge besser abschalten als löschen – bestehende Beiträge behalten sie.</p></div></div>
-      <form id="einst-form" class="mkt-einst">${LISTEN.map(([art, titel, farbe, istKanal]) => `<section class="mkt-karte mkt-glas" data-liste="${art}">
+      <form id="einst-form" class="mkt-einst" data-rev="${Number(E.rev || 0)}">${LISTEN.map(([art, titel, farbe, istKanal]) => `<section class="mkt-karte mkt-glas" data-liste="${art}">
         <div class="mkt-karte-kopf"><h3>${esc(titel)}</h3><button type="button" class="btn" data-zeile-neu="${art}">${icon('plus')}Hinzufügen</button></div>
         <div class="mkt-einst-kopf${istKanal ? ' kanal' : ''}"><span>Name</span>${farbe ? '<span>Farbe</span>' : ''}${istKanal ? '<span title="Zeichengrenze für den Text (0 = keine)">Zeichen</span><span title="empfohlene Höchstzahl Hashtags (0 = keine)">Hashtags</span>' : ''}<span>aktiv</span><span></span></div>
         ${E[art].map((x) => einstZeile(art, x, farbe, istKanal, nutzung(art, x.id))).join('')}</section>`).join('')}
@@ -476,6 +494,7 @@
   document.addEventListener('click', (e) => {
     const neu = e.target.closest('[data-zeile-neu]');
     if (neu) { const art = neu.dataset.zeileNeu, [, , farbe, istKanal] = LISTEN.find((l) => l[0] === art); $(`[data-liste="${art}"]`).insertAdjacentHTML('beforeend', einstZeile(art, { name: '', farbe: FARBEN[$$(`[data-liste="${art}"] .mkt-einst-zeile`).length % FARBEN.length], aktiv: true }, farbe, istKanal, 0)); $(`[data-liste="${art}"] .mkt-einst-zeile:last-child input`).focus(); return; }
+    if (e.target.closest('#einst-neu-laden')) { zeichne(); return; }
     const weg = e.target.closest('[data-zeile-weg]');
     if (weg) {
       const z = weg.closest('.mkt-einst-zeile');
@@ -487,7 +506,7 @@
   document.addEventListener('submit', async (e) => {
     if (e.target.id !== 'einst-form') return;
     e.preventDefault();
-    const body = {};
+    const body = { rev: Number(e.target.dataset.rev) };
     for (const [art] of LISTEN) body[art] = $$(`[data-liste="${art}"] .mkt-einst-zeile`).map((z) => {
       const o = { id: z.dataset.id, name: $('[data-k="name"]', z).value, aktiv: $('[data-k="aktiv"]', z).checked };
       if ($('[data-k="farbe"]', z)) o.farbe = $('[data-k="farbe"]', z).value;
@@ -498,6 +517,10 @@
     const r = await api('marketing_einstellungen_save', body);
     $('#einst-speichern').disabled = false;
     const m = $('#einst-meldung');
+    if (r.status === 409 && r.data.einstellungen) {
+      S.d.einstellungen = r.data.einstellungen; e.target.dataset.rev = r.data.einstellungen.rev;
+      konfliktZeigen(m, r.data.error, 'einst-neu-laden'); return;
+    }
     if (r.status !== 200) { m.className = 'mkt-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     S.d.einstellungen = r.data.einstellungen; zeichne(); toast('Einstellungen gespeichert.');
   });
@@ -531,11 +554,10 @@
     if (!zeigen) return;
     const gewaehlt = $$('#bt-kanaele input:checked').map((x) => x.value);
     const ver = (e && e.veroeffentlicht) || {}, erg = (e && e.ergebnisse) || {}, dis = darfBearbeiten() ? '' : ' disabled';
-    const vorhanden = $('#bt-veroeff-felder').dataset.fuer === (e ? e.id + ':' + e.rev : '') ? Object.fromEntries($$('#bt-veroeff-felder [data-vk]').map((z) => [z.dataset.vk, { url: $('[data-v="url"]', z).value, reichweite: $('[data-v="reichweite"]', z).value, interaktionen: $('[data-v="interaktionen"]', z).value, aufrufe: $('[data-v="aufrufe"]', z).value }])) : {};
-    $('#bt-veroeff-felder').dataset.fuer = e ? e.id + ':' + e.rev : '';
+    const vorhanden = Object.fromEntries($$('#bt-veroeff-felder [data-vk]').map((z) => [z.dataset.vk, { url: $('[data-v="url"]', z).value, reichweite: $('[data-v="reichweite"]', z).value, interaktionen: $('[data-v="interaktionen"]', z).value, aufrufe: $('[data-v="aufrufe"]', z).value }]));   // Getipptes behalten; fuelle leert die Felder vorher
     $('#bt-veroeff-felder').innerHTML = gewaehlt.map((k) => { const v = vorhanden[k] || { url: ver[k] || '', ...(erg[k] || {}) }; return `<div class="mkt-vk" data-vk="${esc(k)}"><b>${esc(kanalKurz(k))}</b>
       <input type="url" data-v="url" value="${esc(v.url || '')}" placeholder="Link zum Beitrag" aria-label="Link ${esc(kanalKurz(k))}"${dis}>
-      <div class="mkt-felder drei"><label>Reichweite<input type="number" min="0" data-v="reichweite" value="${esc(v.reichweite ?? '')}"${dis}></label><label>Interaktionen<input type="number" min="0" data-v="interaktionen" value="${esc(v.interaktionen ?? '')}"${dis}></label><label>Aufrufe<input type="number" min="0" data-v="aufrufe" value="${esc(v.aufrufe ?? '')}"${dis}></label></div></div>`; }).join('')
+      <div class="mkt-felder drei"><label>Reichweite<input type="text" inputmode="numeric" maxlength="20" data-v="reichweite" value="${esc(v.reichweite ?? '')}"${dis}></label><label>Interaktionen<input type="text" inputmode="numeric" maxlength="20" data-v="interaktionen" value="${esc(v.interaktionen ?? '')}"${dis}></label><label>Aufrufe<input type="text" inputmode="numeric" maxlength="20" data-v="aufrufe" value="${esc(v.aufrufe ?? '')}"${dis}></label></div></div>`; }).join('')
       || '<p class="mkt-klein">Kanäle wählen, um Links und Kennzahlen einzutragen.</p>';
   }
   function zeichneAblauf(e) {
@@ -564,7 +586,8 @@
   }
   function fuelle(e, vorgabe = {}) {
     const E = S.d.einstellungen, x = e || { ...vorgabeBeitrag(), ...vorgabe };
-    S.offen = e ? e.id : null;
+    S.offen = e ? e.id : null; S.fenster = {};
+    sperre(false);
     S.basis = e ? e.rev : null;   // Fassung, aus der das Formular gefüllt ist – Speichern schickt sie mit (409 bei fremder Änderung)
     $('#bt-titel').value = x.titel || '';
     $('#bt-sub').textContent = e ? `angelegt ${e.erstellt ? 'von ' + e.erstellt.von + ' · ' : ''}zuletzt geändert ${e.geaendert ? deZeit(e.geaendert.t) + ' von ' + e.geaendert.von : ''}` : 'neuer Beitrag';
@@ -576,11 +599,14 @@
     $('#bt-verantwortlich').innerHTML = '<option value="">– niemand –</option>' + S.d.team.map((t) => `<option value="${esc(t.id)}"${t.id === x.verantwortlich ? ' selected' : ''}>${esc(t.name)}</option>`).join('')
       + (x.verantwortlich && !S.d.team.some((t) => t.id === x.verantwortlich) ? `<option value="${esc(x.verantwortlich)}" selected>${esc(x.verantwortlichName || 'nicht mehr im Team')}</option>` : '');
     $('#bt-prioritaet').value = x.prioritaet || 'normal';
-    $('#bt-kanaele').innerHTML = '<legend>Kanäle</legend>' + E.kanaele.filter((k) => k.aktiv !== false || (x.kanaele || []).includes(k.id)).map((k) => `<label class="mkt-kanalwahl"><input type="checkbox" value="${esc(k.id)}"${(x.kanaele || []).includes(k.id) ? ' checked' : ''}><span>${esc(k.name)}</span></label>`).join('');
+    // in den Einstellungen entfernte Kanäle des Beitrags bleiben gewählt, sonst gingen beim Speichern ihr Link und ihre Kennzahlen verloren
+    const entfernt = (e ? e.kanaele : []).filter((id) => !kanal(id)).map((id) => ({ id, name: nameVon(null, id) }));
+    $('#bt-kanaele').innerHTML = '<legend>Kanäle</legend>' + [...E.kanaele.filter((k) => k.aktiv !== false || (x.kanaele || []).includes(k.id)), ...entfernt].map((k) => `<label class="mkt-kanalwahl"><input type="checkbox" value="${esc(k.id)}"${(x.kanaele || []).includes(k.id) ? ' checked' : ''}><span>${esc(k.name)}</span></label>`).join('');
     $('#bt-dreh').value = x.drehtermin || ''; $('#bt-produktion').value = x.produktionBis || '';
     $('#bt-datum').value = (x.veroeffentlichung || '').slice(0, 10); $('#bt-zeit').value = (x.veroeffentlichung || '').slice(11, 16);
     $('#bt-ki').checked = !!x.ki; $('#bt-ki-hinweis').hidden = !x.ki;
     checkliste = (x.checkliste || []).map((p) => ({ ...p })); links = (x.links || []).map((l) => ({ ...l }));
+    $('#bt-veroeff-felder').innerHTML = '';
     zeichneCheck(); zeichneLinks(); zeichneZaehler(); zeichneAblauf(e); zeichneVeroeff(e); zeichneKommentare(e);
     const b = darfBearbeiten();
     for (const el of $$('input, select, textarea', dlg)) if (!el.closest('[data-schliessen]') && el.id !== 'bt-kommentar') el.disabled = !b;
@@ -598,7 +624,9 @@
   }
   function sammle() {
     const datum = $('#bt-datum').value, zeit = $('#bt-zeit').value;
-    const f = { titel: $('#bt-titel').value.trim(), prioritaet: $('#bt-prioritaet').value, marke: $('#bt-marke').value, kanaele: $$('#bt-kanaele input:checked').map((x) => x.value),
+    // Reihenfolge des Beitrags behalten: eine andere zählt auf dem Server als Änderung und nähme eine Freigabe zurück
+    const gewaehlt = $$('#bt-kanaele input:checked').map((x) => x.value), bisher = (beitrag(S.offen) || { kanaele: [] }).kanaele.filter((k) => gewaehlt.includes(k));
+    const f = { titel: $('#bt-titel').value.trim(), prioritaet: $('#bt-prioritaet').value, marke: $('#bt-marke').value, kanaele: [...new Set([...bisher, ...gewaehlt])],
       format: $('#bt-format').value, saeule: $('#bt-saeule').value, kampagne: $('#bt-kampagne').value, verantwortlich: $('#bt-verantwortlich').value,
       drehtermin: $('#bt-dreh').value, produktionBis: $('#bt-produktion').value, veroeffentlichung: datum ? datum + (zeit ? 'T' + zeit : '') : '',
       hook: $('#bt-hook').value, text: $('#bt-text').value, hashtags: $('#bt-hashtags').value, cta: $('#bt-cta').value, notizen: $('#bt-notizen').value,
@@ -609,7 +637,7 @@
         const k = z.dataset.vk, url = $('[data-v="url"]', z).value.trim();
         if (url) f.veroeffentlicht[k] = url;
         const zahlen = { reichweite: $('[data-v="reichweite"]', z).value, interaktionen: $('[data-v="interaktionen"]', z).value, aufrufe: $('[data-v="aufrufe"]', z).value };
-        if (Object.values(zahlen).some((v) => v !== '')) f.ergebnisse[k] = Object.fromEntries(Object.entries(zahlen).map(([n, v]) => [n, v === '' ? null : Number(v)]));
+        if (Object.values(zahlen).some((v) => v !== '')) f.ergebnisse[k] = Object.fromEntries(Object.entries(zahlen).map(([n, v]) => [n, v === '' ? null : v]));
       }
     }
     return f;
@@ -622,30 +650,41 @@
     if (!dlg.open) dlg.showModal();
     if (!e) $('#bt-titel').focus();
   }
+  /* Knöpfe des Fensters sind bis zur Antwort gesperrt: Ein Doppelklick legte sonst doppelt an oder meldete einen Konflikt mit sich selbst */
+  const sperre = (an) => $$('#bt-speichern, #bt-schritte button, #bt-kommentar-add').forEach((b) => { b.disabled = an || (b.id === 'bt-kommentar-add' && !S.offen); });
   async function speichern(status) {
-    const e = S.offen ? beitrag(S.offen) : null;
-    const f = sammle(), m = $('#bt-meldung');
+    const e = S.offen ? beitrag(S.offen) : null, fenster = S.fenster;
+    const f = sammle(), m = $('#bt-meldung'), gesendet = JSON.stringify(f);
     if (!f.titel) { m.className = 'mkt-meldung fehler'; m.textContent = 'Bitte einen Titel angeben.'; $('#bt-titel').focus(); return null; }
     const body = { felder: f };
     if (e) { body.id = e.id; body.rev = S.basis; }
     if (status) body.status = status;
-    $('#bt-speichern').disabled = true;
+    sperre(true);
     const r = await api('marketing_beitrag_save', body);
-    $('#bt-speichern').disabled = false;
+    if (S.fenster !== fenster) {   // Fenster inzwischen geschlossen oder anderer Beitrag offen
+      if (r.data.beitrag) { ersetze(r.data.beitrag); zeichneDahinter(); }
+      toast(r.status === 200 ? 'Gespeichert.' : fehlerText(r, 'Speichern fehlgeschlagen'), r.status !== 200); return null;
+    }
+    sperre(false);
     if (r.status === 409 && r.data.beitrag) {
       $('#bt-konflikt').hidden = false;
       $('#bt-konflikt').innerHTML = `${esc(r.data.error)} <button type="button" class="btn" id="bt-neu-laden">Neue Fassung laden</button>`;
-      ersetze(r.data.beitrag); S.basis = r.data.beitrag.rev; return null;   // wie bisher: ein zweites Speichern nach dem Hinweis gilt
+      ersetze(r.data.beitrag); S.basis = r.data.beitrag.rev; zeichneDahinter(); return null;   // wie bisher: ein zweites Speichern nach dem Hinweis gilt
     }
     if (r.status !== 200) { m.className = 'mkt-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return null; }
     const vorher = e ? e.status : '';
-    ersetze(r.data.beitrag);
-    fuelle(r.data.beitrag);
-    if (window.STAFL_FENSTER) window.STAFL_FENSTER.gespeichert(dlg);   // gespeichert: Escape schließt wieder sofort
-    const n = r.data.beitrag;
+    const n = r.data.beitrag, weiter = JSON.stringify(sammle()) !== gesendet;
+    ersetze(n);
+    if (weiter) {   // während des Speicherns weitergetippt: die Eingaben bleiben, das nächste Speichern beruht auf der neuen Fassung
+      S.offen = n.id; S.basis = n.rev; S.schnappschuss = gesendet; $('#bt-konflikt').hidden = true;
+      zeichneAblauf(n); zeichneVeroeff(n); zeichneKommentare(n);
+    } else {
+      fuelle(n);
+      if (window.STAFL_FENSTER) window.STAFL_FENSTER.gespeichert(dlg);   // gespeichert: Escape schließt wieder sofort
+    }
     m.className = 'mkt-meldung ok';
     m.textContent = vorher === 'geplant' && n.status === 'freigabe' ? 'Gespeichert – der Beitrag war freigegeben und muss nach der Änderung erneut freigegeben werden.' : (status ? `Gespeichert: ${statusName(n.status)}.` : 'Gespeichert.');
-    zeichne();
+    zeichneDahinter();
     return n;
   }
   $('#bt-form').addEventListener('submit', (e) => { e.preventDefault(); speichern(); });
@@ -682,7 +721,7 @@
       if (!(await frage('Beitrag endgültig löschen?', `„${e0.titel}“ wird mit Kommentaren und Verlauf gelöscht. Zum Aufheben ohne Löschen: „Verwerfen“.`, 'Endgültig löschen'))) return;
       const r = await api('marketing_beitrag_loeschen', { id: e0.id });
       if (r.status !== 200) { toast(fehlerText(r, 'Löschen fehlgeschlagen'), true); return; }
-      S.d.beitraege = S.d.beitraege.filter((x) => x.id !== e0.id); dlg.close(); zeichne(); toast('Beitrag gelöscht.');
+      S.d.beitraege = S.d.beitraege.filter((x) => x.id !== e0.id); dlg.close(); zeichneDahinter(); toast('Beitrag gelöscht.');
     }
   });
   dlg.addEventListener('change', (e) => {
@@ -699,21 +738,27 @@
   // Escape: erstes Mal Hinweis (gemeinsam in theme.js, data-warnung), zweites Mal schließen – wie in allen Fenstern;
   // nur Änderungen ohne Tippen (Häkchen, Auswahl) fragen hier mit „Verwerfen?“ nach
   dlg.addEventListener('cancel', (e) => { if (geaendert() && !dlg.hasAttribute('data-warnung')) { e.preventDefault(); $('#bt-verwerfen').hidden = false; } });
-  dlg.addEventListener('close', () => { S.offen = null; S.schnappschuss = ''; zeichne(); });
+  dlg.addEventListener('close', () => { S.offen = null; S.fenster = null; S.schnappschuss = ''; });
   function schliessen() { if (geaendert()) { $('#bt-verwerfen').hidden = false; $('#bt-verwerfen-nein').focus(); return; } dlg.close(); }
   async function kommentieren() {
-    const text = $('#bt-kommentar').value.trim(), e = beitrag(S.offen);
-    if (!text || !e) return;
+    const text = $('#bt-kommentar').value.trim(), e = beitrag(S.offen), fenster = S.fenster;
+    if (!text || !e || $('#bt-kommentar-add').disabled) return;
+    sperre(true);
     const r = await api('marketing_kommentar', { id: e.id, text });
+    if (S.fenster === fenster) sperre(false);
     if (r.status !== 200) { toast(fehlerText(r, 'Kommentar nicht gespeichert'), true); return; }
+    ersetze(r.data.beitrag); zeichneDahinter();   // ungespeicherte Eingaben im Dialog bleiben
+    if (S.fenster !== fenster) return;
     $('#bt-kommentar').value = '';
-    ersetze(r.data.beitrag);   // ungespeicherte Eingaben im Dialog bleiben
     // Basis nur um den eigenen Kommentar weiterzählen; hat dazwischen jemand gespeichert, meldet das nächste Speichern 409
-    if (S.offen === e.id && r.data.beitrag.rev === S.basis + 1) S.basis = r.data.beitrag.rev;
+    if (r.data.beitrag.rev === S.basis + 1) S.basis = r.data.beitrag.rev;
     zeichneKommentare(r.data.beitrag);
   }
   /* Kampagnen-Dialog schließen */
-  $('#dlg-kampagne').addEventListener('click', (e) => { if (e.target.closest('[data-schliessen]')) $('#dlg-kampagne').close(); });
+  $('#dlg-kampagne').addEventListener('click', (e) => {
+    if (e.target.closest('[data-schliessen]')) $('#dlg-kampagne').close();
+    if (e.target.closest('#kp-neu-laden')) kampagneDialog(kampagne($('#dlg-kampagne').dataset.id));
+  });
 
   /* ---------- Klicks in den Ansichten ---------- */
   document.addEventListener('click', (e) => {
@@ -738,10 +783,14 @@
     e.preventDefault();
     const titel = $('#idee-titel').value.trim();
     if (!titel) { $('#idee-titel').focus(); return; }
+    const knopf = $('[type="submit"]', e.target);
+    knopf.disabled = true;   // ein Doppelklick speicherte sonst zwei Ideen
     const r = await api('marketing_beitrag_save', { felder: { ...vorgabeBeitrag(), titel } });
+    knopf.disabled = false;
     if (r.status !== 200) { toast(fehlerText(r, 'Idee nicht gespeichert'), true); return; }
-    ersetze(r.data.beitrag); zeichne(); toast('Idee gespeichert – im Board unter „Idee“.');
-    $('#idee-titel').focus();
+    if ($('#idee-titel').value.trim() === titel) $('#idee-titel').value = '';   // sonst schon die nächste Idee getippt
+    ersetze(r.data.beitrag); zeichneDahinter(); toast('Idee gespeichert – im Board unter „Idee“.');
+    if (S.tab === 'uebersicht' && !dlg.open) $('#idee-titel').focus();
   });
 
   async function exportieren() {

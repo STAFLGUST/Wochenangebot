@@ -36,7 +36,6 @@ body.rw :focus-visible{outline:none;box-shadow:var(--rw-focus)}
 .rw-kopf{position:sticky;top:12px;z-index:5;display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:999px;background:var(--rw-kopf)}
 .rw-kopf .brand-logo{height:27px;width:auto;display:block}
 .rw-modul{display:inline-flex;align-items:center;gap:8px;padding-left:14px;border-left:1px solid var(--rw-line);font-weight:650;white-space:nowrap}
-.rw-modul .i{color:var(--rw-green)}
 .rw-aktionen{margin-left:auto;display:flex;align-items:center;gap:8px}
 .rw-rund{width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--rw-chip);color:var(--rw-text);cursor:pointer}
 .rw-user{display:flex;align-items:center;gap:8px;padding:0 12px 0 4px;height:40px;border-radius:99px;background:var(--rw-chip);font-size:13px}
@@ -44,7 +43,7 @@ body.rw :focus-visible{outline:none;box-shadow:var(--rw-focus)}
 .rw-user-name{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Leiste mit Reitern und Schnellaktionen */
-.rw-leiste{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 0 14px}
+.rw-leiste{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
 .rw-tabs{display:flex;gap:4px;width:max-content;max-width:100%;overflow:auto;padding:4px;border-radius:999px;background:var(--r-neutral-bg);scrollbar-width:none}
 .rw-tabs button{height:36px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--r-text-2);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 .rw-tabs button[aria-selected="true"]{background:var(--r-flaeche);color:var(--r-text);box-shadow:var(--r-schatten-aktiv)}
@@ -96,7 +95,7 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .rw-tabelle-wrap{width:100%;overflow-x:auto}
 .rw-tabelle{width:100%;border-collapse:collapse}
 .rw-tabelle th{padding:9px 8px;background:var(--rw-head-bg);color:var(--rw-head-text);text-align:left;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--rw-border);white-space:nowrap;vertical-align:bottom}
-.rw-tabelle th small{display:block;font-size:10.5px;font-weight:600;letter-spacing:0;text-transform:none;opacity:.85}
+.rw-tabelle th small{display:block;font-size:10.5px;font-weight:600;letter-spacing:0;text-transform:none}
 .rw-tabelle td{padding:9px 8px;border-bottom:1px solid var(--rw-line);font-size:12.5px;vertical-align:middle}
 .rw-tabelle tbody tr.rw-klick{cursor:pointer}
 .rw-tabelle tbody tr.rw-klick:hover{background:var(--rw-total-bg)}
@@ -259,7 +258,7 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .rw-user{padding:0;background:transparent}
   .rw-user-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .rw-initialen,.rw-rund{width:38px;height:38px}
-  .rw-leiste{margin:14px 0 10px}
+  .rw-leiste{margin:0 0 10px}
   .rw-tabs button{padding:0 12px}
   .rw-schnell{width:100%;display:grid;grid-template-columns:1fr 1fr}
   .rw-schnell .btn{justify-content:center}
@@ -271,7 +270,7 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .rw-filterzeile .btn{width:100%;justify-content:center}
   .rw-filterzeile>*{min-width:0}
   .rw-panelkopf-filter .rw-filterzeile .btn{grid-column:1/-1}   /* lange Knopftexte (Dachser-Liste, Abschreibung) über die ganze Breite */
-  .rw-formraster{grid-template-columns:1fr}
+  .rw-formraster{grid-template-columns:minmax(0,1fr)}
   .rw-saldo .rw-gross{font-size:26px}
   .rw-frist{grid-template-columns:auto minmax(0,1fr)}
   .rw-frist .rw-mengen{grid-column:1/-1}
@@ -315,7 +314,6 @@ textarea.rw-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospac
 body.rw{--rw-blau:#3a5280;--rw-blau-soft:rgba(115,132,167,.2)}
 @media screen and (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.rw{--rw-blau:#a9bde6;--rw-blau-soft:rgba(140,165,215,.18)}}
 @media screen{:root[data-theme="dark"] body.rw{--rw-blau:#a9bde6;--rw-blau-soft:rgba(140,165,215,.18)}}
-.rw-modul .i{color:var(--rw-accent)}
 .rw-chip.blau{background:var(--rw-blau-soft);color:var(--rw-blau)}
 .rw-chip.akzent{background:var(--rw-minus-soft);color:var(--rw-minus)}
 
@@ -640,10 +638,11 @@ body.rw.r .rw-rund:hover { background: var(--r-flaeche-2); }
 .rw-suche-leeren{position:absolute;right:5px;width:32px;height:32px;border:0;border-radius:50%;background:var(--rw-chip);color:var(--rw-text);font:inherit;font-size:20px;line-height:1;cursor:pointer}
 .rw-suche-leeren:hover{color:var(--rw-accent)}
 .rw-seg.ruht{opacity:.5}
+.rw-kw{white-space:nowrap}   /* „KW“ und Nummer bleiben zusammen */
 .rw-suchinfo{flex:1 1 100%;margin:-6px 0 0;color:var(--rw-muted);font-size:12.5px;font-weight:600}
 @media(max-width:560px){
   .rw-wfilter{flex-wrap:wrap}
-  .rw-suche{flex:1 1 100%;order:-1}
+  .rw-wfilter .rw-suche{flex:1 1 100%;order:-1}
   .rw-wfilter select.rw-eingabe{flex:1 1 140px;max-width:none}
   /* Handy: bei aktiver Suche Kennzahlen und „Bestellungen KW …“ ausblenden – Treffer direkt unter dem Suchfeld (12.11.2026) */
   .rw-tab.rw-sucht>.rw-kpis,.rw-tab.rw-sucht .rw-bestellt{display:none}

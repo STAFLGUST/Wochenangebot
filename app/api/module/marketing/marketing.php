@@ -140,6 +140,7 @@ function mkt_datum($v, string $was): string
     $v = is_string($v) ? trim($v) : '';
     if ($v === '') return '';
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || !checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4))) throw new InvalidArgumentException("$was: bitte ein gültiges Datum angeben.");
+    if ($v < '2000' || $v >= '2100') throw new InvalidArgumentException("$was: bitte das Jahr vierstellig angeben (2000 bis 2099).");
     return $v;
 }
 /* Veröffentlichung: Datum, optional mit Uhrzeit (Ortszeit), „JJJJ-MM-TT“ oder „JJJJ-MM-TTTHH:MM“ */
@@ -169,7 +170,7 @@ function mkt_wahl($v, array $erlaubt, string $was, bool $leer = true): string
 function mkt_zahl($v, string $was): ?int
 {
     if ($v === null || $v === '') return null;
-    if (is_string($v)) $v = str_replace(['.', ' '], '', trim($v));
+    $v = zahl_text_de($v);   // „1.234“ = 1234, „12,5“ = 12,5
     if (!is_numeric($v) || (float)$v < 0 || (float)$v > 1e12) throw new InvalidArgumentException("$was: bitte eine Zahl ab 0 angeben.");
     return (int)round((float)$v);
 }
@@ -353,7 +354,7 @@ function mkt_kampagne_pruefen(array $b, ?array $alt, array $einst): array
     $row['von'] = mkt_datum($b['von'] ?? '', 'Beginn');
     $row['bis'] = mkt_datum($b['bis'] ?? '', 'Ende');
     if ($row['von'] !== '' && $row['bis'] !== '' && $row['bis'] < $row['von']) throw new InvalidArgumentException('Das Ende liegt vor dem Beginn.');
-    $row['marke'] = mkt_wahl($b['marke'] ?? '', mkt_ids($einst['marken']), 'Marke');
+    $row['marke'] = mkt_wahl($b['marke'] ?? '', [...mkt_ids($einst['marken']), $alt['marke'] ?? ''], 'Marke');   // die bisherige bleibt auch nach dem Entfernen erlaubt
     $row['farbe'] = mkt_farbe($b['farbe'] ?? MKT_FARBEN[0], 'Farbe');
     $row['archiviert'] = !empty($b['archiviert']);
     return $row;

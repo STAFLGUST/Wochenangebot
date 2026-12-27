@@ -13,6 +13,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+from angebot_hilfe import halten
 from kunden_hilfe import Client
 from smtp_test import TestSmtp
 from umgebung import BASE, SH, SMTP_PORT, shot, storage_raw, storage_write
@@ -409,6 +410,38 @@ with sync_playwright() as p:
     a.wait_for_selector('#view-sonder .so-k h3:text-is("Wurstwoche Gastro")')
     w = karte(a, 'Wurstwoche Gastro')
     check('umbenannt; Karte: 2 Artikel im Entwurf, noch nicht veröffentlicht', w.locator('.so-zahlen dd').all_inner_texts()[:2] == ['2', '0'] and 'Noch nicht veröffentlicht' in w.inner_text())
+
+    # ---------- Jemand anderes ändert es zwischendurch: nie mit alten Werten überschreiben ----------
+    def fremd(**neu):
+        o = next(x for x in doc('angebote')['offers'] if x['id'] == SW)
+        st, r = A.call('sonderangebot_save', {'rev': doc('angebote')['rev'], 'id': SW, 'name': o['name'], 'gruppen': o['sonderGruppen'], 'gueltig': o['gueltig'], **neu})
+        assert st == 200, r
+    jetzt = lambda: next(x for x in doc('angebote')['offers'] if x['id'] == SW)
+    haken = lambda: sorted(a.locator('#sonder-body .so-glist input:checked').evaluate_all('e => e.map((x) => x.value)'))
+    a.click('#vt-edit'); a.wait_for_selector('#offer-head [data-ob=sonder]')
+    fremd(gruppen=['10', '20'])
+    a.click('#offer-head [data-ob=sonder]'); a.wait_for_selector('#dlg-sonder[open] #so-name')
+    check('Fenster zeigt immer den aktuellen Stand, auch wenn die Liste schon geladen war', haken() == ['10', '20'], haken())
+    zeit = {'modus': 'zeitraum', 'von': tag(1), 'bis': tag(40)}
+    fremd(gueltig=zeit)
+    a.fill('#so-name', 'Wurstwoche alt'); a.click('#sonder-body [type=submit]')
+    a.wait_for_function("document.querySelector('#so-err').textContent.includes('Die neue Fassung ist geladen')")
+    check('Konflikt: nichts überschrieben, Fenster zeigt die neue Fassung', jetzt()['gueltig'] == zeit and a.input_value('#sonder-body [name=bis]') == tag(40) and a.input_value('#so-name') == 'Wurstwoche Gastro', a.inner_text('#so-err'))
+    o = A.call('offers')[1]
+    assert A.call('offers_save', {'rev': o['rev'], 'offers': [{'id': x['id'], 'name': x['name'], 'fallback': x['fallback'], 'gruppen': x.get('gruppen') or []} for x in o['offers'] if x.get('art') != 'sonder']})[0] == 200
+    a.fill('#so-name', 'Wurstwoche Theke'); a.click('#sonder-body [type=submit]')
+    a.wait_for_function("document.querySelector('#so-err').textContent.includes('Ihre Eingaben stehen noch hier')")
+    a.click('#sonder-body [type=submit]'); a.wait_for_selector('#dlg-sonder', state='hidden')
+    check('nur anderes Angebot geändert: Eingaben bleiben, zweites Speichern klappt', (jetzt()['name'], jetzt()['gueltig'], jetzt()['sonderGruppen']) == ('Wurstwoche Theke', zeit, ['10', '20']), jetzt())
+    a.click('#vt-edit'); da, los = halten(a, 'sonderangebote')
+    a.click('#vt-sonder'); da()
+    karte(a, 'Wurstwoche Theke').locator('[data-so=beenden]').click(); a.wait_for_selector('#dlg-confirm[open]')
+    fremd(gruppen=['10'], name='Wurstwoche Gastro')
+    los(); a.wait_for_selector('#view-sonder .so-k h3:text-is("Wurstwoche Gastro")')
+    a.click('#dlg-confirm [data-v="1"]'); a.wait_for_selector('#toast.show:has-text("inzwischen")')
+    check('Beenden mit altem Stand überschreibt nichts', jetzt()['sonderGruppen'] == ['10'] and jetzt()['name'] == 'Wurstwoche Gastro' and 'beendet' not in jetzt(), jetzt())
+    a.wait_for_selector('#view-sonder .so-k h3:text-is("Wurstwoche Gastro")')
+    w = karte(a, 'Wurstwoche Gastro')
 
     # ---------- Beenden, fortsetzen, löschen ----------
     w.locator('[data-so=beenden]').click(); a.wait_for_selector('#dlg-confirm[open]'); a.click('#dlg-confirm [data-v="1"]')

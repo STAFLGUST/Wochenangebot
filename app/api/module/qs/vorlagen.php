@@ -192,7 +192,7 @@ function qs_xml_ersetzen(string $xml, string $gruppe, string $tt, array $werte, 
             if (empty($s['neu'])) continue;
             $attr = $s['attr'];
             if (preg_match('/^\s|\s$/u', $s['t']) && strpos($attr, 'xml:space') === false) $attr .= ' xml:space="preserve"';
-            $aenderungen[] = [$s['pos'], $s['laenge'], '<' . $tt . $attr . '>' . htmlspecialchars($s['t'], ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</' . $tt . '>'];
+            $aenderungen[] = [$s['pos'], $s['laenge'], '<' . $tt . $attr . '>' . htmlspecialchars($s['t'], ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8') . '</' . $tt . '>'];
         }
         $n += $k;
     };
@@ -221,7 +221,7 @@ function qs_excel_kopf_ersetzen(string $xml, array $werte, array &$offen, int &$
             $n++;
             return str_replace('&', '&&', (string)$werte[$feld]);
         }, $t) ?? $t;
-        return $neu === $t ? $m[0] : '<' . $m[1] . '>' . htmlspecialchars($neu, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</' . $m[1] . '>';
+        return $neu === $t ? $m[0] : '<' . $m[1] . '>' . htmlspecialchars($neu, ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8') . '</' . $m[1] . '>';
     }, $xml) ?? $xml;
 }
 /* Word-/Excel-Datei ausfüllen. $werte: nur diese Felder werden ersetzt (andere bekannte Platzhalter bleiben und stehen in „offen“).
@@ -338,14 +338,14 @@ function qs_lenkung_datei(array $d, array &$v, array $f, array $stamm, array $me
     return $neu;
 }
 /* Überarbeitung: Dateien der gültigen Version (Rohfassung mit Platzhaltern) als Kopie in den neuen Entwurf */
-function qs_dateien_uebernehmen(array $g, array $me, array &$erzeugt): array
+function qs_dateien_uebernehmen(array $g, array $me, array &$erzeugt, array &$fehlt): array
 {
     $aus = [];
     foreach (qs_dateien_aktiv($g['dateien'] ?? []) as $f) {
         if (!empty($f['organigramm'])) continue;   // PDF-Fassung des Organigramms entsteht bei der nächsten Freigabe neu
         $roh = isset($f['roh']);
         $k = ablage_kopieren('qs', (string)($roh ? $f['roh'] : $f['id']), (string)($roh ? ($f['sha256Roh'] ?? '') : ($f['sha256'] ?? '')));
-        if ($k === null) continue;
+        if ($k === null) { $fehlt[] = '„' . $f['name'] . '“'; continue; }
         $erzeugt[] = $k['id'];
         $neu = ['id' => $k['id'], 'name' => (string)$f['name'], 'art' => (string)$f['art'], 'mime' => (string)($f['mime'] ?? ''), 'groesse' => $k['groesse'],
                 'sha256' => $k['sha256'], 'hochgeladen' => qs_wer($me), 'uebernommen' => $g['nr'] ?? null];

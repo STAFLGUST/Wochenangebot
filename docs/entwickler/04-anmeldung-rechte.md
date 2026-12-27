@@ -204,7 +204,7 @@ Kennung nie mit einem neuen, gleich benannten Mitarbeiter; `konten_finden` melde
 (`hinweis`). Ältere Konten ohne Mitarbeiter: `deploy/anmeldung/konten.sh verwaist [--loeschen]`.
 
 **Administratorkonten nur über die Serverkonsole (Realm Stand 16, ADR-007 Stufe 1b):** Der Client `konten` liest alle
-Konten (`view-users`), ändert und legt aber nur Konten der Gruppe `anwendungskonten` an (feingranulare Verwaltungsrechte
+Konten (`view-users`, seit Stand 20 auch die Anmeldeereignisse mit `view-events`), ändert und legt aber nur Konten der Gruppe `anwendungskonten` an (feingranulare Verwaltungsrechte
 von Keycloak). `konten.sh gruppe-abgleichen` hält die Gruppe auf den Mitarbeitern ohne Administratorrolle (`role !==
 'admin'`). In `lib/anmeldekonten.php`: `konten_pflicht_aenderbar` verweigert Änderungen an Administratorkonten selbst,
 `konten_status` meldet `verwaltbar` (aus `access.manage` von Keycloak und der Rolle), `warnung` (Administrator noch in der
@@ -365,6 +365,10 @@ Alles in `lib/rechte.php`; Zuordnung Recht → Modul in `regeln/berechtigungen.t
   geliefert hat, und ein Speichern auf veraltetem Lesestand wird mit 409 „Bitte neu laden“ abgelehnt (wie
   `gruppen_speichern`). Ohne `rev` in der Anfrage (ältere Oberfläche, Skripte) wird wie bisher gespeichert; `rev` ist ein
   neues optionales Feld (GR-006).
+- **Zwei Administratoren, dieselbe Rolle:** Jede Rolle trägt in der Antwort von `rechte` einen `stand` (`rolle_stand()`: Name,
+  Beschreibung, Rechte). Die Oberfläche schickt ihn mit `rolle_save` zurück; hat inzwischen jemand anders dieselbe Rolle
+  geändert, antwortet der Server mit 409, die Seite lädt den neuen Stand und lässt die eigenen Änderungen stehen. Eine
+  Änderung an einer anderen Rolle stört nicht. Ohne `stand` (ältere Oberfläche) wird wie bisher gespeichert.
 
 **Wirksame Rechte** (`user_perms`): Rechte aller Rollen + `grant` → Voraussetzungen ergänzen (`rights_close`, Feld `r`:
 wer bearbeiten darf, darf auch sehen) → `deny` abziehen → alles entfernen, dessen Voraussetzung jetzt fehlt.

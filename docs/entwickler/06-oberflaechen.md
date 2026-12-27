@@ -116,7 +116,7 @@ flowchart TD
 ```js
 window.WA = {
   importLeser: IMPORT_LESER,
-  $, $$, api, esc, icon, toast, confirmBox, dateTime, timeOnly, plural, fold, fmtNum, fmtInt, csvCell, ROLE_LABEL, offerName, offerShort,
+  $, $$, api, esc, icon, toast, confirmBox, gesperrt, dateTime, timeOnly, plural, fold, fmtNum, fmtInt, csvCell, ROLE_LABEL, offerName, offerShort,
   loadOffers, pendingCount, setView, renderWartungBanner, wartungBis, OSTD, may,
   get me() { return me; }, get offers() { return offers; }, get stdPublic() { return stdPublic; },
   /* … Getter/Setter für wartungSt, wartungEingabe … */
@@ -524,6 +524,12 @@ Der Editor hat bei ~280 Artikeln rund 12 000 Elemente. Deshalb zeichnet `renderG
 - **CSS:** `#groups > .gcard { content-visibility: auto; contain-intrinsic-size: auto 640px }` – Gruppen außerhalb des
   Bildschirms werden nicht gestylt, gesetzt und gezeichnet (beim Drucken aus).
 
+Gezeichnet wird nach einer Eingabe über `nachKlick()`: Klickt jemand nach dem Tippen direkt auf einen Knopf, löst das Drücken der
+Maustaste erst `change` aus – würde der Knopf da schon ersetzt, ginge der Klick verloren. `changed()` und `renderRemote()` zeichnen
+deshalb erst nach dem Loslassen, Fokus und Schreibmarke bleiben (`mitFokus`). Eine Auswahlliste klappte beim Ersetzen wieder zu:
+Dort wartet das Zeichnen bis zur Auswahl, zum Verlassen oder zum nächsten Klick. Bei der Tabulatortaste bekommt erst das nächste Feld
+den Fokus, dann wird gezeichnet.
+
 Neue Funktionen im Editor halten das bei: Ausgabe einer Zeile nur über `rowHTML`/`stdCellHTML`/`variantCellHTML`, damit
 Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit Playwright: Zeit vom Klick bis zwei
 `requestAnimationFrame` später, Aufteilung über CDP `Performance.getMetrics`.
@@ -546,6 +552,8 @@ Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit P
     nie ein Hauptknopf. Die Knopfreihe am Ende eines Formularfensters bleibt beim Scrollen sichtbar (`position: sticky`).
   - Hauptknopf überall in der Akzentfarbe des Rahmens (`rahmen.css`: `body.r .btn.primary` mit `--r-akzent`, hell
     Bordeaux, dunkel `#b23a4b` mit weißer Schrift – wie Container-Import und Versand); Initialen im Kopf immer auf Bordeaux.
+  - Tabellen erscheinen am Handy als Karten, jeder Wert mit seinem Spaltenkopf (`data-label`). Im Sicherheitszentrum setzt
+    `tabellenBeschriften()` Klasse und Kopf für alle Tabellen in `.sic-tabrahmen`; die übrigen Module schreiben sie selbst.
   - Am Handy (≤ 560 px) öffnen Fenster als Blatt von unten (volle Breite, oben 20 px gerundet; große Fenster ganz).
   - **Eine Form je Baustein auf allen Seiten im Rahmen** (Durchsicht 23.11.2026, Gruppe `einheit` misst jede Modulseite in
     jedem Reiter, PC 1440 und Handy 390 mit Finger): Fenster 16 px rund mit Linie `--r-linie-2` und Schatten
@@ -566,6 +574,11 @@ Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit P
   - Gekürzte Texte (`text-overflow: ellipsis`) tragen den vollen Text im `title`; Platzhalter langer Felder enden mit „…“
     (`app.css`, gilt für alle Seiten).
   - Einzahl/Mehrzahl immer passend („1 Markt“, „3 Märkte“).
+  - Einheiten behalten ihre Schreibweise auch in groß geschriebenen Beschriftungen: `Preis <span class="einh">€/kg</span>`
+    (`app.css`, geprüft in `einheit`).
+  - Einspaltige Raster in Fenstern mit `minmax(0, 1fr)` statt `1fr` – sonst macht ein langer Eintrag einer Auswahl das
+    Fenster am Handy breiter als den Bildschirm (`einheit` probiert es in jedem Fenster aus).
+  - Karten und Marken über Schriftfarbe oder Fläche zurücknehmen statt über `opacity` – sonst fällt die Schrift unter 4,5:1.
 - Eine Schleife in `admin.js` verdrahtet beim Laden **jeden** `<dialog>` der Seite: Escape oder ein Element mit
   `data-close` schließt, nicht während `data-busy` (Speichern läuft). **Auf allen Seiten** (theme.js) schützt jedes Fenster
   getippte Eingaben in einem `<form>` (ohne Formular: Textfelder und Felder mit `data-mit-warnung`) vor einem versehentlichen
@@ -580,6 +593,14 @@ Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit P
   nicht – deshalb neue Dialoge als leeres Gerüst ins HTML schreiben.
 - `confirmBox(title, html, okLabel, danger)` → `Promise<boolean>` über `#dlg-confirm`. Der Text wird als HTML
   eingesetzt: Werte vorher mit `esc()` maskieren.
+- **Nach einem `await` gilt der alte Stand nicht mehr** (Befund 26.12.2026): Solange eine Rückfrage oder ein Fenster offen ist,
+  kann der Abgleich (`pullOnce`) `model` ersetzen, die Angebotsliste neu laden oder das gewählte Angebot verschwinden. Danach
+  deshalb Artikel, Gruppen und Listeneinträge über ihre ID neu holen (`iById`, `gById`), nie `indexOf` eines vorher gemerkten
+  Objekts oder einen gemerkten Zeilenindex benutzen. Ist das gewählte Angebot weg, schließt `loadOffers()` offene Fenster und
+  meldet es, damit nichts im Wochenangebot landet. Fenster, die einen ganzen Eintrag zurückschreiben, merken sich den Stand (bzw.
+  die Revision) beim Öffnen und zeigen bei Abweichung die neue Fassung (`saleAktuell`, `openWerbung`, `sonderangebote.js`).
+- `gesperrt(host, fn)` sperrt eine Ansicht (`inert`), solange `fn` auf den Server wartet: Die Antwort zeichnet sie neu, ein Klick
+  träfe bis dahin eine alte Zeile und eine Eingabe ginge still verloren (Angebote verwalten, Angebotskategorien, Einzelangebot).
 - `toast(msg, ms = 3200)` → `#toast` (`role="status"`, `aria-live="polite"`). Jeder Toast einer Seite (`[role=status]`
   mit Klasse `toast` bzw. `…-toast`) liegt als Popover in der obersten Ebene; `theme.js` holt ihn beim Öffnen eines Fensters
   erneut nach oben, damit er nicht hinter dem abgedunkelten Hintergrund verschwindet (Prüfung in `einheit`). Neue Toasts
@@ -687,8 +708,10 @@ Leiste senkrecht, schmal ist sie eine waagerechte Spur. Mit `body.bereich-import
   geneigt, teurer nach oben; Prozent nur im `title`/`sr-only`; Legende „↑ teurer ↓ günstiger · steiler = stärker (ab 2 % /
   ab 5 %)“ mit den Grenzen aus `stufen`), `?vergleich=aenderungen` zeigt
   dieselbe Ansicht nur mit diesen Artikeln („Nur Änderungen“; ohne Vorwoche bzw. ohne Änderung ein Hinweis statt des ganzen
-  Angebots). `assets/angebot-vorwoche.js` (`window.Vorwoche`) schlägt nur nach: `Vorwoche.html(it)` ist der Hinweis
-  „▼ 2,00“ / „▲ 1,00“ / „neu“, `Vorwoche.legende()` die Legende – beide `''` ohne Vergleich (Farben `--vw-g`/`--vw-t`/`--vw-n`
+  Angebots). Das ist ein Anzeigefilter (`DATA.sicht` in `frontend.js`: Liste, Druck, CSV); Bestellwunsch und Merkliste rechnen
+  mit dem ganzen Angebot (`DATA.items`). `assets/angebot-vorwoche.js` (`window.Vorwoche`) schlägt nur nach: `Vorwoche.html(it)` ist der Hinweis
+  „▼ 2,00“ / „▲ 1,00“ / „neu“, `Vorwoche.legende()` die Legende (in der Merkliste ohne „Nur
+  Änderungen“, dort stehen alle gemerkten Artikel) – beide `''` ohne Vergleich (Farben `--vw-g`/`--vw-t`/`--vw-n`
   in `app.css`, hell und dunkel; im Druck die hellen Werte an `.pl-doc`). Der Hinweis steht immer am Ende der Namenszelle;
   Angebotsansicht: per CSS rechts in der Bezeichnung (Name einzeilig abgeschnitten); Karten und Tabelle (auch Bestellansicht):
   Pille unter dem Preis (`priceHTML`), Legende über der Liste. Druck: Hinweis absolut am Ende der Bezeichnung in der Höhe ihrer
@@ -886,7 +909,9 @@ Glas; Modulfarben nur an den Symbolen.
   feiner Linie (36 px). Seiten mit dem Seitenkopf `.r-seitenkopf` (Versand, Container-Import) setzen ihn nicht selbst:
   `rahmen.js` (`startKnopf`) stellt ihn vor den Titel und das Symbol der Anwendung (Registersymbol, Farbe über
   `data-symbol`) vor den Namen; Ziel wie der Eintrag „Start“ der Leiste (nicht auf der Startseite). Die Gruppe `einheit`
-  vergleicht Lage von „Start“ und Größe des Namens auf allen Modulseiten.
+  vergleicht Lage von „Start“ und Größe des Namens auf allen Modulseiten. Seiten mit eigenem Kopf (`<header>` mit „Start“ und
+  Modulname) geben dem Symbol `data-symbol="<Registersymbol>"` (Farbe wie in Seitenleiste und Kachel); Kopfhöhe (40 px) und
+  Abstand zur Reiterleiste setzt `rahmen.css`, die Module geben der Leiste keinen eigenen Abstand nach oben.
 - **Unter 900 px** setzt `rahmen.js` eine Kopfzeile mit Menüknopf (`#r-menue`, `aria-expanded`) vor den Inhalt; die
   Leiste wird zum Menü (unsichtbar und nicht per Tab erreichbar, solange zu). Escape, Klick daneben oder Tab aus dem
   Menü schließt es; bewegt wird sie nur beim Öffnen/Schließen (`r-bewegung`), nicht beim Wechsel der Fensterbreite.
@@ -987,8 +1012,8 @@ Registersymbole (`icon` in `regeln/module.toml`) über `ICON` in `dashboard.js` 
 
 - Schrift Geist / Geist Mono lokal aus `app/assets/fonts/` (`--font`, `--mono`); keine fremden Server.
 - Mobil wird mit **390 px** geprüft (Definition of Done), Dashboard und Kundenseite zusätzlich bis 360 px. Häufigste
-  Grenzen in den Stylesheets: 560, 640 und 860 px; im Eingabebereich zusätzlich 900 px (Fingerbedienung,
-  `pointer: coarse`: Bedienelemente ≥ 36 px) und 1600 px (Kopfzeile). Bei Fingerbedienung gilt überall (`app.css`):
+  Grenzen in den Stylesheets: 560, 640 und 860 px (die Suche der Kundenseite steht bis 1240 px in einer eigenen Zeile); im
+  Eingabebereich zusätzlich 900 px (Fingerbedienung, `pointer: coarse`: Bedienelemente ≥ 36 px) und 1600 px (Kopfzeile). Bei Fingerbedienung gilt überall (`app.css`):
   Kästchen `.check`/`.opt` 20 px in einer mindestens 36 px hohen Zeile. Nie waagerechtes Scrollen der Seite – breite
   Tabellen scrollen in ihrer Karte; Auswahlfelder, deren Text sonst abgeschnitten würde, bekommen auf schmalen
   Bildschirmen eine eigene Zeile (Sortierung der Kundenseite ≤ 480 px).
@@ -1062,7 +1087,9 @@ Caddy setzt auf allen Hosts `script-src 'self'` (ohne `'unsafe-inline'`), `conne
   `schlachthoefe.js` und `app/api/module/containerimport/schlachthoefe.php`, damit `containerimport.js` und `eudr.php` nicht
   weiter wachsen. Weitere Dateien des Moduls nutzen die Brücke `window.STAFL_CI` (wie `STAFL_QS`): `containerimport.js` lädt
   zuerst und stellt Hilfen und Zustand bereit, die Datei trägt ihre Ansicht in `STAFL_CI.sichten` ein und hängt ihre eigenen
-  Ereignisse an; gestartet wird erst mit `DOMContentLoaded`. Neue Ansichten folgen diesem Muster. Die Regel „gleicher
+  Ereignisse an; gestartet wird erst mit `DOMContentLoaded`. Neue Ansichten folgen diesem Muster. Speichern geht
+  über `api()` der Brücke: Bis zur Antwort sind die Felder des offenen Fensters gesperrt (`inert`), denn danach baut es sich neu auf;
+  Abfragen im Hintergrund geben `sperre = false` mit. Die Regel „gleicher
   Lieferant“ (Nummer der Stammdaten, sonst Name) steht als Schlüssel auf dem Server (`ci_lieferant_schluessel`) und zum
   Filtern der Auswahl in `containerimport.js` (`lieferantSchluessel`) – beide zusammen ändern. Den Namen des Schlachthofs
   löst `eudr_sendung_sicht` für Container mit offener Bewertung beim Lesen auf; festgeschrieben wird er beim Abschluss
@@ -1145,7 +1172,7 @@ Caddy setzt auf allen Hosts `script-src 'self'` (ohne `'unsafe-inline'`), `conne
   (`STAFL_CI.whispAbfragen` und `whispDeuten` – dieselben Funktionen wie „In Whisp prüfen“), wenige
   Anfragen zugleich (`GLEICHZEITIG`: LandMark 1, Whisp 2; Abbruch bei 429/503 von `containerimport_eudr_whisp`). Ergebnisse liegen nur im Browser (`lauf`, je Container) und gelten nur für die `flaecheKennung`, an der
   sie entstanden sind. „Alle eindeutigen Vorschläge übernehmen“ schickt sie nach Bestätigung als `liste` an
-  `containerimport_eudr_gegenpruefung` (alle oder keine, jede mit `flaeche`; 409, wenn ein Umriss inzwischen ein anderer ist).
+  `containerimport_eudr_gegenpruefung` (je Aufruf höchstens 200, alle oder keine, jede mit `flaeche`; 409, wenn ein Umriss inzwischen ein anderer ist).
   **Gültigkeit** entscheidet nur der Server: `eudr_pruefungen` vermerkt je Entwarnung `ungueltig` ('alt' = älter als
   `EUDR_PRUEFUNG_MONATE`, 'flaeche' = anderer Umriss als beim Eintragen; ein Befund – `eudr_pruefung_befund` – nie),
   `eudr_pruefungen_aktuell` nimmt je Portal die jüngste und nur, wenn sie gilt, und daraus rechnet `eudr_betrieb_bewertung`. Die Oberfläche liest `bewertung` und `pruefungenAktuell`, nie selbst das Datum.

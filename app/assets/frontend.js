@@ -142,21 +142,22 @@ function prepare(raw) {
     return o;
   });
   const byId = new Map(items.map((i) => [i.id, i]));
+  /* „Nur Änderungen“ ist ein Anzeigefilter: Liste, Druck und CSV nehmen „sicht“, Bestellwunsch und Merkliste das ganze
+     Angebot („items“) – sonst gelten unveränderte Artikel als „nicht mehr im Angebot“. Ohne Vorwoche leer: renderEmpty sagt es. */
+  const sicht = VERGLEICH === 'aenderungen' ? items.filter(Vorwoche.geaendert) : items;
   /* Werbung dieses Angebots (der Server liefert nur den eigenen Eintrag): bis zu zwei Werbungen (erste im Eintrag, zweite in
      „weitere“), Artikel oben im Block und in der Liste hervorgehoben */
   const wr = raw.meta && raw.meta.werbung;
   const werbungen = (wr ? [wr, ...(Array.isArray(wr.weitere) ? wr.weitere : [])] : []).slice(0, 2).map((b) => {
-    const wa = b && Array.isArray(b.artikel) ? b.artikel.map((a) => ({ it: byId.get(a.id), text: a.text || '' })).filter((x) => x.it) : [];
+    const wa = b && Array.isArray(b.artikel) ? b.artikel.map((a) => ({ it: byId.get(a.id), text: a.text || '' })).filter((x) => sicht.includes(x.it)) : [];
     for (const x of wa) if (!werbAn(x.it)) x.it.werb = x.text;
     return wa.length ? { titel: b.titel || '', text: b.text || '', artikel: wa } : null;
   }).filter(Boolean);
-  const groupTotal = new Map();
-  for (const i of items) groupTotal.set(i.groupId, (groupTotal.get(i.groupId) || 0) + 1);
   const cmpMap = new Map();
   for (const i of items) { if (!cmpMap.has(i._cmp)) cmpMap.set(i._cmp, []); cmpMap.get(i._cmp).push(i); }
   const priced = items.filter((i) => i.price.status === 'value').map((i) => i.price.value);
   return {
-    meta: raw.meta, sections: raw.sections, groups: raw.groups, issues: raw.issues || [], items, byId, groupTotal, cmpMap, werbungen,
+    meta: raw.meta, sections: raw.sections, groups: raw.groups, issues: raw.issues || [], items, sicht, byId, cmpMap, werbungen,
     minPrice: priced.length ? Math.min(...priced) : null,
     maxPrice: priced.length ? Math.max(...priced) : null,
   };
@@ -191,7 +192,6 @@ async function loadData() {
   PUBLISHED_AT = body.offer.publishedAt || body.offer.savedAt || null;
   FRACHT = body.fracht || null;
   Vorwoche.setzen(VERGLEICH ? body.vorwoche : null, VERGLEICH);
-  if (VERGLEICH === 'aenderungen') body.offer.items = body.offer.items.filter(Vorwoche.geaendert);   // ohne Vorwoche leer: renderEmpty sagt es
   DATA = prepare(window.OfferCore.enrichOffer(body.offer));
 }
 
@@ -221,7 +221,7 @@ function optionLabel(f, v) {
 }
 function facetOptions(f) {
   const count = new Map();
-  for (const it of DATA.items) for (const v of f.multi ? f.multi(it) : [f.get(it)]) count.set(v, (count.get(v) || 0) + 1);
+  for (const it of DATA.sicht) for (const v of f.multi ? f.multi(it) : [f.get(it)]) count.set(v, (count.get(v) || 0) + 1);
   let vals = [...count.keys()];
   if (f.id === 'cat') vals.sort((a, b) => CATEGORY_ORDER.indexOf(a) - CATEGORY_ORDER.indexOf(b));
   else if (f.id === 'cond') vals.sort((a, b) => COND_ORDER.indexOf(a) - COND_ORDER.indexOf(b));
@@ -268,10 +268,11 @@ function sortItems(list, key = state.sortKey, dir = state.sortDir) {
   };
   return list.slice().sort(by[key] || by.offer);
 }
+const auswahl = () => (state.tab === 'fav' ? DATA.items : DATA.sicht);   // Artikel des Reiters, vor Suche und Filtern
 function compute() {
   tokens = fold(state.q).split(/\s+/).filter(Boolean);
   suchW = SU.woerter(state.q);
-  current = sortItems(DATA.items.filter((i) => passes(i)));
+  current = sortItems(auswahl().filter((i) => passes(i)));
 }
 
 /* ---------- Bausteine ---------- */
@@ -371,10 +372,10 @@ function renderStatic() {
   sub.push(`<span><span class="dot"></span><strong>${esc(m.notice || 'Angebot')}</strong><span class="opt-sm">${m.week ? ` für KW ${m.week}${m.year ? '/' + m.year : ''}` : ''}</span></span>`);
   if (m.weekStart) sub.push(`<span><span class="opt-sm">Angebotswoche: </span>Mo ${dm(m.weekStart)} – So ${dmy(m.weekEnd)}</span>`);
   sub.push('<span class="opt-sm">Preise in € je kg</span>');
-  sub.push(`<span class="opt-sm"><strong>${fmtInt.format(DATA.items.length)}</strong> Artikel</span>`);
+  sub.push(`<span class="opt-sm"><strong>${fmtInt.format(DATA.sicht.length)}</strong> Artikel</span>`);
   $('#subbar').innerHTML = sub.join('');
 
-  const items = DATA.items;
+  const items = DATA.sicht;
   const cats = CATEGORY_ORDER.filter((c) => items.some((i) => i.category === c));
   $('#quicknav').innerHTML = cats.map((c) => {
     const n = items.filter((i) => i.category === c).length;
@@ -430,7 +431,7 @@ function buildFilters() {
       `<label class="opt"><input type="checkbox" data-facet="${f.id}" value="${esc(v)}"${state[f.set].has(v) ? ' checked' : ''}><span class="lbl">${esc(optionLabel(f, v))}</span><span class="n" data-n></span></label>`).join('')}</fieldset>`);
   });
   const span = DATA.minPrice != null ? `Spanne im Angebot: ${fmtNum.format(DATA.minPrice)} – ${fmtNum.format(DATA.maxPrice)} €/kg` : '';
-  parts.splice(4, 0, fdrop('price', 'Preis je kg', `<fieldset class="facet"><legend>Preis je kg</legend>
+  parts.splice(4, 0, fdrop('price', 'Preis je kg', `<fieldset class="facet"><legend>Preis je <span class="einh">kg</span></legend>
     <div class="range">
       <div class="field"><input id="pmin" inputmode="decimal" autocomplete="off" placeholder="von" aria-label="Mindestpreis in Euro je Kilogramm" value="${state.min != null ? fmtNum.format(state.min) : ''}"><span class="unit">€/kg</span></div>
       <span aria-hidden="true">–</span>
@@ -442,7 +443,7 @@ function buildFilters() {
 
 function updateFacetUI() {
   for (const f of FACETS) {
-    const base = DATA.items.filter((i) => passes(i, f.id));
+    const base = auswahl().filter((i) => passes(i, f.id));
     const count = new Map();
     for (const it of base) for (const v of f.multi ? f.multi(it) : [f.get(it)]) count.set(v, (count.get(v) || 0) + 1);
     for (const el of $$(`input[data-facet="${f.id}"], .pill[data-facet="${f.id}"]`, $('#filters-body'))) {
@@ -496,7 +497,7 @@ function renderChips() {
 }
 
 function renderHits() {
-  const n = current.length, total = DATA.items.length;
+  const n = current.length, total = DATA.sicht.length;
   const q = state.q.trim();
   let html;
   if (state.tab === 'fav') html = `<strong>${fmtInt.format(n)}</strong> ${n === 1 ? 'gemerkter Artikel' : 'gemerkte Artikel'}${hasFilters() ? ' (gefiltert)' : ''}`;
@@ -527,10 +528,10 @@ function thHTML(key, label, cls) {
 }
 
 function groupHeaderInfo(list) {
-  const shown = new Map();
-  for (const i of list) shown.set(i.groupId, (shown.get(i.groupId) || 0) + 1);
+  const jeGruppe = (l) => { const n = new Map(); for (const i of l) n.set(i.groupId, (n.get(i.groupId) || 0) + 1); return n; };
+  const shown = jeGruppe(list), total = jeGruppe(auswahl());
   // Nur bei einer Suche/einem Filter: „3 von 12 Artikeln“. Die bloße Artikelzahl je Gruppe steht nirgends mehr (Wunsch des Inhabers 18.11.2026)
-  return (gid) => { const s = shown.get(gid) || 0, t = DATA.groupTotal.get(gid) || 0; return s === t ? '' : `${s} von ${t} Artikeln`; };
+  return (gid) => { const s = shown.get(gid) || 0, t = total.get(gid) || 0; return s === t ? '' : `${s} von ${t} Artikeln`; };
 }
 
 function renderTable(list, grouped) {
@@ -729,7 +730,7 @@ function renderListe(list, grouped) {
   const units = plUnits(list, grouped, Math.max(18, Math.floor((colW - 150) / 6.6)));
   const stand = PUBLISHED_AT ? new Date(PUBLISHED_AT).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
   const m = DATA.meta || {};
-  const head = `<div class="al-head">${PL_LOGO}<div class="al-ht"><h2>${esc(m.offerName && m.offerName !== 'Wochenangebot' && !m.einzel ? m.offerName + ' · ' : '')}${esc(plTitle())}</h2><span>${stand ? 'Stand ' + esc(stand) + ' · ' : ''}Preise in € je kg${Vorwoche.legende(' · ')}</span></div></div>${werbungHTML(false)}`;
+  const head = `<div class="al-head">${PL_LOGO}<div class="al-ht"><h2>${esc(m.offerName && m.offerName !== 'Wochenangebot' && !m.einzel ? m.offerName + ' · ' : '')}${esc(plTitle())}</h2><span>${stand ? 'Stand ' + esc(stand) + ' · ' : ''}Preise in € je kg${Vorwoche.legende(' · ', '', state.tab === 'fav')}</span></div></div>${werbungHTML(false)}`;
   const bandHTML = (k) => (band) => `<div class="al-band" style="--k:${k}">${band.map(({ sec, c, cols }) => {
     // Abschnitt ohne Namen neben einem benannten: unsichtbarer Platzhalter, damit die Blöcke der Zeile oben bündig beginnen
     const kopf = sec.name ? `<div class="al-st"><h3>${plGroupName(sec.name)}</h3></div>`
@@ -782,7 +783,7 @@ function buildPrintListe(list, grouped, scopeText) {
   return window.AngebotDruck.liste({
     host: $('#print-root'), kopf, werbung: scopeText || !grouped ? '' : werbungHTML(false, true),   // Werbung wie am Bildschirm: nur im gesamten Angebot
     fuss: f, hinweis: druckHinweis(), modus: FUSS_PARAM || (f && f.modus) || 'letzte', stufe: STUFE_PARAM, raster: plRaster(),
-    bereiche: abschnitte.flatMap((a, ab) => (a.art === 'text' ? [{ fest: plTextHTML(a), kopf: !!a.kopf, ab }] : plSections(a.units).map((sec) => {
+    bereiche: abschnitte.flatMap((a, ab) => (a.art === 'text' ? [{ fest: plTextHTML(a), kopf: !!a.kopf, ab }].filter((b) => b.fest) : plSections(a.units).map((sec) => {
       return {
         k: a.spalten, ab, name: sec.name,
         // einzige Gruppe heißt wie ihr Bereich: steht der Bereich in einer Spalte, „€/kg“ im Balken statt eines zweiten Kopfes (angebot-druck.js, Wunsch 16.11.2026)
@@ -828,7 +829,7 @@ function renderEmpty() {
       <div class="row-actions"><button type="button" class="btn" data-act="tab-all">Zum Angebot</button></div></div>`;
   }
   // Kurzfassung „Nur Änderungen“ ohne Treffer: ohne Vorwoche bzw. ohne Änderung – nie still das ganze Angebot
-  if (!DATA.items.length && VERGLEICH === 'aenderungen') {
+  if (state.tab !== 'fav' && !DATA.sicht.length && VERGLEICH === 'aenderungen') {
     const [h, p] = Vorwoche.aktiv() ? ['Keine Änderungen zur Vorwoche', 'Alle Preise sind wie in der Vorwoche.'] : ['Kein Vergleich mit der Vorwoche', 'Für diese Woche gibt es keinen Vergleich mit der Vorwoche.'];
     return `<div class="empty k-leer"><div class="empty-ico">${icon('info')}</div><h3>${h}</h3><p>${p}</p></div>`;
   }
@@ -846,7 +847,7 @@ function renderEmpty() {
 function renderList() {
   const grouped = state.sortKey === 'offer';
   const liste = { cards: renderCards, table: renderTable }[state.view];   // sonst Angebotsansicht (Legende dort im Kopf)
-  $('#list').innerHTML = !current.length ? renderEmpty() : liste ? Vorwoche.legende('<p class="vw-leiste">', '</p>') + werbungHTML(true) + liste(current, grouped) + hinweisHTML('al-note list-note') : renderListe(current, grouped);
+  $('#list').innerHTML = !current.length ? renderEmpty() : liste ? Vorwoche.legende('<p class="vw-leiste">', '</p>', state.tab === 'fav') + werbungHTML(true) + liste(current, grouped) + hinweisHTML('al-note list-note') : renderListe(current, grouped);
 }
 
 function render() {
@@ -995,8 +996,8 @@ function openDetail(id) {
   for (const d of [$('#dlg-compare')]) if (d.open) d.close();
   const m = DATA.meta;
   const prices = it.sale
-    ? `<div class="row sale"><span><span class="pl">Sonderpreis je kg – solange der Vorrat reicht</span>${it.regular != null ? `<s class="p-was">statt ${fmtNum.format(it.regular)} €/kg</s>` : ''}</span><span>${priceMain(it.price)}</span></div>`
-    : [it.price, ...it.altPrices].map((p) => `<div class="row"><span>${p.label ? `<span class="pl">${esc(p.label)}</span>` : '<span class="pl">Preis je kg</span>'}</span><span>${priceMain(p)}</span></div>`).join('');
+    ? `<div class="row sale"><span><span class="pl">Sonderpreis je <span class="einh">kg</span> – solange der Vorrat reicht</span>${it.regular != null ? `<s class="p-was">statt ${fmtNum.format(it.regular)} €/kg</s>` : ''}</span><span>${priceMain(it.price)}</span></div>`
+    : [it.price, ...it.altPrices].map((p) => `<div class="row"><span>${p.label ? `<span class="pl">${esc(p.label)}</span>` : '<span class="pl">Preis je <span class="einh">kg</span></span>'}</span><span>${priceMain(p)}</span></div>`).join('');
   const same = (it.sameCode || []).map((x) => DATA.byId.get(x)).filter(Boolean);
   const cmp = comparables(it);
   const dd = (label, val) => `<dt>${esc(label)}</dt><dd>${val}</dd>`;
@@ -1082,7 +1083,7 @@ function renderCompare(sets = validCompareSets()) {
 /* ---------- Druck ---------- */
 const dlgPrint = $('#dlg-print');
 function openPrint(scope) {
-  const counts = { all: DATA.items.length, filtered: current.length, fav: favItems().length };
+  const counts = { all: DATA.sicht.length, filtered: current.length, fav: favItems().length };
   for (const el of $$('[data-n]', dlgPrint)) el.textContent = fmtInt.format(counts[el.dataset.n]);
   for (const r of $$('input[name="scope"]', dlgPrint)) r.disabled = !counts[r.value];
   $('#print-filter-desc').textContent = describeFilters() || 'Entspricht derzeit dem gesamten Angebot';
@@ -1106,7 +1107,7 @@ function printAltNote(it) {
 }
 function buildPrint({ scope, layout, grouped }) {
   const m = DATA.meta;
-  let list = scope === 'all' ? DATA.items.slice() : scope === 'fav' ? favItems() : current.slice();
+  let list = scope === 'all' ? DATA.sicht.slice() : scope === 'fav' ? favItems() : current.slice();
   list = grouped ? sortItems(list, 'offer', 'asc') : sortItems(list);   // ungegliedert: Reihenfolge wie die Überschrift („sortiert nach …“)
   const scopeText = scope === 'all' ? 'Gesamtes Angebot' : scope === 'fav' ? 'Merkliste' : (describeFilters() || 'Gesamtes Angebot');
   const stand = PUBLISHED_AT ? new Date(PUBLISHED_AT).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : today();   // wie in der Angebotsliste: Stand der Veröffentlichung
@@ -1500,7 +1501,7 @@ function bind() {
     const a = el.dataset.action;
     if (!menu.hidden) setMenu(false);
     if (a === 'csv-filtered') exportCSV(current, state.tab === 'fav' ? 'Merkliste' : hasFilters() ? 'Auswahl' : 'Gesamt');
-    if (a === 'csv-all') exportCSV(sortItems(DATA.items, 'offer', 'asc'), 'Gesamt');
+    if (a === 'csv-all') exportCSV(sortItems(DATA.sicht, 'offer', 'asc'), 'Gesamt');
     if (a === 'csv-fav') exportCSV(favItems(), 'Merkliste');
     if (a === 'copy-link') shareLink(false);
     if (a === 'copy-link-state') shareLink(true);
@@ -1763,7 +1764,7 @@ async function openCustomerOrders(offset = 0, nr = '') {
       foot = `<button class="btn" type="button" data-customer-orders-page="0">${icon('chev', 'back')}Zur Übersicht</button><button class="btn" type="button" data-close>Schließen</button>`;
     } else {
       body = r.orders.length ? `<ul class="co-list">${r.orders.map((o) => `<li><button type="button" data-customer-order="${esc(o.nr)}"><span><strong>${esc(o.nr)}</strong><span class="muted">${esc(custDate(o.t))} · ${plural(o.positionCount, 'Position', 'Positionen')} · Warenwert ${fmtEur.format(o.total)} €</span></span>${custState(o.workflow)}</button></li>`).join('')}</ul>`
-        : '<p class="muted">Sie haben noch keine Bestellwünsche über das Portal gesendet.</p>';
+        : '<p class="muted">Sie haben keine laufenden Bestellwünsche. Abgeschlossene werden nach einiger Zeit archiviert und stehen dann nicht mehr hier.</p>';
       foot = (r.total > r.limit ? `<span class="left"><button class="btn sm" type="button" data-customer-orders-page="${Math.max(0, offset - r.limit)}"${offset === 0 ? ' disabled' : ''}>Zurück</button><button class="btn sm" type="button" data-customer-orders-page="${offset + r.limit}"${offset + r.limit >= r.total ? ' disabled' : ''}>Weiter</button></span>` : '') + '<button class="btn" type="button" data-close>Schließen</button>';
     }
     d.innerHTML = `<div class="dlg">${head(nr ? '' : `${plural(r.total, 'Vorgang', 'Vorgänge')}`)}<div class="dlg-body">${body}</div><div class="dlg-foot">${foot}</div></div>`;

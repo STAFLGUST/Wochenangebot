@@ -5,7 +5,8 @@ declare(strict_types=1);
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 /* Sicherheitsrelevante Vorgänge im Protokoll (Export, Verlauf) */
-const SEC_LOG_TYPES = ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'security', 'user', 'setup', 'wartung', 'kunde_login', 'kunde_login_fail', 'kunde_password', 'mail', 'notfall', 'oidc_stufe', 'protokoll_pruefung'];
+const SEC_LOG_TYPES = ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'security', 'user', 'setup', 'wartung', 'kunde_login', 'kunde_login_fail', 'kunde_password', 'mail', 'notfall', 'oidc_stufe', 'oidc_ohne_konto', 'oidc_verknuepft', 'geraet_neu',
+    'modul_freigabe', 'modul_tester', 'protokoll_pruefung'];
 
 /* Protokolleinträge der letzten $days Tage (Monatsdateien) */
 function sec_log_entries(int $days): array
@@ -258,7 +259,8 @@ function sec_diag(string $check): array
 function sec_export_csv(int $days, ?array $me = null): array
 {
     $me = $me ?? (current_user() ?? ['role' => '']);
-    $rows = array_filter(protokoll_maskieren(sec_log_entries($days), $me), function ($e) { return in_array($e['a'], SEC_LOG_TYPES, true); });
+    $rows = array_merge(array_filter(protokoll_maskieren(sec_log_entries($days), $me), function ($e) { return in_array($e['a'], SEC_LOG_TYPES, true); }), sec_abwehr_zeilen($days, $me));
+    usort($rows, fn($x, $y) => strcmp((string)$x['t'], (string)$y['t']));
     $cell = function ($v) { $v = (string)$v; if ($v !== '' && strpbrk($v[0], "=+-@\t\r") !== false) $v = "'" . $v; return '"' . str_replace('"', '""', $v) . '"'; };
     $out = ["\xEF\xBB\xBF" . 'Zeit (UTC);Vorgang;Benutzer;Name;Rolle;IP-Adresse;Beschreibung;Details'];
     foreach ($rows as $e) {
@@ -272,11 +274,12 @@ function sec_export_csv(int $days, ?array $me = null): array
 
 /* Ereignisarten für Filter und Anzeige (Protokoll-Vorgang → Art) */
 const SEC_EREIGNIS_ARTEN = [
-    'anmeldung' => ['Anmeldung', ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'oidc_stufe']],
+    'anmeldung' => ['Anmeldung', ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'oidc_stufe', 'oidc_ohne_konto', 'oidc_verknuepft', 'geraet_neu']],
     'kunden' => ['Kunden-Anmeldung', ['kunde_login', 'kunde_login_fail', 'kunde_password']],
     'konten' => ['Zugänge und Rollen', ['user', 'setup']],
-    'einstellungen' => ['Einstellungen und Schutz', ['security', 'wartung', 'mail']],
+    'einstellungen' => ['Einstellungen und Schutz', ['security', 'wartung', 'mail', 'modul_freigabe', 'modul_tester', 'protokoll_pruefung']],
     'notfall' => ['Notfallmodus', ['notfall']],
+    'abwehr' => ['Abwehr', []],   // Ereignisse der Abwehrzentrale (lib/abwehr.php), nicht aus dem Protokoll
 ];
 function sec_ereignis_art(string $a): string
 {
@@ -286,28 +289,51 @@ function sec_ereignis_art(string $a): string
 /* Sicherheitsereignisse der letzten $tage Tage, neueste zuerst; Filter Art und Suchtext (Beschreibung, Benutzer, Name, IP).
    Dieselben Monatsdokumente liest die Aktion „log“ – mit derselben Maskierung: ohne das Recht „Kunden ansehen“ zeigen
    Vorgänge mit Kundendaten nur den Vorgang (keine Detailliste, keine IP, kein Kundenname). Das Recht „sicherheit.sehen“
-   allein reicht dafür nicht (GR-103, Befund 05.11.2026). */
+   allein reicht dafür nicht (GR-103, Befund 05.11.2026). Dazu die Ereignisse der Abwehrzentrale (Art „abwehr“, sec_abwehr_zeilen):
+   ohne Filter nur Hinweise und Kritisches, damit abgewiesene Massenanfragen die übrigen Vorgänge nicht verdecken. */
 function sec_ereignisse(int $tage, string $art = '', string $q = '', int $max = 300, ?array $me = null): array
 {
     $me = $me ?? (current_user() ?? ['role' => '']);
     $q = trim($q);   // Suchregel der Plattform (such_passt, lib/kern.php)
     $alle = array_reverse(array_values(array_filter(protokoll_maskieren(sec_log_entries($tage), $me), function ($e) { return in_array($e['a'] ?? '', SEC_LOG_TYPES, true); })));
+    $abwehr = sec_abwehr_zeilen($tage, $me);
+    $gesamt = count($alle) + count(array_filter($abwehr, fn($e) => $e['stufe'] !== 'info'));
+    if ($abwehr) { $alle = array_merge($alle, $abwehr); usort($alle, fn($x, $y) => strcmp((string)$y['t'], (string)$x['t'])); }
     $zahlen = array_fill_keys(array_keys(SEC_EREIGNIS_ARTEN), 0);
     $out = [];
     foreach ($alle as $e) {
-        $k = sec_ereignis_art((string)$e['a']);
+        $k = isset($e['stufe']) ? 'abwehr' : sec_ereignis_art((string)$e['a']);
         $zahlen[$k]++;
-        if ($art !== '' && $k !== $art) continue;
+        if ($art !== '' ? $k !== $art : ($e['stufe'] ?? '') === 'info') continue;
         if (!such_passt($q, [$e['s'] ?? '', $e['u'] ?? '', $e['n'] ?? '', $e['ip'] ?? ''])) continue;
         if (count($out) >= $max) continue;
-        $stufe = in_array($e['a'], ['login_fail', 'kunde_login_fail', 'reauth_fail', 'oidc_stufe'], true) ? 'warn' : ($e['a'] === 'notfall' ? 'bad' : 'info');
+        $stufe = $e['stufe'] ?? (in_array($e['a'], ['login_fail', 'kunde_login_fail', 'reauth_fail', 'oidc_stufe', 'oidc_ohne_konto', 'geraet_neu'], true) ? 'warn' : ($e['a'] === 'notfall' ? 'bad' : 'info'));
         $out[] = ['t' => $e['t'], 'a' => $e['a'], 'art' => $k, 'stufe' => $stufe, 'u' => (string)($e['u'] ?? ''), 'n' => (string)($e['n'] ?? ''), 'r' => (string)($e['r'] ?? ''),
                   'ip' => (string)($e['ip'] ?? ''), 's' => (string)($e['s'] ?? ''), 'd' => array_slice(array_values(array_filter((array)($e['d'] ?? []), 'is_array')), 0, 20)]
                  + (!empty($e['masked']) ? ['masked' => true] : []);
     }
     $arten = [];
     foreach (SEC_EREIGNIS_ARTEN as $k => [$label]) $arten[] = ['key' => $k, 'label' => $label, 'n' => $zahlen[$k]];
-    return ['ereignisse' => $out, 'arten' => $arten, 'gesamt' => count($alle), 'tage' => $tage];
+    return ['ereignisse' => $out, 'arten' => $arten, 'gesamt' => $gesamt, 'tage' => $tage];
+}
+/* Ereignisse der Abwehrzentrale in der Form der Protokolleinträge (mit eigener Stufe). Fehlgeschlagene Anmeldungen stehen schon
+   mit Namen im Protokoll und kommen hier nicht doppelt – außer, dort ist die Tagesgrenze der zentralen Anmeldung erreicht. Ohne das Recht „Kunden ansehen“ bleiben Adresse und Programm bei Vorgängen
+   der Kunden leer (wie protokoll_maskieren) – außer bei Angriffen und Sperren, das sind keine Kunden. */
+function sec_abwehr_zeilen(int $tage, array $me): array
+{
+    $kundenSehen = may($me, 'kunden.sehen');
+    $seite = ['mitarbeiter' => 'Mitarbeiterseite', 'kunden' => 'Kundenseite', 'server' => 'Server'];
+    $zeile = fn(string $f, string $wert) => ['k' => 'abwehr', 'code' => '', 'name' => '', 'f' => $f, 'from' => '', 'to' => $wert];
+    $out = [];
+    foreach (abwehr_ereignisse(time() - min($tage, ABWEHR_TAGE) * 86400) as $e) {
+        if ($e['a'] === 'anmeldung' && $e['q'] !== ABWEHR_ZENTRAL_OHNE) continue;
+        if (!$kundenSehen && !in_array($e['gruppe'], ['angriff', 'abwehr'], true) && ($e['seite'] === 'kunden' || $e['u'] === 'kunde' || strncmp($e['q'], 'kunde', 5) === 0)) $e['ip'] = $e['ua'] = '';
+        $d = array_values(array_filter([$e['n'] > 1 ? $zeile('Anzahl', $e['n'] . '-mal seit ' . date('H:i', (int)$e['s']) . ' Uhr') : null, $e['q'] !== '' ? $zeile('Funktion', $e['q']) : null,
+            $zeile('Seite', $seite[$e['seite']]), $e['ua'] !== '' ? $zeile('Programmkennung', $e['ua']) : null]));
+        $out[] = ['t' => gmdate('Y-m-d\TH:i:s\Z', (int)$e['t']), 'a' => 'abwehr_' . $e['a'], 'u' => $e['u'], 'n' => '', 'r' => '', 'ip' => $e['ip'], 'stufe' => $e['stufe'],
+                  's' => $e['label'] . ($e['x'] !== '' ? ': ' . $e['x'] : '') . ($e['n'] > 1 ? ' (' . $e['n'] . '-mal)' : ''), 'd' => $d];
+    }
+    return $out;
 }
 
 /* Lagebild: Kennzahlen, Verlauf, auffällige Adressen, Konfigurationsprüfung, Dateiprüfung, letzte Ereignisse */
@@ -328,6 +354,8 @@ function sec_lagebild(array $me): array
     $fw = fw_status();
     $ip = integritaet_stand(false)['result'];
     $S = sec();
+    // Die Abwehrzentrale darf das Lagebild und damit den Notfall nie mitreißen
+    try { $abwehr = abwehr_uebersicht($me); } catch (Throwable $e) { $abwehr = null; error_log('[wochenangebot] abwehr-lagebild: ' . $e->getMessage()); }
     $sitz = sess_prune(store_read('sitzungen') ?? []);
     return [
         'kennzahlen' => [
@@ -342,6 +370,8 @@ function sec_lagebild(array $me): array
         'einstellungen' => ['twofa' => $S['twofa'], 'ipEnabled' => (bool)$S['ipEnabled'], 'geoEnabled' => (bool)$S['geoEnabled'], 'pwMin' => (int)$S['pwMin'],
                             'pwComplex' => (bool)$S['pwComplex'], 'pwLeak' => (bool)($S['pwLeak'] ?? false), 'idleMinutes' => (int)$S['idleMinutes'],
                             'waf' => (string)($fw['fw']['waf'] ?? ''), 'autoSperre' => !empty($fw['fw']['autoSperre']), 'feed' => !empty($fw['fw']['feed'])],
+        'abwehr' => !$abwehr ? null : array_intersect_key($abwehr, array_flip(['lernt', 'stufe', 'stufeName', 'bis', 'grund']))
+            + ['offen' => count(array_filter($abwehr['vorfaelle'], fn($v) => $v['status'] === 'neu')), 'gelernt' => count(array_filter($abwehr['merkmale'], fn($m) => $m['wirkt'])) + $abwehr['adressenGemerkt']],
         'dateipruefung' => $ip ? ['ranAt' => $ip['ranAt'] ?? null, 'ok' => !empty($ip['ok']), 'counts' => $ip['counts'] ?? []] : null,
         'backup' => store_read('sicherung'), 'deployment' => store_read('deployment'), 'https' => is_https(),
         'timeline' => sec_timeline($log), 'topIps' => sec_top_ips($log), 'config' => sec_config_checks($users), 'stunden' => fw_stunden(),

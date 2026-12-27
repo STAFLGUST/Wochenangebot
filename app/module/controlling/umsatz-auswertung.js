@@ -96,7 +96,7 @@
     const wertVon = (w) => (!w ? null : k === 'db' ? db(w) : w[k]);
     const werte = mon.map((m) => wertVon(m.werte) || 0), vj = mon.map((m) => (mitVj ? wertVon(m.vj) : null));
     const max = Math.max(1, ...werte.map(Math.abs), ...vj.filter((x) => x !== null).map(Math.abs));
-    const W = Math.max(mon.length * 34, Math.round(platz)), unten = 24, oben = 10, hoehe = H - unten - oben, breite = W / mon.length;   // so breit wie die Fläche; bei vielen Monaten waagerecht blättern
+    const W = Math.max(mon.length * 28, Math.round(platz)), unten = 24, oben = 10, hoehe = H - unten - oben, breite = W / mon.length;   // so breit wie die Fläche; bei vielen Monaten waagerecht blättern
     const y = (v) => oben + hoehe - (Math.max(0, v) / max) * hoehe;
     const fmt = k === 'menge' ? menge : euroKurz;
     let svg = `<svg class="ctl-ua-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${k === 'menge' ? 'Menge in kg' : k === 'db' ? 'Deckungsbeitrag' : 'Umsatz'} je Monat${mitVj ? ' mit Vorjahr' : ''}">`;
@@ -178,7 +178,7 @@
         <section class="ctl-panel ctl-glas ctl-ua-rangpanel" aria-labelledby="ctl-ua-titel">
           <h2 class="ctl-sr" id="ctl-ua-titel">Rangliste</h2>
           <div class="ctl-ua-rangkopf">
-            <div class="ctl-ua-rangwahl"><div class="ctl-seg" role="group" aria-label="Rangliste nach" id="ctl-ua-nach">${HAUPT.map(([id, n]) => `<button type="button" data-nach="${id}">${esc(n)}</button>`).join('')}</div>
+            <div class="ctl-ua-rangwahl"><div class="ctl-seg stafl-streifen" role="group" aria-label="Rangliste nach" id="ctl-ua-nach">${HAUPT.map(([id, n]) => `<button type="button" data-nach="${id}">${esc(n)}</button>`).join('')}</div>
               <label class="ctl-sr" for="ctl-ua-nach-mehr">Weitere Gliederung</label><select id="ctl-ua-nach-mehr"><option value="">Weitere …</option>${WEITERE.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select></div></div>
           <div class="ctl-ua-rangfilter" id="ctl-ua-rangfilter">
             <div class="ctl-seg klein" role="group" aria-label="Vergleich zum Vorjahr" id="ctl-ua-nur"></div>
@@ -236,7 +236,7 @@
         $(`[data-ftreffer="${f.id}"]`, dlg).innerHTML = treffer.map((o) => `<button type="button" data-tokdazu="${f.id}" data-wert="${esc(o.nr)}">${esc(o.name)}</button>`).join('')
           + (q && !treffer.length ? '<p class="ctl-hilfe">Keine Treffer.</p>' : '');
       } else {
-        $(`[data-fchips="${f.id}"]`, dlg).innerHTML = optionen(f).filter((o) => gew.has(o.nr) || !q || o.name.toLocaleLowerCase('de-DE').includes(q))
+        $(`[data-fchips="${f.id}"]`, dlg).innerHTML = optionen(f).filter((o) => gew.has(o.nr) || window.STAFL_SUCHE.findet(q, o.name))
           .map((o) => `<button type="button" class="ctl-ua-fchip" aria-pressed="${gew.has(o.nr)}" data-fchip="${f.id}" data-wert="${esc(o.nr)}">${esc(o.name)}</button>`).join('') || '<p class="ctl-hilfe">Keine Treffer.</p>';
       }
     });
@@ -369,7 +369,7 @@
   }
   function zeichneVerlauf() {
     const platz = $('#ctl-ua-diagramm', S.box).clientWidth || 360;
-    $('#ctl-ua-diagramm', S.box).innerHTML = `<div class="ctl-ua-svgwrap">${monatsSvg(S.d.monate, S.kennzahl, !!S.d.vorjahr, platz)}</div>`;
+    $('#ctl-ua-diagramm', S.box).innerHTML = `<div class="ctl-ua-svgwrap stafl-streifen">${monatsSvg(S.d.monate, S.kennzahl, !!S.d.vorjahr, platz)}</div>`;
     $('#ctl-ua-verlauf-hinweis', S.box).innerHTML = S.d.vorjahr ? '<span class="ctl-ua-legende-vj"></span> Vorjahr' : '';
   }
   /* Spalten der Tabelle „Alle Spalten“ (ohne EK-Recht ohne DB) */
@@ -440,7 +440,7 @@
       const zusatz = z.sub && !z.name.toLocaleLowerCase('de-DE').includes(z.sub.toLocaleLowerCase('de-DE')) ? z.sub : '';   // „Nachtigall“ bei „7 – Markus Nachtigall“ weglassen
       const sub = marke(z) + esc(zusatz);
       return `${trenner}<li${z.klein ? ' class="klein"' : ''}><button type="button" class="ctl-ua-rangzeile" data-zeile="${esc(z.schluessel)}"${z.abc ? ` data-abc="${z.abc}"` : ''}>
-        <span class="ctl-ua-rangnr">${zeitlich || z.klein ? '' : platz.get(z.schluessel)}${abcMarke(z)}</span><span class="ctl-ua-rangname"><b class="ctl-ua-name">${esc(z.name)}</b>${sub ? `<small class="ctl-ua-sub">${sub}</small>` : ''}</span>
+        <span class="ctl-ua-rangnr">${zeitlich || z.klein ? '' : platz.get(z.schluessel)}${abcMarke(z)}</span><span class="ctl-ua-rangname"><b class="ctl-ua-name" title="${esc(z.name)}">${esc(z.name)}</b>${sub ? `<small class="ctl-ua-sub">${sub}</small>` : ''}</span>
         <span class="ctl-ua-rangbalken"><span class="ctl-ua-spur${w < 0 ? ' minus' : ''}"><span style="width:${Math.min(100, (Math.abs(w || 0) / max) * 100).toFixed(1)}%"></span></span><small>${rang === 'spanne' ? '' : esc(pct(quote(w, summe)))}</small></span>
         <span class="ctl-ua-rangwert"><b class="${w < 0 ? 'ctl-ua-negativ' : ''}">${esc(w === null ? '—' : k.text(w))}</b>${neben ? `<small>${esc(neben)}</small>` : ''}</span>
         <span class="ctl-ua-rangdelta">${vjModus ? '<span class="ctl-ua-delta minus">verloren</span>' : S.d.vorjahr ? k.delta(z.werte, z.vj) : ''}</span>${ICON.weiter}</button></li>`;
@@ -521,7 +521,9 @@
     const m = S.g.stand.monate, letzter = m[m.length - 1], j = letzter.slice(0, 4);
     const vor = { jahr: [`${j}-01`, letzter], vorjahr: [`${Number(j) - 1}-01`, `${Number(j) - 1}-12`], 12: [plusMonate(letzter, -11), letzter], alles: [m[0], letzter] };
     const begrenzt = ([v, b]) => [v < m[0] ? m[0] : v, b > letzter ? letzter : b];
-    const aktiv = S.eigen ? 'eigen' : Object.keys(vor).find((k) => { const [v, b] = begrenzt(vor[k]); return v === S.von && b === S.bis; }) || 'eigen';
+    const passt = (k) => { const [v, b] = begrenzt(vor[k]); return v === S.von && b === S.bis; };
+    // Mehrere Knöpfe können denselben Zeitraum meinen (Dezember: „Dieses Jahr“ und „12 Monate“) – der zuletzt gewählte gilt
+    const aktiv = S.eigen ? 'eigen' : [S.zeit, 'jahr', 'vorjahr', '12', 'alles'].find((k) => vor[k] && passt(k)) || 'eigen';
     S.zeit = aktiv;
     $$('#ctl-ua-zeit [data-zeit]', S.box).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zeit === aktiv)));
     $('#ctl-ua-eigen', S.box).hidden = aktiv !== 'eigen';
@@ -545,7 +547,7 @@
     const nach = S.d.anfrage.nach;
     if (!ZEITLICH.includes(nach)) { details(nach, schluessel); return; }
     if (nach === 'kw') return;
-    S.eigen = false;
+    S.eigen = false; S.zeit = '';
     if (nach === 'monat') { zeitraum(schluessel, schluessel); S.nach = 'kundengruppe'; }
     else if (nach === 'jahr') { zeitraum(`${schluessel}-01`, `${schluessel}-12`); S.nach = 'monat'; S.nur = ''; }
     else { const j = schluessel.slice(0, 4), q = Number(schluessel.slice(6)); zeitraum(`${j}-${String(q * 3 - 2).padStart(2, '0')}`, `${j}-${String(q * 3).padStart(2, '0')}`); S.nach = 'monat'; S.nur = ''; }
@@ -588,7 +590,7 @@
       if (k.dataset.zeit === 'eigen') { S.eigen = true; zeichneZeitraum(); $('#ctl-ua-von', b).focus(); return; }
       S.eigen = false;
       const [von, bis] = zeichneZeitraum()[k.dataset.zeit];
-      zeitraum(von, bis); laden();
+      S.zeit = k.dataset.zeit; zeitraum(von, bis); laden();
     });
     $('#ctl-ua-nach', b).addEventListener('click', (ev) => { const k = ev.target.closest('[data-nach]'); if (k) gliederung(k.dataset.nach); });
     $('#ctl-ua-nach-mehr', b).addEventListener('change', () => { const v = $('#ctl-ua-nach-mehr', b).value; if (v) gliederung(v); });
@@ -667,11 +669,11 @@
     if ((a.nur === 'neu' || a.nur === 'verloren') && S.vj && !ZEITLICH.includes(S.nach)) S.nur = a.nur;
     const monat = (x) => typeof x === 'string' && /^\d{4}-\d{2}$/.test(x);
     if (a.zeit === 'eigen' && monat(a.von) && monat(a.bis) && a.von <= a.bis) { S.eigen = true; zeitraum(a.von, a.bis); }
-    else if (['vorjahr', '12', 'alles'].includes(a.zeit)) { const [von, bis] = zeichneZeitraum()[a.zeit]; zeitraum(von, bis); }
+    else if (['vorjahr', '12', 'alles'].includes(a.zeit)) { const [von, bis] = zeichneZeitraum()[a.zeit]; S.zeit = a.zeit; zeitraum(von, bis); }
     $('#ctl-ua-vj', S.box).checked = S.vj; $('#ctl-ua-kennzahl', S.box).value = S.kennzahl;
   }
   function standardansicht() {
-    Object.assign(S, { nach: STANDARD.nach, rang: STANDARD.rang, auf: false, vj: true, ansicht: 'rang', kennzahl: 'umsatz', nur: '', abc: '', sort: null, rangAlle: false, eigen: false });
+    Object.assign(S, { nach: STANDARD.nach, rang: STANDARD.rang, auf: false, vj: true, ansicht: 'rang', kennzahl: 'umsatz', nur: '', abc: '', sort: null, rangAlle: false, eigen: false, zeit: STANDARD.zeit });
     FILTER.forEach((f) => S.filter[f.id].clear());
     const m = S.g.stand.monate, letzter = m[m.length - 1];
     zeitraum(`${letzter.slice(0, 4)}-01`, letzter);

@@ -415,11 +415,24 @@ with sync_playwright() as pw:
     # Wechsel mit ungespeicherten Änderungen fragt nach
     a.fill('#rl-name', 'Einkauf Hamburg')
     check('UI: ungespeicherte Änderung sichtbar (Stand, Liste)', 'nicht gespeichert' in a.inner_text('#rl-stand') and 'geändert' in a.inner_text('#view-rollen .rl-item.on'))
+    a.click('#vt-users'); a.wait_for_selector('.utab'); a.click('#vt-rollen'); a.wait_for_selector('#view-rollen .rl-item.on')
+    check('UI: „Mitarbeiter“ angesehen und zurück: ungespeicherte Änderung ist noch da', 'nicht gespeichert' in a.inner_text('#rl-stand') and 'geändert' in a.inner_text('#view-rollen .rl-item.on'))
     a.click('#view-rollen .rl-item:has-text("Lager Nord")'); a.wait_for_selector('#dlg-confirm[open]')
     check('UI: ungespeicherte Änderungen werden nicht stillschweigend verworfen', 'verwerfen' in a.inner_text('#dlg-confirm'))
     a.click('#dlg-confirm [data-v="0"]'); a.wait_for_selector('#dlg-confirm:not([open])', state='attached')
     check('UI: nach Abbrechen bleibt die Rolle gewählt', 'Einkauf' in a.inner_text('#view-rollen .rl-item.on'))
+    # ein zweiter Administrator speichert inzwischen: eine andere Rolle stört nicht, dieselbe wird nicht still überschrieben
+    def fremde_rolle(rid, **neu):
+        r_ = next(x for x in A.call('rechte')[1]['rollen'] if x['id'] == rid)
+        assert A.call('rolle_save', {'id': rid, 'name': r_['name'], 'beschreibung': r_['beschreibung'], 'rechte': r_['rechte'], 'stand': r_['stand'], **neu})[0] == 200
+    check('Rolle mit überholtem Stand → 409', A.call('rolle_save', {'id': ek['id'], 'name': 'Einkauf', 'rechte': [], 'stand': 'x'})[0] == 409)
+    fremde_rolle('viewer')
+    fremde_rolle(ek['id'], beschreibung='Vom Kollegen'); a.click('[data-rl-akt="speichern"]'); a.wait_for_function("document.querySelector('#rl-err').textContent.includes('von jemand anderem')")
+    check('UI: dieselbe Rolle inzwischen geändert – Hinweis, die eigene Änderung bleibt', a.input_value('#rl-name') == 'Einkauf Hamburg' and 'nicht gespeichert' in a.inner_text('#rl-stand'), a.inner_text('#rl-err'))
     a.click('[data-rl-akt="verwerfen"]'); a.wait_for_function("() => document.querySelector('#rl-name').value === 'Einkauf'")
+    check('UI: dieselbe Rolle inzwischen geändert – „Verwerfen“ zeigt die neue Fassung', a.input_value('#rl-besch') == 'Vom Kollegen')
+    a.fill('#rl-besch', ''); a.click('[data-rl-akt="speichern"]'); a.wait_for_function("() => document.querySelector('#rl-stand').textContent.includes('Alles gespeichert')")
+    check('UI: nach einem Konflikt lässt sich wieder speichern', next(x for x in A.call('rechte')[1]['rollen'] if x['id'] == ek['id']).get('beschreibung', '') == '')
     # Rolle löschen (ohne Mitarbeiter)
     a.click('#view-rollen .rl-item:has-text("Lager Nord")'); a.wait_for_selector('#view-rollen .rl-item.on:has-text("Lager Nord")')
     a.click('[data-rl-akt="loeschen"]'); a.wait_for_selector('#dlg-confirm[open]')
@@ -479,6 +492,8 @@ with sync_playwright() as pw:
     a.click('.rl-zeile[data-rl-modul="bestand"] .rl-z-kopf'); a.wait_for_selector('.rl-zeile-det [data-rl-key="bestand.sehen"]')
     check('390 px: Rechte direkt unter der Zeile', a.get_attribute('.rl-zeile[data-rl-modul="bestand"] .rl-z-kopf', 'aria-expanded') == 'true'
           and a.locator('.rl-zeile-det .rl-stufen button').count() >= 3)
+    raus = a.evaluate("[...document.querySelectorAll('.rl-stufen button')].filter((e) => e.offsetParent).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), k = e.getBoundingClientRect(); return [e.innerText.trim(), Math.round(a.left - k.left), Math.round(k.right - a.right)]; }).filter((x) => x[1] < 0 || x[2] < 0)")
+    check('390 px: jede Stufe passt in ihr Feld', not raus, raus)
     a.click('.rl-zeile-det [data-rl-vorschau="bestand.einkaufspreise"]'); a.wait_for_selector('.rl-zeile-det figure.rv')
     a.screenshot(path=SH + '/rollen-390.png', full_page=True)
     check('390 px: kein waagerechtes Scrollen', a.evaluate('document.documentElement.scrollWidth') <= 390)

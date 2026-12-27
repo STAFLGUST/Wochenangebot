@@ -77,7 +77,9 @@ Zwischenspeicher werden nur mit passender Prüfsumme aus der signierten Ubuntu-P
 
 ## Was der Server beim Einspielen macht (`deploy/freigabe-einspielen.sh`)
 
-1. Prüft Release-Lauf, CI und dass der Commit auf `main` liegt; ist SQLite aktiv und kennt der Release nur Dateien (keine
+1. Prüft Release-Lauf, CI und dass der Commit auf `main` liegt. Findet die Suche keinen erfolgreichen CI-Lauf, fragt der
+   Server zweimal nach (GitHub antwortet gelegentlich leer); bleibt es dabei, wird das Release gemeldet und beim nächsten Lauf
+   erneut versucht, nicht gesperrt. Ist SQLite aktiv und kennt der Release nur Dateien (keine
    Speicherschicht), wird er hier abgelehnt – vor Image-Bau, Sicherung und Codewechsel.
 2. **Anwendungs-Image** (nur wenn das Release Dateien unter `deploy/image/` ändert und `COMPOSE_FILE` in `.env` die
    Ergänzungsdatei `deploy/anmeldung/docker-compose.anmeldung.yml` enthält): baut das Image des neuen Stands vorab
@@ -90,9 +92,10 @@ Zwischenspeicher werden nur mit passender Prüfsumme aus der signierten Ubuntu-P
    `deploy/` (`datenbank.py`, `sicherung-pruefen.*`) stammen dabei noch aus dem alten Stand. Ohne Sicherung kein Release;
    fehlende Dateien der Ablage sind nur eine Warnung ([08-betrieb.md](entwickler/08-betrieb.md#sicherung)).
 4. Code wechseln. Alle Container werden neu erstellt, wenn sich `Caddyfile`, `docker-compose.yml` oder die
-   Ergänzungsdatei ändern; wurde in Schritt 2 nur das Image gebaut, nur die beiden Anwendungs-Container `app` und
-   `app-mitarbeiter` (ADR-007; Keycloak läuft weiter); hat sich nur `deploy/anmeldung/apache-oidc.conf` geändert, nur
-   `app-mitarbeiter`. Das bisherige Image bleibt als `stafl-app:release-vorher` erhalten.
+   Ergänzungsdatei ändern. Sonst nur die betroffenen (Keycloak läuft weiter): neues Image aus Schritt 2 → `app`,
+   `app-mitarbeiter` und `postausgang` (ADR-007); `deploy/anmeldung/apache-oidc.conf` → `app-mitarbeiter`; `kunde-php.ini`
+   oder `kunde-apache.conf` → `app`. Diese drei Dateien sind einzeln eingebunden, der Container sähe sonst weiter die alte
+   Fassung. Die Auswahl steht für Release und Rückfall in `deploy/release-gemeinsam.sh`. Das bisherige Image bleibt als `stafl-app:release-vorher` erhalten.
    Direkt danach **Bereitstellung** (`deploy/bereitstellen.py` des neuen Stands): Versionsnummern der Skripte/Stylesheets
    und Prüfliste der Dateiprüfung aus den Git-Objekten genau dieses Commits (siehe unten). Ein Fehler dabei verhindert das
    Release nicht – die Seite lädt Dateien ohne Nummer mit Rückfrage, `aktualisieren.sh` holt die Bereitstellung nach.
@@ -107,6 +110,20 @@ Zwischenspeicher werden nur mit passender Prüfsumme aus der signierten Ubuntu-P
    `release-vorher` verdrängte). Getaggte und laufende Images sowie Volumes bleiben unberührt; ein Fehler beim Aufräumen
    ändert nichts am erfolgreichen Release (nur ein Hinweis im Protokoll).
 
+**Abgebrochener Lauf** (Neustart des Servers, Stromausfall, `systemctl stop`): Vom Codewechsel bis zum Ende der Prüfung steht
+der Vermerk `.release-laeuft` im Installationsordner (nur root: alter und neuer Commit, Richtung, Image, Release-Lauf). Findet
+der nächste Lauf ihn vor, wiederholt er zuerst das Abgebrochene, auch ohne GitHub: Einspielen mit Containern, Healthcheck und
+Status, bei Fehlern zurück – oder den Rückfall. Scheitert der Rückfall selbst (z. B. Port belegt), bleibt der Vermerk und jeder
+weitere Lauf versucht ihn erneut. Ein Vermerk zu anderen Ständen oder von vor dem letzten erfolgreichen Release wird verworfen
+(er kann nach einem Rückfall auf einen Stand liegen bleiben, dessen Skripte ihn noch nicht kennen).
+
+**Nie zwei Wechsel gleichzeitig:** `freigabe-einspielen.sh`, `release-zurueck.sh` und `aktualisieren.sh` teilen sich eine Sperre
+(`.release-sperre`). Der Timer lässt einen Lauf aus, der Notfall-Rückfall wartet (siehe unten). Damit ein hängender Lauf die
+folgenden nicht aufhält, endet der Abruf von GitHub nach 5 Minuten und der ganze Lauf nach 2 Stunden (`TimeoutStartSec` der
+Unit `wochenangebot-update`; auf älteren Servern trägt `aktualisieren.sh` sie selbst nach).
+
+Vermerk, Sperre und Container-Auswahl stehen in `deploy/release-gemeinsam.sh`. Die Skripte spielen sich selbst mit ein; das ist
+unkritisch, weil Git Dateien ersetzt statt überschreibt und ein laufendes Skript so seine alte Fassung zu Ende liest.
 Getestet ohne Docker in `tests/deploy/test_freigabe.sh`.
 
 ## Versionsnummern und Prüfliste (`deploy/bereitstellen.py`)
@@ -138,13 +155,17 @@ im Installationsordner, nur root, schreibt nur ein erfolgreicher Lauf – abgele
 `.release-vorher` noch (Releases vor dieser Datei), gilt dessen `vorher` nur, wenn es ein Vorgänger des aktiven Stands ist); Daten bleiben unverändert, der zurückgenommene Stand wird nicht erneut automatisch eingespielt
 (`.release-abgelehnt`). Sperrt diese Datei schon einen neueren Release – nach einem automatischen Rückfall der abgelehnte –,
 bleibt dessen Sperre stehen; sonst spielte der nächste Lauf ihn wieder ein und nähme den Notfall-Rückfall still zurück.
-Die Datei enthält immer genau einen Commit (so lesen sie auch ältere Stände nach einem Rückfall).
-Danach Versionsnummern und Prüfliste des zurückgeholten Stands (`deploy/bereitstellen.py`). Container und Image wie beim
-automatischen Rückfall:
+Die Datei enthält immer genau einen Commit (so lesen sie auch ältere Stände nach einem Rückfall). Das Modul Sicherheit zeigt danach
+„Von Hand auf die Vorversion zurückgesetzt“ mit dem aktiven Stand.
+Wird gerade ein Release eingespielt, wartet das Skript auf dessen Ende (höchstens 15 Minuten; schneller: abbrechen,
+`systemctl stop wochenangebot-update.service`, erneut aufrufen). Hat der Lauf das Release inzwischen selbst zurückgenommen, ändert
+es nichts weiter. Nach einem abgebrochenen Einspielen geht es auf den Stand davor. Lassen sich die Container nicht neu erstellen,
+meldet es „NICHT FERTIG“; ein erneuter Aufruf oder der nächste automatische Lauf vollendet den Rückfall.
+Danach Versionsnummern und Prüfliste des zurückgeholten Stands (`deploy/bereitstellen.py`). Container wie beim Einspielen
+(oben, Schritt 4), dazu:
 
-- `Caddyfile`, `docker-compose.yml` oder die Ergänzungsdatei der Anmeldung unterscheiden sich → alle Container neu.
 - `deploy/image/` unterscheidet sich und `COMPOSE_FILE` enthält die Ergänzungsdatei → `stafl-app:release-vorher` wieder
-  auf den aktiven Namen, nur die App neu. Fehlt das gemerkte Image, meldet das Skript das und baut das Image aus dem
+  auf den aktiven Namen. Fehlt das gemerkte Image, meldet das Skript das und baut das Image aus dem
   Bauplan des vorherigen Stands (`docker compose build app`); scheitert der Bau (oder das Taggen), bricht es ab – Code
   und Container bleiben unverändert.
 - Gesperrt: Rückfall auf einen abgelehnten bzw. automatisch zurückgenommenen Release (steht nach einem automatischen

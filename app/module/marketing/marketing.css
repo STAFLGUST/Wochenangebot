@@ -25,7 +25,7 @@ body.mkt {
   --mkt-ok: #186a3b; --mkt-ok-bg: rgba(31, 122, 69, .12);
   --mkt-warn: #7f4d00; --mkt-warn-bg: rgba(226, 165, 74, .22);
   --mkt-fehler: #8c1d2c; --mkt-fehler-bg: rgba(140, 29, 44, .09);
-  --mkt-info: #1f5f9a; --mkt-info-bg: rgba(47, 111, 176, .12);
+  --mkt-info: #1a5285; --mkt-info-bg: rgba(47, 111, 176, .12);
   --mkt-balken: #2f7a52;
     margin: 0; min-height: 100vh; min-height: 100dvh;
   background: var(--mkt-bg); color: var(--mkt-text); font-family: var(--font);
@@ -37,7 +37,7 @@ body.mkt {
     --mkt-blob-a: #6e2a44; --mkt-blob-b: #9a6a24; --mkt-blob-c: #4a3175;
     --mkt-aus: rgba(255, 255, 255, .08); --mkt-aus-hover: rgba(255, 255, 255, .14); --mkt-akzent-ink: #f0a3ae; --mkt-modul: #f08db0; --mkt-fokus: 0 0 0 3px rgba(224, 129, 144, .55);
     --mkt-ok: #5fd08f; --mkt-ok-bg: rgba(95, 208, 143, .14); --mkt-warn: #f3c98a; --mkt-warn-bg: rgba(224, 144, 31, .16);
-    --mkt-fehler: #f0a3ae; --mkt-fehler-bg: rgba(224, 129, 144, .12); --mkt-info: #8bb8e8; --mkt-info-bg: rgba(139, 184, 232, .14);
+    --mkt-fehler: #f0a3ae; --mkt-fehler-bg: rgba(224, 129, 144, .12); --mkt-info: #9cc5f0; --mkt-info-bg: rgba(139, 184, 232, .14);
     --mkt-balken: #5fbf8a;   }
 }
 @media screen {
@@ -47,7 +47,7 @@ body.mkt {
     --mkt-blob-a: #6e2a44; --mkt-blob-b: #9a6a24; --mkt-blob-c: #4a3175;
     --mkt-aus: rgba(255, 255, 255, .08); --mkt-aus-hover: rgba(255, 255, 255, .14); --mkt-akzent-ink: #f0a3ae; --mkt-modul: #f08db0; --mkt-fokus: 0 0 0 3px rgba(224, 129, 144, .55);
     --mkt-ok: #5fd08f; --mkt-ok-bg: rgba(95, 208, 143, .14); --mkt-warn: #f3c98a; --mkt-warn-bg: rgba(224, 144, 31, .16);
-    --mkt-fehler: #f0a3ae; --mkt-fehler-bg: rgba(224, 129, 144, .12); --mkt-info: #8bb8e8; --mkt-info-bg: rgba(139, 184, 232, .14);
+    --mkt-fehler: #f0a3ae; --mkt-fehler-bg: rgba(224, 129, 144, .12); --mkt-info: #9cc5f0; --mkt-info-bg: rgba(139, 184, 232, .14);
     --mkt-balken: #5fbf8a;   }
 }
 
@@ -72,7 +72,6 @@ body.mkt {
 .mkt-marke { display: flex; align-items: center; }
 body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 .mkt-modul { display: inline-flex; align-items: center; gap: 8px; padding-left: 16px; border-left: 1px solid var(--mkt-linie); font-weight: 600; font-size: 15px; white-space: nowrap; }
-.mkt-modul .i { color: var(--mkt-modul); }
 .mkt-aktionen { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mkt-rund { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--mkt-aus); color: var(--mkt-text); cursor: pointer; }
 .mkt-rund:hover { background: var(--mkt-aus-hover); }
@@ -348,7 +347,8 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 .mkt-chip time { font-size: 11.5px; color: var(--mkt-muted); font-variant-numeric: tabular-nums; flex: none; }
 .mkt-chip .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .mkt-chip .k { flex: none; font-size: 10.5px; color: var(--mkt-muted); text-transform: uppercase; }
-.mkt-chip.st-idee, .mkt-chip.st-planung { opacity: .78; border-left-style: dashed; }
+.mkt-chip.st-idee, .mkt-chip.st-planung { border-left-style: dashed; }
+:is(.mkt-chip.st-idee, .mkt-chip.st-planung) .t { color: var(--mkt-muted); }
 .mkt-chip.st-freigabe { background: var(--mkt-warn-bg); }
 .mkt-chip.st-veroeffentlicht .t::before { content: "✓ "; color: var(--mkt-ok); }
 .mkt-chip.st-verworfen { opacity: .5; text-decoration: line-through; }

@@ -267,7 +267,7 @@ function ci_kalk_position_pruefen(array $p, int $i, string $datum, array $tab): 
             break;
         case 'drittland':
             if (!isset(CI_KALK_KN[$p['kn']])) $h[] = $x('fehler', 'Drittlandszoll ist nur für KN ' . ci_kalk_kn_text() . ' hinterlegt – bitte KN-Code prüfen oder „anderer Satz“ wählen.');
-            elseif ($mercosur) $h[] = $x('hinweis', "Ursprung $land: mit Kontingentszertifikat wäre das Mercosur-Kontingent möglich (Vergleich unten).");
+            elseif ($mercosur && $datum >= $tab['mercosur']['ab']) $h[] = $x('hinweis', "Ursprung $land: mit Kontingentszertifikat wäre das Mercosur-Kontingent möglich (Vergleich unten).");
             break;
         case 'eu':
             if (!$eu) $h[] = $x('fehler', "Ursprung $land liegt nicht in der EU – bitte das passende Zollregime wählen.");
@@ -402,7 +402,8 @@ function ci_kalk_ergebnis_pruefen(array $e, array $pos, array $teile): array
     return $h;
 }
 /* Zoll und Netto je Zollregime, Schlachtkörperäquivalent im Mercosur-Kontingent (null, wenn es für eine Position nicht
-   bekannt ist) und Vergleich mit/ohne Mercosur-Kontingent für Ursprung Mercosur außerhalb von Hilton */
+   bekannt ist) und Vergleich mit/ohne Mercosur-Kontingent für Ursprung Mercosur außerhalb von Hilton – erst ab dem Tag, ab
+   dem es das Kontingent gibt */
 function ci_kalk_kontingente(array $e, array $pos, array $tab): array
 {
     $zoll = $kg = $ske = [];
@@ -413,7 +414,7 @@ function ci_kalk_kontingente(array $e, array $pos, array $tab): array
         $kg[$regime] = ($kg[$regime] ?? 0.0) + $p['netto'];
         if ($regime === 'mercosur') $ske[] = $pos[$i]['ske'];
         $drittland = ci_kalk_drittland_satz($p['kn'], $tab);
-        if (!in_array($regime, ['mercosur', 'drittland'], true) || !in_array($p['land'], CI_KALK_MERCOSUR, true) || $drittland === null) continue;
+        if (!in_array($regime, ['mercosur', 'drittland'], true) || !in_array($p['land'], CI_KALK_MERCOSUR, true) || $drittland === null || $e['kopf']['datum'] < $tab['mercosur']['ab']) continue;
         $vergleich['kg'] += $p['netto'];
         $vergleich['positionen']++;
         $vergleich['mitQuote'] += ci_kalk_zoll_kg($pos[$i]['zollwertKg'], $tab['mercosur']) * $p['netto'];

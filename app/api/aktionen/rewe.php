@@ -15,7 +15,7 @@ declare(strict_types=1);
    und entfernen (nur ohne Märkte ab der Abfragewoche, sonst 422; Rollen-Inhaber werden nur ausgeblendet).
    „Eigene Märkte“ prüft der Server je Markt über die Zuständigkeit der Kalenderwoche; fremde Märkte ohne „alle“ → 404.
    Daueraufträge: fällige gelten zum Bestellschluss automatisch als bestellt – geschrieben beim Lesen der Woche bzw. des
-   Wochenabschlusses nach dem Bestellschluss und spätestens beim Excel-Export (rw_dauer_automatisch, idempotent, nie über
+   Wochenabschlusses nach dem Bestellschluss, vor Änderungen am Markt und spätestens beim Excel-Export (rw_dauer_automatisch, idempotent, nie über
    eine ausdrückliche Antwort). rewe_dauer_uebernehmen (ausdrücklich bestätigen) bleibt für ältere Oberflächen erhalten.
    Gleichzeitiges Bearbeiten: Märkte tragen „rev“, Antworten „r“; ein veralteter Stand bekommt 409.
    Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). */
@@ -29,6 +29,12 @@ function rw_rechte(array $me): array
 function rw_dauer_auto_vermerken(string $kw, int $n): void
 {
     if ($n) audit('rewe', 'REWE: ' . ($n === 1 ? '1 Dauerauftrag' : "$n Daueraufträge") . ' für ' . rw_kw_text($kw) . ' automatisch bestellt (Bestellschluss)');
+}
+/* Vor Änderungen an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit: die fälligen Daueraufträge der geschlossenen Wochen bestellen. Sonst wirkte
+   die Änderung auf eine Woche zurück, die seit dem Bestellschluss noch niemand geöffnet hat, und die Bestellung fehlte ohne Hinweis. */
+function rw_dauer_festschreiben(): void
+{
+    foreach ([-1, 0] as $n) { $kw = rw_kw_plus(rw_kw_abschluss(), $n); rw_dauer_auto_vermerken($kw, rw_dauer_automatisch($kw)); }
 }
 function rw_kw_param(string $standard): string
 {
@@ -138,6 +144,7 @@ switch ($action) {
         case 'rewe_markt_save': {
             $me = rw_require_perm('rewe.bearbeiten', true);
             $b = body();
+            if (!empty($b['id'])) rw_dauer_festschreiben();
             $markt = with_lock('rewe-maerkte', function () use ($b, $me) {
                 $stamm = rw_stamm(); $doc = rw_maerkte_doc(); $kw = rw_kw_abfrage();
                 $id = is_string($b['id'] ?? null) ? $b['id'] : '';
@@ -166,11 +173,18 @@ switch ($action) {
                 if (array_key_exists('kdNr', $f)) rw_kdnr_frei($doc, $f['kdNr'], $id);
                 $neu = $f + $alt;
                 $neu['rev'] = (int)($alt['rev'] ?? 0) + 1; $neu['geaendert'] = rw_wer($me);
+                $kaufNeu = ($alt['kauf'] ?? 'regelmaessig') !== ($neu['kauf'] ?? 'regelmaessig'); $dauerNeu = rw_dauer($alt) != rw_dauer($neu);
+                if ($kaufNeu || $dauerNeu) {
+                    // Gilt erst ab der Abfragewoche – die geschlossenen Wochen sind oben nach dem alten Stand bestellt. Nur eine neu gewählte erste
+                    // Lieferung davor zählt auch dort (Seite noch von vor dem Bestellschluss offen)
+                    $ab = rw_dauer($neu)['ab'];
+                    $neu['dauerGiltAb'] = $ab !== '' && $ab !== rw_dauer($alt)['ab'] ? min($kw, $ab) : $kw;
+                }
                 $doc['liste'][$i] = $neu;
                 rw_schreiben('rewe-maerkte', $doc);
                 $text = [];
-                if (($alt['kauf'] ?? 'regelmaessig') !== ($neu['kauf'] ?? 'regelmaessig')) $text[] = 'Kaufbereitschaft: ' . (RW_KAUF[$alt['kauf'] ?? 'regelmaessig'] ?? '') . ' → ' . RW_KAUF[$neu['kauf']];
-                if (array_key_exists('dauer', $f) && rw_dauer($alt) != rw_dauer($neu)) $text[] = rw_dauer_text($neu, $stamm) ? rw_dauer_text($neu, $stamm) . rw_dauer_zusatz($neu) : 'Dauerauftrag beendet';
+                if ($kaufNeu) $text[] = 'Kaufbereitschaft: ' . (RW_KAUF[$alt['kauf'] ?? 'regelmaessig'] ?? '') . ' → ' . RW_KAUF[$neu['kauf']];
+                if ($dauerNeu) $text[] = rw_dauer_text($neu, $stamm) ? rw_dauer_text($neu, $stamm) . rw_dauer_zusatz($neu) : 'Dauerauftrag beendet';
                 if ($text) rw_system_notiz($id, implode(' · ', $text), $me);
                 return [$neu, false];
             });
@@ -205,6 +219,7 @@ switch ($action) {
                 $wv = trim((string)($b['wiedervorlage'] ?? ''));
                 if ($wv !== '') {
                     if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $wv, $t) || !checkdate((int)$t[2], (int)$t[3], (int)$t[1])) throw new InvalidArgumentException('Wiedervorlage: ungültiges Datum.');
+                    if ($wv < '2000') throw new InvalidArgumentException('Wiedervorlage: bitte das Jahr vierstellig angeben (2000 bis 2099).');
                     if ($wv > date('Y-m-d', strtotime('+2 years'))) throw new InvalidArgumentException('Wiedervorlage: höchstens zwei Jahre im Voraus.');
                 }
                 $doc = rw_notiz_neu($doc, $m['id'], $art, $text, $me, $wv);
@@ -230,6 +245,7 @@ switch ($action) {
                 $lw = $l['id'];
             }
             if ($nutzer === null && $lw === null) throw new InvalidArgumentException('Bitte Zuständigkeit oder Lieferweg wählen.');
+            rw_dauer_festschreiben();
             $n = with_lock('rewe-maerkte', function () use ($ids, $kw, $nutzer, $lw, $me) { return rw_zuweisen(array_values(array_unique($ids)), $kw, $nutzer, $lw, $me); });
             audit('rewe', 'REWE: ' . $n . ' Märkte ab ' . rw_kw_text($kw) . ' neu zugewiesen');
             respond(['ok' => true, 'geaendert' => $n]);
@@ -255,7 +271,15 @@ switch ($action) {
             $me = require_perm('rewe.verwalten', true);
             $b = body();
             $team = rw_team_pruefen($b['team'] ?? null);
-            with_lock('rewe-maerkte', function () use ($team) { $s = rw_stamm(); $s['team'] = $team; rw_schreiben('rewe-stamm', $s); });
+            $vorher = is_array($b['vorher'] ?? null) ? $b['vorher'] : null;   // Häkchen beim Laden der Seite (ältere Oberflächen schicken sie nicht)
+            with_lock('rewe-maerkte', function () use ($team, $vorher) {
+                $s = rw_stamm(); $fremd = [];
+                foreach ($vorher === null ? [] : rw_personen() as $p) {
+                    foreach (['alle', 'export'] as $f) if (!empty($s['team'][$p['id']][$f]) !== !empty($vorher[$p['id']][$f])) $fremd[$p['id']] = $p['name'];
+                }
+                if ($fremd) fail('Das Team wurde inzwischen geändert (' . implode(', ', $fremd) . '). Bitte prüfen und erneut speichern.', 409);
+                $s['team'] = $team; rw_schreiben('rewe-stamm', $s);
+            });
             audit('rewe', 'REWE: Team geändert – ' . count(array_filter($team, function ($t) { return $t['alle']; })) . ' mit allen Listen, '
                 . count(array_filter($team, function ($t) { return $t['export']; })) . ' mit Wochenabschluss');
             respond(['ok' => true]);
@@ -304,7 +328,7 @@ switch ($action) {
                 return [$a, $datei];
             });
             if (!$a['zeilen']) fail('In dieser Woche gibt es keine Bestellungen.', 422);
-            audit('rewe', 'REWE: Excel für WinAB erstellt – ' . rw_kw_text($kw) . ', ' . $a['maerkte'] . ' Einzelaufträge, ' . count($a['zeilen']) . ' Positionen');
+            audit('rewe', 'REWE: Excel für WinAB erstellt – ' . rw_kw_text($kw) . ', ' . plural_de((int)$a['maerkte'], 'Einzelauftrag', 'Einzelaufträge') . ', ' . plural_de(count($a['zeilen']), 'Position', 'Positionen'));
             rw_xlsx_senden($datei, 'REWE_WinAB_' . str_replace('-', '_KW', $kw) . '.xlsx');
         }
 

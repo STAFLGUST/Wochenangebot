@@ -258,6 +258,12 @@ for name, aend in (('WinAB-Nr. doppelt', {'winabNr': '1'}), ('WinAB-Nr. mit Buch
     st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, **aend} if x['id'] == 'dolavbox' else x) for x in lm2]})
     check(f'Lademittel: {name} → 422', st == 422 and r.get('error'), (st, r))
 st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, 'winabNr': '8', 'kurz': 'DB'} if x['id'] == 'dolavbox' else x) for x in lm2]})
+lm3 = r['lademittel']
+st, r = V.call('leergut_lademittel_save', {'lademittel': [({**x, 'wert': 9} if x['id'] == 'h1' else x) for x in lm2], 'vorher': lm2})
+check('Lademittel: mit altem Stand („vorher“) → 409, nennt das geänderte Lademittel, nichts gespeichert', st == 409 and r.get('code') == 'konflikt' and '(Dolav-Box)' in r.get('error', '')
+      and r.get('lademittel') == lm3 and L.call('leergut_start')[1]['lademittel'] == lm3, (st, r))
+st, r = V.call('leergut_lademittel_save', {'lademittel': lm3, 'vorher': lm3})
+check('Lademittel: mit aktuellem Stand gespeichert', st == 200 and r['lademittel'] == lm3, (st, r))
 check('Lademittel: eigene WinAB-Nr. und Kurzbezeichnung', st == 200 and [(x['winabNr'], x['kurz']) for x in r['lademittel'] if x['id'] == 'dolavbox'] == [('8', 'DB')], r)
 
 # ── Datenpaket ──
@@ -926,6 +932,19 @@ with sync_playwright() as p:
         pg.goto(B + '/module/leergut/'); pg.wait_for_selector(ziel)
         return ctx, pg
 
+    def zurueckhalten(pg, muster, anzahl=1):
+        """Hält die ersten Anfragen an; liefert die Liste der gehaltenen (route.continue_() lässt sie später weiterlaufen)."""
+        halten = []
+        pg.route(muster, lambda x: halten.append(x) if len(halten) < anzahl else x.continue_())
+        return halten
+
+    def verspaetet(pg, route):
+        """Gehaltene Anfrage beantworten lassen und warten, bis die Seite die Antwort verarbeitet hat."""
+        with pg.expect_response(lambda x: x.request == route.request) as antwort:
+            route.continue_()
+        antwort.value.finished()
+        pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+
     def zu(pg, sel):
         pg.wait_for_selector(sel + '[open]', state='hidden')
 
@@ -943,6 +962,10 @@ with sync_playwright() as p:
     check('Konto: Adresse #konten/<Partner>, Karte je Lademittel mit Saldo, bestätigt (31.01.2026) und offen', pg.url.endswith('#konten/' + SP)
           and pg.locator('.lg-saldo').count() == 3 and vz(saldo_sp['e2']) in karten and 'davon bestätigt (31.01.2026)' in karten and 'davon offen' in karten, karten)
     check('Konto: Bewegungen mit laufendem Saldo und Herkunft', '= ' + vz(saldo_sp['e2']) in text(pg, '#lg-k-detail') and 'aus Excel' in text(pg, '#lg-k-detail'))
+    # viele Partner (Liste im Test verlängert): das Suchfeld behält seine Höhe, nur die Liste rollt
+    hoehe = pg.evaluate("""() => { const l = document.querySelector('.lg-liste'), n = l.children.length; while (l.children.length < 60) l.append(l.firstElementChild.cloneNode(true));
+      const h = ['#lg-k-suche', '#lg-k-art'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height)); while (l.children.length > n) l.lastElementChild.remove(); return h; }""")
+    check('Konten: Suchfeld auch bei 60 Partnern so hoch wie die Auswahl darunter', hoehe[0] == hoehe[1] and hoehe[0] >= 36, hoehe)
     pg.fill('#lg-k-suche', 'schlacht')
     check('Konten: Suche', pg.locator('#lg-k-liste [data-konto]').count() == 1)
     pg.fill('#lg-k-suche', '')
@@ -972,6 +995,17 @@ with sync_playwright() as p:
     neu = [b for b in k['bewegungen'] if b['beleg'] == 'UI-LS-1']
     check('Oberfläche: Bewegung gebucht (deutsche Schreibweise 1.200)', len(neu) == 1 and neu[0]['abgang'] == {'e2': 1200} and neu[0]['zugang'] == {'e2': 200} and neu[0]['quelle'] == 'hand', neu)
 
+    # Die Mengen der vorigen Buchung (bzw. einer abgebrochenen) stehen in der nächsten nicht mehr drin
+    leer = lambda tabelle: all(x.input_value() == '' for x in pg.locator(tabelle + ' input').all())
+    nach_buchung = []
+    for menge in ('7', None):
+        pg.click('#lg-neu-bewegung'); pg.wait_for_selector('#dlg-bewegung[open]'); pg.select_option('#bw-partner', SP); pg.check('#bw-alle')
+        nach_buchung.append((leer('#bw-mengen'), pg.locator('#bw-mengen input').count()))
+        if menge:
+            pg.fill('#bw-mengen [data-seite="a"][data-lm="e2"]', menge)
+        pg.click('#dlg-bewegung .btn[data-schliessen]'); zu(pg, '#dlg-bewegung')
+    check('Bewegung: nach dem Buchen und nach „Abbrechen“ öffnet die Maske ohne Mengen', all(l and n > 0 for l, n in nach_buchung), nach_buchung)
+
     # Stornieren
     pg.click(f'[data-storno="{neu[0]["id"]}"]'); pg.wait_for_selector('#dlg-storno[open]')
     pg.click('#st-form [type="submit"]')
@@ -980,6 +1014,22 @@ with sync_playwright() as p:
     pg.wait_for_selector('#lg-k-detail tr.lg-storniert')
     check('Oberfläche: storniert, Saldo wieder wie vorher, Zeile durchgestrichen', {x['id']: x for x in V.call('leergut_start')[1]['konten']}[SP]['saldo'] == saldo_sp
           and 'UI-Test doppelt' in text(pg, '#lg-k-detail'))
+
+    # Konto lädt noch, inzwischen wird gebucht: die alte Antwort kommt zuletzt an und darf die Buchung nicht wieder verdecken
+    alt_konto = []
+    pg.route('**/api/?action=leergut_konto&*', lambda x: x.continue_() if alt_konto else alt_konto.append((x, x.fetch())))
+    pg.goto('about:blank'); pg.goto(B + '/module/leergut/#konten/' + SP); pg.wait_for_selector('#lg-neu-bewegung')
+    pg.click('#lg-neu-bewegung'); pg.wait_for_selector('#dlg-bewegung[open]'); pg.select_option('#bw-partner', SP)
+    pg.fill('#bw-mengen [data-seite="a"][data-lm="e2"]', '3'); pg.fill('#bw-beleg', 'UI-LS-SPAET'); pg.click('#bw-form [type="submit"]'); zu(pg, '#dlg-bewegung')
+    pg.wait_for_function("(document.querySelector('#lg-k-detail')?.textContent || '').includes('UI-LS-SPAET')")
+    with pg.expect_response(lambda x: x.request == alt_konto[0][0].request):
+        alt_konto[0][0].fulfill(response=alt_konto[0][1])
+    pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('Konto: verspätete Antwort von vor der Buchung verdeckt sie nicht', 'UI-LS-SPAET' in text(pg, '#lg-k-detail'))
+    pg.unroute('**/api/?action=leergut_konto&*')
+    spaet = next(b for b in V.call('leergut_konto&partner=' + SP)[1]['bewegungen'] if b['beleg'] == 'UI-LS-SPAET')
+    assert V.call('leergut_bewegung_storno', {'id': spaet['id'], 'grund': 'UI-Test verspätet'})[0] == 200
+    pg.reload(); pg.wait_for_selector('#lg-k-detail .lg-saldo')
 
     # Auszug erfassen mit umgekehrtem Vorzeichen
     pg.click('[data-k-aktion="auszug"]'); pg.wait_for_selector('#az-mengen [data-eigen]')
@@ -992,6 +1042,10 @@ with sync_playwright() as p:
     pg.select_option('#az-status', 'widersprochen'); pg.fill('#az-quelle', 'UI-Auszug'); pg.fill('#az-notiz', 'Abholung fehlt')
     pg.screenshot(path=os.path.join(SH, 'leergut_auszug_1280.png'))
     pg.click('#az-form [type="submit"]'); zu(pg, '#dlg-auszug')
+    pg.click('#lg-neu-auszug'); pg.wait_for_selector('#dlg-auszug[open]')
+    check('Auszug: der nächste neue Auszug öffnet ohne die Mengen des vorigen', leer('#az-mengen') and pg.locator('#az-mengen input').count() > 0
+          and vz(saldo_sp['e2']) in text(pg, '#az-mengen [data-eigen="e2"]'), text(pg, '#az-mengen'))
+    pg.click('#dlg-auszug .btn[data-schliessen]'); zu(pg, '#dlg-auszug')
     a = [x for x in V.call('leergut_start')[1]['abstimmungen'] if x['quelle'] == 'UI-Auszug']
     check('Oberfläche: Auszug gespeichert (−120, widersprochen, Frist aus Eingang)', len(a) == 1 and a[0]['saldo'].get('e2') == -120 and a[0]['status'] == 'widersprochen'
           and a[0]['fristBis'] > HEUTE, a)
@@ -1046,6 +1100,14 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'leergut_dachser_1280.png'))
     pg.fill('#dl-text', pg.input_value('#dl-text') + ' ')
     check('Dachser-Dialog: Text geändert → erst wieder prüfen', pg.is_disabled('#dl-uebernehmen') and not text(pg, '#dl-vorschau'))
+    halten = zurueckhalten(pg, '**/api/?action=leergut_dachser_import')
+    voll = pg.input_value('#dl-text')
+    pg.click('#dl-pruefen'); pg.wait_for_function("document.querySelector('#dl-pruefen').disabled")
+    pg.fill('#dl-text', 'Rest der Mail fehlt noch')
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_dachser_import')
+    check('Dachser-Dialog: Text während der Prüfung geändert – die alte Prüfung gilt nicht, der neue Text bleibt', pg.is_disabled('#dl-uebernehmen') and not text(pg, '#dl-vorschau')
+          and pg.input_value('#dl-text') == 'Rest der Mail fehlt noch' and pg.is_enabled('#dl-pruefen'), (pg.is_disabled('#dl-uebernehmen'), text(pg, '#dl-vorschau')[:200], pg.input_value('#dl-text')[:60]))
+    pg.fill('#dl-text', voll)
     pg.click('#dl-pruefen'); pg.wait_for_selector('#dl-uebernehmen:not([disabled])')
     pg.click('#dl-uebernehmen'); zu(pg, '#dlg-dachser')
     pg.wait_for_function("(document.querySelector('#lg-d-liste')?.textContent || '').includes('Ui-Markt Süd')")
@@ -1055,6 +1117,17 @@ with sync_playwright() as p:
     # Bilanz, Inventur, CSV
     pg.click('#lg-tabs [data-tab="bilanz"]'); pg.wait_for_selector('#lg-b-tabelle table')
     check('Bilanz: Stichtag heute, je Firma, Gesamt', pg.input_value('#lg-b-tag') == HEUTE and 'Matthies Fleischwaren' in text(pg, '#lg-b-tabelle') and 'Gesamt' in text(pg, '#lg-b-tabelle'))
+    check('Bilanz: Tabelle nennt ihren Stichtag', f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle'))
+    halten = zurueckhalten(pg, '**/api/?action=leergut_bilanz*')
+    pg.fill('#lg-b-tag', '2026-02-28'); pg.wait_for_timeout(50); pg.fill('#lg-b-tag', HEUTE)
+    pg.wait_for_function("performance.getEntriesByType('resource').some((x) => x.name.includes('leergut_bilanz'))")
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_bilanz*')
+    check('Bilanz: verspätete Antwort eines früheren Stichtags wird verworfen', f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle') and pg.input_value('#lg-b-tag') == HEUTE, text(pg, '#lg-b-tabelle')[:200])
+    pg.focus('#lg-b-tag'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight')   # Jahr (letzter Teil des Feldes)
+    pg.keyboard.type('202'); pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('Bilanz: angefangene Jahreszahl zeigt keine Fehlermeldung', pg.input_value('#lg-b-tag').startswith('0202-') and pg.locator('#lg-b-tabelle .lg-meldung').count() == 0
+          and f'Stichtag {HEUTE_DE}' in text(pg, '#lg-b-tabelle'), (pg.input_value('#lg-b-tag'), text(pg, '#lg-b-tabelle')[:200]))
+    pg.fill('#lg-b-tag', HEUTE); pg.wait_for_selector('#lg-b-tabelle table')
     n_inv = len(V.call('leergut_start')[1]['inventur'])
     pg.click('#lg-i-neu'); pg.wait_for_selector('#dlg-inventur[open]')
     check('Inventur: drei Positionen wie in der Excel-Liste', pg.locator('#iv-zeilen tr').count() == 3)
@@ -1070,6 +1143,8 @@ with sync_playwright() as p:
 
     # Einstellungen: Partner, Lademittel, Datenpaket
     pg.click('#lg-tabs [data-tab="einstellungen"]')
+    lm_feld = lambda k, f: f'#lg-e-lm tr[data-id="{k}"] [data-f="{f}"]'   # noqa: E731
+    pg.fill(lm_feld('e2', 'wert'), '4,75'); pg.click('#lg-e-lm-plus'); pg.fill('#lg-e-lm tr:last-child [data-f="name"]', 'Dolly')   # noch nicht gespeichert
     pg.click('#lg-e-partner-neu'); pg.wait_for_selector('#dlg-partner[open]')
     check('Partner: Frist 14 Tage und E2/H1 vorgeschlagen', pg.input_value('#pa-frist') == '14' and pg.is_checked('#pa-lm input[value="e2"]') and pg.is_checked('#pa-lm input[value="h1"]'))
     pg.fill('#pa-name', 'UI-Kühlhaus'); pg.select_option('#pa-art', 'kuehlhaus'); pg.fill('#pa-email', 'kein-at')
@@ -1087,6 +1162,18 @@ with sync_playwright() as p:
           pg.input_value('#lg-e-lm tr[data-id="wk2"] [data-f="winabNr"]') == '7' and pg.input_value('#lg-e-lm tr[data-id="wk2"] [data-f="kurz"]') == 'WK2'
           and pg.input_value('#lg-e-lm tr[data-id="karton"] [data-f="winabNr"]') == '5' and not pg.is_checked('#lg-e-lm tr[data-id="karton"] [data-f="aktiv"]'))
     pg.screenshot(path=os.path.join(SH, 'leergut_einstellungen_1280.png'), full_page=True)
+    check('Lademittel in Arbeit bleiben stehen, wenn ein Partner gespeichert wird', pg.input_value(lm_feld('e2', 'wert')) == '4,75' and pg.input_value('#lg-e-lm tr:last-child [data-f="name"]') == 'Dolly')
+    # Ein zweiter Bearbeiter ändert H1, danach speichert die Seite mit altem Stand
+    V.call('leergut_lademittel_save', {'lademittel': [({**x, 'wert': 41.5} if x['id'] == 'h1' else x) for x in V.call('leergut_start')[1]['lademittel']]})
+    werte_ = lambda: {x['name']: x['wert'] for x in V.call('leergut_start')[1]['lademittel']}   # noqa: E731
+    alt_ = werte_()
+    pg.click('#lg-e-lm-form [type="submit"]'); pg.wait_for_function("document.querySelector('#lg-e-lm-meldung').textContent.includes('inzwischen geändert')")
+    pg.wait_for_function("document.querySelector('#lg-e-lm tr[data-id=\"h1\"] [data-f=\"wert\"]').value === '41,50'")
+    check('Lademittel: fremde Änderung wird genannt und angezeigt, eigene Eingaben bleiben, nichts überschrieben', werte_() == alt_ and pg.input_value(lm_feld('e2', 'wert')) == '4,75'
+          and pg.input_value('#lg-e-lm tr:last-child [data-f="name"]') == 'Dolly', (text(pg, '#lg-e-lm-meldung'), alt_, werte_()))
+    pg.click('#lg-e-lm-form [type="submit"]'); pg.wait_for_function("document.querySelector('#lg-toast').textContent === 'Lademittel gespeichert' && !!document.querySelector('#lg-e-lm tr[data-id=\"dolly\"]')")
+    neu_ = werte_()
+    check('… erneut gespeichert: beide Änderungen und das neue Lademittel da', [v for k, v in neu_.items() if v != alt_.get(k)] == [4.75] and 'Dolly' in neu_ and 41.5 in neu_.values(), neu_)
     pg.fill('#lg-e-lm tr[data-id="e2"] [data-f="wert"]', '6,25'); pg.click('#lg-e-lm-form [type="submit"]')
     from umgebung import until as _until   # gespeicherten Stand abwarten (das Feld zeigt den Wert schon vor dem Speichern)
     check('Oberfläche: Wert E2 geändert (6,25 €)', _until(lambda: V.call('leergut_start')[1]['lademittel'][0]['wert'] == 6.25, timeout=10))
@@ -1228,6 +1315,44 @@ with sync_playwright() as p:
           and pg.evaluate("document.activeElement?.dataset?.lf") == '2930028', text(pg, '#lg-w-vorschau'))
     pg.select_option('[data-lf="2300004"]', SP)
     pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('1 Lieferantenbeleg wird nicht gebucht') && !document.querySelector('#lg-w-knoepfe').hidden")
+    # Datum tippen: keine Prüfung nach jeder Ziffer, das getippte Jahr bleibt stehen; erst das Verlassen des Feldes prüft
+    anfragen = []
+    zaehlen = lambda x: anfragen.append(1) if 'leergut_winab_import' in x.url else None   # noqa: E731
+    pg.on('request', zaehlen)
+    pg.focus('#lg-w-ab'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('2022', delay=60)
+    check('CSV-Vorschau: Jahr bei „Übernehmen ab“ getippt – Feld wie getippt, noch keine Prüfung', pg.input_value('#lg-w-ab') == '2022-01-01' and not anfragen, (pg.input_value('#lg-w-ab'), anfragen))
+    pg.keyboard.press('Enter')
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Vor dem 01.01.2022') && !document.querySelector('#lg-w-knoepfe').hidden")
+    check('CSV-Vorschau: Enter prüft einmal mit dem getippten Datum, Fokus bleibt im Feld', len(anfragen) == 1 and pg.evaluate("document.activeElement?.id") == 'lg-w-ab', anfragen)
+    pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('2026', delay=60)
+    pg.locator('#lg-w-uebernehmen').hover(); pg.mouse.down()   # das Verlassen des Feldes prüft zuerst neu; auch ein langsamer Klick übernimmt nicht ungesehen
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Vor dem 01.01.2026') && !document.querySelector('#lg-w-knoepfe').hidden")
+    pg.locator('#lg-w-uebernehmen').hover(); pg.mouse.up()
+    pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    check('CSV-Vorschau: Klick auf „Übernehmen“ direkt nach dem Tippen prüft erst neu, nichts übernommen', len(anfragen) == 2 and not [p for p in V.call('leergut_start')[1]['partner'] if p.get('kundenNr') == '9100008'], anfragen)
+    pg.remove_listener('request', zaehlen)
+    # Jahr zweistellig (das Feld liest „26“ als Jahr 0026): der bisherige Tag bleibt, statt still die ganze Datei zu nehmen
+    pg.fill('#lg-w-ab', '2026-09-03')
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Zeitraum 03.09.2026 bis') && !document.querySelector('#lg-w-knoepfe').hidden")
+    ab_vor = [kachel(k) for k in ('belege', 'neu')]
+    pg.focus('#lg-w-ab'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type('26', delay=60)
+    getippt = pg.input_value('#lg-w-ab')
+    pg.locator('#lg-w-ab').blur(); pg.wait_for_selector('#lg-w-ab-meldung'); pg.wait_for_selector('#lg-w-knoepfe:not([hidden])')
+    check('CSV-Vorschau: Jahr zweistellig getippt – Datum gilt nicht, der bisherige Tag und die Belege bleiben, mit Hinweis', getippt == '0026-09-03' and pg.input_value('#lg-w-ab') == '2026-09-03'
+          and [kachel(k) for k in ('belege', 'neu')] == ab_vor and 'bleibt beim 03.09.2026' in text(pg, '#lg-w-ab-meldung') and '05.06.2021 bis' in text(pg, '#lg-w-ab-meldung'),
+          (getippt, pg.input_value('#lg-w-ab'), ab_vor, [kachel(k) for k in ('belege', 'neu')], text(pg, '#lg-w-ab-meldung')))
+    pg.locator('#lg-w-ab').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'leergut_winab_ab_hinweis_1280.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.locator('#lg-w-ab').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'leergut_winab_ab_hinweis_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.fill('#lg-w-ab', '2026-01-01')
+    pg.wait_for_function("(document.querySelector('#lg-w-vorschau')?.textContent || '').includes('Zeitraum 01.01.2026 bis') && !document.querySelector('#lg-w-knoepfe').hidden")
+    check('CSV-Vorschau: gültiges Datum danach – der Hinweis ist weg', pg.locator('#lg-w-ab-meldung').count() == 0)
+    # Zwei Prüfungen gleichzeitig: es zählt die zuletzt gewählte Angabe, auch wenn die erste Antwort später kommt
+    vor_ = [kachel(k) for k in ('belege', 'neuKd', 'neu')]
+    halten = zurueckhalten(pg, '**/api/?action=leergut_winab_import')
+    pg.fill('#lg-w-ab', '2021-06-05'); pg.fill('#lg-w-ab', '2026-01-01')
+    pg.wait_for_function("!document.querySelector('#lg-w-knoepfe').hidden")
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_winab_import')
+    check('CSV-Vorschau: verspätete Antwort einer früheren Prüfung ändert nichts', [kachel(k) for k in ('belege', 'neuKd', 'neu')] == vor_, (vor_, [kachel(k) for k in ('belege', 'neuKd', 'neu')]))
     pg.fill('#lg-w-ab', '2021-06-05'); pg.dispatch_event('#lg-w-ab', 'change')
     pg.wait_for_function("(document.querySelector('#lg-w-vorschau [data-z=\"belege\"] b')?.textContent || '') === '7'")
     check('CSV-Vorschau: ganze Geschichte – älterer Beleg dabei, Hinweis entfällt', [kachel(k) for k in ('belege', 'neuKd', 'neu')] == ['7', '3', '6'] and pg.locator('#lg-w-vorher').count() == 0)
@@ -1598,6 +1723,19 @@ with sync_playwright() as p:
     check('Kontoauszug UI: zweimal dieselbe Datei – „Alles schon erfasst“, Übernehmen gesperrt', 'Alles schon erfasst' in text(pg, '#ka-meldung') and pg.is_disabled('#ka-uebernehmen')
           and [kachel(n) for n in ('neu', 'gleich', 'abstimmungenNeu', 'abstimmungenDa')] == ['0', '5', '0', '4'], text(pg, '#ka-vorschau'))
     pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    # Datei gewählt, Fenster geschlossen, anderes Konto: die verspätete Vorschau des ersten Kontos erscheint nicht im Fenster des zweiten
+    halten = zurueckhalten(pg, '**/api/?action=leergut_konto_import')
+    pg.click(f'#lg-k-liste [data-konto="{P3}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Handy')")
+    with pg.expect_request('**/api/?action=leergut_konto_import'):
+        pg.set_input_files('#ka-datei', xlsx)
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    pg.click(f'#lg-k-liste [data-konto="{P4}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Anfang')")
+    pg.set_input_files('#ka-datei', xlsx); pg.wait_for_selector('#ka-vorschau .lg-vorschau')
+    vor_ = text(pg, '#ka-vorschau')
+    verspaetet(pg, halten[0]); pg.unroute('**/api/?action=leergut_konto_import')
+    check('Kontoauszug UI: verspätete Vorschau eines anderen Kontos wird verworfen', text(pg, '#ka-vorschau') == vor_ and 'test-spedition anfang' in text(pg, '#ka-kopf').lower(), text(pg, '#ka-vorschau')[:300])
+    pg.keyboard.press('Escape'); zu(pg, '#dlg-kontoauszug')
+    pg.click(f'#lg-k-liste [data-konto="{P2}"]'); pg.wait_for_function("document.querySelector('#lg-k-detail').textContent.includes('Test-Spedition Excel')")
     # Dateien mit Fehlern in Kopfzeilen und Monaten: klare Meldung, nichts zu übernehmen
     import openpyxl
 
@@ -1742,6 +1880,51 @@ with sync_playwright() as p:
           'nicht eindeutig' in text(pg, '#ka-meldung') and text(pg, '#ka-meldung').count('Europalette') >= 2 and pg.is_disabled('#ka-uebernehmen'), text(pg, '#ka-meldung'))
     ctx.close()
     V.call('leergut_lademittel_save', {'lademittel': [{**x, 'aktiv': False} if x['name'] == 'Europalette' and x['id'] != 'eu' else x for x in lm_neu]})
+
+    # Von Hand stornierter WinAB-Beleg: bleibt storniert, wenn die nächste Datei ihn weiter enthält – die Vorschau nennt ihn
+    WH = {'bericht': {'datei': 'Lademittel_Hand.csv', 'von': '2026-01-01', 'bis': '2026-10-20', 'datum': '2026-10-20', 'dateiVon': '2026-01-01', 'quelle': 'csv'},
+          'kunden': [{'nr': '9100071', 'name': 'Testkunde Storno'}], 'lieferanten': [{'nr': '2950071', 'lieferscheine': 1}], 'zuordnung': {'2950071': 'neu'},
+          'belege': [{'kd': '9100071', 'art': 'Lieferschein', 'beleg': '510071', 'datum': '2026-09-01', 'abgang': {'e2': 100}, 'zugang': {}},
+                     {'kd': '9100071', 'art': 'Lieferschein', 'beleg': '510072', 'datum': '2026-09-08', 'abgang': {'e2': 40}, 'zugang': {}},
+                     {'lf': '2950071', 'art': 'Lieferschein', 'beleg': '46071', 'datum': '2026-09-09', 'abgang': {}, 'zugang': {'e2': 15}}]}
+    assert V.call('leergut_winab_import', WH)[0] == 200
+
+    def konto_wh(feld, nr):
+        s_ = V.call('leergut_start')[1]
+        pid = next(p_['id'] for p_ in s_['partner'] if p_.get(feld) == nr)
+        return next(k_['saldo'] for k_ in s_['konten'] if k_['id'] == pid), V.call('leergut_konto&partner=' + pid)[1]['bewegungen']
+
+    for feld, nr, beleg in (('kundenNr', '9100071', 'Lieferschein 510071'), ('lieferantNr', '2950071', 'Lieferschein 46071')):
+        b = next(x for x in konto_wh(feld, nr)[1] if x['beleg'] == beleg)
+        assert V.call('leergut_bewegung_storno', {'id': b['id'], 'grund': 'sofort getauscht'})[0] == 200
+    st, r = V.call('leergut_winab_import', {**WH, 'vorschau': True})
+    check('WinAB: von Hand stornierte Belege (Kunde und Lieferant) kommen nicht zurück, die Vorschau nennt sie mit Grund',
+          st == 200 and (r['zahlen']['neu'], r['zahlen']['gleich'], r['zahlen']['storniert']) == (0, 1, 2)
+          and [(x['beleg'], x['winab'], x['grund']) for x in r['storniert']] == [('Lieferschein 510071', {'e2': 100}, 'sofort getauscht'), ('Lieferschein 46071', {'e2': -15}, 'sofort getauscht')],
+          (r.get('zahlen'), r.get('storniert')))
+    V.call('leergut_winab_import', WH)
+    check('WinAB: nach dem Übernehmen gilt der Saldo ohne die stornierten Belege', konto_wh('kundenNr', '9100071')[0] == {'e2': 40} and not konto_wh('lieferantNr', '2950071')[0]
+          and len(konto_wh('kundenNr', '9100071')[1]) == 2, konto_wh('kundenNr', '9100071'))
+    anders = {**WH, 'belege': [{**WH['belege'][0], 'zugang': {'e2': 20}}] + WH['belege'][1:]}
+    st, r = V.call('leergut_winab_import', {**anders, 'vorschau': True})
+    check('WinAB: auch ein in WinAB geänderter Beleg bleibt storniert – beide Mengen stehen in der Vorschau', r['zahlen']['neu'] == 0
+          and (r['storniert'][0]['winab'], r['storniert'][0]['gebucht']) == ({'e2': 80}, {'e2': 100}), r.get('storniert'))
+    assert V.call('leergut_winab_import', {**WH, 'belege': WH['belege'][2:]})[1]['zahlen']['ausgeglichen'] == 1
+    st, r = V.call('leergut_winab_import', WH)
+    check('WinAB: ein vom Abgleich selbst stornierter Beleg kommt dagegen wieder, wenn er wieder in der Datei steht',
+          (r['zahlen']['neu'], r['zahlen']['storniert']) == (1, 2) and konto_wh('kundenNr', '9100071')[0] == {'e2': 40}, (r.get('zahlen'), konto_wh('kundenNr', '9100071')))
+    xls_h = os.path.join(tempfile.mkdtemp(), 'Lademittel_Hand.XLS')
+    with open(xls_h, 'wb') as f:
+        f.write(winab_xls([(9100071, 'Testkunde Storno', 1, 510071, 'Lieferschein', 1092026, 'Abgang', -80), (9100071, 'Testkunde Storno', 1, 510072, 'Lieferschein', 8092026, 'Abgang', -40)]))
+    for breite, thema in ((1280, 'light'), (390, 'dark')):
+        ctx, pg = anmelden('vera', 'Verwalt-Konto-56', '198.51.100.12', breite, thema)
+        pg.click('#lg-tabs [data-tab="einstellungen"]'); pg.set_input_files('#lg-w-datei', xls_h)
+        pg.wait_for_selector('#lg-w-storniert')
+        zeile_h = text(pg, '#lg-w-storniert tbody')
+        check(f'WinAB-Vorschau {breite}px: Tabelle „Von Hand storniert“ mit Konto, Beleg, Mengen und Grund', 'Testkunde Storno (9100071)' in zeile_h and 'Lieferschein 510071' in zeile_h
+              and '+80' in zeile_h and '+100' in zeile_h and 'sofort getauscht' in zeile_h and pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), zeile_h)
+        pg.locator('#lg-w-vorschau').screenshot(path=os.path.join(SH, f'leergut_winab_storniert_{breite}.png'))
+        ctx.close()
     log = json.dumps(A.call('log')[1], ensure_ascii=False)
     check('Kontoauszug: Protokoll nennt Konto und Zahlen, keine Mengen', 'Test-Spedition Excel, 5 neue Tage, 0 schon gebucht, 0 abweichend (nicht gebucht), 4 neue Abstimmungen' in log)
     br.close()

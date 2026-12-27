@@ -9,6 +9,7 @@ switch ($action) {
             header('Cache-Control: no-store');
             $u = current_user();
             $noUsers = !users_load();
+            if ($u) danach('abwehr_anstossen');   // Wächter der Abwehrzentrale, nach der Antwort (lib/abwehr-waechter.php)
             if ($u) bericht_anstossen();   // Wochenbericht der Sicherheit: einmal je Woche, versendet nach der Antwort (lib/bereitschaft.php)
             respond(['ok' => true, 'setupRequired' => $noUsers && setup_allowed(), 'setupLocked' => $noUsers && !setup_allowed(), 'loggedIn' => (bool)$u, 'csrf' => $u ? $_SESSION['csrf'] : null,
                      'user' => $u ? me_payload($u) : null, 'company' => $CFG['company'], 'wartung' => $u ? wartung() : null, 'testumgebung' => testumgebung(),
@@ -23,9 +24,11 @@ switch ($action) {
 
         /* Prüfung vor der Anmeldeseite (Caddy forward_auth vor Keycloak, Host login.dashboard-stafl.de): Bis hierher hat der
            API-Einstieg Firewall-Sperren, Ländersperre und IP-Freigabe des Eingabebereichs geprüft (403) – ist die Anfrage
-           angekommen, darf die Seite der Anmeldung angezeigt werden. Keine Sitzung, keine Daten, nichts gespeichert. */
+           angekommen, darf die Seite der Anmeldung angezeigt werden. Keine Sitzung, keine Daten in der Antwort. Danach holt die
+           Abwehrzentrale die Fehlversuche bei Keycloak ab – so löst, wer Passwörter durchprobiert, die Prüfung selbst aus. */
         case 'anmeldung_pruefen': {
             header('Cache-Control: no-store');
+            danach('abwehr_anstossen');
             respond(['ok' => true]);
         }
 
@@ -35,7 +38,7 @@ switch ($action) {
             $on = !empty($b['active']);
             $msg = mb_substr(trim(str_replace("\r", '', preg_replace('/[\x00-\x08\x0b-\x1f]/u', '', (string)($b['message'] ?? '')) ?? '')), 0, 500);
             $until = (string)($b['until'] ?? '');
-            if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $until)) fail('Bitte eine gültige Uhrzeit für das voraussichtliche Ende angeben.', 422);
+            if ($until !== '' && !preg_match('/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $until)) fail('Bitte eine gültige Uhrzeit für das voraussichtliche Ende angeben, das Jahr vierstellig.', 422);
             $old = wartung_gespeichert();   // nur die von Hand eingeschaltete Wartung (der Notfallmodus hat einen eigenen Schalter)
             $new = ['active' => $on, 'message' => $msg, 'until' => $until !== '' ? $until : null, 'since' => $on ? ($old['since'] ?? now()) : null, 'by' => $me['name'], 'changed' => now()];
             store_write('wartung', $new);

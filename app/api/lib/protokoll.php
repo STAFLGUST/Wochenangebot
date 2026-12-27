@@ -74,7 +74,18 @@ function protokoll_monat(string $m): array
         $e = array_merge($e, $k);
         usort($e, fn($x, $y) => strcmp((string)($x['t'] ?? ''), (string)($y['t'] ?? '')));
     }
+    foreach ($e as &$x) if (isset($x['d'])) $x['d'] = protokoll_details((array)$x['d']);
+    unset($x);
     return $e;
+}
+/* Einzelheiten eines Eintrags sind immer eine Liste von Änderungen {k, code, name, f, from, to}. Angaben als {Name: Wert} –
+   so schrieb die Anmeldung über Keycloak bis Dezember 2026 – werden zu solchen Zeilen, sonst scheitern Anzeige und Suche daran. */
+function protokoll_details(array $d): array
+{
+    if (array_is_list($d)) return $d;
+    $out = [];
+    foreach ($d as $f => $wert) $out[] = ['k' => 'angabe', 'code' => '', 'name' => '', 'f' => mb_strtoupper(mb_substr((string)$f, 0, 1)) . mb_substr((string)$f, 1), 'from' => '', 'to' => is_scalar($wert) ? (string)$wert : ''];
+    return $out;
 }
 /* Ältester aufbewahrter Monat (JJJJ-MM): laufender Monat minus PROTOKOLL_MONATE */
 function protokoll_grenze(?int $jetzt = null): string { return utc_monat(-PROTOKOLL_MONATE, $jetzt); }
@@ -116,18 +127,22 @@ const LOG_KUNDENDATEN_TEXT = ['customers' => 'Kundendaten geändert', 'kunde_log
    ohne IP und ohne Benutzername/Name des Kundenzugangs. Ohne Recht „HR verwalten“ ebenso die Vorgänge der Urlaubsverwaltung
    (aus Name und Zeitraum ließe sich auf Krankheit schließen), ohne „CRM ansehen“ und ohne „Kunden ansehen“ die Vorgänge des CRM
    (Kundenblätter tragen Umsatz und Deckungsbeitrag je Kunde). Ohne Zugang zum Angebot zeigen dessen Vorgänge (LOG_ANGEBOT) den
-   Text ohne Detailliste – dort stehen Kundenpreise „alt → neu“ (GR-002, wie draft und versand_vorschau). Jeder Leser derselben
-   Daten setzt damit dieselbe Bedingung serverseitig durch (GR-103). */
+   Text ohne Detailliste – dort stehen Kundenpreise „alt → neu“ (GR-002, wie draft und versand_vorschau). Meldungen der Abwehrzentrale
+   (Adressen, Schwachstellen des Servers) nur mit „Sicherheit ansehen“; $abwehr: ausdrücklich zeigen – die Benachrichtigung
+   „Sicherheitsereignisse“, deren Empfänger ein Administrator bestimmt. Jeder Leser derselben Daten setzt damit dieselbe Bedingung
+   serverseitig durch (GR-103). */
 const LOG_ANGEBOT = ['draft', 'import', 'publish', 'offers', 'discard', 'history'];
-function protokoll_maskieren(array $entries, array $me): array
+function protokoll_maskieren(array $entries, array $me, bool $abwehr = false): array
 {
     $kunden = may($me, 'kunden.sehen');
     $hr = may($me, 'hr.verwalten');
     // Vorgangsarten, die dieser Leser nur als Vorgang sieht
     $nur = array_filter(['crm' => $kunden || may($me, 'crm.sehen') ? null : 'Vorgang im CRM', 'hr' => $hr ? null : 'Vorgang der Urlaubsverwaltung']);
     $angebot = modul_zugang_frei($me, 'angebot');
-    if ($kunden && !$nur && $angebot) return $entries;
+    $abwehr = $abwehr || may($me, 'sicherheit.sehen');
+    if ($kunden && !$nur && $angebot && $abwehr) return $entries;
     foreach ($entries as &$e) {
+        if (!$abwehr && ($e['u'] ?? '') === ABWEHR_WER['username'] && ($e['r'] ?? '') === ABWEHR_WER['role']) { $e['s'] = 'Meldung der Abwehrzentrale'; unset($e['d']); $e['masked'] = true; }
         if (!$angebot && isset($e['d']) && in_array($e['a'] ?? '', LOG_ANGEBOT, true)) { unset($e['d']); $e['masked'] = true; }
         if (!$kunden && ((($e['r'] ?? '') === 'kunde') || in_array($e['a'] ?? '', LOG_KUNDENDATEN, true))) {
             $e['s'] = LOG_KUNDENDATEN_TEXT[$e['a'] ?? ''] ?? 'Vorgang mit Kundendaten';
@@ -150,6 +165,7 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
     global $ME;
     try {
         $who = $who ?? $ME;
+        $d = protokoll_details($d);
         $month = gmdate('Y-m');
         $kunde = protokoll_kundenseite();   // ab Trennstufe 4: Kundenseite schreibt in kundenprotokoll/<Monat>
         with_lock($kunde ? 'kundenprotokoll' : 'protokoll', function () use ($a, $s, $d, $who, $merge, $month, $kunde) {
@@ -171,7 +187,8 @@ function audit(string $a, string $s, array $d = [], ?array $who = null, bool $me
             } else {
                 if ($merge && !$d) { if ($weg) store_write($doc, $log); return; }
                 // Kunden: IP nur bei fehlgeschlagener Anmeldung (Sicherheit), sonst nicht speichern (wie bei der Auswertung zugesagt)
-                $ip = ($who['role'] ?? '') === 'kunde' && $a !== 'kunde_login_fail' ? '' : client_ip();
+                // Vorgänge an anderer Stelle (zentrale Anmeldung, lib/abwehr-zentral.php) bringen ihre Adresse mit
+                $ip = $who['ip'] ?? (($who['role'] ?? '') === 'kunde' && $a !== 'kunde_login_fail' ? '' : client_ip());
                 $e = ['t' => now(), 'u' => $u, 'n' => $who['name'] ?? '', 'r' => $who['role'] ?? '', 'ip' => $ip, 'a' => $a, 's' => mb_substr($s, 0, PROTOKOLL_TEXT_MAX)];
                 // Nutzer-ID mitschreiben (neues optionales Feld, GR-006): Benutzernamen können nach dem Löschen eines
                 // Mitarbeiters erneut vergeben werden – Leser mit Eigentümerbezug (startseite_zuletzt) brauchen die stabile Identität.

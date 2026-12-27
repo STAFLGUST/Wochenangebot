@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 
 import urllib.request
 
+from angebot_hilfe import halten, klick_auf
 from auth_helpers import expire_session
 from kunden_hilfe import Client
 from smtp_test import TestSmtp
@@ -141,6 +142,8 @@ POS = [{'code': '10601', 'name': 'Roastbeef, frisch', 'qty': 10, 'price': 23.9, 
 check('Kunde fehlt → 422', A.call('einzel_save', {'kid': '', 'positions': POS})[0] == 422)
 check('unbekannter Kunde → 422', A.call('einzel_save', {'kid': 'kxxxxxx', 'positions': POS})[0] == 422)
 check('ungültiges Datum → 422', A.call('einzel_save', {'kid': kid, 'gueltigBis': '2026-02-30', 'positions': POS})[0] == 422)
+st, r = A.call('einzel_save', {'kid': kid, 'gueltigBis': '0027-01-15', 'positions': POS})
+check('„Gültig bis“ mit zweistelligem Jahr (0027) → 422 mit verständlicher Meldung', st == 422 and 'Jahr vierstellig' in r.get('error', ''), (st, r.get('error')))
 check('negativer Preis → 422', A.call('einzel_save', {'kid': kid, 'positions': [{'code': '1', 'name': 'X', 'price': -1}]})[0] == 422)
 check('Menge 0 → 422', A.call('einzel_save', {'kid': kid, 'positions': [{'code': '1', 'name': 'X', 'qty': 0}]})[0] == 422)
 check('Position ohne Bezeichnung → 422', A.call('einzel_save', {'kid': kid, 'positions': [{'code': '1', 'name': ' '}]})[0] == 422)
@@ -210,7 +213,9 @@ bestaetigung_ablaufen(E)
 check('E-Mail ohne Passwortbestätigung → Bestätigung verlangt', (lambda r: r[0] == 403 and r[1].get('code') == 'confirmation_required')(E.call('einzel_senden', {'id': e1['id']})))
 check('Passwortbestätigung mit Recht „Einzelangebote bearbeiten“ möglich', E.call('reauth', {'password': 'Editor-Zugang-77'})[0] == 200)
 n0 = len(smtp.messages)
-st, r = E.call('einzel_senden', {'id': e1['id'], 'note': 'Wie besprochen.'})
+check('E-Mail mit überholtem Stand → 409, nichts gesendet (der Kunde bekäme Preise, die der Absender nicht sieht)',
+      E.call('einzel_senden', {'id': e1['id'], 'revision': e1['revision'] - 1})[0] == 409 and len(smtp.messages) == n0 and not e1['gesendet'])
+st, r = E.call('einzel_senden', {'id': e1['id'], 'revision': e1['revision'], 'note': 'Wie besprochen.'})
 check('E-Mail gesendet', st == 200 and len(r['angebot']['gesendet']) == 1 and r['angebot']['gesendet'][0]['ok'], r)
 until(lambda: len(smtp.messages) > n0)
 m = smtp.messages[-1] if len(smtp.messages) > n0 else {}
@@ -232,6 +237,7 @@ check('CRM: Passwortbestätigung möglich', V.call('reauth', {'password': 'Weg-K
 check('CRM: Einzelangebot über das Pop-up eines anderen Kunden → 404', V.call('crm_einzel_senden', {'key': kid2, 'id': e1['id']})[0] == 404)
 check('CRM: ohne „CRM ansehen“ → 403 (auch nach Bestätigung)', E.call('crm_einzel_senden', {'key': kid, 'id': e1['id']})[0] == 403)
 n0 = len(smtp.messages)
+check('CRM: E-Mail mit überholtem Stand → 409, nichts gesendet', V.call('crm_einzel_senden', {'key': kid, 'id': e1['id'], 'revision': e1['revision'] - 1})[0] == 409 and len(smtp.messages) == n0)
 st, r = V.call('crm_einzel_senden', {'key': kid, 'id': e1['id'], 'note': 'Aus dem CRM.'})
 check('CRM: E-Mail gesendet und am Angebot vermerkt', st == 200 and r['angebot']['gesendet'][-1]['ok'] and r['angebot']['gesendet'][-1]['format'] == 'liste'
       and len(r['angebot']['gesendet']) == 2, r.get('angebot', {}).get('gesendet'))
@@ -747,6 +753,14 @@ with sync_playwright() as p:
     check('gespeichert wie eingegeben', saved and saved[0]['positions'][0] == {'code': '10601', 'name': 'Roastbeef, frisch', 'qty': 12.0, 'price': 27.5, 'notiz': ''}
           and saved[0]['positions'][1] == {'code': '', 'name': 'Sonderschnitt', 'qty': None, 'price': None, 'notiz': ''}, saved[0]['positions'] if saved else None)
     check('nach dem Speichern oben auch „Per E-Mail senden“', a.locator('#btn-ez-mail').is_visible() and a.locator('#btn-ez-druck').is_visible())
+    a.fill('#ez-hinweis', 'Lieferung ab Montag')
+    da, los = halten(a, 'einzel_save')
+    a.click('#ez-save'); da()
+    klick_auf(a, a.locator('#ez-pos tr[data-i="1"] [data-f="name"]')); a.keyboard.type('XX')
+    waehrend = a.input_value('#ez-pos tr[data-i="1"] [data-f="name"]')   # angenommen und danach verworfen wäre ein stiller Verlust
+    los(); a.wait_for_function("document.querySelector('#ez-dirty').hidden")
+    check('während des Speicherns gesperrt: keine Eingabe geht still verloren', waehrend == a.input_value('#ez-pos tr[data-i="1"] [data-f="name"]') == 'Sonderschnitt'
+          and next(x for x in doc('einzelangebote')['list'] if x['id'] == saved[0]['id'])['hinweis'] == 'Lieferung ab Montag', waehrend)
     a.click('#ez-freigeben'); a.wait_for_selector('#ez-entfreigeben')
     check('im Portal freigegeben (Oberfläche)', 'Im Portal freigegeben' in a.inner_text('.ez-top'), a.inner_text('.ez-top'))
 
@@ -773,6 +787,15 @@ with sync_playwright() as p:
     check('E-Mail-Dialog: Liste oder PDF-Anhang, Liste vorgewählt, PDF-Vorschau', a.is_checked('#dlg-einzel-mail input[value="liste"]') and a.locator('#dlg-einzel-mail input[value="pdf"]').count() == 1
           and 'einzel_pdf' in a.get_attribute('#dlg-einzel-mail .ez-pdf-vorschau a', 'href'))
     a.screenshot(path=SH + '/einzelangebot-mail.png')
+    offen_ = next(x for x in doc('einzelangebote')['list'] if x['id'] == saved[0]['id'])
+    assert A.call('einzel_save', {k_: offen_[k_] for k_ in ('id', 'revision', 'kid', 'titel', 'gueltigBis', 'positions')} | {'hinweis': 'Lieferung ab Dienstag'})[0] == 200
+    n0 = len(smtp.messages); a.fill('#einzel-mail-body [name="note"]', 'Bitte prüfen'); a.click('#einzel-mail-body [type=submit]')
+    a.wait_for_function("document.querySelector('#dlg-reauth').open || document.querySelector('#em-err').textContent")
+    if a.locator('#dlg-reauth[open]').count():
+        a.fill('#reauth-password', 'Sicheres-Passwort-1'); a.click('#reauth-submit')
+    a.wait_for_function("document.querySelector('#em-err').textContent.includes('neue Fassung')")
+    check('E-Mail: ein Kollege hat inzwischen gespeichert – nichts gesendet, neue Fassung steht da, die Nachricht bleibt', len(smtp.messages) == n0
+          and a.input_value('#ez-hinweis') == 'Lieferung ab Dienstag' and a.input_value('#einzel-mail-body [name="note"]') == 'Bitte prüfen', a.input_value('#ez-hinweis'))
     a.click('#dlg-einzel-mail [data-close]'); a.wait_for_selector('#dlg-einzel-mail', state='hidden')
     a.click('#ez-zurueck'); a.wait_for_selector('#view-einzel tr[data-ez]')
     kl = [a.locator('#btn-ez-druck').is_hidden(), a.locator('#btn-drucken').is_hidden()]
@@ -1019,6 +1042,20 @@ with sync_playwright() as p:
           and s_.evaluate("document.querySelector('#dlg-senden').scrollWidth <= document.querySelector('#dlg-senden').clientWidth + 1"))
     s_.screenshot(path=SH + '/crm-angebot-pdf-senden-mobil.png')
     s_.keyboard.press('Escape'); s_.wait_for_function("!document.querySelector('#dlg-senden').open")
+    # Einzelangebot aus dem Reiter „Angebote“: ein Kollege speichert, bevor es geöffnet wird (kein falscher Alarm) bzw. danach (Hinweis statt E-Mail)
+    s_.set_viewport_size({'width': 1280, 'height': 900})
+    def kollege(hinweis):
+        x_ = next(x for x in doc('einzelangebote')['list'] if x['id'] == e1['id'])
+        assert A.call('einzel_save', {k_: x_[k_] for k_ in ('id', 'revision', 'kid', 'titel', 'gueltigBis', 'positions')} | {'hinweis': hinweis})[0] == 200
+    def per_mail():
+        s_.click('[data-ez="mail"]'); s_.wait_for_selector('#dlg-senden[open]'); s_.click('#senden-knopf')
+        s_.wait_for_function("!document.querySelector('#dlg-senden').open || document.querySelector('#senden-meldung').textContent")
+        return s_.text_content('#senden-meldung')
+    s_.click('#kunde-reiter [data-ku-tab="angebote"]'); s_.wait_for_selector(f'[data-ez-oeffnen="{e1["id"]}"]'); kollege('Vor dem Öffnen')
+    s_.click(f'[data-ez-oeffnen="{e1["id"]}"]'); s_.wait_for_selector('[data-ez="mail"]'); n0 = len(smtp.messages); t_ = per_mail(); until(lambda: len(smtp.messages) > n0)
+    check('CRM: vor dem Öffnen geändert – der neue Stand steht da und geht hinaus', not t_ and len(smtp.messages) == n0 + 1 and 'Vor dem Öffnen' in smtp.messages[-1]['text'], t_)
+    s_.wait_for_selector('[data-ez="mail"]'); kollege('Nach dem Öffnen'); n0 = len(smtp.messages); t_ = per_mail()
+    check('CRM: nach dem Öffnen geändert – Hinweis, keine E-Mail, neue Fassung im Reiter', 'inzwischen geändert' in t_ and len(smtp.messages) == n0 and s_.input_value('[data-k="hinweis"]') == 'Nach dem Öffnen', t_)
     sctx.close()
     br.close()
 

@@ -51,13 +51,14 @@ switch ($action) {
         }
 
         /* Gespeicherten Entwurf veröffentlichen. „revision“ ist Pflicht: Hat inzwischen jemand gespeichert, antwortet der
-           Server mit 409 und die Seite zeigt die Liste neu – niemand veröffentlicht etwas, das er nicht gesehen hat. */
+           Server mit 409 und die Seite zeigt die Liste neu – niemand veröffentlicht etwas, das er nicht gesehen hat.
+           Liegt die Woche vor der veröffentlichten: 409 „woche_zurueck“, bis „frueher“: true die Rückfrage beantwortet. */
         case 'versand_veroeffentlichen': {
             $me = require_perm('angebot.veroeffentlichen', true);
             require_modulzugang('versand', true);
             $b = body();
             if (!array_key_exists('revision', $b) || !is_int($b['revision'])) fail('Bitte die Seite neu laden und die Änderungen erneut prüfen.', 422);
-            $r = angebot_veroeffentlichen(null, $b['revision']);
+            $r = angebot_veroeffentlichen(null, $b['revision'], ($b['frueher'] ?? false) !== true);
             respond(['ok' => true] + $r);
         }
 

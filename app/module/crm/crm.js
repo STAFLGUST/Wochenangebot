@@ -127,7 +127,9 @@
     : k.angebote.map((a) => `<div>${esc(a)}</div>`).join('') || '<span class="gedaempft">ohne Angebot</span>');
   const anschrift = (k) => [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const firmaKnopf = (k) => `<button type="button" class="crm-firma" data-oeffnen="${esc(k.key)}">${esc(k.firma || 'Ohne Firmenname')}</button>`;
-  const opts = (liste, wert_, leer = '') => (leer !== null ? `<option value="">${esc(leer)}</option>` : '') + liste.map((v) => `<option value="${esc(v)}"${v === wert_ ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  const opts = (liste, wert_, leer = '', text = (v) => v) => (leer !== null ? `<option value="">${esc(leer)}</option>` : '') + liste.map((v) => `<option value="${esc(v)}"${v === wert_ ? ' selected' : ''}>${esc(text(v))}</option>`).join('');
+  /* „Donnerstag - 14-tägig (gerade KW)“ → „Do, gerade KW“: in der Spalte „Wann“ bleibt die richtige Woche lesbar; gespeichert wird der volle Text */
+  const rhythmusKurz = (r) => r.replace(/^(\S\S)\S* - /, '$1, ').replace(/14-tägig \((.+)\)/, '$1');
   const vOpts = (wert_, leer = 'Alle Vertreter') => `<option value="">${esc(leer)}</option>` + S.d.vertreter.map((v) => `<option value="${esc(v.nr)}"${v.nr === wert_ ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
 
   /* Anruf-Rhythmus: in wie vielen Tagen ist der nächste Termin? (wöchentlich, 14-tägig gerade/ungerade KW; „Monatlich“ ohne Tag) */
@@ -155,7 +157,7 @@
       default: return true;
     }
   }
-  const faellig = () => S.d.kunden.filter((k) => k.crm.naechsterSchritt && k.crm.wiedervorlage && tageBis(k.crm.wiedervorlage) <= 0);
+  const faellig = () => S.d.kunden.filter((k) => k.crm.wiedervorlage && tageBis(k.crm.wiedervorlage) <= 0);
 
   /* ---------- Kopf, Anmeldung, Thema ---------- */
   function fehler(text) { $('#crm-login').hidden = true; $('#crm-app').hidden = true; $('#crm-err').hidden = false; $('#crm-err').textContent = text; }
@@ -280,8 +282,8 @@
      änderbar (Inhaber 02.12.2026) */
   function wannZelle(k) {
     if (!darf()) return (k.crm.rhythmus1 ? esc(k.crm.rhythmus1) : '<span class="gedaempft">—</span>') + (k.crm.rhythmus2 ? `<div class="gedaempft">Wiedervorlage 2: ${esc(k.crm.rhythmus2)}</div>` : '');
-    return `<select data-feld="rhythmus1" data-key="${esc(k.key)}" aria-label="Wann ${esc(k.firma)}">${opts(S.d.rhythmen, k.crm.rhythmus1, '— nicht festgelegt —')}</select>`
-      + `<label class="crm-zweit">Wiedervorlage 2<select data-feld="rhythmus2" data-key="${esc(k.key)}" aria-label="Wiedervorlage 2 ${esc(k.firma)}">${opts(S.d.rhythmen, k.crm.rhythmus2, '— nicht festgelegt —')}</select></label>`;
+    return `<select data-feld="rhythmus1" data-key="${esc(k.key)}" aria-label="Wann ${esc(k.firma)}" title="${esc(k.crm.rhythmus1 || '')}">${opts(S.d.rhythmen, k.crm.rhythmus1, 'nicht festgelegt', rhythmusKurz)}</select>`
+      + `<label class="crm-zweit">Wiedervorlage 2<select data-feld="rhythmus2" data-key="${esc(k.key)}" aria-label="Wiedervorlage 2 ${esc(k.firma)}" title="${esc(k.crm.rhythmus2 || '')}">${opts(S.d.rhythmen, k.crm.rhythmus2, 'nicht festgelegt', rhythmusKurz)}</select></label>`;
   }
   /* Durchsuchbarer Text eines Kunden (Kundenliste und Kartensuche), zwischengespeichert bis zum nächsten Laden */
   function suchText(k) {
@@ -906,7 +908,7 @@
     offenKey = key;
     basis = { key, kontakte: k.crm.kontakte };
     const akq = k.art === 'akquise' ? k.akquise : null, bereich = akq ? akq.bereich : k.crm.segment;
-    $('#kunde-kicker').textContent = [akq ? 'Akquise' : k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), bereich !== 'Nicht zugeordnet' ? bereich : '', akq ? '' : k.crm.status].filter(Boolean).join(' · ');
+    $('#kunde-kicker').textContent = [akq ? 'Akquise' : k.art === 'interessent' ? 'Interessent' : (k.nr ? 'Kunde ' + k.nr : 'Kunde'), bereich !== 'Nicht zugeordnet' ? bereich : '', akq ? '' : k.crm.status].filter((x, i, alle) => x && alle.indexOf(x) === i).join(' · ');
     $('#kunde-titel').textContent = k.firma || 'Kunde';
     $('#kunde-sub').textContent = [anschrift(k), akq ? (akq.vonName ? 'gezogen von ' + akq.vonName : '') : vName(k.vertreter) ? 'Vertreter ' + vName(k.vertreter) : 'ohne Vertreter',
       k.crm.geaendert ? `zuletzt geändert ${deZeit(k.crm.geaendert)} von ${k.crm.geaendertVon}` : ''].filter(Boolean).join(' · ');
@@ -982,9 +984,9 @@
     const b = darf(), s = k.crm.naechsterSchritt;
     const t = k.crm.wiedervorlage ? tageBis(k.crm.wiedervorlage) : null;
     const rh = [k.crm.rhythmus1, k.crm.rhythmus2].filter(Boolean).join(' und ');
-    return `<section class="crm-ku-karte" id="ku-schritt"><h3>Nächster Schritt</h3>${s ? `<b class="crm-ku-schritt">${esc(s)}</b>` : '<p class="crm-leer">Kein nächster Schritt geplant.</p>'}
+    return `<section class="crm-ku-karte" id="ku-schritt"><h3>Nächster Schritt</h3>${s || t !== null ? `<b class="crm-ku-schritt">${esc(s || 'Wiedervorlage')}</b>` : '<p class="crm-leer">Kein nächster Schritt geplant.</p>'}
       <small class="crm-klein">${k.crm.wiedervorlage ? `<span class="${t < 0 ? 'crm-ueber' : ''}">Wiedervorlage ${de(k.crm.wiedervorlage)}</span>` : ''}${k.crm.wiedervorlage && rh ? ' · ' : ''}${rh ? 'Rhythmus: ' + esc(rh) : ''}</small>
-      ${b && s ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
+      ${b && (s || t !== null) ? `<div class="crm-knoepfe"><button type="button" class="btn" data-ku-erledigt>Erledigt</button><button type="button" class="btn" data-ku-verschieben>Verschieben</button></div>
         <div class="crm-ku-verschieben" hidden><label>Neue Wiedervorlage<input type="date" id="ku-wv" value="${esc(plusTage(k.crm.wiedervorlage && t > 0 ? k.crm.wiedervorlage : heute(), 7))}"></label><button type="button" class="btn primary" data-ku-wv-speichern>Übernehmen</button></div>` : ''}</section>`;
   }
   /* Ansprechpartner wie im Kundenblatt (Hauptansprechpartner zuerst, jede Nummer bei ihrem Besitzer), dann die Zentrale;
@@ -1114,21 +1116,32 @@
   }
   const verlaufZeile = (a) => `<li><span class="ico" aria-hidden="true">${icon(ART_ICON[a.art] || 'notiz')}</span><div class="text"><div class="kopf"><b>${esc(a.art)}</b><span class="wer">${esc(a.von)}</span><time>${esc(deZeit(a.at))}</time></div>${a.notiz ? `<p>${esc(a.notiz)}</p>` : ''}${a.naechster ? `<span class="crm-ku-wv">${icon('kalender')}${a.faellig ? `Wiedervorlage ${esc(de(a.faellig))}: ` : 'Nächster Schritt: '}${esc(a.naechster)}</span>` : ''}</div></li>`;
   function blattStatus(text, art = '') { const s = $('#blatt-status'); if (s) { s.textContent = text; s.className = 'crm-status ' + art; } }
+  /* Datum mit unvollständigem Jahr: beim Tippen von 2027 meldet der Browser auch 0002, 0020 und 0202, „27“ bleibt 0027 */
+  const jahrFehlt = (el) => el.type === 'date' && el.value !== '' && el.value < '2000';
+  // Feld verlassen und das Jahr ist unvollständig: gespeichert wurde nichts, das Feld zeigt wieder den gespeicherten Tag
+  document.addEventListener('focusout', (e) => {
+    const el = e.target, k = S.byKey.get(offenKey);
+    if (!k || !el.matches('[data-blatt]') || !jahrFehlt(el)) return;
+    el.value = k.crm[el.dataset.blatt] ?? '';
+    blattStatus('Nicht gespeichert – bitte das Jahr vierstellig eingeben.', 'fehler');
+  });
   /* Änderung eines Feldes im Kundenblatt speichern */
   document.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.id === 'kt-haupt') { delete el.dataset.vorschlag; return; }   // bewusst gewählt: bleibt auch nach einem Konflikt
     if (el.matches('[data-blatt]') && offenKey) {
-      const name = el.dataset.blatt, schalt = el.type === 'checkbox';   // Schalter: anrufAktiv
+      const name = el.dataset.blatt, schalt = el.type === 'checkbox', key = offenKey;   // Schalter: anrufAktiv
+      if (jahrFehlt(el)) { blattStatus(''); return; }
       blattStatus('Wird gespeichert …');
-      const k = await speichereFelder(offenKey, { [name]: schalt ? el.checked : el.value });
-      uebersichtNeu(S.byKey.get(offenKey));
+      const k = await speichereFelder(key, { [name]: schalt ? el.checked : el.value });
+      if (offenKey !== key) return;   // inzwischen anderer Kunde offen
+      uebersichtNeu(S.byKey.get(key));
       const stamm = name === 'website' && k && $('#kunde-inhalt .crm-stamm');   // Website steht verlinkt in den Stammdaten rechts
       if (stamm) stamm.outerHTML = stammdaten(k);
       if (k) blattStatus('Gespeichert.', 'ok');
       else {
         blattStatus('Nicht gespeichert – bitte Eingabe prüfen.', 'fehler');
-        const alt = S.byKey.get(offenKey); if (!alt) return;
+        const alt = S.byKey.get(key); if (!alt) return;
         if (schalt) el.checked = !!alt.crm[name]; else el.value = alt.crm[name] ?? '';
       }
       const zusatz = el.nextElementSibling;   // <small> unter dem Datum, <b> am Schalter
@@ -1183,14 +1196,18 @@
       e.preventDefault();
       const m = $('#akt-meldung'), key = offenKey;
       const b = { key, art: $('#akt-art').value, notiz: $('#akt-notiz').value, naechster: $('#akt-naechster').value, faellig: $('#akt-faellig').value };
-      $('#akt-speichern').disabled = true;
+      const knopf = $('#akt-speichern');
+      knopf.disabled = true;
       const r = await api('crm_aktivitaet', b);
-      $('#akt-speichern').disabled = false;
+      knopf.disabled = false;
+      const offen = offenKey === key;   // sonst inzwischen geschlossen oder anderer Kunde offen: nicht zurückspringen
+      if (r.status !== 200 && !offen) { toast(`Notiz bei „${(S.byKey.get(key) || { firma: 'Kunde' }).firma}“ nicht gespeichert: ${fehlerText(r, 'Speichern fehlgeschlagen')}`, true); return; }
       if (r.status !== 200) { m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
       ersetze(r.data.kunde);
       if (r.data.kunde && r.data.kunde.art !== 'akquise') neueAktivitaet(r.data.aktivitaet);   // Kontakte der Akquise zählen im Cockpit nicht mit
       toast('Notiz gespeichert.');
-      e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
+      if (!offen) { if (!offenKey) amOrt(zeichne); return; }
+      e.target.reset(); kuWarnung.clear();   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
       return;
     }
@@ -1207,9 +1224,11 @@
     else interessentDialog();
   }
   const INT_FELDER =['firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'vertreter', 'vertreter2'];
+  const intStand = (k) => Object.fromEntries(INT_FELDER.map((f) => [f, k[f]]));
+  let intVorher = null;   // Angaben beim Öffnen: der Server erkennt daran, dass inzwischen jemand anderes gespeichert hat
   function interessentDialog(k = null) {
     const d = $('#dlg-interessent');
-    d.dataset.id = k ? k.key : '';
+    d.dataset.id = k ? k.key : ''; intVorher = k && intStand(k);
     $('#interessent-titel').textContent = k ? 'Interessent bearbeiten' : 'Neuer Interessent';
     $('#int-vertreter').innerHTML = vOpts(k ? k.vertreter : '', '— kein Vertreter —');
     $('#int-vertreter2').innerHTML = vOpts(k ? k.vertreter2 : '', '— kein Vertreter —');
@@ -1219,9 +1238,15 @@
     $('#int-firma').focus();
   }
   async function speichereInteressent() {
-    const d = $('#dlg-interessent'), b = { id: d.dataset.id || '' };
+    const d = $('#dlg-interessent'), b = { id: d.dataset.id || '', ...(intVorher ? { vorher: intVorher } : {}) };
     for (const f of INT_FELDER) b[f] = $('#int-' + f).value;
     const r = await api('crm_interessent_save', b);
+    if (r.status === 409 && r.data.kunde) {   // fremde Änderungen ins Formular, eigene Eingaben bleiben stehen
+      ersetze(r.data.kunde);
+      const neu = intStand(r.data.kunde);
+      for (const f of INT_FELDER) if (b[f] === intVorher[f]) $('#int-' + f).value = neu[f];
+      intVorher = neu;
+    }
     if (r.status !== 200) { const m = $('#interessent-meldung'); m.className = 'crm-meldung fehler'; m.textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     ersetze(r.data.kunde);
     d.close();
@@ -1242,15 +1267,15 @@
     if (wp) { $('#akt-faellig').value = wp.dataset.wv; if (!$('#akt-naechster').value.trim()) $('#akt-naechster').focus(); return; }
     if (t.closest('#verlauf-mehr')) { verlaufZeigen(true); return; }
     if (t.closest('[data-ku-erledigt]')) {
-      const k = await speichereFelder(offenKey, { naechsterSchritt: '', wiedervorlage: '' });
-      if (k) { toast('Nächster Schritt erledigt.'); oeffne(offenKey); }
+      const key = offenKey, k = await speichereFelder(key, { naechsterSchritt: '', wiedervorlage: '' });
+      if (k) { toast('Nächster Schritt erledigt.'); if (offenKey === key) oeffne(key); }
       return;
     }
     if (t.closest('[data-ku-verschieben]')) { const v = $('.crm-ku-verschieben'); if (v) { v.hidden = !v.hidden; if (!v.hidden) $('#ku-wv').focus(); } return; }
     if (t.closest('[data-ku-wv-speichern]')) {
       const d = $('#ku-wv').value; if (!d) return;
-      const k = await speichereFelder(offenKey, { wiedervorlage: d });
-      if (k) { toast('Wiedervorlage verschoben.'); oeffne(offenKey); }
+      const key = offenKey, k = await speichereFelder(key, { wiedervorlage: d });
+      if (k) { toast('Wiedervorlage verschoben.'); if (offenKey === key) oeffne(key); }
       return;
     }
     const chip = t.closest('[data-k-chip]');
@@ -1271,8 +1296,9 @@
     const ke = t.closest('[data-kontakt-ergaenzen]'); if (ke) { await oeffne(ke.dataset.kontaktErgaenzen, 'kundenblatt'); kontaktDialog(); return; }
     if (t.closest('#kt-entfernen')) {
       const kn = $('#kt-entfernen');
-      if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt
-      speichereKontakt(true); return;
+      if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt – nicht der eines Doppelklicks
+      if (e.detail < 2) speichereKontakt(true);
+      return;
     }
     if (t.id === 'wv-wann-alle') { for (const c of $$('[data-wann]')) c.checked = false; S.wv.wann = []; $('#wv-wann summary').textContent = 'Wann: alle'; wiedervorlagen(true); return; }
     if (t.closest('#wv-neu-sortieren')) { wvReihenfolge(); wiedervorlagen(true); toast('Nach dem nächsten Anruf geordnet.'); return; }
@@ -1305,24 +1331,26 @@
     }
   });
   /* Kunden-Pop-up schließen: ein ungespeichertes Einzelangebot erst nach einem zweiten Versuch verwerfen */
-  let kuWarnung = '';   // worauf der letzte Schließversuch hingewiesen hat – der nächste schließt trotzdem
+  const kuWarnung = new Set();   // worauf schon hingewiesen wurde – ist auf alles hingewiesen, schließt der nächste Versuch trotzdem
   function kuSchliessenOk() {
     const n = $('#akt-notiz'), ez = window.STAFL_CRM_EINZEL, ezOffen = ez && ez.ungespeichert();
-    if (n && n.value.trim() && kuWarnung !== 'notiz') {   // angefangene Notiz: erst nach Hinweis verwerfen
-      kuWarnung = 'notiz'; kuTabZeigen('uebersicht'); n.focus();
+    if (n && n.value.trim() && !kuWarnung.has('notiz')) {   // angefangene Notiz: erst nach Hinweis verwerfen
+      kuWarnung.add('notiz'); kuTabZeigen('uebersicht'); n.focus();
       toast('Die Notiz ist nicht gespeichert – erneut schließen verwirft sie.', true);
       return false;
     }
-    if (ezOffen && kuWarnung !== 'angebot') {
-      kuWarnung = 'angebot'; kuTabZeigen('angebote');
+    if (ezOffen && !kuWarnung.has('angebot')) {
+      kuWarnung.add('angebot'); kuTabZeigen('angebote');
       toast('Das Einzelangebot ist nicht gespeichert – erneut schließen verwirft die Änderungen.', true);
       return false;
     }
     if (ezOffen) ez.verwerfen();
-    kuWarnung = '';
+    kuWarnung.clear();
     return true;
   }
   $('#dlg-kunde').addEventListener('cancel', (e) => { if (!kuSchliessenOk()) e.preventDefault(); });
+  // Wer nach dem Hinweis weiterarbeitet, wird beim nächsten Schließen wieder gewarnt
+  for (const art of ['input', 'click']) $('#dlg-kunde').addEventListener(art, (e) => { if (!e.target.closest('[data-schliessen]')) kuWarnung.clear(); });
   // Nach dem Schließen des Kundenblatts die aktuelle Ansicht mit den neuen Werten zeichnen
   /* Pop-up zu: die Liste dahinter neu zeichnen, ohne dass sie springt (amOrt). Der Browser hat den Fokus beim Schließen schon
      auf den Knopf gesetzt, der das Pop-up geöffnet hat – das Neuzeichnen ersetzt ihn, darum bekommt der neue Knopf an derselben
@@ -1387,5 +1415,12 @@
     // Zurück von der Bestätigung bei Keycloak („Angebot senden“): Kunden-Pop-up und Fenster mit denselben Angaben wieder öffnen
     if (window.STAFL_CRM_SENDEN) window.STAFL_CRM_SENDEN.fortsetzen(CK).catch(() => toast('Das Fenster „Angebot senden“ ließ sich nicht wieder öffnen.', true));
   }
+  /* Seite über Nacht offen: „heute“ und „Heute dran“ kommen vom Server. Wer am neuen Tag zurückkommt, bekommt sie neu – nie über
+     ein offenes Fenster hinweg, dort können Eingaben stehen */
+  const tagBerlin = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+  const geladenAm = tagBerlin();
+  const neuerTag = () => { if (!document.hidden && tagBerlin() !== geladenAm && !$('dialog[open]')) location.reload(); };
+  document.addEventListener('visibilitychange', neuerTag);
+  window.addEventListener('focus', neuerTag);
   laden().catch(() => fehler('Keine Verbindung zum Server.'));
 })();

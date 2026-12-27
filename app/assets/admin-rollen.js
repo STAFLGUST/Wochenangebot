@@ -105,7 +105,7 @@
     const st = stufeVon(entwurf.rechte, m.id);
     const fest = entwurf.art === 'fest';
     return `<div class="rl-stufen${gross ? ' gross' : ''}" role="group" aria-label="Stufe für ${esc(m.name)}">${STUFEN.map(([id, kurz, lang]) => (stufeDa(m.id, id)
-      ? `<button type="button" data-rl-stufe="${esc(m.id)}:${id}" data-ort="${gross ? 'd' : 'z'}" data-st="${id}" aria-pressed="${st === id}"${fest ? ' disabled' : ''}${gross ? '' : ` aria-label="${esc(lang)}"`}><i aria-hidden="true"></i>${gross ? lang : kurz}</button>`
+      ? `<button type="button" data-rl-stufe="${esc(m.id)}:${id}" data-ort="${gross ? 'd' : 'z'}" data-st="${id}" aria-pressed="${st === id}"${fest ? ' disabled' : ''}${lang === kurz ? '' : ` aria-label="${esc(lang)}"`}><i aria-hidden="true"></i>${kurz}</button>`
       : '<span class="rl-st-leer" aria-hidden="true">–</span>')).join('')}</div>`;
   }
 
@@ -425,10 +425,7 @@
       toast('Standard eingetragen – zum Übernehmen „Rolle speichern“.');
       return;
     }
-    if (a === 'verwerfen') {
-      if (!entwurf.id) { wahl = 'editor'; neuerEntwurf('editor'); zeichnen(); return; }
-      neuerEntwurf(entwurf.id); zeichnen(); return;
-    }
+    if (a === 'verwerfen') { await laden(entwurf.id || 'editor'); return; }
     if (a === 'loeschen') {
       const r = rolle(entwurf.id);
       if (r.mitarbeiter) { $('#rl-err').textContent = `Die Rolle ist noch ${plural(r.mitarbeiter, 'Mitarbeiter', 'Mitarbeitern')} zugeordnet. Bitte dort zuerst eine andere Rolle wählen.`; return; }
@@ -443,13 +440,31 @@
       if (name.length < 2) { err.textContent = 'Bitte einen Namen für die Rolle angeben (mindestens 2 Zeichen).'; $('#rl-name').focus(); return; }
       const btn = e.target.closest('button'); btn.disabled = true;
       try {
-        const r = await api('rolle_save', { body: { id: entwurf.id, name, beschreibung: entwurf.beschreibung.trim(), rechte: [...entwurf.rechte], rev: daten.rev } });
+        const r = await api('rolle_save', { body: { id: entwurf.id, name, beschreibung: entwurf.beschreibung.trim(), rechte: [...entwurf.rechte], ...(entwurf.id ? { stand: rolle(entwurf.id).stand } : {}) } });
         const neu = !entwurf.id;
         toast(neu ? `Rolle „${name}“ angelegt – jetzt unter „Mitarbeiter“ zuordnen.` : `Rolle „${name}“ gespeichert. Die Rechte gelten ab der nächsten Aktion der Mitarbeiter.`);
         await laden(r.id);
-      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+      } catch (ex) {
+        btn.disabled = false;
+        err.textContent = entwurf.id && [404, 409].includes(ex.status) ? await nachKonflikt() || ex.message : ex.message;
+      }
     }
   });
 
-  W.views.rollen = () => laden();
+  /* Jemand anders hat diese Rolle inzwischen geändert (409) oder gelöscht (404): neuen Stand laden, die eigenen Änderungen bleiben.
+     Rückgabe: Hinweis, '' = der neue Stand ließ sich nicht laden */
+  async function nachKonflikt() {
+    const id = entwurf.id, mein = entwurf;
+    try { daten = await api('rechte'); } catch { return ''; }
+    const da = !!rolle(id);
+    if (da) { neuerEntwurf(id); entwurf = mein; }   // „original“ ist jetzt der neue Stand
+    else { mein.id = ''; mein.art = 'eigen'; wahl = ''; original = null; }
+    zeichnen();
+    const text = da ? 'Diese Rolle wurde inzwischen von jemand anderem geändert. „Rolle speichern“ ersetzt die andere Fassung, „Verwerfen“ zeigt sie.'
+      : 'Diese Rolle wurde inzwischen gelöscht. „Rolle anlegen“ legt sie neu an, „Abbrechen“ lässt sie gelöscht.';
+    $('#rl-err').textContent = text;
+    return text;
+  }
+
+  W.views.rollen = () => (daten && entwurf && geaendert() ? zeichnen() : laden());   // ungespeicherte Rechte bleiben beim Wechsel zu „Mitarbeiter“ stehen
 })();

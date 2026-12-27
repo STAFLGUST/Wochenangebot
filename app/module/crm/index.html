@@ -24,7 +24,7 @@
   <header class="crm-kopf crm-glas">
     <a class="stafl-zurueck" id="crm-zurueck" href="../../dashboard/" title="Zur Startseite" aria-label="Zur Startseite"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span class="lbl">Start</span></a>
     <span class="crm-marke"><img class="brand-logo" src="../../assets/logo-standard-fleisch-kopf.png" width="428" height="96" alt="Standard-Fleisch"></span>
-    <span class="crm-modul"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>CRM · Vertrieb</span>
+    <span class="crm-modul"><svg class="i" data-symbol="users" aria-hidden="true"><use href="#i-users"/></svg>CRM · Vertrieb</span>
     <div class="crm-aktionen">
       <button class="btn crm-export" id="crm-export" type="button" hidden><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>CSV</span></button>
       <span class="crm-user" id="crm-user" hidden><span class="crm-initialen" id="crm-initialen" aria-hidden="true"></span><span class="sr-only">Angemeldet als </span><span class="crm-user-name" id="crm-user-name"></span></span>
@@ -144,7 +144,7 @@
 <dialog class="crm-dialog" id="dlg-interesse" aria-labelledby="interesse-titel">
   <form method="dialog" id="interesse-form" novalidate>
     <div class="crm-fkopf"><div><h2 id="interesse-titel">Interesse eintragen</h2><p class="crm-klein" id="interesse-kunde"></p></div><button type="button" class="crm-rund klein" data-schliessen aria-label="Schließen"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-    <div class="crm-ie-feld"><span class="crm-ie-chips" id="ie-chips"></span><input type="text" id="ie-wort" maxlength="40" autocomplete="off" aria-label="Baustein suchen oder eintippen" aria-controls="ie-vorschlag" placeholder="z. B. Rind Südamerika Kugel"></div>
+    <div class="crm-ie-feld"><span class="crm-ie-chips" id="ie-chips"></span><input type="text" id="ie-wort" maxlength="1000" autocomplete="off" aria-label="Baustein suchen oder eintippen" aria-controls="ie-vorschlag" placeholder="z. B. Rind Südamerika Kugel"></div>
     <div class="crm-ie-vorschlag" id="ie-vorschlag" role="group" aria-label="Vorschläge" hidden></div>
     <div class="crm-ie-gruppen" id="ie-gruppen"></div>
     <label>Dazu, frei: Menge, Rhythmus, Preisvorstellung<input type="text" id="ie-hinweis" maxlength="160" autocomplete="off" placeholder="z. B. ca. 150 kg pro Woche, frisch"></label>

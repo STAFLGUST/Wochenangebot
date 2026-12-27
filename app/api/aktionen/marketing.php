@@ -5,8 +5,8 @@ declare(strict_types=1);
                     marketing.bearbeiten – Beiträge und Kampagnen anlegen und ändern, kommentieren, Status bis „Zur Freigabe“;
                     marketing.freigeben – Beiträge freigeben (Status „geplant“), zurückstufen;
                     marketing.verwalten – Einstellungen (Marken, Kanäle, Formate, Säulen), Beiträge löschen.
-   Gleichzeitiges Bearbeiten: jeder Beitrag trägt „rev“; wer einen veralteten Stand speichert, bekommt 409 mit dem
-   aktuellen Beitrag (nichts wird still überschrieben).
+   Gleichzeitiges Bearbeiten: Beiträge, Kampagnen und die Einstellungen tragen „rev“; wer einen veralteten Stand speichert,
+   bekommt 409 mit der aktuellen Fassung (nichts wird still überschrieben). Ohne „rev“ in der Anfrage wird nicht geprüft.
    Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
@@ -46,6 +46,8 @@ switch ($action) {
                     // o. Ä. bleibt stehen, solange niemand das Feld ändert
                     $vorher = $doc['liste'][mkt_index($doc, $id)] + mkt_beitrag_leer();
                     foreach ($roh as $k => $v) if (array_key_exists($k, $vorher) && $v === $vorher[$k]) unset($roh[$k]);
+                    // Kanäle, Links und Kennzahlen kommen im Ganzen: Kanäle, die der Beitrag schon hat, bleiben auch nach dem Entfernen erlaubt
+                    foreach ($vorher['kanaele'] as $k) $einst['kanaele'][] = ['id' => $k];
                 }
                 $f = mkt_felder_pruefen($roh, $einst, $kamp, $team);
                 if ($id === '') {
@@ -133,8 +135,12 @@ switch ($action) {
                 foreach ($doc['liste'] as $i => $x) if (($x['id'] ?? '') === $id && $id !== '') $idx = $i;
                 if ($id !== '' && $idx === null) fail('Kampagne nicht gefunden.', 404);
                 if ($idx === null && count($doc['liste']) >= MKT_MAX_KAMPAGNEN) fail('Zu viele Kampagnen.', 422);
-                $row = mkt_kampagne_pruefen($b, $idx !== null ? $doc['liste'][$idx] : null, $einst);
-                $row = ['id' => $idx !== null ? $doc['liste'][$idx]['id'] : mkt_id('k')] + $row + ['erstellt' => ['t' => now(), 'von' => (string)$me['name']]];
+                $alt = $idx !== null ? $doc['liste'][$idx] : null;
+                if ($alt && array_key_exists('rev', $b) && (int)$b['rev'] !== (int)($alt['rev'] ?? 0))
+                    respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Die Kampagne wurde inzwischen von ' . ($alt['geaendert']['von'] ?? 'jemand anderem') . ' geändert. Bitte die neue Fassung prüfen.',
+                             'kampagne' => $alt, 'kampagnen' => $doc['liste']], 409);
+                $row = ['rev' => (int)($alt['rev'] ?? 0) + 1, 'geaendert' => ['t' => now(), 'von' => (string)$me['name']]] + mkt_kampagne_pruefen($b, $alt, $einst);
+                $row = ['id' => $alt['id'] ?? mkt_id('k')] + $row + ['erstellt' => ['t' => now(), 'von' => (string)$me['name']]];
                 if ($idx === null) $doc['liste'][] = $row; else $doc['liste'][$idx] = $row;
                 mkt_schreiben('marketing-kampagnen', $doc);
                 return $row;
@@ -147,13 +153,17 @@ switch ($action) {
         case 'marketing_einstellungen_save': {
             $me = require_perm('marketing.verwalten', true);
             $b = body();
-            $einst = with_lock('marketing-beitraege', function () use ($b) {
+            $einst = with_lock('marketing-beitraege', function () use ($b, $me) {
                 $alt = mkt_einstellungen();
+                if (array_key_exists('rev', $b) && (int)$b['rev'] !== $alt['rev'])
+                    respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Die Einstellungen wurden inzwischen von ' . ($alt['geaendert']['von'] ?? 'jemand anderem') . ' geändert. Bitte die neue Fassung prüfen.',
+                             'einstellungen' => $alt], 409);
                 $neu = $alt;
                 $neu['marken'] = mkt_liste_pruefen($b['marken'] ?? $alt['marken'], 'Marken', true, false, $alt['marken']);
                 $neu['kanaele'] = mkt_liste_pruefen($b['kanaele'] ?? $alt['kanaele'], 'Kanäle', false, true, $alt['kanaele']);
                 $neu['formate'] = mkt_liste_pruefen($b['formate'] ?? $alt['formate'], 'Formate', false, false, $alt['formate']);
                 $neu['saeulen'] = mkt_liste_pruefen($b['saeulen'] ?? $alt['saeulen'], 'Content-Säulen', true, false, $alt['saeulen']);
+                $neu['geaendert'] = ['t' => now(), 'von' => (string)$me['name']];
                 mkt_schreiben('marketing-einstellungen', $neu);
                 return mkt_einstellungen();
             });
@@ -167,7 +177,7 @@ switch ($action) {
             $namen = mkt_team_namen();
             $liste = array_map(function ($e) use ($namen) { return mkt_beitrag_aus($e, $namen); }, mkt_beitraege_doc()['liste']);
             usort($liste, function ($a, $b) { return [$a['veroeffentlichung'] === '' ? 1 : 0, $a['veroeffentlichung'], $a['titel']] <=> [$b['veroeffentlichung'] === '' ? 1 : 0, $b['veroeffentlichung'], $b['titel']]; });
-            audit('marketing', 'Marketing: Redaktionsplan als CSV heruntergeladen (' . count($liste) . ' Beiträge)');
+            audit('marketing', 'Marketing: Redaktionsplan als CSV heruntergeladen (' . plural_de(count($liste), 'Beitrag', 'Beiträge') . ')');
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="Redaktionsplan_' . date('Y-m-d') . '.csv"');
             header('Cache-Control: private, no-store');

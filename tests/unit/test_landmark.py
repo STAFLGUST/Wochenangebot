@@ -89,7 +89,7 @@ def paket(ziel, prj=MERCATOR, ohne=(), geloescht=None, name='LandMark_Test'):
 
 
 def abgleich(db, *farmen):
-    """farmen: GeoJSON-Geometrie (Paraguay) oder {'g': Geometrie, 'land', 'name', 'lage', 'budget'}"""
+    """farmen: GeoJSON-Geometrie (Paraguay) oder {'g': Geometrie, 'land', 'name', 'lage', 'budget', 'flaeche'}"""
     env = {**os.environ, 'WA_LANDMARK': db}
     eingabe = [f if 'g' in f else {'g': f} for f in farmen]
     r = subprocess.run(['php', os.path.join(REPO, 'tests', 'unit', 'landmark.php')], input=json.dumps({'farmen': eingabe}), capture_output=True, text=True, env=env, check=True)
@@ -208,6 +208,17 @@ with tempfile.TemporaryDirectory() as t:
           and len(namen(a[5])) == 1 and namen(a[5])[0][1] == 0, a[5])
     check('Rechenschritte sofort aufgebraucht: kein Vorschlag, Grund „unvollständig“', a[6]['vorschlag'] is None and a[6]['grund'] == 'unvollstaendig' and a[6]['unvollstaendig'] is True, a[6])
     check('Fläche ohne Punkte: kein Fehler, kein Vorschlag', a[7]['vorschlag'] is None and a[7]['grund'] == 'leer', a[7])
+
+    # Farmer nur als Punkt erfasst: Sein Betrieb reicht um den Radius der angegebenen Fläche weiter (5000 ha = rund 4 km)
+    ort = {'type': 'Point', 'coordinates': [-58.20, -24.0]}                                # nächste Fläche rund 3 km westlich
+    a = abgleich(db, ort, {'g': ort, 'flaeche': 100}, {'g': ort, 'flaeche': 5000}, {'g': quadrat(-58.20, -24.0), 'flaeche': 5000},
+                 {'g': {'type': 'Point', 'coordinates': [-50.0, -20.0]}, 'flaeche': 100000})['abgleich']
+    check('Punkt ohne Fläche oder mit 100 ha, nächste Fläche 3 km weit: „ohne Befund“, der Text nennt den geprüften Abstand',
+          [x['vorschlag'] for x in a[:2]] == ['ohne_befund'] * 2 and 'näher als 1,0 km' in a[0]['text'] and 'näher als 1,6 km' in a[1]['text'], a[:2])
+    check('Punkt mit 5000 ha, nächste Fläche 3 km weit: kein „ohne Befund“, Grund genannt', a[2]['vorschlag'] is None and a[2]['grund'] == 'grenzlage'
+          and 'näher als 5,0 km; der Farmer ist nur als Punkt mit 5.000 ha erfasst' in a[2]['grundText'] and 'Tierra Ejemplo Dos' in a[2]['text'], a[2])
+    check('Mit Umriss zählt der Umriss, nicht die angegebene Fläche', a[3]['vorschlag'] == 'ohne_befund' and 'näher als 1,0 km' in a[3]['text'], a[3])
+    check('Punkt mit einer Fläche, die über den Suchumkreis hinausreicht: kein „ohne Befund“, auch ohne Treffer', a[4]['vorschlag'] is None and a[4]['grund'] == 'grenzlage' and a[4]['treffer'] == [], a[4])
 
     r = abgleich(os.path.join(t, 'fehlt.sqlite'), quadrat(-58.0, -24.0))
     check('ohne Daten: kein Stand, kein Vorschlag, kein Text', r['stand'] is None and r['abgleich'][0]['stand'] is None and r['abgleich'][0]['vorschlag'] is None and r['abgleich'][0]['text'] == '', r)

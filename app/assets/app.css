@@ -135,7 +135,7 @@ mark:where(:not(#print-root, #print-root *)) { background: var(--mark); color: i
 
 /* Buttons */
 .btn {
-  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px;
   border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
   color: var(--text); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-sm);
   transition: background .15s, border-color .15s, color .15s;
@@ -149,6 +149,7 @@ mark:where(:not(#print-root, #print-root *)) { background: var(--mark); color: i
 .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.einh { text-transform: none; }   /* Einheit in einer groß geschriebenen Beschriftung: „kg“ bleibt klein */
 .count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ==========================================================================
@@ -636,6 +637,12 @@ html { accent-color: var(--r-feld-akzent, var(--accent)); }   /* Häkchen, Auswa
   .filters-foot { display: block; position: sticky; bottom: 0; padding: 12px 16px 16px; background: var(--surface); border-top: 1px solid var(--line); }
   .filters-foot .btn { width: 100%; justify-content: center; height: 42px; }
   .filter-backdrop.open { display: block; position: fixed; inset: 0; background: rgba(20,18,16,.42); z-index: 45; }
+}
+/* Kundenseite, Tablet quer und schmale Fenster: neben Logo, Woche, Kundenname und Knöpfen bliebe der Suche zu wenig Platz – sie steht
+   wie am Handy in einer eigenen Zeile */
+@media (min-width: 861px) and (max-width: 1240px) {
+  body.kseite .topbar-inner { grid-template-columns: minmax(0, 1fr) auto; }
+  body.kseite .search { grid-column: 1 / -1; grid-row: 2; max-width: none; }
 }
 @media (max-width: 860px) {
   .topbar-inner { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 12px 16px 8px; }
@@ -1245,7 +1252,7 @@ body:not(.adm):not(.db) .ibtn:hover { background: var(--accent-soft); color: var
   /* Bestellansicht (Tabelle), Kacheln, Merkliste, leere Liste: Glaskarten */
   body.kseite :is(.grid, .merk, .empty, .card, .filters) { background: var(--glas-karte); border-color: var(--glas-rand); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter); }
   body.kseite .grid { border-radius: 24px; box-shadow: inset 0 1px 0 var(--glas-glanz), var(--glas-schatten); }
-  body.kseite .grid thead th { top: calc(var(--header-h) + 18px); background: var(--glas-fenster); border-bottom-color: var(--linie); }
+  body.kseite .grid thead th { top: calc(var(--header-h) + 18px); background: var(--surface); border-bottom-color: var(--linie); }
   body.kseite .grid thead th:first-child { border-top-left-radius: 24px; }
   body.kseite .grid thead th:last-child { border-top-right-radius: 24px; }
   body.kseite .grid td { border-bottom-color: var(--linie); }
@@ -1297,7 +1304,7 @@ body:not(.adm):not(.db) .ibtn:hover { background: var(--accent-soft); color: var
   body.kseite .grid, body.kseite .merk, body.kseite .empty { border-radius: 20px; }
   body.kseite dialog.modal, body.kseite dialog.modal.wide, body.kseite dialog.sheet { border-radius: 24px 24px 0 0; }
 }
-@media screen and (max-width: 380px) {
+@media screen and (max-width: 410px) {
   body.kseite .modebar button svg.i { display: none; }
 }
 

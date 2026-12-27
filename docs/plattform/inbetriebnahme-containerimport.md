@@ -219,8 +219,11 @@ Rechte.
   übernimmt nur den ersten – ebenso bei einem bekannten Farmer, der eine Nummer mitbringt, die ein anderer Ort der Auswahl
   trägt, und bei zwei Orten, die auf denselben gespeicherten Farmer passen (gleiche Nummer oder gleicher Name und Umriss,
   auch über mehrere Dateien). Wiedererkannt wird ein
-  gespeicherter Farmer an der Nummer aus den Papieren, sonst am Umriss mit gleichem Namen, sonst am Umriss allein (z. B.
-  wenn der Lieferant einen Namen ändert) – über die ganze Auswahl entschieden: Jeder gespeicherte Farmer wird höchstens
+  gespeicherter Farmer an der Nummer aus den Papieren, sonst am Umriss mit gleichem Namen (Groß- und Kleinschreibung egal), sonst am Umriss
+  allein (z. B. wenn der Lieferant einen Namen ändert; die Vorschau sagt dann, dass sich der Name ändert). Zwei Tierhalter auf demselben
+  Land sind zwei Farmer: Haben beide eine Nummer aus den Papieren und unterscheiden sie sich, passen mehrere gespeicherte Farmer oder hat
+  einer der beiden eine Nummer und einen anderen Namen, wird im Zweifel ein neuer Farmer angelegt und die Vorschau nennt die
+  Farmer mit diesem Umriss. Entschieden wird über die ganze Auswahl: Jeder gespeicherte Farmer wird höchstens
   einmal zugeordnet, und einen Farmer, den ein Ort über Nummer oder Umriss mit Namen trifft, nimmt ihm kein anderer nur am
   Umriss weg. Zwei Flächen mit gleichem Umriss und verschiedenen Namen werden deshalb zwei Farmer, beim ersten wie bei
   jedem weiteren Einlesen; die Vorschau nennt dann „gleicher Umriss wie der gespeicherte Farmer …“. (Fix 21.12.2026: vorher
@@ -478,9 +481,10 @@ Kriterium bleiben.
   vertraulich). Die vollständige Liste der Ohrmarken bleibt bei VISEC. Ein Fehler von VISEC überschreibt nichts – auch kein
   anderer Fehlercode als „nicht gefunden“ (die Seite meldet ihn). Fragen zwei Bearbeiter gleichzeitig ab, gilt die zuletzt
   gestellte Abfrage.
-- **Grenzen:** höchstens 30 DTE je Container; je Abfrage 15 Sekunden Frist, alle zusammen höchstens 40 Sekunden. Scheitert
-  VISEC an einer Nummer oder reicht die Zeit nicht, bleibt das bisher Geholte; die übrigen Nummern nennt die Seite („bitte
-  später erneut abfragen“). Scheitert schon die erste, kommt nur die Meldung.
+- **Grenzen:** höchstens 30 DTE je Container; je Abfrage 15 Sekunden Frist, alle zusammen höchstens 40 Sekunden. Reicht die
+  Zeit nicht für alle, nennt die Seite die Zahl der übrigen („bitte später erneut abfragen“); der nächste Klick beginnt mit
+  den nie abgefragten, danach kommen die ältesten Antworten. Scheitert VISEC an einer Nummer, werden die anderen trotzdem
+  abgefragt. Scheitern alle, kommt nur die Meldung.
 - *Getestet* mit nachgebautem Dienst (Gruppe `containerimport_visec`). Die Antwortfelder stammen aus der Beschreibung der
   Schnittstelle bei VISEC; **ein echter Abruf ist noch nicht geprüft** (Schritt 4).
 - **Rückfall:** `sh /opt/wochenangebot/deploy/release-zurueck.sh`. Die Vorversion liest alle Container weiter und behält die
@@ -561,8 +565,9 @@ Auftrag des Inhabers 16.12.2026 („geht das nicht automatisch?“): LandMark-Pr
   Fläche im angegebenen Land liegt und der Abgleich vollständig war. Sonst kein Vorschlag mit Grund – Grenzlage
   (Hinweisgebiet überschneidet oder liegt nah, Ort ohne Umriss oder Fläche näher als 1 km), keine Daten für das Land
   (Uruguay: LandMark hat dort keine Daten), Lage passt nicht zum Land, Abgleich zu aufwendig (sehr dichte Gebiete wie
-  Neuseeland bei Farmen mit vielen Punkten; ein schon gefundener Befund bleibt). Das Ergebnis bleibt dann leer, der
-  Bearbeiter entscheidet. Hinweisgebiete betreffen vor allem Argentinien (oft Zehntausende Hektar groß).
+  Neuseeland bei Farmen mit vielen Punkten; ein schon gefundener Befund bleibt). Ist ein Farmer nur als Punkt mit einer
+  angegebenen Fläche erfasst, kommt der Radius dieser Fläche zu dem einen Kilometer hinzu (5.000 ha: rund 4 km): Wo genau der
+  Betrieb liegt, sagt der Punkt nicht. Das Ergebnis bleibt dann leer, der Bearbeiter entscheidet. Hinweisgebiete betreffen vor allem Argentinien (oft Zehntausende Hektar groß).
 - **Grenzen:** Fehlt eine Fläche in LandMark, heißt das nicht, dass keine Rechte bestehen. Datenstand nur so aktuell wie
   der letzte Lauf des Skripts. Flächen über die Datumsgrenze (Chatham-Inseln) werden nicht richtig geprüft.
 - **Ohne geladene Daten** zeigt der Kasten „noch nicht geladen“; LandMark lässt sich wie bisher selbst öffnen.
@@ -584,7 +589,8 @@ Auftrag des Inhabers 16.12.2026 („bitte 2–5 umsetzen“, Punkte 2 und 3): we
   eigenen Server).
   Ein Klick auf den Namen wählt den Farmer für die einzelne Prüfung darunter.
 - **„Alle eindeutigen Vorschläge übernehmen (n)“** zeigt erst die Liste der Einträge („Farmer · Quelle: Befund/ohne Befund“)
-  und trägt sie nach „Jetzt eintragen“ mit heutigem Datum ein – in einem Schritt, alle oder keiner. Übernommen werden nur
+  und trägt sie nach „Jetzt eintragen“ mit heutigem Datum ein – in einem Schritt, alle oder keiner (ab 201 Einträgen in Schritten zu 200;
+  scheitert einer, nennt die Meldung, wie viele schon eingetragen sind). Übernommen werden nur
   Vorschläge für Farmer ohne gültige Prüfung zum Thema; Grenzlagen, fehlende Daten und unklare Ergebnisse bleiben ohne
   Vorschlag und beim Bearbeiter (wie bisher nie still „ohne Befund“). Die Bemerkung ist der Text des Abgleichs bzw. von Whisp.
 - **Gültigkeit einer Gegenprüfung:** Eine Entwarnung („ohne Befund“) zählt im Risikoprofil nur, solange sie **nicht älter
@@ -635,7 +641,8 @@ steht der Bereich „Übermittlung an TRACES“ mit der Umgebung (gelb „Testum
      Testumgebung (nicht für die Zollanmeldung)“. Sie kommen **nie** in die Felder der Sorgfaltserklärung und sperren nichts –
      dort bleibt, was die Importabteilung von Hand einträgt (Testphase parallel zum bisherigen Weg).
    - **Produktion:** die Nummern kommen in die Felder der Sorgfaltserklärung (Datum = Tag der Übermittlung in deutscher Zeit);
-     danach lassen sich diese Felder nicht mehr von Hand ändern.
+     danach lassen sich diese Felder nicht mehr von Hand ändern. Wird die Erklärung bei TRACES zurückgezogen, leert der
+     Statusabruf die Felder; die zurückgezogene Nummer nimmt der Container dort nicht wieder an, eine andere schon.
 4. Lehnt TRACES ab, steht der Grund am Container; dann kann eine neue Erklärung übermittelt werden (interne Referenz
    „Partie/2“ usw.), die abgelehnte bleibt unter „Frühere Übermittlungen“ sichtbar.
 

@@ -199,6 +199,27 @@ with sync_playwright() as p:
     b.select_option('#log-type', ''); b.fill('#log-q', '10701'); b.wait_for_timeout(300)
     check('search in details', b.locator('tr.lrow').count() >= 2, b.locator('tr.lrow').count())
     b.fill('#log-q', '')
+    # Jeder Vorgang, den der Server schreibt, hat hier eine Bezeichnung (sonst steht der technische Name in der Spalte)
+    _js = open(os.path.join(REPO, 'app', 'assets', 'admin-verwaltung.js'), encoding='utf-8').read()
+    _label = set(re.findall(r'(\w+): ', _js.split('const ACTION_LABEL = {')[1].split('};')[0]))
+    _arten = set()
+    for _w, _, _dateien in os.walk(os.path.join(REPO, 'app', 'api')):
+        for _f in _dateien:
+            if _f.endswith('.php'): _arten |= set(re.findall(r"\baudit\('([a-z_]+)'", open(os.path.join(_w, _f), encoding='utf-8', errors='replace').read()))
+    check('Protokoll: jeder Vorgang hat eine Bezeichnung', len(_arten) > 30 and not _arten - _label, _arten - _label)
+    # Anmeldung über Keycloak schrieb Einzelheiten als {Name: Wert} statt als Liste: Suche und Anzeige müssen auch das lesen
+    _m = 'protokoll/' + __import__('time').strftime('%Y-%m', __import__('time').gmtime())
+    _roh = storage_raw(_m)
+    _log = json.loads(_roh.split('\n', 1)[1] if _roh.startswith('<?php') else _roh)
+    storage_write(_m, _log + [{**_log[-1], 'a': 'oidc_stufe', 's': 'Zweite Stufe angefordert (Test)', 'd': {'stufe': 'einfaktor-xyz', 'app': 'crm'}}])
+    b.click('#vt-users'); b.click('#vt-log'); wait_text(b, '#log-list', 'Zweite Stufe angefordert (Test)')
+    b.fill('#log-q', 'einfaktor-xyz'); wait_text(b, '#log-count', '1')
+    check('Protokoll: Suche findet Einzelheiten der zentralen Anmeldung', b.locator('tr.lrow').count() == 1, b.locator('tr.lrow').count())
+    b.locator('tr.lrow').first.click(); wait_text(b, '.ctab', 'einfaktor-xyz')
+    check('… und zeigt sie an', 'Stufe' in b.inner_text('.ctab'), b.inner_text('.ctab'))
+    b.select_option('#log-type', 'auth')
+    check('… sie gehören zu „Anmeldungen“', b.locator('tr.lrow').count() == 1)
+    b.select_option('#log-type', ''); b.fill('#log-q', ''); until(lambda: b.locator('tr.lrow').count() > 1)
     with b.expect_download() as dl: b.click('#log-csv')
     csv = open(dl.value.path(), encoding='utf-8-sig').read()
     check('CSV export', csv.startswith('Datum;Uhrzeit;Benutzername') and '10601' in csv and de(preis('10601')) + ' €/kg' in csv)
@@ -282,7 +303,8 @@ with sync_playwright() as p:
     check('2FA-Pflicht: eigener Administrator-Zugang gesetzt und gesperrt', z.locator(BOX).is_disabled() and z.is_checked(BOX))
     z.click('#user-body .dlg-foot [data-close]'); z.wait_for_function("!document.querySelector('#dlg-user').open")
     modus['w'] = 'all'
-    z.click('#vt-log'); z.wait_for_selector('.ltab'); z.click('#vt-users'); z.wait_for_selector('.utab')
+    z.evaluate("document.querySelector('.utab').dataset.alt = '1'")   # die bisherige Liste steht bis zur neuen Antwort noch da
+    z.click('#vt-log'); z.wait_for_selector('.ltab'); z.click('#vt-users'); z.wait_for_selector('.utab:not([data-alt])')
     z.locator('.utab tbody tr:has-text("Clara Pflicht")').click(); z.wait_for_selector('#dlg-user[open]')
     check('2FA-Pflicht: „für alle Zugänge“ → auch Bearbeiter gesetzt und gesperrt',
           z.locator(BOX).is_disabled() and z.is_checked(BOX) and 'alle Zugänge' in z.inner_text('#us-2fa-hint'), z.inner_text('#us-2fa-hint'))
@@ -337,6 +359,42 @@ with sync_playwright() as p:
     check('ohne zentrale Anmeldung: Dialog wie bisher (Passwort der Anwendung, kein Abschnitt „Zentrale Anmeldung“)',
           z.locator('#user-body [name=password]').count() == 1 and z.locator('#ka').count() == 0)
     z.click('#dlg-user [data-close]')
+    # ── Ältere Mitarbeiterliste: Ein inzwischen deaktivierter Zugang und entzogene Rechte kommen durch Speichern nicht zurück ──
+    alt_ = z.evaluate("id => fetch('../api/?action=users').then(r => r.json()).then(j => j.users.find(u => u.id === id))", cid)
+    basis_ = {'id': cid, 'name': 'Clara Pflicht', 'role': 'editor', 'twofaPflicht': True}
+    r = api_from_page(z, 'user_save', {**basis_, 'active': False, 'deny': ['angebot.veroeffentlichen'], 'grant': [], 'stand': alt_['stand']})
+    check('Mitarbeiter mit aktuellem Stand gespeichert', r[0] == 200 and r[1]['user']['stand'] != alt_['stand'], r)
+    r = api_from_page(z, 'user_save', {**basis_, 'active': True, 'email': 'clara@example.org', 'deny': [], 'grant': [], 'stand': alt_['stand']})
+    check('… mit dem alten Stand: 409, nichts geändert', r[0] == 409 and nutzer_roh('clara')['active'] is False and nutzer_roh('clara').get('deny') == ['angebot.veroeffentlichen'], (r, nutzer_roh('clara')))
+    r = api_from_page(z, 'user_save', {**basis_, 'active': True, 'deny': [], 'grant': []})
+    check('… ohne Stand (ältere Oberfläche) wie bisher (GR-006)', r[0] == 200 and nutzer_roh('clara')['active'] is True, r)
+    z.reload(); z.wait_for_selector('#screen-editor:not([hidden]) #vt-users'); z.click('#vt-users'); z.wait_for_selector(f'#view-users tr[data-uid="{cid}"]')
+    z.click(f'#view-users tr[data-uid="{cid}"]'); z.wait_for_selector('#dlg-user[open]')
+    assert api_from_page(z, 'user_save', {**basis_, 'active': False})[0] == 200   # inzwischen im Modul Sicherheit deaktiviert
+    z.fill('#user-body [name=email]', 'clara.neu@example.org'); z.click('#user-body [type=submit]')
+    z.wait_for_function("document.querySelector('#user-err').textContent.includes('an anderer Stelle geändert')")
+    check('Oberfläche: Hinweis, neue Fassung im Fenster, Zugang bleibt deaktiviert', not z.is_checked('#user-body [name=active]') and nutzer_roh('clara')['active'] is False, nutzer_roh('clara'))
+    z.fill('#user-body [name=email]', 'clara.neu@example.org'); z.click('#user-body [type=submit]'); z.wait_for_function("!document.querySelector('#dlg-user').open")
+    check('… erneut gespeichert: nur die E-Mail ist neu', nutzer_roh('clara')['email'] == 'clara.neu@example.org' and nutzer_roh('clara')['active'] is False, nutzer_roh('clara'))
+    # ── Passwort setzen und gleich den nächsten Mitarbeiter öffnen: die Antwort gilt nicht dem Fenster des zweiten (R3D-09, zentrale Anmeldung nachgestellt) ──
+    konto_ = {'eingerichtet': True, 'vorhanden': True, 'aktiv': True, 'gesperrt': False, 'email': 'x@example.org', 'verwaltbar': True}
+    def status_zentral(r_):
+        antwort = r_.fetch(); j = antwort.json(); j['zentral'] = True
+        if j.get('user'): j['user']['zentral'] = True
+        r_.fulfill(response=antwort, json=j)
+    offen_ = []
+    z.route('**/api/?action=status*', status_zentral)
+    z.route('**/api/?action=anmeldekonto&*', lambda r_: r_.fulfill(json={'ok': True, 'konto': konto_}))
+    z.route('**/api/?action=anmeldekonto_aendern', lambda r_: offen_.append(r_))
+    z.reload(); z.wait_for_selector('#screen-editor:not([hidden]) #vt-users'); z.click('#vt-users'); z.wait_for_selector(f'#view-users tr[data-uid="{cid}"]')
+    zweiter = z.locator(f'#view-users tr[data-uid]:not([data-uid="{cid}"]):not([data-uid="{aid}"])').first
+    z.click(f'#view-users tr[data-uid="{cid}"]'); z.click('[data-ka="pw-auf"]'); z.fill('[name="ka_pw"]', 'Probe-Passwort-1234'); z.click('[data-ka="passwort"]')
+    until(lambda: offen_ or z.wait_for_timeout(50), 5)
+    z.click('#dlg-user [data-close]'); zweiter.click(); z.wait_for_selector('#dlg-user[open] [data-ka="pw-auf"]')
+    offen_[0].fulfill(json={'ok': True, 'temporaer': True, 'konto': konto_}); z.wait_for_function("document.querySelector('#toast').textContent.includes('Passwort gesetzt')")
+    check('Passwort für einen Mitarbeiter gesetzt, inzwischen ein anderer geöffnet: Hinweis mit Namen, dessen Fenster bleibt unberührt', z.inner_text('#toast').startswith('Clara')
+          and z.evaluate("[document.querySelector('#ka-pw').hidden, document.querySelector('[name=ka_pw]').readOnly, document.querySelector('#ka-meldung').textContent]") == [True, False, ''], z.inner_text('#toast'))
+    z.unroute_all()
     check('no JS errors', not errs, errs)
     br.close()
 print(f'{sum(res)}/{len(res)} passed')

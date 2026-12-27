@@ -4,7 +4,7 @@ Hilfsport die Mitarbeiterseite (Postfach, Schlüssel in WA_GEHEIM_DIR). Der Dien
 postausgang mit den Zugangsdaten der Mitarbeiterseite. Geprüft: Bestellwunsch, Wiederholung bei Ausfall, Benachrichtigungen,
 Abmeldehinweis, Überlauf der Warteschlange (POSTAUSGANG_MAX: Sicherheitsmeldungen weichen zuletzt),
 Bestellfunktion nur mit Lebenszeichen des Dienstes, keine Geheimnisse in den Aufträgen."""
-import base64, email.header, email.utils, hashlib, hmac, http.cookiejar, json, os, shutil, subprocess, sys, time, urllib.error, urllib.request
+import base64, email.header, email.utils, hashlib, hmac, http.cookiejar, json, os, shutil, socket, subprocess, sys, time, urllib.error, urllib.request
 from kunden_hilfe import Client
 from smtp_test import TestSmtp
 from umgebung import AUX_PORT, BASE, SH, SMTP_PORT, WORK, storage_raw, storage_write, until
@@ -279,6 +279,51 @@ try:
     dienst()
     m = [x for x in smtp.messages if x['to'] == ['it@example.org']]
     check('Dienst: Sicherheitsbenachrichtigung mit IP verschickt', len(m) == 1 and 'Anmeldesperre' in m[0]['subject'] and '203.0.113.88' in m[0]['text'], [x['subject'] for x in smtp.messages])
+
+    # Mailserver nicht erreichbar oder Dienst mittendrin beendet: Die Meldung kommt später an, die Pause von zehn Minuten hat nicht begonnen
+    meldungen = lambda: [x for x in smtp.messages if x['to'] == ['it@example.org']]
+    auftraege = lambda: (doc('postausgang') or {}).get('auftraege', [])
+    def meldung(titel, **mehr):
+        storage_write('postausgang', {'auftraege': [{'id': 'm1', 'art': 'benachrichtigung', 't': '2026-12-26T20:00:00Z', 'faellig': 0, 'versuche': 0, **mehr,
+                                                     'items': [{'ev': 'sicherheit', 'title': titel, 'facts': [['Konto', 'probe']], 't': '2026-12-26T20:00:00Z'}]}]})
+    storage_write('benachrichtigung-stand', {}); smtp.messages.clear(); smtp.close()
+    meldung('Kundenzugang gesperrt (1)'); dienst()
+    a_ = auftraege()
+    check('Mailserver aus: Meldung bleibt, neuer Versuch in einer Minute, Pause beginnt nicht', len(a_) == 1 and a_[0]['versuche'] == 1 and 50 <= a_[0]['faellig'] - time.time() <= 61
+          and doc('benachrichtigung-stand')['sicherheit']['last'] == 0, (a_, doc('benachrichtigung-stand')))
+    storage_write('postausgang', {'auftraege': []})
+    Y = Mitarbeiter('203.0.113.89')
+    for _ in range(5): Y.call('login', {'username': 'niemand', 'password': 'falsch-falsch-1'})
+    check('Mitarbeiterseite, Mailserver aus: Sicherheitsmeldung geht an den Dienst', until(lambda: any(a['art'] == 'benachrichtigung' and '203.0.113.89' in json.dumps(a) for a in auftraege()), 8), auftraege())
+    smtp = TestSmtp(SMTP_PORT, password='Test-Postfach-1')
+    faellig_machen(); dienst()
+    check('Mailserver wieder da: nachgeholt, Auftrag erledigt', len(meldungen()) == 1 and '203.0.113.89' in meldungen()[0]['text'] and not auftraege(), (meldungen(), auftraege()))
+    storage_write('benachrichtigung-stand', {}); smtp.messages.clear(); smtp.close()
+    stumm = socket.socket(); stumm.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); stumm.bind(('127.0.0.1', SMTP_PORT)); stumm.listen(1)
+    meldung('Kundenzugang gesperrt (2)')
+    p_ = subprocess.Popen(['php', os.path.join(APP, 'api', 'postausgang.php')], env=INNEN, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    stumm.accept(); p_.kill(); p_.wait(); stumm.close()
+    a_ = auftraege()
+    check('Dienst während des Versands beendet: Auftrag bleibt und kommt nach 15 Minuten wieder dran', len(a_) == 1 and a_[0]['anlauf'] == 1 and 800 <= a_[0]['faellig'] - time.time() <= 901, a_)
+    smtp = TestSmtp(SMTP_PORT, password='Test-Postfach-1')
+    storage_write('benachrichtigung-stand', {}); faellig_machen(); dienst()
+    check('… und wird dann verschickt', len(meldungen()) == 1 and 'gesperrt (2)' in meldungen()[0]['text'] and not auftraege(), (meldungen(), auftraege()))
+    storage_write('benachrichtigung-stand', {}); smtp.messages.clear(); meldung('Kundenzugang gesperrt (3)', anlauf=3)
+    code, out = dienst()
+    storage_write('benachrichtigung-stand', {})
+    check('dreimal abgebrochen: verworfen, steht im Serverprotokoll', not auftraege() and not meldungen() and 'dreimal' in out, (out, auftraege()))
+    storage_write('benachrichtigung-stand', {})
+
+    # ein Auftrag bricht den Dienst ab: die übrigen fälligen zählen nicht mit und kommen beim nächsten Durchgang vor ihm dran
+    smtp.close()
+    stumm = socket.socket(); stumm.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); stumm.bind(('127.0.0.1', SMTP_PORT)); stumm.listen(1)
+    meldung('Kundenzugang gesperrt (4)', anlauf=2)
+    erster = auftraege()[0]; storage_write('postausgang', {'auftraege': [erster, {**erster, 'id': 'm2', 'art': 'hinweis', 'anlauf': 2}]})
+    p_ = subprocess.Popen(['php', os.path.join(APP, 'api', 'postausgang.php')], env=INNEN, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    stumm.accept(); p_.kill(); p_.wait(); stumm.close()
+    check('Dienst beim ersten Auftrag beendet: der zweite gilt nicht als begonnen', [(a['id'], a['anlauf']) for a in auftraege()] == [('m1', 3), ('m2', 2)], auftraege())
+    storage_write('postausgang', {'auftraege': []}); storage_write('benachrichtigung-stand', {})
+    smtp = TestSmtp(SMTP_PORT, password='Test-Postfach-1')
 
     # ---------- Abmeldehinweis ----------
     A.call('benachrichtigung_save', {'events': {'abmeldung': {'on': True, 'to': 'verkauf@example.org'}}})

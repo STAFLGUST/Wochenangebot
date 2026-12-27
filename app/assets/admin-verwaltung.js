@@ -197,15 +197,17 @@
       + (k.gesperrt || !k.aktiv ? `<button type="button" class="btn" data-ka="entsperren">${icon('check', 'sm')}Entsperren</button>` : '');
   }
   async function kaLaden(id) {
-    try { const r = await api('anmeldekonto', { query: '&id=' + encodeURIComponent(id) }); kaZeigen(r.konto); }
-    catch (ex) { kaZeigen({ eingerichtet: true, fehler: ex.message }); }
+    let konto;
+    try { konto = (await api('anmeldekonto', { query: '&id=' + encodeURIComponent(id) })).konto; }
+    catch (ex) { konto = { eingerichtet: true, fehler: ex.message }; }
+    if (editUid === id) kaZeigen(konto);   // inzwischen einen anderen Mitarbeiter geöffnet: gilt nicht für ihn
   }
   /* Meldung nach „Konto anlegen“ (mit oder ohne Einladung) */
   const kaAngelegtText = (r) => (r.an ? `Konto angelegt und Einladung an ${r.an} geschickt (72 Stunden gültig) – der Mitarbeiter legt sein Passwort selbst fest.`
     : r.einladungFehler ? `Konto angelegt, die Einladung wurde aber nicht verschickt: ${r.einladungFehler}`
     : 'Konto angelegt – jetzt Passwort setzen oder den Link per Mail schicken.');
   async function kaAktion(was, knopf) {
-    const m = $('#ka-meldung'), body = { id: editUid, was: was === 'anlegen-einladen' ? 'anlegen' : was };
+    const m = $('#ka-meldung'), wer = ['vorname', 'nachname'].map((n) => $(`#user-body [name="${n}"]`).value.trim()).join(' '), body = { id: editUid, was: was === 'anlegen-einladen' ? 'anlegen' : was };
     if (was === 'anlegen-einladen') body.einladen = true;
     m.textContent = ''; m.className = 'ka-meldung';
     if (was === 'passwort') {
@@ -216,12 +218,17 @@
     if (knopf) knopf.disabled = true;
     try {
       const r = await api('anmeldekonto_aendern', { body });
+      const text = was === 'passwort' ? ((r.temporaer ?? body.aendern) ? 'Passwort gesetzt – bitte persönlich weitergeben; bei der ersten Anmeldung legt der Mitarbeiter ein eigenes fest.' : 'Passwort gesetzt.')
+        : was === 'link' ? `Mail mit Link an ${r.an} geschickt (${72} Stunden gültig).` : was === 'entsperren' ? 'Konto entsperrt.' : kaAngelegtText(r);
+      if (editUid !== body.id) { toast(`${wer}: ${text}`, 7000); return; }   // inzwischen einen anderen Mitarbeiter geöffnet: sein Fenster bleibt, wie es ist
       kaZeigen(r.konto);
       m.classList.add(r.einladungFehler ? 'st-warn' : 'st-ok');
-      m.textContent = was === 'passwort' ? ((r.temporaer ?? body.aendern) ? 'Passwort gesetzt – bitte persönlich weitergeben; bei der ersten Anmeldung legt der Mitarbeiter ein eigenes fest.' : 'Passwort gesetzt.')
-        : was === 'link' ? `Mail mit Link an ${r.an} geschickt (${72} Stunden gültig).` : was === 'entsperren' ? 'Konto entsperrt.' : kaAngelegtText(r);
+      m.textContent = text;
       if (was === 'passwort') { $('#ka-pw').hidden = false; $('#user-body [name="ka_pw"]').readOnly = true; $('#ka-pw [data-ka="passwort"]').hidden = true; $('#ka-pw [data-ka="gen"]').hidden = true; }
-    } catch (ex) { m.textContent = ex.message; m.classList.add('form-err'); }
+    } catch (ex) {
+      if (editUid !== body.id) { toast(`${wer}: ${ex.message}`, 7000); return; }
+      m.textContent = ex.message; m.classList.add('form-err');
+    }
     if (knopf) knopf.disabled = false;
   }
   dlgUser.addEventListener('click', (e) => {
@@ -382,6 +389,7 @@
       role: zugang ? gewaehlteRollen()[0] || (u && u.role) : (u && u.zugang !== false ? u.role : 'viewer'), active: f.active.checked,
       password: pw, mustChange: f.mustChange ? f.mustChange.checked : false, reset2fa: f.reset2fa ? f.reset2fa.checked : false,
       resetPasskeys: f.resetPasskeys ? f.resetPasskeys.checked : false, resetGeraete: f.resetGeraete ? f.resetGeraete.checked : false,
+      ...(u ? { stand: u.stand } : {}),
     };
     if (zugang && !(u && u.id === W.me.id)) {   // eigener Zugang: Rollen gesperrt (nicht mitgesendet = unverändert)
       body.rollen = gewaehlteRollen();
@@ -419,7 +427,14 @@
       if (zugang && (!u || (pw && r.user.id !== W.me.id))) { zeigeFertig(r.user, pw, !u); return; }   // Abschluss mit „Zugangsdaten per E-Mail senden“
       dlgUser.close();
       toast(u ? `Änderungen an „${r.user.name}“ gespeichert.` : `Mitarbeiter „${r.user.name}“ ohne Anmeldung angelegt.`);
-    } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
+    } catch (ex) {
+      err.textContent = ex.message;
+      if (ex.status !== 409 || !u) return;
+      await renderUsersView();   // neue Fassung zeigen: sonst überschriebe das nächste Speichern die fremde Änderung mit den alten Werten
+      openUser(u.id);
+      $('#user-err').textContent = 'Dieser Mitarbeiter wurde inzwischen an anderer Stelle geändert. Die neue Fassung ist geladen – bitte prüfen, Ihre Änderung wiederholen und speichern.';
+      $('#user-err').scrollIntoView({ block: 'nearest' });
+    } finally { btn.disabled = false; }
   });
 
   /* Bestellverwaltung: Versandzustand und Bearbeitung bleiben getrennt. */
@@ -573,7 +588,9 @@
     }
     if (!d.open) d.showModal();
   }
-  $('#view-orders').addEventListener('submit', (e) => { if (e.target.id !== 'orders-filter') return; e.preventDefault(); orderQuery = e.target.q.value; orderFilter = e.target.workflow.value; orderArchiv = e.target.archiv ? e.target.archiv.value : ''; orderOffset = 0; renderOrdersView(); });
+  $('#view-orders').addEventListener('submit', (e) => { if (e.target.id !== 'orders-filter') return; e.preventDefault(); orderQuery = e.target.q.value; orderFilter = e.target.workflow.value; orderArchiv = e.target.archiv ? e.target.archiv.value : ''; orderOffset = 0;
+    if (orderArchiv && orderFilter && ORDER_NEXT[orderFilter].length) orderFilter = '';   // offener Status: im Archiv nicht wählbar
+    renderOrdersView(); });
   $('#view-orders').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b && b.hasAttribute('data-orders-page')) { orderOffset = Math.max(0, orderOffset + Number(b.dataset.ordersPage) * 25); renderOrdersView(); return; }
@@ -1093,7 +1110,10 @@
     ionos: { label: 'IONOS', host: 'smtp.ionos.de', port: 587, secure: 'starttls' },
   };
   function openMailCfg() { setView('mail'); }
-  async function renderMailView() {
+  /* Wer einen Abschnitt speichert, verliert die ungespeicherten Eingaben der anderen nicht: geänderte Karten bleiben stehen, bis
+     sie selbst gespeichert sind (gespeichert: id der Karte) */
+  const mlGeaendert = (el) => { const k = el.closest('#view-mail .sec-form[id]'); if (k) k.dataset.geaendert = '1'; };
+  async function renderMailView(gespeichert = '') {
     const host = $('#view-mail');
     if (!mailSt) host.innerHTML = '<div class="loading" style="justify-content:center;padding:48px 0"><div class="spinner"></div>E-Mail-Einstellungen werden geladen …</div>';
     try { mailSt = await api('mail_status'); } catch (e) { host.innerHTML = `<div class="err-box">${esc(e.message)}</div>`; return; }
@@ -1103,6 +1123,7 @@
       ? `<div class="sec-card ${s.passError ? 'bad' : 'ok'}"><span class="sec-dot"></span><div><strong>${s.passError ? 'Passwort muss neu eingegeben werden' : 'E-Mail-Versand eingerichtet'}</strong><span>${esc(s.fromName)} &lt;${esc(s.from)}&gt; über ${esc(s.host)}:${esc(s.port)} (${esc(secLabel(s.secure))})${s.replyTo ? ` · Antworten an ${esc(s.replyTo)}` : ''}</span><em>${s.source === 'env' ? 'Werte aus der Server-Datei .env – hier gespeicherte Werte hätten Vorrang.' : `Gespeichert ${a.updatedAt ? esc(dateTime(a.updatedAt)) : ''}${a.updatedBy ? ' von ' + esc(a.updatedBy) : ''}. Links in E-Mails führen zu ${esc(m.baseUrl || '—')}.`}</em></div></div>`
       : `<div class="sec-card warn"><span class="sec-dot"></span><div><strong>Noch nicht eingerichtet</strong><span>Tragen Sie unten das Postfach ein, über das die E-Mails an Kunden versendet werden.</span>${m.baseUrl ? '' : '<em>Außerdem fehlt die Adresse der Seite für Links (DOMAIN in .env).</em>'}</div></div>`;
     const log = (m.log || []).slice(0, 50);
+    const offen = $$('.sec-form[data-geaendert]', host).filter((k) => k.id !== gespeichert);
     host.innerHTML = `
       <div class="sec-grid">${status}</div>
       ${m.testumgebung ? '<div class="gcard sec-form" id="ml-testpost"><h3 class="sec-h">Testpostfach</h3><p class="hint">Testumgebung: Es werden keine E-Mails versendet. Alles, was sonst verschickt würde (Wochenangebot, Sonderposten, Bestellwünsche, Einladungen …), landet hier.</p><div id="ml-tp-list"><div class="loading"><div class="spinner"></div>wird geladen …</div></div><iframe id="ml-tp-prev" sandbox="" title="Vorschau der E-Mail" hidden></iframe></div>' : ''}
@@ -1121,7 +1142,7 @@
       </form>
       ${frachtCard(m)}
       ${notifyCard(m)}
-      <div class="gcard sec-form">
+      <div class="gcard sec-form" id="ml-signatur">
         <h3 class="sec-h">Signatur</h3>
         <label class="fld"><span>Erscheint unter jeder E-Mail</span><textarea id="ml-sig" rows="5" maxlength="600" placeholder="Mit freundlichen Grüßen&#10;Standard-Fleisch …&#10;Anschrift, Telefon">${esc(m.signature)}</textarea>
           <small>Tipp: Anschrift, Telefon und Geschäftsführung ergänzen – geschäftliche E-Mails sollten den Absender vollständig nennen.</small></label>
@@ -1138,6 +1159,7 @@
         <h3 class="sec-h">Zuletzt versendet</h3>
         ${log.length ? `<div class="ml-logwrap"><table class="ctab"><thead><tr><th>Zeit</th><th>Art</th><th>Kunde</th><th>An</th><th>Ergebnis</th></tr></thead><tbody>${log.map((x) => `<tr><td>${esc(dateTime(x.t))}</td><td>${esc(MAIL_TYP[x.typ] || x.typ)}</td><td>${esc(x.firma || '')}</td><td>${esc(x.to)}</td><td>${x.ok ? '<span class="st-ok">zugestellt</span>' : `<span class="st-err">${esc(x.error)}</span>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="sec-empty">Noch keine E-Mails versendet.</p>'}
       </div>`;
+    for (const k of offen) { const neu = document.getElementById(k.id); if (neu) neu.replaceWith(k); }
     if (m.testumgebung) renderTestpost();
   }
   /* Postfach-Formular: Kunden-E-Mails (id ml-form) oder interne E-Mails an Mitarbeiter (id ml-form-int, z. B. verwaltung@…) */
@@ -1229,6 +1251,7 @@
       const f = $('#ml-tp-prev'); f.hidden = false; f.srcdoc = r.mail.html || `<pre>${esc(r.mail.text)}</pre>`; f.scrollIntoView({ block: 'nearest' });
     } catch (ex) { toast(ex.message); }
   });
+  for (const art of ['input', 'change']) $('#view-mail').addEventListener(art, (e) => mlGeaendert(e.target));
   $('#view-mail').addEventListener('change', (e) => {
     if (e.target.name && e.target.name.startsWith('on-')) { const s = e.target.nextElementSibling; if (s) s.textContent = e.target.checked ? 'an' : 'aus'; }
     if (e.target.name === 'secure') { const p = e.target.form.elements.port; if (['465', '587', ''].includes(p.value)) p.value = e.target.value === 'ssl' ? 465 : 587; }
@@ -1236,7 +1259,7 @@
   $('#view-mail').addEventListener('click', (e) => {
     const a = e.target.closest('[data-fr]')?.dataset.fr;
     if (a === 'add') { if ($$('#fr-list .fr-row').length < 5) $('#fr-list').insertAdjacentHTML('beforeend', frRow(null)); }
-    else if (a === 'rm') e.target.closest('.fr-row').remove();
+    else if (a === 'rm') { mlGeaendert(e.target); e.target.closest('.fr-row').remove(); }
   });
   $('#view-mail').addEventListener('submit', async (e) => {
     if (e.target.id === 'ml-fracht') {
@@ -1248,7 +1271,7 @@
         const r = await api('fracht_save', { body: { aktiv: f.aktiv.checked, staffeln, zusatz: f.zusatz.value } });
         mailSt.fracht = r.fracht; mailSt.frachtHinweis = r.hinweis;
         toast('Fracht und Hinweis gespeichert. Gilt ab sofort für neue Bestellwünsche und das Angebot.', 5000);
-        renderMailView();
+        renderMailView(f.id);
       } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
       return;
     }
@@ -1260,7 +1283,7 @@
         const r = await api('bestell_settings_save', { body: { enabled: f.enabled.checked, copy: f.copy.checked } });
         mailSt.orders = r.orders;
         toast(r.orders.enabled ? (r.active ? 'Gespeichert – Kunden können jetzt Bestellwünsche senden.' : 'Gespeichert – aktiv, sobald das Postfach eingerichtet ist.') : 'Gespeichert – Bestellfunktion ist ausgeschaltet.', 5000);
-        renderMailView();
+        renderMailView(f.id);
       } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
       return;
     }
@@ -1274,7 +1297,7 @@
         const r = await api('benachrichtigung_save', { body: { events } });
         mailSt.notify = r.notify; mailSt.orders = r.orders;
         toast('Benachrichtigungen gespeichert.');
-        renderMailView();
+        renderMailView(f.id);
       } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
       return;
     }
@@ -1289,7 +1312,7 @@
       f.password.value = '';
       if (r.connection.ok) toast('Gespeichert – Verbindung und Anmeldung am Mailserver erfolgreich. Jetzt eine Testmail senden.', 6000);
       else toast('Gespeichert, aber die Verbindung ist fehlgeschlagen – Details unten.', 6000);
-      await renderMailView();
+      await renderMailView(f.id);
       if (!r.connection.ok) $(konto === 'intern' ? '#ml-err-int' : '#ml-err').textContent = 'Verbindungsprüfung: ' + r.connection.error;
     } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
   });
@@ -1299,7 +1322,7 @@
     const a = b.dataset.ml;
     if (a === 'preset') {
       const p = MAIL_PRESETS[b.dataset.p], f = b.closest('form');
-      f.host.value = p.host; f.port.value = p.port; f.secure.value = p.secure;
+      f.host.value = p.host; f.port.value = p.port; f.secure.value = p.secure; mlGeaendert(f);
       if (!f.user.value && f.from.value) f.user.value = f.from.value;
       f.user.focus();
       return;
@@ -1308,7 +1331,7 @@
       const f = b.closest('form'), konto = f.dataset.konto;
       const txt = konto === 'intern' ? 'Postfach, Absender und gespeichertes Passwort für interne E-Mails werden gelöscht. Interne E-Mails gehen danach wieder über das Postfach für Kunden.' : 'Postfach, Absender und gespeichertes Passwort werden gelöscht. Danach werden – falls vorhanden – die Werte aus der Server-Datei .env verwendet, sonst ist der Versand ausgeschaltet.';
       if (!(await confirmBox('Einstellungen entfernen?', txt, 'Entfernen', true))) return;
-      try { await api('mail_konto_save', { body: { konto, remove: true } }); toast('Postfach-Einstellungen entfernt.'); renderMailView(); } catch (ex) { f.querySelector('.ml-kerr').textContent = ex.message; }
+      try { await api('mail_konto_save', { body: { konto, remove: true } }); toast('Postfach-Einstellungen entfernt.'); renderMailView(f.id); } catch (ex) { f.querySelector('.ml-kerr').textContent = ex.message; }
       return;
     }
     if (a === 'ntest') {
@@ -1325,7 +1348,7 @@
     err.textContent = '';
     b.disabled = true;
     try {
-      if (a === 'sig') { const r = await api('mail_save', { body: { signature: $('#ml-sig').value } }); mailSt.signature = r.signature; toast('Signatur gespeichert.'); }
+      if (a === 'sig') { const r = await api('mail_save', { body: { signature: $('#ml-sig').value } }); mailSt.signature = r.signature; delete $('#ml-signatur').dataset.geaendert; toast('Signatur gespeichert.'); }
       if (a === 'test') { const to = $('#ml-to').value.trim(), konto = $('#ml-tkonto').value; await api('mail_test', { body: { to, konto } }); toast(`Testmail an ${to} gesendet – bitte Posteingang (und Spam-Ordner) prüfen.`, 6000); await renderMailView(); $('#ml-to').value = to; $('#ml-tkonto').value = konto; }
     } catch (ex) { err.textContent = ex.message; } finally { b.disabled = false; }
   });
@@ -1344,9 +1367,14 @@
     ['user', 'Mitarbeiter'],
     ['kunden', 'Kunden (Stammdaten, Anmeldungen, E-Mails, Bestellwünsche)'],
     ['security', 'Sicherheit'],
+    ['containerimport', 'Container-Import'], ['controlling', 'Controlling'], ['crm', 'CRM'], ['hr', 'HR'], ['leergut', 'Leergut'],
+    ['marketing', 'Marketing'], ['qs', 'QM-System'], ['rewe', 'REWE'],
   ];
-  const typeOf = (a) => ({ draft: 'offer', import: 'offer', discard: 'offer', offers: 'offer', publish: 'publish', history: 'history', stock: 'stock', einkauf: 'stock', master: 'master', login: 'auth', logout: 'auth', login_fail: 'auth', password: 'auth', setup: 'user', user: 'user', security: 'security', wartung: 'security', twofa: 'auth', reauth: 'auth', reauth_fail: 'auth', customers: 'kunden', kunde_login: 'kunden', kunde_login_fail: 'kunden', kunde_password: 'kunden', mail: 'kunden', kunde_abmeldung: 'kunden', bestellung: 'kunden', einzelangebot: 'kunden' }[a] || '');
-  const ACTION_LABEL = { einkauf: 'Einkauf', wartung: 'Wartungsmodus', bestellung: 'Bestellwunsch', kunde_abmeldung: 'Abmeldung Wochenangebot', mail: 'E-Mail', customers: 'Kunden', kunde_login: 'Kunden-Anmeldung', kunde_login_fail: 'Kunden-Anmeldung fehlgeschlagen', kunde_password: 'Kunden-Passwort', offers: 'Angebote', draft: 'Entwurf bearbeitet', import: 'Entwurf ersetzt', discard: 'Entwurf verworfen', publish: 'Veröffentlicht', history: 'Preisverlauf', stock: 'Bestand', master: 'Stammdaten', login: 'Anmeldung', logout: 'Abmeldung', login_fail: 'Anmeldung fehlgeschlagen', password: 'Passwort', setup: 'Einrichtung', user: 'Mitarbeiter', security: 'Sicherheit', twofa: 'Zwei-Faktor', reauth: 'Verwaltungsaktion bestätigt', reauth_fail: 'Passwortbestätigung fehlgeschlagen', protokoll_aufbewahrung: 'Aufbewahrung', protokoll_groesse: 'Aufbewahrung', protokoll_pruefung: 'Protokoll-Prüfung' };
+  const typeOf = (a) => ({ draft: 'offer', import: 'offer', discard: 'offer', offers: 'offer', publish: 'publish', history: 'history', stock: 'stock', einkauf: 'stock', master: 'master', login: 'auth', logout: 'auth', login_fail: 'auth', password: 'auth', setup: 'user', user: 'user', security: 'security', wartung: 'security', twofa: 'auth', geraet_neu: 'auth', reauth: 'auth', reauth_fail: 'auth', customers: 'kunden', kunde_login: 'kunden', kunde_login_fail: 'kunden', kunde_password: 'kunden', mail: 'kunden', kunde_abmeldung: 'kunden', bestellung: 'kunden', einzelangebot: 'kunden',
+    oidc_ablauf: 'auth', oidc_ohne_konto: 'auth', oidc_stufe: 'auth', oidc_verknuepft: 'auth', notfall: 'security', modul_freigabe: 'security', modul_tester: 'security', protokoll_aufbewahrung: 'security', protokoll_groesse: 'security', protokoll_pruefung: 'security' }[a] || a);
+  const ACTION_LABEL = { geraet_neu: 'Neues Gerät', einkauf: 'Einkauf', wartung: 'Wartungsmodus', bestellung: 'Bestellwunsch', kunde_abmeldung: 'Abmeldung Wochenangebot', mail: 'E-Mail', customers: 'Kunden', kunde_login: 'Kunden-Anmeldung', kunde_login_fail: 'Kunden-Anmeldung fehlgeschlagen', kunde_password: 'Kunden-Passwort', offers: 'Angebote', draft: 'Entwurf bearbeitet', import: 'Entwurf ersetzt', discard: 'Entwurf verworfen', publish: 'Veröffentlicht', history: 'Preisverlauf', stock: 'Bestand', master: 'Stammdaten', login: 'Anmeldung', logout: 'Abmeldung', login_fail: 'Anmeldung fehlgeschlagen', password: 'Passwort', setup: 'Einrichtung', user: 'Mitarbeiter', security: 'Sicherheit', twofa: 'Zwei-Faktor', reauth: 'Verwaltungsaktion bestätigt', reauth_fail: 'Passwortbestätigung fehlgeschlagen', protokoll_aufbewahrung: 'Aufbewahrung', protokoll_groesse: 'Aufbewahrung', protokoll_pruefung: 'Protokoll-Prüfung',
+    oidc_ablauf: 'Sitzung abgelaufen', oidc_ohne_konto: 'Anmeldung ohne Mitarbeiterkonto', oidc_stufe: 'Zweite Stufe angefordert', oidc_verknuepft: 'Zentrale Anmeldung verknüpft', notfall: 'Notfallmodus', modul_freigabe: 'Modul-Freigabe', modul_tester: 'Modul-Tester',
+    einzelangebot: 'Einzelangebot', containerimport: 'Container-Import', controlling: 'Controlling', crm: 'CRM', hr: 'HR', leergut: 'Leergut', marketing: 'Marketing', qs: 'QM-System', rewe: 'REWE' };
   function draftSummary(d) {
     let p = 0, n = 0, r = 0, o = 0;
     for (const c of d || []) { const f = c.k.split('|')[1]; if (f === 'price' || String(f).startsWith('v:')) p++; else if (f === '+') n++; else if (f === '-') r++; else o++; }

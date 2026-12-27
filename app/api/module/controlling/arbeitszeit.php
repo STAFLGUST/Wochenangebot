@@ -17,8 +17,9 @@ declare(strict_types=1);
    späterer Import sie wieder enthält. Beginnt die nächste Datei erst danach, warnt die Vorschau; die Kennzahlen nennen offene Tage.
    Kennzahlen gibt es zweimal: „laut Zeiterfassung“ (alle Tage) und „bereinigt“ (nur Tage ohne Stempelfehler).
 
-   Dokumente: ARBEITSZEIT (Verzeichnis: Mitarbeiter, Jahre, Importverlauf, Revision) und ARBEITSZEIT/JJJJ (Tage des Jahres).
-   Ein Import ersetzt den Zeitraum seiner Datei (erster bis letzter Tag); Tage davor und danach bleiben. Das Verzeichnis
+   Dokumente: ARBEITSZEIT (Verzeichnis: Mitarbeiter mit Abteilung und Tag der Angabe, Jahre, Importverlauf, Revision) und ARBEITSZEIT/JJJJ (Tage des Jahres).
+   Ein Import ersetzt den Zeitraum seiner Datei (erster bis letzter Tag); Tage davor und danach bleiben, ebenso der gespeicherte
+   Stand eines Tages, dessen Zeile in der Datei nicht lesbar ist. Das Verzeichnis
    entscheidet, welche Jahre gelten: die Übernahme schreibt erst die Jahresdokumente, dann das Verzeichnis und löscht leer
    gewordene Jahre zuletzt; die Auswertung liest nur Jahre, die im Verzeichnis stehen. Ein abgebrochener Import kann so
    höchstens ein Jahresdokument ohne Verzeichniseintrag hinterlassen (der nächste Import des Zeitraums überschreibt es). */
@@ -112,7 +113,8 @@ function az_fehler(array $t): array
 
 /* ---------- Zeitbericht lesen (Importzentrale: daten = { blaetter: [{ name, grid }] }) ---------- */
 
-/* Ergebnis: tage (Schlüssel „pid|JJJJ-MM-TT“ → Tag), personen (pid → name, nr, abt), von, bis, fehler (Zeilen), zeilen (gelesen) */
+/* Ergebnis: tage (Schlüssel „pid|JJJJ-MM-TT“ → Tag), personen (pid → name, nr, abt, abtTag = Tag dieser Angabe), von, bis, fehler (Zeilen),
+   unlesbar (Schlüssel der Tage, die in der Datei stehen, aber nicht lesbar sind), zeilen (gelesen) */
 function az_zeitbericht(array $e): array
 {
     $grid = $e['blaetter'][0]['grid'] ?? null;
@@ -132,7 +134,7 @@ function az_zeitbericht(array $e): array
     if ($spalte === null) throw new InvalidArgumentException('Das ist kein Zeitbericht der Zeiterfassung: Es fehlen Spalten (nötig: Vorname, Nachname, Datum, Hinein, Hinaus, Geplant, Gearbeitete Stunden, Saldo).');
     $wert = fn(array $z, string $f) => isset($spalte[$f]) ? ($z[$spalte[$f]] ?? null) : null;
 
-    $tage = []; $personen = []; $fehler = []; $akt = null; $zeilen = 0;
+    $tage = []; $personen = []; $fehler = []; $unlesbar = []; $akt = null; $zeilen = 0;
     $fehlerZeile = function (int $zeile, string $text, string $schluessel = '') use (&$fehler) {
         $fehler[] = ['zeile' => $zeile, 'schluessel' => $schluessel, 'text' => $text];
     };
@@ -145,29 +147,32 @@ function az_zeitbericht(array $e): array
         $zeilen++;
         $vor = az_text($wert($z, 'vorname'), 60); $nach = az_text($wert($z, 'nachname'), 60); $dRoh = $wert($z, 'datum');
         $k = az_uhrzeit($wert($z, 'kommen')); $g = az_uhrzeit($wert($z, 'gehen'));
-        if ($k === false || $g === false) { $fehlerZeile($nrZeile, 'Uhrzeit von Hinein oder Hinaus nicht lesbar.'); continue; }
-        if ($vor === '' && $nach === '' && ($dRoh === null || $dRoh === '')) {
+        $folge = $vor === '' && $nach === '' && ($dRoh === null || $dRoh === '');
+        if (!$folge) $akt = null;   // auch eine unlesbare Tageszeile beendet den Tag davor: ihre Folgezeilen gehören nicht zu ihm
+        $grund = $k === false || $g === false ? 'Uhrzeit von Hinein oder Hinaus nicht lesbar.' : '';
+        if ($folge) {
             /* Folgezeile: weiterer Stempel des vorigen Tages */
-            if ($akt === null) { $fehlerZeile($nrZeile, 'Stempel ohne Mitarbeiter und Tag (vor der ersten Tageszeile).'); continue; }
+            if ($grund !== '') { $fehlerZeile($nrZeile, $grund); continue; }
+            if ($akt === null) { $fehlerZeile($nrZeile, 'Stempel ohne lesbare Tageszeile davor.'); continue; }
             if ($k !== null || $g !== null) $tage[$akt]['stempel'][] = [$k, $g];
             continue;
         }
-        $akt = null;
         $d = az_datum($dRoh);
         $name = trim($vor . ' ' . $nach);
         if ($name === '') { $fehlerZeile($nrZeile, 'Zeile ohne Namen.'); continue; }
         if ($d === null) { $fehlerZeile($nrZeile, 'Datum nicht lesbar.', $name); continue; }
-        $w = [];
-        foreach (['soll', 'ist', 'abw', 'pause', 'saldo'] as $f) {
-            $m = az_minuten($wert($z, $f));
-            if ($m === false || ($m !== null && abs($m) > 48 * 60)) { $fehlerZeile($nrZeile, 'Stunden nicht lesbar (' . $f . ').', $name); continue 2; }
-            $w[$f] = $m ?? 0;
-        }
-        if ($w['soll'] < 0 || $w['ist'] < 0 || $w['abw'] < 0 || $w['pause'] < 0) { $fehlerZeile($nrZeile, 'Negative Stunden bei Geplant, Gearbeitet, Abwesenheit oder Pause.', $name); continue; }
         $nr = az_text($wert($z, 'nr'), 20);
         if ($nr !== '' && preg_match('/^[0-9A-Za-z._-]{1,20}$/', $nr) !== 1) { $fehlerZeile($nrZeile, 'Mitarbeiternummer ungültig.', $name); continue; }
         $pid = az_person_id($nr, $name);
         $key = $pid . '|' . $d;
+        $w = [];
+        foreach (['soll', 'ist', 'abw', 'pause', 'saldo'] as $f) {
+            $m = az_minuten($wert($z, $f));
+            if ($grund === '' && ($m === false || ($m !== null && abs($m) > 48 * 60))) $grund = 'Stunden nicht lesbar (' . $f . ').';
+            $w[$f] = (int)$m;
+        }
+        if ($grund === '' && ($w['soll'] < 0 || $w['ist'] < 0 || $w['abw'] < 0 || $w['pause'] < 0)) $grund = 'Negative Stunden bei Geplant, Gearbeitet, Abwesenheit oder Pause.';
+        if ($grund !== '') { $unlesbar[$key] = true; $fehlerZeile($nrZeile, $grund, $name . ' ' . az_tag($d)); continue; }
         if (isset($tage[$key])) { $fehlerZeile($nrZeile, 'Tag steht doppelt in der Datei.', $name . ' ' . az_tag($d)); continue; }
         $abt = az_text($wert($z, 'abt'), 40);
         $p = $personen[$pid] ?? ['name' => $name, 'nr' => $nr, 'abt' => '', 'abtTag' => ''];
@@ -183,9 +188,7 @@ function az_zeitbericht(array $e): array
     $heute = date('Y-m-d');   // heute und später: Tag noch nicht abgeschlossen (laufend)
     foreach ($tage as $key => &$t) $t = az_tag_speichern($t, substr($key, -10) >= $heute);
     unset($t);
-    foreach ($personen as &$p) unset($p['abtTag']);
-    unset($p);
-    return ['tage' => $tage, 'personen' => $personen, 'von' => $von, 'bis' => $bis, 'fehler' => $fehler, 'zeilen' => $zeilen];
+    return ['tage' => $tage, 'personen' => $personen, 'von' => $von, 'bis' => $bis, 'fehler' => $fehler, 'unlesbar' => array_diff_key($unlesbar, $tage), 'zeilen' => $zeilen];
 }
 /* Gespeicherte Form eines Tages: [Soll, Ist, Abwesenheit, Pause, Saldo, Stempel, Fehler, laufend] (Minuten) */
 function az_tag_speichern(array $t, bool $laufend): array
@@ -210,7 +213,8 @@ function az_tag(string $d): string { return substr($d, 8, 2) . '.' . substr($d, 
 function az_anzahl(int $n): string { return number_format($n, 0, ',', '.'); }
 function az_stunden(int $min): string { return ($min < 0 ? '−' : '') . sprintf('%d:%02d', intdiv(abs($min), 60), abs($min) % 60) . ' Std.'; }
 
-/* Vergleich Datei ↔ gespeichert im Zeitraum der Datei: je Tag neu/geaendert/unveraendert, gespeicherte Tage ohne Gegenstück entfallen */
+/* Vergleich Datei ↔ gespeichert im Zeitraum der Datei: je Tag neu/geaendert/unveraendert, gespeicherte Tage ohne Gegenstück entfallen;
+   steht der Tag in der Datei und ist nur nicht lesbar, bleibt der gespeicherte */
 function az_vergleich(array $in): array
 {
     $alt = [];
@@ -220,13 +224,13 @@ function az_vergleich(array $in): array
             if ($d >= $in['von'] && $d <= $in['bis']) $alt[$k] = $t;
         }
     }
-    $v = ['neu' => [], 'geaendert' => [], 'unveraendert' => [], 'entfaellt' => []];
+    $v = ['neu' => [], 'geaendert' => [], 'unveraendert' => [], 'entfaellt' => [], 'bleibt' => []];
     foreach ($in['tage'] as $k => $t) {
         if (!isset($alt[$k])) $v['neu'][] = $k;
         elseif ($alt[$k] !== $t) $v['geaendert'][] = $k;
         else $v['unveraendert'][] = $k;
     }
-    foreach ($alt as $k => $_) if (!isset($in['tage'][$k])) $v['entfaellt'][] = $k;
+    foreach ($alt as $k => $_) if (!isset($in['tage'][$k])) $v[isset($in['unlesbar'][$k]) ? 'bleibt' : 'entfaellt'][] = $k;
     return $v;
 }
 
@@ -253,11 +257,11 @@ function arbeitszeit_import_vorschau(array $e, array $me): array
     foreach ($in['tage'] as $t) if ($t[6]) { $fehlerTage++; foreach ($t[6] as $c) $codes[$c] = ($codes[$c] ?? 0) + 1; }
     $h = [];
     $h[] = ['stufe' => 'info', 'text' => 'Zeitraum der Datei: ' . az_tag($in['von']) . ' – ' . az_tag($in['bis']) . ', ' . az_anzahl(count($in['personen'])) . ' Mitarbeiter, '
-        . az_anzahl(count($in['tage'])) . ' Tage. Gespeicherte Tage dieses Zeitraums werden ersetzt, Tage davor und danach bleiben.'];
+        . umsatzdaten_zahlwort(count($in['tage']), 'Tag', 'Tage') . '. Gespeicherte Tage dieses Zeitraums werden ersetzt, Tage davor und danach bleiben.'];
     if ($fehlerTage) {
         arsort($codes);
-        $h[] = ['stufe' => 'warn', 'text' => az_anzahl($fehlerTage) . ' Tage mit Stempelfehlern (' . implode(', ', array_map(fn($c) => AZ_FEHLER[$c] . ' ' . az_anzahl($codes[$c]), array_keys($codes)))
-            . '). Sie werden übernommen, in der Auswertung markiert und nicht in den bereinigten Saldo gerechnet – nichts wird geschätzt.'];
+        $h[] = ['stufe' => 'warn', 'text' => umsatzdaten_zahlwort($fehlerTage, 'Tag', 'Tage') . ' mit Stempelfehlern (' . implode(', ', array_map(fn($c) => AZ_FEHLER[$c] . ' ' . az_anzahl($codes[$c]), array_keys($codes)))
+            . '). ' . ($fehlerTage === 1 ? 'Er wird' : 'Sie werden') . ' übernommen, in der Auswertung markiert und nicht in den bereinigten Saldo gerechnet – nichts wird geschätzt.'];
     }
     $laufend = count(array_filter($in['tage'], fn($t) => $t[7] === 1));
     $h[] = ['stufe' => 'info', 'text' => ($laufend === 1 ? '1 Tag ab heute gilt als noch nicht abgeschlossen und wird erst gewertet, wenn ein späterer Import ihn wieder enthält. '
@@ -272,8 +276,9 @@ function arbeitszeit_import_vorschau(array $e, array $me): array
         . ' noch nicht abgeschlossen (ab ' . az_tag(min($offen)) . ') und ' . (count($offen) === 1 ? 'zählt' : 'zählen') . ' so in keiner Summe – bitte den Zeitbericht ab diesem Tag exportieren.'];
     $ohneNr = count(array_filter($in['personen'], fn($p) => $p['nr'] === ''));
     if ($ohneNr) $h[] = ['stufe' => 'info', 'text' => az_anzahl($ohneNr) . ' Mitarbeiter ohne Mitarbeiternummer – sie werden über den Namen zugeordnet. Ändert sich der Name, entsteht ein neuer Eintrag.'];
-    if ($n['entfaellt']) $h[] = ['stufe' => 'warn', 'text' => az_anzahl($n['entfaellt']) . ' gespeicherte Tage im Zeitraum stehen nicht mehr in der Datei und werden gelöscht.'];
-    if ($in['fehler']) $h[] = ['stufe' => 'warn', 'text' => az_anzahl(count($in['fehler'])) . ' Zeilen sind nicht lesbar und werden übersprungen.'];
+    if ($n['entfaellt']) $h[] = ['stufe' => 'warn', 'text' => umsatzdaten_zahlwort($n['entfaellt'], 'gespeicherter Tag im Zeitraum steht nicht mehr in der Datei und wird', 'gespeicherte Tage im Zeitraum stehen nicht mehr in der Datei und werden') . ' gelöscht.'];
+    if ($in['fehler']) $h[] = ['stufe' => 'warn', 'text' => umsatzdaten_zahlwort(count($in['fehler']), 'Zeile ist nicht lesbar und wird', 'Zeilen sind nicht lesbar und werden') . ' übersprungen.'
+        . ($v['bleibt'] ? ' ' . umsatzdaten_zahlwort(count($v['bleibt']), 'gespeicherter Tag dazu bleibt', 'gespeicherte Tage dazu bleiben') . ' unverändert.' : '')];
     usort($h, fn($a, $b) => ($a['stufe'] === 'warn' ? 0 : 1) <=> ($b['stufe'] === 'warn' ? 0 : 1));
     return ['zahlen' => $n, 'zeilen' => $zeilen, 'hinweise' => $h, 'stand' => $index['rev']];
 }
@@ -285,10 +290,12 @@ function arbeitszeit_import_uebernehmen(array $e, array $me): array
         $index = az_index();
         if ((int)($e['stand'] ?? -1) !== (int)$index['rev']) fail('Die Arbeitszeitdaten wurden inzwischen geändert. Die Vorschau wird neu geladen.', 409);
         $v = az_vergleich($in);
+        // vor dem 27.12.2026 ohne „abtTag“ gespeichert: die Angabe gilt als so jung wie der jüngste gespeicherte Tag
+        $bisher = $index['jahre'] ? end($index['jahre'])['bis'] : '';
         $loeschen = [];
         for ($j = (int)substr($in['von'], 0, 4); $j <= (int)substr($in['bis'], 0, 4); $j++) {
             $jahr = (string)$j;
-            $tage = array_filter(az_jahr_lesen($jahr), fn($k) => substr($k, -10) < $in['von'] || substr($k, -10) > $in['bis'], ARRAY_FILTER_USE_KEY);
+            $tage = array_filter(az_jahr_lesen($jahr), fn($k) => substr($k, -10) < $in['von'] || substr($k, -10) > $in['bis'] || isset($in['unlesbar'][$k]), ARRAY_FILTER_USE_KEY);
             foreach ($in['tage'] as $k => $t) if (substr($k, -10, 4) === $jahr) $tage[$k] = $t;
             ksort($tage);
             if ($tage) {
@@ -301,7 +308,12 @@ function arbeitszeit_import_uebernehmen(array $e, array $me): array
             }
         }
         ksort($index['jahre']);
-        foreach ($in['personen'] as $pid => $p) $index['personen'][$pid] = $p;
+        foreach ($in['personen'] as $pid => $p) {
+            $alt = $index['personen'][$pid] ?? null;
+            // ein älterer Zeitraum und Tage ohne Angabe setzen die Abteilung nicht zurück
+            if ($alt && $alt['abt'] !== '' && $p['abtTag'] < ($alt['abtTag'] ?? $bisher)) $p = ['abt' => $alt['abt'], 'abtTag' => $alt['abtTag'] ?? $bisher] + $p;
+            $index['personen'][$pid] = $p;
+        }
         $zahlen = ['neu' => count($v['neu']), 'geaendert' => count($v['geaendert']), 'entfaellt' => count($v['entfaellt']), 'unveraendert' => count($v['unveraendert'])];
         array_unshift($index['importe'], ['t' => now(), 'von' => $in['von'], 'bis' => $in['bis'], 'quelle' => s($e['quelle'] ?? '', 120) ?? '', 'wer' => $me['name'] ?? $me['username'] ?? '',
                                           'personen' => count($in['personen']), 'tage' => count($in['tage'])] + $zahlen);
@@ -316,7 +328,7 @@ function arbeitszeit_import_uebernehmen(array $e, array $me): array
     });
     // Protokoll ohne Namen und Stunden (Personaldaten): nur Zeitraum und Anzahl
     audit('controlling', 'Zeitbericht der Zeiterfassung übernommen: ' . az_tag($in['von']) . ' – ' . az_tag($in['bis']) . ', ' . az_anzahl(count($in['personen'])) . ' Mitarbeiter, '
-        . az_anzahl($erg['zahlen']['neu']) . ' Tage neu, ' . az_anzahl($erg['zahlen']['geaendert']) . ' geändert, ' . az_anzahl($erg['zahlen']['entfaellt']) . ' entfallen');
+        . umsatzdaten_zahlwort($erg['zahlen']['neu'], 'Tag', 'Tage') . ' neu, ' . az_anzahl($erg['zahlen']['geaendert']) . ' geändert, ' . az_anzahl($erg['zahlen']['entfaellt']) . ' entfallen');
     return ['zahlen' => $erg['zahlen'], 'zeilen' => [], 'hinweise' => [], 'stand' => $erg['stand']];
 }
 
@@ -348,7 +360,9 @@ function az_anfrage(array $q, array $index): array
     if ($von > $bis) throw new InvalidArgumentException('Der Zeitraum beginnt nach seinem Ende.');
     if (((int)substr($bis, 0, 4) - (int)substr($von, 0, 4)) * 12 + (int)substr($bis, 5) - (int)substr($von, 5) >= 36) throw new InvalidArgumentException('Höchstens 36 Monate auf einmal.');
     $liste = fn($v, $max, $muster) => array_values(array_unique(array_filter(array_map('trim', explode(',', is_string($v) ? $v : '')), fn($x) => $x !== '' && preg_match($muster, $x) === 1)));
-    $abt = $liste($q['abt'] ?? '', 40, '/^.{1,40}$/u');
+    // Die Seite schickt eine Abteilung; ihr Name kann ein Komma enthalten
+    $wahl = is_string($q['abt'] ?? null) ? $q['abt'] : '';
+    $abt = $wahl !== '' && in_array($wahl, array_column($index['personen'], 'abt'), true) ? [$wahl] : $liste($wahl, 40, '/^.{1,40}$/u');
     $p = $liste($q['p'] ?? '', 40, '/^p[0-9a-f]{12}$/');
     return ['von' => $von, 'bis' => $bis, 'abt' => $abt, 'p' => $p];
 }

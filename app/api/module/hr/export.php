@@ -85,7 +85,7 @@ const HR_XL_TITEL = 'F2F2F2';
 const HR_XL_ROT = 'FF0000';
 
 function hr_xl_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv($n - 1, 26)) $s = chr(65 + ($n - 1) % 26) . $s; return $s; }
-function hr_xl_text(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES, 'UTF-8'); }
+function hr_xl_text(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8'); }
 
 /* Ein Monatsblatt (sheet-XML) */
 function hr_xl_blatt(array $m, HrStile $st): string

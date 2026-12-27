@@ -77,9 +77,8 @@ jobs:
           php --version | head -1
           find app deploy -name '*.php' ! -path 'app/api/geo/*' -print0 | xargs -0 -n1 php -l
       - name: JavaScript-Syntax
-        run: |
-          for f in app/assets/*.js dashboard/*.js tests/unit/*.js; do node --check "$f"; done
-          find app/assets/vendor -name '*.js' -print0 | xargs -0 -n1 node --check   # auch in Unterordnern (maplibre, pmtiles, pdfjs)
+        # alle Ordner: auch die Module (app/module), app/sw.js und die Bibliotheken unter app/assets/vendor
+        run: find app dashboard tests/unit -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Shell-Skripte (shellcheck)
         run: shellcheck --severity=warning deploy/*.sh deploy/*/*.sh tests/deploy/*.sh
       - name: Caddy-Konfiguration mit echtem Parser prüfen
@@ -103,6 +102,8 @@ jobs:
         run: python3 tests/deploy/test_zwischenspeichern.py
       - name: bunny.net vor dem Server mit echtem Caddy (Besucher-IP nur mit Schlüssel, Sperre, Server selbst erlaubt)
         run: python3 tests/deploy/test_cdn.py
+      - name: Falle für Angriffswerkzeuge mit echtem Caddy (alle Hosts, echte Adressen nie)
+        run: python3 tests/deploy/test_fallen.py
       - name: Container-Images fest über Digest
         run: python3 tests/deploy/test_images.py
       - name: Dashboard-Domains nur als geschützte Platzhalter
@@ -198,6 +199,8 @@ jobs:
         run: |
           /tmp/trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL tests/requirements.txt
           /tmp/trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL deploy/karte/requirements.txt   # pyosmium (Adressverzeichnis)
+          # pyshp (LandMark-Karte): Trivy erkennt nur Dateien, die genau requirements.txt heißen – ohne das Muster prüfte es still nichts
+          /tmp/trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --file-patterns 'pip:landmark-requirements\.txt' deploy/karte/landmark-requirements.txt
       - name: Container-Images auf bekannte Lücken prüfen (Bericht)
         # Kundenseite und Caddy (docker-compose.yml) sowie Keycloak und PostgreSQL der zentralen Anmeldung; das selbst gebaute
         # Anwendungs-Image (stafl-app) prüft der Auftrag „image“ (kritisch blockiert)
@@ -309,6 +312,8 @@ jobs:
         run: sh tests/deploy/test_speicher.sh
       - name: Grundhärtung des Servers prüfen (deploy/server-pruefen.sh, nur lesend, mit Platzhaltern)
         run: sh tests/deploy/test_server_pruefen.sh
+      - name: Server-Ereignisse ins Sicherheitszentrum (deploy/server-ereignisse.sh, mit Platzhaltern und echtem PHP)
+        run: sh tests/deploy/test_server_ereignisse.sh
       - name: Externe Kopie der Datensicherung (deploy/sicherung-extern.sh) – mit echtem restic, lokal und über SFTP (sftp-server)
         env:
           WA_RESTIC_PFLICHT: "1"

@@ -187,7 +187,11 @@ d = json.load(open(sys.argv[1])); basis = json.load(open(sys.argv[2]))['services
 app, ma, was = s['app'], s['app-mitarbeiter'], sys.argv[3]
 ziele = lambda x: {v['target'] for v in x.get('volumes', [])}
 if was == 'kunden-geheimnisse':
-    assert not [k for k in app['environment'] if k.startswith(('OIDC_', 'WA_KONTEN', 'WHISP_', 'VISEC_'))], app['environment'].keys()
+    # Positivliste: eine neue Variable der Kundenseite wird hier bewusst eingetragen – und nur, wenn sie kein Geheimnis ist (die
+    # Postfach-Werte sind dort leer, siehe postausgang-kunde)
+    erlaubt = {'DOMAIN', 'PHP_INI_SCAN_DIR', 'WA_EIGENE_ANMELDUNG', 'WA_INSTALLED', 'WA_POSTAUSGANG', 'WA_PWNED_URL', 'WA_TRUSTED_PROXIES',
+               'MAIL_SMTP_HOST', 'MAIL_SMTP_PORT', 'MAIL_SMTP_SECURE', 'MAIL_SMTP_USER', 'MAIL_SMTP_PASS', 'MAIL_FROM', 'MAIL_FROM_NAME', 'MAIL_REPLY_TO'}
+    assert set(app['environment']) <= erlaubt, sorted(set(app['environment']) - erlaubt)
 elif was == 'kunden-dateien':
     # Anwendung, Datenordner und die beiden Härtungsdateien (nur lesend) – kein Dashboard, keine Keycloak-Hosts, keine Geheimnisse
     assert ziele(app) == {'/var/www/html', '/var/www/html/data', '/usr/local/etc/php/kunde.d/zz-kunde.ini',
@@ -241,7 +245,7 @@ elif was == 'postausgang-dienst':
     assert p.get('read_only') is True and 'no-new-privileges:true' in p.get('security_opt', []) and float(p['cpus']) > 0 and int(p['mem_limit']) > 0
 PY
 }
-pruefe_json kunden-geheimnisse && ok "Kundenseite (app): keine Anmelde-Geheimnisse, kein Konten-Dienstkonto (ADR-007)" || nein "Kundenseite enthält Anmelde-Geheimnisse"
+pruefe_json kunden-geheimnisse && ok "Kundenseite (app): nur die erlaubten Variablen, keine Geheimnisse (ADR-007)" || nein "Kundenseite bekommt eine nicht erlaubte Variable"
 pruefe_json kunden-dateien && ok "Kundenseite (app): nur Anwendung und Datenordner, kein Dashboard, keine Keycloak-Hosts" || nein "Kundenseite: zusätzliche Dateien eingebunden"
 pruefe_json kunden-netz && ok "Netze: Kundenseite nur mit Caddy im Netz kunde (ohne Ausgang); Mitarbeiter-Hosts und Keycloak im Netz intern" || nein "Netze der Container-Trennung"
 pruefe_json kunden-haertung && ok "Kundenseite gehärtet: www-data ohne Sonderrechte, nur lesbar, /tmp und /run ohne Ausführung, no-new-privileges, PHP-Härtung nur dort, Grenzen für CPU/Speicher/Prozesse" || nein "Härtung der Kundenseite"

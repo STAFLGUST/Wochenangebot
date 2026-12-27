@@ -620,50 +620,90 @@ function qs_perioden(string $intervall, string $ab, string $bis): array
     for ($d = $ab; $d <= $bis && count($out) < 1000; $d = qs_plus_tage(qs_periode_ende($art, $d), 1)) $out[] = [qs_periode($art, $d), qs_periode_ende($art, $d)];
     return $out;
 }
-/* Fälligkeit einer Prüfung.
-   Kalender (täglich, wöchentlich, monatlich): offen = aktuelle Periode ohne Nachweis; versäumt = vergangene Perioden seit
-   „ab“ (erste Fälligkeit, sonst Anlage der Prüfung) ohne Nachweis, höchstens die letzten 1000 Perioden (dann ab `versaeumtAb`);
-   Quote über das Fenster (30 Tage, 12 Wochen, 12 Monate).
-   Rollend (vierteljährlich und länger): nächste = letzter Nachweis + Intervall, ohne Nachweis die erste Fälligkeit (sonst sofort).
-   „bei Bedarf“ und inaktive Prüfungen haben keine Fälligkeit. Ampel: rot = überfällig bzw. letzte Periode versäumt,
-   gelb = jetzt fällig bzw. bald fällig, grün = erledigt bzw. später fällig. */
-/* Verlauf der letzten 6 Monate und des laufenden Monats für den Jahresplan: je Monat fällige Perioden (nur Kalender-
-   Intervalle; die laufende, noch offene Periode zählt nicht), davon erfüllt (bzw. Anzahl Nachweise), Abweichung ja/nein */
-function qs_monatsverlauf(array $eigene, string $heute, ?string $iv, string $ab, array $erledigt): array
+/* Frühester Tag, ab dem qs_perioden bis $bis höchstens 1000 Perioden liefert */
+function qs_perioden_seit(string $art, string $bis): string
 {
-    $out = [];
-    $start = qs_plus_monate(substr($heute, 0, 8) . '01', -6);
-    for ($m = $start; $m <= $heute; $m = qs_plus_monate($m, 1)) {
-        $key = substr($m, 0, 7);
-        $ende = min(qs_periode_ende('monat', $m), $heute);
-        $row = ['m' => $key, 'faellig' => null, 'erfuellt' => 0, 'abweichung' => false];
-        foreach ($eigene as $n) if (substr((string)$n['datum'], 0, 7) === $key) {
-            if ($n['ergebnis'] === 'abweichung') $row['abweichung'] = true;
-            if ($iv === null) $row['erfuellt']++;
-        }
-        if ($iv !== null) {
-            $von = max($m, $ab);
-            $per = $von <= $ende ? array_filter(qs_perioden($iv, $von, $ende), function ($x) use ($m, $ende, $heute, $erledigt) {
-                return $x[1] >= $m && $x[1] <= $ende && ($x[1] < $heute || isset($erledigt[$x[0]]));
-            }) : [];
-            $row['faellig'] = count($per);
-            $row['erfuellt'] = count(array_filter($per, function ($x) use ($erledigt) { return isset($erledigt[$x[0]]); }));
-        }
-        $out[] = $row;
+    return $art === 'tag' ? qs_plus_tage($bis, -999) : ($art === 'woche' ? qs_plus_tage($bis, -999 * 7) : qs_plus_monate(substr($bis, 0, 8) . '01', -999));
+}
+/* Beginn einer Prüfung mit Kalender-Intervall: „ab wann“, sonst die Anlage */
+function qs_pruefung_ab(array $p, string $heute): string { return (string)($p['start'] ?? '') ?: ortstag((string)($p['erstellt']['t'] ?? $heute)); }
+/* Perioden eines Kalender-Intervalls von $von bis zum Stichtag $bis, die zählen: [Periode, Ende, erfüllt] – vorbei oder schon mit Nachweis */
+function qs_perioden_bewertet(array $p, array $eigene, string $von, string $bis, string $heute): array
+{
+    $iv = (string)$p['intervall']; $art = QS_KALENDER[$iv]; $erledigt = []; $out = [];
+    foreach ($eigene as $n) if ($n['datum'] <= $bis) $erledigt[qs_periode($art, $n['datum'])] = true;
+    foreach (qs_perioden($iv, max($von, qs_pruefung_ab($p, $heute)), $bis) as [$per, $ende]) {
+        $ok = isset($erledigt[$per]) && $per !== ($p['ohne'] ?? '');   // „ohne“: qs_intervall_abschnitte
+        if ($ok || ($ende <= $bis && $ende < $heute)) $out[] = [$per, $ende, $ok];
     }
     return $out;
 }
+/* Intervall geändert: das bisherige mit seinem „ab wann“ und dem letzten Tag in „frueher“ festhalten. Galt es noch nicht (heute angelegt und ohne
+   Nachweis aus der Zeit davor, heute schon einmal geändert, beginnt erst später), ist es eine Korrektur ohne Eintrag. $eigene: Nachweise, neueste zuerst */
+function qs_intervall_wechsel(array $alt, array $neu, array $eigene, string $heute): array
+{
+    if ($alt['intervall'] === $neu['intervall']) return $neu;
+    $frueher = $alt['frueher'] ?? []; $letztes = end($frueher); $gestern = qs_plus_tage($heute, -1);
+    $seit = $letztes ? qs_plus_tage($letztes['bis'], 1) : ($eigene && end($eigene)['datum'] < $heute ? '' : ortstag((string)($alt['erstellt']['t'] ?? '')));
+    if (max($seit, (string)($alt['start'] ?? '')) <= $gestern) $frueher[] = ['intervall' => $alt['intervall'], 'start' => (string)($alt['start'] ?? ''), 'bis' => $gestern];
+    elseif ($letztes && $letztes['intervall'] === $neu['intervall']) array_pop($frueher);
+    return ($frueher ? ['frueher' => $frueher] : []) + array_diff_key($neu, ['frueher' => true]);
+}
+/* Prüfung in Abschnitte mit gleichem Intervall geteilt, ältester zuerst: [Prüfung mit dem Intervall und Beginn des Abschnitts, Nachweise dafür, erster Tag
+   ('' = von Anfang an), letzter Tag ('' = läuft)]. So zählt die Vergangenheit mit dem damaligen Intervall; ohne „frueher“ ein Abschnitt.
+   Längere Intervalle rechnen im neuen Abschnitt ab dem letzten Nachweis davor, fällig aber frühestens am Tag der Änderung. */
+function qs_intervall_abschnitte(array $p, array $eigene): array
+{
+    $out = []; $seit = '';
+    foreach (array_merge($p['frueher'] ?? [], [['intervall' => (string)($p['intervall'] ?? ''), 'start' => (string)($p['start'] ?? ''), 'bis' => '']]) as $a) {
+        $n = $a['bis'] === '' ? $eigene : array_values(array_filter($eigene, function ($x) use ($a) { return $x['datum'] <= $a['bis']; }));
+        $start = $a['start'];
+        if ($seit !== '' && isset(QS_ROLLEND[$a['intervall']])) {
+            $neu = array_values(array_filter($n, function ($x) use ($seit) { return $x['datum'] >= $seit; }));
+            if (count($neu) < count($n)) $start = max($seit, qs_plus_monate($n[count($neu)]['datum'], QS_ROLLEND[$a['intervall']]));   // neueste zuerst
+            $n = $neu;
+        } elseif ($seit !== '') $start = max($start, $seit);
+        $out[] = [['intervall' => $a['intervall'], 'start' => $start] + $p, $n, $seit, $a['bis']];
+        $seit = $a['bis'] === '' ? '' : qs_plus_tage($a['bis'], 1);
+    }
+    // in derselben Woche bzw. demselben Monat zurück zum früheren Intervall: die Periode zählt nur im späteren Abschnitt
+    foreach ($out as $i => [$q]) if ($art = QS_KALENDER[$q['intervall']] ?? '')
+        for ($j = 0; $j < $i; $j++) if ((QS_KALENDER[$out[$j][0]['intervall']] ?? '') === $art && qs_periode($art, $out[$j][3]) === qs_periode($art, $q['start'])) $out[$j][0]['ohne'] = qs_periode($art, $q['start']);
+    return $out;
+}
+/* Verlauf der letzten 6 Monate und des laufenden Monats für den Jahresplan: je Monat fällige Perioden (nur Kalender-
+   Intervalle; die laufende, noch offene Periode zählt nicht), davon erfüllt (bzw. Anzahl Nachweise), Abweichung ja/nein.
+   $abschnitte: qs_intervall_abschnitte, null ohne Kalender-Intervall */
+function qs_monatsverlauf(array $eigene, string $heute, ?array $abschnitte): array
+{
+    $out = [];
+    $start = qs_plus_monate(substr($heute, 0, 8) . '01', -6);
+    for ($m = $start; $m <= $heute; $m = qs_plus_monate($m, 1)) $out[substr($m, 0, 7)] = ['m' => substr($m, 0, 7), 'faellig' => $abschnitte === null ? null : 0, 'erfuellt' => 0, 'abweichung' => false];
+    foreach ($eigene as $n) if ($n['ergebnis'] === 'abweichung' && isset($out[substr($n['datum'], 0, 7)])) $out[substr($n['datum'], 0, 7)]['abweichung'] = true;
+    foreach ($abschnitte ?? [[['intervall' => ''], $eigene, '', '']] as [$p, $n, , $bis]) {
+        if (!isset(QS_KALENDER[$p['intervall']])) {
+            foreach ($n as $x) if (isset($out[substr($x['datum'], 0, 7)])) $out[substr($x['datum'], 0, 7)]['erfuellt']++;
+            continue;
+        }
+        foreach (qs_perioden_bewertet($p, $n, $start, $bis ?: $heute, $heute) as [, $ende, $ok]) if ($ende <= $heute) {
+            $out[substr($ende, 0, 7)]['faellig']++;
+            if ($ok) $out[substr($ende, 0, 7)]['erfuellt']++;
+        }
+    }
+    return array_values($out);
+}
 function qs_faelligkeit(array $p, array $eigene, string $heute): array
 {
-    $f = qs_faelligkeit_kern($p, $eigene, $heute);
-    $iv = (string)($p['intervall'] ?? '');
-    $kal = isset(QS_KALENDER[$iv]) && !empty($p['aktiv']);
-    $erledigt = [];
-    if ($kal) foreach ($eigene as $n) if ($n['datum'] <= $heute) $erledigt[qs_periode(QS_KALENDER[$iv], $n['datum'])] = true;
-    $ab = (string)($p['start'] ?? '') ?: ortstag((string)($p['erstellt']['t'] ?? $heute));
-    $f['monate'] = qs_monatsverlauf($eigene, $heute, $kal ? $iv : null, $ab, $erledigt);
-    return $f;
+    $kal = isset(QS_KALENDER[(string)($p['intervall'] ?? '')]) && !empty($p['aktiv']);
+    return qs_faelligkeit_kern($p, $eigene, $heute) + ['monate' => qs_monatsverlauf($eigene, $heute, $kal ? qs_intervall_abschnitte($p, $eigene) : null)];
 }
+/* Fälligkeit einer Prüfung.
+   Kalender (täglich, wöchentlich, monatlich): offen = aktuelle Periode ohne Nachweis; versäumt = vergangene Perioden seit
+   „ab“ (erste Fälligkeit, sonst Anlage der Prüfung) ohne Nachweis, höchstens die letzten 1000 Perioden (dann ab `versaeumtAb`);
+   Quote über das Fenster (30 Tage, 12 Wochen, 12 Monate). Vor einem Intervallwechsel zählen die Perioden des damaligen Intervalls.
+   Rollend (vierteljährlich und länger): nächste = letzter Nachweis + Intervall, ohne Nachweis die erste Fälligkeit (sonst sofort).
+   „bei Bedarf“ und inaktive Prüfungen haben keine Fälligkeit. Ampel: rot = überfällig bzw. letzte Periode versäumt,
+   gelb = jetzt fällig bzw. bald fällig, grün = erledigt bzw. später fällig. */
 function qs_faelligkeit_kern(array $p, array $eigene, string $heute): array
 {
     $letzter = $eigene[0] ?? null;
@@ -671,35 +711,39 @@ function qs_faelligkeit_kern(array $p, array $eigene, string $heute): array
             'art' => '', 'naechste' => '', 'restTage' => null, 'ampel' => '', 'offen' => false, 'versaeumt' => [], 'versaeumtAnzahl' => 0, 'versaeumtAb' => '', 'quote' => null];
     $iv = (string)($p['intervall'] ?? '');
     if (empty($p['aktiv']) || $iv === 'anlass' || (!isset(QS_KALENDER[$iv]) && !isset(QS_ROLLEND[$iv]))) return $out;
+    $frueher = qs_intervall_abschnitte($p, $eigene);
+    [$p, $eigene] = array_pop($frueher);   // ab hier der laufende Abschnitt
     if (isset(QS_KALENDER[$iv])) {
         $art = QS_KALENDER[$iv];
         $out['art'] = 'kalender';
+        $alle = [];   // abgeschlossene Perioden [Periode, Ende, erfüllt]
+        foreach ($frueher as [$q, $n, , $bis]) if (isset(QS_KALENDER[$q['intervall']])) {
+            $seit = qs_perioden_seit(QS_KALENDER[$q['intervall']], $bis);
+            if ($out['versaeumtAb'] === '' && qs_pruefung_ab($q, $heute) < $seit) $out['versaeumtAb'] = $seit;
+            array_push($alle, ...qs_perioden_bewertet($q, $n, $seit, $bis, $heute));
+        }
         $erledigt = [];
         foreach ($eigene as $n) if ($n['datum'] <= $heute) $erledigt[qs_periode($art, $n['datum'])] = true;
-        $ab = (string)($p['start'] ?? '');
-        if ($ab === '') $ab = ortstag((string)($p['erstellt']['t'] ?? $heute));
+        $ab = qs_pruefung_ab($p, $heute);
+        // qs_perioden liefert höchstens 1000 Perioden: lange Zeiträume vom Ende her zählen, damit die laufende Periode dabei ist
+        $seit = qs_perioden_seit($art, $heute);
+        if ($ab < $seit) { $ab = $art === 'woche' ? qs_plus_tage($seit, 1 - (int)qs_dt($seit)->format('N')) : $seit; $out['versaeumtAb'] = $ab; }
+        $laufend = qs_perioden($iv, $ab, $heute);
+        $aktuell = null;
+        if ($laufend && $laufend[count($laufend) - 1][1] >= $heute) $aktuell = array_pop($laufend);   // laufende Periode (heute bzw. diese Woche/dieser Monat)
+        foreach ($laufend as [$per, $ende]) $alle[] = [$per, $ende, isset($erledigt[$per])];
+        $vers = array_column(array_filter($alle, function ($x) { return !$x[2]; }), 0);
+        $out['versaeumtAnzahl'] = count($vers);
+        $out['versaeumt'] = array_slice(array_reverse($vers), 0, QS_MAX_VERSAEUMT);
+        $fenster = qs_plus_tage($heute, -QS_KALENDER_FENSTER[$art]);
+        $imFenster = array_filter($alle, function ($x) use ($fenster) { return $x[1] > $fenster; });
+        if ($imFenster) $out['quote'] = ['erfuellt' => count(array_filter(array_column($imFenster, 2))), 'faellig' => count($imFenster)];
         if ($ab > $heute) {   // beginnt erst später
             $erste = qs_perioden($iv, $ab, qs_plus_tage($ab, 40))[0] ?? null;
             $out['naechste'] = $erste ? $erste[1] : $ab; $out['restTage'] = qs_tage_bis($heute, $out['naechste']); $out['ampel'] = 'gruen';
             return $out;
         }
-        // qs_perioden liefert höchstens 1000 Perioden: lange Zeiträume vom Ende her zählen, damit die laufende Periode dabei ist
-        $seit = $art === 'tag' ? qs_plus_tage($heute, -999) : ($art === 'woche' ? qs_plus_tage($heute, -999 * 7) : qs_plus_monate(substr($heute, 0, 8) . '01', -999));
-        if ($ab < $seit) { $ab = $art === 'woche' ? qs_plus_tage($seit, 1 - (int)qs_dt($seit)->format('N')) : $seit; $out['versaeumtAb'] = $ab; }
-        $alle = qs_perioden($iv, $ab, $heute);
-        $aktuell = null;
-        if ($alle && $alle[count($alle) - 1][1] >= $heute) $aktuell = array_pop($alle);   // laufende Periode (heute bzw. diese Woche/dieser Monat)
-        $vers = [];
-        foreach ($alle as [$per, $ende]) if (!isset($erledigt[$per])) $vers[] = $per;
-        $out['versaeumtAnzahl'] = count($vers);
-        $out['versaeumt'] = array_slice(array_reverse($vers), 0, QS_MAX_VERSAEUMT);
-        $fenster = qs_plus_tage($heute, -QS_KALENDER_FENSTER[$art]);
-        $imFenster = array_values(array_filter($alle, function ($x) use ($fenster) { return $x[1] > $fenster; }));
-        if ($imFenster) {
-            $ok = count(array_filter($imFenster, function ($x) use ($erledigt) { return isset($erledigt[$x[0]]); }));
-            $out['quote'] = ['erfuellt' => $ok, 'faellig' => count($imFenster)];
-        }
-        $zuletztVersaeumt = $alle && !isset($erledigt[$alle[count($alle) - 1][0]]);
+        $zuletztVersaeumt = $alle && !$alle[count($alle) - 1][2];
         if ($aktuell !== null && !isset($erledigt[$aktuell[0]])) {
             $out['offen'] = true; $out['naechste'] = $aktuell[1]; $out['restTage'] = qs_tage_bis($heute, $aktuell[1]);
             $out['ampel'] = $zuletztVersaeumt ? 'rot' : ($out['restTage'] <= 7 ? 'gelb' : 'gruen');
@@ -711,7 +755,7 @@ function qs_faelligkeit_kern(array $p, array $eigene, string $heute): array
         return $out;
     }
     $out['art'] = 'rollend';
-    $naechste = $letzter ? qs_plus_monate($letzter['datum'], QS_ROLLEND[$iv]) : (string)($p['start'] ?? '');
+    $naechste = $eigene ? qs_plus_monate($eigene[0]['datum'], QS_ROLLEND[$iv]) : (string)($p['start'] ?? '');
     if ($naechste === '') { $out['ampel'] = 'rot'; $out['restTage'] = 0; $out['offen'] = true; return $out; }   // noch nie geprüft, ohne erste Fälligkeit
     $rest = qs_tage_bis($heute, $naechste);
     $vorlauf = QS_VORLAUF[$iv] ?? QS_VORLAUF_STANDARD;

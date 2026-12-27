@@ -9,13 +9,15 @@ gleichnamigen seinen weg, getauschte Namen und nachrückende Ersatznamen weiter 
 (auch über zwei Dateien) und Nummern bekannter Orte gemeldet, nie „von jemand anderem geändert“); Nummern ohne Inhalt („-“)
 lassen keine Farmer zusammenfallen; die eigene Nummer wird nie gespeichert; Gesamtprüfung je Thema nach kritisch und offen;
 archivierte Container werden nicht selbsttätig zugeordnet; ältere Einträge ohne die neuen Felder (GR-006, Rückfall);
-abgeschlossene Container bleiben, wie sie sind (GR-106). Alle Namen und Nummern sind erfunden (GR-007)."""
+abgeschlossene Container bleiben, wie sie sind (GR-106). Oberfläche: Unterlagen einlesen mit Container, Lieferant, Ablage und
+Land, die erst nach der Datei gewählt werden; ungespeicherte Eingaben bleiben beim Eintragen einer Gegenprüfung und werden beim
+Abschließen und Wiederöffnen mitgespeichert. Alle Namen und Nummern sind erfunden (GR-007)."""
 import json
 import os
 from playwright.sync_api import sync_playwright
 from containerimport_hilfe import check, ende, nutzer_anlegen, seite, container_anlegen, container, stand, reiter
 from kunden_hilfe import Client
-from umgebung import SH, shot, storage_raw, storage_write, _json
+from umgebung import SH, WORK, shot, storage_raw, storage_write, _json
 
 A, I, L = nutzer_anlegen()
 A.call('lieferanten_save', {'rev': 0, 'groups': [{'nr': '70012', 'name': 'Frigorifico Beispiel S.A.', 'kurz': 'FRIGOBSP'}], 'quelle': 'Test'})
@@ -138,6 +140,8 @@ check('Steht der Zwilling vor dem gespeicherten Farmer, nimmt er ihm nichts weg:
       zuordnung(v) == [('Davor', ''), ('Solo', solo['id'])] and st == 200 and betrieb('Solo', r)['id'] == solo['id'] and betrieb('Davor', r)['id'] != solo['id'], (zuordnung(v), st, r.get('error')))
 o = I.call('containerimport_eudr_pruefen', {'dateien': [geojson('umbenannt.geojson', ('Neuer Name', -53.8))]})[1]['dateien'][0]['orte'][0]
 check('Ein einzelner Ort mit bekanntem Umriss unter neuem Namen wird weiter am Umriss erkannt (wie bisher)', o['bekannt'] == betrieb('Neu daneben')['id'], o.get('bekannt'))
+v = I.call('containerimport_eudr_pruefen', {'dateien': [geojson('umbenannt.geojson', ('Neuer Name', -53.8))]})[1]
+check('… und die Vorschau sagt, dass sich sein Name ändert', v['dateien'][0]['hinweise'] == [f'Neuer Name: gespeichert als „Neu daneben“ ({betrieb("Neu daneben")["farmerNr"]}) – der Name wird geändert.'], v['dateien'][0]['hinweise'])
 v, st, r = einlesen(geojson('tausch.geojson', ('Tausch A', -53.3), ('Tausch B', -53.2)))
 tausch = {n: betrieb(n, r)['id'] for n in ('Tausch A', 'Tausch B')}
 v = I.call('containerimport_eudr_pruefen', {'dateien': [geojson('tausch.geojson', ('Tausch A', -53.2), ('Tausch B', -53.3))]})[1]
@@ -170,10 +174,92 @@ v = L.call('containerimport_eudr_pruefen', {'dateien': [ort('Punkt Farm', 'K-78'
 check('Ein bekannter Farmer bringt eine Nummer mit, ein neuer Ort hat dieselbe: die Vorschau meldet den neuen (sonst scheiterte das Speichern)',
       zuordnung(v) == [('Punkt Farm', punkt['id'])] and v['dateien'][1]['fehler'] == ['Anders: gleiche Nummer „K-78“ aus den Papieren wie „Punkt Farm“ in dieser Auswahl – nicht übernommen.'],
       (zuordnung(v), [d['fehler'] for d in v['dateien']]))
+# Zwei Tierhalter auf demselben Land: gleicher Umriss, aber jeder mit eigener Nummer aus den Papieren
+einlesen(ort('Estancia Halter', 'H-100', -51.2))
+halter = betrieb('Estancia Halter')
+for name in ('Rancho Halter', 'Estancia Halter'):   # anderer wie gleicher Name
+    v, st, r = einlesen(ort(name, 'H-200' if name == 'Rancho Halter' else 'H-300', -51.2))
+    neu = next((b for b in r.get('betriebe', []) if b['kennung'] in ('H-200', 'H-300') and b['name'] == name), {})
+    check(f'Gleicher Umriss, andere Nummer aus den Papieren („{name}“): ein eigener Farmer mit Hinweis, der gespeicherte behält Name und Nummer',
+          zuordnung(v) == [(name, '')] and any('gleicher Umriss' in h and f'„Estancia Halter“ ({halter["farmerNr"]})' in h for h in v['dateien'][0]['hinweise'])
+          and st == 200 and neu.get('id') != halter['id'] and [b['name'] for b in r['betriebe'] if b['id'] == halter['id'] and b['kennung'] == 'H-100'] == ['Estancia Halter'],
+          (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error'), [(b['name'], b['kennung']) for b in r.get('betriebe', []) if b['id'] == halter['id']]))
+# … und eine Datei ohne Nummern nennt nur einen von ihnen: im Zweifel ein neuer Farmer mit Hinweis, nie der falsche geändert
+einlesen(ort('Rancho Norte', 'G-100', -56.5)); einlesen(ort('Rancho Maria', 'G-200', -56.5))
+norte, maria = betrieb('Rancho Norte'), betrieb('Rancho Maria')
+v, st, r = einlesen(ort('RANCHO  MARIA', '', -56.5))
+check('Zwei Tierhalter, Datei ohne Nummer in anderer Schreibweise: am Namen erkannt, der andere Farmer bleibt unberührt', zuordnung(v) == [('RANCHO  MARIA', maria['id'])] and st == 200
+      and next(b for b in r['betriebe'] if b['id'] == norte['id']) == norte and next(b for b in r['betriebe'] if b['id'] == maria['id'])['kennung'] == 'G-200', (zuordnung(v), st, r.get('error')))
+v, st, r = einlesen(ort('Rancho Mitte', '', -56.5))
+check('… unter einem Namen, den keiner hat: ein eigener Farmer, der Hinweis nennt beide', zuordnung(v) == [('Rancho Mitte', '')] and st == 200
+      and v['dateien'][0]['hinweise'] == [f'Rancho Mitte: gleicher Umriss wie die gespeicherten Farmer „Rancho Norte“ ({norte["farmerNr"]}), „RANCHO  MARIA“ ({maria["farmerNr"]}) – wird als eigener Farmer angelegt.']
+      and next(b for b in r['betriebe'] if b['id'] == norte['id']) == norte, (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error')))
+check('… dieselbe Datei noch einmal trifft ihn wieder', zuordnung(einlesen(ort('Rancho Mitte', '', -56.5))[0]) == [('Rancho Mitte', betrieb('Rancho Mitte')['id'])])
+v, st, r = einlesen(ort('Estancia Halter', '', -51.2))
+check('Zwei Tierhalter mit gleichem Namen und verschiedenen Nummern, Datei ohne Nummer: keiner von beiden wird geändert', zuordnung(v) == [('Estancia Halter', '')] and st == 200
+      and next(b for b in r['betriebe'] if b['id'] == halter['id'])['rev'] == halter['rev'], (zuordnung(v), st, r.get('error')))
+einlesen(ort('Rancho Allein', 'G-300', -56.4)); allein = betrieb('Rancho Allein')
+v = I.call('containerimport_eudr_pruefen', {'dateien': [ort('Estancia Fremd', '', -56.4)]})[1]
+check('Ein Farmer mit Nummer, Datei ohne Nummer mit anderem Namen: nicht umbenannt, sondern neu mit Hinweis', zuordnung(v) == [('Estancia Fremd', '')]
+      and 'gleicher Umriss wie der gespeicherte Farmer „Rancho Allein“' in ' '.join(v['dateien'][0]['hinweise']), (zuordnung(v), v['dateien'][0]['hinweise']))
+v, st, r = einlesen({**ort('', '', -56.4), 'datei': 'ohne Namen.txt'})
+check('… Datei ohne Namen und Nummer: der eine Farmer auf dieser Fläche, Name und Nummer bleiben', zuordnung(v) == [('Rancho Allein', allein['id'])] and st == 200
+      and (betrieb('Rancho Allein')['kennung'], betrieb('Rancho Allein')['rev']) == ('G-300', allein['rev'] + 1), (zuordnung(v), st, r.get('error')))
+# Eigene GeoJSON-Datei für TRACES wieder einlesen: der Ort heißt dort „Name (Nummer)“
+container_anlegen(I, 'P-290090', betriebe=[norte['id'], maria['id'], allein['id'], uno['id']])
+export = I.call('containerimport_eudr_export&sendung=' + container(stand(I), 'P-290090')['id'])[1]['geojson']
+export['features'].reverse()
+vorher = {b['id']: (b['name'], b['kennung']) for b in stand(I)['betriebe']}
+v, st, r = einlesen({'art': 'geojson', 'datei': 'EUDR_P-290090.geojson', 'sha256': 'f' * 64, 'land': 'PY', 'text': json.dumps(export)})
+check('Eigene Datei für TRACES wieder eingelesen: jeder Farmer an Name und Nummer erkannt, auch zwei auf derselben Fläche; Namen und Nummern bleiben',
+      [b for _, b in zuordnung(v)] == [allein['id'], maria['id'], norte['id'], uno['id']] and st == 200 and v['dateien'][0]['hinweise'] == []
+      and {b['id']: (b['name'], b['kennung']) for b in r['betriebe']} == vorher, (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error')))
+# Unterlagen ohne Lieferanten: der gespeicherte bleibt
+mit = geojson('lieferant.geojson', ('Mit Lieferant', -50.7)); einlesen(mit)
+v, st, r = einlesen({**mit, 'lieferant': ''})
+check('Erneut eingelesen ohne Angabe des Lieferanten: der gespeicherte bleibt am Farmer', st == 200 and betrieb('Mit Lieferant', r)['quelle']['lieferant'] == 'Frigorifico Beispiel', (st, betrieb('Mit Lieferant', r)['quelle']))
+# Länge und Breite vertauscht: fällt in jedem Land auf, sonst ginge eine Fläche im Meer oder in der Antarktis an TRACES
+ORTE = {'CO': (-74.1, 4.7), 'EC': (-79.0, -2.0), 'PE': (-75.0, -10.0), 'BY': (27.6, 53.9), 'MX': (-88.0, 20.5), 'NZ': (175.5, -38.0), 'PY': (-57.6, -25.2)}
+
+
+def punkt_in(land, x, y):
+    return {'art': 'koordinaten', 'datei': f'{land}.txt', 'land': land, 'ort': {'name': 'Lage ' + land, 'koordinaten': {'system': 'wgs84', 'punkte': [[x, y]]}}}
+
+
+richtig = [d['orte'][0]['stand'] for d in L.call('containerimport_eudr_pruefen', {'dateien': [punkt_in(k, x, y) for k, (x, y) in ORTE.items()]})[1]['dateien']]
+falsch = [[o['stand'] for o in d['orte']] for d in L.call('containerimport_eudr_pruefen', {'dateien': [punkt_in(k, y, x) for k, (x, y) in ORTE.items()]})[1]['dateien']]
+check('Lage im Land: richtige Koordinaten ohne Befund, vertauschte ein Fehler (oder gleich abgewiesen)', richtig == ['ok'] * 7 and all(x in ([], ['fehler']) for x in falsch), (richtig, dict(zip(ORTE, falsch))))
+# Obergrenze: 1000 Farmer je Datei und je Durchgang; ein MultiPoint zählt mit jedem Punkt
+def punktwolke(datei, n):
+    text = json.dumps({'type': 'Feature', 'properties': {'ProductionPlace': datei}, 'geometry': {'type': 'MultiPoint', 'coordinates': [[-57 + i / 10000, -23.0] for i in range(n)]}})
+    return {'art': 'geojson', 'datei': datei, 'sha256': 'e' * 64, 'land': 'PY', 'text': text}
+
+
+st, r = L.call('containerimport_eudr_pruefen', {'dateien': [punktwolke('genau.geojson', 1000)]})
+st2, r2 = L.call('containerimport_eudr_pruefen', {'dateien': [punktwolke('zuviel.geojson', 1001)]})
+check('MultiPoint: 1000 Punkte werden gelesen, 1001 mit Hinweis „bitte teilen“ abgewiesen', st == 200 and len(r['dateien'][0]['orte']) == 1000
+      and st2 == 200 and r2['dateien'][0]['orte'] == [] and r2['dateien'][0]['fehler'] == ['Mehr als 1000 Flächen in einer Datei – bitte teilen.'], (st, st2, len(r2.get('dateien', [{}])[0].get('orte', []))))
+st, r = L.call('containerimport_eudr_pruefen', {'dateien': [punktwolke('a.geojson', 600), punktwolke('b.geojson', 600)]})
+check('… ebenso zwei Dateien mit zusammen 1200 Punkten: 422 schon beim Prüfen, nicht erst beim Übernehmen', st == 422 and 'einzeln einlesen' in r.get('error', ''), (st, r.get('error')))
+st, r = speichern(*[farmer(f'Zuviel {i}', '', -57.0) for i in range(1001)])
+check('Speichern von mehr als 1000 Farmern: die Meldung nennt den Grund', st == 422 and 'Höchstens 1000 Farmer auf einmal' in r.get('error', ''), (st, r.get('error')))
 alt = betrieb('Allein')
 st, r = speichern({**alt, 'notiz': 'eins'}, {**alt, 'notiz': 'zwei'})
 check('Speichern: derselbe Farmer zweimal in einem Durchgang nennt die Auswahl, nicht „von jemand anderem geändert“',
       st == 422 and r.get('error') == 'Der Farmer „Allein“ steht in dieser Auswahl zweimal. Bitte nur einmal übernehmen.' and betrieb('Allein')['notiz'] == alt['notiz'], (st, r))
+
+# Feld einer neueren Version am Farmer (nach einem Rückfall): Speichern behält es, der Zwischenspeicher der Befunde gilt weiter dem heutigen Umriss
+doc = _json(storage_raw('containerimport-eudr-betriebe'))
+next(b for b in doc['liste'] if b['name'] == 'Estancia Dos')['spaeter'] = {'neu': 1}
+storage_write('containerimport-eudr-betriebe', doc)
+st, r = speichern({**betrieb('Estancia Dos'), 'notiz': 'nochmal'})
+acht = {'type': 'Polygon', 'coordinates': [[[-57.4, -23.0], [-57.39, -23.01], [-57.39, -23.0], [-57.4, -23.01], [-57.4, -23.0]]]}
+alter_umriss = betrieb('Estancia Dos', r)['geometrie']
+st2, r2 = speichern({**betrieb('Estancia Dos', r), 'geometrie': acht})
+gespeichert = next(b for b in _json(storage_raw('containerimport-eudr-betriebe'))['liste'] if b['name'] == 'Estancia Dos')
+check('Felder einer neueren Version bleiben am Farmer erhalten (GR-006), die eigene Nummer wird weiter nicht gespeichert, ein neuer Umriss neu geprüft',
+      st == 200 and st2 == 200 and gespeichert.get('spaeter') == {'neu': 1} and 'nr' not in gespeichert and betrieb('Estancia Dos', r2)['stand'] == 'fehler', (st, st2, sorted(gespeichert)))
+speichern({**betrieb('Estancia Dos'), 'geometrie': alter_umriss})
 
 # ---------- Nummern einem Container zuordnen ----------
 c = container_anlegen(I, 'P-290001', akte='AK-29-1', lieferantNr='70012')
@@ -292,6 +378,128 @@ with sync_playwright() as pw:
     pg.fill('#ci-suche', ''); pg.click('#ci-betriebe tr:has-text("Estancia Dos")'); pg.wait_for_selector('#dlg-betrieb[open]')
     check('Fenster „Farmer“: eigene Nummer und Container', 'F-0002' in pg.inner_text('#dlg-betrieb .dlg-head') and 'Akte AK-29-1 · Partie P-290001' in pg.inner_text('#dlg-betrieb'), pg.inner_text('#dlg-betrieb .dlg-head'))
     pg.context.close()
+
+    # Unterlagen einlesen: Datei zuerst gewählt (die Seite prüft sofort), Container, Lieferant, Ablage und Land erst danach
+    ziel = container_anlegen(I, 'P-290010')
+    ohne_land = os.path.join(WORK, 'spaeter.geojson')
+    with open(ohne_land, 'w', encoding='utf-8') as fh:
+        json.dump({'type': 'Feature', 'properties': {'ProductionPlace': 'Estancia Später'}, 'geometry': farmer('x', '', -58.6, y=-26.6)['geometrie']}, fh)
+    e = seite(br, 'ina', errs, fremd)
+    e.click('#ci-lesen'); e.wait_for_selector('#dlg-lesen[open]')
+    e.set_input_files('#lesen-dateien', ohne_land); e.wait_for_selector('#lesen-ergebnis [data-ort]')
+    e.select_option('#dlg-lesen [name=sendung]', ziel['id']); e.uncheck('#dlg-lesen [name=qm]'); e.fill('#dlg-lesen [name=lieferant]', 'Lieferant danach')
+    shot(e, os.path.join(SH, 'containerimport-einlesen-danach-1280.png'))
+    e.click('#lesen-ok'); e.wait_for_selector('#dlg-lesen', state='hidden')
+    s = stand(I); spaeter = betrieb('Estancia Später', s)
+    check('Einlesen: Container und Lieferant erst nach der Datei gewählt – es gilt, was beim Übernehmen im Fenster steht',
+          container(s, 'P-290010')['betriebe'] == [spaeter['id']] and spaeter['quelle']['lieferant'] == 'Lieferant danach', (container(s, 'P-290010')['betriebe'], spaeter['quelle']))
+    check('Einlesen: Ablage im QM-System danach abgewählt – kein Original abgelegt, die Meldung nennt keins', spaeter['quelle']['qm'] is None and 'QM-System' not in e.inner_text('#ci-toast'), (spaeter['quelle']['qm'], e.inner_text('#ci-toast')))
+    e.reload(); e.wait_for_selector('#ci-app:not([hidden])')
+    e.click('#ci-lesen'); e.wait_for_selector('#dlg-lesen[open]')
+    e.set_input_files('#lesen-dateien', ohne_land); e.wait_for_selector('#lesen-ergebnis [data-ort]')
+    e.select_option('#dlg-lesen [name=land]', 'AR')
+    e.wait_for_function("document.querySelector('#lesen-ergebnis').innerText.includes('Argentinien') && !document.querySelector('#lesen-ok').disabled")
+    e.click('#lesen-ok'); e.wait_for_selector('#dlg-lesen', state='hidden')
+    check('Einlesen: Land nach der Datei geändert – neu geprüft und so übernommen', betrieb('Estancia Später')['land'] == 'AR', betrieb('Estancia Später')['land'])
+    check('Einlesen: Feld Lieferant leer gelassen – der gespeicherte Lieferant bleibt am Farmer', betrieb('Estancia Später')['quelle']['lieferant'] == 'Lieferant danach', betrieb('Estancia Später')['quelle'])
+    e.context.close()
+
+    # Ungespeicherte Eingaben überstehen das Eintragen einer Gegenprüfung und das Abschließen
+    f = seite(br, 'ina', errs, fremd)
+    f.evaluate("window.print = () => {}")
+    farmer_ui = lambda: betrieb('Estancia Dos')
+
+    def farmer_oeffnen():
+        f.click('[data-sicht="betriebe"]'); f.click('#ci-betriebe tr:has-text("Estancia Dos")'); f.wait_for_selector('#dlg-betrieb[open]')
+
+    def gegenpruefung(bemerkung):
+        vorher = f.locator('#dlg-betrieb .ci-pruefungen li').count()
+        f.fill('#dlg-betrieb [name=p_bemerkung]', bemerkung); f.click('#betrieb-pruefung')
+        f.wait_for_function("(n) => document.querySelectorAll('#dlg-betrieb .ci-pruefungen li').length === n + 1", arg=vorher)
+    farmer_oeffnen()
+    f.fill('#dlg-betrieb [name=region]', 'Chaco'); f.fill('#dlg-betrieb [name=notiz]', 'noch nicht gespeichert'); gegenpruefung('erste')
+    check('Fenster „Farmer“: Gegenprüfung eingetragen, ungespeicherte Region und Notiz bleiben stehen',
+          [f.input_value(f'#dlg-betrieb [name={x}]') for x in ('region', 'notiz')] == ['Chaco', 'noch nicht gespeichert'], f.input_value('#dlg-betrieb [name=notiz]'))
+    shot(f, os.path.join(SH, 'containerimport-farmer-pruefung-1280.png'))
+    f.click('#dlg-betrieb button[type=submit]'); f.wait_for_function("document.querySelector('#ci-toast').textContent.includes('Farmer gespeichert')")
+    check('… und lassen sich danach speichern', [farmer_ui()[x] for x in ('region', 'notiz')] == ['Chaco', 'noch nicht gespeichert'], farmer_ui()['notiz'])
+    I.call('containerimport_eudr_betriebe_save', {'betriebe': [{**farmer_ui(), 'notiz': 'von jemand anderem'}]})
+    f.fill('#dlg-betrieb [name=notiz]', 'veraltet'); gegenpruefung('zweite')
+    f.click('#dlg-betrieb button[type=submit]'); f.wait_for_function("/anderem geändert|Farmer gespeichert/.test(document.querySelector('#ci-toast').textContent)")
+    check('Fenster „Farmer“: Hat inzwischen jemand anderes gespeichert, überschreibt Speichern ihn auch nach einer Gegenprüfung nicht',
+          farmer_ui()['notiz'] == 'von jemand anderem' and f.input_value('#dlg-betrieb [name=notiz]') == 'veraltet', (farmer_ui()['notiz'], f.inner_text('#ci-toast')))
+    f.click('#dlg-betrieb .dlg-foot [data-zu]')
+
+    zu = container_anlegen(I, 'P-290020', betriebe=[dos['id']])
+    f.click('[data-sicht="sendungen"]'); f.click('#ci-neu'); f.click('#ci-sendungen tr:has-text("P-290020")'); f.wait_for_selector('#dlg-sendung[open]')
+    f.click('#sendung-abschliessen'); f.wait_for_selector('#dlg-abschluss[open]'); f.click('#dlg-abschluss .dlg-foot [data-zu]')
+    check('Abschließen ohne geänderte Eingaben speichert nichts', container(stand(I), 'P-290020')['rev'] == zu['rev'], container(stand(I), 'P-290020')['rev'])
+    f.fill('#dlg-sendung [name=notiz]', 'erst beim Abschließen'); f.fill('#dlg-sendung [name=mengeKg]', '1.234,5')
+    f.click('#sendung-abschliessen'); f.wait_for_selector('#dlg-abschluss[open]')
+    shot(f, os.path.join(SH, 'containerimport-abschluss-1280.png'))
+    f.click('#dlg-abschluss button[type=submit]'); f.wait_for_selector('#dlg-abschluss', state='hidden')
+    f.wait_for_selector('#sendung-oeffnen')
+    c = container(stand(I), 'P-290020')
+    check('Bewertung abgeschlossen: Notiz und Menge aus dem Fenster sind mitgespeichert', bool(c['abschluss']) and c['notiz'] == 'erst beim Abschließen' and c['mengeKg'] == 1234.5
+          and f.input_value('#dlg-sendung [name=notiz]') == 'erst beim Abschließen', (c['notiz'], c['mengeKg']))
+    f.click('#sendung-druck')
+    heute = '.'.join(reversed(stand(I)['heute'].split('-')))
+    check('Druck einer abgeschlossenen Bewertung: Farmer mit Nummern, Bericht und den Portalen der Gegenprüfung', all(t in f.text_content('#ci-druck') for t in ('Estancia Dos', 'F-0002 / PY-2002', 'einreichbar', f'Global Nature Watch · {heute}')), f.text_content('#ci-druck')[:600])
+    f.fill('#dlg-sendung [name=notiz]', 'nach dem Abschluss'); f.click('#sendung-oeffnen'); f.wait_for_selector('#dlg-abschluss[open]')
+    f.fill('#dlg-abschluss [name=grund]', 'Nachtrag'); f.click('#dlg-abschluss button[type=submit]'); f.wait_for_selector('#sendung-abschliessen')
+    c = container(stand(I), 'P-290020')
+    check('Wieder öffnen: die geänderte Notiz ist mitgespeichert', c['abschluss'] is None and c['notiz'] == 'nach dem Abschluss', c['notiz'])
+    f.fill('#dlg-sendung [name=mengeKg]', 'viel'); f.click('#sendung-abschliessen')
+    f.wait_for_function("document.querySelector('#dlg-abschluss').open || document.querySelector('#ci-toast').textContent.startsWith('Menge')")
+    check('Abschließen mit ungültiger Eingabe: Meldung, kein Abschluss, die Eingabe bleibt', not f.is_visible('#dlg-abschluss') and f.input_value('#dlg-sendung [name=mengeKg]') == 'viel', f.inner_text('#ci-toast'))
+    f.evaluate("document.querySelector('#ci-toast').textContent = ''"); f.press('#dlg-sendung [name=mengeKg]', 'Enter')
+    f.wait_for_function("document.querySelector('#ci-toast').textContent.startsWith('Menge')")
+    check('Speichern abgelehnt: der Cursor bleibt im Feld', f.evaluate('document.activeElement.name') == 'mengeKg', f.evaluate('document.activeElement.outerHTML')[:200])
+    f.fill('#dlg-sendung [name=mengeKg]', '1.234,5')
+
+    # Langsame Verbindung: Was während des Speicherns im Fenster steht, ist auch gespeichert
+    def angehalten(aktion, knopf, feld, text):
+        """Speichern, die Anfrage anhalten, sofort in ein anderes Feld tippen, weiterlaufen lassen → (angehaltene Anfrage, dort gezeigter Text)"""
+        halten = []
+        f.route(f'**/api/?action={aktion}', lambda x: halten.append(x))
+        with f.expect_request(f'**/api/?action={aktion}'):
+            f.click(knopf)
+        f.locator(feld).scroll_into_view_if_needed(); k = f.locator(feld).bounding_box()
+        f.mouse.click(k['x'] + 20, k['y'] + 10); f.keyboard.type(text)
+        return halten[0], f.input_value(feld)
+
+    def weiter(aktion, x):
+        with f.expect_response(lambda y: y.request == x.request):
+            x.continue_()
+        f.unroute(f'**/api/?action={aktion}')
+        f.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+
+    f.fill('#dlg-sendung [name=ware]', 'Rump')
+    x, gezeigt = angehalten('containerimport_eudr_sendung_save', '#dlg-sendung .dlg-foot button[type=submit]', '#dlg-sendung [name=notiz]', ' Ankunft Dienstag')
+    weiter('containerimport_eudr_sendung_save', x); f.wait_for_selector('#sendung-abschliessen')
+    c = container(stand(I), 'P-290020')
+    check('Container: während des Speicherns getippt – nichts erscheint, was nicht gespeichert ist', c['ware'] == 'Rump' and c['notiz'] == gezeigt == f.input_value('#dlg-sendung [name=notiz]'), (gezeigt, c['notiz'], f.input_value('#dlg-sendung [name=notiz]')))
+    reiter(f, 'farmer'); f.fill('#nummern-text', 'N-1\nN-2')
+    f.evaluate("document.querySelector('#ci-toast').textContent = ''"); f.click('#dlg-sendung .dlg-foot button[type=submit]')
+    f.wait_for_function("document.querySelector('#ci-toast').textContent.startsWith('Container gespeichert')")
+    check('Farmer-Nummern eingefügt, aber nicht geprüft: Speichern lässt sie stehen und sagt, dass sie fehlen', f.input_value('#nummern-text') == 'N-1\nN-2' and 'Farmer-Nummern fehlen noch' in f.inner_text('#ci-toast')
+          and container(stand(I), 'P-290020')['offeneNummern'] == [], (f.input_value('#nummern-text'), f.inner_text('#ci-toast')[:40], container(stand(I), 'P-290020')['offeneNummern']))
+    shot(f, os.path.join(SH, 'containerimport-nummern-offen-1280.png'))
+    f.fill('#nummern-text', ''); reiter(f, 'daten')
+    f.fill('#dlg-sendung [name=ware]', 'Hüfte')
+    x, _ = angehalten('containerimport_eudr_sendung_save', '#dlg-sendung .dlg-foot button[type=submit]', '#dlg-sendung [name=notiz]', '')
+    f.click('#dlg-sendung .dlg-head [data-zu]'); f.wait_for_selector('#dlg-sendung', state='hidden')
+    f.click('#ci-sendungen tr:has-text("P-290010")'); f.wait_for_selector('#dlg-sendung[open]'); f.fill('#dlg-sendung [name=notiz]', 'der nächste Container')
+    weiter('containerimport_eudr_sendung_save', x)
+    check('Container geschlossen und den nächsten geöffnet, bevor gespeichert war: der nächste bleibt offen, der erste ist gespeichert', f.input_value('#dlg-sendung [name=partie]') == 'P-290010'
+          and f.input_value('#dlg-sendung [name=notiz]') == 'der nächste Container' and container(stand(I), 'P-290020')['ware'] == 'Hüfte', (f.input_value('#dlg-sendung [name=partie]'), f.input_value('#dlg-sendung [name=notiz]')))
+    f.click('#dlg-sendung .dlg-head [data-zu]'); f.wait_for_selector('#dlg-sendung', state='hidden')
+    f.click('#ci-neu'); farmer_oeffnen(); f.fill('#dlg-betrieb [name=region]', 'Alto Chaco')
+    x, gezeigt = angehalten('containerimport_eudr_betriebe_save', '#dlg-betrieb button[type=submit]', '#dlg-betrieb [name=notiz]', ' noch mehr')
+    weiter('containerimport_eudr_betriebe_save', x)
+    check('Farmer: während des Speicherns getippt – nichts erscheint, was nicht gespeichert ist', farmer_ui()['region'] == 'Alto Chaco' and farmer_ui()['notiz'] == gezeigt == f.input_value('#dlg-betrieb [name=notiz]'),
+          (gezeigt, farmer_ui()['notiz'], f.input_value('#dlg-betrieb [name=notiz]')))
+    f.context.close()
 
     le = seite(br, 'lea', errs, fremd)
     le.click('#ci-sendungen tr:has-text("P-290001")'); le.wait_for_selector('#dlg-sendung[open]'); reiter(le, 'farmer')

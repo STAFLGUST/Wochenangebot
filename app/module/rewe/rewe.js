@@ -20,7 +20,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TABS = ['woche', 'dauer', 'maerkte', 'zuweisung', 'abschluss', 'einstellungen'];
   const S = {
-    csrf: '', d: null, tab: 'woche', kw: '', wer: '', filter: 'offen', filterVorher: '', suche: '', woche: null, alle: null, alleLaedt: '', offenSeg: new Set(), busy: new Set(), sichtbar: new Set(), bestelltZu: true, zeigeNach: '',
+    csrf: '', d: null, tab: 'woche', kw: '', wer: '', filter: 'offen', filterVorher: '', suche: '', woche: null, alle: null, alleLaedt: '', offenSeg: new Set(), reihe: new Map(), sichtbar: new Set(), bestelltZu: true, zeigeNach: '',
     dSuche: '', dFilter: '', dOffen: '', zurueckFrage: '', zurueckTimer: 0,
     maerkte: null, mSuche: '', mLw: '', mKauf: '', akteId: '', akte: null, aKw: '', abschluss: null,
     zAuswahl: new Set(), zSuche: '', zWer: '', zLw: '', zKauf: '', zEntfernen: '', zEntfernenTimer: 0, paket: null, edit: null, notizMarkt: '', toast: 0,
@@ -40,6 +40,8 @@
     return { status: res.status, data: data || {}, json: data !== null };
   }
   const fehlerText = (r, fallback) => (r.data && r.data.error) || (r.status === 0 ? 'Keine Verbindung zum Server.' : `${fallback} (${r.status}).`);
+  /* 409: Die Seite lädt den neuen Stand selbst, die Aufforderung des Servers dazu entfällt */
+  const konfliktText = (r) => (r.data.error || 'Inzwischen geändert.').replace(' Bitte neu laden.', '');
   /* Hinweis unten; mit aktion ({text, fn}) zusätzlich ein Knopf (z. B. „Rückgängig“), dann länger sichtbar */
   function toast(text, fehlerhaft = false, aktion = null) {
     const t = $('#rw-toast');
@@ -62,6 +64,38 @@
   const datum = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
   const zeitpunkt = (t) => { const d = new Date(t); return isNaN(d) ? '' : window.STAFL_FORMAT.datumZeit(d); };   // 02.11.2026, 14:05 wie überall
   const darf = (r) => !!(S.d && S.d.rechte && S.d.rechte[r]);
+
+  /* Neu zeichnen, ohne Eingaben zu stören: Aus html wird nur übernommen, was sich gegenüber dem gezeigten Inhalt geändert hat.
+     Alle übrigen Felder und Knöpfe bleiben dieselben Elemente – angefangener Text, Fokus und ein gerade gedrückter Klick gehen
+     nicht verloren. Wiedererkannt wird über data-id, data-gruppe, id oder sonst Element und erste Klasse. */
+  function zeichne(ziel, html) { const t = document.createElement('template'); t.innerHTML = html; kinderAngleichen(ziel, t.content); }
+  const kennung = (n) => (n.nodeType !== 1 ? n.nodeName : n.dataset.id || n.dataset.gruppe || n.id || `${n.nodeName}.${n.classList[0] || ''}`);
+  function kinderAngleichen(alt, neu) {
+    const soll = [...neu.childNodes];
+    soll.forEach((n, i) => {
+      const a = [...alt.childNodes].slice(i).find((x) => kennung(x) === kennung(n));
+      if (!a) { alt.insertBefore(n, alt.childNodes[i] || null); return; }
+      while (alt.childNodes[i] !== a) alt.childNodes[i].remove();
+      if (!a.isEqualNode(n)) { if (n.nodeType === 1) elementAngleichen(a, n); else a.nodeValue = n.nodeValue; }
+    });
+    while (alt.childNodes.length > soll.length) alt.lastChild.remove();
+  }
+  function elementAngleichen(a, n) {
+    const getippt = a === document.activeElement && a.value !== a.defaultValue;   // dieses Feld wird gerade ausgefüllt
+    [...a.attributes].forEach((x) => { if (!n.hasAttribute(x.name)) a.removeAttribute(x.name); });
+    [...n.attributes].forEach((x) => { if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
+    kinderAngleichen(a, n);
+    if (a.nodeName === 'SELECT') a.value = n.value;
+    else if (a.nodeName === 'INPUT') { a.checked = n.checked; if (!getippt && a.value !== n.value) a.value = n.value; }
+  }
+  /* Formular absenden: Der Knopf ist bis zur Antwort gesperrt, sonst speichert ein Doppelklick zweimal */
+  const beimAbsenden = (sel, fn) => $(sel).addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const b = $('[type="submit"]', ev.target);
+    if (b.disabled) return;
+    b.disabled = true;
+    try { await fn(); } finally { b.disabled = false; }
+  });
 
   /* ---------- Kalenderwochen (ISO, „JJJJ-WW“) ---------- */
   function montag(kw) {
@@ -98,7 +132,7 @@
   }
   const summe = (m) => Object.values(obj(m)).reduce((a, n) => a + n, 0);
   /* Dauerauftrag – dieselbe Regel wie rw_dauer_naechste im Server: Takt ab „ab“ im Rhythmus (Wochen), Pause von (fehlt = sofort)
-     bis einschließlich, läuft bis einschließlich „bis“ */
+     bis einschließlich, läuft bis einschließlich „bis“. Gerechnet wird nur ab der Abfragewoche; für frühere gilt der Server (dauerGiltAb) */
   const kwAbstand = (a, b) => Math.round((montag(b) - montag(a)) / 604800000);
   const dauerVon = (d) => ({ rhythmus: +((d || {}).rhythmus) || 0, mengen: obj((d || {}).mengen), ab: (d || {}).ab || '', pauseBis: (d || {}).pauseBis || '', pauseVon: (d || {}).pauseVon || '', bis: (d || {}).bis || '' });
   function dauerImTakt(d, start) { const r = d.rhythmus, rest = ((kwAbstand(d.ab, start) % r) + r) % r; return rest === 0 ? start : kwPlus(start, r - rest); }
@@ -156,10 +190,22 @@
 
   /* ================= Meine Woche ================= */
   async function ladeWoche() {
-    const q = `&kw=${encodeURIComponent(S.kw)}` + (S.wer ? `&wer=${encodeURIComponent(S.wer)}` : '');
-    const r = await api('rewe_woche', null, q);
+    const { kw, wer } = S;
+    const r = await api('rewe_woche', null, `&kw=${encodeURIComponent(kw)}` + (wer ? `&wer=${encodeURIComponent(wer)}` : ''));
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Die Woche konnte nicht geladen werden'), true); return; }
+    if (kw !== S.kw || wer !== S.wer) return;   // inzwischen andere Woche oder Liste gewählt
+    if (r.status !== 200 || !r.data.ok) {
+      toast(fehlerText(r, 'Die Woche konnte nicht geladen werden'), true);
+      if (!S.woche) return;
+      S.kw = S.woche.kw; S.wer = S.woche.wer; $('#rw-w-wer').value = S.wer;   // es bleibt bei der gezeigten Woche und Liste
+      if (S.tab === 'woche') history.replaceState(null, '', '#woche/' + S.kw);
+      return;
+    }
+    if (S.woche && (S.woche.kw !== r.data.woche.kw || S.woche.wer !== r.data.woche.wer)) {   // andere Woche oder Liste: Getipptes noch in der bisherigen speichern (Feld verlassen), dann leeren
+      const g = $('#rw-w-gruppen');
+      if (g.contains(document.activeElement)) document.activeElement.blur();
+      g.innerHTML = '';
+    }
     S.woche = r.data.woche; S.alle = null;   // Suche über alle Listen lädt bei Bedarf neu (frischer Stand)
     if (brauchtAlle()) ladeAlle();
     renderWoche();
@@ -206,7 +252,7 @@
   function renderWoche() {
     const w = S.woche; if (!w) return;
     const eigen = !w.wer;
-    $('#rw-w-titel').textContent = `${eigen ? 'Meine Woche' : w.werName} · ${kwText(w.kw)}`;   // KW 46/2026 wie überall
+    $('#rw-w-titel').innerHTML = `${esc(eigen ? 'Meine Woche' : w.werName)} · <span class="rw-kw">${kwText(w.kw)}</span>`;   // KW 46/2026 wie überall
     const alleM = w.gruppen.flatMap((g) => g.maerkte);
     const ziel = w.kw === S.d.abfrage ? ' · aktuelle Abfragewoche' : '';
     $('#rw-w-sub').textContent = `Lieferwoche ${zeitraum(w.kw)}${ziel} · ${maerkte(alleM.length)}`;
@@ -217,11 +263,11 @@
     const dauerW = alleM.filter((m) => m.dauerFaellig), dauerAuto = dauerW.filter((m) => m.antwort && m.antwort.auto).length;
     const wv = alleM.filter((m) => m.wiedervorlagen.length);
     const pct = alleM.length ? Math.round(fertig / alleM.length * 100) : 0;
-    $('#rw-w-kpis').innerHTML = `
+    zeichne($('#rw-w-kpis'), `
       <div class="rw-kpi"><span>Erledigt</span><b>${fertig} <small>von ${alleM.length}</small></b><div class="rw-fortschritt" aria-hidden="true"><i style="width:${pct}%"></i></div></div>
       <div class="rw-kpi"><span>Bestellt</span><b>${best.length} <small>${best.length === 1 ? 'Markt' : 'Märkte'}</small></b><small>${esc(mengenText(mengen) || 'noch nichts')}</small></div>
-      <button type="button" class="rw-kpi rw-kpiknopf" data-kpi-dauer aria-pressed="${S.filter === 'dauer'}" title="Nur diese Märkte zeigen (erneut klicken: alle)"><span>Daueraufträge diese Woche</span><b>${dauerW.length}</b><small>${w.bestellschluss ? `${dauerAuto} automatisch bestellt` : 'werden zum Bestellschluss automatisch bestellt'}</small></button>
-      <div class="rw-kpi${wv.length ? ' warn' : ''}"><span>Wiedervorlagen fällig</span><b>${wv.length}</b><small>${esc(wv.slice(0, 3).map((m) => m.ort).join(' · ') || '—')}</small></div>`;
+      <button type="button" class="rw-kpi rw-kpiknopf" data-kpi-dauer aria-pressed="${S.filter === 'dauer'}" title="Nur diese Märkte zeigen (erneut klicken: alle)"><span>Daueraufträge diese Woche</span><b>${dauerW.length}</b><small>${w.bestellschluss || (w.abschluss && w.abschluss.exportiert) ? `${dauerAuto} automatisch bestellt` : 'werden zum Bestellschluss automatisch bestellt'}</small></button>
+      <div class="rw-kpi${wv.length ? ' warn' : ''}"><span>Wiedervorlagen fällig</span><b>${wv.length}</b><small>${esc(wv.slice(0, 3).map((m) => m.ort).join(' · ') || '—')}</small></div>`);
     bestelltHtml(w, best, mengen);
     const such = sucheAktiv(), quelle = sicht(), q = SU.woerter(S.suche);
     $$('#rw-w-filter button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === S.filter)));
@@ -254,10 +300,10 @@
     if (such) {
       treffer += ruhend.length;
       info.textContent = `${wo} · ${treffer} Treffer`;
-      $('#rw-w-gruppen').innerHTML = treffer ? html + ruhendHtml(quelle.ruhend || [], q, true)
-        : `<div class="rw-leer rw-glas" id="rw-w-keintreffer"><h2>Kein Markt gefunden</h2><p>Für „${esc(S.suche.trim())}“ gibt es in ${darf('alle') ? 'allen Listen' : 'Ihren Märkten'} dieser Woche keinen Markt. Gesucht wird in Ort, Name, Straße, PLZ, Kd.-Nr. und Marktnummer.</p></div>`;
+      zeichne($('#rw-w-gruppen'), treffer ? html + ruhendHtml(quelle.ruhend || [], q, true)
+        : `<div class="rw-leer rw-glas" id="rw-w-keintreffer"><h2>Kein Markt gefunden</h2><p>Für „${esc(S.suche.trim())}“ gibt es in ${darf('alle') ? 'allen Listen' : 'Ihren Märkten'} dieser Woche keinen Markt. Gesucht wird in Ort, Name, Straße, PLZ, Kd.-Nr. und Marktnummer.</p></div>`);
     } else {
-      $('#rw-w-gruppen').innerHTML = (html || `<div class="rw-leer rw-glas"><h2>Keine Märkte in dieser Liste</h2><p>${darf('verwalten') ? 'Märkte weisen Sie unter „Zuweisung“ zu.' : 'Die Leitung weist Ihnen Märkte zu.'}</p></div>`) + ruhendHtml(w.ruhend || [], q);
+      zeichne($('#rw-w-gruppen'), (html || `<div class="rw-leer rw-glas"><h2>Keine Märkte in dieser Liste</h2><p>${darf('verwalten') ? 'Märkte weisen Sie unter „Zuweisung“ zu.' : 'Die Leitung weist Ihnen Märkte zu.'}</p></div>`) + ruhendHtml(w.ruhend || [], q));
     }
     if (S.zeigeNach) {   // aus dem Verlauf eines Marktes in eine andere Woche gewechselt: Zeile zeigen
       const z = $(`.rw-zeile[data-id="${CSS.escape(S.zeigeNach)}"]`); S.zeigeNach = '';
@@ -280,14 +326,14 @@
     el.hidden = !best.length;
     if (!best.length) { el.innerHTML = ''; return; }
     const ob = best.filter((m) => m.antwort.ohneBerechnung).length;
-    el.innerHTML = `<details class="rw-panel rw-glas rw-bestellt"${S.bestelltZu ? '' : ' open'}>
+    zeichne(el, `<details class="rw-panel rw-glas rw-bestellt"${S.bestelltZu ? '' : ' open'}>
       <summary class="rw-panelkopf"><h2>Bestellungen ${esc(kwKurz(w.kw))}${w.wer ? ' · ' + esc(w.werName) : ''}</h2>
         <span class="rw-sub">${best.length} ${best.length === 1 ? 'Markt' : 'Märkte'} · ${esc(mengenText(mengen))}${ob ? ` · ${ob} ohne Berechnung` : ''}</span></summary>
       <ul class="rw-bliste">${best.map((m) => `<li><button type="button" class="rw-beintrag" data-zeige="${esc(m.id)}">
         <span class="rw-bort">${esc(m.ort)}<span class="rw-sub">${esc([m.strasse, m.kdNr ? 'Kd. ' + m.kdNr : ''].filter(Boolean).join(' · '))}</span></span>
         <span class="rw-sub">${esc(m.lieferwegName || 'ohne Lieferweg')}${w.wer === '*' && m.zustaendigName ? ' · ' + esc(m.zustaendigName) : ''}</span>
         <span class="rw-bmenge">${esc(mengenText(m.antwort.mengen))}${m.antwort.ohneBerechnung ? ' <span class="rw-chip gelb">ohne Berechnung</span>' : ''}${m.antwort.nachtrag ? ' <span class="rw-chip akzent">Nachtrag</span>' : ''}</span>
-      </button></li>`).join('')}</ul></details>`;
+      </button></li>`).join('')}</ul></details>`);
   }
   $('#rw-w-bestellt').addEventListener('toggle', (ev) => { if (ev.target.matches('details')) S.bestelltZu = !ev.target.open; }, true);
   $('#rw-w-bestellt').addEventListener('click', (ev) => {
@@ -321,7 +367,7 @@
   const akteTel = (m) => [...new Set([m.eigen && m.eigen.telefon, m.telefon].map((n) => (n || '').trim()).filter(Boolean))];
   const adresse = (m) => [m.strasse, [m.plz, m.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   function zeileHtml(m) {
-    const a = m.antwort, w = sicht() || S.woche, bus = S.busy.has(m.id);   // bei der Suche ggf. alle Listen (Zuständig-Chip)
+    const a = m.antwort, w = sicht() || S.woche;   // bei der Suche ggf. alle Listen (Zuständig-Chip)
     const chips = [];
     if (w.wer === '*' && m.zustaendigName) chips.push(`<span class="rw-chip">${esc(m.zustaendigName)}</span>`);
     if (m.dauer && m.dauer.rhythmus > 0) chips.push(m.darfAntworten ? `<button type="button" class="rw-chip gruen rw-chipknopf" data-dauer-dlg="${esc(m.id)}" title="${esc(m.dauerText)} – ändern">Dauerauftrag ${esc(rhythmusText(m.dauer.rhythmus))}</button>`
@@ -339,7 +385,7 @@
     const tel = tels.length ? `<span class="rw-mtelw"><a class="rw-mtel" href="tel:${esc(tels[0].replace(/[^\d+]/g, ''))}" title="Anrufen: ${esc(tels[0])}"><svg class="i" aria-hidden="true"><use href="#i-telefon"/></svg>${esc(tels[0])}</a>${tels.length > 1
       ? `<a class="rw-mtelmehr" href="#markt/${esc(m.id)}" data-gehe="markt/${esc(m.id)}" title="Weitere Nummern: ${esc(tels.slice(1).join(' · '))} – Marktakte öffnen">+${tels.length - 1}</a>` : ''}</span>` : '';
     let antwort = '';
-    const dis = !m.darfAntworten || bus ? ' disabled' : '';
+    const dis = m.darfAntworten ? '' : ' disabled';
     if (!a && m.dauerFaellig && !S.offenSeg.has(m.id)) {
       // fällig: vor dem Bestellschluss automatisch; sonst (ruhender Markt, Woche schon abgeschlossen) ausdrücklich bestellen
       const auto = autoGeplant(m);
@@ -389,24 +435,35 @@
       </tbody></table></div></details>`;
   }
   /* Antwort senden; bei Erfolg Zeile aktualisieren, bei Konflikt neu laden. Ändert sich die Antwort (Bestellt, Kein Bedarf,
-     … oder zurückgesetzt), bietet der Hinweis „Rückgängig“ an: stellt die vorige Antwort samt Mengen und Notiz wieder her. */
-  async function sende(id, teil, mitRueck = true) {
-    const m = finde(id);
-    if (!m || S.busy.has(id)) return;
-    const a = m.antwort || {}, kw = S.woche.kw;
+     … oder zurückgesetzt), bietet der Hinweis „Rückgängig“ an: stellt die vorige Antwort samt Mengen und Notiz wieder her.
+     Änderungen an einem Markt laufen nacheinander, keine geht verloren: teil ist die Änderung oder eine Funktion (bisherige
+     Antwort → Änderung, null = keine), die erst rechnet, wenn die vorige gespeichert ist. Hat ein Kollege die Antwort geändert
+     (409), entfallen die wartenden: Sie galten dem alten Stand. */
+  function sende(id, teil, mitRueck = true) {
+    const m = finde(id), kw = S.woche.kw; if (!m) return;
+    const platz = `${kw}/${id}`, reihe = S.reihe.get(platz) || { lauf: Promise.resolve(), konflikt: false };
+    const weiter = async () => { if (!reihe.konflikt) reihe.konflikt = await senden(S.woche.kw === kw ? finde(id) || m : m, kw, teil, mitRueck) === 409; };
+    const lauf = reihe.lauf = reihe.lauf.then(weiter, weiter);
+    S.reihe.set(platz, reihe);
+    lauf.finally(() => { if (reihe.lauf === lauf) S.reihe.delete(platz); });
+  }
+  async function senden(m, kw, aenderung, mitRueck) {
+    const id = m.id, a = m.antwort || {}, teil = typeof aenderung === 'function' ? aenderung(a) : aenderung;
+    if (!teil) return;
     const vorher = m.antwort ? { status: a.status, mengen: { ...obj(a.mengen) }, ohneBerechnung: !!a.ohneBerechnung, notiz: a.notiz || '' } : null;
-    const body = { markt: id, kw: S.woche.kw, status: a.status || '', mengen: obj(a.mengen), ohneBerechnung: !!a.ohneBerechnung, notiz: a.notiz || '', r: a.r || 0, ...teil };
+    const body = { markt: id, kw, status: a.status || '', mengen: obj(a.mengen), ohneBerechnung: !!a.ohneBerechnung, notiz: a.notiz || '', r: a.r || 0, ...teil };
     if (body.status !== 'bestellt') { body.mengen = {}; body.ohneBerechnung = false; }
-    S.busy.add(id); renderWoche();
     const r = await api('rewe_antwort', body);
-    S.busy.delete(id);
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status === 409) { toast(r.data.error || 'Inzwischen geändert – neu geladen.', true); await ladeWoche(); return; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); renderWoche(); return; }
-    jedeZeile(id, (x) => { x.antwort = r.data.antwort; });   // auch in der anderen geladenen Woche (Suche über alle Listen)
-    S.offenSeg.delete(id);
-    S.sichtbar.add(id);   // Zeile bleibt stehen (Mengen, Notiz), auch im Filter „Offen“
-    renderWoche();
+    if (r.status === 409) { toast(konfliktText(r) + ' Der neue Stand ist geladen, bitte prüfen.', true); await ladeWoche(); eingabenZurueck(id); return 409; }
+    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); eingabenZurueck(id); return; }
+    m.antwort = r.data.antwort;
+    if (S.woche.kw === kw) {
+      jedeZeile(id, (x) => { x.antwort = r.data.antwort; });   // auch in der anderen geladenen Woche (Suche über alle Listen)
+      S.offenSeg.delete(id);
+      S.sichtbar.add(id);   // Zeile bleibt stehen (Mengen, Notiz), auch im Filter „Offen“
+      renderWoche();
+    }
     const neu = m.antwort ? m.antwort.status : '';
     if (!mitRueck) toast(`${m.ort}: rückgängig gemacht`);
     else if (neu !== (vorher ? vorher.status : '')) {
@@ -417,6 +474,26 @@
       } });
     }
   }
+  /* Nicht gespeichert: Die Felder des Marktes zeigen wieder den gespeicherten Stand, außer einem Textfeld, in dem seit dem Absenden
+     weitergetippt wurde. Erst nach dem laufenden Ereignis – beim Verlassen eines Feldes hat es sonst noch den Fokus. */
+  const eingabenZurueck = (id) => setTimeout(() => $$(`#rw-w-gruppen .rw-zeile[data-id="${CSS.escape(id)}"] input`).forEach((i) => {
+    if (i !== document.activeElement || i.type === 'checkbox' || i.value === i.gesendet) { i.value = i.defaultValue; i.checked = i.defaultChecked; }
+  }));
+  /* neue Menge eines Artikels: menge(bisher) → neu */
+  function sendeMenge(id, artikelId, menge) {
+    sende(id, (a) => {
+      if (a.status !== 'bestellt') return null;
+      const neu = { ...obj(a.mengen), [artikelId]: menge(obj(a.mengen)[artikelId] || 0) };
+      if (summe(neu)) return { mengen: neu };
+      toast('Mindestens eine Menge – sonst „Kein Bedarf“ wählen.', true); eingabenZurueck(id); return null;
+    });
+  }
+  /* Rückfrage „Wirklich zurücksetzen?“ beenden */
+  function frageWeg() {
+    const b = S.zurueckFrage && $(`[data-zurueck="${CSS.escape(S.zurueckFrage)}"]`);
+    S.zurueckFrage = ''; clearTimeout(S.zurueckTimer);
+    if (b) { b.textContent = 'Zurücksetzen'; b.classList.remove('frage'); }
+  }
   const finde = (id) => (sicht() || S.woche).gruppen.flatMap((g) => g.maerkte).find((x) => x.id === id);
   $('#rw-w-gruppen').addEventListener('click', async (ev) => {
     const t = ev.target.closest('button'); if (!t || t.disabled) return;
@@ -424,12 +501,13 @@
     if (t.dataset.zurueck) {   // Antwort zurücksetzen (wieder offen): erst nachfragen, zweiter Klick setzt zurück
       const id = t.dataset.zurueck;
       if (S.zurueckFrage !== id) {
+        frageWeg();
         S.zurueckFrage = id; t.textContent = zurueckFrageText(); t.classList.add('frage');
-        clearTimeout(S.zurueckTimer);
-        S.zurueckTimer = setTimeout(() => { if (S.zurueckFrage !== id) return; S.zurueckFrage = ''; const b = $(`[data-zurueck="${CSS.escape(id)}"]`); if (b) { b.textContent = 'Zurücksetzen'; b.classList.remove('frage'); } }, 5000);
+        S.zurueckTimer = setTimeout(frageWeg, 5000);
         return;
       }
-      S.zurueckFrage = ''; clearTimeout(S.zurueckTimer);
+      if (ev.detail > 1) return;   // der zweite Klick eines Doppelklicks bestätigt nicht
+      frageWeg();
       sende(id, { status: '', notiz: '' }); return;
     }
     if (t.dataset.vor) {   // künftige Woche aus dem Verlauf: dort die Vorbestellung eintragen
@@ -437,18 +515,12 @@
     }
     if (t.dataset.s) {
       const m = finde(t.dataset.markt), s = t.dataset.s;
-      if (m.antwort && m.antwort.status === s) return;
-      if (s === 'bestellt') {
-        const vorschlag = summe(m.dauer && m.dauer.mengen) ? m.dauer.mengen : { [artikel()[0].id]: 1 };
-        sende(m.id, { status: 'bestellt', mengen: m.antwort && summe(m.antwort.mengen) ? m.antwort.mengen : vorschlag });
-      } else sende(m.id, { status: s });
+      const vorschlag = summe(m.dauer && m.dauer.mengen) ? m.dauer.mengen : { [artikel()[0].id]: 1 };
+      sende(m.id, (a) => (a.status === s ? null : s === 'bestellt' ? { status: s, mengen: summe(a.mengen) ? a.mengen : vorschlag } : { status: s }));
     } else if (t.dataset.menge) {
-      const m = finde(t.dataset.markt), neu = { ...obj(m.antwort.mengen) };
-      neu[t.dataset.menge] = Math.max(0, (neu[t.dataset.menge] || 0) + Number(t.dataset.d));
-      if (!summe(neu)) { toast('Mindestens eine Menge – sonst „Kein Bedarf“ wählen.', true); return; }
-      sende(m.id, { status: 'bestellt', mengen: neu });
+      const d = Number(t.dataset.d); sendeMenge(t.dataset.markt, t.dataset.menge, (n) => Math.max(0, n + d));
     } else if (t.dataset.dauerOk) {
-      const m = finde(t.dataset.dauerOk); sende(m.id, { status: 'bestellt', mengen: m.dauer.mengen });
+      const m = finde(t.dataset.dauerOk); sende(m.id, (a) => (a.status ? null : { status: 'bestellt', mengen: m.dauer.mengen }));
     } else if (t.dataset.offen) { S.offenSeg.add(t.dataset.offen); renderWoche(); }
     else if (t.dataset.dauerDlg) { const m = finde(t.dataset.dauerDlg); if (m) oeffneDauer(m); }
     else if (t.dataset.wieder) {
@@ -461,14 +533,13 @@
   $('#rw-w-gruppen').addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.dataset.mzahl) {   // Menge eingetippt
-      const m = finde(t.dataset.markt); if (!m || !m.antwort) return;
       const n = stueck(t.value);
-      if (Number.isNaN(n)) { toast('Bitte eine ganze Stückzahl (0–999) eingeben.', true); renderWoche(); return; }
-      const neu = { ...obj(m.antwort.mengen), [t.dataset.mzahl]: n };
-      if (!summe(neu)) { toast('Mindestens eine Menge – sonst „Kein Bedarf“ wählen.', true); renderWoche(); return; }
-      sende(m.id, { status: 'bestellt', mengen: neu });
-    } else if (t.dataset.notiz) sende(t.dataset.notiz, { notiz: t.value.trim() });
-    else if (t.dataset.ob) sende(t.dataset.ob, { ohneBerechnung: t.checked });
+      if (Number.isNaN(n)) { toast('Bitte eine ganze Stückzahl (0–999) eingeben.', true); t.value = t.defaultValue; return; }
+      t.value = n;
+      sendeMenge(t.dataset.markt, t.dataset.mzahl, () => n);
+    } else if (t.dataset.notiz) { const notiz = t.value.trim(); sende(t.dataset.notiz, (a) => (a.status ? { notiz } : null)); }
+    else if (t.dataset.ob) { const ohneBerechnung = t.checked; sende(t.dataset.ob, (a) => (a.status === 'bestellt' ? { ohneBerechnung } : null)); }
+    t.gesendet = t.value;   // für eingabenZurueck
   });
   $('#rw-w-zurueck').addEventListener('click', () => { S.kw = kwPlus(S.kw, -1); neuAnsehen(); zeigeTab('woche', S.kw); });
   $('#rw-w-vor').addEventListener('click', () => { S.kw = kwPlus(S.kw, 1); neuAnsehen(); zeigeTab('woche', S.kw); });
@@ -514,10 +585,16 @@
   $('#rw-m-neu').addEventListener('click', () => oeffneMarkt(null));
 
   async function ladeAkte(id) {
+    if (!S.akte || S.akte.markt.id !== id) { S.akte = null; $('#rw-akte').innerHTML = '<p class="rw-hilfe">Wird geladen …</p>'; }
     const r = await api('rewe_markt', null, '&id=' + encodeURIComponent(id));
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (id !== S.akteId) return;   // inzwischen anderer Markt
     if (r.status === 404) { toast('Markt nicht gefunden.', true); zeigeTab('maerkte'); return; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Die Akte konnte nicht geladen werden'), true); return; }
+    if (r.status !== 200 || !r.data.ok) {
+      const t = fehlerText(r, 'Die Akte konnte nicht geladen werden');
+      if (S.akte) toast(t, true); else $('#rw-akte').innerHTML = `<p class="rw-meldung">${esc(t)}</p>`;
+      return;
+    }
     S.akte = r.data;
     renderAkte();
   }
@@ -646,8 +723,7 @@
   }
   $('#mk-kontakt-neu').addEventListener('click', () => { if ($$('.rw-kontaktzeile').length < 12) $('#mk-kontakte').insertAdjacentHTML('beforeend', kontaktZeile()); });
   $('#mk-kontakte').addEventListener('click', (ev) => { const b = ev.target.closest('[data-k-weg]'); if (b) b.closest('.rw-kontaktzeile').remove(); });
-  $('#mk-form').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
+  beimAbsenden('#mk-form', async () => {
     const m = S.edit;
     const body = {   // ohne „dauer“: den Dauerauftrag ändert nur noch das Pop-up „Dauerauftrag“ (der Server lässt ihn dann unverändert)
       kauf: $('#mk-kauf').value, abfragetag: $('#mk-tag').value, telefon: $('#mk-telefon').value.trim(), hinweis: $('#mk-hinweis').value,
@@ -671,8 +747,7 @@
     $('#nz-text').value = ''; $('#nz-wv').value = ''; $('#nz-meldung').textContent = '';
     $('#dlg-notiz').showModal();
   }
-  $('#nz-form').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
+  beimAbsenden('#nz-form', async () => {
     const r = await api('rewe_notiz_save', { markt: S.notizMarkt, art: $('#nz-art').value, text: $('#nz-text').value, wiedervorlage: $('#nz-wv').value });
     if (r.status !== 200 || !r.data.ok) { $('#nz-meldung').textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     $('#dlg-notiz').close(); toast('Notiz gespeichert');
@@ -702,7 +777,8 @@
     if (id !== K.id) return;
     if (r.status === 401) { zeigeAnmeldung(); return; }
     if (r.status !== 200 || !r.data.ok) { $('#kt-inhalt').innerHTML = `<p class="rw-meldung">${esc(fehlerText(r, 'Die Marktkarte konnte nicht geladen werden'))}</p>`; return; }
-    const offen = $('#kt-hinweis') && K.akte && K.akte.markt.id === id ? $('#kt-hinweis').value : null;   // getippter Hinweis bleibt stehen
+    const f = $('#kt-hinweis'), alt = K.akte && K.akte.markt.id === id ? K.akte.markt.hinweis : null;
+    const offen = f && alt !== null && f.value.trim() !== alt.trim() ? f.value : null;   // nur ein selbst getippter Hinweis bleibt stehen
     K.akte = r.data;
     renderKarte(offen);
   }
@@ -718,7 +794,7 @@
     const kontakte = m.ansprechpartner || [], d = m.dauer;
     const arten = Object.entries(S.d.notizArten).filter(([k]) => k !== 'system');
     const reiter = [['notizen', `Notizen · ${notizen.length}`], ['verlauf', 'Verlauf der Wochen'], ['wv', `Wiedervorlagen · ${offeneWv.length}`]];
-    $('#kt-inhalt').innerHTML = `
+    zeichne($('#kt-inhalt'), `
       <div class="rw-klinks">
         <section class="rw-ksektion">
           <div class="rw-kzeile"><h3><label for="kt-hinweis">Wichtiger Hinweis</label></h3><span class="rw-sub" id="kt-hstatus" aria-live="polite"></span></div>
@@ -761,8 +837,10 @@
           ${offeneWv.map((n) => `<div class="rw-wv"><p><b>${esc(datum(n.wv))}</b> · ${esc(n.text)}</p>${darfP ? `<button class="btn sm" type="button" data-kwv="${esc(n.id)}">Erledigt</button>` : ''}</div>`).join('')
             || '<p class="rw-hilfe">Keine offenen Wiedervorlagen. Eine Wiedervorlage legen Sie mit einer Notiz an.</p>'}
         </div>
-      </div>`;
-    if (hinweisText !== null && hinweisText !== m.hinweis) kStatus('noch nicht gespeichert');
+      </div>`);
+    const f = $('#kt-hinweis'), text = hinweisText ?? m.hinweis;
+    if (f.value !== text) f.value = text;   // ein schon benutztes Textfeld übernimmt neuen Inhalt nicht von selbst
+    if (text !== m.hinweis) kStatus('noch nicht gespeichert');
   }
   /* Hinweis speichern (nach kurzer Pause beim Tippen, beim Verlassen des Feldes und beim Schließen) */
   async function hinweisSpeichern() {
@@ -774,7 +852,7 @@
     K.speichert = true; kStatus('wird gespeichert …');
     const r = await api('rewe_markt_save', { id: m.id, rev: m.rev, hinweis: text });
     K.speichert = false;
-    if (r.status === 409) { kStatus('nicht gespeichert'); toast((r.data.error || 'Inzwischen geändert.') + ' Ihr Text steht noch im Feld.', true); if (K.akte.markt.id === m.id) ladeKarte(); return; }
+    if (r.status === 409) { kStatus('nicht gespeichert'); toast(konfliktText(r) + ' Ihr Text steht noch im Feld.', true); if (K.akte.markt.id === m.id) ladeKarte(); return; }
     if (r.status !== 200 || !r.data.ok) { kStatus('nicht gespeichert'); toast(fehlerText(r, 'Hinweis nicht gespeichert'), true); return; }
     if (K.akte && K.akte.markt.id === m.id) K.akte.markt = r.data.markt;
     if (K.akte && K.akte.markt.id === m.id && $('#kt-hinweis')) kStatus($('#kt-hinweis').value === text ? '✓ gespeichert' : 'noch nicht gespeichert');
@@ -899,6 +977,7 @@
       pauseAn: !!(d && d.pauseBis && d.pauseBis >= S.d.abfrage), pauseVon: d ? d.pauseVon : '', pauseBis: d && d.pauseBis >= S.d.abfrage ? d.pauseBis : '',
       bisAn: !!(d && d.bis), bis: d ? d.bis : '' };
     if (!m && !S.maerkte) { ladeMaerkte().then(() => renderDauerDlg()); }
+    $('#dd-inhalt').innerHTML = '';
     renderDauerDlg();
     if (!dd.open) dd.showModal();
   }
@@ -932,7 +1011,7 @@
     }
     const wochen = []; for (let i = 0; i < 12; i++) wochen.push(kwPlus(A, i));
     const d = ddE();
-    $('#dd-inhalt').innerHTML = `<div class="rw-dialogkopf"><div class="rw-dkopf">${kopf}</div><button class="rw-dialog-schliessen" type="button" data-dd-zu aria-label="Schließen">×</button></div>
+    zeichne($('#dd-inhalt'), `<div class="rw-dialogkopf"><div class="rw-dkopf">${kopf}</div><button class="rw-dialog-schliessen" type="button" data-dd-zu aria-label="Schließen">×</button></div>
       <div class="rw-ddteil${m ? '' : ' aus'}">
       <div class="rw-ddfeld"><span>Rhythmus</span><div class="rw-seg rw-ddrh" role="group" aria-label="Rhythmus">${Object.keys(S.d.rhythmen).map(Number).filter((x) => x > 0)
         .map((x) => `<button type="button" data-dd-rh="${x}" aria-pressed="${e.rhythmus === x}">${esc(rhythmusText(x))}</button>`).join('')}</div></div>
@@ -952,7 +1031,7 @@
       </div>
       <p class="rw-meldung" id="dd-meldung" role="alert"></p>
       <div class="rw-knopfreihe rw-ddfuss">${!e.neu ? `<button class="btn ghost rw-ddende${D.beenden ? ' frage' : ''}" type="button" data-dd-ende>${D.beenden ? 'Wirklich beenden?' : 'Dauerauftrag beenden'}</button>` : ''}
-        <button class="btn" type="button" data-dd-zu>Abbrechen</button><button class="btn primary" type="button" data-dd-speichern${m ? '' : ' disabled'}>Speichern</button></div>`;
+        <button class="btn" type="button" data-dd-zu>Abbrechen</button><button class="btn primary" type="button" data-dd-speichern${m ? '' : ' disabled'}>Speichern</button></div>`);
   }
   /* nach dem Speichern: geöffnete Ansichten neu laden (Marktkarte, Woche, Akte, Liste) */
   async function nachDauer() {
@@ -960,7 +1039,7 @@
     if (S.tab === 'woche') ladeWoche(); else if (S.tab === 'maerkte' && S.akteId) ladeAkte(S.akteId); else ladeMaerkte();
   }
   async function dauerSpeichern(ende) {
-    const m = D.m, e = D.e, meld = (t) => { $('#dd-meldung').textContent = t; };
+    const m = D.m, e = D.e, meld = (t) => { const f = $('#dd-meldung'); f.textContent = t; f.scrollIntoView({ block: 'nearest' }); };   // am Handy steht sie sonst unter dem sichtbaren Teil
     if (!m) { meld('Bitte einen Markt wählen.'); return; }
     const mengen = Object.fromEntries(Object.entries(e.mengen).filter(([, n]) => n > 0));
     if (!ende && !Object.keys(mengen).length) { meld('Bitte mindestens eine Menge angeben.'); return; }
@@ -974,7 +1053,7 @@
     if (r.status === 409) {
       const f = await api('rewe_markt', null, '&id=' + encodeURIComponent(m.id));
       if (f.status === 200 && f.data.ok) D.m = { ...m, rev: f.data.markt.rev };
-      meld((r.data.error || 'Der Markt wurde inzwischen geändert.') + ' Bitte prüfen und erneut speichern.'); return;
+      meld(konfliktText(r) + ' Bitte prüfen und erneut speichern.'); return;
     }
     if (r.status !== 200 || !r.data.ok) { meld(fehlerText(r, 'Speichern fehlgeschlagen')); return; }
     dd.close();
@@ -989,13 +1068,12 @@
     if (b.dataset.ddRh) { e.rhythmus = +b.dataset.ddRh; D.beenden = false; renderDauerDlg(); return; }
     if (b.dataset.ddAb) { e.ab = b.dataset.ddAb; renderDauerDlg(); return; }
     if (b.dataset.ddMenge) { e.mengen[b.dataset.ddMenge] = Math.min(999, Math.max(0, (e.mengen[b.dataset.ddMenge] || 0) + Number(b.dataset.d))); renderDauerDlg(); return; }
-    if (b.dataset.ddEnde !== undefined) { if (!D.beenden) { D.beenden = true; renderDauerDlg(); return; } b.disabled = true; await dauerSpeichern(true); return; }
+    if (b.dataset.ddEnde !== undefined) { if (!D.beenden) { D.beenden = true; renderDauerDlg(); return; } if (ev.detail > 1) return; b.disabled = true; await dauerSpeichern(true); if (dd.open) b.disabled = false; return; }
     if (b.dataset.ddSpeichern !== undefined) { b.disabled = true; await dauerSpeichern(false); if (dd.open) b.disabled = false; }
   });
   dd.addEventListener('input', (ev) => {
     if (ev.target.id !== 'dd-suche') return;
     D.suche = ev.target.value; renderDauerDlg();
-    const i = $('#dd-suche'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
   });
   dd.addEventListener('change', (ev) => {
     const t = ev.target, e = D.e; if (!e) return;
@@ -1004,7 +1082,7 @@
     else if (t.id === 'dd-pbis') e.pauseBis = t.value;
     else if (t.id === 'dd-ende') { e.bisAn = t.checked; if (t.checked && !e.bis) e.bis = kwPlus(e.ab > S.d.abfrage ? e.ab : S.d.abfrage, 11); }
     else if (t.id === 'dd-bis') e.bis = t.value;
-    else if (t.dataset.ddMzahl) { const n = stueck(t.value); if (Number.isNaN(n)) toast('Bitte eine ganze Stückzahl (0–999) eingeben.', true); else e.mengen[t.dataset.ddMzahl] = n; }
+    else if (t.dataset.ddMzahl) { const n = stueck(t.value); if (Number.isNaN(n)) { toast('Bitte eine ganze Stückzahl (0–999) eingeben.', true); t.value = t.defaultValue; } else { e.mengen[t.dataset.ddMzahl] = n; t.value = n; } }
     else return;
     renderDauerDlg();
   });
@@ -1038,13 +1116,13 @@
     const anzahl = (id) => S.maerkte.filter((m) => m.zustaendig === id).length;
     const ohne = S.maerkte.filter((m) => !m.zustaendig).length;
     const kandidat = $('#rw-z-kandidat') ? $('#rw-z-kandidat').value : '';
-    const haken = {};   // noch nicht gespeicherte Häkchen bleiben beim Neuzeichnen (Filter, Auswahl, Hinzufügen) erhalten
-    $$('#rw-z-personen [data-person]').forEach((k) => { haken[k.dataset.person] = { alle: $('[data-team="alle"]', k).checked, export: $('[data-team="export"]', k).checked }; });
+    const haken = {};   // selbst geänderte, noch nicht gespeicherte Häkchen bleiben beim Neuzeichnen (Filter, Auswahl, Hinzufügen) erhalten
+    $$('#rw-z-personen [data-team]').forEach((c) => { if (c.checked !== c.defaultChecked) (haken[c.closest('[data-person]').dataset.person] ??= {})[c.dataset.team] = c.checked; });
     $('#rw-z-personen').innerHTML = S.d.personen.map((p) => personKarte(p, anzahl(p.id))).join('') + neuKarte()
       + `<div class="rw-kpi"><span>Ohne Zuständigkeit</span><b>${ohne} <small>${ohne === 1 ? 'Markt' : 'Märkte'}</small></b><button class="btn sm" type="button" id="rw-team-speichern">Team speichern</button></div>`;
     $$('#rw-z-personen [data-person]').forEach((k) => {
       const h = haken[k.dataset.person];
-      if (h) $$('[data-team]', k).forEach((c) => { if (!c.disabled) c.checked = h[c.dataset.team]; });
+      if (h) $$('[data-team]', k).forEach((c) => { if (!c.disabled) c.checked = h[c.dataset.team] ?? c.checked; });
     });
     if (kandidat && (S.d.kandidaten || []).some((p) => p.id === kandidat)) $('#rw-z-kandidat').value = kandidat;
     if (S.zWer && S.zWer !== '-' && !S.d.personen.some((p) => p.id === S.zWer)) S.zWer = '';
@@ -1107,6 +1185,7 @@
         S.zEntfernenTimer = setTimeout(() => { if (S.zEntfernen === p.id) { S.zEntfernen = ''; renderZuweisung(); } }, 6000);
         return;
       }
+      if (ev.detail > 1) return;   // der zweite Klick eines Doppelklicks bestätigt nicht
       S.zEntfernen = '';
       await teamGeaendert(await api('rewe_team_entfernen', { nutzer: p.id }), `${p.name} aus dem Team entfernt`);
       return;
@@ -1126,17 +1205,27 @@
       const alle = $('[data-team="alle"]', k), ex = $('[data-team="export"]', k);
       team[p.id] = { alle: alle.checked && !alle.disabled, export: ex.checked && !ex.disabled };
     });
-    const r = await api('rewe_team_save', { team });
+    const vorher = Object.fromEntries(S.d.personen.map((p) => [p.id, { alle: p.teamAlle, export: p.teamExport }]));
+    const r = await api('rewe_team_save', { team, vorher });
+    if (r.status === 409) { toast(r.data.error, true); await neuStart(); renderZuweisung(); return; }   // die eigenen Häkchen bleiben
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); return; }
-    toast('Team gespeichert'); await neuStart();
+    toast('Team gespeichert'); await neuStart(); renderZuweisung();
   });
 
   /* ================= Wochenabschluss ================= */
   async function ladeAbschluss() {
-    $('#rw-a-titel').textContent = `Wochenabschluss · ${kwKurz(S.aKw)}`;
-    const r = await api('rewe_abschluss', null, '&kw=' + encodeURIComponent(S.aKw));
+    const kw = S.aKw;
+    const r = await api('rewe_abschluss', null, '&kw=' + encodeURIComponent(kw));
     if (r.status === 401) { zeigeAnmeldung(); return; }
-    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Der Wochenabschluss konnte nicht geladen werden'), true); return; }
+    if (kw !== S.aKw) return;   // inzwischen andere Woche gewählt
+    if (r.status !== 200 || !r.data.ok) {
+      toast(fehlerText(r, 'Der Wochenabschluss konnte nicht geladen werden'), true);
+      if (!S.abschluss) return;
+      S.aKw = S.abschluss.kw;   // es bleibt bei der gezeigten Woche
+      if (S.tab === 'abschluss') history.replaceState(null, '', '#abschluss/' + S.aKw);
+      renderAbschluss();   // gibt auch den Knopf „Excel“ wieder frei
+      return;
+    }
     S.abschluss = r.data.abschluss; renderAbschluss();
   }
   function balken(liste, cls) {
@@ -1145,11 +1234,13 @@
       <span class="wert"><b>${zahl(summe(x.mengen))}</b> Stück · ${x.maerkte} ${x.maerkte === 1 ? 'Markt' : 'Märkte'}</span></div>`).join('') || '<p class="rw-leerzeile">Keine Bestellungen.</p>';
   }
   function renderAbschluss() {
-    const a = S.abschluss;
+    const a = S.abschluss, abgesagt = a.abgesagt || [];   // fehlt nach einem Rückfall des Servers auf die Vorversion
+    $('#rw-a-titel').innerHTML = `Wochenabschluss · <span class="rw-kw">${kwKurz(a.kw)}</span>`;
     $('#rw-a-sub').textContent = `Lieferwoche ${zeitraum(a.kw)} · Bestellungen aller Listen · Erfassung in WinAB als Einzelauftrag je Markt`;
     const dGeplant = a.dauerOffen.filter((m) => m.art === 'geplant'), dOhne = a.dauerOffen.filter((m) => m.art !== 'geplant');
     const offen = a.offen.length + dOhne.length;   // geplante Daueraufträge werden zum Bestellschluss automatisch bestellt
     const hinweise = (dOhne.length ? 1 : 0) + (a.ohneNr.length ? 1 : 0) + (a.nachtraege ? 1 : 0) + (a.ohneStamm ? 1 : 0);
+    const geaendert = a.nachtraege - abgesagt.length;
     const stueck = a.zeilen.reduce((s, r) => s + r.menge, 0);
     const eb = $('#rw-a-erfasst');
     eb.hidden = !a.exportiert; eb.querySelector('span').textContent = a.erfasst ? 'In WinAB erfasst ✓' : 'Als in WinAB erfasst markieren';
@@ -1174,13 +1265,14 @@
         <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Je Lieferweg</h2></div>${balken(a.lieferwege, '')}</section>
         <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Je Mitarbeiter</h2></div>${balken(a.personen, 'person')}</section>
       </div>
+      ${abgesagt.length ? `<div class="rw-hinweisleiste"><span><b>Nach dem Excel abgesagt (${abgesagt.length}):</b> ${esc(abgesagt.map((m) => `${m.ort}${m.kdNr ? ` (Kd. ${m.kdNr})` : ''}: ${mengenText(m.mengen)}`).join(' · '))} – in WinAB stornieren. Der Hinweis bleibt, bis die Woche als in WinAB erfasst markiert ist.</span></div>` : ''}
       ${dGeplant.length ? `<div class="rw-hinweisleiste grau"><span><b>Daueraufträge zum Bestellschluss (${dGeplant.length}):</b> ${esc(dGeplant.map((m) => m.ort).join(', '))} – werden automatisch bestellt (spätestens beim Excel).</span></div>` : ''}
-      ${dOhne.length ? `<div class="rw-hinweisleiste"><span><b>Daueraufträge ohne Bestellung (${dOhne.length}):</b> ${esc(dOhne.map((m) => `${m.ort} (${m.zustaendig || 'niemand'})`).join(', '))} – nicht automatisch (Markt ruhend oder Woche schon abgeschlossen), nicht im Export.</span></div>` : ''}
+      ${dOhne.length ? `<div class="rw-hinweisleiste"><span><b>Daueraufträge ohne Bestellung (${dOhne.length}):</b> ${esc(dOhne.map((m) => `${m.ort} (${m.zustaendig || 'niemand'})`).join(', '))} – nicht automatisch (Markt ruhend oder Excel schon erstellt), nicht im Export. Bei Bedarf von Hand bestellen.</span></div>` : ''}
       ${a.offen.length ? `<div class="rw-hinweisleiste grau"><span><b>${maerkte(a.offen.length)} ohne Antwort:</b> ${esc(a.offen.slice(0, 12).map((m) => m.ort).join(', '))}${a.offen.length > 12 ? ' …' : ''}</span></div>` : ''}
       ${a.ohneNr.length ? `<div class="rw-hinweisleiste grau"><span><b>Ohne WinAB-Artikelnummer:</b> ${esc(a.ohneNr.join(', '))} – unter Einstellungen eintragen.</span>${darf('verwalten') ? '<a class="btn sm" href="#einstellungen" data-gehe="einstellungen">Einstellungen</a>' : ''}</div>` : ''}
       ${a.ohneStamm ? `<div class="rw-hinweisleiste grau"><span><b>${a.ohneStamm} ${a.ohneStamm === 1 ? 'Markt' : 'Märkte'} nicht im WinAB-Kundenstamm</b> – Name und Anschrift kommen aus der REWE-Liste.</span></div>` : ''}
-      ${a.nachtraege ? `<div class="rw-hinweisleiste"><span><b>${a.nachtraege} ${a.nachtraege === 1 ? 'Nachtrag' : 'Nachträge'}</b> nach dem letzten Export – in der Vorschau markiert. Excel neu erstellen oder in WinAB nachtragen.</span></div>` : ''}
-      <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Vorschau Excel für WinAB</h2><span class="rw-chip gruen">${a.maerkte} Aufträge · ${a.zeilen.length} Positionen</span></div>
+      ${geaendert ? `<div class="rw-hinweisleiste"><span><b>${geaendert} ${geaendert === 1 ? 'Nachtrag' : 'Nachträge'}</b> nach dem letzten Export – in der Vorschau markiert. Excel neu erstellen oder in WinAB nachtragen.</span></div>` : ''}
+      <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Vorschau Excel für WinAB</h2><span class="rw-chip gruen">${a.maerkte} ${a.maerkte === 1 ? 'Auftrag' : 'Aufträge'} · ${a.zeilen.length} ${a.zeilen.length === 1 ? 'Position' : 'Positionen'}</span></div>
         <div class="rw-tabelle-wrap"><table class="rw-tabelle rw-karten"><thead><tr><th class="rw-zahl">Auftrag</th><th>Lieferweg</th><th>Kd.-Nr.</th><th>Markt</th><th>Artikel</th><th class="rw-zahl">Menge</th><th>Erfasst von</th><th>Hinweis</th></tr></thead><tbody>
         ${a.zeilen.map((r) => `<tr><td data-label="Auftrag" class="rw-zahl">${r.auftrag}</td><td data-label="Lieferweg">${esc(r.lieferweg)}</td><td data-label="Kd.-Nr.">${esc(r.kdNr)}</td>
           <td data-label="Markt">${esc([r.ort, r.strasse].filter(Boolean).join(', '))}</td><td data-label="Artikel">${esc(r.artikel)}${r.nr ? ` <span class="rw-sub">${esc(r.nr)}</span>` : ''}</td>
@@ -1191,23 +1283,26 @@
   $('#rw-a-zurueck').addEventListener('click', () => { S.aKw = kwPlus(S.aKw, -1); zeigeTab('abschluss', S.aKw); });
   $('#rw-a-vor').addEventListener('click', () => { S.aKw = kwPlus(S.aKw, 1); zeigeTab('abschluss', S.aKw); });
   $('#rw-a-export').addEventListener('click', async () => {
+    if (!S.abschluss) return;
+    const { kw } = S.abschluss;   // die gezeigte Woche, auch während eine andere geladen wird
     let res;
     $('#rw-a-export').disabled = true;
     try {
-      res = await fetch(API + '?action=rewe_export', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify({ kw: S.aKw }) });
+      res = await fetch(API + '?action=rewe_export', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify({ kw }) });
     } catch { toast('Keine Verbindung zum Server.', true); $('#rw-a-export').disabled = false; return; }
     if (res.status === 401) { zeigeAnmeldung(); return; }
     if (!res.ok) { let d = {}; try { d = await res.json(); } catch { /* keine JSON-Antwort */ } toast(d.error || `Excel konnte nicht erstellt werden (${res.status}).`, true); $('#rw-a-export').disabled = false; return; }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(await res.blob()); a.download = `REWE_WinAB_${S.aKw.replace('-', '_KW')}.xlsx`;
+    a.href = URL.createObjectURL(await res.blob()); a.download = `REWE_WinAB_${kw.replace('-', '_KW')}.xlsx`;
     document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     toast('Excel erstellt'); ladeAbschluss();
   });
   $('#rw-a-erfasst').addEventListener('click', async () => {
-    const r = await api('rewe_erfasst', { kw: S.aKw, erfasst: !S.abschluss.erfasst });
+    const { kw, erfasst } = S.abschluss;
+    const r = await api('rewe_erfasst', { kw, erfasst: !erfasst });
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); return; }
-    toast(r.data.erfasst ? `${kwText(S.aKw)} als in WinAB erfasst markiert` : 'Haken zurückgenommen'); ladeAbschluss();
+    toast(r.data.erfasst ? `${kwText(kw)} als in WinAB erfasst markiert` : 'Haken zurückgenommen'); ladeAbschluss();
   });
 
   /* ================= Einstellungen ================= */

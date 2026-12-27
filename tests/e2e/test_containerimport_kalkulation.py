@@ -186,6 +186,8 @@ with sync_playwright() as pw:
     zeile = 'tr[data-pos="0"] '
     for f, w in (('artikel', 'Roastbeef'), ('kn', '0201 30 00'), ('kartons', '40'), ('brutto', '1080'), ('netto', '1.000'), ('preis', '10'), ('vk', '10')):
         pg.fill(zeile + f'[data-f={f}]', w)
+    ohne = pg.evaluate("[...document.querySelectorAll('#kk-editor :is(input, select, textarea)')].filter((e) => !(e.labels || []).length && !(e.getAttribute('aria-label') || '').trim()).map((e) => e.dataset.f || e.dataset.k || e.id)")
+    check('jedes Feld der Kalkulation hat einen Namen für Vorleseprogramme', not ohne, ohne)
     check('Ursprung der neuen Position vom Container übernommen', pg.input_value(zeile + '[data-f=land]') == 'UY')
     pg.wait_for_function("document.querySelector('#kk-pos-ergebnis') && document.querySelector('#kk-pos-ergebnis tbody tr').innerText.includes('8,8484')")
     teil = pg.inner_text('#kk-teil-ergebnis')
@@ -248,6 +250,16 @@ with sync_playwright() as pw:
     pg.click('#kk-fest-ja'); pg.wait_for_selector('#kk-neu')
     check('festgeschrieben: Felder gesperrt, „Neue Fassung anlegen“', pg.is_disabled('[data-k=kurs]') and pg.is_disabled(zeile + '[data-f=netto]') and pg.locator('#kk-speichern').count() == 0
           and laden(I, c3)[1]['kalkulation']['fassungen'][0]['stand'] == 'endgueltig')
+    # „Neue Fassung“, dann doch die festgeschriebene ansehen: Die späte Antwort auf die Vorschau gilt nicht mehr. Die Antwort
+    # wird im Browser festgehalten, bekommt einen erkennbaren Einstand und kommt erst nach dem Wechsel an.
+    pg.evaluate("""() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o);
+      if (!String(u).includes('kalkulation_rechnen') || window.__frei) return r;
+      const d = await r.json(); d.ergebnis.positionen[0].einstandKg = 999; await new Promise((w) => { window.__frei = w; }); return { status: 200, json: async () => d }; }; }""")
+    pg.click('#kk-neu'); pg.wait_for_function('!!window.__frei')
+    pg.click('[data-kk-fassung="0"]'); pg.wait_for_selector('[data-kk-fassung="0"][aria-pressed=true]')
+    pg.evaluate("() => { window.__frei(); return new Promise((w) => setTimeout(w, 0)); }")
+    check('festgeschriebene Fassung zeigt ihr eigenes Ergebnis, auch wenn die Vorschau einer neuen Fassung spät antwortet',
+          'endgültig' in pg.inner_text('.kk-titel') and '999' not in pg.inner_text('#kk-pos-ergebnis') and pg.locator('#kk-pos-ergebnis tbody tr').count() > 0, pg.inner_text('#kk-pos-ergebnis')[:300])
     pg.click('#kk-neu'); pg.wait_for_selector('#kk-grund')
     pg.fill('[data-k=nachlauf]', '100'); pg.fill(zeile + '[data-f=artikel]', '=HYPERLINK("https://beispiel.invalid","x")')
     pg.wait_for_function("document.querySelector('#kk-pos-ergebnis') && document.querySelector('#kk-pos-ergebnis').innerText.includes('HYPERLINK') && document.querySelector('#kk-ergebnis').innerText.includes('Nachlauf 100,00')")
@@ -305,6 +317,20 @@ with sync_playwright() as pw:
     pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
     pg.click('[data-kk-fassung="1"]'); pg.wait_for_selector('[data-kk-fassung="1"][aria-pressed=true]')
     check('die offene Fassung zeigt weiter die heutigen Stammdaten', 'P-470099' in pg.inner_text('.kk-titel'), pg.inner_text('.kk-titel'))
+    # Langsame Verbindung: Was während des Speicherns im Feld steht, ist auch gespeichert
+    halten = []
+    pg.route('**/api/?action=containerimport_kalkulation_speichern', lambda x: halten.append(x))
+    pg.fill('[data-k=kurs]', '1,10')
+    with pg.expect_request('**/api/?action=containerimport_kalkulation_speichern'):
+        pg.click('#kk-speichern')
+    k = pg.locator('[data-k=seefracht]').bounding_box()
+    pg.mouse.dblclick(k['x'] + 20, k['y'] + 10); pg.keyboard.type('4500')
+    gezeigt = pg.input_value('[data-k=seefracht]')
+    with pg.expect_response(lambda x: x.request == halten[0].request):
+        halten[0].continue_()
+    pg.unroute('**/api/?action=containerimport_kalkulation_speichern'); pg.wait_for_function("document.querySelector('#kk-ungespeichert').hidden")
+    kopf = laden(I, c3)[1]['kalkulation']['fassungen'][1]['eingabe']['kopf']
+    check('während des Speicherns getippt: im Feld steht, was gespeichert ist', kopf['kurs'] == 1.1 and str(kopf['seefracht']) == gezeigt == pg.input_value('[data-k=seefracht]'), (gezeigt, kopf['seefracht'], pg.input_value('[data-k=seefracht]')))
     pg.click('#kk-zurueck'); pg.wait_for_selector('#kk-liste')
     pg.context.close()
 

@@ -816,6 +816,16 @@ with sync_playwright() as p:
         pg.wait_for_selector('#ctl-ua-rang li')
         check(f'{breite}px {thema}: Reiter Auswertung zuerst (Daten importiert)', pg.get_attribute('#ctl-u-tabs [data-tab="auswertung"]', 'aria-selected') == 'true'
               and pg.is_visible('#ctl-u-auswertung') and pg.is_hidden('#ctl-u-uebersicht'))
+        dia = pg.evaluate("(() => { const w = document.querySelector('#ctl-ua-diagramm .ctl-ua-svgwrap'); return [w.querySelectorAll('.ctl-ua-balken').length, w.scrollWidth, w.clientWidth]; })()")
+        check(f'{breite}px {thema}: Monatsverlauf eines Jahres ganz sichtbar, ohne zu blättern', dia[0] > 12 or dia[1] <= dia[2], dia)
+        if breite == 390:
+            nach = pg.evaluate("(() => { const e = document.querySelector('#ctl-ua-nach'); return [e.scrollWidth > e.clientWidth, getComputedStyle(e).maskImage.startsWith('linear-gradient')]; })()")
+            check('390px: Auswahl der Rangliste läuft am Rand weich aus, solange noch etwas folgt', nach[0] == nach[1], nach)
+        else:   # festgestellte Seitenleiste nimmt dem Inhalt 208 px: Namen bleiben lesbar, der Balken wird schmaler
+            pg.hover('#r-leiste'); pg.click('#r-pin'); pg.wait_for_selector('.r-app.r-fest'); pg.mouse.move(700, 500)
+            namen_ = pg.evaluate("[...document.querySelectorAll('#ctl-ua-rang .ctl-ua-name')].map((e) => [e.textContent, e.scrollWidth, e.clientWidth, e.title === e.textContent])")
+            check('1280px mit fester Seitenleiste: Namen der Rangliste nicht abgeschnitten, voller Name als Hinweis', bool(namen_) and all(n[1] <= n[2] and n[3] for n in namen_), namen_)
+            pg.hover('#r-leiste'); pg.click('#r-pin'); pg.wait_for_selector('.r-app:not(.r-fest)'); pg.mouse.move(700, 500)
         kpi = pg.text_content('#ctl-ua-kpis')
         check(f'{breite}px {thema}: Kennzahlen mit DB und Spanne (Administrator)', 'Umsatz' in kpi and 'DB' in (kpi) and 'Spanne' in kpi and 'Rohmarge' not in kpi and 'zum Vorjahr' in kpi and 'Pp' in kpi, kpi)
         karten = pg.eval_on_selector_all('#ctl-ua-kpis .ctl-kpi', 'es => es.map((e) => e.innerText.replace(/\\s+/g, " "))')
@@ -847,7 +857,7 @@ with sync_playwright() as p:
         wert_v1 = pg.text_content('#ctl-ua-rang [data-zeile="V1"] .ctl-ua-rangwert')
         pg.click('#ctl-ua-rang [data-zeile="V1"]')
         t = offen('vertreter')
-        check(f'{breite}px {thema}: Klick auf Vertreter öffnet Pop-up mit seinen Kunden und Artikeln', 'Vera Vertrieb' in pg.text_content('#ctl-ua-d-titel')
+        check(f'{breite}px {thema}: Klick auf Vertreter öffnet Pop-up mit seinen Kunden und Artikeln', pg.text_content('#ctl-ua-d-titel') == 'Vera Vertrieb'
               and pg.locator('#ctl-ua-dialog [data-ud-oeffnen="kunde"]').count() == 2 and 'Gasthaus Eiche' in t and 'Artikel nach Umsatz' in t
               and pg.locator('#ctl-ua-dialog [data-ud-diagramm] rect').count() == 10, t[:300])
         check(f'{breite}px {thema}: Pop-up-Umsatz = Zeile der Rangliste, Seite bleibt stehen', wert_v1 in pg.text_content('#ctl-ua-dialog .ctl-ud-kpi')
@@ -1063,6 +1073,38 @@ with sync_playwright() as p:
             pg.evaluate("localStorage.setItem('controlling.umsatz.ansicht.admin', '{kaputt')")
             pg.reload(); pg.wait_for_selector('#ctl-ua-rang li')
             check('Ansicht merken: unlesbarer Speicher → Standardansicht', pg.text_content('#ctl-ua-titel') == 'Rangliste · Kundengruppe')
+
+            # Daten bis Dezember: „Dieses Jahr“ und „12 Monate“ meinen dieselben Monate; dazu 15 weitere Vertreter für die Filter-Suche
+            def bis_dezember(route):
+                r_ = route.fetch(); j = r_.json()
+                j['stand']['monate'] = [m for m in j['stand']['monate'] if m <= '2025-12']
+                j['optionen']['vertreter'] += [{'nr': f'N{i}', 'name': f'Nord {i}'} for i in range(1, 16)]
+                route.fulfill(response=r_, json=j)
+
+            zeit = lambda: pg.eval_on_selector_all('#ctl-ua-zeit [aria-pressed="true"]', 'k => k.map((b) => b.dataset.zeit)')   # noqa: E731
+            pg.route('**/api/?action=controlling_umsatz_daten', bis_dezember)
+            pg.reload(); pg.wait_for_selector('#ctl-ua-rang li'); pg.wait_for_function(fertig)
+            check('Dezember: Standardansicht zeigt „Dieses Jahr“, nichts gespeichert', zeit() == ['jahr'] and pg.is_hidden('#ctl-ua-standard') and schluessel() == [], (zeit(), schluessel()))
+            pg.click('#ctl-ua-zeit [data-zeit="12"]')
+            pg.wait_for_selector('#ctl-ua-zeit [data-zeit="12"][aria-pressed="true"]'); pg.wait_for_function(fertig)
+            pg.reload(); pg.wait_for_selector('#ctl-ua-rang li'); pg.wait_for_function(fertig)
+            check('Dezember: gewählte „12 Monate“ bleiben auch nach dem Neuladen gewählt', zeit() == ['12'] and pg.is_visible('#ctl-ua-standard'), zeit())
+            pg.click('#ctl-ua-zeit [data-zeit="jahr"]')
+            pg.wait_for_selector('#ctl-ua-zeit [data-zeit="jahr"][aria-pressed="true"]'); pg.wait_for_function(fertig)
+            check('Dezember: zurück auf „Dieses Jahr“, wieder die Standardansicht', zeit() == ['jahr'] and pg.is_hidden('#ctl-ua-standard') and schluessel() == [], (zeit(), schluessel()))
+            pg.click('#ctl-ua-filterknopf'); pg.wait_for_selector('#ctl-ua-filterdialog[open]')
+            pg.fill('#ctl-ua-filterdialog [data-fsuche="v"]', 'NORD 14')
+            check('Filter-Suche: Großschreibung zählt nicht', pg.text_content('#ctl-ua-filterdialog [data-fchips="v"]') == 'N14 – Nord 14', pg.text_content('#ctl-ua-filterdialog [data-fchips="v"]'))
+            pg.click('#ctl-ua-filterdialog [data-schliessen]')
+
+            def mit_strich(route):
+                r_ = route.fetch(); j = r_.json(); j['name'] = 'Rinderhüfte – Argentinien'
+                route.fulfill(response=r_, json=j)
+            pg.route('**/api/?action=controlling_umsatz_detail&*', mit_strich)
+            pg.click('#ctl-ua-nach [data-nach="artikel"]'); pg.wait_for_function("document.querySelector('#ctl-ua-titel').textContent === 'Rangliste · Artikel'")
+            pg.click('#ctl-ua-rang [data-zeile]'); offen('artikel')
+            check('Pop-up: Gedankenstrich im Artikelnamen bleibt stehen', pg.text_content('#ctl-ua-d-titel') == 'Rinderhüfte – Argentinien', pg.text_content('#ctl-ua-d-titel'))
+            pg.click('#ctl-ua-dialog .dlg-foot [data-schliessen]'); pg.unroute_all()
         pg.click('#ctl-u-tabs [data-tab="uebersicht"]')
         check(f'{breite}px {thema}: Monatsmeldung weiter erreichbar', pg.is_visible('#ctl-u-uebersicht') and pg.url.endswith('#umsatz/uebersicht'))
         ctx.close()
@@ -1106,5 +1148,58 @@ st, r = auswertung(SAM, von='2021-12', bis='2021-12', nach='kw', vj='1')
 vj_zeilen = sum((z['vj'] or {}).get('umsatz', 0) for z in r['zeilen'])
 check('KW mit Vorjahr: KW 53 des Vorjahres steht in der letzten KW (Summe der Zeilen = Vorjahressumme)', st == 200 and r['summeVj']['umsatz'] == 5000
       and vj_zeilen == r['summeVj']['umsatz'] and [z['schluessel'] for z in r['zeilen']] == ['2021-W52'], (st, r.get('summeVj'), [(z['schluessel'], z['vj']) for z in r.get('zeilen', [])]))
+
+# ── KW, Monat, Quartal, Jahr mit Vorjahr: in jedem Zeitraum ergeben die Zeilen die Summe (auch 2020→2021, 2025→2026, 2026→2027) ──
+# Ein Kunde kauft täglich, einer nur in jeder dritten Woche (Wochen und Monate ohne Umsatz jetzt, aber mit Umsatz im Vorjahr); jeder
+# Tag hat einen eigenen Betrag. Der letzte Datentag 12.12.2027 ist ein Sonntag in KW 49, der 12.12.2026 liegt schon in KW 50.
+TAEGLICH, SELTEN = '2000001', '2000002'
+BETRAG = {}
+for erster, letzter_ in ((dt.date(2020, 1, 1), dt.date(2021, 12, 31)), (dt.date(2025, 1, 1), dt.date(2027, 12, 12))):
+    tage = [erster + dt.timedelta(days=i) for i in range((letzter_ - erster).days + 1)]
+    BETRAG.update({(TAEGLICH, d): 100 + d.toordinal() % 997 for d in tage})
+    BETRAG.update({(SELTEN, d): 5000 + d.toordinal() % 991 for d in tage if d.toordinal() // 7 % 3 == 0 and d.weekday() == 2})
+    pos = [(d, k, '40100', 1, 1.0, c / 100, c / 100, 1.0) for (k, d), c in BETRAG.items() if erster <= d <= letzter_]
+    daten, teile = lesen(pos)
+    up = f'{erster.year:032d}'
+    st, v = pruefen(INA, daten, upload=up)
+    assert st == 200 and all(teil(INA, k, teile[k], upload=up)[0] == 200 for k in v['teile']), v
+    st, r = uebernehmen(INA, daten, v['stand'], upload=up)
+    assert st == 200, r
+
+
+def mon(m, n):
+    j, x = divmod(int(m[:4]) * 12 + int(m[5:]) - 1 + n, 12)
+    return f'{j:04d}-{x + 1:02d}'
+
+
+def tage_von(von, bis, ende=dt.date.max):
+    d = dt.date.fromisoformat(von + '-01'); out = []
+    while d.strftime('%Y-%m') <= bis and d <= ende:
+        out.append(d); d += dt.timedelta(days=1)
+    return out
+
+
+kw_von = lambda d: '%04d-W%02d' % d.isocalendar()[:2]
+fehler, geprueft = [], 0
+for i, (start, monate) in enumerate((mon(j + '-01', n), l) for j in ('2021', '2026', '2027') for n in range(12) for l in (1, 2, 3, 12)):
+    ende = mon(start, monate - 1)
+    if ende > ('2021-12' if start < '2022' else '2027-12'):
+        continue
+    for nach in ('kw', ('monat', 'quartal', 'jahr')[i % 3]):
+        kunden = [SELTEN] if (i + (nach == 'kw')) % 2 else [TAEGLICH, SELTEN]
+        st, r = auswertung(SAM, von=start, bis=ende, nach=nach, vj='1', k=','.join(kunden))
+        jetzt_tage, vj_tage = tage_von(start, ende, dt.date(2027, 12, 12)), tage_von(mon(start, -12), mon(ende, -12), dt.date(2026, 12, 12) if ende == '2027-12' else dt.date.max)
+        soll = tuple(sum(BETRAG.get((k, d), 0) for k in kunden for d in t) for t in (jetzt_tage, vj_tage))
+        summen = (r['summe']['umsatz'], r['summeVj']['umsatz'])
+        zeilen = (sum(z['werte']['umsatz'] for z in r['zeilen']), sum((z['vj'] or {}).get('umsatz', 0) for z in r['zeilen']))
+        fremd = [z['schluessel'] for z in r['zeilen'] if nach == 'kw' and z['schluessel'] not in {kw_von(d) for d in jetzt_tage}]
+        geprueft += 1
+        if st != 200 or soll != summen or zeilen != summen or fremd:
+            fehler.append((nach, start, ende, len(kunden), soll, summen, zeilen, fremd))
+check(f'Zeitliche Gliederung mit Vorjahr: Summe der Zeilen = Summe, nur Wochen des Zeitraums ({geprueft} Auswertungen)', geprueft > 150 and not fehler, (len(fehler), fehler[:3]))
+st, r = auswertung(SAM, von='2026-01', bis='2026-12', nach='kw', vj='1', k=TAEGLICH)
+vj_kw = {z['schluessel']: z['vj'] and z['vj']['umsatz'] for z in r['zeilen']}
+check('KW 53/2026 vergleicht mit 29.–31.12.2025 (gehören nach ISO zu KW 1/2026), KW 1/2026 mit 01.–05.01.2025',
+      vj_kw['2026-W53'] == sum(BETRAG[(TAEGLICH, dt.date(2025, 12, t))] for t in (29, 30, 31)) and vj_kw['2026-W01'] == sum(BETRAG[(TAEGLICH, dt.date(2025, 1, t))] for t in range(1, 6)), vj_kw)
 
 print(f'\n{sum(res)}/{len(res)} passed')

@@ -89,6 +89,7 @@ a, b = frei[0], frei[1]
 a['variants'] = {BE: {'status': 'value', 'value': 10.0, 'alt': [{'status': 'value', 'value': 9.5, 'label': 'ab 50 kg'}]}}
 a['namen'] = {BE: 'Bela-Bezeichnung A'}
 b['variants'] = {BE: {'status': 'request'}}
+frei[2]['price'] = {'status': 'none', 'raw': '12,50 ab 500 kg'}   # Altbestand: Zelltext, aus dem kein Preis gelesen wurde
 s = {'id': 'unter-sale', 'code': None, 'name': 'Sonderposten ohne Nummer', 'category': 'Rind', 'origin': None, 'condition': 'frisch', 'groupId': a['groupId'],
      'price': {'status': 'value', 'value': 14.0}, 'altPrices': [], 'variants': {'std': {'status': 'hidden'}, BE: {'status': 'value', 'value': 12.0}}, 'sale': {'value': 9.0}}
 m['items'].insert(0, s)
@@ -136,10 +137,11 @@ check('… Kopf: Name und ID des Unterangebots, ohne die Werbung der Basis (ihre
 _, w, _, _ = artikel(UW)
 _, std, _, _ = artikel('std')
 check('Basis Wochenangebot: alle Artikel des Wochenangebots, jeder Preis plus 0,50 €/kg', list(w) == list(std) and all(
-    w[i]['price'] == ({**{k: v for k, v in x['price'].items() if k != 'raw'}, 'value': round(x['price']['value'] + 0.5, 4)} if x['price'].get('status') == 'value' else x['price'])
+    w[i]['price'] == {**{k: v for k, v in x['price'].items() if k != 'raw'}, **({'value': round(x['price']['value'] + 0.5, 4)} if x['price'].get('status') == 'value' else {})}
     for i, x in std.items()), len(w))
 check('… ohne den Zelltext des Uploads (raw = Preis der Basis, verriete den Aufschlag – GR-002)', any('raw' in x['price'] for x in std.values())
-      and not any('raw' in p for x in w.values() for p in [x['price'], *x.get('altPrices', [])] if p.get('status') == 'value'), next(iter(w.values()), {}))
+      and not any('raw' in p for x in w.values() for p in [x['price'], *x.get('altPrices', [])]) and w[frei[2]['id']]['price'] == {'status': 'none'},
+      (w[frei[2]['id']], next(iter(w.values()), {})))
 
 # ---------- Veröffentlichen, Kunden ----------
 KUNDEN = []
@@ -180,6 +182,16 @@ pub = A.call('draft')[1]['published']
 kw = '%04d-%02d' % (pub['meta']['year'], pub['meta']['week'])
 damals = next((x for x in doc('angebot-woche/' + kw)['angebote'] if x['id'] == UB), {})
 check('Wochenablage hält die veröffentlichte Regel fest (GR-106)', damals.get('unterangebotVeroeffentlicht') == {'basis': BE, 'aufschlag': 0.2}, damals)
+
+# Kundenverwaltung ohne Modulzugang Angebot: Liste der Angebote für die Zuordnung, ohne Basis und Aufschlag
+assert A.call('user_save', {'id': '', 'name': 'Kai Kunden', 'username': 'kai', 'role': 'viewer', 'active': True, 'password': 'Leser-Zugang-55', 'mustChange': False})[0] == 200
+kai = next(u['id'] for u in A.call('users')[1]['users'] if u['username'] == 'kai')
+assert A.call('user_save', {'id': kai, 'name': 'Kai Kunden', 'role': 'viewer', 'active': True, 'grant': ['verwaltung.zugang', 'kunden.sehen'], 'deny': ['angebot.zugang']})[0] == 200
+V = Client('198.51.100.62')
+assert V.call('login', {'username': 'kai', 'password': 'Leser-Zugang-55'})[0] == 200
+st, r, raw = V.call('offers', raw=True)
+check('Angebotsliste ohne Modulzugang Angebot: Name und Kundengruppen, kein Aufschlag, keine Basis', st == 200
+      and next((o for o in r['offers'] if o['id'] == UB), None) == {'id': UB, 'name': 'Wochenangebot Bela Plus', 'fallback': 'hidden', 'gruppen': ['20']} and 'aufschlag' not in raw and 'unterangebot' not in raw, raw[:600])
 
 # ---------- Aufschlag ändern: gilt erst mit dem Veröffentlichen ----------
 check('Aufschlag auf 0,35 €/kg geändert', speichern([{**definitionen()[UB], 'unterangebot': {'basis': BE, 'aufschlag': 0.35}}])[0] == 200)
@@ -237,6 +249,21 @@ st, r = speichern([{**definitionen()[UW], 'unterangebot': None}])
 d = definitionen()[UW]
 check('unterangebot null hebt die Regel auf: Vorschau leer, Kunden bis zum Veröffentlichen weiter mit dem Unterangebot', st == 200 and 'unterangebot' not in d
       and d.get('unterangebotVeroeffentlicht') and artikel(UW)[1] == {} and len(artikel(UW, K10, False)[1]) > 3, d)
+
+# ---------- Basis löschen, die für die Kunden noch gilt ----------
+ALT, FP = 'edeka', 'edeka-plus'   # ALT: folgt dem Wochenangebot – seine Artikel stehen nicht als Einträge im Modell
+assert ALT in definitionen() and definitionen()[ALT].get('fallback') == 'standard', definitionen()
+assert speichern([{'id': FP, 'name': 'Wochenangebot Edeka Plus', 'gruppen': ['10'], 'unterangebot': {'basis': ALT, 'aufschlag': 1.0}}, {**definitionen()[UW], 'gruppen': []}])[0] == 200
+veroeffentlichen()
+gilt = artikel(FP, K10, False)[1]
+st, r = speichern([{**definitionen()[FP], 'unterangebot': {'basis': 'std', 'aufschlag': 1.0}}])
+check('Basis umgestellt, noch nicht veröffentlicht: Kunde sieht weiter den veröffentlichten Stand', st == 200 and len(gilt) > 3 and artikel(FP, K10, False)[1] == gilt, (st, r, len(gilt)))
+st, r = speichern([{'id': ALT, 'name': None}])
+check('… die bisherige Basis lässt sich noch nicht löschen (Hinweis „zuerst veröffentlichen“), Kunde sieht weiter alle Artikel',
+      st == 422 and 'veröffentlichen' in r.get('error', '') and ALT in definitionen() and artikel(FP, K10, False)[1] == gilt, (st, r, len(artikel(FP, K10, False)[1])))
+veroeffentlichen()
+st, r = speichern([{'id': ALT, 'name': None}])
+check('… nach dem Veröffentlichen gelöscht, Kunde sieht die Artikel der neuen Basis', st == 200 and ALT not in definitionen() and len(artikel(FP, K10, False)[1]) > 3, (st, r))
 
 # ---------- Oberfläche ----------
 with sync_playwright() as p:

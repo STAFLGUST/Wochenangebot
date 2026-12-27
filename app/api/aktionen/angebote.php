@@ -74,12 +74,15 @@ switch ($action) {
             respond(['ok' => true] + einzel_artikel(may($me, 'bestand.sehen'), false));
         }
 
-        /* Liste der Kundenangebote (Name, Kennung, Rückfall – keine Preise): Angebot sowie Kundenverwaltung (Zuordnung) */
+        /* Liste der Kundenangebote (Name, Kennung, Rückfall – keine Preise): Angebot sowie Kundenverwaltung (Zuordnung). Ohne
+           Modulzugang Angebot nur die Felder der Zuordnung – Basis und Aufschlag eines Unterangebots gehören zu den Preisen */
         case 'offers': {
             $me = require_auth();
-            if (!modul_zugang_frei($me, 'angebot') && !may($me, 'kunden.sehen')) fail('Dafür fehlt Ihnen die Berechtigung. Bitte an einen Administrator wenden.', 403);
+            $mitPreisen = modul_zugang_frei($me, 'angebot');
+            if (!$mitPreisen && !may($me, 'kunden.sehen')) fail('Dafür fehlt Ihnen die Berechtigung. Bitte an einen Administrator wenden.', 403);
             header('Cache-Control: no-store');
             $d = offers_load();
+            if (!$mitPreisen) $d['offers'] = array_map(fn($o) => array_intersect_key($o, array_flip(['id', 'name', 'fallback', 'gruppen', 'art', 'gueltig'])), $d['offers']);
             respond(['ok' => true, 'rev' => $d['rev'], 'offers' => $d['offers'], 'std' => offer_def(OFFER_STD), 'stdPublic' => std_public()]);
         }
 
@@ -230,7 +233,7 @@ switch ($action) {
             $oid = is_string($b['angebot'] ?? null) ? $b['angebot'] : '';
             if (!preg_match('/^[a-z0-9-]{1,40}$/', $oid)) fail('Unbekanntes Angebot.', 404);
             $me = require_perm(strncmp($oid, 'e-', 2) === 0 ? 'einzelangebote.bearbeiten' : 'angebot.bearbeiten', true);
-            respond(['ok' => true] + design_setzen($me, $oid, $b['design'] ?? null));
+            respond(['ok' => true] + design_setzen($me, $oid, $b['design'] ?? null, array_key_exists('vorher', $b) ? $b['vorher'] : false));
         }
         /* Sonderangebote (module/angebot/sonderangebote.php): Liste für den Reiter „Sonderangebote“ – mit Modulzugang Angebot
            (wie der Editor); Namen der Kundengruppen nur mit Stammdaten-, Kunden- oder Verwaltungsrecht, Kundenzahl nur mit kunden.sehen */

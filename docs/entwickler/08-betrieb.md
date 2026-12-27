@@ -32,7 +32,7 @@ den Release vorlegt.
 | Statische Prüfungen (`statisch`) | siehe Liste unten | immer |
 | Sicherheitsprüfungen (`sicherheit`) | gitleaks über den Verlauf bis `HEAD` (`.gitleaks.toml`, Version und Prüfsumme fest); Trivy: `tests/requirements.txt` (HIGH/CRITICAL blockiert), Images aus `docker-compose.yml` (nur Bericht) | immer |
 | Anwendungs-Image prüfen (`image`) | `deploy/image/pruefen.sh` (Bau, Vergleich mit `php:8.3-apache`); `deploy/anmeldung/pruefen.sh` mit festen Keycloak-/PostgreSQL-Digests; Trivy auf `stafl-app:pruefung` (CRITICAL mit Korrektur blockiert, HIGH als Bericht) | nach `statisch`, außer übernommen |
-| Sicherung und Release-Prozess (`betrieb`) | `tests/deploy/`: `test_datenbank.py`, `test_sqlite_http.sh`, `test_sichern.sh`, `test_freigabe.sh`, `test_release_pruefen.sh`, `test_anmeldung_einrichten.sh`, `test_notzugang.sh`, `test_cdn_netzsperre.py` (nftables in Netz-Namensräumen), `test_cdn_netzsperre.sh`, `test_konten_pruefen.sh`, `test_speicher.sh`, `test_server_pruefen.sh` (Platzhalter für sshd, ss, apt, docker …), `test_sicherung_extern.sh` (echtes restic, lokal und über SFTP), `test_datenbank_umschalten.sh`, `test_altdateien.sh`, `test_karte_laden.sh`, `test_adressen_laden.sh`, `test_landmark_laden.sh` | nach `statisch`, außer übernommen |
+| Sicherung und Release-Prozess (`betrieb`) | `tests/deploy/`: `test_datenbank.py`, `test_sqlite_http.sh`, `test_sichern.sh`, `test_freigabe.sh`, `test_release_pruefen.sh`, `test_anmeldung_einrichten.sh`, `test_notzugang.sh`, `test_cdn_netzsperre.py` (nftables in Netz-Namensräumen), `test_cdn_netzsperre.sh`, `test_konten_pruefen.sh`, `test_speicher.sh`, `test_server_pruefen.sh`, `test_server_ereignisse.sh` (Platzhalter für sshd, ss, apt, docker …), `test_sicherung_extern.sh` (echtes restic, lokal und über SFTP), `test_datenbank_umschalten.sh`, `test_altdateien.sh`, `test_karte_laden.sh`, `test_adressen_laden.sh`, `test_landmark_laden.sh` | nach `statisch`, außer übernommen |
 | Ende-zu-Ende-Tests (*speicherart*, Teil *k*/3) (`e2e`) | Matrix `storage: [files, sqlite]` × `teil: [1, 2, 3]`, dazu über `include` „(sqlite, getrennt, Teil *k*/3)“ mit `WA_TEST_TRENNUNG=1` (Daten getrennt wie auf dem Server, ADR-007); `.github/scripts/testumgebung.sh e2e`, dann `python tests/run_e2e.py` mit `WA_JOBS=4`; Artefakt bei Fehler | nach `statisch`, außer übernommen |
 | Ende-zu-Ende-Tests (`e2e_required`) | fester Name für den Branchschutz; grün nur, wenn alle neun Teile grün sind | nach `e2e` |
 | Anmeldung über Keycloak (nur CI) (`oidc`) | `testumgebung.sh oidc`, `tests/oidc/umgebung.sh start`, `tests/oidc/test_oidc.py`, `stop`; Artefakt `oidc-ergebnisse` | nach `statisch`, außer übernommen |
@@ -43,7 +43,7 @@ den Release vorlegt.
 **Statische Prüfungen** (Schritte in dieser Reihenfolge):
 
 1. PHP-Syntax (`php -l` für `app/` und `deploy/`, ohne `app/api/geo/`)
-2. JavaScript-Syntax (`node --check` für `app/assets/`, `app/assets/vendor/`, `dashboard/`, `tests/unit/`)
+2. JavaScript-Syntax (`node --check` für alle Skripte unter `app/`, `dashboard/`, `tests/unit/`)
 3. Shell-Skripte (`shellcheck --severity=warning` für `deploy/` und `tests/deploy/`)
 4. Caddy-Konfiguration mit echtem Parser (`caddy validate` mit derselben Caddy-Fassung wie in `docker-compose.yml`, ohne Netz)
    und Browser-Zwischenspeicher mit echtem Caddy (`tests/deploy/test_zwischenspeichern.py`: Abschnitt `zwischenspeichern`
@@ -114,7 +114,8 @@ Schritte im Einzelnen:
    `deploy/release-modus-einrichten.sh`) `deploy/freigabe-einspielen.sh` auf.
 5. **`freigabe-einspielen.sh`** fragt die GitHub-API mit einem nur lesenden Token (`GITHUB_TOKEN_LESEN` in `.env`) nach
    dem neuesten erfolgreichen Release-Lauf auf `main` (selbst nach Startzeit ausgewählt, nicht der erste Eintrag der
-   Antwort), prüft erneut die CI und dass der Commit auf `main` liegt. Ein abgelehnter oder zurückgenommener Commit steht in
+   Antwort), prüft erneut die CI (bei leerer Antwort bis zu dreimal, dann nächster Versuch beim nächsten Lauf) und dass der
+   Commit auf `main` liegt. Ein abgelehnter oder zurückgenommener Commit steht in
    `.release-abgelehnt` und wird nicht erneut versucht (erneut versuchen und Verhalten beim Notfall-Rückfall:
    [`docs/release-freigabe.md`](../release-freigabe.md#notfall-rückfall-von-hand-deployrelease-zuruecksh)).
    Ein Release, der älter ist als der aktive Stand, wird nie automatisch eingespielt (nur Vermerk im Protokoll) – zurück geht
@@ -125,8 +126,9 @@ Schritte im Einzelnen:
    Image vorab gebaut (`docker compose build --pull app` als `stafl-app:release-neu`). Fehler → nichts eingespielt.
 7. **Sicherung** mit dem Sicherungsskript des neuen Commits (`deploy/.sichern-release.sh`). Ohne Sicherung kein Release.
 8. **Code wechseln.** Ändern sich `Caddyfile`, `docker-compose.yml` oder die Ergänzungsdatei, werden alle Container
-   neu erstellt; sonst bei neuem Image nur die Anwendungs-Container `app` und `app-mitarbeiter`, bei geänderter
-   `apache-oidc.conf` nur `app-mitarbeiter` (ADR-007). Das bisherige Image bleibt als `stafl-app:release-vorher`. Danach
+   neu erstellt; sonst bei neuem Image nur `app`, `app-mitarbeiter` und `postausgang`, bei geänderter `apache-oidc.conf` nur
+   `app-mitarbeiter`, bei `kunde-php.ini` oder `kunde-apache.conf` nur `app` (ADR-007, `container_erneuern` in
+   `deploy/release-gemeinsam.sh`). Das bisherige Image bleibt als `stafl-app:release-vorher`. Danach
    `deploy/bereitstellen.py`: Versionsnummern `?v=…` und Prüfliste `app/api/lib/integritaet-liste.php` aus den
    Git-Objekten genau dieses Commits.
 9. **Healthcheck** über Caddy wie ein Besucher: `status` (`"ok":true`), Angebots-API (200, 401 oder 503 im
@@ -135,10 +137,11 @@ Schritte im Einzelnen:
    `app-mitarbeiter`); zwei Erfolge hintereinander, insgesamt bis etwa 40 s.
 10. **Ergebnis:** Erfolg → `docker image prune -f` (nur hängende Images). Fehler → automatischer Rückfall auf den alten
     Commit und `stafl-app:release-vorher`. Status steht in `daten/deployment.php` und im Eingabebereich; optional
-    Meldung an `HC_DEPLOY_URL`.
+    Meldung an `HC_DEPLOY_URL`. Bricht der Lauf vorher ab (Neustart, Stromausfall), bringt der nächste ihn zu Ende
+    (Vermerk `.release-laeuft`).
 
 **Rückfall von Hand:** `sh /opt/wochenangebot/deploy/release-zurueck.sh` – zurück auf den Stand vor dem letzten
-Release (`vorher` in `daten/deployment.php`), Daten bleiben unverändert, der zurückgenommene Stand kommt nicht automatisch
+Release (`.release-vorher`), Daten bleiben unverändert, der zurückgenommene Stand kommt nicht automatisch
 wieder. Gesperrt, solange SQLite aktiv ist und der Zielstand keine Speicherschicht hat (erst
 `sh deploy/datenbank-umschalten.sh rollback`, [`docs/datenbank.md`](../datenbank.md)). Nie mit `git reset` umgehen.
 
@@ -189,7 +192,8 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | --- | --- |
 | `.env` | Domain, Mail-Zugang, Geheimnisse der Anmeldung, Token für den Release-Modus, Schlüssel für bunny.net (`CDN_SCHLUESSEL`, `CDN_PFLICHT`), Ziel der externen Kopie (`SICHERUNG_EXTERN_ZIEL`) (nur root) |
 | `.release-vorher`, `.release-abgelehnt` | Stand vor dem letzten Release (Notfall-Rückfall) bzw. abgelehnter Release (nur root) |
-| `.cdn-netzsperre`, `.cdn-netzsperre-liste.json`, `.cdn-netzsperre-regeln` | Netzsperre für bunny.net: Modus, Liste der Edge-Server, Prüfsumme der gesetzten Regeln (nur root, `cdn-netzsperre.sh`) |
+| `.release-laeuft`, `.release-sperre` | Vermerk eines laufenden oder abgebrochenen Wechsels, den der nächste Lauf zu Ende bringt, bzw. Sperre gegen gleichzeitige Wechsel (nur root, [Ablauf](../release-freigabe.md#was-der-server-beim-einspielen-macht-deployfreigabe-einspielensh)) |
+| `.cdn-netzsperre`, `.cdn-netzsperre-liste.json`, `.cdn-netzsperre-regeln`, `.cdn-netzsperre-sperre` | Netzsperre für bunny.net: Modus, Liste der Edge-Server, Prüfsumme der gesetzten Regeln, Sperre gegen gleichzeitige Läufe (nur root, `cdn-netzsperre.sh`) |
 | `.sicherung-extern-schluessel` (+`.pub`), `.sicherung-extern-passwort`, `.sicherung-extern-hosts`, `.sicherung-extern-cache/` | Externe Kopie der Datensicherung: SSH-Schlüssel für die Storage Box, Passwort des restic-Repositorys (zusätzlich außerhalb des Servers aufbewahrt), gemerkter Schlüssel der Gegenstelle, Zwischenspeicher (nur root, `sicherung-extern.sh`; nie in `daten/`, nie in den Sicherungen) |
 | `daten/` | Geschäftsdaten (Dateien oder `daten/.sqlite/store.sqlite`), Dateiablage `daten/dateien/` (hochgeladene Dateien, z. B. QM-Dokumente; gesichert als eigene Stände `sicherungen/dateien/<Zeit>/`; nach der Datentrennung in `daten-intern/dateien/`), Status von Sicherung, externer Kopie und Deployment, `mail-schluessel.php` bis zum Umzug nach `daten-geheim/` (nicht in Sicherungen), Versandaufträge der Kundenseite (`postausgang`) |
 | `daten-intern/` | Interne Dokumente nach `deploy/daten-trennen.sh trennen` (ADR-007 Stufe 2a: Personal, Nutzer, CRM, Controlling, QS mit Dateiablage …; ab Trennstufe 2 auch Kundenstamm, Bestand, Stammdaten, Postfach-Zugänge, Empfänger der Bestellwünsche); nur in `app-mitarbeiter` und `postausgang` (`/var/www/daten-intern`), nie in der Kundenseite; gesichert als `intern-<Zeit>.tar.gz`; nur root/www-data |
@@ -197,6 +201,7 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | `daten-anmeldung/` | Realm-Import, Tresor `vault/` (Postfach-Passwort für Keycloak, nicht gesichert), während der Einrichtung `einrichtung.env` |
 | `daten-karte/` | Detailkarte `karte.pmtiles` (OpenStreetMap, Deutschland bis Zoomstufe 15, ca. 5–6 GB) und `stand.txt`, Adressverzeichnis `adressen.sqlite` (geschätzt um 1 GB) und `adressen-stand.txt`; im Anwendungs-Container nur lesend unter `/var/www/karte`, nicht gesichert (jederzeit neu ladbar) |
 | `sicherungen/` | Datensicherungen `daten-`/`intern-<Zeit>.tar.gz`, Keycloak `anmeldung-<Zeit>.dump`, Stände der Dateiablage `dateien/<Zeit>/`, Liste `.dateien-fehlend`, Sperre `.sperre`, Stand und Ergebnis der Protokoll-Prüfung `protokoll-anker.json`, `protokoll-pruefung.txt`; Aufbewahrung siehe [Sicherung](#sicherung); nur root |
+| `/var/lib/wochenangebot-ereignisse/` | Zeiger des Journals, Zählerstände und die letzte Meldung von `server-ereignisse.sh` (nur root). Außerhalb des Installationsordners und nicht gesichert: Der Zeiger gilt nur für das Journal dieses Servers |
 | Volumes | `caddy_data`, `caddy_config` (Zertifikate), `keycloak_db` |
 
 ### Skripte in `deploy/`
@@ -204,9 +209,10 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | Skript | Zweck | Wer ruft es auf |
 | --- | --- | --- |
 | `einrichten.sh` | Timer `wochenangebot-update` (alle 2 Min.) einrichten | Inhaber, einmalig |
-| `aktualisieren.sh` | Bereitstellung sicherstellen, im Release-Modus `freigabe-einspielen.sh` | systemd-Timer |
+| `aktualisieren.sh` | Bereitstellung sicherstellen, im Release-Modus `freigabe-einspielen.sh`; trägt die Gesamtfrist (2 Stunden) in eine ältere Unit nach | systemd-Timer |
 | `release-modus-einrichten.sh` | Release-Modus einschalten (`.release-modus`, Token prüfen) | Inhaber, einmalig |
 | `freigabe-einspielen.sh` | freigegebenes Release einspielen (Sicherung vorher mit `sichern.sh` und `dateien_sichern.py` des neuen Commits), Healthcheck, automatischer Rückfall | `aktualisieren.sh` |
+| `release-gemeinsam.sh` | Gemeinsames der drei Skripte, die den Stand wechseln: Sperre, Vermerk des laufenden Wechsels, Status, Auswahl der betroffenen Container | wird eingebunden |
 | `bereitstellen.py` | Versionsnummern und Prüfliste aus dem aktiven Commit; `--pruefen` nur prüfen; `--verzeichnis` für einen Programmordner | Einspiel- und Rückfallskripte, `run_e2e.py`, `tests/deploy/test_freigabe.sh` |
 | `release-zurueck.sh` | Notfall-Rückfall auf den Stand vor dem letzten Release | Inhaber |
 | `sichern.sh` | Datensicherung mit Probeentpacken und Platzprüfung, inkl. Keycloak-Datenbank und Dateiablage; `--jetzt` sofort | Timer `wochenangebot-sicherung` bzw. `aktualisieren.sh` (1×/Tag), Release |
@@ -230,6 +236,7 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | `landmark-laden.sh` | LandMark-Daten für den Abgleich im Container-Import laden bzw. aktualisieren (`pruefen`: Stand und Größe beider Pakete ohne Download; ohne Angabe: Pakete aus `LANDMARK_QUELLEN` bzw. Fassung 06/2026, nur https-Zip-Adressen, über die angekündigte Größe geprüft – LandMark veröffentlicht keine Prüfsummen –, nur über https auch nach Weiterleitungen, vorher Probe mit `tests/fixtures/karte/landmark-probe.zip` (einzeln: `probe`), Umwandlung im Container `python:3.12-bookworm` – volles Image mit unzip für Deflate64 – mit pyshp fest über Prüfsumme (`deploy/karte/landmark-requirements.txt`, `deploy/karte/landmark.py`), Prüfung von Format, Anzahl, beiden Ebenen und den Pflichtländern `LANDMARK_LAENDER_PFLICHT` (Vorgabe PRY ARG BRA NZL), dann Austausch; Pakete werden danach gelöscht; `entfernen`) – mindestens 8 GB frei | Inhaber, einmalig bzw. etwa jährlich |
 | `speicher.sh` | Speicherbelegung anzeigen (nur lesend); `aufraeumen`: Docker-Bauzwischenspeicher und ungenutzte Images entfernen – nie Daten, Sicherungen, Volumes, Container oder `stafl-app:*` (Rückfall-Image) | Inhaber, bei Bedarf |
 | `server-pruefen.sh` | Grundhärtung des Servers prüfen – **nur lesend, ändert nichts** (Inhaber 30.11.2026): SSH (nur mit Schlüssel), automatische Sicherheitsupdates des Betriebssystems und wartende Updates, von außen ansprechbare Ports, Firewall auf dem Server, Konten mit Passwort, Dateirechte der Geheimnisse, Härtung der laufenden Container. Ausgabe OK / HINWEIS / WARNUNG ohne Adressen und Schlüssel; Ende 1 bei Warnungen. Die Firewall beim Anbieter sieht es nicht. Behoben wird nur mit Freigabe des Inhabers | Inhaber, bei Bedarf (z. B. nach Änderungen am Server, sonst vierteljährlich) |
+| `server-ereignisse.sh`, `server_ereignisse.py` | Meldet alle 5 Minuten ins Sicherheitszentrum, was am Server geschieht: `einrichten` (einmal melden, dann Timer) / `jetzt` / `status` (Timer, letzter Lauf und wörtlich die letzte Meldung) / `aus` (Timer und gespeicherte Angaben entfernen). Ändert am Server nur den eigenen Timer; Bewertung in `app/api/lib/server-lage.php`, Anleitung `docs/plattform/modul-sicherheit.md`, Abschnitt 12 | Inhaber, einmalig; Timer `wochenangebot-ereignisse` |
 | `anmeldung/einrichten.sh` | Geheimnisse der Anmeldung in `.env` ergänzen, Realm-Import vorbereiten; `--pruefen` | Inhaber, Inbetriebnahme |
 | `anmeldung/konten.sh` | Keycloak-Konten und Realm verwalten (siehe unten) | Inhaber |
 | `anmeldung/ruecksicherung-probe.sh` | Rücksicherung der Keycloak-Datenbank in eine Probedatenbank üben | Inhaber |
@@ -257,7 +264,8 @@ Schreibwege) und legt seine Zwischendatei nie über einen Verweis an. Geprüft w
 `test_adressen_laden.sh`, `test_landmark_laden.sh` und `test_freigabe.sh`.
 
 Die PHP-Notfallwerkzeuge laufen im App-Container als `www-data` (`docker compose exec -T -u www-data app php …`), damit
-Datenbank-Journal und Sperrdateien nicht root gehören.
+Datenbank-Journal und Sperrdateien nicht root gehören. Gemeinsame Grundlage ist `app/api/lib/serverwerkzeug.php`; jeder Eingriff
+steht über `werkzeug_vermerk()` im Protokoll (Modul Sicherheit), mit Benachrichtigung wie bei einem Vorgang aus der Oberfläche.
 
 ### Keycloak-Verwaltung (`deploy/anmeldung/konten.sh`)
 
@@ -278,7 +286,7 @@ ohne SSH-Tunnel. Benutzernamen wie im Eingabebereich.
 | `mail-einrichten [<adresse>]` | Mailversand von Keycloak über das Postfach der Anwendung (Vorrang: Postfach für interne E-Mails), Testmail |
 | `design-setzen [standard]` | Anmeldeseite im Plattform-Design bzw. Rückfall auf Standard |
 | `passwort-vergessen an\|aus\|status` | „Passwort vergessen?“ auf der Anmeldeseite (Link per Mail, 15 Min.; eigener Ablauf: zweiter Faktor bleibt Pflicht, wenn eingerichtet) |
-| `realm-aktualisieren` | Realm auf den Stand von `realm-mitarbeiter.json` bringen (idempotent, neue Clients; Stand 8: Client `konten` für die Verwaltung; Stand 9: Client `sicherheit`; Stand 10: Client `controlling`; Stand 11: Client `leergut`; Stand 12: Client `rewe`; Stand 13: Client `qs`; Stand 18: Client `versand` – Ablauf am Release-Tag: [inbetriebnahme-versand.md](../plattform/inbetriebnahme-versand.md); Stand 19: Client `containerimport` – [inbetriebnahme-containerimport.md](../plattform/inbetriebnahme-containerimport.md)) |
+| `realm-aktualisieren` | Realm auf den Stand von `realm-mitarbeiter.json` bringen (idempotent, neue Clients; Stand 20: Recht `view-events` für das Sicherheitszentrum; Stand 8: Client `konten` für die Verwaltung; Stand 9: Client `sicherheit`; Stand 10: Client `controlling`; Stand 11: Client `leergut`; Stand 12: Client `rewe`; Stand 13: Client `qs`; Stand 18: Client `versand` – Ablauf am Release-Tag: [inbetriebnahme-versand.md](../plattform/inbetriebnahme-versand.md); Stand 19: Client `containerimport` – [inbetriebnahme-containerimport.md](../plattform/inbetriebnahme-containerimport.md)) |
 
 Neue Mitarbeiter brauchen beides: Mitarbeiterkonto im Eingabebereich (Rechte) und Keycloak-Konto (Identität). Seit Stand 8 legt der
 Administrator das Keycloak-Konto auch direkt im Mitarbeiter an (Abschnitt „Zentrale Anmeldung“: anlegen, Passwort setzen,

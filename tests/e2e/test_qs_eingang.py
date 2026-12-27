@@ -287,6 +287,12 @@ with sync_playwright() as p:
     ctx, pg = anmelden(br, 'bernd', 'Bearbeit-Konto-34', '198.51.100.11')
     check('Eingang-Knopf in „Dokumente“: Zahl, hervorgehoben', pg.is_visible('#qm-d-eingang') and text(pg, '#qm-d-eingang-zahl') == str(n_e)
           and 'voll' in (pg.get_attribute('#qm-d-eingang', 'class') or ''), text(pg, '#qm-d-eingang'))
+    pg.route('**/api/?action=qs_eingang', lambda route: route.abort())
+    pg.click('#qm-d-eingang'); pg.wait_for_selector('#dlg-eingang[open]')
+    try: pg.wait_for_function("document.querySelector('#ei-liste').textContent !== 'Wird geladen …'", timeout=10000)
+    except Exception: pass   # die Prüfung darunter meldet den Fehler
+    check('Eingang ohne Verbindung: Fehler in der Liste statt „Wird geladen …“', text(pg, '#ei-liste') == 'Keine Verbindung zum Server.', text(pg, '#ei-liste'))
+    pg.unroute('**/api/?action=qs_eingang'); pg.click('#dlg-eingang [data-ei-zu]')
     pg.click('#qm-d-eingang'); ei_warte(pg, n_e)
     check('Liste mit Ordnerpfad und wer', '_Firma B / 1.4 Qualitätssicherung' in text(pg, '#ei-liste') and 'Bernd Bearbeiter' in text(pg, '#ei-liste') and f'{n_e} Dateien' in text(pg, '#ei-titel'))
     with pg.expect_file_chooser() as fc:

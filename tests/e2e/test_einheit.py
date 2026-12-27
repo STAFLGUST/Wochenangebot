@@ -105,6 +105,11 @@ ARTIKELWAHL = r'''() => { const d = document.querySelector('#dlg-ez-pick'), i = 
 KACHELN = r'''() => [...document.querySelectorAll('.rl-kachel')].filter((k) => k.offsetParent).map((k) => { const n = k.querySelector('.rl-kachel-n'), r = document.createRange();
   r.selectNodeContents(n); const t = r.getBoundingClientRect(), kb = k.getBoundingClientRect(); return [n.textContent.trim(), Math.round(t.left - kb.left), Math.round(kb.right - t.right)]; })
   .filter((x) => x[1] < 0 || x[2] < 0)'''
+# Einheit „kg“ in groß geschriebenen Beschriftungen und Kapitälchen (.einh in app.css): bleibt klein
+KG_GROSS = r'''() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), aus = []; let n;
+  while ((n = w.nextNode())) { const e = n.parentElement; if (!/(^|[^A-Za-zÄÖÜäöüß])kg($|[^A-Za-zÄÖÜäöüß])/.test(n.textContent) || !e.offsetParent) continue;
+    const s = getComputedStyle(e); if (s.textTransform === 'uppercase' || s.fontVariantCaps !== 'normal') aus.push(e.tagName + ' ' + e.textContent.trim().slice(0, 30)); }
+  return [...new Set(aus)]; }'''
 # Hauptknöpfe (sichtbar, auch in Seiten aus den Bausteinen): Fläche und Schrift wie --r-akzent / --r-akzent-ink (Probe-Element)
 HAUPTKNOPF = r'''() => { const p = document.createElement('i'); p.style.cssText = 'background-color:var(--r-akzent);color:var(--r-akzent-ink)'; document.body.append(p);
   const soll = [getComputedStyle(p).backgroundColor, getComputedStyle(p).color]; p.remove();
@@ -117,7 +122,11 @@ ZURUECK = r'''() => { const e = document.querySelector('.stafl-zurueck'); if (!e
   return { h: Math.round(r.height), w: Math.round(r.width), radius: s.borderTopLeftRadius, font: s.fontSize + ' ' + s.fontWeight, text: e.textContent.trim(), href: e.getAttribute('href'),
            icon: form ? form.innerHTML.trim() : null, pad: s.paddingLeft + ' ' + s.paddingRight, farbe: s.color,
            // Kopf: Lage des Knopfs, daneben (nächstes sichtbares Geschwister mit Text) Symbol und Name des Moduls in einer Zeile
-           x: Math.round(r.left), y: Math.round(r.top), titel: (() => { const t = [...e.parentElement.children].find((x) => x !== e && x.offsetParent && x.textContent.trim());
+           x: Math.round(r.left), y: Math.round(r.top),
+           // Symbol vor dem Namen in der Farbe des Symbols der Seitenleiste; Oberkante der Reiterleiste
+           farben: (() => { const f = (s) => { const i = [...document.querySelectorAll(s)].find((x) => x.getBoundingClientRect().width > 0); return i ? getComputedStyle(i).color : null; };
+             return [f('.stafl-zurueck ~ * > svg, .stafl-zurueck ~ h1 svg'), f('.r-leiste [aria-current="page"] svg')]; })(),
+           reiter: (() => { const t = [...document.querySelectorAll('.r-inhalt [role=tablist]')].find((x) => x.offsetParent && !x.closest('dialog')); return t ? Math.round(t.getBoundingClientRect().top + scrollY) : null; })(), titel: (() => { const t = [...e.parentElement.children].find((x) => x !== e && x.offsetParent && x.textContent.trim());
              if (!t) return null; const q = t.getBoundingClientRect(); return [getComputedStyle(t).fontSize, [...t.querySelectorAll('svg')].some((s) => s.getBoundingClientRect().width > 0), Math.abs((q.top + q.bottom) / 2 - (r.top + r.bottom) / 2) <= 4]; })() }; }'''
 
 with sync_playwright() as pw:
@@ -199,8 +208,12 @@ with sync_playwright() as pw:
                     if v == 'orders':   # Werkzeugleiste „Bestellungen“: Suche und Statusauswahl gleich hoch (wie in den anderen Leisten)
                         hoehen = pg.evaluate("['#orders-filter .search input', '#orders-filter select'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height))")
                         check(f'{teil} {tag}: Suche und Auswahl der Werkzeugleiste gleich hoch', hoehen[0] == hoehen[1], hoehen)
+                        pfeile = pg.evaluate("[...document.querySelectorAll('#orders-filter select')].filter((e) => !getComputedStyle(e).backgroundImage.startsWith('url(') || parseFloat(getComputedStyle(e).paddingRight) < 24).map((e) => e.name)")
+                        check(f'{teil} {tag}: Auswahlen der Werkzeugleiste mit Pfeil (nicht wie ein Textfeld)', not pfeile, pfeile)
                     pg.screenshot(path=f'{SH}/einheit-{teil}-{tag}.png')
                     pg.evaluate('document.fonts.ready.then(() => true)')
+                    gross = pg.evaluate(KG_GROSS)
+                    check(f'{teil} {tag}: „kg“ steht auch in groß geschriebenen Beschriftungen klein', not gross, gross[:6])
                     weg = pg.evaluate(ABGESCHNITTEN)
                     check(f'{teil} {tag}: kein abgeschnittener Text', not weg, weg)
                     check(f'{teil} {tag}: kein waagerechtes Scrollen', pg.evaluate('document.documentElement.scrollWidth') <= breite)
@@ -208,7 +221,7 @@ with sync_playwright() as pw:
                         glanz = pg.evaluate("[...document.querySelectorAll('.btn.primary')].filter((b) => b.offsetParent).map((b) => [b.textContent.trim().slice(0, 24), getComputedStyle(b).backgroundImage, getComputedStyle(b).boxShadow]).filter((x) => x[1] !== 'none' || x[2] !== 'none')")
                         check(f'{teil} {tag}: Hauptknöpfe flach (ohne Verlauf und Schatten)', not glanz, glanz)
                     if dunkel and name != 'dashboard':   # Hauptknopf im dunklen Design überall wie Versand und Container-Import (weiße Schrift)
-                        pg.mouse.move(0, 0)   # Zeiger vom letzten Klick nicht über einem Hauptknopf (sonst Hover-Farbe bzw. Übergang)
+                        pg.mouse.move(breite - 1, 0)   # Zeiger vom letzten Klick nicht über einem Hauptknopf (sonst Hover-Farbe bzw. Übergang) und nicht über der Seitenleiste (klappte auf der nächsten Seite auf)
                         pg.evaluate("Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => null)))")
                         hk = pg.evaluate(HAUPTKNOPF)
                         check(f'{teil} {tag}: Hauptknöpfe in der Akzentfarbe des Rahmens ({hk["n"]})', not hk['abw'], hk)
@@ -226,6 +239,11 @@ with sync_playwright() as pw:
                     pg.evaluate("document.querySelector('#vt-angebote').click()"); pg.wait_for_selector('#view-angebote:not([hidden]) .hint a')
                     vw = pg.evaluate("""() => { const ref = document.createElement('button'); ref.className = 'link-btn'; document.querySelector('#view-angebote').append(ref);
                         const r = [getComputedStyle(ref).color, [...document.querySelectorAll('#view-angebote a')].filter((a) => a.offsetParent).map((a) => a.textContent.trim() + ' | ' + getComputedStyle(a).color)]; ref.remove(); return r; }""")
+                    auswahl = pg.evaluate("""[...document.querySelectorAll('#view-angebote select')].filter((e) => e.offsetParent).map((e) => { const s = getComputedStyle(e), c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+                        const t = [...e.options].map((o) => o.text).filter((x) => !x.includes('„')).sort((a, b) => c.measureText(b).width - c.measureText(a).width)[0]; return [t, Math.ceil(c.measureText(t).width), Math.floor(e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))]; })""")
+                    check('angebot → Angebote: „Artikelliste“ zeigt „Eigene Artikelliste“ und „Folgt dem Wochenangebot“ ganz', auswahl and all(x[1] <= x[2] for x in auswahl), auswahl[:3])
+                    folgt = pg.evaluate("(() => { const e = document.querySelector('.of-folgt'); if (!e) return null; const r = document.createRange(); r.selectNodeContents(e.querySelector('span')); return Math.round(r.getBoundingClientRect().left - e.querySelector('svg').getBoundingClientRect().right); })()")
+                    check('angebot → Angebote: Hinweis „folgt noch dem Wochenangebot“ – Symbol mit Abstand vor dem Text', folgt is not None and folgt >= 6, folgt)
                     check('angebot → Angebote: Verweise in der Farbe aller Verweise (nicht Browser-Blau)', vw[1] and all(x.endswith('| ' + vw[0]) for x in vw[1]), vw)
                 if breite == 1440 and not dunkel:
                     check(f'{name}: gemeinsames Zahlenformat geladen (format.js)', pg.evaluate("!!(window.STAFL_FORMAT && window.STAFL_FORMAT.euro)"))
@@ -273,6 +291,9 @@ with sync_playwright() as pw:
               p.innerHTML = 'Rollen und Rechte ändern Sie in der <b>Verwaltung → Mitarbeiter</b>.'; const ohne = p.getBoundingClientRect().height; p.remove();
               return [Math.round(mit), Math.round(ohne), Math.round(a)]; }""")
             check('sicherheit Handy mit Finger: Verweis im Text antippbar (≥ 32 px), die Zeile bleibt gleich hoch', zl[0] <= zl[1] + 1 and zl[2] >= 32, zl)
+        if name == 'angebot':
+            zv = fp.evaluate("(() => { const a = document.querySelector('#save-state a.zum-versand'); return a ? a.getClientRects().length : 0; })()")
+            check('angebot Handy mit Finger: „Zum Versand →“ bleibt in einer Zeile (Pfeil nie allein)', zv <= 1, zv)
         if name in ('angebot', 'versand'):   # Angebot mit Bestand (oben übernommen) zeigt den Bestand-Knopf, der Versand „Im Angebot ansehen“
             fp.wait_for_selector('.e-bst' if name == 'angebot' else '.vs-link')
             fi = fp.evaluate(FINGER)
@@ -304,6 +325,10 @@ with sync_playwright() as pw:
       const r = getComputedStyle(e).borderTopLeftRadius; return r === '999px' ? null : name(e) + ' r' + r; })"""
     TITEL['reiterleiste'] = 'Reiterleiste als Kapsel (Spur --r-neutral-bg), Reiter 36 px, 14 px/600, gewählt --r-flaeche'
     TITEL['knopf'] = 'Knöpfe als Kapsel wie überall'
+    BAUSTEINE['knopfmitte'] = r"""[...inhalt.querySelectorAll('.btn')].filter((e) => sicht(e) && e.textContent.trim()).map((e) => { const r = document.createRange(); r.selectNodeContents(e);
+      const t = r.getBoundingClientRect(), k = e.getBoundingClientRect(), s = getComputedStyle(e), l = t.left - k.left - parseFloat(s.paddingLeft), q = k.right - t.right - parseFloat(s.paddingRight);
+      return Math.abs(l - q) <= 3 ? null : name(e) + ' links ' + Math.round(l) + ', rechts ' + Math.round(q); })"""
+    TITEL['knopfmitte'] = 'Beschriftung breiter Knöpfe steht in der Mitte'
     BAUSTEINE['kartenbeschriftung'] = r"""(finger ? [...inhalt.querySelectorAll('td[data-label]')].filter(sicht) : []).map((e) => { const b = getComputedStyle(e, '::before');
       return b.content === 'none' || b.display === 'none' || parseFloat(b.fontSize) >= 11 ? null : name(e).slice(0, 30) + ' ' + b.fontSize; })"""
     TITEL['kartenbeschriftung'] = 'Beschriftungen der Karten-Tabellen am Handy mindestens 11 px'
@@ -370,6 +395,10 @@ with sync_playwright() as pw:
                schatten: s.boxShadow, linie: s.borderTopColor, lr: [Math.round(r.left), Math.round(r.right)],
                kreuz: x ? [Math.round(xr.width), Math.round(xr.height), xs.borderTopLeftRadius, xs.backgroundColor].join(' ') : null }; }'''
     formen = {}
+    # Lange Einträge (Firmenname) dürfen ein Fenster am Handy nicht breiter machen als den Bildschirm
+    LANGE_AUSWAHL = r'''(id) => { const d = document.getElementById(id), neu = [...d.querySelectorAll('select')].map((s) => { const o = document.createElement('option'); o.textContent = 'Gasthaus zur Alten Schmiede Beispiel-Musterfirma GmbH & Co. KG'; s.append(o); return o; });
+      const raus = [...d.querySelectorAll('select, input, textarea')].filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > innerWidth + 1).map((e) => (e.id || e.name) + ' ' + Math.round(e.getBoundingClientRect().right));
+      neu.forEach((o) => o.remove()); return raus.length ? id + ': ' + raus.slice(0, 3).join(', ') : null; }'''
     # Hinweise (Toasts) liegen über einem offenen Fenster (oberste Ebene, theme.js) – sonst lägen sie unter dem unscharfen Hintergrund
     TOAST_OBEN = r'''async () => { const t = document.querySelector('[role="status"].toast, [role="status"][class*="-toast"]');
       const d = document.querySelector('dialog[id]:not([open])'); if (!t || !d) return 'ohne';
@@ -390,13 +419,15 @@ with sync_playwright() as pw:
                 pg.wait_for_selector('#r-suche'); pg.keyboard.press('Control+k'); pg.wait_for_selector('#r-palette[open]')
                 stile.setdefault(name, []).append(pg.evaluate(FENSTER_STIL, 'r-palette'))
                 formen.setdefault((breite, name), []).append(pg.evaluate(FENSTER_FORM, 'r-palette')); pg.keyboard.press('Escape')
-            per_klick, nicht_esc = [], []
+            per_klick, nicht_esc, zu_breit = [], [], []
             for i in ids:
                 p = pg.evaluate(FENSTER_AUF, i)
                 if p is None:
                     continue
                 if name != 'kundenseite':   # Kundenseite: eigenes Aussehen („Liquid Glass“)
                     formen.setdefault((breite, name), []).append(pg.evaluate(FENSTER_FORM, i))
+                if breite == 390 and pg.evaluate(LANGE_AUSWAHL, i):
+                    zu_breit.append(pg.evaluate(LANGE_AUSWAHL, i))
                 if breite == 1440 and bereich and pg.evaluate(FENSTER_STIL, i):
                     stile.setdefault(name, []).append(pg.evaluate(FENSTER_STIL, i))
                 if p != 'voll':
@@ -408,6 +439,8 @@ with sync_playwright() as pw:
                     nicht_esc.append(i); pg.evaluate("id => document.getElementById(id).close()", i)
             check(f'{name} {breite} px: Klick neben ein Fenster schließt es nicht ({len(ids)} Fenster)', not per_klick, per_klick)
             check(f'{name} {breite} px: Escape schließt jedes Fenster', not nicht_esc, nicht_esc)
+            if breite == 390:
+                check(f'{name} 390 px: auch mit langen Einträgen in den Auswahlen bleiben alle Felder im Fenster', not zu_breit, zu_breit)
         ctx.close()
     # Fenster und Suche im Eingabebereich wie die Suche des Dashboards (rahmen.css): ohne Unschärfe, gleiche Rundung und Schatten
     ref = stile['dashboard'][0]
@@ -604,6 +637,12 @@ with sync_playwright() as pw:
         mods = {n: z for n, z in je.items() if z and n not in ('angebot', 'verwaltung', 'bestand')}
         ref = mods['hr']
         abw = {n: (z['x'], z['y'], z['titel']) for n, z in mods.items() if abs(z['x'] - ref['x']) > 3 or abs(z['y'] - ref['y']) > 3 or z['titel'] != ref['titel'] or not z['titel'][2]}
+        # Reiterleiste überall auf derselben Höhe (Versand hat keine; der Container-Import zeigt darüber am Handy eine Zeile mit Zahlen und steht am PC 6 px höher)
+        hoehen = {n: z['reiter'] for n, z in mods.items() if n not in ('versand', 'containerimport')}
+        check(f'{breite} px: Reiterleiste auf jeder Modulseite auf derselben Höhe', len(set(hoehen.values())) == 1 and None not in hoehen.values(), hoehen)
+        if breite > 900:
+            bunt = {n: z['farben'] for n, z in mods.items() if not z['farben'][0] or z['farben'][0] != z['farben'][1]}
+            check(f'{breite} px: Symbol im Kopf in derselben Farbe wie in der Seitenleiste', not bunt, bunt)
         check(f'{breite} px: Kopf aller Modulseiten gleich („Start“ an derselben Stelle, Symbol und Name daneben gleich groß, {len(mods)} Seiten)', len(mods) == 10 and not abw, (ref['x'], ref['y'], ref['titel'], abw))
     check('keine Seitenfehler', not fehler, fehler[:4])
     br.close()

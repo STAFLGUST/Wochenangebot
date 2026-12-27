@@ -14,7 +14,7 @@ export DOCKER="$T/docker"
 mkdir "$T/bin"; printf '#!/bin/sh\necho "chown $*" >> "%s/aufrufe"\nexit 0\n' "$T" > "$T/bin/chown"; chmod +x "$T/bin/chown"; export PATH="$T/bin:$PATH"
 neu() {
   rm -rf "$T/i"; mkdir -p "$T/i/deploy/anmeldung" "$T/i/daten" "$T/i/regeln"; : > "$T/aufrufe"
-  cp "$REPO/deploy/daten-trennen.sh" "$REPO/deploy/daten_trennen.py" "$REPO/deploy/datenbank.py" "$T/i/deploy/"
+  cp "$REPO/deploy/daten-trennen.sh" "$REPO/deploy/release-gemeinsam.sh" "$REPO/deploy/daten_trennen.py" "$REPO/deploy/datenbank.py" "$T/i/deploy/"
   cp "$REPO/regeln/datenverantwortung.toml" "$T/i/regeln/"
   cp "$REPO/deploy/anmeldung/docker-compose.anmeldung.yml" "$T/i/deploy/anmeldung/"
   printf '#!/bin/sh\necho "sichern $*" >> "%s/aufrufe"\n' "$T" > "$T/i/deploy/sichern.sh"
@@ -28,6 +28,9 @@ neu; lauf status
 ok "status: Plan, keine Sicherung, kein Stopp" '[ $CODE = 0 ] && echo "$AUS" | grep -q "hr-personal" && [ ! -s "$T/aufrufe" ] && [ ! -e "$T/i/daten-intern" ]'
 neu; printf 'DOMAIN=x\n' > "$T/i/.env"; lauf trennen
 ok "ohne getrennte Container (COMPOSE_FILE): Abbruch, nichts geändert" '[ $CODE = 1 ] && echo "$AUS" | grep -q "getrennten Containern" && [ ! -s "$T/aufrufe" ] && [ -f "$T/i/daten/hr-personal.php" ]'
+neu; flock "$T/i/.release-sperre" sleep 4 & sleep 0.5; WA_WARTEN=0 lauf trennen
+ok "Release läuft gerade: Abbruch, keine Sicherung, kein Stopp" '[ $CODE = 1 ] && echo "$AUS" | grep -q "nichts geändert" && [ ! -s "$T/aufrufe" ] && [ -f "$T/i/daten/hr-personal.php" ]'
+wait
 neu; lauf trennen
 ok "trennen: Sicherung → Stopp aller drei Dienste → trennen → Eigentümer → Start" '[ $CODE = 0 ] \
   && [ "$(sed -n 1p "$T/aufrufe")" = "sichern --jetzt" ] && [ "$(sed -n 2p "$T/aufrufe")" = "docker compose stop app app-mitarbeiter postausgang" ] \

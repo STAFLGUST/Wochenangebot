@@ -149,8 +149,9 @@
   }
   async function kontoLaden(id) {
     if (S.konto[id]) return S.konto[id];
-    const r = await api('leergut_konto', null, '&partner=' + encodeURIComponent(id));
+    const stand = S.konto, r = await api('leergut_konto', null, '&partner=' + encodeURIComponent(id));
     if (r.status === 401) { zeigeAnmeldung(); return null; }
+    if (S.konto !== stand) return kontoLaden(id);   // inzwischen neu geladen: die Antwort kann älter sein als der Stand der Seite
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Konto konnte nicht geladen werden'), true); return null; }
     S.konto[id] = r.data;
     return r.data;
@@ -440,7 +441,7 @@
 
   /* Dachser-Liste einlesen: Text der Mail oder .eml → Vorschau (Server liest und gleicht ab) → übernehmen */
   const gleicheMengen = (a, b) => { const x = obj(a), y = obj(b); return Object.keys({ ...x, ...y }).every((k) => (x[k] || 0) === (y[k] || 0)); };
-  function dachserZuruecksetzen() { S.dachser = null; $('#dl-uebernehmen').disabled = true; $('#dl-vorschau').innerHTML = ''; $('#dl-meldung').textContent = ''; $('#dl-meldung').className = 'lg-meldung'; }
+  function dachserZuruecksetzen() { S.dachser = null; S.dlLauf = {}; $('#dl-uebernehmen').disabled = true; $('#dl-vorschau').innerHTML = ''; $('#dl-meldung').textContent = ''; $('#dl-meldung').className = 'lg-meldung'; }
   $('#lg-d-dachser').addEventListener('click', () => { $('#dl-text').value = ''; $('#dl-dateiname').textContent = ''; dachserZuruecksetzen(); oeffne($('#dlg-dachser')); $('#dl-text').focus(); });
   $('#dl-text').addEventListener('input', () => { $('#dl-dateiname').textContent = ''; dachserZuruecksetzen(); });
   $('#dl-datei').addEventListener('change', async (ev) => {
@@ -459,9 +460,10 @@
     dachserZuruecksetzen();
     if (!text.trim()) { m.textContent = 'Bitte zuerst den Text der Mail einfügen oder die Mail als Datei wählen.'; return; }
     $('#dl-pruefen').disabled = true;
-    const r = await api('leergut_dachser_import', { text, vorschau: true });
+    const lauf = S.dlLauf, r = await api('leergut_dachser_import', { text, vorschau: true });
     $('#dl-pruefen').disabled = false;
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (S.dlLauf !== lauf) return;   // Text inzwischen geändert: das Ergebnis gilt nicht mehr
     if (r.status !== 200 || !r.data.ok) { m.textContent = fehlerText(r, 'Die Liste konnte nicht geprüft werden'); return; }
     const d = r.data;
     if (d.fehler.length) { $('#dl-vorschau').innerHTML = `<p class="lg-meldung">${zahl(d.fehler.length)} unlesbare Zeilen – nichts übernommen:</p><ul class="lg-fehlerliste">${d.fehler.map((x) => `<li>Zeile ${zahl(x.zeile)}: ${esc(x.text)}</li>`).join('')}</ul>`; return; }
@@ -655,7 +657,7 @@
   $('#ka-datei').addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = '';
     if (!f) return;
-    const partner = S.kontoId, meldung = $('#ka-meldung'), hilfe = $('#ka-hilfe'), knopf = $('#ka-uebernehmen');
+    const partner = S.kontoId, meldung = $('#ka-meldung'), hilfe = $('#ka-hilfe'), knopf = $('#ka-uebernehmen'), lauf = S.kaLauf = {};
     S.kontoauszug = null; knopf.disabled = true; knopf.textContent = 'Übernehmen'; $('#ka-vorschau').innerHTML = '';
     hilfe.hidden = true; hilfe.textContent = '';   // erst die geprüfte Vorschau sagt, welcher Modus gilt
     $('#ka-kopf').textContent = `${partnerName(partner)} · ${f.name}`;
@@ -667,9 +669,10 @@
       const b = new Uint8Array(await f.arrayBuffer());
       if (b[0] !== 0x50 || b[1] !== 0x4b) throw new Error('Bitte eine Excel-Datei im Format .xlsx wählen.');
       st = leseKonto(await window.StockCore.readStockWorkbook(b.buffer, f.name), f.name, partner);
-    } catch (e) { meldung.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    } catch (e) { if (S.kaLauf === lauf) meldung.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
     const r = await api('leergut_konto_import', { ...st.body, vorschau: true });
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (S.kaLauf !== lauf) return;   // inzwischen andere Datei oder anderes Konto gewählt
     if (r.status !== 200 || !r.data.ok) { meldung.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
     if ((r.data.fehler || []).length) {
       const wo = (x) => (x.teil === 'bewegungen' ? `Blatt „Pro Tag“, Zeile ${zahl(st.zeilen[x.zeile - 1])}` : `Stand Monatsende, ${datum((st.body.abstimmungen[x.zeile - 1] || {}).stichtag)}`);
@@ -705,8 +708,11 @@
   async function ladeBilanz() {
     const feld = $('#lg-b-tag');
     if (!feld.value) feld.value = S.d.heute;
-    const r = await api('leergut_bilanz', null, '&stichtag=' + encodeURIComponent(feld.value));
+    const tag = feld.value;
+    if (tag < '2000') return;   // die Jahreszahl wird noch getippt (0002, 0020 …)
+    const r = await api('leergut_bilanz', null, '&stichtag=' + encodeURIComponent(tag));
     if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (tag !== feld.value) return;   // inzwischen anderer Stichtag gewählt
     if (r.status !== 200 || !r.data.ok) { $('#lg-b-tabelle').innerHTML = `<p class="lg-meldung">${esc(fehlerText(r, 'Bilanz konnte nicht berechnet werden'))}</p>`; return; }
     const b = S.bilanz = r.data.bilanz;
     const ids = new Set(); b.zeilen.forEach((z) => Object.keys(obj(z.saldo)).forEach((k) => ids.add(k))); Object.keys(obj(b.bestand)).forEach((k) => ids.add(k));
@@ -737,7 +743,7 @@
     html += zeile('Summe aller Konten', b.summe, b.euro.konten);
     if (b.inventur) html += zeile(`Eigener Bestand (Inventur ${esc(datum(b.inventur.stichtag))})`, b.bestand, b.euro.bestand);
     html += zeile('<b>Gesamt</b>', b.gesamt, b.euro.gesamt);
-    $('#lg-b-tabelle').innerHTML = b.zeilen.length || b.inventur ? `<table class="lg-tabelle lg-karten"><thead><tr><th>Konto</th><th>Art</th>${lms.map((id) => `<th class="lg-zahl">${esc(kurz(id))}</th>`).join('')}<th class="lg-zahl">Wert</th><th>Letzte Abstimmung</th></tr></thead><tbody>${html}</tbody></table>`
+    $('#lg-b-tabelle').innerHTML = b.zeilen.length || b.inventur ? `<p class="lg-hilfe">Stichtag ${esc(datum(b.stichtag))}</p><table class="lg-tabelle lg-karten"><thead><tr><th>Konto</th><th>Art</th>${lms.map((id) => `<th class="lg-zahl">${esc(kurz(id))}</th>`).join('')}<th class="lg-zahl">Wert</th><th>Letzte Abstimmung</th></tr></thead><tbody>${html}</tbody></table>`
       : '<p class="lg-leerzeile">Zum Stichtag gibt es noch keine Salden.</p>';
     const ohneWert = S.d.lademittel.filter((l) => ids.has(l.id) && (l.wert === null || l.wert === undefined)).map((l) => l.name);
     $('#lg-b-fuss').textContent = `Bewertung: ${S.d.lademittel.filter((l) => l.wert !== null && l.wert !== undefined).map((l) => `${l.name} ${euro(l.wert)}`).join(', ') || 'keine Werte hinterlegt'}.`
@@ -782,7 +788,19 @@
         <td class="lg-zahl" data-label="Frist">${p.fristTage ? zahl(p.fristTage) + ' Tage' : '—'}</td><td data-label="E-Mail">${esc(p.email) || '—'}</td>
         <td data-label="Lademittel">${(p.lademittel || []).map((id) => esc(kurz(id))).join(', ')}</td><td>${p.aktiv ? '' : '<span class="lg-chip">inaktiv</span>'}</td></tr>`).join('')}</tbody></table>`
       : '<p class="lg-leerzeile">Noch keine Partner – einzeln anlegen oder das Datenpaket übernehmen.</p>';
-    $('#lg-e-lm').innerHTML = S.d.lademittel.map((l) => lmZeile(l)).join('');
+    if (!$('#lg-e-lm tr[data-id=""]') && !$$('#lg-e-lm [data-f]').some(lmGeaendert)) zeigeLademittel(S.d.lademittel);   // Lademittel in Arbeit bleiben stehen
+  }
+  const lmGeaendert = (i) => (i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
+  /* Lademittel zeichnen; eigene, noch nicht gespeicherte Eingaben und neue Zeilen bleiben. S.lmStand = Stand, auf dem die Eingaben beruhen */
+  function zeigeLademittel(liste) {
+    const tb = $('#lg-e-lm'), eigene = $$('tr:not([data-id=""]) [data-f]', tb).filter(lmGeaendert), neu = $$('tr[data-id=""]', tb);
+    S.lmStand = liste;
+    tb.innerHTML = liste.map((l) => lmZeile(l)).join('');
+    eigene.forEach((i) => {
+      const f = $(`tr[data-id="${CSS.escape(i.closest('tr').dataset.id)}"] [data-f="${i.dataset.f}"]`, tb);
+      if (f) { f.value = i.value; f.checked = i.checked; }
+    });
+    tb.append(...neu);
   }
   const lmZeile = (l) => `<tr data-id="${esc(l.id || '')}"><td data-label="Bezeichnung"><input class="lg-eingabe" data-f="name" maxlength="40" value="${esc(l.name || '')}" aria-label="Bezeichnung"></td>
     <td data-label="Kurzbez."><input class="lg-eingabe lg-kurz" data-f="kurz" maxlength="8" value="${esc(l.kurz || '')}" aria-label="Kurzbezeichnung"></td>
@@ -798,8 +816,8 @@
     const lademittel = $$('#lg-e-lm tr').map((tr) => ({ ...(tr.dataset.id ? { id: tr.dataset.id } : {}), name: $('[data-f="name"]', tr).value.trim(), kurz: $('[data-f="kurz"]', tr).value.trim(),
       winabNr: $('[data-f="winabNr"]', tr).value.trim(), wert: $('[data-f="wert"]', tr).value.trim(), aktiv: $('[data-f="aktiv"]', tr).checked }))
       .filter((l) => l.id || l.name);
-    const d = await senden(ev.target, 'leergut_lademittel_save', { lademittel });
-    if (d) { toast('Lademittel gespeichert'); await neuLaden(); }
+    const d = await senden(ev.target, 'leergut_lademittel_save', { lademittel, vorher: S.lmStand });
+    if (d) { $('#lg-e-lm').innerHTML = ''; zeigeLademittel(d.lademittel); toast('Lademittel gespeichert'); await neuLaden(); }
   });
 
   /* Datenpaket: Datei lesen → Vorschau prüfen → übernehmen */
@@ -1048,7 +1066,7 @@
     if (w.quelle === 'csv') for (const b of w.belege) if (b.datum < ab && b.kd) { n++; for (const [k, v] of Object.entries(delta(b))) s[k] = (s[k] || 0) + v; }
     return { n, saldo: s };
   }
-  function zeigeWinabVorschau(st, r) {
+  function zeigeWinabVorschau(st, r, abHinweis) {
     const w = st.w, z = r.zahlen, inf = w.info, csv = w.quelle === 'csv';
     const anz = (n, eins, mehr) => (n ? `${zahl(n)} ${n === 1 ? eins : mehr}` : '');
     const weg = [anz(inf.sammel, 'Zeile aus Sammelrechnungen', 'Zeilen aus Sammelrechnungen'), anz(inf.karton, 'Kartonzeile', 'Kartonzeilen'),
@@ -1076,6 +1094,7 @@
     };
     $('#lg-w-vorschau').innerHTML = `${csv ? `<div class="lg-w-ab"><label>Übernehmen ab<input type="date" class="lg-eingabe" id="lg-w-ab" min="${esc(w.dateiVon)}" max="${esc(w.bis)}" value="${esc(req.bericht.von)}"></label>
         <span class="lg-hilfe">Datei vom ${esc(datum(w.dateiVon))} bis ${esc(datum(w.bis))}. Salden der Konten beginnen mit diesem Tag; Lieferung und Rückgabe je Kunde gelten aus der ganzen Datei. Konten mit Excel-Liste beginnen nach deren letzter Buchung, Konten mit „WinAB-Belege ab“ an diesem Tag.</span></div>
+        ${abHinweis ? `<p class="lg-meldung" id="lg-w-ab-meldung" role="alert">${esc(abHinweis)}</p>` : ''}
         <label class="lg-check lg-w-aeltere"><input type="checkbox" id="lg-w-aeltere"${st.aeltere ? ' checked' : ''}> Schon gebuchte WinAB-Belege vor „Übernehmen ab“ stornieren (Konten ohne Excel-Liste und ohne eigenes „WinAB-Belege ab“)</label>` : ''}
       <div class="lg-vorschau">${kacheln.map(([k, n, t]) => `<div data-z="${k}"><b>${zahl(n)}</b><span>${t}</span></div>`).join('')}</div>
       <p class="lg-hinweis">${csv ? `WinAB-Datei bis ${esc(datum(w.bis))}` : `Bericht vom ${esc(datum(w.bericht.datum || w.bericht.bis))}`} · übernommen wird der Zeitraum ${esc(datum(req.bericht.von))} bis ${esc(datum(req.bericht.bis))}.${weg.length ? ' Weggelassen: ' + esc(weg.join(', ')) + '.' : ''}${inf.korrektur ? ` ${esc(anz(inf.korrektur, 'Korrekturzeile', 'Korrekturzeilen'))} mit Minus verrechnet.` : ''}</p>
@@ -1086,6 +1105,7 @@
       ${z.daten ? `<p class="lg-hinweis">Letzte Lieferung und Rückgabe laut WinAB (auch aus reinem Tausch) für ${zahl(z.daten)} ${z.daten === 1 ? 'Kundenkonto' : 'Kundenkonten'} aktualisiert.</p>` : ''}
       <p class="lg-wsumme">Saldo aller Kundenkonten aus WinAB danach (${zahl(z.konten)} mit Saldo): ${mengen(r.summe, { leer: 'ausgeglichen' })}</p>
       ${excelAbgleich(z, r.abweichend || [])}
+      ${stornierteBelege(z, r.storniert || [])}
       ${lief.length ? `<h3 class="lg-w-titel">Lieferanten aus WinAB</h3>
         <p class="lg-hilfe">Lieferantenbelege (Zeilen ohne Kunde, z. B. Wareneingänge) werden nur auf zugeordnete Konten gebucht. Die Nummer bleibt am Konto – künftige Dateien ordnen von selbst zu. Namen und Versandart aus Verwaltung → Stammdaten → Lieferanten. Beim Wareneingang zählt der Zugang: WinAB bucht dort fast immer einen Tausch, die Warenannahme tauscht aber nicht (am Konto änderbar: „Tausch laut WinAB zählt“).</p>
         ${z.tausch ? `<p class="lg-hinweis" id="lg-w-tausch">${zahl(z.tausch)} ${z.tausch === 1 ? 'Wareneingang' : 'Wareneingänge'} mit Tausch laut WinAB – gezählt wird der Zugang.</p>` : ''}
@@ -1112,14 +1132,25 @@
         <tbody>${abw.map((x) => `<tr><td data-label="Konto">${esc(x.name)}</td><td data-label="Datum">${esc(datum(x.datum))}</td><td data-label="WinAB-Beleg">${esc(x.beleg)}</td>
           <td data-label="laut WinAB">${mengen(x.winab, { leer: '0' })}</td><td data-label="laut Excel-Liste">${mengen(x.excel, { leer: '0' })}${x.excelBeleg ? `<span class="lg-sub">${esc(x.excelBeleg)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   }
-  /* Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung */
-  async function winabPruefen(fokus) {
+  /* Von Hand stornierte WinAB-Belege: bleiben storniert, auch wenn sie weiter in der Datei stehen */
+  function stornierteBelege(z, liste) {
+    if (!z.storniert) return '';
+    return `<h3 class="lg-w-titel">Von Hand storniert</h3>
+      <p class="lg-hilfe">${zahl(z.storniert)} ${z.storniert === 1 ? 'Beleg der Datei ist' : 'Belege der Datei sind'} am Konto von Hand storniert und ${z.storniert === 1 ? 'wird' : 'werden'} nicht wieder gebucht.</p>
+      <div class="lg-tabelle-wrap"><table class="lg-tabelle lg-karten" id="lg-w-storniert"><thead><tr><th>Konto</th><th>Datum</th><th>WinAB-Beleg</th><th>laut WinAB</th><th>storniert</th></tr></thead>
+        <tbody>${liste.map((x) => `<tr><td data-label="Konto">${esc(x.name)}</td><td data-label="Datum">${esc(datum(x.datum))}</td><td data-label="WinAB-Beleg">${esc(x.beleg)}</td>
+          <td data-label="laut WinAB">${mengen(x.winab, { leer: '0' })}</td><td data-label="storniert">${mengen(x.gebucht, { leer: '0' })}<span class="lg-sub">${esc(x.grund)}</span></td></tr>`).join('')}</tbody></table></div>`;
+  }
+  /* Vorschau beim Server anfragen (Abgleich ohne Speichern) – nach Dateiwahl, „Übernehmen ab“ und Zuordnung. Es zählt nur die
+     letzte Anfrage; solange ein Datum getippt wird, zeichnet keine Antwort das Feld neu (das Verlassen des Feldes prüft wieder) */
+  async function winabPruefen(fokus, abHinweis = '') {
     const st = S.winabStand, m = $('#lg-w-meldung');
     if (!st) return;
+    const nr = st.nr = (st.nr || 0) + 1;
     $('#lg-w-knoepfe').hidden = true;
     m.className = 'lg-meldung ok'; m.textContent = 'Abgleich wird geprüft …';
     const r = await api('leergut_winab_import', { ...winabAnfrage(st.w, st.ab, st.zuordnung, st.aeltere), vorschau: true });
-    if (S.winabStand !== st) return;
+    if (S.winabStand !== st || st.nr !== nr || st.tippt) return;
     if (r.status === 401) { zeigeAnmeldung(); return; }
     m.className = 'lg-meldung'; m.textContent = '';
     if (r.status !== 200 || !r.data.ok) { m.textContent = fehlerText(r, 'Die Datei konnte nicht geprüft werden'); return; }
@@ -1127,7 +1158,7 @@
       $('#lg-w-vorschau').innerHTML = `<p class="lg-meldung">${zahl(r.data.fehler.length)} Fehler – nichts übernommen:</p><ul class="lg-fehlerliste">${r.data.fehler.map((x) => `<li>Beleg ${zahl(x.zeile)}: ${esc(x.text)}</li>`).join('')}</ul>`;
       return;
     }
-    zeigeWinabVorschau(st, r.data);
+    zeigeWinabVorschau(st, r.data, abHinweis);
     if (fokus) $(fokus)?.focus();
     const z = r.data.zahlen;
     if (!z.kunden && !z.lieferantenNeu && !z.neu && !z.geaendert && !z.ausgeglichen && !z.doppeltStorniert && !z.vorBeginnStorniert && !z.daten && !Object.keys(st.zuordnung).length) {
@@ -1135,10 +1166,24 @@
     }
     $('#lg-w-knoepfe').hidden = false;
   }
+  /* „Übernehmen ab“: beim Tippen meldet der Browser nach jeder Ziffer eine Änderung – geprüft wird erst mit Enter oder beim Verlassen des Feldes.
+     Ein Tag außerhalb der Datei gilt nicht („26“ ist das Jahr 0026 und hieße sonst: alles ab Dateibeginn buchen) */
+  function winabAb(fokus) {
+    const st = S.winabStand, f = $('#lg-w-ab');
+    st.tippt = false;
+    if (f.value && f.validity.valid) { st.ab = f.value; winabPruefen(fokus); return; }
+    f.value = st.ab;
+    winabPruefen(fokus, `Datum nicht übernommen, es bleibt beim ${datum(st.ab)}. Möglich ist ${datum(st.w.dateiVon)} bis ${datum(st.w.bis)}, das Jahr bitte vierstellig eingeben.`);
+  }
+  $('#lg-w-vorschau').addEventListener('keydown', (ev) => {
+    if (ev.target.id !== 'lg-w-ab' || !S.winabStand) return;
+    if (ev.key !== 'Enter') { if (/^(\d|Arrow(Up|Down)|Backspace|Delete)$/.test(ev.key)) S.winabStand.tippt = true; } else if (S.winabStand.tippt) winabAb('#lg-w-ab');
+  });
+  $('#lg-w-vorschau').addEventListener('focusout', (ev) => { if (ev.target.id === 'lg-w-ab' && S.winabStand && S.winabStand.tippt) winabAb(); });
   $('#lg-w-vorschau').addEventListener('change', (ev) => {
     const st = S.winabStand;
     if (!st) return;
-    if (ev.target.id === 'lg-w-ab') { if (/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { st.ab = ev.target.value; winabPruefen('#lg-w-ab'); } return; }
+    if (ev.target.id === 'lg-w-ab') { if (!st.tippt) winabAb('#lg-w-ab'); return; }   // im Kalender gewählt
     if (ev.target.id === 'lg-w-aeltere') { st.aeltere = ev.target.checked; winabPruefen('#lg-w-aeltere'); return; }
     const lf = ev.target.dataset.lf;
     if (lf === undefined) return;
@@ -1146,7 +1191,7 @@
     winabPruefen(`#lg-w-vorschau [data-lf="${lf}"]`);
   });
   $('#lg-w-datei').addEventListener('change', async (ev) => {
-    const f = ev.target.files[0], m = $('#lg-w-meldung');
+    const f = ev.target.files[0], m = $('#lg-w-meldung'), lauf = S.winabLauf = {};
     S.winabStand = null; $('#lg-w-vorschau').innerHTML = ''; $('#lg-w-knoepfe').hidden = true; m.textContent = ''; m.className = 'lg-meldung';
     if (!f) return;
     $('#lg-w-dateiname').textContent = f.name;
@@ -1160,15 +1205,19 @@
       const istXls = !(/^"?[A-Za-zÄÖÜäöü]/.test(anfang) && anfang.split(/\r?\n/)[0].includes(';'));   // sonst altes Excel-Format (Bericht „… Kunden“)
       if (istXls) { if (f.size > 40 * 1024 * 1024) throw new Error('Der Bericht ist zu groß (höchstens 40 MB).'); w = leseWinab(await window.StockCore.readStockWorkbook(b.buffer), f.name); w.quelle = 'xls'; }
       else w = leseWinabCsv(b, f.name);
-    } catch (e) { m.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    } catch (e) { if (S.winabLauf === lauf) m.textContent = e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.'; return; }
+    if (S.winabLauf !== lauf) return;   // inzwischen andere Datei gewählt
     if (!w.belege.length && !(w.quelle === 'csv' ? w.kunden.size : w.kunden.length)) { m.textContent = 'In der Datei stehen keine Lademittelbewegungen.'; return; }
     const ab = w.quelle === 'csv' ? (WINAB_AB_STANDARD < w.dateiVon || WINAB_AB_STANDARD > w.bis ? w.dateiVon : WINAB_AB_STANDARD) : '';
     S.winabStand = { w, ab, zuordnung: {} };
     await winabPruefen();
   });
+  // Drücken der Maustaste verlässt das Datumsfeld und prüft neu – der Klick gilt nur der Vorschau, die beim Drücken zu sehen war
+  let gedrueckt = 0;
+  $('#lg-w-uebernehmen').addEventListener('mousedown', () => { gedrueckt = S.winabStand?.nr; });
   $('#lg-w-uebernehmen').addEventListener('click', async (ev) => {
     const st = S.winabStand, m = $('#lg-w-meldung');
-    if (!st) return;
+    if (!st || (ev.detail && gedrueckt !== st.nr)) return;   // detail 0: Tastatur
     ev.target.disabled = true;
     const r = await api('leergut_winab_import', winabAnfrage(st.w, st.ab, st.zuordnung, st.aeltere));
     ev.target.disabled = false;
@@ -1195,6 +1244,7 @@
     if (r.status === 401) { zeigeAnmeldung(); return null; }
     m.textContent = fehlerText(r, 'Speichern fehlgeschlagen');
     if (r.status === 409 && r.data.code === 'konflikt') await neuLaden();
+    if (r.data.lademittel) zeigeLademittel(r.data.lademittel);   // von jemand anderem geändert: neuer Stand mit den eigenen Eingaben
     return null;
   }
   /* Mengen aus Eingaben mit data-lm (und optional data-seite) einsammeln; ungültige markieren */
@@ -1223,7 +1273,7 @@
     const wahl = partner && S.pmap.get(partner)?.aktiv ? partner : (S.tab === 'konten' && S.pmap.get(S.kontoId)?.aktiv ? S.kontoId : '');
     sel.innerHTML = (wahl ? '' : '<option value="">Partner wählen …</option>') + partnerOptionen(wahl, true);
     $('#bw-datum').value = S.d.heute; $('#bw-typ').innerHTML = optionen(S.d.typen, 'bewegung');
-    $('#bw-beleg').value = ''; $('#bw-text').value = ''; $('#bw-alle').checked = false;
+    $('#bw-beleg').value = ''; $('#bw-text').value = ''; $('#bw-alle').checked = false; $('#bw-mengen').innerHTML = '';
     bwZeilen();
     oeffne($('#dlg-bewegung'));
     (wahl ? $('#bw-datum') : sel).focus();
@@ -1303,7 +1353,7 @@
       + (a.herkunft === 'import' ? '<li>aus der bisherigen Excel-Liste übernommen</li>' : '') : '';
     $$('#az-form input, #az-form select, #az-form textarea').forEach((x) => { if (x.id !== 'az-partner') x.disabled = nurLesen; });
     $('#az-form [type="submit"]').hidden = nurLesen; $('#az-umkehren').hidden = nurLesen;
-    await azZeilen(a ? obj(a.saldo) : null);
+    await azZeilen(a ? obj(a.saldo) : {});
     oeffne($('#dlg-auszug'));
   }
   async function azZeilen(werte) {

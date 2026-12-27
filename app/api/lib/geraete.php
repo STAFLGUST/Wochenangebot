@@ -109,6 +109,6 @@ function geraet_neu_melden(array $u, bool $neu): void
 {
     if (!$neu || ($u['role'] ?? '') !== 'admin') return;
     $land = function_exists('geo_country') ? (string)geo_country(client_ip()) : '';
-    audit('security', 'Administrator „' . $u['username'] . '“ hat sich von einem neuen Gerät angemeldet (' . geraet_name((string)($_SERVER['HTTP_USER_AGENT'] ?? ''))
+    audit('geraet_neu', 'Administrator „' . $u['username'] . '“ hat sich von einem neuen Gerät angemeldet (' . geraet_name((string)($_SERVER['HTTP_USER_AGENT'] ?? ''))
         . ($land !== '' ? ', ' . $land : '') . ')');
 }

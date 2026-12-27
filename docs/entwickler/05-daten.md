@@ -229,7 +229,9 @@ Weitere Dokumente des Kerns (Firewall, Mailversand, Benachrichtigungen, Integrit
 `savedAt`, `savedBy`, `rev`; das veröffentlichte Angebot `publishedAt` (streng steigend mit Millisekunden,
 `JJJJ-MM-TTThh:mm:ss.mmmZ`; ältere Stände ohne Millisekunden bleiben gültig – verglichen wird nur auf Gleichheit).
 `meta.week` ist eine ISO-Kalenderwoche: KW 53 nur in Jahren mit 53 Wochen (`kw_gueltig`); der Entwurf behält eine
-ungültige Angabe, Veröffentlichen lehnt sie ab. Jede Veröffentlichung legt das vorige Angebot
+ungültige Angabe, Veröffentlichen lehnt sie ab. Wechselt die KW im Editor über Silvester (53 → 1 oder zurück), geht das
+Jahr mit. Liegt die Woche des Entwurfs vor der veröffentlichten, antwortet `versand_veroeffentlichen` mit 409
+`woche_zurueck`; erst mit `frueher: true` (Knopf „Trotzdem veröffentlichen“) geht sie online. Jede Veröffentlichung legt das vorige Angebot
 als `versionen/<JJJJMMTT-hhmmss>-<hex>` ab (höchstens `keep_versions`) und den Preisverlauf `historie/<id>`.
 Der Preisverlauf führt **keine Kundenpreise** (`variants`) – nur Artikel, Gruppe, Kategorie und den Wochenpreis
 (`history_from_model`, dieselbe Form wie `clean_history_items()` auf dem Importweg; GR-002). Gelesen wird er nur über
@@ -388,10 +390,11 @@ Entwurf genügt eine offene Regel zum Veröffentlichen; bis dahin eine Zeile „
 `angebot_aenderungen`); mit dem Veröffentlichen setzt `unterangebote_veroeffentlichen` `"fallback": "hidden"`, bis dahin bleibt
 der alte Wert. Basis ist `std` oder ein Kundenangebot, das selbst kein Unter- oder
 Sonderangebot ist. Sie haben keine eigenen Einträge in `items`: `offer_resolve` löst die Basis so auf, wie deren Kunden sie
-sehen (ohne ihre Werbung), und erhöht jeden Preis mit Wert (Grundpreis, `altPrices`, Sonderposten, `regular`) um den
+sehen (ohne ihre Werbung und ohne Zelltexte `raw`), und erhöht jeden Preis mit Wert (Grundpreis, `altPrices`, Sonderposten, `regular`) um den
 Aufschlag – unter Name und ID des Unterangebots. Den Entwurf löst `unterangebot_entwurf($def)` mit der eingestellten Regel
 auf (Vorschau, Artikelzahl im Modul Versand). `offers_save`: `unterangebot: null` hebt es auf, ohne Angabe bleibt es (Übernahme
-unbekannter Felder); abgelehnt werden eigene, fehlende oder verkettete Basis (eine Basis lässt sich deshalb nicht löschen)
+unbekannter Felder); abgelehnt werden eigene, fehlende oder verkettete Basis (eine Basis lässt sich deshalb nicht löschen,
+auch nicht, solange sie nur noch in `unterangebotVeroeffentlicht` steht – erst veröffentlichen)
 und ein Angebot mit eigenen Artikeln. Einträge, die doch unter der ID eines Unterangebots im Entwurf stehen (veraltetes
 Fenster, Entwurf einer älteren Fassung), nimmt `unterangebote_bereinigen` beim Veröffentlichen heraus. Die geltende Regel steht in der Definition, nicht im veröffentlichten Angebot:
 ältere Fassungen geben das Angebotsmodell fast ungefiltert an Kunden weiter, die Definitionen nie. Rückfall: ältere Fassungen
@@ -494,7 +497,8 @@ Entwurf danach (`OfferCore.nachKategorien`: VK-Gruppe der Angebotsgruppe `groups
 Artikel – einmal gemerkt; Abschnitt `section` = Kategorie; Gruppen ohne Kategorie am Ende ohne Abschnitt; Artikel in der
 Reihenfolge ihrer Basisgruppen; ein Artikel mit eigener Gruppe je Angebot `gruppen`, der zwischen Artikeln anderer
 Basisgruppen steht, bleibt hinter seinem Vorgänger). Leer =
-Reihenfolge von Hand wie früher.
+Reihenfolge von Hand wie früher. Ohne Recht auf die Stammdaten kommen die VK-Gruppen der Artikel aus `angebot_artikel`; sind sie
+gar nicht bekannt (Netzfehler), ordnet der Editor nicht (`nachKategorienOrdnen`), sonst fielen alle Gruppen aus ihrer Kategorie.
 
 **`stammdaten`**: Artikelstammdaten aus `clean_master()`.
 `{"rev": 12, "updatedAt": "…", "updatedBy": "…", "articles": [{"code": "1001", "name": "Testartikel Rinderhüfte", "category": "Rind", "origin": "DE", "condition": "frisch", "vkGruppe?": "200", "gtin?": "4000000000000", "nameWawi?": "Testartikel Hüfte, DE, frisch", "namen?": {"kunde-a": "Rinderhüfte Spezial"}}]}`.
@@ -525,6 +529,13 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
 
 - **`hr-personal`**: `{"rev": 3, "personen": [{"id": "u0123456789ab", "nutzer": "u0123456789ab", "vorname": "…", "nachname": "…", "abteilung": "Lager", "pos": 10, "arbeitstage": [1,2,3,4,5], "aktiv": true, "jahre": {"2026": {"anspruch": 30, "uebertrag": 2.5}}, "personalnummer": "", "verfall": true, "geaendert": "…"}]}`.
   Ohne gespeicherte Angaben gelten Standardwerte; Einträge ohne Mitarbeiter bleiben als Altbestand lesbar.
+  `arbeitstageFrueher` (seit 26.12.2026, optional): `[{"bis": "2026-12-31", "tage": [1,2,3,4,5]}]`, aufsteigend – die Arbeitstage
+  bis zu diesem Tag; danach gilt `arbeitstage` (`hr_arbeitstage`). So bleiben genommener Urlaub, Übertrag und Excel vergangener
+  Zeiträume gleich, wenn jemand seine Arbeitstage wechselt. `mitarbeiter_hr_save` legt den Abschnitt an, wenn `arbeitstageAb`
+  (erster Tag der neuen Arbeitstage) mitkommt; ohne Angabe gelten geänderte Arbeitstage wie früher auch rückwirkend. Dieselben
+  Arbeitstage mit einem anderen `arbeitstageAb` berichtigen den Beginn. Die ersten Angaben eines Mitarbeiters gelten von Anfang an
+  (`arbeitstageAb` zählt dann nicht); ist er nur angelegt (kein Anspruch), schlägt der Dialog den Jahresbeginn vor. Rückfall:
+  die Vorversion kennt nur `arbeitstage` (die neuesten) und rechnet damit wieder alle Jahre; das Feld bleibt stehen.
   `verfall` (seit 03.11.2026, optional): `false` = der Resturlaub aus dem Vorjahr verfällt für diese Person nicht; fehlt
   das Feld oder ist es `true`, verfällt er am Verfallstag (`hr-einstellungen.uebertragBis`).
   `eintritt` (seit 11.11.2026, optional, `JJJJ-MM-TT` oder `null`): erster Arbeitstag. `jahre.*.anspruch` ist der volle
@@ -552,11 +563,17 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   seit 10.11.2026 – fehlt das Feld: keine), `geaendert`, `import` (seit 23.11.2026, nur bei `quelle: zeiterfassung`:
   `{person, von, bis}` des Imports, festgehalten beim ersten Ändern durch die Personalstelle – ein erneuter Import bucht diese
   Tage nicht wieder, sie erscheinen als „abweichend, nicht übernommen“; vorher geänderte Einträge haben das Feld nicht, dort
-  zählt nur der aktuelle Zeitraum),
+  zählt nur der aktuelle Zeitraum), `notizIntern` (seit 26.12.2026: Notiz der Personalstelle aus „Abwesenheit eintragen“; geht nur
+  an `hr.verwalten`, nie an den Mitarbeiter – `notiz` ist seitdem nur die Notiz des Mitarbeiters an seinem Antrag und bleibt
+  bei Änderungen der Personalstelle stehen. Fehlt das Feld, gilt `notiz` an Einträgen der Personalstelle und an von ihr
+  geänderten Anträgen als intern (`hr_notizen`). Rückfall: die Vorversion zeigt `notizIntern` nirgends an und behält das Feld),
   `urlaubAbzug` (in der Zeiterfassung vom Urlaub abgezogene Krankheit – nur Hinweis für die Personalstelle; Krankheit
   zählt in `hr_konto` nie gegen den Urlaub, Inhaber 30.10.2026). Überschneidungen (`hr_kollision`) gelten nur zwischen aktiven
   Einträgen derselben Gruppe: Abwesenheiten (U/K/G/F) untereinander und freie Tage (X) untereinander – ein freier Tag in
   einer Urlaubswoche zählt dort nur nicht mit.
+  `hr_verwaltung` liefert je Eintrag `stand` (`hr_stand`, Kennung des gespeicherten Eintrags); `hr_eintrag_save` lehnt mit einem
+  veralteten `stand` ab (409, auch beim Stornieren) – ohne `stand` (ältere Oberflächen) wie bisher. Ebenso die E-Mail-Einstellungen:
+  `mail.einstStand` beim Laden, `stand` in `hr_mail_save` (ohne die Vermerke der automatischen Versände).
   Zeilen im Kalender (`hr_monat`, Inhaber 11.11.2026): Mitarbeiter bekommen nur die Personen ihrer eigenen Abteilung
   (`hr_gleiche_abteilung`) und sich selbst – ohne eigene Person im Urlaubsplan keine, ohne Abteilung nur die eigene;
   `hr.verwalten` und `hr.uebersicht` bekommen alle (Antwortfeld `alleAbteilungen`). Die Vertretungsprüfung und andere
@@ -577,6 +594,10 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   jede abteilungsübergreifende Vertretung) trägt die Personalstelle die feste Vertretung in den Stammdaten ein
   (`hr-personal.vertretung`, Verwaltung → Mitarbeiter). Die feste Vertretung bleibt immer erlaubt, auch über die
   Abteilungsgrenze; nur eine frei gewählte **zusätzliche** Vertretung muss aus der eigenen Abteilung kommen.
+  **Umgekehrt** (`hr_vertritt`, seit 26.12.2026): beantragt jemand Urlaub für Tage, an denen er selbst als Vertretung eingetragen
+  ist, wird der Antrag angenommen; Genehmigende sehen es am Antrag (`vertritt` in `hr_offen`/`hr_verwaltung` – mit Namen nur, wen sie
+  im Kalender oder unter „Gleichzeitig weg“ ohnehin sehen, sonst „eine Person aus einer anderen Abteilung“), die Jahresplanung
+  meldet einen Konflikt `vertretung`. Die Art der Abwesenheit spielt keine Rolle und wird nie genannt.
   Sichtbarkeit im Kalender (`hr_monat` → `hr_zeile`, Antwortfeld `sicht`, seit 11.11.2026; `voll` bleibt für ältere Seiten):
   `voll` = Personalstelle (Art, offene Anträge mit „?“, freie Tage „x“; die eigene Zeile sieht jeder so), `kollege` = nur „A“
   (nur genehmigt, nie der Grund), `urlaub` = Recht `hr.kalender` (sensibel, einzeln vergeben), je Zeile nur für Kollegen der
@@ -612,7 +633,7 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   bleibt bis zum nächsten Beginn das Planungsjahr (`hr_planung_jahr`); sonst liegt der Stichtag wie bisher im Jahr davor.
   `abschluss` je Jahr setzt `hr_planung_abschluss` (Verwaltung → Urlaub speichert ihn nie mit).
   Vorplanung = Urlaub des Planungsjahres, erfasst bis zum Stichtag (`hr_vorplanung_eintrag`); Einzeltage berechnet
-  `hr_einzeltage` (Blöcke über Wochenende, Feiertage, freie Tage, Gleittage und Schließtage hinweg).
+  `hr_einzeltage` (Blöcke über Wochenende, Feiertage, freie Tage, Gleittage, Schließtage und den Jahreswechsel hinweg).
   `amStueckMax` (seit 11.11.2026, optional, ganze Zahl 0–60, Standard 15, 0 = keine Prüfung): höchstens so viele Arbeitstage
   Urlaub am Stück je Antrag bzw. Vorplanung (`hr_am_stueck_block`) – Wochenenden, Feiertage, freie Tage, Schließtage und
   Gleittage verbinden, gezählt werden Arbeitstage mit Urlaub (Freitag plus ab Montag 15 Tage = 16); die Personalstelle trägt
@@ -623,6 +644,11 @@ Mitarbeiter sind die Nutzer der Plattform (`users_load()`); HR speichert nur eig
   Antrag nur für diese Tage wird abgelehnt; kein „gleichzeitig weg“, Weihnachtssperre bis 23.12.
   `ueberziehenMax` (seit 10.11.2026, optional, 0–30 in halben Tagen, Standard 4): so viele Tage darf ein Urlaubsantrag bzw. eine
   Vorplanung über die verfügbaren Tage gehen – nur mit Bestätigung (`ueberziehen: true`), darüber immer abgelehnt.
+  Verfügbar (`hr_konto`, Feld `verfuegbar`) ist, was über das ganze Jahr bleibt, wenn alle offenen Anträge genehmigt würden:
+  Übertrag, der am Verfallstag verfällt, deckt nur Urlaub bis dahin (`verfuegbar_frist` = dafür noch frei), offene Anträge des
+  Vorjahres mindern den Übertrag, und ein Antrag im Dezember zählt auch gegen den schon verplanten Urlaub des Folgejahres.
+  Gleittage ebenso (`hr_gleit_konto`: derselbe Tag geht nicht im Dezember und im Januar). Dieselbe Zahl gilt in
+  Antrag, Vorschau, Vorplanung (`hr_ueberzug`), für Genehmigende (`ueberzug` je Antrag) und in der Jahresplanung (Konflikt `rest`).
   `mailVerlauf` kennt dazu die Arten `planung` und `jahresuebersicht` (mit `jahr`); E-Mails an Vertretungen stehen nur im Protokoll.
   E-Mails der Urlaubsverwaltung (`module/hr/mail.php`, optional): `mail` = `{"monat": {"an": false, "stand": "2026-10"},
   "test": {"an": false, "adresse": ""}, "steuerberater": {"an": false, "adresse": "", "tag": 5, "stand": "2026-11"}}` –
@@ -643,7 +669,11 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Felder (`array_merge` mit dem gespeicherten Blatt); fehlende liefert beim Lesen `crm_standard()`. Alle Felder mit Prüfung: `crm_felder()`.
   `status` (Inhaber 01.12.2026, ersetzt `phase`): `Aktiv`, `Interessent` oder `Inaktiv`; ohne Eintrag gilt der Aktiv-Stand der
   Verwaltung (`active`, Aktiv-Regel des WinAB-Imports) bzw. des Interessenten (`aktiv`) – `crm_blatt()`. „Aktiv in der
-  Wiedervorlage“ (`anrufAktiv`) folgt ohne Eintrag dem Status. Ältere Einträge mit `phase` bleiben unverändert gespeichert
+  Wiedervorlage“ (`anrufAktiv`) folgt ohne Eintrag dem Status. „Erledigt“ (`anrufStatus`) gilt für den aktuellen Termin:
+  `crm_kunde_save` speichert dazu den Tag (`anrufErledigtAm`, seit 26.12.2026), `crm_blatt()` liefert ab dem nächsten Termin laut
+  `rhythmus1`/`rhythmus2` wieder `Offen` (`crm_erledigt_gilt`). Ohne festen Wochentag bleibt es erledigt; ohne Datum (ältere
+  Einträge) gilt es mit Rhythmus als abgelaufen. `wiedervorlage` erinnert auch ohne `naechsterSchritt` („Heute dran“, Startseite).
+  Ältere Einträge mit `phase` bleiben unverändert gespeichert
   (Rückfall auf die Vorversion), werden aber nicht mehr gezeigt. Die Liste (`crm_liste`) liefert dazu `aktiv` (= Status nicht
   Inaktiv) und `stammAktiv` (Aktiv-Stand laut Verwaltung). `kontakte[].telefon2`: zweite Nummer (seit 01.12.2026, fehlt bei älteren);
   die Oberfläche nennt die Felder „Telefon 1“ und „Telefon 2“ (seit 02.12.2026) und fragt Vorwahl und Rufnummer getrennt ab;
@@ -673,6 +703,8 @@ Kundenstammdaten liest das CRM nur über Funktionen der Verwaltung; eigene Dokum
   Akquise übernommen wurden (Blatt ohne den Schlüssel `website`), liefert `crm_liste` die Website aus `akquise.website`, bis im
   Kundenblatt eine eingetragen oder gelöscht wird; `akq_uebernehmen` schreibt sie seitdem gleich ins Feld.
 - **`crm-interessenten`**: `{"rev": 2, "updatedAt": "…", "liste": [{"id": "i0123456789ab", "firma": "…", "ansprechpartner": "…", "strasse": "…", "plz": "…", "ort": "…", "land": "…", "telefon": "…", "email": "…", "vertreter": "", "vertreter2": "", "aktiv": true, "erstellt": "…", "erstelltVon": "…", "geaendert": "…", "geaendertVon": "…"}]}`.
+  `crm_interessent_save` prüft mit `vorher` (Angaben beim Öffnen), ob inzwischen jemand anderes gespeichert hat: 409 mit den
+  betroffenen Feldern und der neuen Fassung; ohne `vorher` wird nicht geprüft.
   Für aus der Akquise übernommene Interessenten steht die Herkunft im **Kundenblatt** (`crm-kunden[id].akquise`:
   `{"quelle": "Gastro Nord 12/2026", "gezogen": "…", "von": "Vera Vertrieb", "vonId": "u…", "uebernommen": "2026-12-03", "website": "…", "hinweis": "…", "hist": […]}`),
   nicht in der Zeile des Interessenten: `crm_kunde_save` ändert nur mitgeschickte Felder, auch in der Vorversion – ein Rückfall
@@ -742,8 +774,11 @@ Eigene Dokumente, alle unter der Sperre `marketing-beitraege`:
   `rev` je Beitrag schützt vor stillem Überschreiben (409 mit aktuellem Beitrag). Ein Kommentar erhöht `rev` ebenfalls; der offene
   Dialog zählt seine Basis nur um den eigenen Kommentar weiter (hat dazwischen jemand gespeichert, meldet das nächste Speichern 409). `marketing_beitrag_save` prüft und ändert nur
   mitgeschickte, geänderte Felder (`mkt_felder_pruefen`); fehlende ergänzt beim Lesen `mkt_beitrag_leer()`, unbekannte bleiben.
+  In den Einstellungen entfernte Kanäle bleiben bei Beiträgen, die sie schon haben, wählbar – mit Link und Kennzahlen.
   Namen in `freigabe`, `kommentare`, `verlauf` und `verantwortlichSchnappschuss` sind Schnappschüsse (GR-106).
-- **`marketing-kampagnen`**: `{"rev": 2, "liste": [{"id": "k…", "name": "…", "ziel": "…", "von": "…", "bis": "…", "marke": "", "farbe": "#c27a1a", "archiviert": false, "erstellt": {…}}]}`.
+- **`marketing-kampagnen`**: `{"rev": 2, "liste": [{"id": "k…", "name": "…", "ziel": "…", "von": "…", "bis": "…", "marke": "", "farbe": "#c27a1a", "archiviert": false, "erstellt": {…}, "rev": 1, "geaendert": {"t": "…", "von": "…"}}]}`.
+  `rev` und `geaendert` je Kampagne seit 26.12.2026 (fehlt: 0). Kampagnen und Einstellungen prüfen ein mitgeschicktes `rev` wie
+  Beiträge: 409 mit der neuen Fassung, ohne `rev` keine Prüfung.
 - **`marketing-einstellungen`**: `{"marken": [{"id": "standard-fleisch", "name": "…", "farbe": "#8c1d2c", "aktiv": true}], "kanaele": [{"id": "instagram", "name": "Instagram", "limit": 2200, "hashtags": 30, "aktiv": true}], "formate": […], "saeulen": […]}`.
   Ohne Dokument gelten die Grundwerte `mkt_grundwerte()`. Kennungen bleiben beim Umbenennen; neue entstehen aus dem Namen und
   belegen nie eine frühere Kennung (`mkt_liste_pruefen`).
@@ -806,6 +841,8 @@ Mengen sind Zuordnungen Lademittel → ganze Stückzahl (`{"e2": 40, "h1": 2}`),
   (Belege ohne Wirkung auf den Saldo werden nicht gebucht); spätere Berichte führen es fort (erste = früheste, letzte = späteste Angabe).
   Ohne Dokument gelten die Grundwerte `lg_grund_lademittel()` (E2 5,50 €, H1 36,00 €, übrige ohne Wert). Lademittel werden nie
   entfernt, nur deaktiviert (sonst wären Buchungen nicht mehr lesbar); neue Kennungen entstehen aus dem Namen.
+  `leergut_lademittel_save` prüft mit `vorher` (Lademittel beim Laden der Seite), ob inzwischen jemand anderes gespeichert hat
+  (`lg_lademittel_fremd`): 409 mit den Namen und der neuen Fassung; ohne `vorher` keine Prüfung.
 - **`leergut-bewegungen`** (Historie): `{"rev": 9, "liste": [{"id": "b…", "partner": "p…", "datum": "2026-10-26", "typ": "bewegung",
   "abgang": {"e2": 63}, "zugang": {}, "beleg": "", "text": "", "quelle": "hand|import|winab|konto", "erfasst": {"t": "…", "von": "…", "vonId": "u…"},
   "storno": null, "winab": {"kd": "9100001", "art": "Lieferschein", "beleg": "500001"} | {"lf": "2850008", "art": …, "beleg": …}?}]}`.
@@ -866,7 +903,8 @@ WinAB-Datei (`leergut_winab_import`, nur mit `leergut.verwalten`, `vorschau: tru
 `letzteLieferung`, `letzteRueckgabe` ab `dateiVon`). Ohne Name holt der Server die Firma aus dem Kundenstamm der Verwaltung (`customers_load`,
 nur lesend). Lieferantenbelege werden nur bei Partnern mit `lieferantNr` gebucht; `zuordnung` setzt die Nummer an einem bestehenden Partner
 (kein Kundenkonto, noch ohne Nummer) oder legt ein Konto an. Abgleich je Kunde bzw. Lieferant, Belegart und Belegnr. nur im Zeitraum und für die
-Genannten; geänderte Belege werden storniert und neu gebucht, fehlende storniert (Grund „WinAB-Abgleich vom …“). Antwort zusätzlich
+Genannten; geänderte Belege werden storniert und neu gebucht, fehlende storniert (Grund „WinAB-Abgleich vom …“). Von Hand stornierte Belege (jeder andere Grund) bleiben storniert, auch mit geänderter
+Menge: `zaehler.storniert`, Antwort `storniert` (je Beleg Konto, Datum, Beleg, Wirkung laut WinAB, stornierte Wirkung `gebucht`, Grund). Antwort zusätzlich
 `lieferanten` (Nr., Name und Versandart aus den Lieferanten-Stammdaten, Belege mit Wirkung, Saldo ohne Konto, zugeordneter Partner, `vorschlag` =
 Konto ohne Nummer mit passendem Namen) und `summeLieferanten`; `zaehler` nennt `tausch` (Wareneingänge mit nicht gezähltem Tausch) und `vorStart`
 (Belege vor „WinAB-Belege ab“). `leergut_start` liefert dazu `versand` (Versandart je Partner) und `winabBestand` (je Partner `[[WinAB-Nr., Stück], …]` aus
@@ -892,7 +930,8 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   und die Artikel Roastbeef, Filetkopf, Vac. Set. Lieferwege und Artikel werden nie entfernt, nur deaktiviert. `team` ist die Zuweisung
   im Modul („alle Listen“, „Wochenabschluss“) und wirkt zusätzlich zu den Rechten `rewe.alle` und `rewe.exportieren` – außer bei
   einem Verbot am Konto: `deny` auf `rewe.alle` sperrt beide Zuweisungen, `deny` auf `rewe.exportieren` den Wochenabschluss
-  (`rw_alle()`, `rw_export()`; wie in `rechte.php` setzt der Wochenabschluss „alle Listen“ voraus).
+  (`rw_alle()`, `rw_export()`; wie in `rechte.php` setzt der Wochenabschluss „alle Listen“ voraus). `rewe_team_save` prüft mit
+  `vorher` (Häkchen beim Laden der Seite), ob inzwischen jemand anderes gespeichert hat: 409; ohne `vorher` keine Prüfung.
   **Extra-Artikel** (seit 12.11.2026, Inhaber: „bei jedem Roastbeef Dry Aged ist schon ein Filetkopf dabei“): `extra` und
   `extraHinweis` sind optional und stehen nur im Speicher, wenn sie in den Einstellungen gesetzt wurden. Fehlt `extra`, gilt es für den
   Filetkopf (Kennung `fk` oder Name „Filetkopf“) mit dem Hinweis „1 Filetkopf ist bei jedem Roastbeef Dry Aged schon dabei“ – so auch
@@ -912,7 +951,7 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
 - **`rewe-maerkte`**: `{"rev": 5, "liste": [{"id": "m…", "rev": 3, "kdNr": "<WinAB-Kd.-Nr.>", "reweNr": "", "name": "…", "strasse": "", "plz": "",
   "ort": "…", "region": "", "telefon": "", "kauf": "regelmaessig|gelegentlich|interessiert|kein_interesse|ruhend|ausgelistet",
   "zustaendig": [{"ab": "2026-01", "nutzer": "u…|"}], "lieferweg": [{"ab": "2026-01", "id": "l…"}], "dauer": {"rhythmus": 0-4|6|8,
-  "mengen": {…}, "ab": "JJJJ-WW", "pauseBis": "", "pauseVon"?: "JJJJ-WW", "bis"?: "JJJJ-WW"}, "abfragetag": "mo…fr|", "ansprechpartner": [{"name": "…", "rolle": "", "telefon": "",
+  "mengen": {…}, "ab": "JJJJ-WW", "pauseBis": "", "pauseVon"?: "JJJJ-WW", "bis"?: "JJJJ-WW"}, "dauerGiltAb"?: "JJJJ-WW", "abfragetag": "mo…fr|", "ansprechpartner": [{"name": "…", "rolle": "", "telefon": "",
   "email": ""}], "hinweis": "", "erstellt": {…}, "geaendert": {…}}]}`. `zustaendig` und `lieferweg` sind „ab KW“-Historien (gilt der
   letzte Eintrag mit `ab` ≤ KW). Steht die Kd.-Nr. im Kundenstamm der Verwaltung, kommen Name, Anschrift und Telefon von dort.
   `hinweis` bis 4.000 Zeichen (seit 03.11.2026, vorher 1.000; mehrzeilig).
@@ -927,16 +966,26 @@ Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Men
   Takt (erste Lieferung), Pause von `pauseVon` bis einschließlich `pauseBis` (ohne `pauseVon` gilt sie sofort – so wie vorher),
   `bis` = läuft bis einschließlich dieser KW. `pauseVon` und `bis` stehen nur im Speicher, wenn sie gesetzt sind (GR-006); fehlen sie,
   liest der Code leere Werte. Die Oberfläche rechnet die Lieferwochen mit derselben Regel wie `rw_dauer_naechste`.
+  `dauerGiltAb` (seit 27.12.2026, fehlt = keine Grenze) setzt der Server bei jeder Änderung von Dauerauftrag oder Kaufbereitschaft auf die
+  Abfragewoche: Davor ist der geänderte Auftrag nicht fällig, er bestellt also nichts rückwirkend für die geschlossene Woche. Wählt jemand
+  dabei eine frühere erste Lieferung (`ab`), gilt er ab dieser. Die Vorversion übergeht das Feld.
 - **`rewe-wochen/<Jahr>`** (ein Dokument je ISO-Jahr): `{"rev": 9, "maerkte": {"m…": {"45": {"s": "bestellt|kein|ne|pause", "m": {"rb": 2},
   "ob": true?, "n": "<Notiz>"?, "lw": "l…", "zu": "u…", "zuName": "…", "q": "hand|dauer|excel", "r": 2, "t": "…", "von": "…", "vonId": "u…",
-  "nachtrag": true?, "auto": true?}}}, "abschluss": {"45": {"exportiert": {"t", "von", "vonId", "zeilen", "stueck"}, "erfasst": {"t", "von", "vonId"}}}}`.
-  `lw`, `zu` und `zuName` sind der Schnappschuss beim Antworten (GR-106); `r` schützt vor gleichzeitigem Überschreiben (409);
+  "nachtrag": true?, "auto": true?}}}, "abschluss": {"45": {"exportiert": {"t", "von", "vonId", "zeilen", "stueck"}, "erfasst": {"t", "von", "vonId"}|null, "uebergeben"?: {"m…": {"rb": 3}}}}}`.
+  `lw`, `zu` und `zuName` sind der Schnappschuss beim Antworten (GR-106); `r` schützt vor gleichzeitigem Überschreiben (409; Stand des
+  Dokuments beim Schreiben, damit nach dem Zurücksetzen keine schon vergebene Zahl wiederkommt);
   `nachtrag` = nach dem Excel-Export geändert. `auto` (seit 12.11.2026, fehlt = nein): **zum Bestellschluss automatisch aus dem
   Dauerauftrag bestellt** (`rw_dauer_automatisch`, `q` = `dauer`, `von` = „automatisch (Dauerauftrag)“, Schnappschuss wie oben).
-  Geschrieben wird beim Lesen der Woche bzw. des Wochenabschlusses nach dem Bestellschluss (KW ≤ `rw_kw_abschluss()`) und spätestens
+  Geschrieben wird beim Lesen der Woche bzw. des Wochenabschlusses nach dem Bestellschluss (KW ≤ `rw_kw_abschluss()`), vor jeder Änderung
+  an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit (`rw_dauer_festschreiben`) und spätestens
   beim Excel-Export – nur für die laufende und die vorige Abschlusswoche, nur solange die Woche noch nicht exportiert ist, nur für
   Märkte mit Kaufbereitschaft der Abfrage und nur ohne vorhandene Antwort (idempotent, nie über „Diese Woche anders“). Ältere
-  Wochen bleiben, wie sie waren. In „Meine Woche“ zählt ein fälliger Dauerauftrag, der automatisch bestellt wird, als erledigt.
+  Wochen bleiben, wie sie waren. In „Meine Woche“ zählt ein fälliger Dauerauftrag, der automatisch bestellt wird, als erledigt; nach
+  einem vorgezogenen Excel wird nicht mehr automatisch bestellt (`dauerAuto` falsch, im Wochenabschluss `ohne`).
+  **Nach dem Excel geändert:** Ändert sich eine Bestellung, wird `erfasst` wieder `null`. `uebergeben` merkt sich je geändertem Markt die
+  Menge, die in WinAB steht (laut Excel bzw. beim Haken „in WinAB erfasst“). Ist der Markt dann nicht mehr bestellt (Kein Bedarf oder
+  zurückgesetzt), nennt ihn der Wochenabschluss unter `abgesagt` mit dieser Menge und zählt ihn als Nachtrag, bis der Haken gesetzt ist –
+  auch nach einem weiteren Excel, in dem der Markt ohne Vermerk fehlt (`rw_abgesagt`). Die Vorversion übergeht das Feld.
   Antwortschlüssel bleiben; `pause` heißt in der Oberfläche seit 12.11.2026 „Markt pausiert“.
 - **`rewe-verlauf`**: `{"rev": 4, "liste": [{"id": "n…", "markt": "m…", "art": "notiz|telefonat|besuch|reklamation|ohne_berechnung|system",
   "text": "…", "wv": "JJJJ-MM-TT|", "erledigt": {"t", "von"}|null, "q": "hand|datenpaket", "t": "…", "von": "…", "vonId": "u…"}]}` – `system`
@@ -959,7 +1008,9 @@ laufen unter der Sperre `qs-dokumente`. Zuständig/Vertreter sind **Kürzel** (S
 
 - **`qs-stamm`**: `{"rev", "kapitel": [{"id": "1.4", "titel", "zustaendig", "vertreter", "aktiv", "bereich": true?}], "personen": [{"id": "<Kürzel>", "name",
   "funktion", "mitarbeiter": "<Nutzer-ID>|", "aktiv"}], "einstellungen": {"ueberpruefungMonate": 36}}`. Ein Mitarbeiter ist mit höchstens
-  einem Kürzel verknüpft; verwendete Kapitel werden nur deaktiviert.
+  einem Kürzel verknüpft; verwendete Kapitel werden nur deaktiviert. `qs_start` nennt den Stand `rev`, die Seite schickt ihn beim Speichern
+  mit (`qs_stamm_save`, veraltet → 409 `konflikt`; ohne `rev` keine Prüfung). Die Einstellungen behalten dann die eigenen Eingaben,
+  übernehmen den neuen Stand daneben und nennen die fremden Änderungen; betraf die fremde Änderung einen anderen Teil, speichert die Seite von selbst erneut.
 - **`qs-dokumente`**: `{"id": "d…", "rev", "kapitel", "art": "A|F|L|E|V|X|O", "nr": "1.4-F08", "titel", "ablage": "<Pfad>|https://…",
   "zustaendig", "vertreter", "notiz", "eingezogen": {"t", "von", "vonId", "grund"}|null, "ueberprueft": {"t", "von", "vonId", "notiz"}?,
   "versionen": [{"id": "v…", "nr": 3|null, "datum": "JJJJ-MM-TT|", "status": "entwurf|pruefung|geprueft|freigegeben|ersetzt|verworfen",
@@ -1001,7 +1052,11 @@ laufen unter der Sperre `qs-dokumente`. Zuständig/Vertreter sind **Kürzel** (S
   Oberfläche als Einleitung des Kapitels.
 - **`qs-pruefplan`**: `{"id": "p…", "rev", "kapitel", "titel", "beschreibung", "intervall": "arbeitstaeglich|taeglich|woechentlich|monatlich|
   quartal|halbjahr|jaehrlich|zweijaehrlich|dreijaehrlich|anlass", "start": "JJJJ-MM-TT|", "womit", "sollwert", "massnahme", "zustaendig",
-  "vertreter", "ausfuehrende": ["<Nutzer-ID>"], "aktiv", "verlauf"}`. Die Antwort ergänzt `faellig`: Kalender-Intervalle (`art: kalender`)
+  "vertreter", "ausfuehrende": ["<Nutzer-ID>"], "aktiv", "verlauf", "frueher"?: [{"intervall", "start", "bis": "JJJJ-MM-TT"}]}`.
+  `frueher` (fehlt = Intervall nie geändert) hält je Intervallwechsel das bisherige Intervall mit seinem `start` und dem letzten Tag fest
+  (`qs_intervall_wechsel`; am Tag der Anlage ohne Nachweis oder am Tag einer Änderung ist es eine Korrektur ohne Eintrag). Fälligkeit, Jahresplan und
+  Audit-Bericht bewerten jeden Abschnitt mit seinem Intervall (`qs_intervall_abschnitte`), der Bericht zeigt je Intervall eine Zeile
+  (`gilt`: „bis …“, „ab …“). Die Vorversion übergeht das Feld und rechnet alles mit dem heutigen Intervall. Die Antwort ergänzt `faellig`: Kalender-Intervalle (`art: kalender`)
   zählen jede vergangene Periode ohne Nachweis als versäumt (`versaeumt` neueste zuerst, `versaeumtAnzahl`, `quote` über 30 Tage / 12 Wochen /
   12 Monate, `offen` = laufende Periode ohne Nachweis); liegt `start` mehr als 1000 Perioden zurück, zählen nur die letzten 1000 und
   `versaeumtAb` nennt den ersten gezählten Tag (Oberfläche, Startseite und CSV: „versäumt seit …“), sonst ist es leer; arbeitstäglich = Mo–Fr ohne Hamburger Feiertage (`hr_feiertag`). Rollende Intervalle
@@ -1206,7 +1261,9 @@ Die einzige Beschreibung der Regeln; Code-Kommentare verweisen hierher.
   mit `--export <datei>` schreibt es das ganze Dokument als JSON und liest es zur Gegenprobe wieder ein; erst mit
   `--entfernen <sendung-id>[,…]` entfernt es diese Kalkulationen aus dem Dokument – nur, wenn sie noch genau so im Export stehen
   (eine seither gespeicherte Fassung bricht ohne Änderung ab; Exportdatei nur für den Besitzer lesbar). Ohne geprüften Export wird nichts entfernt –
-  die Exportdatei ist das Archiv dieser Vorgänge (GoBD) und gehört in die Sicherung. Die Anwendung selbst löscht nie eine Fassung.
+  die Exportdatei ist das Archiv dieser Vorgänge (GoBD) und gehört in die Sicherung. Eine vorhandene Datei überschreibt das
+  Skript nie, denn früher entfernte Fassungen stehen nur noch dort: Mit anderem Stand bricht es ab und verlangt einen neuen
+  Dateinamen; alle Exportdateien aufheben. Die Anwendung selbst löscht nie eine Fassung.
 
 ### Container-Import: Umrisse abgeschlossener Bewertungen (`module/containerimport/eudr.php`, seit 23.11.2026)
 
@@ -1220,7 +1277,7 @@ Die einzige Beschreibung der Regeln; Code-Kommentare verweisen hierher.
   Farmer eines Containers eine Teilmenge aller Farmer sind (gemessen: 150 000 Punkte sind 3,4 MiB, Lesen und Export 48 von
   128 MiB vor der Prüfsumme über die gespeicherte Form; diese hält die Farmer beim Prüfen kurz ein zweites Mal im Speicher,
   bei Höchstgröße synthetisch gemessen rund 38 MiB mehr, geschätzt 86–90 von 128 MiB – Stand 23.11.2026).
-- **Am Container** steht nur noch `abschluss.betriebe` ohne `geometrie` und `abschluss.schnappschuss`
+- **Am Container** steht nur noch `abschluss.betriebe` gekürzt (`eudr_farmer_kurz`) und `abschluss.schnappschuss`
   = `{"id", "sha256"}`. `sha256` ist über `json_encode` der Farmer in ihrer gespeicherten Form gebildet (`eudr_schnappschuss_summe`: einmal durch
   `json_decode` und zurück – `-0.0` schreibt `json_encode` als `-0`, gelesen wird daraus `0`, etwa bei der Mitte einer Fläche am
   Äquator; für alle übrigen Werte dieselbe Summe wie zuvor).
@@ -1230,6 +1287,12 @@ Die einzige Beschreibung der Regeln; Code-Kommentare verweisen hierher.
   keine Migration; Wiederöffnen verschiebt einen Abschluss wie bisher nach `fruehere`, ein neuer Abschluss legt ein neues
   Dokument an. Frühere Abschlüsse verweisen weiter auf ihr Dokument (auch wenn `fruehere[*].betriebe` nach
   `EUDR_MAX_FRUEHERE` entfällt).
+- **Gekürzt seit 26.12.2026:** Am Container bleibt je Farmer nur, was Liste, Druck, Gesamtprüfung und Auswertung lesen (Name,
+  Nummern, Lage, Fläche, Bewertung, Ampel, Datum und Entwaldung des Berichts, Portal und Datum der Gegenprüfungen). Vorher
+  standen dort auch Quelle, Befunde und zweimal alle Gegenprüfungen samt Bemerkung. Gemessen mit `memory_limit = 128M` und je
+  14 Farmern: vorher 350 Abschlüsse 16,5 MiB Dokument und 118 MiB Spitze, bei 400 Speicherabbruch; jetzt 800 Abschlüsse 8,3 MiB
+  und 114 MiB, bei 1.000 Speicherabbruch. Die Grenze ist also verschoben, nicht aufgehoben: Dafür müsste der Stand der Seite
+  abgeschlossene Container ohne ihre Farmer liefern. Ältere Abschlüsse bleiben, wie sie sind (keine Migration).
 - **Leser:** Der Stand der Seite (`eudr_sendung_sicht`) liefert die Farmer jedes Abschlusses ohne Umriss. Die Karte im Fenster
   „Container“ holt sie mit `containerimport_eudr_schnappschuss` (GET `sendung`, Recht „EUDR ansehen“), der Export für TRACES
   liest sie über `eudr_schnappschuss_betriebe` (ohne die aktuellen Farmer zu lesen). Druck, Liste und Gesamtprüfung brauchen

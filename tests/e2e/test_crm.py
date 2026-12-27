@@ -45,6 +45,7 @@ import json
 import os
 import re
 import sys
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -240,6 +241,8 @@ for feld_, ein_, soll_ in (('potenzialKg', '1.500', 1500), ('potenzialKg', '1.23
 for ein_ in ('1.5.0', '12 kg', '1,2,3'):
     check(f'Kundenblatt: Potenzial „{ein_}“ unlesbar → 422', Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'potenzialKg': ein_}})[0] == 422)
 Bb.call('crm_kunde_save', {'key': 'kddd444444444', 'felder': {'potenzialKg': None, 'bestellKg': None, 'preisKg': None, 'dbKg': None}})
+st, r = Bb.call('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'wiedervorlage': '0027-01-15'}})
+check('Kundenblatt: zweistelliges Jahr (0027) → 422 mit verständlicher Meldung', st == 422 and 'Jahr vierstellig' in r.get('error', ''), (st, r))
 for name, felder in (('unbekanntes Segment', {'segment': 'Raumfahrt'}), ('ungültiges Datum', {'wiedervorlage': '2026-02-30'}), ('negative Menge', {'potenzialKg': -3}),
                      ('Text statt Zahl', {'dbKg': 'viel'}), ('ungültige E-Mail eines Ansprechpartners', {'kontakte': [{'name': 'A', 'email': 'kein-mail'}]}),
                      ('zu viele Ansprechpartner', {'kontakte': [{'name': f'P{i}'} for i in range(13)]}), ('zu lange Notiz', {'notiz': 'x' * 2001}),
@@ -341,6 +344,21 @@ st, r = Bb.call('crm_interessent_save', {'id': r['kunde']['key'], 'firma': 'Ruhe
 check('… ohne „aktiv“ gespeichert (heutige Oberfläche): bleibt inaktiv', st == 200 and r['kunde']['crm']['status'] == 'Inaktiv' and r['kunde']['firma'] == 'Ruhender Interessent KG', r)
 RUHT = r['kunde']['key']
 check('Stammdaten weiterhin unverändert', storage_raw('kunden') == kunden_vorher)
+# Zwei Bearbeiter (Durchsicht 26.12.2026): „vorher“ = Angaben beim Öffnen; hat sie inzwischen jemand geändert, 409 statt still überschreiben
+st, r = Bb.call('crm_interessent_save', {'firma': 'Zwei Bearbeiter GmbH', 'ort': 'Kiel', 'vertreter': '11'})
+ZWEI = r['kunde']
+INT_F = ('firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'vertreter', 'vertreter2')
+alt_ = {f_: ZWEI[f_] for f_ in INT_F}
+assert X.call('crm_interessent_save', {**alt_, 'id': ZWEI['key'], 'telefon': '0431 777', 'email': 'neu@zwei.example', 'vorher': alt_})[0] == 200
+st, r = Bb.call('crm_interessent_save', {**alt_, 'id': ZWEI['key'], 'strasse': 'Neue Str. 1', 'vorher': alt_})
+check('Interessent mit altem Stand gespeichert: 409, Meldung nennt Person und Felder, neue Fassung dabei', st == 409 and r.get('code') == 'konflikt' and 'Xena Export' in r.get('error', '')
+      and 'Telefon, E-Mail' in r['error'] and r['kunde']['telefon'] == '0431 777' and r['kunde']['strasse'] == '', (st, r))
+neu_ = {f_: r['kunde'][f_] for f_ in INT_F}
+st, r = Bb.call('crm_interessent_save', {**neu_, 'id': ZWEI['key'], 'strasse': 'Neue Str. 1', 'vorher': neu_})
+check('… mit dem neuen Stand gespeichert: beide Änderungen da', st == 200 and r['kunde']['strasse'] == 'Neue Str. 1' and r['kunde']['telefon'] == '0431 777', (st, r))
+st, r = Bb.call('crm_interessent_save', {**alt_, 'id': ZWEI['key'], 'strasse': 'Alte Fassung 2'})
+check('… ohne „vorher“ (ältere Oberfläche) wie bisher gespeichert (GR-006)', st == 200 and r['kunde']['strasse'] == 'Alte Fassung 2' and r['kunde']['telefon'] == '', (st, r))
+d_ = dokument('crm-interessenten'); storage_write('crm-interessenten', {**d_, 'liste': [i for i in d_['liste'] if i['id'] != ZWEI['key']]})
 
 # ── Vertreter 2 aus der Kundenliste (Kunden: Schnittstelle der Verwaltung, Recht kunden.bearbeiten) ──
 check('Vertreter 2: nur ansehen → 403', V.call('crm_vertreter2', {'key': 'kaaa111111111', 'vertreter2': '12'})[0] == 403)
@@ -525,6 +543,9 @@ with sync_playwright() as p:
     check('Kontakt ohne Zentrale: Hauptansprechpartner (erster), Nummer nach der Vorwahl in Viererblöcken („0172 - 630 15 60“ → „0172 6301 560“), weitere als Hinweis',
           z_['zentrale'] == '' and z_['person'] == 'Marc Lischick' and z_['nr'] == ['Mobil0172 6301 560'] and z_['weitere'] == '+2 weitere: Herr Quadt, Ida Inhaberin'
           and z_['tel'] == ['tel:01726301560'], z_)
+    wann_ = pg.evaluate('''() => { const s = document.querySelector('#k-tabelle select[data-feld="rhythmus1"]'); s.value = 'Donnerstag - 14-tägig (gerade KW)'; const o = s.selectedOptions[0], st = getComputedStyle(s), c = document.createElement('canvas').getContext('2d');
+      c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`; return [o.text, o.value, Math.ceil(c.measureText(o.text).width), Math.floor(s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight))]; }''')
+    check('„Wann“: gerade und ungerade KW stehen lesbar in der Liste, gespeichert wird weiter der volle Text', wann_[0] == 'Do, gerade KW' and wann_[1] == 'Donnerstag - 14-tägig (gerade KW)' and wann_[2] <= wann_[3], wann_)
     check('Beschriftung „Wiedervorlage 2“ unter „Wann“ in der Liste', pg.text_content('#k-tabelle tbody tr td.wann label.crm-zweit').startswith('Wiedervorlage 2'))
     gespeichert = lambda: pg.expect_response(lambda r: 'action=crm_kunde_save' in r.url)   # noqa: E731 – auf die Antwort warten, nicht auf die Meldung (kann vom vorigen Speichern noch stehen)
     with gespeichert():   # „Monatlich“ ohne Wochentag: kein späteres Ergebnis hängt vom Tag des Testlaufs ab
@@ -807,8 +828,8 @@ with sync_playwright() as p:
     pg.locator('#kontakte').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_kontakte_1280.png'))
     pg.click('#kontakte [data-kontakt-bearbeiten="2"]'); pg.wait_for_function("document.querySelector('#dlg-kontakt').open")
     pg.screenshot(path=os.path.join(SH, 'crm_kontakt_fenster_1280.png'))
-    pg.click('#kt-entfernen')
-    check('„Entfernen“ fragt nach (erster Klick ändert nur den Knopf)', pg.text_content('#kt-entfernen') == 'Wirklich entfernen?' and len(namen()) == 3)
+    pg.dblclick('#kt-entfernen')
+    check('„Entfernen“ fragt nach (erster Klick ändert nur den Knopf, auch ein Doppelklick bestätigt nicht)', pg.text_content('#kt-entfernen') == 'Wirklich entfernen?' and len(namen()) == 3)
     with gespeichert():
         pg.click('#kt-entfernen')
     pg.wait_for_function("!document.querySelector('#dlg-kontakt').open")
@@ -1153,6 +1174,71 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SH, 'crm_karte_390.png'), full_page=False)
     ctx.close()
 
+    # Datum tippen, verspätete Antworten (R2A-22, R2A-29, R2A-30)
+    ctx, pg = anmelden('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
+    KA_, KB_ = 'kaaa111111111', 'kbbb222222222'
+    zeile_ = lambda k_: f'#k-tabelle button.crm-firma[data-oeffnen="{k_}"]'   # noqa: E731
+    pg.wait_for_selector(zeile_(KA_))
+    blatt_ = lambda k_: dokument('crm-kunden')['eintraege'].get(k_, {})   # noqa: E731
+    name_ = {k_: pg.inner_text(zeile_(k_)) for k_ in (KA_, KB_)}
+    anfragen_ = []
+    pg.on('request', lambda x: anfragen_.append(x.post_data_json['felder']) if 'crm_kunde_save' in x.url else None)
+    wv_ = '[data-blatt="wiedervorlage"]'
+    pg.click(zeile_(KA_)); pg.wait_for_selector('#dlg-kunde[open]'); pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
+    vor_ = blatt_(KA_).get('wiedervorlage', '')
+    pg.evaluate("(x) => { document.querySelector('#kunde-inhalt [data-blatt=wiedervorlage]').value = x; }", HEUTE[:4] + '-01-15')
+    jahr_ = str(int(HEUTE[:4]) + 1)
+
+    def jahr_tippen(text_):   # das Jahr steht im Feld an letzter Stelle
+        pg.focus('#kunde-inhalt ' + wv_); pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowRight'); pg.keyboard.type(text_, delay=40)
+        pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    jahr_tippen(jahr_[:3])
+    check('Jahr halb getippt: nichts gespeichert, keine Fehlermeldung', not anfragen_ and pg.input_value('#kunde-inhalt ' + wv_).startswith('0') and pg.text_content('#blatt-status') == ''
+          and pg.locator('#crm-toast.zeigen.fehler').count() == 0, (anfragen_, pg.input_value('#kunde-inhalt ' + wv_)))
+    pg.keyboard.type(jahr_[3:]); pg.wait_for_function("document.querySelector('#blatt-status').textContent === 'Gespeichert.'")
+    check('… Jahr vollständig: einmal gespeichert', [x['wiedervorlage'] for x in anfragen_] == [jahr_ + '-01-15'] and blatt_(KA_)['wiedervorlage'] == jahr_ + '-01-15', anfragen_)
+    jahr_tippen('27'); pg.focus('[data-blatt="website"]')
+    check('Zweistelliges Jahr und Feld verlassen: Hinweis, Feld zeigt wieder den gespeicherten Tag', 'Jahr vierstellig' in pg.text_content('#blatt-status') and len(anfragen_) == 1
+          and pg.input_value('#kunde-inhalt ' + wv_) == jahr_ + '-01-15', (pg.text_content('#blatt-status'), pg.input_value('#kunde-inhalt ' + wv_)))
+    pg.fill('#kunde-inhalt ' + wv_, vor_)
+    pg.wait_for_function("(v) => document.querySelector('#blatt-status').textContent === 'Gespeichert.' && document.querySelector('#kunde-inhalt [data-blatt=wiedervorlage]').value === v", arg=vor_)
+
+    def halte_an(aktion):
+        halten = []
+        pg.route(f'**/api/?action={aktion}', lambda x: halten.append(x))
+        return halten
+
+    def weiter(halten, aktion):
+        with pg.expect_response(f'**/api/?action={aktion}'):
+            halten[0].continue_()
+        pg.unroute(f'**/api/?action={aktion}')
+        pg.evaluate("() => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))")
+    # Website beim ersten Kunden geändert, Antwort kommt beim zweiten: dessen Stammdaten bleiben
+    halten_ = halte_an('crm_kunde_save')
+    pg.fill('[data-blatt="website"]', 'https://nord.example'); pg.press('[data-blatt="website"]', 'Tab')
+    pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+    pg.click(zeile_(KB_)); pg.wait_for_selector('#dlg-kunde[open]'); pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
+    stamm_, status_ = pg.inner_text('#kunde-inhalt .crm-stamm'), pg.text_content('#blatt-status')
+    weiter(halten_, 'crm_kunde_save')
+    check('Kundenwechsel beim Speichern im Kundenblatt: Stammdaten bleiben die des offenen Kunden', pg.inner_text('#kunde-inhalt .crm-stamm') == stamm_ and pg.text_content('#blatt-status') == status_
+          and blatt_(KA_).get('website') == 'https://nord.example', (pg.text_content('#blatt-status'), blatt_(KA_).get('website'), pg.inner_text('#kunde-inhalt .crm-stamm'), stamm_))
+    # Notiz gespeichert, Fenster geschlossen bzw. nächster Kunde offen
+    pg.click('#kunde-reiter [data-ku-tab="uebersicht"]')
+    halten_ = halte_an('crm_aktivitaet')
+    pg.fill('#akt-notiz', 'Notiz beim Schließen'); pg.click('#akt-speichern')
+    pg.click('#dlg-kunde [data-schliessen]'); pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+    weiter(halten_, 'crm_aktivitaet'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === 'Notiz gespeichert.'")
+    check('Notiz gespeichert, Fenster schon geschlossen: es geht nicht wieder auf', pg.is_hidden('#dlg-kunde'))
+    halten_ = halte_an('crm_aktivitaet')
+    pg.click(zeile_(KB_)); pg.wait_for_selector('#dlg-kunde[open]'); pg.fill('#akt-notiz', 'Notiz vor dem Wechsel'); pg.click('#akt-speichern')
+    pg.click('#dlg-kunde [data-schliessen]'); pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+    pg.click(zeile_(KA_)); pg.wait_for_selector('#dlg-kunde[open]'); pg.fill('#akt-notiz', 'Entwurf beim nächsten Kunden')
+    weiter(halten_, 'crm_aktivitaet')
+    check('… nächster Kunde offen: er bleibt offen, sein Entwurf auch', pg.text_content('#kunde-titel') == name_[KA_] and pg.input_value('#akt-notiz') == 'Entwurf beim nächsten Kunden', (pg.text_content('#kunde-titel'), pg.input_value('#akt-notiz')))
+    pg.fill('#akt-notiz', ''); pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]'); pg.fill('[data-blatt="website"]', ''); pg.press('[data-blatt="website"]', 'Tab')
+    pg.wait_for_function("document.querySelector('#blatt-status').textContent === 'Gespeichert.'")
+    ctx.close()
+
     # Verwaltung → Kunden: Abschnitt „Vertrieb (CRM)“ im Kunden-Dialog
     ctx = br.new_context(viewport={'width': 1440, 'height': 950}, extra_http_headers={'X-Forwarded-For': '198.51.100.2'}, locale='de-DE', timezone_id='Europe/Berlin')
     pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
@@ -1305,6 +1391,15 @@ with sync_playwright() as p:
     pg.fill('#au-user', 'verena'); pg.fill('#pw1', 'Leserin-Zugang-1'); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
     pg.goto(B + '/module/crm/#cockpit'); pg.wait_for_selector('#tab-cockpit .crm-ck-raster')
     check('ohne Recht MHD-Ware: keine Kachel im Cockpit', pg.locator('.crm-ck-mhdkarte').count() == 0)
+    # Seite über Nacht offen: am neuen Tag lädt sie neu, am selben Tag nicht
+    pg.clock.install(); pg.reload(); pg.wait_for_selector('#tab-cockpit .crm-ck-raster'); pg.evaluate('window.geblieben = true')
+    pg.evaluate("window.dispatchEvent(new Event('focus'))")
+    check('zurück im Fenster am selben Tag: bleibt', pg.evaluate('window.geblieben === true'))
+    pg.clock.set_system_time(time.time() * 1000 + 86400000)
+    with pg.expect_navigation():
+        pg.evaluate("window.dispatchEvent(new Event('focus'))")
+    pg.wait_for_selector('#tab-cockpit .crm-ck-raster')
+    check('… am nächsten Tag: „Heute dran“ neu geladen', pg.evaluate('window.geblieben === undefined'))
     ctx.close()
     br.close()
 
@@ -1764,8 +1859,57 @@ with sync_playwright() as p:
         pg.click('#dlg-senden button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
         pg.click('[data-ez="liste"]'); pg.wait_for_selector('.crm-ez-liste')
         check(f'{breite}px: zurück zur Liste – neues Angebot steht oben', nr in pg.inner_text('.crm-ez-liste li:first-child'))
+        if breite == 1280:
+            def ez_titel(t): return [x for x in A.call('einzel_liste')[1]['list'] if x['titel'] == t]
+
+            def ez_neu(titel):
+                pg.click('[data-ez="neu"]'); pg.wait_for_selector('#ez-suche')
+                pg.click('[data-ez="frei"]'); pg.fill('tr[data-pos="0"] [data-p="name"]', 'Freie Position'); pg.fill('[data-k="titel"]', titel)
+            # Antwort angehalten: Doppelklick auf „Speichern“ legt nur ein Angebot an, Eingaben sind solange gesperrt
+            wartend = []
+            pg.route('**/api/?action=crm_einzel_save*', lambda r: wartend.append(r))
+            ez_neu('Doppelklick'); pg.dblclick('[data-ez="speichern"]')
+            check('Speichern läuft: Reiter gesperrt, keine Eingabe geht verloren', len(wartend) == 1 and pg.evaluate("document.querySelector('[data-k=titel]').closest('[inert]') !== null"), len(wartend))
+            wartend.pop().continue_()
+            pg.wait_for_function("document.querySelector('.crm-ez-titel h3').textContent.startsWith('E-') && !document.querySelector('.crm-ez-titel').closest('[inert]')")
+            check('Doppelklick auf „Speichern“: genau ein Einzelangebot', len(ez_titel('Doppelklick')) == 1, ez_titel('Doppelklick'))
+            # Kundenwechsel, während gespeichert wird: das Angebot erscheint nicht beim nächsten Kunden
+            pg.click('[data-ez="liste"]'); pg.wait_for_selector('.crm-ez-liste'); ez_neu('Kundenwechsel'); pg.click('[data-ez="speichern"]')
+            pg.click('#dlg-kunde [data-schliessen]')
+            check('Schließen warnt wieder, auch wenn vor dem Speichern schon einmal gewarnt wurde', pg.is_visible('#dlg-kunde'))
+            pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
+            pg.locator('#k-tabelle button[data-oeffnen]:not([data-oeffnen="kaaa111111111"])').locator('visible=true').first.click(); pg.wait_for_selector('#dlg-kunde[open]')
+            pg.click('#kunde-reiter [data-ku-tab="angebote"]'); pg.wait_for_selector('[data-ku-panel="angebote"] [data-ez="neu"]')
+            with pg.expect_response('**/api/?action=crm_einzel_save*'):
+                wartend.pop().continue_()
+            pg.wait_for_load_state('networkidle')
+            check('Kundenwechsel beim Speichern: Angebot bleibt beim ersten Kunden, der zweite zeigt seine Liste', pg.locator('.crm-ez-titel').count() == 0 and [x['kid'] for x in ez_titel('Kundenwechsel')] == ['kaaa111111111'],
+                  (pg.inner_text('[data-ku-panel="angebote"]')[:200], ez_titel('Kundenwechsel')))
+            pg.unroute('**/api/?action=crm_einzel_save*')
+            for x in ez_titel('Doppelklick') + ez_titel('Kundenwechsel'):   # die Karte „Angebote“ zeigt nur die neuesten
+                A.call('einzel_loeschen', {'id': x['id']})
         pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
         ctx.close()
+    # Notiz und Einzelangebot angefangen: auf beides einmal hinweisen, der dritte Versuch schließt und verwirft (R3A-03)
+    ctx = br.new_context(viewport={'width': 1280, 'height': 900}, extra_http_headers={'X-Forwarded-For': '198.51.100.2'}, locale='de-DE', timezone_id='Europe/Berlin')
+    pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
+    pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
+    pg.fill('#au-user', 'admin'); pg.fill('#pw1', PW); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
+    pg.goto(B + '/module/crm/#kunden')
+    for wie, schliessen in (('Knopf', lambda: pg.click('#dlg-kunde [data-schliessen]')), ('Escape', lambda: pg.keyboard.press('Escape'))):
+        pg.wait_for_selector('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]')
+        pg.click('#kunde-reiter [data-ku-tab="angebote"]'); pg.wait_for_selector('.crm-ez-liste'); leer_ = pg.locator('[data-k="titel"]').count() == 0
+        pg.click('[data-ez="neu"]'); pg.fill('[data-k="titel"]', 'Nur angefangen')
+        pg.click('#kunde-reiter [data-ku-tab="uebersicht"]'); pg.fill('#akt-notiz', 'Nur angefangene Notiz')
+        for hinweis in ('Die Notiz ist nicht gespeichert', 'Das Einzelangebot ist nicht gespeichert'):
+            schliessen(); pg.wait_for_function('t => document.querySelector("#crm-toast").textContent.startsWith(t)', arg=hinweis)
+            leer_ = leer_ and pg.is_visible('#dlg-kunde')
+        schliessen()
+        try: pg.wait_for_selector('#dlg-kunde', state='hidden', timeout=5000)
+        except Exception: pass   # die Prüfung darunter meldet den Fehler
+        check(f'Notiz und Einzelangebot nicht gespeichert, Schließen mit {wie}: je ein Hinweis, dann zu – der nächste Aufruf beginnt leer (R3A-03)', leer_ and pg.is_hidden('#dlg-kunde'), pg.text_content('#crm-toast'))
+        if pg.is_visible('#dlg-kunde'): break
+    ctx.close()
     br.close()
 
 # ── „Angebot senden“ in der Übersicht (Inhaber 02.12.2026): Karte „Angebote“, Fenster mit Angebot, Form und gewählten Adressen.
@@ -1818,6 +1962,119 @@ with sync_playwright() as p:
             check('390 px: Abbrechen schließt nur das Fenster', pg.evaluate("document.querySelector('#dlg-kunde').open"))
             pg.locator('#ku-angebote').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_angebote_karte_390.png'))
         ctx.close()
+    br.close()
+
+# ── „Erledigt“ gilt bis zum nächsten Termin des Anruf-Rhythmus (Durchsicht 26.12.2026) ──
+bezug = heute_d if heute_d.weekday() < 6 else heute_d - dt.timedelta(days=1)   # jüngster Termin; sonntags der Samstag (Rhythmen gibt es Mo–Sa)
+WTAG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][bezug.weekday()]
+passt, andere = ('gerade', 'ungerade') if bezug.isocalendar()[1] % 2 == 0 else ('ungerade', 'gerade')
+
+
+def anruf_nach(rhythmus, am, **felder):   # Kundenblatt mit „Erledigt“ vom Tag am (None: ohne Datum wie vor dem 26.12.2026) → angezeigter Status
+    dk = dokument('crm-kunden')
+    e_ = {**{f: w for f, w in dk['eintraege'].get('kccc333333333', {}).items() if f != 'anrufErledigtAm'}, 'anrufStatus': 'Erledigt', 'anrufAktiv': True, 'rhythmus1': rhythmus, 'rhythmus2': '', 'wiedervorlage': '', **felder}
+    if am:
+        e_['anrufErledigtAm'] = am.isoformat()
+    storage_write('crm-kunden', {**dk, 'eintraege': {**dk['eintraege'], 'kccc333333333': e_}})
+    return next(k for k in Bb.call('crm_start')[1]['kunden'] if k['key'] == 'kccc333333333')['crm']['anrufStatus']
+
+
+vortag = bezug - dt.timedelta(days=1)
+lage_ = {'am Termin erledigt': anruf_nach(f'{WTAG} - wöchentlich', bezug), 'am Tag vor dem Termin': anruf_nach(f'{WTAG} - wöchentlich', vortag),
+         'vor drei Wochen': anruf_nach(f'{WTAG} - wöchentlich', bezug - dt.timedelta(days=21)),
+         '14-tägig, Termin dieser Woche': anruf_nach(f'{WTAG} - 14-tägig ({passt} KW)', bezug - dt.timedelta(days=7)),
+         '14-tägig, andere Woche': anruf_nach(f'{WTAG} - 14-tägig ({andere} KW)', vortag),
+         'zweiter Rhythmus fällig': anruf_nach('Monatlich', vortag, rhythmus2=f'{WTAG} - wöchentlich')}
+check('Erledigt gilt bis zum nächsten Termin (wöchentlich, 14-tägig, „Wann 2“), danach wieder Offen', lage_ == {
+    'am Termin erledigt': 'Erledigt', 'am Tag vor dem Termin': 'Offen', 'vor drei Wochen': 'Offen', '14-tägig, Termin dieser Woche': 'Offen',
+    '14-tägig, andere Woche': 'Erledigt', 'zweiter Rhythmus fällig': 'Offen'}, lage_)
+lage_ = [anruf_nach(rh_, am_) for rh_ in ('', 'Monatlich') for am_ in (bezug - dt.timedelta(days=60), None)]
+check('… ohne Rhythmus mit festem Wochentag bleibt der Kunde erledigt', lage_ == ['Erledigt'] * 4, lage_)
+check('Erledigt ohne Datum (vor dieser Fassung gespeichert): mit Rhythmus wieder Offen – niemand verschwindet für immer', anruf_nach(f'{WTAG} - wöchentlich', None) == 'Offen')
+st, r = Bb.call('crm_kunde_save', {'key': 'kccc333333333', 'felder': {'anrufStatus': 'Erledigt'}})
+check('… erneut „Erledigt“: gespeichert mit dem Datum von heute', st == 200 and r['kunde']['crm']['anrufStatus'] == 'Erledigt'
+      and dokument('crm-kunden')['eintraege']['kccc333333333'].get('anrufErledigtAm') == heute_d.isoformat(), (st, r.get('kunde', {}).get('crm')))
+with sync_playwright() as p:
+    br = p.chromium.launch()
+
+    def cockpit(user, pw, ip, breite=1280):
+        ctx = br.new_context(viewport={'width': breite, 'height': 900}, extra_http_headers={'X-Forwarded-For': ip}, locale='de-DE', timezone_id='Europe/Berlin')
+        pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
+        pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
+        pg.fill('#au-user', user); pg.fill('#pw1', pw); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
+        pg.goto(B + '/module/crm/#cockpit'); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')
+        return ctx, pg
+
+    def neu_laden(pg):
+        pg.reload(); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')
+
+    dran = lambda pg: pg.locator('#tab-cockpit .crm-ck-heute > ul li').filter(has_text='Probe Markt Ost')   # noqa: E731
+    ctx, pg = cockpit('vv', 'Editor-Zugang-77', '198.51.100.31')
+    if heute_d.weekday() < 6:   # sonntags gibt es keinen Anruf laut Rhythmus
+        check('UI: heute erledigt → nicht unter „Heute dran“', dran(pg).count() == 0)
+        anruf_nach(f'{WTAG} - wöchentlich', vortag); neu_laden(pg)
+        check('UI: vor dem heutigen Termin erledigt → heute wieder unter „Heute dran“ (Anruf)', dran(pg).count() == 1 and 'ANRUF' in dran(pg).inner_text().upper(), pg.inner_text('#tab-cockpit .crm-ck-heute'))
+    ctx.close()
+
+    # „Wiedervorlage am“ im Kundenblatt ohne nächsten Schritt: erinnert trotzdem (Cockpit, Startseite) und lässt sich erledigen
+    anruf_nach('', heute_d, naechsterSchritt='')
+    ctx, pg = cockpit('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
+    check('Vorbereitung: Kunde nicht unter „Heute dran“', dran(pg).count() == 0)
+    pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle'); pg.click('#k-tabelle [data-oeffnen="kccc333333333"]'); pg.wait_for_selector('#dlg-kunde[open] #ku-schritt')
+    # schnell geschlossen und wieder geöffnet: der Browser meldet das Schließen erst danach – gespeichert wird trotzdem beim offenen Kunden
+    # (die Meldungen kommen in der Reihenfolge des Schließens: ist die des zweiten, leeren Fensters da, war die erste durch)
+    pg.evaluate('''() => new Promise((fertig) => { const d = document.querySelector('#dlg-kunde'), p = document.body.appendChild(document.createElement('dialog'));
+      p.addEventListener('close', () => { p.remove(); fertig(); }); p.show(); d.close(); p.close();
+      document.querySelector('#k-tabelle [data-oeffnen="kccc333333333"]').click(); })''')
+    pg.click('#dlg-kunde [data-ku-tab="kundenblatt"]'); pg.fill('[data-blatt="wiedervorlage"]', HEUTE); pg.press('[data-blatt="wiedervorlage"]', 'Tab')
+    pg.wait_for_function("document.querySelector('#blatt-status').textContent.includes('Gespeichert')")
+    pg.click('#dlg-kunde [data-schliessen]'); pg.click('#crm-tabs button[data-tab="cockpit"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-heute')
+    check('nur „Wiedervorlage am“ gesetzt: Kunde steht unter „Heute dran“ mit dem Text „Wiedervorlage“', dran(pg).count() == 1 and dran(pg).locator('small').inner_text() == 'Wiedervorlage'
+          and dran(pg).locator('.wann').inner_text() == 'heute', pg.inner_text('#tab-cockpit .crm-ck-heute'))
+    pg.screenshot(path=os.path.join(SH, 'crm_wiedervorlage_ohne_schritt_1280.png'))
+    pkt = [x for x in VV.call('start_heute')[1].get('punkte', []) if 'Probe Markt Ost' in x.get('titel', '')]
+    check('… auch auf der Startseite des Vertreters', len(pkt) == 1 and pkt[0]['titel'] == 'Wiedervorlage: Probe Markt Ost' and pkt[0]['art'] == 'heute', pkt)
+    dran(pg).locator('.crm-firma').click(); pg.wait_for_selector('#dlg-kunde[open] #ku-schritt [data-ku-erledigt]')
+    pg.screenshot(path=os.path.join(SH, 'crm_wiedervorlage_ohne_schritt_kunde_1280.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.screenshot(path=os.path.join(SH, 'crm_wiedervorlage_ohne_schritt_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.click('#ku-schritt [data-ku-erledigt]'); pg.wait_for_function("!document.querySelector('#ku-schritt [data-ku-erledigt]')")
+    check('… im Kunden-Pop-up „Erledigt“: Wiedervorlage weg', next(k for k in Bb.call('crm_start')[1]['kunden'] if k['key'] == 'kccc333333333')['crm']['wiedervorlage'] == '')
+    ctx.close()
+
+    # Adresse eines Interessenten: inzwischen hat jemand anderes gespeichert – Hinweis, eigene Eingabe bleibt, nichts geht verloren
+    zwei_ = Bb.call('crm_interessent_save', {'firma': 'Zwei Bearbeiter GmbH', 'ort': 'Kiel', 'vertreter': '11'})[1]['kunde']
+    ctx, pg = cockpit('bert', 'Bearbeiter-Zugang-1', '198.51.100.4')
+    pg.click('#crm-tabs button[data-tab="kunden"]'); pg.wait_for_selector('#k-tabelle'); pg.click(f'#k-tabelle [data-oeffnen="{zwei_["key"]}"]'); pg.wait_for_selector('#dlg-kunde[open]')
+    pg.click('#dlg-kunde [data-ku-tab="kundenblatt"]'); pg.click('[data-interessent-bearbeiten]'); pg.wait_for_selector('#dlg-interessent[open]')
+    assert X.call('crm_interessent_save', {**{f_: zwei_[f_] for f_ in INT_F}, 'id': zwei_['key'], 'telefon': '0431 777'})[0] == 200
+    pg.fill('#int-strasse', 'Neue Str. 1'); pg.click('#interessent-form [type=submit]'); pg.wait_for_selector('#interessent-meldung.fehler')
+    check('UI Interessent: Hinweis mit Name und Feld, fremde Änderung steht im Formular, eigene bleibt', 'Xena Export' in pg.inner_text('#interessent-meldung') and 'Telefon' in pg.inner_text('#interessent-meldung')
+          and pg.input_value('#int-telefon') == '0431 777' and pg.input_value('#int-strasse') == 'Neue Str. 1', pg.inner_text('#interessent-meldung'))
+    pg.screenshot(path=os.path.join(SH, 'crm_interessent_konflikt_1280.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.screenshot(path=os.path.join(SH, 'crm_interessent_konflikt_390.png')); pg.set_viewport_size({'width': 1280, 'height': 900})
+    pg.click('#interessent-form [type=submit]'); pg.wait_for_selector('#dlg-interessent', state='hidden')
+    z_ = next(k for k in Bb.call('crm_start')[1]['kunden'] if k['key'] == zwei_['key'])
+    check('… erneut gespeichert: beide Änderungen da', (z_['telefon'], z_['strasse']) == ('0431 777', 'Neue Str. 1'), z_)
+    ctx.close()
+
+    # Master-Tabelle „Vertreter im Vergleich“: „Heute dran“ und „Überfällig“ wie in der Ansicht des Vertreters – ohne heute schon
+    # Erreichte und ohne Bestellpausen (die stehen unter „Signale“). Musterfleischerei und Beispiel Catering hatten heute Kontakt.
+    GESTERN = (heute_d - dt.timedelta(days=1)).isoformat()
+    for k_ in ('kaaa111111111', 'kbbb222222222', 'kccc333333333'):
+        assert Bb.call('crm_kunde_save', {'key': k_, 'felder': {'naechsterSchritt': 'Nachfassen', 'wiedervorlage': GESTERN}})[0] == 200
+    ctx, pg = cockpit('gf', 'Konto-Passwort-9', '198.51.100.32')
+    pg.click('[data-ck-wahl="alle"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-vergleich')
+    tab_ = {b.get_attribute('data-ck-wahl'): (z_.locator('td[data-label="Heute dran"]').inner_text(), z_.locator('td[data-label="Überfällig"]').inner_text())
+            for z_ in pg.locator('.crm-ck-vergleich tbody tr').all() for b in z_.locator('[data-ck-wahl]').all()}
+    pg.screenshot(path=os.path.join(SH, 'crm_master_vergleich_1280.png'), full_page=True)
+    ansicht_ = {}
+    for nr_ in ('11', '12'):
+        pg.click(f'.crm-ck-vergleich [data-ck-wahl="{nr_}"]'); pg.wait_for_function("!document.querySelector('#tab-cockpit .crm-ck-vergleich')")
+        ansicht_[nr_] = (pg.inner_text('#tab-cockpit .crm-ck-heute h3 .crm-pille'), str(pg.locator('#tab-cockpit .crm-ck-heute > ul .wann.ueber').count()))
+        pg.click('[data-ck-wahl="alle"]'); pg.wait_for_selector('#tab-cockpit .crm-ck-vergleich')
+    check('Master-Tabelle: „Heute dran“ und „Überfällig“ wie in der Ansicht des Vertreters (Vera 1, Tom 0 – heute schon erreichte zählen nicht)',
+          {n_: tab_[n_] for n_ in ansicht_} == ansicht_ == {'11': ('1', '1'), '12': ('0', '0')}, (tab_, ansicht_))
+    ctx.close()
     br.close()
 
 check('keine JavaScript-Fehler', not fehler, fehler)

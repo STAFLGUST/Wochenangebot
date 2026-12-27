@@ -347,6 +347,27 @@ with sync_playwright() as pw:
           and A.call('draft')[1]['draft'] is None)
     v.keyboard.press('Escape'); v.wait_for_selector('#dlg-fertig', state='hidden')
     check('Stand nach dem Veröffentlichen: Schritt 1 erledigt', 'ist online' in v.inner_text('#vs-s1') and v.is_disabled('#vs-pub'))
+
+    # Woche vor der veröffentlichten (z. B. KW 1 ohne geändertes Jahr): Rückfrage, bewusst zurückstellen bleibt möglich
+    m4, rev4 = entwurf()
+    online = dict(m4['meta'])
+    m4['meta'].update(week=1)
+    A.call('save_draft', {'model': m4, 'revision': rev4})
+    code, r = V.call('versand_veroeffentlichen', {'revision': rev4 + 1})
+    check('Woche vor der veröffentlichten: 409 „woche_zurueck“, nichts veröffentlicht', code == 409 and r.get('code') == 'woche_zurueck'
+          and A.call('draft')[1]['published']['meta']['week'] == online['week'], (code, r))
+    v.reload(); v.wait_for_selector('#vs-pub:not([disabled])'); v.click('#vs-pub'); v.wait_for_selector('#dlg-pub[open] #pub-jetzt')
+    v.click('#pub-jetzt'); v.wait_for_selector('#pub-meldung:not([hidden])')
+    check('Fenster: Rückfrage nennt beide Wochen, der Knopf heißt „Trotzdem veröffentlichen“', f"KW 1/{online['year']} liegt vor der veröffentlichten KW {online['week']}/{online['year']}" in v.inner_text('#pub-meldung')
+          and v.inner_text('#pub-jetzt').strip() == 'Trotzdem veröffentlichen' and A.call('draft')[1]['published']['meta']['week'] == online['week'], v.inner_text('#dlg-pub'))
+    v.screenshot(path=SH + '/versand-woche-zurueck.png')
+    v.set_viewport_size({'width': 390, 'height': 844}); v.screenshot(path=SH + '/versand-woche-zurueck-mobil.png'); v.set_viewport_size({'width': 1280, 'height': 900})
+    v.click('#pub-jetzt'); v.wait_for_selector('#dlg-fertig[open]')
+    check('nach der Rückfrage: die frühere Woche ist online', A.call('draft')[1]['published']['meta']['week'] == 1)
+    v.keyboard.press('Escape'); v.wait_for_selector('#dlg-fertig', state='hidden')
+    m4, rev4 = entwurf(); m4['meta'].update(week=online['week'])
+    A.call('save_draft', {'model': m4, 'revision': rev4})
+    check('spätere Woche: ohne Rückfrage', V.call('versand_veroeffentlichen', {'revision': rev4 + 1})[0] == 200)
     v.context.close()
 
     s = seite('sven', USERS['sven'][2], '/module/versand/')
@@ -415,6 +436,30 @@ with sync_playwright() as pw:
         check(f'{name}: Empfängerzeile lesbar (Firma und Adresse mindestens 180 px breit)', a.evaluate("document.querySelector('#dlg-send .vs-wer').getBoundingClientRect().width") >= 180)
         a.screenshot(path=SH + f'/versand-senden-{name}.png')
         a.context.close()
+    # Tablet quer mit festgestellter Seitenleiste: die Angebote stehen als Karten, sobald die Tabelle nicht mehr in den Inhalt passt
+    a = seite('admin', PW, '/module/versand/', {'width': 1024, 'height': 768})
+    a.wait_for_selector('#vs-angebote tr'); a.wait_for_selector('.r-app.r-bereit')
+    a.hover('#r-leiste'); a.click('#r-pin'); a.wait_for_selector('.r-app.r-fest'); a.mouse.move(700, 400)
+    lage = a.evaluate("[document.documentElement.scrollWidth, Math.max(...[...document.querySelectorAll('#vs-angebote a, #vs-angebote button')].map((e) => Math.round(e.getBoundingClientRect().right)))]")
+    check('1024 px mit fester Seitenleiste: kein waagerechtes Scrollen, alle Knöpfe der Angebote im Bild', lage[0] <= 1024 and lage[1] <= 1024, lage)
+    a.click('#r-pin'); a.wait_for_selector('.r-app:not(.r-fest)'); a.context.close()
+
+    # Veröffentlichen ohne Modulzugang Angebot (sieht nur die Zahl): speichert inzwischen jemand, führt der zweite Klick zum Ziel
+    def entwurf_preis(plus):
+        m_, rev_ = entwurf()
+        m_['items'][1]['price']['value'] = round(m_['items'][1]['price']['value'] + plus, 2)
+        assert A.call('save_draft', {'model': m_, 'revision': rev_})[0] == 200
+    A.call('user_save', {'id': uid['vera'], 'name': 'Vera Versand', 'role': 'editor', 'active': True, 'grant': ['versand.zugang'], 'deny': ['angebot.zugang']})
+    entwurf_preis(0.11)
+    v = seite('vera', USERS['vera'][2], '/module/versand/')
+    v.wait_for_selector('#vs-pub:not([disabled])'); v.click('#vs-pub'); v.wait_for_selector('#dlg-pub[open] #pub-jetzt')
+    entwurf_preis(0.11)
+    v.click('#pub-jetzt'); v.wait_for_selector('#pub-meldung:not([hidden])')
+    check('ohne Angebotszugang: veralteter Stand → Meldung, nichts veröffentlicht', 'bitte prüfen und erneut' in v.inner_text('#pub-meldung') and 'nur mit Zugang zum Angebot' in v.inner_text('#dlg-pub')
+          and A.call('draft')[1]['draft'] is not None, v.inner_text('#dlg-pub'))
+    v.click('#pub-jetzt'); v.wait_for_function("document.querySelector('#dlg-fertig').open || (document.querySelector('#dlg-pub').open && !document.querySelector('#pub-jetzt').disabled)")
+    check('… der zweite Klick veröffentlicht', v.locator('#dlg-fertig[open]').count() == 1 and A.call('draft')[1]['draft'] is None, v.inner_text('#dlg-pub') if v.locator('#dlg-pub[open]').count() else '')
+    v.context.close()
     check('keine JavaScript-Fehler', not errs, errs[:3])
     br.close()
 

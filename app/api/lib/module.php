@@ -212,7 +212,7 @@ function modul_text(string $s, int $max): string
 function modul_zeit(string $s, string $feld): ?string
 {
     if ($s === '') return null;
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $s) || strtotime($s) === false) throw new InvalidArgumentException("Bitte eine gültige Uhrzeit für „{$feld}“ angeben.");
+    if (!preg_match('/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $s) || strtotime($s) === false) throw new InvalidArgumentException("Bitte eine gültige Uhrzeit für „{$feld}“ angeben, das Jahr vierstellig.");
     return $s;
 }
 
@@ -254,7 +254,7 @@ function modul_wartung_setzen(string $ziel, array $b, array $me): ?array
     });
     $name = MODULE[$modul]['name'] . ' · ' . $o['name'];
     $altLaeuft = $alt && !(!empty($alt['ab']) && strtotime((string)$alt['ab']) > time());
-    $text = !$an ? "Wartung beendet: {$name}" : ($neuGeplant ? "Wartung geplant: {$name} ab {$ab}" : ($altLaeuft ? "Wartung geändert: {$name}" : "Wartung gestartet: {$name}"));
+    $text = !$an ? "Wartung beendet: {$name}" : ($neuGeplant ? "Wartung geplant: {$name} ab " . date('d.m.Y, H:i', strtotime($ab)) . ' Uhr' : ($altLaeuft ? "Wartung geändert: {$name}" : "Wartung gestartet: {$name}"));
     audit('wartung', $text . ($grund !== '' ? " – Grund: {$grund}" : ''), [['k' => 'wartung|' . $ziel, 'code' => '', 'name' => $name, 'f' => 'Wartung',
         'from' => $alt ? 'an' : 'aus', 'to' => $an ? 'an' : 'aus']]);
     return $neu;

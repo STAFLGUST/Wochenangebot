@@ -1,6 +1,7 @@
 #!/bin/sh
 # Test von deploy/passwort-zuruecksetzen.php (läuft im App-Container, nicht über das Web erreichbar): neuen Administrator
-# anlegen, Passwort eines vorhandenen Mitarbeiters zurücksetzen, Mitarbeiter „ohne Anmeldung“ (zugang=false) ablehnen.
+# anlegen, Passwort eines vorhandenen Mitarbeiters zurücksetzen, Mitarbeiter „ohne Anmeldung“ (zugang=false) ablehnen, jeder
+# Eingriff steht im Protokoll (ohne Passwort).
 # Wegwerf-Datenordner, keine echten Daten.
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -35,6 +36,11 @@ HASH2=$(feld hash)
 lauf chef "$PW1"
 ok "Konto ohne Anmeldung abgelehnt, Hinweis auf die Verwaltung" '[ $CODE = 1 ] && echo "$AUS" | grep -q "keine Anmeldung" && echo "$AUS" | grep -q "Verwaltung"'
 ok "Konto unverändert (Passwort und Zustand bleiben)" '[ "$(feld hash)" = "$HASH2" ] && [ "$(feld zugang)" = false ]'
+
+protokoll() { cat "$T"/daten/protokoll/*.php; }
+ok "Protokoll: genau die beiden Eingriffe, keine Abweisungen" '[ "$(protokoll | grep -o "\"a\":\"[a-z]*\"" | sort | uniq -c | tr -s " ")" = " 2 \"a\":\"security\"" ] \
+  && protokoll | grep -q "Administrator „chef“ auf dem Server neu angelegt" && protokoll | grep -q "Passwort von „chef“ auf dem Server zurückgesetzt"'
+ok "Protokoll nennt das Werkzeug, nie ein Passwort oder dessen Hash" 'protokoll | grep -q "Notfallwerkzeug (Server)" && ! protokoll | grep -qF -e "$PW1" -e "$PW2" -e "\$2y\$"'
 
 echo "Passwort zurücksetzen: $PASS bestanden, $FAIL fehlgeschlagen"
 [ "$FAIL" = 0 ]

@@ -74,6 +74,15 @@ with sync_playwright() as p:
     check('Leiste „Bestand ohne Preis“ entfallen, „Kurzes MHD“ beim Öffnen zugeklappt', a.locator('#noprice-panel').count() == 0
           and a.locator('#mhd-panel .np-card:not(.open)').count() == 1 and 'Bestand ohne Preis' not in a.inner_text('#view-edit'))
     a.screenshot(path=SH + '/editor-aux.png')
+    # Vorwoche nach einem einzelnen Netzfehler: beim nächsten Öffnen des Angebots wieder da, ohne die Seite neu zu laden (R2B-17)
+    nf = br.new_page(viewport={'width': 1440, 'height': 950}); nf.on('pageerror', lambda e: errs.append('netz: ' + str(e)))
+    nf.route('**/api/?action=history_prev*', lambda r: r.abort(), times=1)
+    with nf.expect_event('requestfailed', lambda r: 'action=history_prev' in r.url): login(nf, 'admin', 'Sicheres-Passwort-1')
+    nf.wait_for_selector('#groups.no-prev:not(.no-stock)')
+    nf.click('#vt-hist'); nf.click('#vt-edit')
+    nf.wait_for_function("!document.querySelector('#groups').classList.contains('no-prev')", timeout=10000)
+    check('Vorwoche nach einem Netzfehler beim nächsten Öffnen nachgeladen', 'KW 42/2026' in nf.locator('.gcard thead').first.inner_text())
+    nf.close()
     # ---------- Artikelkarte des Bestands im Angebot (Wunsch Inhaber 06.11.2026) ----------
     karte = '#dlg-stock-item'
     def karte_zu(pg):

@@ -1,12 +1,13 @@
 """Alter Eingabebereich stillgelegt (WA_EIGENE_ANMELDUNG=aus, lib/oidc.php): auf dem Host ohne zentrale Anmeldung
 (angebot-stafl.de) gibt es keine Mitarbeiteranmeldung und keine Mitarbeiteraktionen mehr; die Kundenseite und alle
 Kundenfunktionen bleiben unverändert. Den Normalbetrieb ohne die Einstellung prüfen alle übrigen Gruppen."""
+import json
 import sys
 import time
 
 from kunden_hilfe import Client
 from playwright.sync_api import sync_playwright
-from umgebung import BASE, SH
+from umgebung import BASE, SH, storage_raw, until
 
 PW = 'Sicheres-Passwort-1'
 ZIEL = 'https://angebot.dashboard-stafl.de/admin/'
@@ -39,6 +40,18 @@ check('Kundenseite: öffentliches Wochenangebot unverändert', code == 200 and r
 check('Kundenstatus unverändert', K.call('kunde_status')[0] == 200)
 code, r = K.call('kunde_login', {'username': 'gibt-es-nicht', 'password': 'falsch-falsch'})
 check('Kundenanmeldung unverändert (falsche Daten: abgelehnt, nicht „umgezogen“)', code in (401, 403, 422) and r.get('code') != 'umgezogen', (code, r))
+
+# Firewall und Abwehrzentrale sehen auch, was hier stillgelegt ist (Befund 26.12.2026: 410 kam vor der Firewall) – gleiche Antwort wie immer
+X = '198.18.90.1'
+c = [Client(X).call('phpinfo')[0] for _ in range(4)]
+check('Köder: gleiche Antwort wie jede unbekannte Funktion, nach drei Aufrufen gesperrt', c == [410, 410, 410, 403], c)
+check('Angriffsmuster an stillgelegten Funktionen abgewiesen', Client('198.18.91.1').call("users&id=1'%20union%20select%201,2--")[0] == 403)
+Client('198.18.92.1').call('users')
+tag = 'abwehr/' + time.strftime('%Y-%m-%d', time.gmtime())
+e = until(lambda: [x for x in (json.loads((storage_raw(tag) or '{}').split('?>\n', 1)[-1]).get('liste') or []) if x['ip'] == '198.18.92.1'], timeout=8)
+check('Ausprobieren interner Funktionen landet in der Abwehrzentrale', e and e[0]['a'] == 'anonym' and e[0]['q'] == 'users', e)
+c = [Client('198.18.93.1').call('draft_ping', {})[0] for _ in range(40)]
+check('alter offener Eingabebereich ruft weiter ab: nie gesperrt', set(c) == {410}, set(c))
 
 with sync_playwright() as p:
     br = p.chromium.launch(); fehler = []

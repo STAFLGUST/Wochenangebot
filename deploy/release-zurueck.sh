@@ -3,35 +3,45 @@
 #   sh /opt/wochenangebot/deploy/release-zurueck.sh
 # Der zurückgenommene Stand wird nicht erneut automatisch eingespielt; ein neuer Release ist dafür nötig. Sperrt
 # .release-abgelehnt schon einen neueren Release (automatisch zurückgenommen), bleibt diese Sperre stattdessen stehen.
+# Läuft gerade ein Release, wartet das Skript auf dessen Ende (gemeinsame Sperre). Bricht der Rückfall ab oder lassen sich die
+# Container nicht neu erstellen, vollendet ihn ein erneuter Aufruf oder der nächste Lauf von aktualisieren.sh. Ebenso nimmt
+# das Skript ein abgebrochenes Einspielen zurück (Vermerk .release-laeuft, release-gemeinsam.sh).
 #
-# Container wie in freigabe-einspielen.sh: alle neu erstellen, wenn sich Caddyfile, docker-compose.yml oder die
-# Ergänzungsdatei der Anmeldung zwischen den Ständen unterscheiden. Unterscheidet sich deploy/image/ und ist die
+# Container wie in freigabe-einspielen.sh (container_erneuern in release-gemeinsam.sh). Unterscheidet sich deploy/image/ und ist die
 # Ergänzungsdatei über COMPOSE_FILE in .env aktiv, wird das beim Release gemerkte Image stafl-app:release-vorher wieder
 # auf den aktiven Namen getaggt (fehlt es: aus dem Bauplan des vorherigen Stands bauen, bei Fehlschlag Abbruch ohne
-# Codewechsel) und die App neu erstellt.
-#
-# Zwei Anwendungs-Container (ADR-007): Kundenseite „app“ und Mitarbeiter-Hosts „app-mitarbeiter“ aus demselben Image –
-# anderes Image → beide neu erstellen, nur die Apache-Konfiguration der Anmeldung → nur app-mitarbeiter (ältere Stände: „app“).
+# Codewechsel).
 #
 # Danach Versionsnummern und Prüfliste aus dem zurückgeholten Commit (deploy/bereitstellen.py, falls dort vorhanden).
 # Kein Rückfall (nichts geändert), wenn SQLite aktiv ist und der vorherige Stand nur Dateien kennt, oder wenn die Daten weiter
 # getrennt sind, als der vorherige Stand kennt (erst deploy/daten-trennen.sh zusammenfuehren).
 #
-# Für Tests überschreibbar: WA_COMPOSE, WA_DOCKER
+# Für Tests überschreibbar: WA_COMPOSE, WA_DOCKER, WA_WARTEN (Sekunden)
 set -eu
 cd "$(dirname "$0")/.."
-COMPOSE=${WA_COMPOSE:-docker compose}
+. deploy/release-gemeinsam.sh
 DOCKER=${WA_DOCKER:-docker}
-envwert() { sed -n "s/^$1=//p" .env 2>/dev/null | head -1 | tr -d '"'"'"' '; }
-ANMELDUNG_COMPOSE=deploy/anmeldung/docker-compose.anmeldung.yml
 APP_VERSION=$(envwert STAFL_APP_VERSION)
 APP_BILD="stafl-app:${APP_VERSION:-lokal}"   # Name wie in der Ergänzungsdatei: stafl-app:${STAFL_APP_VERSION:-lokal}
 BILD_VORHER=stafl-app:release-vorher
 
+GERUFEN=$(git rev-parse HEAD)
+sperren -n || {
+  echo "Ein Release wird gerade eingespielt und geprüft – warte auf das Ende (höchstens 15 Minuten)."
+  echo "Sofort zurück: Strg+C, dann systemctl stop wochenangebot-update.service und diesen Befehl erneut aufrufen."
+  sperren -w "${WA_WARTEN:-900}" || { echo "Der andere Lauf ist noch nicht fertig – nichts geändert. Bitte wie oben anhalten."; exit 1; }
+}
 # Vorheriger Stand aus .release-vorher (schreibt nur freigabe-einspielen.sh als root). daten/deployment.php ist im
 # Container beschreibbar und wird nur als Übergang gelesen (Releases vor dieser Datei), dann nur ein Vorgänger von HEAD.
 JETZT=$(git rev-parse HEAD)
-if [ -f .release-vorher ] && [ ! -L .release-vorher ]; then
+if vermerk_lesen; then
+  VORHER=$V_ALT; JETZT=$V_NEU
+  echo "Der Wechsel auf $JETZT wurde nicht abgeschlossen – zurück auf den Stand davor."
+elif [ "$JETZT" != "$GERUFEN" ]; then
+  echo "Der andere Lauf hat den Stand inzwischen gewechselt, aktiv ist jetzt $(git log -1 --format='%h %s') – nichts weiter geändert."
+  echo "Soll es trotzdem auf den Stand davor zurückgehen: diesen Befehl erneut aufrufen."
+  exit 1
+elif [ -f .release-vorher ] && [ ! -L .release-vorher ]; then
   VORHER=$(head -n 1 .release-vorher)
 else
   VORHER=$(python3 -c "import json; t=open('daten/deployment.php').read(); print(json.loads(t[t.index(chr(10))+1:]).get('vorher',''))" 2>/dev/null || true)
@@ -79,7 +89,7 @@ fi
 
 # Anwendungs-Image: nur wenn sich deploy/image/ unterscheidet und die App dieses Image nutzt (COMPOSE_FILE)
 BILD=0
-if git diff --name-only "$JETZT" "$VORHER" | grep -q '^deploy/image/' && envwert COMPOSE_FILE | grep -qF "$ANMELDUNG_COMPOSE"; then
+if git diff --name-only "$JETZT" "$VORHER" | grep -q '^deploy/image/' && anmeldung_aktiv; then
   BILD=1
   if $DOCKER image inspect "$BILD_VORHER" >/dev/null 2>&1; then
     $DOCKER tag "$BILD_VORHER" "$APP_BILD" \
@@ -91,26 +101,26 @@ if git diff --name-only "$JETZT" "$VORHER" | grep -q '^deploy/image/' && envwert
     if rm -rf deploy/image && git checkout -q "$VORHER" -- deploy/image docker-compose.yml "$ANMELDUNG_COMPOSE" && $COMPOSE build app; then
       echo "Image aus dem vorherigen Stand gebaut."
     else
-      git reset -q --hard "$JETZT"
+      git reset -q --hard
       echo "Image-Bau fehlgeschlagen – Rückfall abgebrochen, Code und Container unverändert ($(git log -1 --format='%h %s'))."
       exit 1
     fi
   fi
 fi
 
-# Sperre eines neueren, schon abgelehnten Release behalten (Nachfolger von JETZT, z. B. nach einem automatischen Rückfall):
-# sonst spielte der nächste Lauf ihn wieder ein und nähme diesen Rückfall still zurück. Eine Zeile wie bisher (ältere Stände lesen sie so)
-git merge-base --is-ancestor "$JETZT" "$(cat .release-abgelehnt 2>/dev/null || true)" 2>/dev/null || echo "$JETZT" > .release-abgelehnt
+vermerken "$VORHER" "$JETZT" zurueck "$BILD" || echo "Hinweis: Vermerk nicht geschrieben (Platte voll?) – bricht der Rückfall ab, wird er nicht nachgeholt"
+nicht_erneut "$JETZT" || true
 git reset -q --hard "$VORHER"
 # Versionsnummern und Prüfliste aus dem zurückgeholten Commit (dessen eigenes Skript; ältere Stände bringen beides mit)
 if [ -f deploy/bereitstellen.py ]; then python3 deploy/bereitstellen.py || echo "Hinweis: Bereitstellung unvollständig – aktualisieren.sh holt sie nach"; fi
-# Container-Konfiguration geändert: alle neu erstellen; nur das Image: nur die Anwendungs-Container (Keycloak und seine
-# Datenbank laufen weiter); nur die Apache-Konfiguration (einzelne Datei eingebunden): nur der Container der Mitarbeiter-Hosts
-mitarbeiter_container() { envwert COMPOSE_FILE | grep -qF "$ANMELDUNG_COMPOSE" && grep -q '^  app-mitarbeiter:' "$ANMELDUNG_COMPOSE" 2>/dev/null; }
-if git diff --name-only "$JETZT" "$VORHER" | grep -qE '^(Caddyfile|docker-compose\.yml|deploy/anmeldung/docker-compose\.anmeldung\.yml)$'; then $COMPOSE up -d --force-recreate
-elif [ "$BILD" = 1 ]; then
-  if mitarbeiter_container; then $COMPOSE up -d --force-recreate app app-mitarbeiter; else $COMPOSE up -d --force-recreate app; fi
-elif git diff --name-only "$JETZT" "$VORHER" | grep -qx 'deploy/anmeldung/apache-oidc\.conf'; then
-  if mitarbeiter_container; then $COMPOSE up -d --force-recreate app-mitarbeiter; else $COMPOSE up -d --force-recreate app; fi
-fi
+container_erneuern "$JETZT" "$VORHER" "$BILD" || {
+  echo "NICHT FERTIG: Der Code ist zurück auf $(git log -1 --format='%h %s'), die Container ließen sich aber nicht neu erstellen (Meldung oben)."
+  echo "Ursache beheben, dann diesen Befehl erneut aufrufen; der nächste automatische Lauf (alle 2 Minuten) versucht es auch."
+  echo "Von Hand: docker compose up -d --force-recreate"
+  exit 1
+}
+status false "$VORHER" "$JETZT" "" "Von Hand auf die Vorversion zurückgesetzt"
+# release-vorher ist jetzt das aktive Image: ein weiterer Rückfall baut das Image seines Stands, statt dieses dafür zu taggen
+[ "$BILD" = 0 ] || $DOCKER rmi "$BILD_VORHER" >/dev/null 2>&1 || true
+rm -f "$VERMERK"
 echo "Zurückgesetzt auf $(git log -1 --format='%h %s')"

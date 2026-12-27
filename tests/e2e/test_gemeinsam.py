@@ -5,6 +5,7 @@ import sys
 import time
 import urllib.request
 from playwright.sync_api import sync_playwright
+from angebot_hilfe import halten, klick_auf
 from kunden_hilfe import Client, B
 from umgebung import SH
 
@@ -171,6 +172,217 @@ with sync_playwright() as pw:
     check('other windows follow publication (no stale draft)', A.call('draft')[1]['draft'] is None and 'Keine Änderungen' in a.inner_text('#save-state')
           and 'Keine Änderungen' in e.inner_text('#save-state') and e.locator('a.zum-versand').count() == 0 and a.locator('#save-state a.zum-versand').count() == 1, a.inner_text('#save-state'))
     a.screenshot(path=SH + '/gemeinsam.png')
+
+    # --- Rückfrage oder Fenster offen, während jemand anderes speichert: der Abgleich ersetzt den Entwurf im Browser. Was danach
+    # bestätigt wird, muss trotzdem genau den gewählten Artikel treffen (R2B-01, R2B-02)
+    def liste(c=A):
+        d = c.call('draft')[1]
+        return d, d['draft'] or d['published']
+
+    def stand():
+        return {x['id']: x for x in liste()[1]['items']}
+
+    def fremd(aendern):
+        """Erika speichert über ihre eigene Sitzung; das Fenster des Administrators übernimmt es beim nächsten Abgleich."""
+        d, m = liste(E); aendern(m)
+        code, r = E.call('save_draft', {'model': m, 'revision': d['revision']})
+        assert code == 200, r
+        abgleich('Änderungen von Erika Editor übernommen')
+
+    def abgleich(meldung):
+        a.evaluate("document.querySelector('#toast').textContent = ''")
+        a.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        a.wait_for_function('t => document.querySelector("#toast").textContent.includes(t)', arg=meldung, timeout=15000)
+
+    def angebote_setzen(aendern):
+        o = A.call('offers')[1]
+        l = aendern([{'id': x['id'], 'name': x['name'], 'fallback': 'hidden', 'gruppen': x.get('gruppen') or []} for x in o['offers']])
+        code, r = A.call('offers_save', {'rev': o['rev'], 'offers': l})
+        assert code == 200, r
+
+    def eigener_preis(oid, ids):
+        d, m = liste()
+        for it in m['items']:
+            if it['id'] in ids:
+                it.setdefault('variants', {})[oid] = {'status': 'value', 'value': 5.55}
+        assert A.call('save_draft', {'model': m, 'revision': d['revision']})[0] == 200
+
+    # Kundenangebote, die dem Wochenangebot folgen, behalten die Artikel: „werden gelöscht“ wäre falsch (R2B-14)
+    a.locator('#groups section.gcard').nth(2).locator('[data-act="g-del"]').click(); a.wait_for_selector('#dlg-confirm[open]')
+    frage = a.inner_text('#confirm-body p')
+    check('group question does not announce a deletion that will not happen', any(o['fallback'] == 'standard' for o in A.call('offers')[1]['offers']) and 'entfernt' in frage and 'gelöscht' not in frage, frage)
+    a.click('#confirm-body [data-v="0"]'); a.wait_for_selector('#dlg-confirm', state='hidden')
+
+    ANDERER = I6
+    angebote_setzen(lambda l: l + [{'id': 'kiosk', 'name': 'Kiosk', 'fallback': 'hidden', 'gruppen': []}, {'id': 'markt', 'name': 'Markt', 'fallback': 'hidden', 'gruppen': []}])
+    for oid in ('kiosk', 'markt'):
+        eigener_preis(oid, {I1, I2})
+    a.reload(); a.wait_for_selector('#screen-editor:not([hidden]) tr[data-id]'); wait_saved(a)
+
+    # Preis tippen und direkt woanders hinklicken: der erste Klick wirkt, die Eingabe bleibt (R2B-11)
+    def tippen_und_klicken(iid, wert, ziel):
+        pin(a, iid).click(); a.keyboard.press('Control+A'); a.keyboard.type(wert)
+        ziel = a.locator(ziel); ziel.scroll_into_view_if_needed(); b = ziel.bounding_box()
+        a.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); a.mouse.down(); a.mouse.up()
+
+    zeile = lambda iid: f'tr[data-id="{iid}"] '
+    tippen_und_klicken(I3, '31,01', zeile(I3) + '[data-act="sale"]')
+    check('first click after typing opens the recommendation window', a.locator('#dlg-sale[open]').count() == 1)
+    a.click('#sale-body [data-close]')
+    tippen_und_klicken(I3, '31,02', zeile(I3) + 'input[data-f="name"]')
+    a.wait_for_function("iid => { const x = document.activeElement; return x.isConnected && x.dataset.f === 'name' && x.closest('tr').dataset.id === iid; }", arg=I3)
+    a.keyboard.press('End'); a.keyboard.type('X'); a.keyboard.press('Enter')
+    tippen_und_klicken(I3, '31,03', '[data-offer="markt"]')
+    check('first click after typing switches the offer', a.inner_text('#oh-name') == 'Markt')
+    a.click('[data-offer="std"]'); wait_saved(a)
+    tippen_und_klicken(I3, '31,04', zeile(I3) + 'select[data-f="condition"]'); a.wait_for_timeout(150)
+    check('select of the same row keeps the first click after typing', a.evaluate("(() => { const x = document.activeElement; return [x.isConnected, x.dataset.f, x.closest('tr')?.dataset.id]; })()") == [True, 'condition', I3])
+    a.keyboard.press('Escape')
+    tippen_und_klicken(I3, '31,05', '#save-state a.zum-versand')
+    a.wait_for_url('**/module/versand/**')
+    check('first click after typing saves and then opens the shipping module', price(liste()[1], I3) == 31.05, price(liste()[1], I3))
+    a.goto(B + '/admin/'); a.wait_for_selector('#screen-editor:not([hidden]) tr[data-id]')
+    # Tabulator nach einer Änderung: weiter zum nächsten Feld derselben Zeile, nicht zurück an den Anfang
+    ziele = []
+    for wert in (None, '31,03'):
+        pin(a, I3).click()
+        if wert:
+            a.keyboard.press('Control+A'); a.keyboard.type(wert)
+        a.keyboard.press('Tab')
+        a.wait_for_timeout(100)   # das verschobene Zeichnen ist dann durch
+        ziele.append(a.evaluate("(() => { const x = document.activeElement; return [x.tagName, x.dataset.act || x.dataset.f || '', x.closest('tr')?.dataset.id || '']; })()"))
+    check('Tab after a change moves on like without one', ziele[0] == ziele[1] and ziele[0][2] == I3, ziele)
+    wait_saved(a)
+    n = stand()[I3]
+    check('typed prices and name kept', price(liste()[1], I3) == 31.03 and n['name'].endswith('X') and pin(a, I3).input_value() == '31,03', (n['price'], n['name']))
+
+    # nicht lesbarer Preis eines Artikels, der danach gelöscht wird, hält „Zum Versand“ nicht auf Dauer auf
+    a.click('[data-offer="markt"]'); f = a.locator(f'tr[data-id="{I1}"] input[data-f="vprice"]'); f.fill('abc'); f.press('Enter')
+    a.click('a.zum-versand >> nth=0'); check('unreadable price stops the way to the dispatch module', 'nicht lesbar' in a.inner_text('#toast') and '/versand' not in a.url)
+    a.click('[data-offer="std"]')
+
+    vorher = stand()
+    a.click(f'tr[data-id="{I1}"] [data-act="item"]'); a.click('#item-body [data-ia="del"]'); a.wait_for_selector('#dlg-confirm[open]')
+    fremd(lambda m: set_price(m, ANDERER, 71.01))
+    a.click('#confirm-body [data-v="1"]'); a.wait_for_selector(f'tr[data-id="{I1}"]', state='detached'); wait_saved(a)
+    weg = set(vorher) - set(stand())
+    check('delete confirmed after a foreign save removes exactly the chosen article', weg == {I1}, [vorher[i]['name'] for i in weg])
+    check('foreign save kept', price(liste()[1], ANDERER) == 71.01)
+    halt = a.evaluate("""() => { const l = document.querySelector('a.zum-versand'); let h = null; window.addEventListener('click', (e) => { h = e.defaultPrevented; e.preventDefault(); }, { once: true }); l.click(); return h; }""")
+    check('deleted article no longer blocks the way to the dispatch module', halt is False, halt)
+
+    vorher = stand()
+    karte = a.locator('#groups section.gcard').nth(2)
+    gid = karte.get_attribute('data-gid'); gruppe = {x.get_attribute('data-id') for x in karte.locator('tr[data-id]').all()}
+    fremde_wahl = next(i for i in vorher if i not in gruppe and (vorher[i].get('price') or {}).get('status') == 'value')
+    karte.locator('[data-act="g-del"]').click(); a.wait_for_selector('#dlg-confirm[open]')
+    fremd(lambda m: set_price(m, fremde_wahl, 72.02))
+    a.click('#confirm-body [data-v="1"]'); a.wait_for_selector(f'section[data-gid="{gid}"]', state='detached'); wait_saved(a)
+    weg = set(vorher) - set(stand())
+    check('group removed after a foreign save: only its own articles', weg == gruppe, [vorher[i]['name'] for i in weg ^ gruppe])
+
+    # Artikel hinzufügen: Auswahl und Preis kommen an, obwohl der Entwurf bei offenem Fenster ersetzt wurde
+    d, m = liste()
+    codes = [x.get('code') for x in m['items']]
+    nur = next(x for x in m['items'] if x.get('code') and codes.count(x['code']) == 1 and x['id'] not in (I2, ANDERER))
+    nur.setdefault('variants', {}).update({'std': {'status': 'hidden'}, 'kiosk': {'status': 'value', 'value': 8.0}})
+    assert A.call('save_draft', {'model': m, 'revision': d['revision']})[0] == 200
+    abgleich('übernommen')
+    a.click('#btn-add-art'); a.wait_for_selector('#ezp-q'); a.fill('#ezp-q', nur['code'])
+    a.check(f'[data-sel="{nur["code"]}"]'); a.fill(f'[data-preis="{nur["code"]}"]', '11,11')
+    fremd(lambda m: set_price(m, ANDERER, 73.03))
+    a.click('#ezp-ok'); a.wait_for_selector(f'tr[data-id="{nur["id"]}"]'); wait_saved(a)
+    n = stand()[nur['id']]
+    check('article picker adopts selection and price after a foreign save', (n.get('variants') or {}).get('std') is None and price(liste()[1], nur['id']) == 11.11, (n.get('price'), n.get('variants')))
+    check('no second copy of the article', sum(1 for x in stand().values() if x.get('code') == nur['code']) == 1)
+
+    # Zusatzpreise: die Zeilen im Fenster zählen nur durch – nie einen anderen Zusatzpreis löschen
+    fremd(lambda m: next(x for x in m['items'] if x['id'] == I2).update(altPrices=[{'status': 'value', 'value': 1.1, 'label': 'Schiff'}, {'status': 'value', 'value': 2.2, 'label': 'Flug'}]))
+    a.click(f'tr[data-id="{I2}"] [data-act="item"]'); a.wait_for_selector('#altlist .altrow')
+    fremd(lambda m: next(x for x in m['items'] if x['id'] == I2).update(altPrices=[{'status': 'value', 'value': 2.2, 'label': 'Flug'}]))
+    a.locator('#altlist [data-ia="alt-del"]').first.click()
+    a.wait_for_function("document.querySelectorAll('#altlist .altrow').length === 1")
+    check('stale extra-price row deletes nothing, window shows the current state', a.input_value('#altlist [data-alt="label"]') == 'Flug' and 'inzwischen' in a.inner_text('#toast')
+          and [p['label'] for p in stand()[I2]['altPrices']] == ['Flug'], a.inner_text('#toast'))
+    a.click('#item-body [data-close]')
+
+    # Empfehlung und Werbung: das Fenster überschreibt eine fremde Änderung nicht still mit seinem alten Stand
+    a.click(f'tr[data-id="{I2}"] [data-act="sale"]'); a.wait_for_selector('#dlg-sale[open]'); a.fill('#sale-body [name="value"]', '9,99')
+    fremd(lambda m: next(x for x in m['items'] if x['id'] == I2).update(sale={'value': 3.33, 'since': '2026-10-01'}))
+    a.click('#sale-body [type="submit"]'); a.wait_for_function("document.querySelector('#sp-err').textContent.includes('inzwischen') || !document.querySelector('#dlg-sale').open")
+    check('recommendation changed meanwhile: shown, not overwritten', a.input_value('#sale-body [name="value"]') == '3,33' and stand()[I2]['sale']['value'] == 3.33, a.inner_text('#sp-err'))
+    a.fill('#sale-body [name="value"]', '4,44'); a.click('#sale-body [type="submit"]'); a.wait_for_selector('#dlg-sale', state='hidden'); wait_saved(a)
+    check('second click applies it', stand()[I2]['sale']['value'] == 4.44)
+    werbung = lambda *ids_, titel='Alt': (lambda m: m['meta'].update(werbung={'std': {'titel': titel, 'artikel': [{'id': i} for i in ids_]}}))
+    fremd(werbung(I2))
+    a.click('#btn-werbung'); a.fill('#wb-titel', 'Von mir')
+    fremd(werbung(I2, I3, titel='Von Erika'))
+    a.click('[data-wa="ok"]'); a.wait_for_selector('#dlg-confirm[open]'); a.click('#confirm-body [data-v="0"]'); a.wait_for_selector('#dlg-confirm', state='hidden')
+    check('advertising changed meanwhile: question, "Abbrechen" keeps the other version', liste()[1]['meta']['werbung']['std']['titel'] == 'Von Erika')
+    a.click('#btn-werbung'); a.fill('#wb-titel', 'Von mir'); a.click('[data-wa="ok"]'); a.wait_for_selector('#dlg-werbung', state='hidden'); wait_saved(a)
+    w = liste()[1]['meta']['werbung']['std']
+    check('unchanged advertising is applied without a question', w['titel'] == 'Von mir' and [x['id'] for x in w['artikel']] == [I2, I3], w)
+
+    # Stammdaten: läuft noch ein Speichern, das an einer fremden Änderung scheitert, geht die nächste Änderung nicht still verloren
+    def stammsatz(code, name):
+        r = A.call('master')[1]['master']
+        l = [x for x in r['articles'] if x['code'] != code] + [{'code': code, 'name': name, 'category': 'Rind', 'origin': None, 'condition': 'frisch'}]
+        assert A.call('master_save', {'rev': r['rev'], 'articles': l})[0] == 200
+    code2 = stand()[I2]['code']
+    stammsatz(code2, 'Stamm alt'); stammsatz('99990', 'Fremd eins')
+    a.reload(); a.wait_for_selector('#screen-editor:not([hidden]) tr[data-id]'); wait_saved(a)
+    a.click('#vt-master'); a.wait_for_selector(f'#ms-list tr[data-mcode="{code2}"]'); a.click('#vt-edit')
+    stammsatz('99991', 'Fremd zwei')
+    da, los = halten(a, 'master_save')
+    a.click(f'tr[data-id="{I3}"] [data-act="item"]'); a.click('#item-body [data-ia="to-master"]'); da(); a.click('#item-body [data-close]')
+    a.click('#vt-master'); a.click(f'#ms-list tr[data-mcode="{code2}"] .m-code'); a.fill('#master-art-body [name="name"]', 'Stamm neu'); a.click('#master-art-body [type="submit"]')
+    los(); a.wait_for_function("!document.querySelector('#dlg-master-art').open || document.querySelector('#ma-err').textContent")
+    name = next(x['name'] for x in A.call('master')[1]['master']['articles'] if x['code'] == code2)
+    check('master data change during a failing save: saved, or the window says it is not', (name == 'Stamm neu') == (a.locator('#dlg-master-art[open]').count() == 0), (name, a.locator('#dlg-master-art[open]').count()))
+    if a.locator('#dlg-master-art[open]').count(): a.click('#master-art-body [data-close]')
+    a.click('#vt-edit'); wait_saved(a)
+
+    # gewähltes Kundenangebot wird anderswo gelöscht: angefangener Preis und offene Rückfrage gelten nie dem Wochenangebot
+    alt = price(liste()[1], I2)
+    a.click('[data-offer="kiosk"]'); f = a.locator(f'tr[data-id="{I2}"] input[data-f="vprice"]'); f.click(); f.fill('1,11')
+    angebote_setzen(lambda l: [x for x in l if x['id'] != 'kiosk'])
+    abgleich('gibt es nicht mehr')
+    a.keyboard.press('Enter'); a.wait_for_selector(f'tr[data-id="{I2}"] input[data-f="price"]'); wait_saved(a)
+    check('customer price typed while the offer was deleted never becomes the public price', price(liste()[1], I2) == alt and pin(a, I2).input_value().replace(',', '.') == f'{alt:.2f}', (alt, price(liste()[1], I2)))
+    a.click('[data-offer="markt"]'); a.locator('#groups [data-act="g-del"]').first.click(); a.wait_for_selector('#dlg-confirm[open]')
+    vorher = stand()
+    angebote_setzen(lambda l: [x for x in l if x['id'] != 'markt'])
+    abgleich('gibt es nicht mehr')
+    check('open question closes with the deleted offer', a.locator('dialog[open]').count() == 0 and a.inner_text('#oh-name') == 'Wochenangebot')
+    versteckt = lambda st: {i for i, x in st.items() if ((x.get('variants') or {}).get('std') or {}).get('status') == 'hidden'}
+    check('weekly offer untouched', set(stand()) == set(vorher) and versteckt(stand()) == versteckt(vorher))
+
+    # … aber ein Fenster einer anderen Ansicht gehört nicht zum gewählten Angebot und bleibt offen
+    angebote_setzen(lambda l: l + [{'id': 'halle', 'name': 'Halle', 'fallback': 'hidden', 'gruppen': []}]); sync(a)
+    a.click('[data-offer="halle"]'); a.click('#vt-sonder'); a.click('#so-neu'); a.wait_for_selector('#dlg-sonder[open]'); a.fill('#so-name', 'Aktion Januar')
+    angebote_setzen(lambda l: [x for x in l if x['id'] != 'halle'])
+    abgleich('gibt es nicht mehr')
+    check('dialog of another view survives', a.locator('#dlg-sonder[open]').count() == 1 and a.input_value('#so-name') == 'Aktion Januar')
+    a.click('#dlg-sonder [data-close]'); a.click('#vt-edit')
+
+    # Stammdaten → Angebote: ein Klick, solange die Liste neu lädt, träfe die Zeile der alten Liste; Eingaben beim Speichern gingen verloren
+    a.evaluate("WA.setView('angebote')"); a.wait_for_selector('#view-angebote:not([inert]) tr[data-oi]'); a.evaluate("WA.setView('edit')")
+    angebote_setzen(lambda l: l[1:])
+    da, los = halten(a, 'offers')
+    a.evaluate("WA.setView('angebote')"); da()
+    klick_auf(a, a.locator('#view-angebote tr[data-oi] [data-ofa="del"]').nth(1))
+    check('offer list is locked while reloading', a.locator('#dlg-confirm[open]').count() == 0)
+    los(); a.wait_for_selector('#view-angebote:not([inert]) tr[data-oi]')
+    namen = lambda: [x.input_value() for x in a.locator('#view-angebote [data-of="name"]').all()]
+    server = lambda: [x['name'] for x in A.call('offers')[1]['offers']]
+    check('list shows the current offers', namen() == server(), (namen(), server()))
+    a.fill('#view-angebote [data-of="name"] >> nth=0', 'Neuer Name')
+    da, los = halten(a, 'offers_save')
+    a.click('#view-angebote [data-ofa="save"]'); da()
+    klick_auf(a, a.locator('#view-angebote [data-of="name"]').nth(1)); a.keyboard.type('XX')
+    waehrend = namen()   # angenommen und danach verworfen wäre ein stiller Verlust
+    los(); a.wait_for_function("document.querySelector('#toast').textContent.includes('Angebote gespeichert')")
+    check('nothing typed during saving gets lost silently', namen() == server() and server()[0] == 'Neuer Name' and not any('XX' in x for x in waehrend), (waehrend, server()))
     check('no page errors', not errs, errs[:3])
     br.close()
 

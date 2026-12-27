@@ -8,7 +8,7 @@ abgelegt und dazugestellt (Zahlen je Stand, ungültige und offene Tiere mit Numm
 „Tiere laut VISEC“ im Risikoprofil (fehlt ohne DTE; nicht abgefragt, unbekannte DTE, offene Tiere = offen; ungültige = kritisch;
 alle gültig = in Ordnung) und seine Wirkung auf den Abschluss; nach dem Abschluss keine Abfrage mehr; Fehler von VISEC
 (Token abgelehnt, Serverfehler, fremde Antwort, Abbruch) als verständliche Meldung, ohne etwas zu überschreiben, der Token in
-keiner Antwort; scheitert VISEC an einer späteren Nummer, wird das Geholte abgelegt und der Rest gemeldet; Protokoll. Oberfläche: Bereich nur bei Argentinien oder gespeicherten Nummern, Speichern und Abfragen in einem
+keiner Antwort; nie abgefragte Nummern zuerst, scheitert VISEC an einer, werden die übrigen trotzdem geholt; Protokoll. Oberfläche: Bereich nur bei Argentinien oder gespeicherten Nummern, Speichern und Abfragen in einem
 Schritt, Profil im Fenster neu, nur ansehen ohne Eingabe und Knopf, fremde Texte maskiert, 390 px dunkel.
 Alle DTE- und Ohrmarkennummern sind erfunden (GR-007)."""
 import http.server
@@ -38,7 +38,7 @@ DATEN = {   # DTE-Nummer → Antwort von POST /api/Visec/dte
     '100200300': {'dte': dte('100200300', tiere('VALIDA', 'VALIDA', 'VALIDA'))},
     '100200301': {'dte': dte('100200301', tiere('VALIDA', 'VALIDA', 'EN_VALIDACION', vorsilbe='AR-U'))},
 }
-SPIEL = {'modus': 'ok', 'anfragen': [], 'warten': 0}   # modus: ok | token | kaputt | fremd | abbruch; warten: Sekunden vor jeder Antwort
+SPIEL = {'modus': 'ok', 'anfragen': [], 'warten': 0, 'token_bis': None}   # modus: ok | token | kaputt | fremd | abbruch; warten: Sekunden vor jeder Antwort; token_bis: Anfrage, nach der der Token abgelaufen ist
 
 
 class Visec(http.server.BaseHTTPRequestHandler):
@@ -52,7 +52,7 @@ class Visec(http.server.BaseHTTPRequestHandler):
         inhalt = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'null')
         SPIEL['anfragen'].append({'pfad': self.path, 'token': self.headers.get('Authorization'), 'inhalt': inhalt})
         time.sleep(SPIEL['warten'])
-        if self.headers.get('Authorization') != 'Bearer ' + TOKEN or SPIEL['modus'] == 'token':
+        if self.headers.get('Authorization') != 'Bearer ' + TOKEN or SPIEL['modus'] == 'token' or (SPIEL['token_bis'] and len(SPIEL['anfragen']) > SPIEL['token_bis']):
             return self.antwort(401, b'')
         if SPIEL['modus'] == 'kaputt':
             return self.antwort(500, json.dumps({'error': {'code': 'X', 'description': 'boom'}}).encode())
@@ -141,15 +141,25 @@ for modus, status, text in (('token', 503, 'Zugangstoken ab'), ('kaputt', 502, '
     check(f'VISEC {modus}: {status} mit verständlicher Meldung, Ergebnisse unverändert, kein Token in der Antwort',
           st == status and text in r.get('error', '') and TOKEN not in roh and container(stand(I), 'VISEC-1')['visec'] == vorher, (st, r.get('error')))
 SPIEL['modus'] = 'ok'
+# Der Token läuft mitten in der Abfrage ab: Was schon geholt ist, bleibt – hier ein ungültiges Tier
+DATEN['100200300'] = {'dte': dte('100200300', tiere('VALIDA', 'INVALIDA'))}
+SPIEL['token_bis'] = len(SPIEL['anfragen']) + 1
+st, r = I.call('containerimport_visec_abfragen', {'id': ar['id']})
+s = container(r if st == 200 else stand(I), 'VISEC-1')
+check('Token läuft mitten in der Abfrage ab: geholte Antworten sind abgelegt, die übrigen stehen in „offen“ mit dem Grund',
+      st == 200 and s['visec'][0]['zahlen']['INVALIDA'] == 1 and s['visec'][0]['stand'] == 'kritisch' and r.get('offen') == ['100200301'] and 'Zugangstoken ab' in r.get('hinweis', ''), (st, r.get('error'), r.get('offen'), r.get('hinweis')))
+SPIEL['token_bis'] = None
 
 DATEN['100200300'] = {'dte': dte('100200300', tiere('VALIDA', 'VALIDA', 'VALIDA'), tropa='T-0043')}
 st, r = I.call('containerimport_eudr_sendung_save', {**container(stand(I), 'VISEC-1'), 'visecDte': '100200300\n777000777\n100200301'})
 vorher = {x['nummer']: x for x in container(r, 'VISEC-1')['visec']}
 st, r = I.call('containerimport_visec_abfragen', {'id': ar['id']})
 nach = {x['nummer']: x for x in container(r, 'VISEC-1')['visec']}
-check('VISEC scheitert an der zweiten Nummer: die erste wird abgelegt, der Rest bleibt beim alten Stand und steht in „offen“ mit dem Grund',
-      st == 200 and r.get('offen') == ['777000777', '100200301'] and 'HTTP 500' in r.get('hinweis', '') and nach['100200300']['tropa'] == 'T-0043'
-      and nach['100200301'] == vorher['100200301'] and nach['777000777']['stand'] == 'nie', (st, r.get('offen'), r.get('hinweis')))
+gefragt = lambda n: [a['inhalt']['numero'] for a in SPIEL['anfragen'][-n:]]
+check('Nie abgefragte Nummern kommen zuerst: Reicht die Zeit nicht für alle, holt der nächste Klick die übrigen', gefragt(3) == ['777000777', '100200300', '100200301'], gefragt(3))
+check('VISEC scheitert an einer Nummer: Die übrigen werden trotzdem abgefragt und abgelegt, sie steht in „offen“ mit dem Grund',
+      st == 200 and r.get('offen') == ['777000777'] and 'HTTP 500' in r.get('hinweis', '') and nach['100200300']['tropa'] == 'T-0043'
+      and nach['100200301']['t'] >= vorher['100200301']['t'] and nach['777000777']['stand'] == 'nie', (st, r.get('offen'), r.get('hinweis')))
 
 DATEN['100200300'] = {'dte': dte('100200300', [*tiere('VALIDA', 'VALIDA'), 'kaputt', {'caravanaNumero': 12345, 'estado': 'VALIDA'}], tropa=4711)}
 st, r = I.call('containerimport_eudr_sendung_save', {**container(stand(I), 'VISEC-1'), 'visecDte': '100200300\n888000888\n100200301'})
@@ -157,7 +167,7 @@ st, r = I.call('containerimport_visec_abfragen', {'id': ar['id']})
 nach2 = {x['nummer']: x for x in container(r, 'VISEC-1')['visec']}
 check('Anderer Fehlercode als NOT_FOUND: nicht abgelegt (alter Stand bleibt), als Hinweis gemeldet, die übrigen Nummern trotzdem abgefragt',
       st == 200 and r.get('offen') == ['888000888'] and 'SIN_PERMISO' in r.get('hinweis', '') and nach2['888000888']['stand'] == 'nie'
-      and [a['inhalt']['numero'] for a in SPIEL['anfragen'][-3:]] == ['100200300', '888000888', '100200301'], (st, r.get('offen'), r.get('hinweis')))
+      and gefragt(3) == ['888000888', '100200300', '100200301'], (st, r.get('offen'), r.get('hinweis')))
 check('Unlesbarer Eintrag zählt als offen (nie still übergangen), Zahlen als Ohrmarke und Tropa werden Text',
       nach2['100200300']['zahlen'] == {'VALIDA': 3, 'INVALIDA': 0, 'offen': 1} and nach2['100200300']['offen'] == [['?', 'Eintrag unlesbar']] and nach2['100200300']['tropa'] == '4711'
       and nach2['100200300']['stand'] == 'offen', nach2['100200300'])

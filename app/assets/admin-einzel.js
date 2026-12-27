@@ -18,7 +18,7 @@
 (function () {
   'use strict';
   const W = window.WA;
-  const { $, $$, api, esc, icon, toast, confirmBox, dateTime, plural, fold, SU, may } = W;
+  const { $, $$, api, esc, icon, toast, confirmBox, gesperrt, dateTime, plural, fold, SU, may } = W;
   const host = $('#view-einzel');
   const dlgMail = $('#dlg-einzel-mail');
   const fmt2 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -320,8 +320,8 @@
     busy = true;
     try {
       // Partie: nur die Nummer – MHD und Menge übernimmt der Server aus dem Bestand bzw. dem gespeicherten Schnappschuss
-      const r = await api('einzel_save', { body: { id: ed.id, revision: ed.revision, kid: ed.kid, titel: ed.titel, gueltigBis: ed.gueltigBis, hinweis: ed.hinweis,
-        positions: ed.positions.map((p) => ({ code: p.code, name: p.name, qty: p.qty, price: p.price, notiz: p.notiz || '', ...(p.partie ? { partie: { lot: p.partie.lot } } : {}) })) } });
+      const r = await gesperrt(host, () => api('einzel_save', { body: { id: ed.id, revision: ed.revision, kid: ed.kid, titel: ed.titel, gueltigBis: ed.gueltigBis, hinweis: ed.hinweis,
+        positions: ed.positions.map((p) => ({ code: p.code, name: p.name, qty: p.qty, price: p.price, notiz: p.notiz || '', ...(p.partie ? { partie: { lot: p.partie.lot } } : {}) })) } }));
       const fr = ed.fracht;
       ed = r.angebot; ed.fracht = fr; dirty = false;
       liste = null;
@@ -334,7 +334,7 @@
     if (busy) return;
     if (dirty && !(await speichern())) return;
     busy = true;
-    try { const r = await api('einzel_status', { body: { id: ed.id, revision: ed.revision, status: s } }); const fr = ed.fracht; ed = r.angebot; ed.fracht = fr; toast(s === 'freigegeben' ? 'Im Portal freigegeben – der Kunde sieht das Angebot nach der Anmeldung.' : 'Freigabe beendet.'); renderEditor(); }
+    try { const r = await gesperrt(host, () => api('einzel_status', { body: { id: ed.id, revision: ed.revision, status: s } })); const fr = ed.fracht; ed = r.angebot; ed.fracht = fr; toast(s === 'freigegeben' ? 'Im Portal freigegeben – der Kunde sieht das Angebot nach der Anmeldung.' : 'Freigabe beendet.'); renderEditor(); }
     catch (e) { toast(e.message, 6000); } finally { busy = false; }
   }
 
@@ -381,10 +381,15 @@
     const format = (e.target.querySelector('input[name="format"]:checked') || {}).value || 'liste';
     mailFormat = format;
     try {
-      const r = await api('einzel_senden', { body: { id: ed.id, note: e.target.note.value, format } });
+      const r = await api('einzel_senden', { body: { id: ed.id, revision: ed.revision, note: e.target.note.value, format } });
       const fr = ed.fracht; ed = r.angebot; ed.fracht = fr; dlgMail.close();
       toast(`Angebot ${ed.nr} per E-Mail gesendet${format === 'pdf' ? ' (PDF im Anhang)' : ''}.`); renderEditor();
-    } catch (ex) { $('#em-err').textContent = ex.message; btn.disabled = false; }
+    } catch (ex) {
+      btn.disabled = false;
+      const neu = ex.code === 'konflikt';
+      if (neu) await oeffnen(ed.id);   // jemand anders hat gespeichert: neue Fassung hinter dem Fenster zeigen, die Nachricht bleibt stehen
+      $('#em-err').textContent = neu ? `${ex.message} Dahinter steht jetzt die neue Fassung – bitte prüfen und erneut senden.` : ex.message;
+    }
   });
 
   /* ---------- Kopfleiste: Drucken / E-Mail des geöffneten Einzelangebots ---------- */

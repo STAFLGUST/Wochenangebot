@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-4 Dateien, 76 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+4 Dateien, 81 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/marketing.php`
 
@@ -82,7 +82,9 @@ _STAFL-Plattform · Marketing · Redaktionsplan Social-Media-Inhalte planen, pro
 **Reiter**
 
 - `zeigeTab(tab)`
-- `zeichne(nurInhalt)` – nurInhalt: beim Tippen in der Suche nur die Ergebnisse neu zeichnen, damit das Suchfeld den Fokus behält
+- `zeichneFreigabeZahl()` – nurInhalt: beim Tippen in der Suche nur die Ergebnisse neu zeichnen, damit das Suchfeld den Fokus behält
+- `zeichneDahinter()` – Ansicht hinter dem Beitragsfenster; die Einstellungen zeigen keine Beiträge und behalten, was dort noch nicht gespeichert ist
+- `zeichne(nurInhalt)`
 
 **Daten**
 
@@ -127,6 +129,7 @@ _STAFL-Plattform · Marketing · Redaktionsplan Social-Media-Inhalte planen, pro
 
 - `kampagnen()`
 - `kampagneDialog(k)`
+- `konfliktZeigen(m, text, id)` – 409: inzwischen hat jemand anderes gespeichert – Hinweis und Knopf wie beim Beitrag; ein zweites Speichern nach dem Hinweis gilt
 
 **Einstellungen**
 
@@ -164,3 +167,5 @@ _Marketing · Redaktionsplan (Modul marketing, Oberfläche marketing.intern unte
 - `check(n, c, i)`
 - `dokument(name)`
 - `anmelden(user, pw, ip, breite, thema, hoehe)`
+- `langsam()`
+- `frei(halten)`

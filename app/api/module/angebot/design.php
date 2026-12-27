@@ -373,16 +373,21 @@ function design_vorlage_loeschen(array $me, array $b): array
 }
 /* Design eines Angebots wählen ($design null = Standard): Kunden- und Sonderangebote, Wochenangebot („std“), Einzelangebote („e-…“).
    Speichert nur die Wahl – Kunden sehen sie erst nach dem Veröffentlichen (Einzelangebote: Freigabe bzw. Speichern des freigegebenen
-   Einzelangebots). Recht prüft die Aktion (angebot.bearbeiten bzw. einzelangebote.bearbeiten). */
-function design_setzen(array $me, string $oid, $design): array
+   Einzelangebots). Recht prüft die Aktion (angebot.bearbeiten bzw. einzelangebote.bearbeiten). $vorher = Wahl beim Öffnen des
+   Fensters: hat sie inzwischen jemand geändert, 409 statt stillem Überschreiben (false = nicht prüfen, ältere Oberflächen). */
+function design_setzen(array $me, string $oid, $design, $vorher = false): array
 {
     $wahl = null;
+    $unveraendert = function ($jetzt) use ($vorher) {
+        if ($vorher !== false && $vorher != $jetzt) fail('Das Design dieses Angebots wurde inzwischen geändert. Erneut speichern ersetzt die andere Fassung, „Abbrechen“ behält sie.', 409);
+    };
     if (strncmp($oid, 'e-', 2) === 0) {
-        $e = with_lock('einzelangebote', function () use ($oid, $design, &$wahl) {
+        $e = with_lock('einzelangebote', function () use ($oid, $design, $unveraendert, &$wahl) {
             $wahl = design_wahl_clean($design);   // unter der Sperre: die Vorlage kann nicht gerade gelöscht werden
             $d = einzel_load();
             $i = preg_match('/^e-([a-f0-9]{10})$/', $oid, $m) ? einzel_find($d, $m[1]) : null;
             if ($i === null) fail('Einzelangebot nicht gefunden.', 404);
+            $unveraendert($d['list'][$i]['design'] ?? null);
             if ($wahl === null) unset($d['list'][$i]['design']); else $d['list'][$i]['design'] = $wahl;
             einzel_save($d);
             return $d['list'][$i];
@@ -391,14 +396,16 @@ function design_setzen(array $me, string $oid, $design): array
     } else {
         $def = offer_def($oid);
         if (!$def) fail('Unbekanntes Angebot.', 404);
-        with_lock('angebote', function () use ($oid, $design, &$wahl) {
+        with_lock('angebote', function () use ($oid, $design, $unveraendert, &$wahl) {
             $wahl = design_wahl_clean($design);
             $cur = offers_load();
             if ($oid === OFFER_STD) {
+                $unveraendert($cur['stdDesign'] ?? null);
                 if ($wahl === null) unset($cur['stdDesign']); else $cur['stdDesign'] = $wahl;
             } else {
                 $i = array_search($oid, array_map('strval', array_column($cur['offers'], 'id')), true);
                 if ($i === false) fail('Unbekanntes Angebot.', 404);
+                $unveraendert($cur['offers'][$i]['design'] ?? null);
                 if ($wahl === null) unset($cur['offers'][$i]['design']); else $cur['offers'][$i]['design'] = $wahl;
             }
             store_write('angebote', $cur);

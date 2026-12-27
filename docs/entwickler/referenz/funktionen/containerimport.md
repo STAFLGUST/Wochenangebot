@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 508 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 524 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -106,9 +106,13 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_original_vermerken(liste, ablage, me)` – An allen Betrieben, die aus der Datei mit dieser Prüfsumme stammen, vermerken, wo ihr Original im QM-System liegt ($ablage = Antwort von qs_eingang_hochladen).
 - `eudr_geo_kennung(g)` – Kennung der Geometrie zum Wiedererkennen derselben Fläche
 - `eudr_geo_befunde(b, kennung)` – Befunde des Umrisses eines Betriebs.
-- `eudr_bekannt_tabelle(liste)` – Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren → Betrieb, Umriss mit Name bzw. Umriss allein → …
+- `eudr_name_norm(name)` – Name zum Vergleichen: ohne Rücksicht auf Groß- und Kleinschreibung und doppelte Leerzeichen
+- `eudr_bekannt_tabelle(liste)` – Nachschlagetabelle der gespeicherten Betriebe zum Wiedererkennen (einmal je Anfrage): Nummer aus den Papieren → Betrieb, Umriss mit Name (genau und normiert) …
+- `eudr_bekannt_umriss(neu, tabelle, schluessel)` – Betriebe unter einem Schlüssel der Tabelle („g …“, „gn …“, „gk …“), die der eingelesene sein können: Nennen beide eine Nummer aus den Papieren und ist es …
 - `eudr_bekannt_sicher(neu, tabelle)` – Gespeicherte Betriebe, die ein eingelesener sicher trifft: gleiche Nummer aus den Papieren im selben Land, sonst gleicher Umriss mit gleichem Namen ([] = …
-- `eudr_bekannt(neu, tabelle, vergeben, vorbehalt)` – Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids, $vorbehalt: ids, die ein Ort des …
+- `eudr_bekannt(neu, mitName, tabelle, vergeben, vorbehalt)` – Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids, $vorbehalt: ids, die ein Ort des …
+- `eudr_eigene_ausfuhr(neu, tabelle)` – Ort aus unserer eigenen Datei für TRACES (eudr_geojson: „Name (Nummer)“, gleicher Umriss wie der Farmer mit dieser Nummer) → ['name', 'kennung'] wie …
+- `eudr_zwilling_hinweis(name, gleich)` – Hinweis der Vorschau: gespeicherte Farmer $gleich haben denselben Umriss wie der neue Farmer $name (höchstens drei genannt)
 - `eudr_portal_thema(portal)` – Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen)
 - `eudr_pruefung_befund(p)` – Gegenprüfung mit Befund: Ergebnis „Befund“ oder Baumverlust über 0 (bei LandMark gibt es keinen Baumverlust)
 - `eudr_pruefungen(b, kennung)` – Gegenprüfungen eines Betriebs mit „ungueltig“: warum eine Entwarnung nicht mehr zählt – 'flaeche' (der Umriss wurde seither geändert; $kennung = …
@@ -155,11 +159,12 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_schnappschuss_ablegen(sendung, a)` – Farmer eines Abschlusses (eudr_abschluss) mit Umriss in ein eigenes Dokument legen – neue Kennung, nie überschrieben – und den Abschluss für das Dokument der …
 - `eudr_schnappschuss_betriebe(a)` – Farmer eines Abschlusses samt Umriss: aus seinem Dokument, nur wenn die Prüfsumme stimmt; Abschlüsse von vor dem 23.11.2026 tragen sie eingebettet
 - `eudr_schnappschuss_summe(betriebe)` – Prüfsumme über die gespeicherte Form: −0 schreibt json_encode als „-0“, gelesen wird daraus 0 (Fläche am Äquator)
-- `eudr_ohne_umriss(betriebe)`
+- `eudr_farmer_kurz(betriebe)` – Farmer eines Abschlusses für das Dokument der Container und den Stand der Seite: nur, was Liste, Druck, Gesamtprüfung und Auswertung lesen.
 - `eudr_sendung_sicht(s, betriebe, hofNamen, stelle)` – Sendung für die Oberfläche: mit Profil – bei abgeschlossener Bewertung dem gespeicherten Schnappschuss, dessen Farmer ohne Umriss (die Karte holt ihn mit …
 
 **GeoJSON für das EU-Informationssystem**
 
+- `eudr_ausfuhr_nummer(b)` – Zusatz am Namen des Produktionsorts: die Nummer aus den Papieren, wie eudr_eigene_ausfuhr sie wieder liest
 - `eudr_geojson(bs)` – FeatureCollection aus Betrieb-Sichten: Eigenschaften in der vorgeschriebenen Schreibweise, Fläche als Zahl.
 
 **Stand für die Oberfläche**
@@ -277,8 +282,8 @@ _Container-Import · EUDR_
 - `ci_lm_strecken(r)` – Strecken eines flachen Rings als [ax, ay, bx, by, minx, miny, maxx, maxy]; ein Punkt ergibt eine Strecke der Länge 0
 - `ci_lm_abstand(teile, farmStrecken, rahmen, eintrag, punkt, grenze, budget, abbruch)` – Kleinster Abstand in Metern zwischen Farm und Eintrag (0 = Überschneidung oder enthalten), null = weiter als $grenze oder Rechenschritte aufgebraucht …
 - `ci_lm_beschreibung(e)` – Beschreibung eines Eintrags auf Deutsch (Art, Anerkennung, Kategorie, Quelle)
-- `ci_landmark_abgleich(geometrie, land, landName, lageOk, budget)` – Abgleich einer Farm-Geometrie (normalisiert, WGS84).
-- `ci_landmark_text(stand, treffer, vorschlag, grundText)` – Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen)
+- `ci_landmark_abgleich(geometrie, land, landName, lageOk, budget, flaecheHa)` – Abgleich einer Farm-Geometrie (normalisiert, WGS84).
+- `ci_landmark_text(stand, treffer, vorschlag, grundText, nahM)` – Bemerkung für die Gegenprüfung (höchstens 500 Zeichen, eudr_pruefung_pruefen); $nahM: näher als das ist Grenzlage
 
 ## `app/api/module/containerimport/schlachthoefe.php`
 
@@ -329,7 +334,7 @@ _Container-Import · EUDR_
 - `ci_visec_text(v, max)` – Fremder Text (auch eine Zahl, etwa eine Ohrmarke als JSON-Zahl): ohne Steuerzeichen, gekürzt
 - `ci_visec_datum(v)` – Tag aus einem Zeitpunkt der Antwort („JJJJ-MM-TT…“), sonst leer
 - `ci_visec_dte(nummer)` – Eine DTE-Nummer bei VISEC abfragen → verdichtetes Ergebnis (Form CI_VISEC_LEER) oder ein Hinweis (Text): Kennt VISEC den DTE nicht (NOT_FOUND), ist das ein …
-- `ci_visec_abfragen(nummern)` – Alle DTE eines Containers abfragen (außerhalb jeder Sperre – das dauert) → [Nummer → Ergebnis mit Abfragezeit t, Hinweise als Text oder ''].
+- `ci_visec_abfragen(nummern, bisher)` – Alle DTE eines Containers abfragen (außerhalb jeder Sperre – das dauert) → [Nummer → Ergebnis mit Abfragezeit t, Hinweise als Text oder ''].
 - `ci_visec_ergebnisse()` – Abgelegte Antworten: Container-Kennung → DTE-Nummer → Ergebnis mit t (Abfrage) und von.
 - `ci_visec_ablegen(sendung, ergebnisse, me)` – Antworten einer Abfrage ablegen (unter der Sperre EUDR_SPERRE): je DTE gilt die zuletzt gestellte Abfrage (t), auch wenn zwei Bearbeiter gleichzeitig abfragen
 - `ci_visec_zu(s)` – Container mit seinen DTE (Feld „visec“, in der Reihenfolge der Nummern), je DTE mit „stand“ – nach dem Abschluss die beim Abschluss festgehaltenen …
@@ -374,6 +379,7 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `fehler(text)`
 - `zeigeAnmeldung()`
 - `fokusBehalten(zeichne)` – Neu zeichnen, ohne die Tastatur zu stören: Fokus und Schreibmarke gehen an das Element mit derselben id zurück (Suchfeld beim Tippen, Listenzeile bei einer …
+- `fensterMerken(name)` – Ist das Fenster „sendung“ bzw. „betrieb“ nach dem Speichern noch dasselbe?
 - `uebernehmen(r, fallback)` – Antwort einer speichernden Aktion: neuen Stand übernehmen. false = Fehler (Meldung gezeigt)
 
 **Formate und Bezeichnungen**
@@ -408,8 +414,10 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `whispDeuten(ergebnis)` – Deutung eines Whisp-Ergebnisses mit den Quellen aus dem Geodaten-Katalog: { katalog, e } (eudr-whisp.js)
 - `whispZeigen(el, ergebnis, b)` – Ergebnis von Whisp als Vorschlag zeigen (Deutung: eudr-whisp.js); „Übernehmen“ füllt nur das Formular
 - `betriebAusFenster(b, w)` – Felder des Fensters als Betrieb für den Server
+- `nochEinzutragen(name)` – Speichern baut das Fenster neu auf: Eine angefangene Gegenprüfung oder Anmerkung zum Quittieren (eigene Knöpfe) ginge dabei verloren. true = es steht noch …
 - `betriebSpeichern(zusatz)`
 - `pruefungEintragen()`
+- `betriebPruefungNeu(id)` – Nach dem Eintragen im Fenster „Farmer“ nur die Prüfung neu zeichnen – ungespeicherte Eingaben bleiben.
 
 **Fenster „Container“**
 
@@ -425,7 +433,8 @@ _STAFL-Plattform · Modul Container-Import – Container (ein Einkauf bei einem 
 - `schnappschussKarte(id, el)` – Karte einer abgeschlossenen Bewertung: der Stand bringt die Farmer des Schnappschusses ohne Umriss mit, die Umrisse holt erst das Fenster
 - `sendungAusFenster()`
 - `schlachthofWahlNeu()` – Lieferant im Fenster geändert: zur Wahl stehen nur seine Schlachthöfe; der gewählte bleibt, wenn er dazugehört
-- `sendungSpeichern(zusatz)`
+- `sendungSpeichern(zusatz)` – Container speichern; true = gespeichert und das Fenster zeigt den neuen Stand
+- `abschlussBeginnen(id, wiederOeffnen)` – Vor „Bewertung abschließen“ und „wieder öffnen“ geänderte Eingaben speichern: Festgehalten wird der gespeicherte Stand, und danach baut sich das Fenster neu …
 - `abschlussOeffnen(id, wiederOeffnen)` – Fenster „Bewertung abschließen“ bzw. „wieder öffnen“
 - `abschlussSenden()`
 
@@ -764,6 +773,19 @@ _Container-Import: Farmer je Container (Auftrag des Inhabers 19.11.2026) – eig
 - `geojson(datei, *flaechen)` – Lieferanten-GeoJSON: (Name oder None, Westecke x) je Fläche – gleiches x = gleicher Umriss.
 - `einlesen(*dateien)` – Prüfen und alles Gezeigte übernehmen wie die Seite → (Vorschau, Status, Antwort des Speicherns).
 - `zuordnung(v)`
+- `punkt_in(land, x, y)`
+- `punktwolke(datei, n)` – Obergrenze: 1000 Farmer je Datei und je Durchgang; ein MultiPoint zählt mit jedem Punkt
+
+**Nummern einem Container zuordnen**
+
+**Schlachthof: Vorschlag**
+
+**Oberfläche**
+
+- `farmer_oeffnen()`
+- `gegenpruefung(bemerkung)`
+- `angehalten(aktion, knopf, feld, text)` – Speichern, die Anfrage anhalten, sofort in ein anderes Feld tippen, weiterlaufen lassen → (angehaltene Anfrage, dort gezeigter Text)
+- `weiter(aktion, x)`
 
 ## `tests/e2e/test_containerimport_geodaten.py`
 
@@ -830,6 +852,14 @@ _Container-Import · EUDR_
 
 - `farmer(name, x, y, land)` – Farmer mit einem Quadrat von rund 1 km (Nordwestecke x/y) – Lage passend zu den Testflächen.
 - `lm(client, name)` – Abgleich eines Farmers (GET mit Kennung in der Adresse) – name: Name eines Testfarmers oder eine Kennung.
+
+**Schnittstelle**
+
+**Gültigkeit der Gegenprüfungen (Auftrag des Inhabers 16.12.2026: Daten aktuell halten)**
+
+**Oberfläche**
+
+- `abgleich(route)`
 
 ## `tests/e2e/test_containerimport_schlachthof.py`
 
@@ -996,6 +1026,8 @@ _Rechenkern der Kalkulation je Container (app/api/module/containerimport/kalkula
 **Teil und Position ohne Gewicht**
 
 **VK vollständig → Gesamtertrag**
+
+**Mercosur-Kontingent erst ab dem 01.05.2026: davor kein Vergleich und keine Ersparnis**
 
 **Gekühlt / gefroren, EU-Ursprung, falsche Länder, Stichtag**
 

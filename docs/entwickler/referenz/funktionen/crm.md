@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 333 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 346 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -28,7 +28,7 @@ _CRM · Akquise (Inhaber 03.12.2026)_
 - `akq_gezogen_von(me)` – Angaben am Kontakt, sobald ihn jemand zieht oder für sich anlegt (vonVertreter: sein Vertreter für die Übernahme ins CRM)
 - `akq_worte(firma)` – Wörter eines Firmennamens ohne Rechtsform und Satzzeichen, klein und ohne Umlaute wie die Adressen der Plattform (adressen_klein)
 - `akq_name(firma)` – Name zum Vergleichen: Firma ohne Rechtsform, Satzzeichen und Groß-/Kleinschreibung
-- `akq_plz(plz)` – PLZ zum Vergleichen: ohne Leerzeichen und führende Nullen (Excel liest „01067“ als 1067) – leer, wenn keine Ziffer darin steht („k.
+- `akq_plz(plz)` – PLZ zum Vergleichen: ohne Länderkennung, Leerzeichen und führende Nullen (Excel liest „01067“ als 1067) – leer, wenn keine Ziffer darin steht („k.
 - `akq_merkworte(firma)` – Wörter eines Firmennamens, an denen sich ein ähnlicher Name erkennen lässt: ab 3 Zeichen („am“, „e“ zählen nicht), jedes einmal
 - `akq_tel(t)` – Telefonnummer zum Vergleichen: nur Ziffern, ohne +49/0049 und führende Nullen – leer unter 6 Ziffern.
 - `akq_strasse(s)` – Straße zum Vergleichen (adressen_norm_strasse: „Hauptstraße 5“ = „Hauptstr. 5“; „5-7“ bleibt von „57“ verschieden) – leer ohne Hausnummer: die Straße allein …
@@ -121,12 +121,15 @@ _CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern,
 - `crm_website(v)` – Website im Kundenblatt: eine Adresse wie www.firma.de oder https://firma.de/shop – ohne Leerzeichen, mit Punkt im Namen, nur http(s).
 - `crm_felder()` – Felder eines Kundenblatts: Name => [Bezeichnung, Prüfung, im Protokoll mit Wert]
 - `crm_standard(status)` – Standardwerte eines Kundenblatts (nichts gespeichert = Standard); „Aktiv in der Wiedervorlage“ folgt dem Status
+- `crm_termin_nach(rhythmus, tag)` – Erster Termin eines Anruf-Rhythmus nach dem Tag $tag (JJJJ-MM-TT), Regel wie naechsterAnruf() in crm.js; null ohne festen Wochentag (kein Rhythmus, „Monatlich“)
+- `crm_erledigt_gilt(e)` – „Erledigt“ gilt für den aktuellen Termin, also bis zum nächsten laut Wann/Wann 2; ohne festen Wochentag unbegrenzt.
 - `crm_blatt(e, interessent, aktiv)` – Gespeichertes Kundenblatt auf bekannte Felder beschränken (ältere/neuere Fassungen bleiben lesbar, GR-006).
 
 **Interessenten**
 
 - `crm_land_de(land)` – Anschrift in Deutschland: Land leer oder eine der üblichen Schreibweisen (PLZ-Prüfung, Karte, Import der Akquise)
 - `crm_plz_pruefen(plz, land, alt)`
+- `crm_fremd_geaendert(b, alt, felder)` – Hat inzwischen jemand anderes gespeichert?
 - `crm_interessent_pruefen(b, alt)`
 
 **Liste für die Oberfläche**
@@ -183,7 +186,7 @@ _STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: m�
 **Leiste über der Übersicht eines Kontakts (Kunden-Pop-up)**
 
 - `leiste(k, CK)`
-- `sicher(kn, frage)` – Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner)
+- `sicher(kn, frage, e)` – Zweiter Klick bestätigt (wie „Entfernen“ beim Ansprechpartner)
 - `standSetzen(key, stand, grund)`
 - `uebernehmen(key)`
 - `zuweisen(ids, vt, ausLeiste)` – An Verkäufer geben: die Kontakte werden Interessenten des Vertreters (Antwort: ihre Einträge der Kundenliste) – aus dem Pool-Fenster (mehrere) oder aus der …
@@ -192,7 +195,7 @@ _STAFL-Plattform · CRM · Akquise (Inhaber 03.12.2026) Reiter „Akquise“: m�
 
 - `poolMeldung(t)`
 - `poolFuss()` – Fuß des Fensters nach der Auswahl: „Ziehen“ und – mit „Master-Cockpit“, wie der Import – die Pflege des Pools: ab einem gewählten Kontakt löschen, ab zwei …
-- `poolPflegen(kn, aktion)` – Gewählte Kontakte zusammenfassen bzw. löschen – zweiter Klick bestätigt; danach die Liste neu
+- `poolPflegen(kn, aktion, e)` – Gewählte Kontakte zusammenfassen bzw. löschen – zweiter Klick bestätigt; danach die Liste neu
 - `poolOeffnen()`
 - `poolSuchen()`
 - `poolZeichnen()`
@@ -420,11 +423,14 @@ _STAFL-Plattform · CRM · Einzelangebot beim Kunden (Kunden-Pop-up, Reiter „A
 - `zahl(v, art)` – Zahl aus deutscher Eingabe („12,50“, „1.234,5“; bei Mengen auch „1.200“ = 1200) – wie im Eingabebereich
 - `statusPille(a)`
 - `summen(pos)` – Summe der Positionen mit Menge und Preis (wie der Server: Cent je kg × kg)
+- `api(...a)` – Antwort des Servers; null, wenn inzwischen ein anderer Kunde offen ist – sonst stünde das Angebot des einen beim anderen
+- `vorgang(fn)` – Ein Vorgang zur Zeit, der Reiter ist solange gesperrt: ein Doppelklick auf „Speichern“ legte sonst zwei Angebote an, und Eingaben während des Speicherns …
 
 **Laden**
 
 - `liste()`
 - `oeffnen(id)`
+- `standMerken()` – „Per E-Mail senden“ schickt den Stand mit, der im Fenster steht – nicht den der Liste, den ein Kollege inzwischen überholt hat
 - `artikelLaden()`
 
 **Zeichnen**
@@ -466,7 +472,8 @@ _STAFL-Plattform · CRM · „Interessiert sich für“ (Inhaber 03.12.2026) Was
 - `treffer(t)` – Vorschläge zur Eingabe: gleich geschriebene zuerst, dann Wortanfang, dann Wortmitte (Suchregel der Plattform)
 - `vorschlag()`
 - `zeichne()`
-- `nimm(w)` – Baustein übernehmen – in der Schreibweise der Liste, wenn es ihn dort gibt; false, wenn das Interesse voll ist
+- `nimm(w)` – Baustein übernehmen – in der Schreibweise der Liste, wenn es ihn dort gibt; false, wenn er nicht passt (Interesse voll, zu lang)
+- `teilen(letztesAuch)` – Eingabe am Komma teilen: jedes Stück wird ein Baustein.
 - `eingabeLeeren()`
 - `speichern(entfernen)`
 
@@ -505,10 +512,16 @@ _CRM · Vertrieb (Modul crm, Oberfläche crm.intern unter /module/crm/)._
 - `zelle()` – Spalte „Kontakt“: jede Nummer steht bei ihrem Besitzer (vorher zwei unabhängige Spalten, Firmennummer neben dem ersten Namen)
 - `je_wert(sel, werte)`
 - `rel_(iso)` – Abstand eines Datums zu heute wie relTag in crm.js („heute“, „in 3 Tagen“, „vor 5 Tagen“)
+- `jahr_tippen(text_)`
+- `halte_an(aktion)`
+- `weiter(halten, aktion)`
 - `vj(d_)`
 - `summe(kunden, von, bis)`
 - `kennzahlen_auf(pg)`
 - `seite(user, pw, ip, breite, thema, kennzahlen, adresse)`
+- `anruf_nach(rhythmus, am, **felder)`
+- `cockpit(user, pw, ip, breite)`
+- `neu_laden(pg)`
 
 ## `tests/e2e/test_crm_akquise.py`
 

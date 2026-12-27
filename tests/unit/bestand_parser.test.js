@@ -1,6 +1,6 @@
 // Unit-Test: Der Bestands-Parser der App (stock-core.js) liefert für die Test-Bestandsliste exakt
 // dieselben Summen wie die unabhängige Referenzauswertung (tests/fixtures/bestand/master_stock.json).
-// Regeln: BE-R001 (nur eingelagerte Partien zählen), BE-R002 (frühestes MHD und Menge daran).
+// Regeln: BE-R001 (nur eingelagerte Partien zählen), BE-R002 (frühestes MHD und Menge daran, nur Partien mit Menge über 0).
 // Dazu die CSV-Ausgabe der Bestandsliste (tests/fixtures/bestand/bestand.csv, synthetisch, Windows-1252, Semikolon).
 const fs = require('fs');
 const path = require('path');
@@ -81,6 +81,11 @@ const check = (name, ok, info = '') => { n++; console.log((ok ? 'PASS ' : 'FAIL 
     [10823, 'Testbug', 'erfasst', '31.04.2026', 900004, '', 5, 120]]);
   check('Tippfehler im MHD: Partie ohne MHD mit Hinweis, Zugang ohne Ankunft', tipp.articles[0].lots[0].mhd === null && tipp.stats.noMhd === 1 && tipp.incoming[0].arrival === null,
     JSON.stringify([tipp.articles[0].lots[0], tipp.stats, tipp.incoming[0]]));
+  const leer = raster([[10601, 'Testhüfte', 'eingelagert', '12.11.2026', 900021, '18.11.2026', 0, 0], [10601, 'Testhüfte', 'eingelagert', '12.11.2026', 900022, '28.11.2026', 10, 200],
+    [10700, 'Testbug', 'eingelagert', '12.11.2026', 900023, '15.11.2026', -1, -20], [10700, 'Testbug', 'eingelagert', '12.11.2026', 900024, '15.03.2027', 10, 220]]);
+  check('Partie mit 0 kg oder Minusmenge bestimmt nicht das kürzeste MHD, bleibt aber in Partien und Bestand',
+    JSON.stringify(leer.articles.map((a) => [a.code, a.kg, a.mhd, a.mhdKg, a.lots.length])) === JSON.stringify([['10601', 200, '2026-11-28', 200, 2], ['10700', 200, '2027-03-15', 220, 2]]),
+    JSON.stringify(leer.articles.map((a) => [a.code, a.kg, a.mhd, a.mhdKg, a.lots.length])));
   let fehler = '';
   try { await StockCore.readStockWorkbook(new TextEncoder().encode('kein Bestand\nnur Text ohne Trennzeichen').buffer, 'x.txt'); } catch (e) { fehler = e.message; }
   check('weder CSV noch Excel: verständlicher Fehler', /weder eine CSV-Datei noch eine Excel-Datei/.test(fehler), fehler);

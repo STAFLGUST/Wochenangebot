@@ -4,6 +4,8 @@
 # Einspielen scheitert (z. B. docker compose up). Den Stand für den Notfall-Rückfall (.release-vorher) schreibt nur ein erfolgreicher Lauf.
 # Maßgeblich ist der neueste erfolgreiche Release-Lauf (nach Startzeit); ein Stand, der älter ist als der aktive, wird nie
 # automatisch eingespielt (zurück nur von Hand mit deploy/release-zurueck.sh).
+# Bricht ein Lauf mitten im Wechsel ab (Neustart, Stromausfall), holt der nächste Einspielen und Prüfung bzw. den Rückfall nach
+# (Vermerk .release-laeuft, release-gemeinsam.sh). Eine gemeinsame Sperre hält Notfall-Rückfall und Release auseinander.
 # Wird von aktualisieren.sh aufgerufen, sobald der Release-Modus eingerichtet ist
 # (deploy/release-modus-einrichten.sh). Ohne diese Einrichtung ändert sich nichts.
 #
@@ -28,16 +30,17 @@
 # fehl, bleibt die Seite korrekt (Dateien ohne Nummer werden mit Rückfrage geladen); aktualisieren.sh holt sie nach.
 #
 # Zwei Anwendungs-Container (ADR-007): Mit aktiver Ergänzungsdatei der Anmeldung laufen die Kundenseite („app“) und die
-# Mitarbeiter-Hosts („app-mitarbeiter“) getrennt aus demselben Image. Neues Image → beide neu erstellen; nur die Apache-
-# Konfiguration der Anmeldung geändert → nur app-mitarbeiter. Die Prüfung nach dem Einspielen fragt dann zusätzlich die
-# Mitarbeiter-Hosts ab (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
+# Mitarbeiter-Hosts („app-mitarbeiter“) getrennt aus demselben Image. Welche Container neu entstehen, entscheidet
+# container_erneuern (release-gemeinsam.sh). Die Prüfung nach dem Einspielen fragt dann zusätzlich die Mitarbeiter-Hosts ab
+# (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
 #
 # Für Tests überschreibbar: WA_BASIS, WA_API (GitHub-API), WA_HEALTH_URL, WA_HEALTH_HOST, WA_HEALTH_MA_URL, WA_HEALTH_MA_HOST,
-# WA_COMPOSE, WA_DOCKER, WA_SICHERN
+# WA_COMPOSE, WA_DOCKER, WA_SICHERN, WA_PAUSE (alle Pausen), WA_FRIST (Abruf; Sekunden)
 set -eu
 BASIS=${WA_BASIS:-/opt/wochenangebot}
 cd "$BASIS"
-envwert() { sed -n "s/^$1=//p" "$BASIS/.env" 2>/dev/null | head -1 | tr -d '"'"'"' '; }
+. deploy/release-gemeinsam.sh
+sperren -n || { echo "Ein anderer Lauf wechselt gerade den Stand – nächster Versuch beim nächsten Lauf"; exit 0; }
 REPO=${WA_REPO:-$(envwert GITHUB_REPO)}
 TOKEN=$(envwert GITHUB_TOKEN_LESEN)
 API=${WA_API:-https://api.github.com}
@@ -50,9 +53,7 @@ HEALTH_MA_HOST=${WA_HEALTH_MA_HOST:-dashboard-stafl.de:443:127.0.0.1}
 # Die Prüfung schickt ihn wie bunny mit – über die Konfiguration auf der Standardeingabe, nicht in der Prozessliste.
 CDN_KEY=$(envwert CDN_SCHLUESSEL)
 pruefabruf() { if [ -n "$CDN_KEY" ]; then printf 'header = "X-Stafl-Cdn: %s"\n' "$CDN_KEY" | curl -K - "$@"; else curl "$@"; fi; }
-COMPOSE=${WA_COMPOSE:-docker compose}
 DOCKER=${WA_DOCKER:-docker}
-ANMELDUNG_COMPOSE=deploy/anmeldung/docker-compose.anmeldung.yml
 APP_VERSION=$(envwert STAFL_APP_VERSION)
 APP_BILD="stafl-app:${APP_VERSION:-lokal}"   # Name wie in der Ergänzungsdatei: stafl-app:${STAFL_APP_VERSION:-lokal}
 BILD_NEU=stafl-app:release-neu
@@ -63,27 +64,11 @@ trap 'rm -f "$SICHERN_NEU" "$WERKZEUG_NEU"' EXIT
 trap 'exit 1' HUP INT TERM
 BAUEN=0
 HC_URL=$(envwert HC_DEPLOY_URL)
-STATUS="$BASIS/daten/deployment.php"
-GUARD='<?php http_response_code(404); exit; ?>'
 
 [ -n "$REPO" ] && [ -n "$TOKEN" ] || { echo "Release-Modus: GITHUB_REPO oder GITHUB_TOKEN_LESEN fehlt in .env"; exit 1; }
 
-anmeldung_aktiv() { envwert COMPOSE_FILE | grep -qF "$ANMELDUNG_COMPOSE"; }
-# Kennt der ausgecheckte Stand den eigenen Container der Mitarbeiter-Hosts (ADR-007)? Ältere Stände: ein Container „app“
-mitarbeiter_container() { anmeldung_aktiv && grep -q '^  app-mitarbeiter:' "$ANMELDUNG_COMPOSE" 2>/dev/null; }
-
 api() { curl -fsS -m 20 -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$API/repos/$REPO/$1"; }
 melden() { [ -n "$HC_URL" ] || return 0; if [ "$1" = ok ]; then curl -fsS -m 10 --retry 3 "$HC_URL" >/dev/null 2>&1 || true; else curl -fsS -m 10 --retry 3 "$HC_URL/fail" >/dev/null 2>&1 || true; fi; }
-status() { # ok sha vorher lauf meldung
-  # Vorheriger Stand für den Notfall-Rückfall (release-zurueck.sh) nur in einer root-Datei außerhalb von daten/:
-  # daten/deployment.php kann der Container ändern und ist nur Anzeige. Nur nach erfolgreichem Release: ein gescheiterter oder
-  # abgelehnter Lauf ließe sonst den aktiven Stand als „vorher“ zurück, und der Notfall-Rückfall fände den Stand davor nicht mehr
-  if [ "$1" = true ]; then printf '%s\n' "$3" > "$BASIS/.release-vorher.tmp" && mv -f "$BASIS/.release-vorher.tmp" "$BASIS/.release-vorher"; fi
-  # daten/ ist im Container beschreibbar: Datei außerhalb anlegen und nur per Umbenennen ersetzen (folgt keinem Verweis)
-  ST_TMP=$(mktemp "$BASIS/.status.XXXXXX") || return 0
-  printf '%s\n{"t":"%s","ok":%s,"sha":"%s","vorher":"%s","lauf":"%s","meldung":"%s"}' "$GUARD" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "$3" "$4" "$5" > "$ST_TMP"
-  chown 33:33 "$ST_TMP" 2>/dev/null || true; chmod 644 "$ST_TMP"; mv -fT "$ST_TMP" "$STATUS" || rm -f "$ST_TMP"
-}
 angebot_ok() { # Angebots-API antwortet: öffentlich (200, ok:true), mit der Aufforderung zur Anmeldung, wenn das
   # Wochenangebot nur für Kunden sichtbar ist (401), oder mit dem Hinweis auf den Wartungsmodus (503, wartung:true)
   ANT=$(pruefabruf -sS -m 5 --resolve "$HEALTH_HOST" -w '\n%{http_code}' "$HEALTH_URL/api/?action=offer" 2>/dev/null) || return 1
@@ -97,9 +82,10 @@ mitarbeiter_ok() { # Mitarbeiter-Hosts antworten über Caddy (nur mit Ergänzung
   MA_CODE=$(pruefabruf -sS -o /dev/null -m 5 --resolve "$HEALTH_MA_HOST" -w '%{http_code}' "$HEALTH_MA_URL/api/?action=status" 2>/dev/null) || return 1
   [ "$MA_CODE" = 401 ] || [ "$MA_CODE" = 200 ]
 }
+pause() { sleep "${WA_PAUSE:-$1}"; }   # Sekunden; WA_PAUSE nur im Test
 gesund() { # Status-API, Angebot, Startseite und Eingabebereich wie ein Besucher über Caddy, dazu die Mitarbeiter-Hosts;
   # erst nach 3 s (Caches von PHP/Webserver), dann zwei erfolgreiche Prüfungen hintereinander, insgesamt bis zu 40 s
-  sleep 3
+  pause 3
   i=0; gut=0
   while [ $i -lt 20 ]; do
     if pruefabruf -fsS -m 5 --resolve "$HEALTH_HOST" "$HEALTH_URL/api/?action=status" 2>/dev/null | grep -q '"ok":true' \
@@ -111,7 +97,7 @@ gesund() { # Status-API, Angebot, Startseite und Eingabebereich wie ein Besucher
     else
       gut=0
     fi
-    i=$((i + 1)); sleep 2
+    i=$((i + 1)); pause 2
   done
   return 1
 }
@@ -119,30 +105,69 @@ bereitstellen() { # Versionsnummern und Prüfliste aus dem aktiven Commit (Skrip
   [ -f deploy/bereitstellen.py ] || return 0
   python3 deploy/bereitstellen.py || echo "Hinweis: Bereitstellung (Versionsnummern/Prüfliste) unvollständig – nächster Versuch beim nächsten Lauf"
 }
-einspielen() { # sha vorher [zurueck]: Code wechseln; Container nur neu erstellen, wenn sich Konfiguration oder Image ändern.
+einspielen() { # sha vorher [zurueck]: Code wechseln; nur die betroffenen Container neu erstellen.
   # Aufgerufen nur unter if/||, dort wirkt set -e nicht: jeder wichtige Schritt meldet seinen Fehler selbst (return 1)
   if [ "$BAUEN" = 1 ] && [ "${3:-}" = zurueck ]; then
-    $DOCKER tag "$BILD_VORHER" "$APP_BILD" || echo "Altes Image $BILD_VORHER nicht gefunden – App läuft mit dem neuen Image"
-    # release-vorher ist jetzt das aktive Image, nicht das des Stands in .release-vorher: der Notfall-Rückfall baut dessen Image
-    # sonst nicht neu, sondern taggte dieses für den alten Code
-    $DOCKER rmi "$BILD_VORHER" >/dev/null 2>&1 || true
+    $DOCKER tag "$BILD_VORHER" "$APP_BILD" || echo "Gemerktes Image $BILD_VORHER nicht gefunden – das Anwendungs-Image bleibt, wie es ist"
   elif [ "$BAUEN" = 1 ]; then
-    $DOCKER tag "$APP_BILD" "$BILD_VORHER" || true   # für den Rückfall merken
     $DOCKER tag "$BILD_NEU" "$APP_BILD" || return 1
   fi
   git reset -q --hard "$1" || return 1
   bereitstellen
-  # Container-Konfiguration: Caddyfile, docker-compose.yml und die Ergänzungsdatei der Anmeldung (COMPOSE_FILE in .env);
-  # nur das Image geändert: nur die Anwendungs-Container neu erstellen (Keycloak und seine Datenbank laufen weiter)
-  # Apache-Konfiguration der Anmeldung (als einzelne Datei eingebunden: nach dem Codewechsel sähe der Container sonst
-  # weiter die alte Fassung) → nur den Container der Mitarbeiter-Hosts (bzw. bei älteren Ständen die App) neu erstellen
-  if git diff --name-only "$2" "$1" | grep -qE '^(Caddyfile|docker-compose\.yml|deploy/anmeldung/docker-compose\.anmeldung\.yml)$'; then $COMPOSE up -d --force-recreate || return 1
-  elif [ "$BAUEN" = 1 ]; then
-    if mitarbeiter_container; then $COMPOSE up -d --force-recreate app app-mitarbeiter || return 1; else $COMPOSE up -d --force-recreate app || return 1; fi
-  elif git diff --name-only "$2" "$1" | grep -qx 'deploy/anmeldung/apache-oidc\.conf'; then
-    if mitarbeiter_container; then $COMPOSE up -d --force-recreate app-mitarbeiter || return 1; else $COMPOSE up -d --force-recreate app || return 1; fi
-  fi
+  container_erneuern "$2" "$1" "$BAUEN"
 }
+# Wechsel auf $SHA bzw. zurück auf $AKTUELL, jeweils mit Prüfung und Status; beide beenden das Skript. Der Vermerk steht, bis der
+# Wechsel abgeschlossen ist – bricht der Lauf ab, ruft der nächste dieselbe Funktion noch einmal auf.
+vorwaerts() {
+  vermerken "$AKTUELL" "$SHA" vor "$BAUEN" "$LAUF_ID"
+  if einspielen "$SHA" "$AKTUELL"; then
+    if gesund; then
+      status true "$SHA" "$AKTUELL" "$LAUF_ID" ""
+      # Vorheriger Stand für den Notfall-Rückfall (release-zurueck.sh) nur in einer root-Datei außerhalb von daten/. Nur nach
+      # erfolgreichem Release: ein gescheiterter oder abgelehnter Lauf ließe sonst den aktiven Stand als „vorher“ zurück, und der
+      # Notfall-Rückfall fände den Stand davor nicht mehr
+      printf '%s\n' "$AKTUELL" > .release-vorher.tmp && mv -f .release-vorher.tmp .release-vorher
+      rm -f "$VERMERK"
+      melden ok
+      echo "Release eingespielt: $(git log -1 --format='%h %s')"
+      # Aufräumen: nur hängende Images ohne Namen (z. B. das von release-vorher verdrängte); getaggte und laufende Images
+      # sowie Volumes bleiben. Ein Fehler hier ändert nichts am erfolgreichen Release.
+      $DOCKER image prune -f || echo "Hinweis: Aufräumen alter Images fehlgeschlagen – Release ist trotzdem eingespielt."
+      exit 0
+    fi
+    echo "Healthcheck fehlgeschlagen – zurück auf $AKTUELL"
+  else
+    echo "Einspielen fehlgeschlagen – zurück auf $AKTUELL"
+  fi
+  rueckwaerts
+}
+rueckwaerts() {
+  # Eine volle Platte darf den Rückfall nicht verhindern
+  vermerken "$AKTUELL" "$SHA" zurueck "$BAUEN" "$LAUF_ID" || true
+  nicht_erneut "$SHA" || true
+  if ! einspielen "$AKTUELL" "$SHA" zurueck; then   # Vermerk bleibt: der nächste Lauf versucht den Rückfall erneut
+    status false "$(git rev-parse HEAD)" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – Rückfall auf die Vorversion gescheitert (Ausgabe im Protokoll), nächster Versuch beim nächsten Lauf. Sofort prüfen!"
+  else
+    if gesund; then
+      status false "$AKTUELL" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – automatisch auf Vorversion zurückgesetzt"
+    else
+      status false "$AKTUELL" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – Rückfall durchgeführt, Seite antwortet aber nicht. Sofort prüfen!"
+    fi
+    # release-vorher ist jetzt das aktive Image, nicht das des Stands in .release-vorher: der Notfall-Rückfall baut dessen Image
+    # sonst nicht neu, sondern taggte dieses für den alten Code
+    [ "$BAUEN" = 0 ] || $DOCKER rmi "$BILD_VORHER" >/dev/null 2>&1 || true
+    rm -f "$VERMERK"
+  fi
+  melden fail
+  exit 1
+}
+
+# 0. Einen abgebrochenen Wechsel zuerst zu Ende bringen, unabhängig von GitHub – sonst bliebe ein ungeprüfter Stand live
+if vermerk_lesen; then
+  AKTUELL=$V_ALT; SHA=$V_NEU; BAUEN=$V_BILD; LAUF_ID=$V_LAUF
+  if [ "$V_RICHTUNG" = zurueck ]; then echo "Abgebrochenen Rückfall auf $AKTUELL nachholen"; rueckwaerts; fi
+  echo "Abgebrochenes Einspielen von $SHA nachholen"; vorwaerts
+fi
 
 # 1. Neuester erfolgreicher, von Hand gestarteter Release-Lauf auf main – selbst nach Startzeit ausgewählt (nicht der erste
 #    Eintrag der Antwort: GitHub lieferte am 03.11.2026 einmalig einen vier Tage alten Lauf zuerst, der Server ging zurück)
@@ -163,16 +188,23 @@ if git merge-base --is-ancestor "$SHA" "$AKTUELL" 2>/dev/null; then
   echo "Release $SHA ist älter als der aktive Stand $(git rev-parse --short HEAD) – nicht eingespielt (kein automatischer Rückschritt)"
   exit 0
 fi
-ablehnen() { echo "$SHA" > "$ABGELEHNT"; status false "$AKTUELL" "$AKTUELL" "$LAUF_ID" "$1"; melden fail; echo "$1"; exit 1; }
+nicht_jetzt() { status false "$AKTUELL" "$AKTUELL" "$LAUF_ID" "$1"; melden fail; echo "$1"; exit 1; }
+ablehnen() { echo "$SHA" > "$ABGELEHNT"; nicht_jetzt "$1"; }
 printf '%s' "$SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "Ungültige Commit-Kennung"; exit 1; }
 
-# 2. CI für genau diesen Commit erfolgreich?
-CI=$(api "actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=20") || { echo "GitHub-API nicht erreichbar"; exit 1; }
-N=$(printf '%s' "$CI" | json "print(sum(1 for r in d.get('workflow_runs', []) if r.get('head_branch')=='main' and r.get('conclusion')=='success'))")
-[ "$N" -ge 1 ] || ablehnen "Release $SHA ohne erfolgreiche CI – nicht eingespielt"
+# 2. CI für genau diesen Commit erfolgreich? Die gefilterte Läufe-Suche der API liefert gelegentlich eine leere Liste für einen
+#    vorhandenen Lauf (.github/scripts/ci_nachweis.py): bis zu zweimal nachfragen und das Release danach nie dauerhaft sperren
+VERSUCH=1
+while :; do
+  CI=$(api "actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=20") || { echo "GitHub-API nicht erreichbar"; exit 1; }
+  N=$(printf '%s' "$CI" | json "print(sum(1 for r in d.get('workflow_runs', []) if r.get('head_branch')=='main' and r.get('conclusion')=='success'))")
+  [ "$N" -lt 1 ] || break
+  [ "$VERSUCH" -lt 3 ] || nicht_jetzt "Release $SHA ohne erfolgreiche CI – nicht eingespielt (nächster Versuch beim nächsten Lauf)"
+  VERSUCH=$((VERSUCH + 1)); pause 5
+done
 
 # 3. Commit holen und prüfen, dass er auf main liegt
-git fetch -q origin main
+abholen
 git cat-file -e "$SHA^{commit}" 2>/dev/null || ablehnen "Commit $SHA liegt nicht auf main – nicht eingespielt"
 git merge-base --is-ancestor "$SHA" origin/main || ablehnen "Commit $SHA liegt nicht auf main – nicht eingespielt"
 # SQLite aktiv, der Release kennt aber nur Dateien: vor Bau, Sicherung und Umtaggen ablehnen (beim Einspielen liefe sonst ein
@@ -184,7 +216,7 @@ fi
 # 4. Anwendungs-Image vorab bauen, wenn das Release deploy/image/ ändert und die App dieses Image nutzt (COMPOSE_FILE).
 #    Nur Bauplan und Compose-Dateien des neuen Stands auschecken, bauen, sofort zurück: App-Code und laufende Container
 #    bleiben unverändert. Fehlschlag → nicht eingespielt, nächster Versuch beim nächsten Lauf (noch keine Sicherung erstellt).
-if git diff --name-only "$AKTUELL" "$SHA" | grep -q '^deploy/image/' && envwert COMPOSE_FILE | grep -qF "$ANMELDUNG_COMPOSE"; then
+if git diff --name-only "$AKTUELL" "$SHA" | grep -q '^deploy/image/' && anmeldung_aktiv; then
   BAUEN=1
   if rm -rf deploy/image && git checkout -q "$SHA" -- deploy/image docker-compose.yml "$ANMELDUNG_COMPOSE" && STAFL_APP_VERSION=release-neu $COMPOSE build --pull app; then
     git reset -q --hard "$AKTUELL"
@@ -209,28 +241,7 @@ $SICHERN >/dev/null || { status false "$AKTUELL" "$AKTUELL" "$LAUF_ID" "Sicherun
 
 rm -f "$SICHERN_NEU" "$WERKZEUG_NEU"
 
-# 6. Einspielen, prüfen, bei Fehler zurück – auch wenn schon das Einspielen scheitert (z. B. compose up: Port belegt, Docker hängt)
-if einspielen "$SHA" "$AKTUELL"; then
-  if gesund; then
-    status true "$SHA" "$AKTUELL" "$LAUF_ID" ""
-    melden ok
-    echo "Release eingespielt: $(git log -1 --format='%h %s')"
-    # Aufräumen: nur hängende Images ohne Namen (z. B. das von release-vorher verdrängte); getaggte und laufende Images
-    # sowie Volumes bleiben. Ein Fehler hier ändert nichts am erfolgreichen Release.
-    $DOCKER image prune -f || echo "Hinweis: Aufräumen alter Images fehlgeschlagen – Release ist trotzdem eingespielt."
-    exit 0
-  fi
-  echo "Healthcheck fehlgeschlagen – zurück auf $AKTUELL"
-else
-  echo "Einspielen fehlgeschlagen – zurück auf $AKTUELL"
-fi
-echo "$SHA" > "$ABGELEHNT"
-if ! einspielen "$AKTUELL" "$SHA" zurueck; then
-  status false "$(git rev-parse HEAD)" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – Rückfall auf die Vorversion gescheitert (Ausgabe im Protokoll). Sofort prüfen!"
-elif gesund; then
-  status false "$AKTUELL" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – automatisch auf Vorversion zurückgesetzt"
-else
-  status false "$AKTUELL" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – Rückfall durchgeführt, Seite antwortet aber nicht. Sofort prüfen!"
-fi
-melden fail
-exit 1
+# 6. Einspielen, prüfen, bei Fehler zurück – auch wenn schon das Einspielen scheitert (z. B. compose up: Port belegt, Docker hängt).
+#    Bisheriges Image für den Rückfall merken: vor dem Vermerk, eine Wiederholung merkte sich sonst schon das neue
+[ "$BAUEN" = 0 ] || $DOCKER tag "$APP_BILD" "$BILD_VORHER" || true
+vorwaerts

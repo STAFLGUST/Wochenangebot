@@ -8,7 +8,7 @@
    Wird von crm.js aufgerufen (window.STAFL_CRM_INTERESSEN) mit dessen Hilfsfunktionen (CK). */
 'use strict';
 (() => {
-  const MAX_BAUSTEINE = 8;    // je Interesse, wie der Server (crm_interessen)
+  const MAX_BAUSTEINE = 8, MAX_ZEICHEN = 40;    // je Interesse bzw. Baustein, wie der Server (crm_interessen)
   const GRUPPE_ZEIGT = 30;    // Knöpfe je Gruppe im Fenster – der Rest findet sich beim Tippen
   const SU = window.STAFL_SUCHE;
   const $ = (s) => document.querySelector(s);
@@ -65,7 +65,7 @@
   const gruppeVon = (w) => (Object.entries(gruppen()).find(([, l]) => l.includes(w)) || [''])[0];
   function vorschlag() {
     const t = $('#ie-wort').value.trim(), l = treffer(t), v = $('#ie-vorschlag');
-    const eigen = t && !hat(t) && !l.some((w) => gleich(w, t));
+    const eigen = t && !t.includes(',') && !hat(t) && !l.some((w) => gleich(w, t));
     v.hidden = !l.length && !eigen;
     v.innerHTML = l.map((w, j) => `<button type="button" data-ie-nimm="${C.esc(w)}"><b>${C.esc(w)}</b><small>${C.esc(gruppeVon(w))}</small>${j === 0 ? '<kbd>Enter</kbd>' : ''}</button>`).join('')
       + (eigen ? `<button type="button" data-ie-nimm="${C.esc(t)}"><span>„${C.esc(t)}“ als eigenes Stichwort</span>${l.length ? '<kbd>Komma</kbd>' : '<kbd>Enter</kbd>'}</button>` : '');
@@ -76,20 +76,29 @@
       l.slice(0, GRUPPE_ZEIGT).map((w) => `<button type="button" data-ie-b="${C.esc(w)}" aria-pressed="${hat(w)}">${C.esc(w)}</button>`).join('')}</div></div>`).join('');
     vorschlag();
   }
-  /* Baustein übernehmen – in der Schreibweise der Liste, wenn es ihn dort gibt; false, wenn das Interesse voll ist */
+  /* Baustein übernehmen – in der Schreibweise der Liste, wenn es ihn dort gibt; false, wenn er nicht passt (Interesse voll, zu lang) */
   function nimm(w) {
-    w = String(w).trim().replace(/\s+/g, ' ').slice(0, 40);
+    w = String(w).trim().replace(/\s+/g, ' ');
     if (!w || hat(w)) return true;
+    if (w.length > MAX_ZEICHEN) { meldung(`Ein Baustein hat höchstens ${MAX_ZEICHEN} Zeichen – den Rest bitte in den Hinweis darunter.`); return false; }
     if (E.b.length >= MAX_BAUSTEINE) { meldung(`Höchstens ${MAX_BAUSTEINE} Bausteine je Interesse – den Rest bitte in den Hinweis darunter.`); return false; }
     E.b.push(alle().find((x) => gleich(x, w)) || w);
     meldung('');
     return true;
   }
+  /* Eingabe am Komma teilen: jedes Stück wird ein Baustein. Was nicht mehr passt, bleibt im Feld stehen; false = etwas blieb übrig */
+  function teilen(letztesAuch = false) {
+    const f = $('#ie-wort'), teile = f.value.split(','), rest = letztesAuch ? [] : [teile.pop()];
+    while (teile.length && nimm(teile[0])) teile.shift();
+    f.value = [...teile, ...rest].join(',').trimStart();
+    zeichne();
+    return !teile.length;
+  }
   function eingabeLeeren() { $('#ie-wort').value = ''; zeichne(); $('#ie-wort').focus(); }
 
   async function speichern(entfernen = false) {
-    const rest = $('#ie-wort').value.trim(), t = $('#ie-hinweis').value.trim();
-    if (!entfernen && rest) { if (!nimm(rest)) return; $('#ie-wort').value = ''; zeichne(); }   // Angefangenes nicht verlieren
+    const t = $('#ie-hinweis').value.trim();
+    if (!entfernen && !teilen(true)) return;   // Angefangenes nicht verlieren
     if (!entfernen && !E.b.length && !t) { meldung('Bitte mindestens einen Baustein oder einen Hinweis eintragen.'); return; }
     const liste = E.basis.slice();
     if (entfernen) liste.splice(E.i, 1); else if (E.i === null) liste.push({ b: E.b, t }); else liste[E.i] = { b: E.b, t };
@@ -128,18 +137,14 @@
     if (n) { if (nimm(n.dataset.ieNimm)) eingabeLeeren(); return; }
     if (t.closest('#ie-entfernen')) {
       const kn = $('#ie-entfernen');
-      if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt
-      speichern(true);
+      if (!kn.dataset.sicher) { kn.dataset.sicher = '1'; kn.textContent = 'Wirklich entfernen?'; return; }   // zweiter Klick entfernt – nicht der eines Doppelklicks
+      if (e.detail < 2) speichern(true);
     }
   });
   document.addEventListener('input', (e) => {
     if (e.target.id !== 'ie-wort' || !E) return;
     const v = e.target.value;
-    if (v.includes(',')) {   // Komma: jedes Stück wird ein Baustein
-      const teile = v.split(','), rest = teile.pop();
-      for (const w of teile) if (!nimm(w)) break;
-      e.target.value = rest.trimStart(); zeichne(); return;
-    }
+    if (v.includes(',')) { teilen(); return; }
     // Leerzeichen nach einem bekannten Baustein übernimmt ihn – außer ein längerer beginnt genauso („Dry“ → „Dry Aged“)
     const t = v.trim(), n = SU.norm(t);
     if (/\s$/.test(v) && t && alle().some((w) => SU.norm(w) === n) && !alle().some((w) => SU.norm(w).startsWith(n + ' '))) { if (nimm(t)) e.target.value = ''; zeichne(); return; }
@@ -152,6 +157,7 @@
     if (e.key !== 'Enter') return;
     e.preventDefault();   // Enter übernimmt den ersten Vorschlag bzw. das eigene Stichwort; im leeren Feld speichert es
     if (!t) { speichern(); return; }
+    if (t.includes(',')) { teilen(true); return; }
     if (nimm(treffer(t)[0] || t)) eingabeLeeren();
   });
   document.addEventListener('submit', (e) => { if (e.target.id === 'interesse-form') { e.preventDefault(); if (E) speichern(); } });

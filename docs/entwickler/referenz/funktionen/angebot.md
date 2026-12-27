@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-65 Dateien, 1025 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+65 Dateien, 1049 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -43,7 +43,7 @@ _Angebote, Kundenpreise, Sonderpreise, Datenmodell, gemeinsames Bearbeiten_
 
 **Veröffentlichen und Änderungsliste (Schnittstelle des Angebots)**
 
-- `angebot_veroeffentlichen(modell, revision)`
+- `angebot_veroeffentlichen(modell, revision, wocheFragen)`
 - `angebot_aufbau_geaendert(pub, neu)` – Weicht der Aufbau (Reihenfolge der Gruppen, Bereich je Gruppe, Gruppe und Reihenfolge der Artikel) vom veröffentlichten Stand ab? Gleiche Regel wie …
 - `angebot_aenderungen(pub, dr)` – Unveröffentlichte Änderungen des Entwurfs als Zeilen für die Liste „Veröffentlichen“ (Modul Versand).
 - `angebot_stand()` – Stand des Angebots für das Modul Versand – nur Zahlen und Namen, keine Preise: veröffentlichter Stand und Entwurf (Woche, Zeitpunkt, wer zuletzt gespeichert …
@@ -233,7 +233,7 @@ _Angebot · Design je Angebot (Inhaber 16.11.2026)_
 - `design_liste(me, oid)` – Daten für das Fenster „Design“: Vorlagen mit Nutzung und – mit $oid – das Design dieses Angebots
 - `design_vorlage_speichern(me, b)` – Vorlage anlegen ($b ohne id) oder ändern: {rev, id?, name, raster, abschnitte}; Recht prüft die Aktion.
 - `design_vorlage_loeschen(me, b)` – Vorlage löschen: {rev, id} – nicht, solange ein Angebot sie nutzt (409 mit den Namen).
-- `design_setzen(me, oid, design)` – Design eines Angebots wählen ($design null = Standard): Kunden- und Sonderangebote, Wochenangebot („std“), Einzelangebote („e-…“).
+- `design_setzen(me, oid, design, vorher)` – Design eines Angebots wählen ($design null = Standard): Kunden- und Sonderangebote, Wochenangebot („std“), Einzelangebote („e-…“).
 
 ## `app/api/module/angebot/druck.php`
 
@@ -552,6 +552,10 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 **Bestätigungsdialog**
 
 - `confirmBox(title, text, okLabel, danger)`
+- `nachKlick(schluessel, fn)`
+- `mausLos()`
+- `mitFokus(fn)` – fn zeichnet neu; Fokus und Schreibmarke bleiben im selben Feld bzw. Knopf (Kopfdaten, Artikelzeile, Gruppenkopf, Angebotssuche)
+- `gesperrt(host, fn)` – Ansicht sperren, solange fn auf den Server wartet: die Antwort zeichnet sie neu – ein Klick träfe bis dahin eine Zeile des alten Stands, und Eingaben während …
 
 **Anmeldung**
 
@@ -595,6 +599,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 **Speichern**
 
 - `setSaveState(st, msg)`
+- `renderSaveState()`
 - `offenHTML()`
 - `editorsHTML()`
 - `changed(opts)`
@@ -643,12 +648,14 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `applyField(it, f, el)`
 - `newItem(groupId, after)` – Neue (freie) Position im gewählten Angebot – in anderen Angeboten erscheint sie nicht
 - `ausAngebot(id)` – Artikel aus dem gewählten Angebot entfernen (andere Angebote bleiben unverändert)
+- `jahrMitziehen(alt, neu)` – KW und Jahr sind zwei Felder, gemeint ist eine Woche: Wechselt die KW über Silvester (53 → 1 oder zurück), geht das Jahr mit.
 
 **Artikel-Dialog**
 
 - `openItem(id)`
 - `zusatzpreise(it, oid)` – Zusatzpreise im Angebot oid: Wochenangebot it.altPrices, Kundenangebot die seines eigenen Preises (variants[<id>].alt, Inhaber 19.11.2026 – jedes Angebot für …
 - `zusatzpreiseSetzen(it, oid, l)`
+- `zusatzpreiseAktuell(it)` – Die Zeilen der Zusatzpreise zählen nur durch: hat jemand anderes sie bei offenem Fenster geändert, träfe die Zeile einen anderen Preis – dann das Fenster neu …
 
 **Angebote (Standard + Kundenangebote)**
 
@@ -701,6 +708,8 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `openVersions()`
 
 **Menü & Kopf**
+
+- `nachSpeichernZu(adresse)` – Direkt nach einer Eingabe geklickt: erst speichern, dann wechseln – im Modul Versand stünde sonst noch der alte Preis
 
 **Preisverlauf**
 
@@ -798,7 +807,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `ladeArtikelwahl()`
 - `zielGruppe(a, anlegen)` – Ziel-Angebotsgruppe eines Artikels (anlegen = fehlende Gruppe neu anlegen, sonst nur Name für die Anzeige)
 - `preiseLesen(liste, preise, K)` – Preise aus der Artikelauswahl lesen: Map(key → Preis \| null) oder Fehlertext
-- `artikelAufnehmen(liste, ps, pool, K)` – Artikel der Auswahl in das gewählte Angebot aufnehmen (andere Angebote bleiben unverändert): steht der Artikel schon in einem anderen Angebot, wird dieser …
+- `artikelAufnehmen(liste, ps, K)` – Artikel der Auswahl in das gewählte Angebot aufnehmen (andere Angebote bleiben unverändert): steht der Artikel schon in einem anderen Angebot, wird dieser …
 - `openArtikelwahl(opt)`
 - `werbKandidaten(oid)` – Artikel eines Angebots für das Fenster „Werbung schalten“ (Reihenfolge wie im Editor)
 - `werbungAuswahl(oid, ids, fertig)`
@@ -815,6 +824,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 
 - `empfModus(sl, oid)` – Auswahl einer Zeile im Empfehlungsfenster aus der Empfehlung sl (it.sale); eine neue Empfehlung gilt nur im gerade bearbeiteten Angebot, sonst „keine …
 - `openSale(id)`
+- `saleAktuell(it)` – Hat jemand anderes die Empfehlung bei offenem Fenster geändert, zeigt es den neuen Stand – sonst überschriebe „Übernehmen“ sie still
 - `mhdList()`
 - `renderMhd()`
 
@@ -846,6 +856,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `masterZusammenfuehren(res, basis)` – Gelesene Zeilen mit den Stammdaten zusammenführen: neue Artikel mit vorgeschlagenen Merkmalen, bestehende nur um Originalbezeichnung (Bezeichnung1), …
 - `masterImportDatei(file)`
 - `openMasterNew(code)`
+- `stammsatzAnlegen(f, err)`
 - `saveItemToMaster(it)` – Artikel-Dialog: aktuellen Artikel als Stammdaten speichern
 
 **Schnittstelle für admin-verwaltung.js**
@@ -1272,13 +1283,14 @@ _STAFL-Plattform · Angebot · Reiter „Sonderangebote“ im Eingabebereich (un
 
 **Fenster „Sonderangebot“: Name, Gültigkeit (Kippschalter Zeitraum ↔ KW), Kundengruppen**
 
-- `oeffnen(z)`
+- `oeffnen(z, fehler)`
 - `fenster(fehler)`
 - `gFilter()`
 - `zeitraum()` – Tage der Gültigkeit unter den Feldern (wie der Server rechnet: KW = Montag bis Sonntag)
 - `tage()`
 - `felderLesen()`
 - `modus(m)`
+- `nichtGespeichert(ex)` – Nach 409 ist der aktuelle Stand geladen.
 - `speichern(b, meldung, fehler)` – Speichern über den Server (Prüfung dort); danach Angebotsliste im Editor und diese Liste neu
 
 ## `app/module/angebot/winab-export.js`
@@ -1351,6 +1363,7 @@ _Design je Angebot (Inhaber 16.11.2026, GR-010)_
 - `rahmen(a)`
 - `satz_im_rahmen(a, spalten, fmt)`
 - `oeffnen(a)`
+- `fremd(name, neu)`
 
 ## `tests/e2e/test_angebote.py`
 
@@ -1622,6 +1635,8 @@ _Einzelangebote (Angebot bearbeiten → Einzelangebote)_
 
 - `ed_count(pg)`
 - `wochenpreis_6835(route)` – Preise rundet der Browser wie der Server: Wochenpreis 6,835 → 6,84; Summe 1,005 € × 100 kg = 101,00 € (nicht 100,00 €)
+- `kollege(hinweis)`
+- `per_mail()`
 
 ## `tests/e2e/test_fehlerpruefung.py`
 
@@ -1667,6 +1682,14 @@ _Mehrere Mitarbeiter bearbeiten den Entwurf gleichzeitig_
 - `sync(pg)`
 - `pin(pg, iid)`
 - `wait_saved(pg)`
+- `liste(c)` – Rückfrage oder Fenster offen, während jemand anderes speichert: der Abgleich ersetzt den Entwurf im Browser.
+- `stand()`
+- `fremd(aendern)` – Erika speichert über ihre eigene Sitzung; das Fenster des Administrators übernimmt es beim nächsten Abgleich.
+- `abgleich(meldung)`
+- `angebote_setzen(aendern)`
+- `eigener_preis(oid, ids)`
+- `tippen_und_klicken(iid, wert, ziel)` – Preis tippen und direkt woanders hinklicken: der erste Klick wirkt, die Eingabe bleibt (R2B-11)
+- `stammsatz(code, name)` – Stammdaten: läuft noch ein Speichern, das an einer fremden Änderung scheitert, geht die nächste Änderung nicht still verloren
 
 ## `tests/e2e/test_hist.py`
 
@@ -1855,6 +1878,20 @@ _Sonderangebote (Angebot → Sonderangebote, module/angebot/sonderangebote.php)_
 - `zeilen(pg)`
 - `kein_ueberlauf(pg)`
 
+**Navigation: Reiter direkt unter „Einzelangebote“**
+
+**Liste**
+
+**Neues Sonderangebot: Kippschalter Zeitraum ↔ KW**
+
+**Artikel aus einem anderen Angebot übernehmen (Auswahl einzelner Artikel)**
+
+**Kopf → „Gültigkeit und Gruppen“**
+
+**Jemand anderes ändert es zwischendurch: nie mit alten Werten überschreiben**
+
+- `fremd(**neu)`
+
 ## `tests/e2e/test_sys.py`
 
 _Setup_
@@ -1869,6 +1906,7 @@ _Setup_
 **Manual price edit**
 
 - `sichtbar(n)` – search/filter in editor – auf das erwartete Ergebnis warten statt fester Wartezeit (Filter greift verzögert)
+- `kopfdaten(feld, wert)`
 
 ## `tests/e2e/test_unterangebote.py`
 

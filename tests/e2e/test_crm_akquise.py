@@ -140,6 +140,10 @@ check('Import: Spalten nach genauer Überschrift – „Firma“ geht vor „Nam
       and d['zeilen'][0]['firma'] == 'Echte Firma GmbH' and d['zeilen'][0]['ort'] == '24103 Kiel', d)
 st, d = M.call('crm_akquise_import', {**IMP, 'grid': [['Name', 'PLZ'], ['Nur Name GmbH', '24103']]})
 check('Import: ohne Spalte „Firma“ gilt „Name“ als Firma', st == 200 and set(d['spalten']) == {'Firma', 'PLZ'} and d['zeilen'][0]['firma'] == 'Nur Name GmbH', d)
+st, d = M.call('crm_akquise_import', {**IMP, 'grid': [['Firma', 'Kontakt-E-Mail', 'Kontakt', 'Kontakttelefon', 'PLZ', 'Ort'], ['Musterfleischerei Nord', '', '', '', 'D-20095', 'Hamburg'],
+                                                      ['Andere Beispiel GmbH', 'chefin@andere.example', 'Frau Andere', '040 5550 77', 'DE 22113', 'Oststeinbek']]})
+check('Import: „Kontakt-E-Mail“ und „Kontakttelefon“ sind E-Mail und Telefon, nicht der Name; „D-20095“ ist 20095 – der Kunde wird erkannt (R3A)', st == 200
+      and d['spalten'] == ['Firma', 'E-Mail', 'Ansprechpartner', 'Telefon', 'PLZ', 'Ort'] and [(z['art'], z['ort']) for z in d['zeilen']] == [('kunde', '20095 Hamburg'), ('neu', '22113 Oststeinbek')], d)
 check('Import: ohne Namen der Liste → 422', M.call('crm_akquise_import', {**IMP, 'quelle': ' '})[0] == 422)
 check('Import: ohne Spalte „Firma“ → 422', M.call('crm_akquise_import', {**IMP, 'grid': [['Ort', 'PLZ'], ['Kiel', '24103']]})[0] == 422)
 check('Import: nur Kopfzeile → 422', M.call('crm_akquise_import', {**IMP, 'grid': [KOPF]})[0] == 422)
@@ -261,6 +265,16 @@ st, d = V.call('crm_akquise_save', {'id': GRILL, 'firma': 'Grillhaus Muster GmbH
                                     'email': 'info@grillhaus-muster.example', 'website': 'grillhaus-muster.example', 'hinweis': 'Kauft bisher beim Großmarkt', 'bereich': 'Gastronomie'})
 check('Firmendaten ändern: gespeichert, Kundenblatt und Stand unberührt', st == 200 and d['kontakt']['telefon'] == '040 5550 111' and d['kontakt']['hinweis'] == 'Kauft bisher beim Großmarkt'
       and d['kontakt']['crm']['interessen'] == INT2 and d['kontakt']['akquise']['stufe'] == 'angebot' and d['kontakt']['akquise']['von'] == ids['vera'], d)
+# Zwei Bearbeiter: „vorher“ = Angaben beim Öffnen; hat sie inzwischen jemand geändert, 409 statt still überschreiben
+AKQ_F = ('firma', 'ansprechpartner', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'website', 'hinweis')
+stand_ = lambda k: {**{f_: k[f_] for f_ in AKQ_F}, 'bereich': k['akquise']['bereich']}
+alt_ = stand_(d['kontakt'])
+assert M.call('crm_akquise_save', {**alt_, 'id': GRILL, 'telefon': '040 5550 222', 'bereich': 'Einzelhandel', 'vorher': alt_})[0] == 200
+st, r_ = V.call('crm_akquise_save', {**alt_, 'id': GRILL, 'strasse': 'Musterstr. 13', 'vorher': alt_})
+check('Firmendaten mit altem Stand gespeichert: 409, Meldung nennt die Felder, neue Fassung dabei, nichts überschrieben', st == 409 and r_.get('code') == 'konflikt' and '(Telefon, Bereich)' in r_.get('error', '')
+      and r_['kontakt']['telefon'] == '040 5550 222' and r_['kontakt']['strasse'] == 'Musterstr. 12', (st, r_))
+st, r_ = V.call('crm_akquise_save', {**alt_, 'id': GRILL})
+check('… ohne „vorher“ (ältere Oberfläche) wie bisher gespeichert (GR-006)', st == 200 and stand_(r_['kontakt']) == alt_, (st, r_))
 check('Firmendaten ändern: ohne Master 403, Master 200, Kontakt im Pool 404, unbekannt 404',
       S.call('crm_akquise_save', {'id': GRILL, 'firma': 'Fremd GmbH'})[0] == 403 and M.call('crm_akquise_save', {'id': STEAK, 'firma': 'Steakhaus Beispiel', 'plz': '22765', 'ort': 'Hamburg', 'bereich': 'Gastronomie'})[0] == 200
       and V.call('crm_akquise_save', {'id': IMBISS, 'firma': 'Probe Imbiss'})[0] == 404 and V.call('crm_akquise_save', {'id': 'iunbekannt', 'firma': 'Neu GmbH'})[0] == 404)
@@ -464,6 +478,18 @@ with sync_playwright() as p:
     check('Interesse steht auf dem Server', bistro['crm']['interessen'] == [{'b': ['Rind', 'Südamerika', 'Kugel', 'Tomahawk', 'frisch'], 't': 'ca. 80 kg pro Woche'}], bistro['crm']['interessen'])
     pg.click('#ku-interessen [data-interesse="0"]'); pg.wait_for_selector('#dlg-interesse[open]')
     check('Interesse bearbeiten: Bausteine und Hinweis vorbelegt, „Entfernen“ sichtbar', marken(pg, '#ie-chips')[:2] == ['Rind', 'Südamerika'] and pg.input_value('#ie-hinweis') == 'ca. 80 kg pro Woche' and pg.is_visible('#ie-entfernen'))
+    pg.dblclick('#ie-entfernen')
+    check('Interesse entfernen fragt nach, auch ein Doppelklick bestätigt nicht', text(pg, '#ie-entfernen') == 'Wirklich entfernen?' and pg.is_visible('#dlg-interesse[open]'))
+    # Liste mit mehr als acht Bausteinen einfügen: nichts geht verloren, der Rest bleibt im Feld
+    pg.fill('#ie-wort', 'Hals, Nacken vom Weiderind, Beinscheibe, Tafelspitz, Bürgermeisterstück')
+    check('Interesse: eingefügte Liste – acht Bausteine, der Rest bleibt im Feld, Hinweis', len(marken(pg, '#ie-chips')) == 8 and pg.input_value('#ie-wort') == 'Tafelspitz, Bürgermeisterstück'
+          and 'Höchstens 8' in text(pg, '#interesse-meldung') and pg.is_hidden('#ie-vorschlag'), (marken(pg, '#ie-chips'), pg.input_value('#ie-wort')))
+    pg.click('#ie-speichern')
+    check('… Speichern verwirft den Rest nicht', pg.is_visible('#dlg-interesse[open]') and pg.input_value('#ie-wort') == 'Tafelspitz, Bürgermeisterstück', pg.input_value('#ie-wort'))
+    pg.click('#ie-chips [data-ie-weg="0"]'); pg.fill('#ie-wort', 'Tafelspitz, Bürgermeisterstück')
+    check('… Platz geschaffen: der nächste rückt nach, der letzte bleibt stehen', marken(pg, '#ie-chips')[-1] == 'Tafelspitz' and pg.input_value('#ie-wort') == 'Bürgermeisterstück', (marken(pg, '#ie-chips'), pg.input_value('#ie-wort')))
+    pg.fill('#ie-wort', 'x' * 41); pg.keyboard.press('Enter')
+    check('Interesse: Baustein über 40 Zeichen wird gemeldet, nicht gekürzt', pg.input_value('#ie-wort') == 'x' * 41 and '40 Zeichen' in text(pg, '#interesse-meldung'))
     pg.click('#dlg-interesse button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-interesse').open")
 
     # Notiz → Stand „In Kontakt“
@@ -482,6 +508,11 @@ with sync_playwright() as p:
     pg.fill('#aq-plz', '2133'); pg.click('#aq-speichern'); pg.wait_for_selector('#akq-meldung.fehler')
     check('Firmendaten: Fehler des Servers steht im Fenster', 'PLZ' in text(pg, '#akq-meldung') or 'Postleitzahl' in text(pg, '#akq-meldung'), text(pg, '#akq-meldung'))
     pg.fill('#aq-plz', '21335'); pg.fill('#aq-email', 'bistro@beispiel.example'); pg.fill('#aq-website', 'bistro-beispiel.example')
+    b_ = next(x for x in dokument('crm-akquise')['liste'] if x['firma'] == 'Bistro Beispiel')
+    assert M.call('crm_akquise_save', {**{f_: b_.get(f_, '') for f_ in (*AKQ_F, 'bereich')}, 'id': b_['id'], 'telefon': '04131 777'})[0] == 200
+    pg.click('#aq-speichern'); pg.wait_for_function("document.querySelector('#akq-meldung').textContent.includes('inzwischen')")
+    check('Firmendaten: inzwischen hat jemand anderes gespeichert – Hinweis, fremde Änderung steht im Formular, eigene bleibt', '(Telefon)' in text(pg, '#akq-meldung')
+          and pg.input_value('#aq-telefon') == '04131 777' and pg.input_value('#aq-email') == 'bistro@beispiel.example', text(pg, '#akq-meldung'))
     pg.click('#aq-speichern'); pg.wait_for_function("!document.querySelector('#dlg-akq-kontakt').open")
     pg.wait_for_function("document.querySelector('.crm-ku-stamm').textContent.includes('bistro@beispiel.example')")
     check('Firmendaten gespeichert: Kundenblatt zeigt E-Mail und Website als Link (https)', pg.get_attribute('.crm-ku-stamm a[target="_blank"]', 'href') == 'https://bistro-beispiel.example'
@@ -541,11 +572,11 @@ with sync_playwright() as p:
     check('Neu angelegt: Kontakt öffnet sich, Ansprechpartner aus den Firmendaten', text(pg, '#kunde-titel') == 'Weinlokal Beispiel' and 'Frau Wein' in text(pg, '.crm-ku-ap'), text(pg, '.crm-ku-ap'))
 
     # Ins CRM übernehmen (zweiter Klick bestätigt)
-    pg.click('[data-akq-uebernehmen]')
-    check('Übernehmen fragt nach: erster Klick ändert nur den Knopf', text(pg, '[data-akq-uebernehmen]') == 'Jetzt ins CRM übernehmen?' and pg.locator('#akq-leiste').count() == 1)
+    pg.dblclick('[data-akq-uebernehmen]')
+    check('Übernehmen fragt nach: erster Klick ändert nur den Knopf, auch ein Doppelklick bestätigt nicht', text(pg, '[data-akq-uebernehmen]') == 'Jetzt ins CRM übernehmen?' and pg.locator('#akq-leiste').count() == 1)
     pg.click('[data-akq-uebernehmen]'); pg.wait_for_function("document.querySelector('#kunde-kicker').textContent.startsWith('Interessent')")
     check('Übernommen: Pop-up zeigt den Interessenten (Kategorie aus dem Bereich, Vertreter des Mitarbeiters), Leiste weg',
-          pg.text_content('#kunde-kicker') == 'Interessent · Gastronomie · Interessent' and 'Vertreter Vera Vertrieb' in text(pg, '#kunde-sub') and pg.locator('#akq-leiste').count() == 0, pg.text_content('#kunde-kicker'))
+          pg.text_content('#kunde-kicker') == 'Interessent · Gastronomie' and 'Vertreter Vera Vertrieb' in text(pg, '#kunde-sub') and pg.locator('#akq-leiste').count() == 0, pg.text_content('#kunde-kicker'))
     pg.click('#kunde-reiter [data-ku-tab="kundenblatt"]')
     check('Übernommen: Kundenblatt nennt die Herkunft aus der Akquise', 'Herkunft' in text(pg, '.crm-ku-stamm') and 'Akquise · Von Hand angelegt' in text(pg, '.crm-ku-stamm'), text(pg, '.crm-ku-stamm'))
     schliessen(pg, (False, 'Weinlokal Beispiel'))
@@ -858,8 +889,8 @@ with sync_playwright() as p:
     check('390 px: ein Kontakt gewählt – nur „Löschen“ (kein „Zusammenfassen“), Fenster ohne seitliches Scrollen', pg.is_visible('#akq-pool-weg') and pg.is_hidden('#akq-pool-zusammen')
           and pg.is_hidden('#akq-pool-haupt-zeile') and breit(pg, "document.querySelector('#dlg-akq-pool')"))
     pg.screenshot(path=os.path.join(SH, 'crm_akquise_pool_pflege_390.png'))
-    pg.click('#akq-pool-weg')
-    check('Löschen fragt nach: erster Klick ändert nur den Knopf', text(pg, '#akq-pool-weg') == '1 Kontakt endgültig löschen?' and WEG2 in [x['id'] for x in dokument('crm-akquise')['liste']])
+    pg.dblclick('#akq-pool-weg')
+    check('Löschen fragt nach: erster Klick ändert nur den Knopf, auch ein Doppelklick bestätigt nicht', text(pg, '#akq-pool-weg') == '1 Kontakt endgültig löschen?' and WEG2 in [x['id'] for x in dokument('crm-akquise')['liste']])
     pg.click('#akq-pool-weg'); pg.wait_for_function("document.querySelector('#crm-toast').textContent === '1 Kontakt aus dem Pool gelöscht.'")
     pg.wait_for_function("document.querySelectorAll('#akq-pool-liste .crm-akq-pz').length === 0")
     check('Gelöscht: Kontakt weg, Auswahl leer', WEG2 not in [x['id'] for x in dokument('crm-akquise')['liste']] and pg.is_hidden('#akq-pool-pflege') and text(pg, '#akq-pool-ziehen') == 'Ziehen')

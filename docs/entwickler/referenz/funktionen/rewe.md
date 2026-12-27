@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 186 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+5 Dateien, 200 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/rewe.php`
 
@@ -10,6 +10,7 @@ _Aktionen: REWE · Vordisposition Dry Aged (Oberfläche rewe.intern, Daten und R
 
 - `rw_rechte(me)`
 - `rw_dauer_auto_vermerken(kw, n)` – Protokoll der automatisch bestellten Daueraufträge (rw_dauer_automatisch)
+- `rw_dauer_festschreiben()` – Vor Änderungen an Dauerauftrag, Kaufbereitschaft oder Zuständigkeit: die fälligen Daueraufträge der geschlossenen Wochen bestellen.
 - `rw_kw_param(standard)`
 - `rw_export_pruefen(schreibend)`
 - `rw_xlsx_senden(inhalt, datei)`
@@ -19,6 +20,7 @@ _Aktionen: REWE · Vordisposition Dry Aged (Oberfläche rewe.intern, Daten und R
 _REWE · Wochenabschluss und Excel für die Warenwirtschaft (Aktionen rewe_abschluss, rewe_export, rewe_erfasst). rw_abschluss: alle Bestellungen einer KW über alle Listen – Zeilen je Markt und Artikel, Summen je …_
 
 - `rw_abschluss(kw)`
+- `rw_abgesagt(w, ww)` – Nach dem Excel abgesagte oder zurückgesetzte Bestellungen: Markt-ID → übergebene Menge.
 - `rw_abschluss_setzen(kw, feld, wert)` – Wochenabschluss vermerken (unter der Sperre): exportiert bzw. in WinAB erfasst
 
 **Excel**
@@ -199,6 +201,9 @@ _STAFL-Plattform · REWE – Oberfläche der Vordisposition Dry Aged_
 - `toast(text, fehlerhaft, aktion)` – Hinweis unten; mit aktion ({text, fn}) zusätzlich ein Knopf (z. B. „Rückgängig“), dann länger sichtbar
 - `fehler(text)`
 - `zeigeAnmeldung()`
+- `zeichne(ziel, html)` – Neu zeichnen, ohne Eingaben zu stören: Aus html wird nur übernommen, was sich gegenüber dem gezeigten Inhalt geändert hat.
+- `kinderAngleichen(alt, neu)`
+- `elementAngleichen(a, n)`
 
 **Kalenderwochen (ISO, „JJJJ-WW“)**
 
@@ -229,6 +234,9 @@ _STAFL-Plattform · REWE – Oberfläche der Vordisposition Dry Aged_
 - `zeileHtml(m)`
 - `ruhendHtml(liste, q, suche)`
 - `sende(id, teil, mitRueck)` – Antwort senden; bei Erfolg Zeile aktualisieren, bei Konflikt neu laden.
+- `senden(m, kw, aenderung, mitRueck)`
+- `sendeMenge(id, artikelId, menge)` – neue Menge eines Artikels: menge(bisher) → neu
+- `frageWeg()` – Rückfrage „Wirklich zurücksetzen?“ beenden
 
 **Märkte und Marktakte**
 
@@ -304,6 +312,9 @@ _REWE (Modul rewe, Oberfläche rewe.intern unter /module/rewe/) – Vordispositi
 - `kw_plus(kw, n)`
 - `neuer_markt(ort, kd, dauer, **extra)` – ── Daueraufträge neu (Inhaber 12.11.2026): Rhythmus 6/8, Pause von–bis, Enddatum, Rechte, automatisch zum Bestellschluss ── Eigene Testmärkte bei Nina (nicht …
 - `wochenmarkt(kw, mid, wer)`
+- `antworte(m_, status, **mehr)`
+- `abschluss7()`
+- `excel7()`
 - `namen(liste)` – ── Team: Mitarbeiter hinzufügen und entfernen (Wunsch des Inhabers 11.11.2026) ──
 - `person(name, liste)`
 - `stamm_roh()`
@@ -311,3 +322,6 @@ _REWE (Modul rewe, Oberfläche rewe.intern unter /module/rewe/) – Vordispositi
 - `warte_auf(pg, js, ms)`
 - `tabelle_buendig(pg, sel)` – Zeilen einer Tabelle, deren Zellen nicht bündig sind: jede Zelle bleibt Tabellenzelle (display: table-cell), Ober- und Unterkante aller Zellen einer Zeile …
 - `anmelden(user, pw, ip, breite, thema, hoehe, ziel, pfad)`
+- `bis(fn, runden)` – ── Eingaben gehen beim Neuzeichnen nicht verloren (R2A-14 bis R2A-18), Team mit zwei Bearbeitern ──
+- `druecke(sel)`
+- `vorversion(r)`

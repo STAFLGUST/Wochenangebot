@@ -135,7 +135,7 @@ with sync_playwright() as pw:
     a.goto(B + '/admin/'); a.wait_for_selector('#screen-auth:not([hidden])')
     a.fill('#au-user', 'admin'); a.fill('#pw1', PW); a.click('#auth-submit'); a.wait_for_selector('#screen-editor:not([hidden])')
     a.goto(B + '/module/sicherheit/'); a.wait_for_selector('#sic-gesamt strong')
-    check('tabs of the security module (Lagebild first)', a.eval_on_selector_all('#sic-tabs [data-tab]:not([hidden])', 'e => e.map(x => x.dataset.tab)')[:3] == ['lage', 'notfall', 'firewall'])
+    check('tabs of the security module (Lagebild first)', a.eval_on_selector_all('#sic-tabs [data-tab]:not([hidden])', 'e => e.map(x => x.dataset.tab)')[:4] == ['lage', 'abwehr', 'notfall', 'firewall'])
     check('overall status shown', a.locator('#sic-gesamt strong').count() == 1 and 'in Ordnung' in a.inner_text('#sic-gesamt'))
     check('timeline chart with 14 days', a.locator('.sic-tl svg g').count() == 14)
     check('suspicious address in table', '203.0.113.9' in a.inner_text('#tab-lage'))

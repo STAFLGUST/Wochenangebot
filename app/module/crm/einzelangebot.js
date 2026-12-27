@@ -13,7 +13,7 @@
   const F = window.STAFL_FORMAT;   // Zahlen und Einheiten wie auf allen Seiten (app/assets/format.js)
   const NFKG = { format: (v) => F.zahl(v, 2, 2) };   // Menge in kg (Einheit steht daneben)
   const STATUS = { entwurf: ['Entwurf', 'info'], freigegeben: ['Im Portal', 'ok'], zurueckgezogen: ['Zurückgezogen', ''] };
-  const E = { key: '', host: null, c: null, daten: null, ed: null, fracht: [], dirty: false, artikel: null, treffer: [], verwerfen: false, loeschen: false };
+  const E = { key: '', host: null, c: null, daten: null, ed: null, fracht: [], dirty: false, artikel: null, treffer: [], verwerfen: false, loeschen: false, vorgang: null };
 
   /* Zahl aus deutscher Eingabe („12,50“, „1.234,5“; bei Mengen auch „1.200“ = 1200) – wie im Eingabebereich */
   function zahl(v, art) {
@@ -43,20 +43,42 @@
     return { kg, sum };
   }
 
+  /* Antwort des Servers; null, wenn inzwischen ein anderer Kunde offen ist – sonst stünde das Angebot des einen beim anderen */
+  async function api(...a) { const key = E.key, r = await E.c.api(...a); return E.key === key ? r : null; }
+  /* Ein Vorgang zur Zeit, der Reiter ist solange gesperrt: ein Doppelklick auf „Speichern“ legte sonst zwei Angebote an, und
+     Eingaben während des Speicherns gingen verloren */
+  async function vorgang(fn) {
+    if (E.vorgang) return;
+    const host = E.host, fokus = document.activeElement, ich = E.vorgang = {};
+    host.inert = true;
+    try { await fn(); } finally {
+      host.inert = false;
+      if (E.vorgang === ich) { E.vorgang = null; if (host.contains(fokus)) fokus.focus(); }
+    }
+  }
+
   /* ---------- Laden ---------- */
   async function liste() {
-    const r = await E.c.api('crm_einzel_liste', null, '&key=' + encodeURIComponent(E.key));
-    if (!E.host || !E.host.isConnected) return;
+    const r = await api('crm_einzel_liste', null, '&key=' + encodeURIComponent(E.key));
+    if (!r || !E.host || !E.host.isConnected) return;
     if (r.status !== 200 || !r.data.ok) { E.host.innerHTML = `<p class="crm-fehler">${E.c.esc(E.c.fehlerText(r, 'Einzelangebote nicht geladen'))}</p>`; return; }
     E.daten = r.data; E.c.einzelListe(E.key, r.data.liste);
     zeichnen();
   }
   async function oeffnen(id) {
-    const r = await E.c.api('crm_einzel_detail', null, '&key=' + encodeURIComponent(E.key) + '&id=' + encodeURIComponent(id));
+    const r = await api('crm_einzel_detail', null, '&key=' + encodeURIComponent(E.key) + '&id=' + encodeURIComponent(id));
+    if (!r) return;
     if (r.status !== 200 || !r.data.ok) { E.c.toast(E.c.fehlerText(r, 'Einzelangebot nicht geladen'), true); return; }
     E.ed = r.data.angebot; E.fracht = r.data.fracht || []; E.dirty = false; E.verwerfen = false; E.loeschen = false;
     E.ed.positions = E.ed.positions.map((p) => ({ ...p, qty: text(p.qty), price: preisText(p.price) }));
+    standMerken();
     zeichnen();
+  }
+  /* „Per E-Mail senden“ schickt den Stand mit, der im Fenster steht – nicht den der Liste, den ein Kollege inzwischen überholt hat */
+  function standMerken() {
+    const zeile = E.ed && E.daten.liste.find((e) => e.id === E.ed.id);
+    if (zeile) zeile.revision = E.ed.revision;
+    E.c.einzelListe(E.key, E.daten.liste);
   }
   async function artikelLaden() {
     if (E.artikel || !darf()) return;
@@ -164,7 +186,8 @@
       // Partie: nur die Nummer zurückschicken – der Server behält seinen Schnappschuss (zuordnen nur im Eingabebereich)
       pos.push({ code: p.code || '', name: String(p.name).trim(), qty, price, notiz: p.notiz || '', ...(p.partie ? { partie: { lot: p.partie.lot } } : {}) });
     }
-    const r = await E.c.api('crm_einzel_save', { key: E.key, id: ed.id || '', revision: ed.revision, titel: ed.titel || '', gueltigBis: ed.gueltigBis || '', hinweis: ed.hinweis || '', positions: pos });
+    const r = await api('crm_einzel_save', { key: E.key, id: ed.id || '', revision: ed.revision, titel: ed.titel || '', gueltigBis: ed.gueltigBis || '', hinweis: ed.hinweis || '', positions: pos });
+    if (!r) return false;
     if (r.status !== 200 || !r.data.ok) { meldung(E.c.fehlerText(r, 'Speichern fehlgeschlagen')); return false; }
     const neu = !ed.id;
     E.ed = { ...r.data.angebot, positions: r.data.angebot.positions.map((p) => ({ ...p, qty: text(p.qty), price: preisText(p.price) })) };
@@ -174,13 +197,15 @@
     return true;
   }
   async function nachLaden() {
-    const r = await E.c.api('crm_einzel_liste', null, '&key=' + encodeURIComponent(E.key));
-    if (r.status === 200 && r.data.ok) { E.daten = r.data; E.c.einzelListe(E.key, r.data.liste); }
+    const r = await api('crm_einzel_liste', null, '&key=' + encodeURIComponent(E.key));
+    if (!r) return;
+    if (r.status === 200 && r.data.ok) { E.daten = r.data; standMerken(); }
     zeichnen();
   }
   async function status(s) {
     if (E.dirty && !(await speichern())) return;
-    const r = await E.c.api('crm_einzel_status', { key: E.key, id: E.ed.id, revision: E.ed.revision, status: s });
+    const r = await api('crm_einzel_status', { key: E.key, id: E.ed.id, revision: E.ed.revision, status: s });
+    if (!r) return;
     if (r.status !== 200 || !r.data.ok) { meldung(E.c.fehlerText(r, 'Status nicht geändert')); return; }
     E.ed = { ...r.data.angebot, positions: r.data.angebot.positions.map((p) => ({ ...p, qty: text(p.qty), price: preisText(p.price) })) };
     E.c.toast(s === 'freigegeben' ? (E.daten.portal ? 'Im Portal freigegeben – der Kunde sieht das Angebot nach der Anmeldung.' : 'Freigegeben – der Kunde hat aber keinen Portalzugang.') : 'Freigabe beendet.');
@@ -188,7 +213,8 @@
   }
   async function loeschen() {
     if (!E.loeschen) { E.loeschen = true; zeichnen(); return; }
-    const r = await E.c.api('crm_einzel_loeschen', { key: E.key, id: E.ed.id });
+    const r = await api('crm_einzel_loeschen', { key: E.key, id: E.ed.id });
+    if (!r) return;
     if (r.status !== 200 || !r.data.ok) { meldung(E.c.fehlerText(r, 'Nicht gelöscht')); return; }
     E.c.toast(`Einzelangebot ${E.ed.nr} gelöscht.`);
     E.ed = null; E.dirty = false; E.loeschen = false;
@@ -211,14 +237,16 @@
   document.addEventListener('click', async (e) => {
     if (!E.host || !E.host.contains(e.target)) return;
     const t = e.target;
-    const o = t.closest('[data-ez-oeffnen]'); if (o) { await artikelLaden(); oeffnen(o.dataset.ezOeffnen); return; }
+    const o = t.closest('[data-ez-oeffnen]'); if (o) { vorgang(async () => { await artikelLaden(); await oeffnen(o.dataset.ezOeffnen); }); return; }
     const tr = t.closest('[data-ez-treffer]'); if (tr) { hinzufuegen(E.treffer[+tr.dataset.ezTreffer]); return; }
     const weg = t.closest('[data-ez-weg]'); if (weg) { E.ed.positions.splice(+weg.dataset.ezWeg, 1); geaendert(); zeichnen(); return; }
-    const st = t.closest('[data-ez-status]'); if (st) { status(st.dataset.ezStatus); return; }
+    const st = t.closest('[data-ez-status]'); if (st) { vorgang(() => status(st.dataset.ezStatus)); return; }
     const a = (t.closest('[data-ez]') || {}).dataset;
     if (!a || !a.ez) return;
     if (a.ez === 'neu') {
+      const key = E.key;
       await artikelLaden();
+      if (E.key !== key) return;
       E.ed = { id: '', revision: 0, titel: '', gueltigBis: plus(7), hinweis: '', positions: [], status: 'entwurf', gesendet: [] };
       E.fracht = []; E.dirty = false; zeichnen();
       const s = $('#ez-suche'); if (s) s.focus();
@@ -226,8 +254,8 @@
     }
     if (a.ez === 'liste') { if (E.dirty && !E.verwerfen) { E.verwerfen = true; zeichnen(); return; } E.ed = null; E.dirty = false; E.verwerfen = false; zeichnen(); return; }
     if (a.ez === 'frei') { hinzufuegen(null); return; }
-    if (a.ez === 'speichern') { speichern(); return; }
-    if (a.ez === 'loeschen') { loeschen(); return; }
+    if (a.ez === 'speichern') { vorgang(speichern); return; }
+    if (a.ez === 'loeschen') { if (!E.loeschen || e.detail < 2) vorgang(loeschen); return; }
     if (a.ez === 'mail') E.c.senden(E.ed.id);   // Fenster „Angebot senden“ (senden.js) mit diesem Angebot
   });
 
@@ -235,7 +263,7 @@
     /* Reiter zeichnen; beim Wechsel des Kunden beginnt alles neu, sonst bleibt der Stand (auch ungespeicherte Eingaben) */
     zeichne(host, key, c) {
       E.c = c;
-      if (E.key !== key) Object.assign(E, { key, daten: null, ed: null, fracht: [], dirty: false, verwerfen: false, loeschen: false });
+      if (E.key !== key) Object.assign(E, { key, daten: null, ed: null, fracht: [], dirty: false, verwerfen: false, loeschen: false, vorgang: null });
       E.host = host;
       if (E.daten) zeichnen(); else { host.innerHTML = '<p class="crm-leer">Einzelangebote werden geladen …</p>'; liste(); }
     },

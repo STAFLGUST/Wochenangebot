@@ -5,7 +5,7 @@
    je Artikel ein kleiner farbiger Hinweis „▼ 2,00“ / „▲ 1,00“ / „neu“ und die Legende; Darstellung „pfeil“ (Inhaber 20.11.2026,
    Zusatzversion) zeigt statt des Betrags nur einen Pfeil, je stufe 30°, 60° oder 90° gegen die Waagerechte geneigt. Ohne Vergleich
    liefern html() und legende() '' – die Seite bleibt wie bisher. Lage und Größe regeln app.css (Bildschirm) und angebot-druck.css (Druck).
-   Schnittstelle: window.Vorwoche = { setzen(vorwoche, modus), aktiv(), geaendert(it), html(it, cls), legende(vor, nach) },
+   Schnittstelle: window.Vorwoche = { setzen(vorwoche, modus), aktiv(), geaendert(it), html(it, cls), legende(vor, nach, alle) },
    modus = 'vorwoche' | 'aenderungen' | 'pfeil'. */
 (function (root) {
   'use strict';
@@ -29,10 +29,10 @@
         : [pfeil ? pfeilSVG(a.art, a.stufe) : `${a.d < 0 ? '▼' : '▲'} ${zahl(Math.abs(a.d))}`, `${a.d < 0 ? 'günstiger' : 'teurer'} um ${um} (${kw}: ${zahl(a.alt)} €/kg)`];
       return `<span class="vw vw-${a.art}${pfeil && a.art !== 'neu' ? ' vw-pfeil' : ''}${cls ? ' ' + cls : ''}" title="${lang}"><span aria-hidden="true">${zeichen}</span><span class="sr-only">${lang}</span></span>`;
     },
-    /* Legende, von vor/nach umrahmt (z. B. Trenner); ohne Vergleich '' */
-    legende(vor = '', nach = '') {
+    /* Legende, von vor/nach umrahmt (z. B. Trenner); ohne Vergleich ''. alle: die Ansicht zeigt auch Artikel ohne Änderung (Merkliste) */
+    legende(vor = '', nach = '', alle = false) {
       if (!vw) return '';
-      const kopf = `${nur ? 'Nur Änderungen' : 'Veränderung'} zur KW ${Number(vw.kw)}:`;
+      const kopf = `${nur && !alle ? 'Nur Änderungen' : 'Veränderung'} zur KW ${Number(vw.kw)}:`;
       const ab = (vw.stufen || []).map((g) => 'ab ' + root.STAFL_FORMAT.zahl(g, 0, 1) + ' %').join(' / ');
       return `${vor}<span class="vw-leg">${kopf} ${pfeil
         ? `<span class="vw vw-teurer vw-pfeil">${pfeilSVG('teurer', 3)} teurer</span> <span class="vw vw-guenstiger vw-pfeil">${pfeilSVG('guenstiger', 3)} günstiger</span> <span class="vw vw-neu">neu</span> · steiler = stärker${ab ? ` (${ab})` : ''}`

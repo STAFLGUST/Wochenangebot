@@ -185,10 +185,11 @@ function hr_zeit_planen(array $e, ?array $me = null): array
     $tage = []; $gleich = 0; $abweichend = [];
     foreach ($l['eintraege'] as $x) {
         if (isset($mehrdeutig[$x['wer']]) || isset($eigeneZeilen[$x['wer']])) continue;
-        $pid = isset($zu[$x['wer']]) ? $zu[$x['wer']]['id'] : 'neu:' . $x['wer'];
+        $p = $zu[$x['wer']] ?? null;
+        $pid = $p ? $p['id'] : 'neu:' . $x['wer'];
         $code = $x['art'] . ($x['abzug'] ? '!' : '');
         for ($d = $x['von']; $d <= $x['bis']; $d = hr_plus($d, 1)) {
-            if (hr_wochentag($d) > 5 || hr_feiertag($d) !== null) continue;
+            if (hr_feiertag($d) !== null || (hr_wochentag($d) > 5 && !($p && hr_arbeitstag($p, $d)))) continue;   // Wochenende nur, wenn der Mitarbeiter dann arbeitet
             if (isset($belegt[$pid][$d])) {
                 if ($belegt[$pid][$d] === $x['art']) $gleich++;
                 else $abweichend[] = [$l['personen'][$x['wer']]['name'], $d, $belegt[$pid][$d], $x['art'], isset($korrigiert[$pid][$d])];
@@ -236,7 +237,7 @@ function hr_zeit_vorschau(array $e, array $me): array
     $proPerson = [];
     foreach ($pl['neuE'] as $x) {
         $k = $x['art'] . (!empty($x['urlaubAbzug']) ? '!' : '');
-        $proPerson[$x['person']][$k] = ($proPerson[$x['person']][$k] ?? 0) + count(hr_tage(['arbeitstage' => [1, 2, 3, 4, 5]], $x['von'], $x['bis']));
+        $proPerson[$x['person']][$k] = ($proPerson[$x['person']][$k] ?? 0) + count(hr_tage($pl['personen'][$x['person']] ?? ['arbeitstage' => [1, 2, 3, 4, 5]], $x['von'], $x['bis']));
     }
     foreach ($proPerson as $pid => $arten) {
         $n['neu']++;
@@ -244,7 +245,7 @@ function hr_zeit_vorschau(array $e, array $me): array
         foreach (['U' => 'Urlaub', 'K' => 'Krank', 'K!' => 'Krank (in der Zeiterfassung vom Urlaub abgezogen)', 'G' => 'Gleittag'] as $k => $txt) if (!empty($arten[$k])) $t[] = "$txt {$arten[$k]} " . ($arten[$k] === 1 ? 'Tag' : 'Tage');
         $z[] = ['art' => 'neu', 'schluessel' => 'Abwesenheiten', 'name' => $namen[$pid] ?? $pid, 'text' => implode(' · ', $t)];
     }
-    if ($pl['alt']) { $n['entfaellt'] += count($pl['alt']); $z[] = ['art' => 'entfaellt', 'schluessel' => 'Abwesenheiten', 'name' => 'frühere Übernahme', 'text' => count($pl['alt']) . ' Einträge der letzten Übernahme aus der Zeiterfassung werden ersetzt']; }
+    if ($pl['alt']) { $n['entfaellt'] += count($pl['alt']); $z[] = ['art' => 'entfaellt', 'schluessel' => 'Abwesenheiten', 'name' => 'frühere Übernahme', 'text' => plural_de(count($pl['alt']), 'Eintrag der letzten Übernahme aus der Zeiterfassung wird', 'Einträge der letzten Übernahme aus der Zeiterfassung werden') . ' ersetzt']; }
     $abw = [];
     foreach ($pl['abweichend'] as [$name, $d, $ist, $neu, $korr]) $abw[$name][$korr ? 1 : 0][] = hr_de($d) . " ($ist statt $neu)";
     foreach ($abw as $name => $je) foreach ($je as $korr => $tage) {
@@ -253,12 +254,13 @@ function hr_zeit_vorschau(array $e, array $me): array
             . implode(', ', array_slice($tage, 0, 10)) . (count($tage) > 10 ? ' …' : '')];
     }
     foreach ($l['fehler'] as $f) { $n['fehler']++; $z[] = ['art' => 'fehler', 'zeile' => $f['zeile'], 'schluessel' => $f['schluessel'], 'name' => '', 'text' => $f['text']]; }
-    $h = [['stufe' => 'info', 'text' => 'Abwesenheitsbericht ' . ($l['von'] ? hr_de($l['von']) . '–' . hr_de($l['bis']) : '') . ': ' . count($l['personen']) . ' Mitarbeiter, ' . count($l['eintraege']) . ' Abwesenheiten (ohne Feiertage).']];
-    if ($pl['gleich']) $h[] = ['stufe' => 'info', 'text' => $pl['gleich'] . ' Tage sind schon gleich eingetragen (Antrag, Personalstelle oder Excel-Planung) und bleiben, wie sie sind.'];
+    $h = [['stufe' => 'info', 'text' => 'Abwesenheitsbericht ' . ($l['von'] ? hr_de($l['von']) . '–' . hr_de($l['bis']) : '') . ': ' . count($l['personen']) . ' Mitarbeiter, ' . plural_de(count($l['eintraege']), 'Abwesenheit', 'Abwesenheiten') . ' (ohne Feiertage).']];
+    if ($pl['gleich']) $h[] = ['stufe' => 'info', 'text' => ($pl['gleich'] === 1 ? '1 Tag ist schon gleich eingetragen (Antrag, Personalstelle oder Excel-Planung) und bleibt, wie er ist.'
+        : $pl['gleich'] . ' Tage sind schon gleich eingetragen (Antrag, Personalstelle oder Excel-Planung) und bleiben, wie sie sind.')];
     if ($pl['abtFremd']) $h[] = ['stufe' => 'warn', 'text' => 'Nicht in den Stammdaten (Stammdaten → Abteilungen), daher nicht übernommen: Abteilung '
         . implode(', ', array_map(function ($a) { return "„{$a}“"; }, $pl['abtFremd'])) . '. Bitte dort anlegen oder im Mitarbeiter wählen.'];
     if ($l['unbekannt']) $h[] = ['stufe' => 'warn', 'text' => 'Nicht übernommen (unbekannte Arten): ' . implode(', ', array_map(function ($k, $v) { return "„{$k}“ ({$v}×)"; }, array_keys($l['unbekannt']), $l['unbekannt'])) . '.'];
-    $h[] = ['stufe' => 'info', 'text' => 'Übernommene Einträge gelten als genehmigt. „Krank ohne AU“ mit „Abgezogen vom Urlaub“ zählt wie in der Zeiterfassung gegen den Urlaubsanspruch.'];
+    $h[] = ['stufe' => 'info', 'text' => 'Übernommene Einträge gelten als genehmigt. „Krank ohne AU“ mit „Abgezogen vom Urlaub“ wird als Krank übernommen und zählt hier nicht gegen den Urlaub.'];
     return ['zahlen' => $n, 'zeilen' => array_slice($z, 0, 500), 'hinweise' => $h, 'stand' => $pl['stand']];
 }
 
@@ -292,8 +294,8 @@ function hr_zeit_uebernehmen(array $e, array $me): array
             }, $pl['neuE']));
             hr_abwesenheiten_schreiben($abw);
             $q = s($e['quelle'] ?? '', 120) ?? '';
-            audit('hr', 'HR: Abwesenheiten aus der Zeiterfassung übernommen' . ($q !== '' ? " ($q)" : '') . ': ' . count($pl['neu']) . ' neue Mitarbeiter ohne Anmeldung, '
-                . count($pl['neuE']) . ' Einträge' . ($pl['alt'] ? ', ' . count($pl['alt']) . ' frühere ersetzt' : ''));
+            audit('hr', 'HR: Abwesenheiten aus der Zeiterfassung übernommen' . ($q !== '' ? " ($q)" : '') . ': ' . plural_de(count($pl['neu']), 'neuer Mitarbeiter', 'neue Mitarbeiter') . ' ohne Anmeldung, '
+                . plural_de(count($pl['neuE']), 'Eintrag', 'Einträge') . ($pl['alt'] ? ', ' . count($pl['alt']) . ' frühere ersetzt' : ''));
             return $v;
         });
     });

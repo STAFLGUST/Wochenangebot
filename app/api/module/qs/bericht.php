@@ -8,7 +8,8 @@ declare(strict_types=1);
                 ist oder schon einen Nachweis hat; Nachweise nach dem Stichtag zählen nicht. Versäumte Perioden als
                 zusammenhängende Bereiche. Längere Intervalle: Fristenkette (erste Fälligkeit bzw. letzter Nachweis +
                 Intervall) mit eingehalten, verspätet (Tage), überfällig zum Stichtag, noch nie geprüft – im Zeitraum
-                fällig oder in ihn hinein überfällig. „Bei Bedarf“ und inaktive Prüfungen: nur Nachweise.
+                fällig oder in ihn hinein überfällig. „Bei Bedarf“ und inaktive Prüfungen: nur Nachweise. Wurde das Intervall
+                geändert, steht je Intervall eine Zeile („bis …“, „ab …“, qs_intervall_abschnitte).
      Abweichungen  Nachweise mit Ergebnis „Abweichung“ im Zeitraum mit der zugehörigen Maßnahme; stornierte Nachweise zählen nie
                 (nur ihre Anzahl wird genannt).
      Maßnahmen  erfasst bis zum Stichtag und im Zeitraum noch offen oder abgeschlossen (Status: Stand heute).
@@ -41,17 +42,9 @@ function qs_bericht_monate(string $von, string $bis): array
 /* Kalender-Intervall: Perioden im Zeitraum, erfüllt/versäumt je Monat, versäumte Bereiche [erste, letzte, Anzahl] */
 function qs_bericht_kalender(array $p, array $eigene, string $von, string $bis, string $heute): array
 {
-    $iv = (string)$p['intervall']; $art = QS_KALENDER[$iv];
     $out = ['faellig' => 0, 'erfuellt' => 0, 'versaeumt' => 0, 'bereiche' => [], 'monate' => []];
-    $erledigt = [];
-    foreach ($eigene as $n) if ($n['datum'] <= $bis) $erledigt[qs_periode($art, $n['datum'])] = true;
-    $ab = (string)($p['start'] ?? '') ?: ortstag((string)($p['erstellt']['t'] ?? $heute));
-    $vonAb = max($von, $ab);
-    if ($vonAb > $bis) return $out;
     $lauf = null;
-    foreach (qs_perioden($iv, $vonAb, $bis) as [$per, $ende]) {
-        $ok = isset($erledigt[$per]);
-        if (!$ok && !($ende <= $bis && $ende < $heute)) continue;   // laufende Periode ohne Nachweis zählt (noch) nicht
+    foreach (qs_perioden_bewertet($p, $eigene, $von, $bis, $heute) as [$per, $ende, $ok]) {   // laufende Periode ohne Nachweis zählt (noch) nicht
         $m = substr(min($ende, $bis), 0, 7);
         $out['monate'][$m] = ['f' => ($out['monate'][$m]['f'] ?? 0) + 1, 'e' => ($out['monate'][$m]['e'] ?? 0) + ($ok ? 1 : 0)];
         $out['faellig']++;
@@ -109,28 +102,33 @@ function qs_bericht_daten(array $stamm, array $dokumente, array $handbuch, array
     /* Prüfplan */
     usort($plan, function ($a, $b) { return qs_nat_cmp((string)$a['kapitel'], (string)$b['kapitel']) ?: strnatcasecmp((string)$a['titel'], (string)$b['titel']); });
     $pruefungen = [];
+    $abschnitte = [];   // je Intervall einer Prüfung eine Zeile, bewertet wie damals
     foreach ($plan as $p) {
         $eigene = $np[$p['id']] ?? [];
-        $imZ = array_values(array_filter($eigene, function ($n) use ($imZeitraum) { return $imZeitraum((string)$n['datum']); }));
+        if (!empty($p['aktiv'])) $kz['pruefungen']++;
+        foreach (empty($p['aktiv']) ? [[$p, $eigene, '', '']] : qs_intervall_abschnitte($p, $eigene) as $a) if ($a[2] <= $bis && ($a[3] === '' || $a[3] >= $von)) $abschnitte[] = $a;
+    }
+    foreach ($abschnitte as [$p, $eigene, $seit, $ende]) {
+        $imZ = array_values(array_filter($eigene, function ($n) use ($imZeitraum, $seit) { return $n['datum'] >= $seit && $imZeitraum((string)$n['datum']); }));
         $iv = (string)($p['intervall'] ?? '');
         $art = empty($p['aktiv']) ? 'inaktiv' : (isset(QS_KALENDER[$iv]) ? 'kalender' : (isset(QS_ROLLEND[$iv]) ? 'rollend' : 'anlass'));
         if ($art === 'inaktiv' && !$imZ) continue;
-        $row = ['id' => $p['id'], 'kapitel' => (string)$p['kapitel'], 'titel' => (string)$p['titel'], 'intervall' => $iv, 'intervallText' => QS_INTERVALLE[$iv] ?? $iv,
-                'art' => $art, 'zustaendig' => (string)($p['zustaendig'] ?? ''),
+        $gilt = trim(($seit !== '' ? 'ab ' . qs_de($seit) : '') . ($ende !== '' ? ' bis ' . qs_de($ende) : ''));
+        $row = ['id' => $p['id'], 'kapitel' => (string)$p['kapitel'], 'titel' => (string)$p['titel'], 'intervall' => $iv, 'intervallText' => (QS_INTERVALLE[$iv] ?? $iv) . ($gilt !== '' ? ", $gilt" : ''),
+                'gilt' => $gilt, 'art' => $art, 'zustaendig' => (string)($p['zustaendig'] ?? ''),
                 'ausfuehrende' => array_values(array_filter(array_map(function ($i) use ($namen) { return $namen[$i] ?? ''; }, (array)($p['ausfuehrende'] ?? [])))),
                 'nachweise' => count($imZ), 'abweichungen' => count(array_filter($imZ, function ($n) { return $n['ergebnis'] === 'abweichung'; })),
                 'monate' => [], 'faellig' => null, 'erfuellt' => null, 'versaeumt' => null, 'bereiche' => [], 'fristen' => []];
         foreach ($imZ as $n) { $m = substr((string)$n['datum'], 0, 7); $row['monate'][$m]['n'] = ($row['monate'][$m]['n'] ?? 0) + 1; }
         if ($art === 'kalender') {
-            $k = qs_bericht_kalender($p, $eigene, $von, $bis, $heute);
+            $k = qs_bericht_kalender($p, $eigene, $von, $ende !== '' ? min($bis, $ende) : $bis, $heute);
             foreach ($k['monate'] as $m => $x) $row['monate'][$m] = ($row['monate'][$m] ?? []) + $x;
             $row['faellig'] = $k['faellig']; $row['erfuellt'] = $k['erfuellt']; $row['versaeumt'] = $k['versaeumt']; $row['bereiche'] = $k['bereiche'];
             $kz['faellig'] += $k['faellig']; $kz['erfuellt'] += $k['erfuellt']; $kz['versaeumt'] += $k['versaeumt'];
         } elseif ($art === 'rollend') {
-            $row['fristen'] = qs_bericht_fristen($p, $eigene, $von, $bis);
+            $row['fristen'] = qs_bericht_fristen($p, $eigene, $von, $ende !== '' ? min($bis, $ende) : $bis);
             foreach ($row['fristen'] as $f) { $kz['fristen']++; $kz[$f['status']]++; }
         }
-        if ($art !== 'inaktiv') $kz['pruefungen']++;
         $kz['nachweise'] += $row['nachweise']; $kz['abweichungen'] += $row['abweichungen'];
         $pruefungen[] = $row;
     }
@@ -234,7 +232,7 @@ function qs_bericht_periode(string $art, string $per): string
 }
 function qs_bericht_monat(string $m): string { return ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'][(int)substr($m, 5, 2) - 1] . ' ' . substr($m, 2, 2); }
 function qs_xl_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv($n - 1, 26)) $s = chr(65 + ($n - 1) % 26) . $s; return $s; }
-function qs_xl_text(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES, 'UTF-8'); }
+function qs_xl_text(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8'); }
 /* Stile: 0 Standard, 1 Kopfzeile, 2 Titel, 3 Hinweis, 4 fett, 5 Prozent, 6 Text mit Umbruch */
 function qs_xl_stile(): string
 {

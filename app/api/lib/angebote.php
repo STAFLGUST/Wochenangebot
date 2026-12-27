@@ -508,12 +508,13 @@ function draft_conflict(?array $draft): void
 /* ---------------- Veröffentlichen und Änderungsliste (Schnittstelle des Angebots) ----------------
    Eine Stelle für die Aktion publish (Eingabebereich, ältere Fenster, Tests) und das Modul Versand (versand_veroeffentlichen):
    $modell = null veröffentlicht den gespeicherten Entwurf – das Modul Versand hat das Modell des Editors nicht. $revision
-   (null = ungeprüft) muss zur Revision des Entwurfs passen, sonst 409 (draft_conflict). Rechte prüft der Aufrufer (GR-103). */
-function angebot_veroeffentlichen(?array $modell, $revision): array
+   (null = ungeprüft) muss zur Revision des Entwurfs passen, sonst 409 (draft_conflict). $wocheFragen: liegt die Woche vor der
+   veröffentlichten, 409 „woche_zurueck“ – der Aufrufer fragt nach und ruft dann ohne auf. Rechte prüft der Aufrufer (GR-103). */
+function angebot_veroeffentlichen(?array $modell, $revision, bool $wocheFragen = false): array
 {
     global $CFG;
     $keep = (int)$CFG['keep_versions'];
-    return with_lock('entwurf', function () use ($modell, $revision, $keep) {
+    return with_lock('entwurf', function () use ($modell, $revision, $wocheFragen, $keep) {
         $dr = store_read('entwurf');
         if ($revision !== null && (int)$revision !== draft_rev($dr)) draft_conflict($dr);
         $prev = store_read('angebot');
@@ -525,6 +526,11 @@ function angebot_veroeffentlichen(?array $modell, $revision): array
             $modell = $dr ?: $prev;
         }
         $model = clean_model($modell, true);
+        if ($wocheFragen && $prev) {
+            [$neu, $alt] = array_map(fn($m) => [(int)($m['meta']['year'] ?? 0), (int)($m['meta']['week'] ?? 0)], [$model, $prev]);
+            if ($neu < $alt) respond(['ok' => false, 'code' => 'woche_zurueck', 'revision' => draft_rev($dr),
+                'error' => "KW {$neu[1]}/{$neu[0]} liegt vor der veröffentlichten KW {$alt[1]}/{$alt[0]}. Stimmt das Jahr? Ein gespeicherter Stand der KW {$neu[1]}/{$neu[0]} wird ersetzt."], 409);
+        }
         $unter = unterangebote_veroeffentlichen();   // zuerst: Design-Schnappschuss und Vorwoche lösen mit den neuen Regeln auf
         $model = unterangebote_bereinigen($model);
         $staende = design_staende($model);   // Design je Angebot als Schnappschuss (module/angebot/design.php, GR-106)

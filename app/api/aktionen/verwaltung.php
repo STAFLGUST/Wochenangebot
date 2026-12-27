@@ -228,6 +228,7 @@ switch ($action) {
                 $besch = s($b['beschreibung'] ?? '', 160) ?? '';
                 $neu = $id === '';
                 if (!$neu && !in_array($id, PERM_ROLES, true) && !isset($eigene[$id])) fail('Rolle nicht gefunden.', 404);
+                if (!$neu && isset($b['stand']) && $b['stand'] !== rolle_stand($id, $alt)) fail('Diese Rolle wurde inzwischen von jemand anderem geändert.', 409);   // ohne „stand“ (ältere Oberfläche) wie bisher
                 foreach (array_merge(['admin'], PERM_ROLES, array_keys($eigene)) as $r) {
                     if ($r !== $id && mb_strtolower(rolle_name($r)) === mb_strtolower($name)) throw new InvalidArgumentException('Eine Rolle mit dem Namen „' . $name . '“ gibt es bereits.');
                 }
@@ -369,6 +370,7 @@ switch ($action) {
                 $i = user_find($users, $id);
                 if ($i === null) fail('Mitarbeiter nicht gefunden.', 404);
                 $old = $users[$i];
+                if (is_string($b['stand'] ?? null) && $b['stand'] !== nutzer_stand($old)) fail('Dieser Mitarbeiter wurde inzwischen geändert. Bitte neu laden und die Änderung wiederholen.', 409);
                 if ($id === $me['id'] && !$zugang) throw new InvalidArgumentException('Den eigenen Zugang können Sie nicht entfernen.');
                 // Anmeldung neu einrichten: nur mit neuem Passwort (das bisherige ist unbrauchbar)
                 if ($zugang && !nutzer_hat_zugang($old) && !$setPw && !oidc_modus()) throw new InvalidArgumentException('Für die Anmeldung bitte ein Passwort festlegen.');

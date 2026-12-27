@@ -521,9 +521,16 @@ function hr_mail_anstossen(): void
     }
 }
 
+/* Stand des Formulars „E-Mails“ (hr_stand): nur was dort eingestellt wird, nicht der Vermerk der automatischen Versände */
+function hr_mail_stand(array $m): string
+{
+    $st = $m['steuerberater'];
+    return hr_stand([$m['monat']['an'], $m['test'], $m['geburtstag']['an'], $st['an'], $st['adresse'], $st['tag']]);
+}
+
 /* Einstellungen speichern (Verwaltung → Urlaub). Einschalten setzt den Stand so, dass der erste automatische Versand
    erst zum nächsten Termin kommt (Monatsübersicht: nächster Monatsbeginn; Steuerberater: ist der Tag schon vorbei, nächster
-   Monat). Rückgabe: [alte, neue Einstellungen]. */
+   Monat). „stand“ (hr_mail_stand beim Laden) passt nicht mehr: 409. Rückgabe: [alte, neue Einstellungen]. */
 function hr_mail_speichern(array $b): array
 {
     $bool = function ($v, string $was) { if (!is_bool($v)) throw new InvalidArgumentException("$was: bitte ja oder nein angeben."); return $v; };
@@ -547,9 +554,11 @@ function hr_mail_speichern(array $b): array
     $gebAn = is_array($b['geburtstag'] ?? null) ? $bool($b['geburtstag']['an'] ?? false, 'Geburtstagsmails') : null;
     $tag = $st['tag'] ?? HR_STB_TAG_STANDARD;
     if (!is_int($tag) || $tag < 1 || $tag > 28) throw new InvalidArgumentException('Versandtag für den Steuerberater: bitte einen Tag von 1 bis 28 wählen.');
-    return with_lock('hr-einstellungen', function () use ($monatAn, $testAn, $testAdr, $stbAn, $stbAdr, $tag, $gebAn) {
+    $stand = $b['stand'] ?? '';
+    return with_lock('hr-einstellungen', function () use ($monatAn, $testAn, $testAdr, $stbAn, $stbAdr, $tag, $gebAn, $stand) {
         $d = store_read('hr-einstellungen') ?? [];
         $alt = hr_mail_einst($d);
+        if ($stand !== '' && $stand !== hr_mail_stand($alt)) fail('Die E-Mail-Einstellungen wurden inzwischen von jemand anderem geändert. Bitte die Seite neu laden und Ihre Änderung erneut eintragen.', 409);
         [$vor, $dies] = hr_mail_monate();
         $standMonat = $alt['monat']['stand'];
         if ($monatAn && !$alt['monat']['an']) $standMonat = max($standMonat, $vor);
@@ -571,7 +580,7 @@ function hr_mail_aus(): array
     $m = hr_mail_einst($d);
     [$mit, $ohne] = hr_mail_empfaenger();
     [$erinnerung, $erinnerungOhne] = hr_erinnerung_kandidaten();
-    return ['einst' => $m, 'naechste' => hr_mail_naechste($m), 'empfaenger' => count($mit), 'ohneAdresse' => $ohne,
+    return ['einst' => $m, 'einstStand' => hr_mail_stand($m), 'naechste' => hr_mail_naechste($m), 'empfaenger' => count($mit), 'ohneAdresse' => $ohne,
             'erinnerung' => count($erinnerung), 'erinnerungOhneAdresse' => $erinnerungOhne, 'postfach' => mail_cfg_intern() !== null,
             'monate' => hr_mail_monate(), 'geburtstage' => count(hr_geburtstag_personen()), 'verlauf' => array_slice(is_array($d['mailVerlauf'] ?? null) ? $d['mailVerlauf'] : [], 0, 15)];
 }

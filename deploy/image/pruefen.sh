@@ -26,7 +26,9 @@ VERSION="$(docker run --rm "$BILD" dpkg-query -W -f '${Version}' libapache2-mod-
 echo "Info: libapache2-mod-auth-openidc $VERSION"
 
 # Anwendung in beiden Images mit Testdaten starten und Antworten vergleichen
-ARBEIT="$(mktemp -d)"; trap 'docker rm -f wa-basis wa-bild >/dev/null 2>&1; rm -rf "$ARBEIT"' EXIT
+ARBEIT="$(mktemp -d)"
+# Unterordner der Testdaten legt der Webserver im Container an (uid 33) – aufräumen kann sie nur root
+trap 'docker rm -f wa-basis wa-bild >/dev/null 2>&1; docker run --rm --user 0 --entrypoint rm -v "$ARBEIT:/arbeit" "$BILD" -rf /arbeit/basis /arbeit/bild >/dev/null 2>&1; rm -rf "$ARBEIT"' EXIT
 for name in basis bild; do
   mkdir -p "$ARBEIT/$name"; cp -r "$REPO/tests/fixtures/data-seed" "$ARBEIT/$name/data"; chmod -R a+rwX "$ARBEIT/$name/data"
 done

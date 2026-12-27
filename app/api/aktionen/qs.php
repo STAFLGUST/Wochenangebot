@@ -57,7 +57,7 @@ switch ($action) {
                                   'verfahren' => may($me, 'qs.verfahren_sehen')],
                      'arten' => QS_ARTEN, 'gelenkt' => QS_GELENKT, 'verStatus' => QS_VER_STATUS, 'intervalle' => QS_INTERVALLE, 'ergebnisse' => QS_ERGEBNIS,
                      'quellen' => QS_QUELLEN, 'bewertungen' => QS_BEWERTUNG, 'massnStatus' => QS_MASSN_STATUS,
-                     'kapitel' => $stamm['kapitel'], 'personen' => $stamm['personen'], 'einstellungen' => $stamm['einstellungen'], 'mitarbeiter' => qs_mitarbeiter(),
+                     'rev' => $stamm['rev'], 'kapitel' => $stamm['kapitel'], 'personen' => $stamm['personen'], 'einstellungen' => $stamm['einstellungen'], 'mitarbeiter' => qs_mitarbeiter(),
                      'dokumente' => array_map(function ($d) use ($monate, $heute, $me) { return qs_dok_aus($d, $monate, $heute, $me); }, $dokumente),
                      'ablageZahlen' => qs_ablage_uebersicht($dokumente), 'eingangZahl' => may($me, 'qs.bearbeiten') ? qs_ablage_belegt(null, qs_ablage_zahlen()) : 0,
                      'handbuch' => $handbuch,
@@ -81,7 +81,7 @@ switch ($action) {
                 $csv = qs_csv_pruefplan($daten, $namen); $name = 'QM-Pruefplan';
             }
             else { $daten = qs_sichtbar($me, 'massnahmen')['massnahmen']; $csv = qs_csv_massnahmen($daten); $name = 'QM-Massnahmen'; }
-            audit('qs', 'QM-System: ' . ['dokumente' => 'Dokumentenliste', 'pruefplan' => 'Prüfplan', 'massnahmen' => 'Maßnahmen'][$liste] . ' als CSV heruntergeladen (' . count($daten) . ' Einträge)');
+            audit('qs', 'QM-System: ' . ['dokumente' => 'Dokumentenliste', 'pruefplan' => 'Prüfplan', 'massnahmen' => 'Maßnahmen'][$liste] . ' als CSV heruntergeladen (' . plural_de(count($daten), 'Eintrag', 'Einträge') . ')');
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . $name . '_' . $heute . '.csv"');
             header('Cache-Control: private, no-store');
@@ -188,9 +188,11 @@ switch ($action) {
                     if (count($d['versionen']) >= QS_MAX_VERSIONEN) fail('Zu viele Versionen.', 422);
                     $neu = qs_entwurf($me, $aend, $grund);
                     require_once __DIR__ . '/../module/qs/organigramm.php'; qs_organigramm_uebernehmen($gueltig === null ? null : $d['versionen'][$gueltig], $neu);
-                    if ($uebernehmen && $gueltig !== null && ($f = qs_dateien_uebernehmen($d['versionen'][$gueltig], $me, $erzeugt))) {
-                        $neu['dateien'] = $f;
-                        qs_verlauf($neu, $me, 'Dateien aus Version ' . ($d['versionen'][$gueltig]['nr'] ?? '?') . ' übernommen (' . count($f) . ')');
+                    $fehlt = [];
+                    if ($uebernehmen && $gueltig !== null && (($f = qs_dateien_uebernehmen($d['versionen'][$gueltig], $me, $erzeugt, $fehlt)) || $fehlt)) {
+                        if ($f) $neu['dateien'] = $f;
+                        qs_verlauf($neu, $me, 'Dateien aus Version ' . ($d['versionen'][$gueltig]['nr'] ?? '?') . ' übernommen (' . count($f) . ')'
+                            . ($fehlt ? ' – in der Ablage nicht gefunden: ' . implode(', ', $fehlt) . '. Bitte neu hochladen.' : ''));
                     }
                     $d['versionen'][] = $neu;
                     qs_verlauf($d, $me, 'Überarbeitung begonnen');
@@ -556,7 +558,7 @@ switch ($action) {
                 $felder = qs_pruefung_felder($b, $stamm, qs_mitarbeiter());
                 if ($alt === null) { $p = ['id' => qs_id('p')] + $felder + ['erstellt' => qs_wer($me), 'quelle' => 'hand', 'verlauf' => []]; qs_verlauf($p, $me, 'angelegt'); }
                 else {
-                    $p = $felder + $alt;
+                    $p = qs_intervall_wechsel($alt, $felder + $alt, qs_nachweise_nach_pruefung(qs_doc('qs-nachweise')['liste'])[$id] ?? [], qs_heute());
                     $teile = [];
                     $namen = ['kapitel' => 'Kapitel', 'titel' => 'Bezeichnung', 'beschreibung' => 'Durchführung', 'intervall' => 'Intervall', 'start' => 'ab wann', 'sollwert' => 'Sollwert',
                               'massnahme' => 'Maßnahme', 'womit' => 'Wo? Womit?', 'zustaendig' => 'Zuständig', 'vertreter' => 'Vertreter', 'ausfuehrende' => 'Durchführung durch', 'aktiv' => 'aktiv'];
@@ -681,14 +683,15 @@ switch ($action) {
             $b = body();
             $stamm = with_lock('qs-dokumente', function () use ($b) {
                 $stamm = qs_stamm();
-                if (array_key_exists('rev', $b) && (int)$b['rev'] !== $stamm['rev']) fail('Kapitel und Personen wurden inzwischen geändert. Bitte neu laden.', 409);
+                if (array_key_exists('rev', $b) && (int)$b['rev'] !== $stamm['rev'])
+                    respond(['ok' => false, 'code' => 'konflikt', 'error' => 'Kapitel und Personen wurden inzwischen geändert. Bitte prüfen und erneut speichern.'], 409);
                 if (array_key_exists('kapitel', $b)) $stamm['kapitel'] = qs_kapitel_liste_pruefen($b['kapitel'], $stamm['kapitel'], qs_kapitel_benutzt());
                 if (array_key_exists('personen', $b)) $stamm['personen'] = qs_personen_pruefen($b['personen'], $stamm['personen'], qs_mitarbeiter());
                 if (array_key_exists('einstellungen', $b)) $stamm['einstellungen'] = qs_einstellungen_pruefen($b['einstellungen'], $stamm['einstellungen']);
                 qs_schreiben('qs-stamm', $stamm);
                 return qs_stamm();
             });
-            audit('qs', 'QM-System: Kapitel und Personen gespeichert (' . count($stamm['kapitel']) . ' Kapitel, ' . count($stamm['personen']) . ' Personen)');
+            audit('qs', 'QM-System: Kapitel und Personen gespeichert (' . count($stamm['kapitel']) . ' Kapitel, ' . plural_de(count($stamm['personen']), 'Person', 'Personen') . ')');
             respond(['ok' => true, 'rev' => $stamm['rev'], 'kapitel' => $stamm['kapitel'], 'personen' => $stamm['personen'], 'einstellungen' => $stamm['einstellungen']]);
         }
 

@@ -35,7 +35,7 @@
 
   let d = null;          // Antwort von sonderangebote: { rev, heute, sonder: [...], gruppen: [...], kundenZahl }
   let q = '';
-  let ed = null;         // Fenster: { id, name, modus, von, bis, kw, jahr, gruppen: Set, gq }
+  let ed = null;         // Fenster: { id, rev, stand, name, modus, von, bis, kw, jahr, gruppen: Set, gq } – rev/stand: was es beim Öffnen zeigte
   let busy = false;
   const darf = () => may('angebote.verwalten');
 
@@ -69,7 +69,7 @@
       <p class="so-zeit">${icon('calendar', 'sm')}<span>${zeit}</span></p>
       <div class="so-gr" aria-label="Kundengruppen">${icon('users', 'sm')}<div class="of-chips">${chips(z.gruppen)}</div></div>
       <dl class="so-zahlen"><div><dt>Artikel</dt><dd>${fmtInt.format(z.artikel)}</dd></div><div><dt>veröffentlicht</dt><dd>${fmtInt.format(z.veroeffentlicht)}</dd></div>
-        ${d.kundenZahl ? `<div><dt>Kunden</dt><dd>${fmtInt.format(z.kunden || 0)}</dd></div>` : ''}</dl>
+        ${d.kundenZahl ? `<div><dt>${z.kunden === 1 ? 'Kunde' : 'Kunden'}</dt><dd>${fmtInt.format(z.kunden || 0)}</dd></div>` : ''}</dl>
       ${hinweis ? `<p class="so-hinweis">${hinweis}</p>` : ''}
       ${z.beendet ? `<p class="sub">Beendet ${esc(dateTime(z.beendet.t))} von ${esc(z.beendet.von || '')}</p>` : ''}
       <div class="so-akt">${akt.join('')}</div></article>`;
@@ -101,7 +101,7 @@
     if (e.target.closest('#so-neu')) { oeffnen(null); return; }
     const b = e.target.closest('[data-so]'), k = e.target.closest('[data-so-id]');
     if (!b || !k) return;
-    const z = d.sonder.find((x) => x.id === k.dataset.soId);
+    const z = d.sonder.find((x) => x.id === k.dataset.soId), rev = d.rev;   // Revision zum angezeigten Stand: die Liste kann während der Rückfrage neu laden
     if (!z) return;
     const a = b.dataset.so;
     if (a === 'editor') { if (!S.oeffnen(z.id)) { await W.loadOffers(); S.oeffnen(z.id); } return; }
@@ -109,13 +109,13 @@
     if (a === 'beenden' || a === 'fortsetzen') {
       const ende = a === 'beenden';
       if (ende && !(await confirmBox('Sonderangebot beenden?', `„${esc(z.name)}“ ist danach sofort für keinen Kunden mehr sichtbar. Es bleibt gespeichert und lässt sich fortsetzen.`, 'Beenden', true))) return;
-      await speichern({ id: z.id, name: z.name, gruppen: z.gruppen, gueltig: z.gueltig, beendet: ende }, ende ? `„${z.name}“ beendet.` : `„${z.name}“ läuft weiter.`);
+      await speichern({ rev, id: z.id, name: z.name, gruppen: z.gruppen, gueltig: z.gueltig, beendet: ende }, ende ? `„${z.name}“ beendet.` : `„${z.name}“ läuft weiter.`);
       return;
     }
     if (a === 'loeschen') {
       if (!(await confirmBox('Sonderangebot löschen?', `„${esc(z.name)}“ wird mit seinen Preisen gelöscht${z.status === 'laeuft' ? ' – <strong>Kunden sehen es sofort nicht mehr</strong>' : ''}. Das lässt sich nicht rückgängig machen.`, 'Löschen', true))) return;
       try {
-        const r = await api('sonderangebot_loeschen', { body: { id: z.id, rev: d.rev } });
+        const r = await api('sonderangebot_loeschen', { body: { id: z.id, rev } });
         S.uebernehmen(r);
         toast(`„${z.name}“ gelöscht.`);
       } catch (ex) { toast(ex.message, 7000); }
@@ -124,15 +124,16 @@
   });
 
   /* ---------- Fenster „Sonderangebot“: Name, Gültigkeit (Kippschalter Zeitraum ↔ KW), Kundengruppen ---------- */
-  function oeffnen(z) {
+  const stand = (z) => JSON.stringify([z.name, z.gueltig, z.gruppen]);
+  function oeffnen(z, fehler) {
     if (!darf()) return;
     const heute = iso(new Date());
     const g = (z && z.gueltig) || {};
     const k = g.modus === 'kw' ? { kw: g.kw, jahr: g.jahr } : kwVon(plus(7));
-    ed = { id: z ? z.id : '', name: z ? z.name : '', modus: g.modus === 'kw' ? 'kw' : 'zeitraum', von: g.von || (z ? z.von : heute), bis: g.bis || (z ? z.bis : plus(6)),
+    ed = { id: z ? z.id : '', rev: d.rev, stand: z ? stand(z) : '', name: z ? z.name : '', modus: g.modus === 'kw' ? 'kw' : 'zeitraum', von: g.von || (z ? z.von : heute), bis: g.bis || (z ? z.bis : plus(6)),
            kw: k.kw, jahr: k.jahr, gruppen: new Set(z ? z.gruppen : []), gq: '' };
-    fenster();
-    dlg.showModal();
+    fenster(fehler);
+    if (!dlg.open) dlg.showModal();
     $('#so-name').focus();
   }
   function fenster(fehler = '') {
@@ -225,7 +226,7 @@
     if (!ed.gruppen.size) { $('#so-err').textContent = 'Bitte mindestens eine Kundengruppe wählen – ein Sonderangebot gilt immer für Kundengruppen.'; return; }
     const neu = !ed.id;
     const gruppen = [...ed.gruppen].sort((x, y) => x.localeCompare(y, 'de', { numeric: true }));
-    const r = await speichern({ id: ed.id, name: ed.name.trim(), gruppen, gueltig }, null, (msg) => { $('#so-err').textContent = msg; });   // „beendet“ bleibt, wie es ist
+    const r = await speichern({ rev: ed.rev, id: ed.id, name: ed.name.trim(), gruppen, gueltig }, null, nichtGespeichert);   // „beendet“ bleibt, wie es ist
     if (!r) return;
     dlg.close();
     if (neu) {
@@ -233,19 +234,32 @@
       S.oeffnen(r.id);
     }
   });
+  /* Nach 409 ist der aktuelle Stand geladen. Hat jemand dieses Sonderangebot geändert, zeigt das Fenster die neue Fassung –
+     sonst überschriebe das nächste Speichern sie mit den alten Werten; blieb es gleich, bleiben die Eingaben stehen. */
+  function nichtGespeichert(ex) {
+    const z = d.sonder.find((x) => x.id === ed.id);
+    let text = ex.message;
+    if (ex.status === 409 && d.rev !== ed.rev) {
+      if (ed.id && !z) { dlg.close(); toast(`„${ed.name}“ wurde inzwischen gelöscht.`, 7000); return; }
+      if (z && stand(z) !== ed.stand) { oeffnen(z, 'Dieses Sonderangebot wurde inzwischen an anderer Stelle geändert. Die neue Fassung ist geladen – bitte prüfen und erneut speichern.'); return; }
+      ed.rev = d.rev;
+      text = 'Die Angebote wurden inzwischen an anderer Stelle geändert. Ihre Eingaben stehen noch hier – bitte erneut speichern.';
+    }
+    $('#so-err').textContent = text;
+  }
   /* Speichern über den Server (Prüfung dort); danach Angebotsliste im Editor und diese Liste neu */
   async function speichern(b, meldung, fehler) {
     busy = true;
     const ok = $('#so-ok'); if (ok) ok.disabled = true;
     try {
-      const r = await api('sonderangebot_save', { body: { ...b, rev: d.rev } });
+      const r = await api('sonderangebot_save', { body: b });
       S.uebernehmen(r);
       if (meldung) toast(meldung);
       await laden(); liste();
       return r;
     } catch (ex) {
-      if (fehler) fehler(ex.message); else toast(ex.message, 7000);
       if (ex.status === 409) { try { await laden(); liste(); } catch { /* Hinweis bleibt */ } }
+      if (fehler) fehler(ex); else toast(ex.message, 7000);
       return null;
     } finally { busy = false; if (ok) ok.disabled = false; }
   }
@@ -254,7 +268,7 @@
   /* Knopf „Gültigkeit und Gruppen“ im Kopf des Editors (admin.js) */
   S.bearbeiten = async (id) => {
     W.setView('sonder');
-    try { if (!d) await laden(); } catch (e) { toast(e.message); return; }
+    try { await laden(); liste(); } catch (e) { toast(e.message); return; }   // immer frisch: das Fenster darf keinen alten Stand zeigen
     const z = d.sonder.find((x) => x.id === id);
     if (z) oeffnen(z);
   };

@@ -39,6 +39,9 @@ if sed -n 's/^COMPOSE_FILE=//p' .env 2>/dev/null | grep -qF deploy/anmeldung/doc
   APPS="app app-mitarbeiter"
   if grep -q '^  postausgang:' deploy/anmeldung/docker-compose.anmeldung.yml; then APPS="$APPS postausgang"; fi
 fi
+# Kein Release dazwischen: der Timer erstellte die gestoppten Container sonst neu (gemeinsame Sperre)
+. deploy/release-gemeinsam.sh
+sperren -w "${WA_WARTEN:-600}" || { echo "Abbruch, nichts geändert: Gerade läuft ein Release – später erneut aufrufen." >&2; exit 1; }
 # Existing backup process must succeed before stopping the app.
 sh deploy/sichern.sh --jetzt
 # Confirm the actual runtime before activating a database.

@@ -51,13 +51,14 @@ if [ "$(jetzt)" = "$soll" ] && [ "$alt" = 0 ]; then
   [ "$soll" = aus ] || weg
   exit 0
 fi
-# Zeile ersetzen bzw. anhängen (frühere Zeile WA_EIGENE_ANMELDUNG entfällt); Inhalt über cat zurückschreiben, damit Rechte und
-# Besitzer von .env bleiben
-tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
-grep -v -e '^WA_NOTZUGANG=' -e '^WA_EIGENE_ANMELDUNG=' "$ENV" > "$tmp" || true
+# Zeile ersetzen bzw. anhängen (frühere Zeile WA_EIGENE_ANMELDUNG entfällt). .env nie kürzen – bei voller Platte wären alle
+# Geheimnisse weg: vollständige neue Fassung daneben schreiben, erst dann umbenennen
+tmp=$(mktemp "$ENV.neu.XXXXXX"); trap 'rm -f "$tmp"' EXIT; trap 'exit 1' HUP INT TERM
+chmod --reference="$ENV" "$tmp"; chown --reference="$ENV" "$tmp"
+grep -v -e '^WA_NOTZUGANG=' -e '^WA_EIGENE_ANMELDUNG=' "$ENV" > "$tmp" || [ $? = 1 ]   # 1 = keine andere Zeile, 2 = Schreibfehler
 if [ -s "$tmp" ] && [ -n "$(tail -c1 "$tmp")" ]; then echo >> "$tmp"; fi
 echo "WA_NOTZUGANG=$soll" >> "$tmp"
-cat "$tmp" > "$ENV"
+mv -f "$tmp" "$ENV"
 [ "$alt" = 0 ] || echo "entfernt:  frühere Zeile WA_EIGENE_ANMELDUNG (Notzugang lag bis 04.11.2026 auf der Kundenseite)"
 if [ "$soll" = an ]; then
   echo "Notzugang OFFEN."

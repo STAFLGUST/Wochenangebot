@@ -6,8 +6,8 @@ body.lg {
   --lg-bg:#f4f1ee; --lg-text:#1c1a19; --lg-muted:#625c58; --lg-glass:rgba(255,255,255,.62); --lg-kopf:rgba(255,255,255,.9);
   --lg-card:#fff; --lg-border:rgba(45,38,35,.14); --lg-line:rgba(45,38,35,.11); --lg-gloss:rgba(255,255,255,.9);
   --lg-shadow:0 10px 34px rgba(50,34,28,.09); --lg-blob-a:#7384a7; --lg-blob-b:#e3b66f; --lg-blob-c:#6c9a7c;
-  --lg-accent:#8c1d2c; --lg-green:#347a55; --lg-green-soft:rgba(52,122,85,.12); --lg-minus:#a34a1f; --lg-minus-soft:rgba(190,96,40,.12);
-  --lg-gelb:#8a6500; --lg-gelb-soft:rgba(214,160,20,.17); --lg-rot:#a1222f; --lg-rot-soft:rgba(161,34,47,.11);
+  --lg-accent:#8c1d2c; --lg-green:#276243; --lg-green-soft:rgba(52,122,85,.12); --lg-minus:#8a3c17; --lg-minus-soft:rgba(190,96,40,.12);
+  --lg-gelb:#745500; --lg-gelb-soft:rgba(214,160,20,.17); --lg-rot:#a1222f; --lg-rot-soft:rgba(161,34,47,.11);
   --lg-head-bg:rgba(230,235,230,.72); --lg-head-text:#59645c; --lg-total-bg:rgba(230,235,230,.55); --lg-chip:rgba(90,78,74,.1);
   --lg-focus:0 0 0 3px rgba(140,29,44,.32);
   margin:0; min-height:100vh; min-height:100dvh; background:var(--lg-bg); color:var(--lg-text); font-family:var(--font);
@@ -36,14 +36,13 @@ body.lg :focus-visible{outline:none;box-shadow:var(--lg-focus)}
 .lg-kopf{position:sticky;top:12px;z-index:5;display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:999px;background:var(--lg-kopf)}
 .lg-kopf .brand-logo{height:27px;width:auto;display:block}
 .lg-modul{display:inline-flex;align-items:center;gap:8px;padding-left:14px;border-left:1px solid var(--lg-line);font-weight:650;white-space:nowrap}
-.lg-modul .i{color:var(--lg-green)}
 .lg-aktionen{margin-left:auto;display:flex;align-items:center;gap:8px}
 .lg-user{display:flex;align-items:center;gap:8px;padding:0 12px 0 4px;height:40px;border-radius:99px;background:var(--lg-chip);font-size:13px}
 .lg-initialen{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#8c1d2c;color:#fff;font-weight:700}
 .lg-user-name{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Leiste mit Reitern und Schnellaktionen */
-.lg-leiste{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 0 14px}
+.lg-leiste{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
 .lg-tabs{display:flex;gap:4px;width:max-content;max-width:100%;overflow:auto;padding:4px;border-radius:999px;background:var(--r-neutral-bg);scrollbar-width:none}
 .lg-tabs button{height:36px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--r-text-2);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 .lg-tabs button[aria-selected="true"]{background:var(--r-flaeche);color:var(--r-text);box-shadow:var(--r-schatten-aktiv)}
@@ -95,7 +94,7 @@ body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .lg-tabelle-wrap.lg-scroll{max-height:min(60vh,520px);overflow-y:auto}   /* lange Vergleichslisten (100+ Zeilen) im Dialog */
 .lg-tabelle{width:100%;border-collapse:collapse}
 .lg-tabelle th{padding:9px 8px;background:var(--lg-head-bg);color:var(--lg-head-text);text-align:left;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--lg-border);white-space:nowrap;vertical-align:bottom}
-.lg-tabelle th small{display:block;font-size:10.5px;font-weight:600;letter-spacing:0;text-transform:none;opacity:.85}
+.lg-tabelle th small{display:block;font-size:10.5px;font-weight:600;letter-spacing:0;text-transform:none}
 .lg-tabelle td{padding:9px 8px;border-bottom:1px solid var(--lg-line);font-size:12.5px;vertical-align:middle}
 .lg-tabelle tbody tr.lg-klick{cursor:pointer}
 .lg-tabelle tbody tr.lg-klick:hover{background:var(--lg-total-bg)}
@@ -134,6 +133,7 @@ body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .lg-kontoliste{position:sticky;top:84px;padding:12px;border-radius:20px;display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 110px)}
 .lg-kontoliste .lg-filterzeile{display:grid;grid-template-columns:1fr 1fr}
 .lg-kontoliste .lg-filterzeile select.lg-eingabe{min-width:0;width:100%}
+.lg-kontoliste>:not(.lg-liste){flex:none}   /* bei vielen Partnern rollt nur die Liste, Suche und Auswahl behalten ihre Höhe */
 .lg-liste{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:3px;align-content:start}
 .lg-liste button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 10px;border:0;border-radius:11px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .lg-liste button:hover{background:var(--lg-total-bg)}
@@ -252,7 +252,7 @@ body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .lg-user{padding:0;background:transparent}
   .lg-user-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .lg-initialen{width:38px;height:38px}
-  .lg-leiste{margin:14px 0 10px}
+  .lg-leiste{margin:0 0 10px}
   .lg-tabs button{padding:0 12px}
   .lg-schnell{width:100%;display:grid;grid-template-columns:1fr 1fr}
   .lg-schnell .btn{justify-content:center}
@@ -264,7 +264,7 @@ body.lg .lg-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .lg-filterzeile .btn{width:100%;justify-content:center}
   .lg-filterzeile>*{min-width:0}
   .lg-panelkopf-filter .lg-filterzeile .btn{grid-column:1/-1}   /* lange Knopftexte (Dachser-Liste, Abschreibung) über die ganze Breite */
-  .lg-formraster{grid-template-columns:1fr}
+  .lg-formraster{grid-template-columns:minmax(0,1fr)}
   .lg-saldo .lg-gross{font-size:26px}
   .lg-frist{grid-template-columns:auto minmax(0,1fr)}
   .lg-frist .lg-mengen{grid-column:1/-1}

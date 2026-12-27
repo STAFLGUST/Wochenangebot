@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 321 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 339 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -103,6 +103,7 @@ _Modul HR · E-Mails der Urlaubsverwaltung (Inhaber 03.11.2026)._
 - `hr_vertretung_benachrichtigen(ich, neu, personal, eintraege, me)` – Vertretung benachrichtigen (Inhaber 10.11.2026): nach einem Antrag oder einer Vorplanung bekommt jede eingetragene Vertretung – auch die zusätzliche – eine …
 - `hr_stb_senden(wie, me)` – Excel-Übersicht des Vormonats und des laufenden Monats an den Steuerberater
 - `hr_mail_anstossen()` – Automatischer Versand: von HR-Aufrufen angemeldeter Mitarbeiter angestoßen.
+- `hr_mail_stand(m)` – Stand des Formulars „E-Mails“ (hr_stand): nur was dort eingestellt wird, nicht der Vermerk der automatischen Versände
 - `hr_mail_speichern(b)` – Einstellungen speichern (Verwaltung → Urlaub).
 - `hr_mail_aus()` – Für Verwaltung → Urlaub: Einstellungen, Vorschau (Empfänger), nächste Termine, Verlauf, Postfach eingerichtet?
 
@@ -124,6 +125,7 @@ _Modul HR · Jahresplanung des Urlaubs (Inhaber 03.11.2026, Vorplanung und Einze
 - `hr_planung_ich(ich, eintraege, heute)` – Hinweis auf der Urlaubsseite des Mitarbeiters: nur in der Planungsphase (ab Beginn, bis die Planung abgeschlossen ist); nach dem Stichtag nur noch für alle, …
 - `hr_planung_schnitt(a, b)` – Überschneidung zweier Zeiträume
 - `hr_vertretung_luecken(e, p, vp, eintraege, nurGenehmigt)` – Wann ist die Vertretung im Zeitraum eines Antrags nicht da? Arbeitstage des Antragstellers, an denen die Vertretung abwesend ist (jede Abwesenheit außer …
+- `hr_vertritt(e, p, idx, eintraege)` – Wen vertritt der Antragsteller an den Tagen seines Antrags?
 - `hr_antrag_zeitraum(ich, personal, eintraege, einst, art, von, bis, vertretung, andere, vertretung2, me)` – Prüfung eines Zeitraums für einen eigenen Antrag – gemeinsam für hr_antrag, hr_vorplanung und die Vorschau hr_antrag_pruefen.
 - `hr_feste_vertretung(ich, personal)` – Feste Vertretung eines Mitarbeiters aus den Stammdaten (hr-personal.vertretung, Verwaltung → Mitarbeiter; Inhaber 10.11.2026): steht im Antrag fest und muss …
 - `hr_vertretung_text(e, idx)` – Vertretungen eines Eintrags als Text: „A“, „A, zusätzlich B“ oder ''
@@ -160,6 +162,8 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 - `hr_ostern(j)` – Ostersonntag (gregorianisch, Verfahren nach Meeus/Jones/Butcher) – ohne PHP-Erweiterung „calendar“
 - `hr_feiertage(j)` – Gesetzliche Feiertage in Hamburg: Datum → Name
 - `hr_feiertag(d)`
+- `hr_arbeitstage(p, d)` – Arbeitstage (Wochentage) der Person an einem Tag: „arbeitstage“ sind die zuletzt eingestellten, „arbeitstageFrueher“ [{bis, tage}] (aufsteigend, optional) …
+- `hr_arbeitstage_ab(p, tage, ab)` – Neue Arbeitstage ab einem Tag (Felder für hr_angaben_setzen): davor bleibt alles, wie es war – sonst änderte sich genommener Urlaub vergangener Jahre und …
 - `hr_arbeitstag(p, d)` – Arbeitstag der Person (Wochentag laut Arbeitstagen, kein Feiertag)
 - `hr_tage(p, von, bis, ab, bis2, frei)` – Arbeitstage einer Person im Zeitraum (optional nur innerhalb [$ab, $bis2]; ohne freie Tage aus $frei: Datum → true)
 - `hr_freie_tage(eintraege, person)` – Einzeln eingetragene freie Tage („x“) einer Person: Datum → true
@@ -202,7 +206,8 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 - `hr_am_stueck_norm(v)`
 - `hr_am_stueck_block(p, eintraege, neu)` – Längster Urlaubsblock, der einen der Zeiträume $neu ([{von, bis}], noch nicht gespeichert oder schon eingetragen) berührt – mit den beantragten und …
 - `hr_am_stueck_text(blk, max, allein)` – Text, wenn ein Block zu lang wäre; $allein: der Zeitraum ist schon allein zu lang
-- `hr_ueberzug(p, eintraege, neu)` – Überzug eines Urlaubsantrags (Inhaber 10.11.2026): um wie viele Tage gehen die verfügbaren Tage (Rest − offene Anträge) mit den neuen Einträgen ins Minus?
+- `hr_mit_neuen(p, eintraege, neu)` – Einträge mit neuen, noch nicht gespeicherten Anträgen ($neu: [{art, von, bis}])
+- `hr_ueberzug(p, eintraege, neu)` – Überzug eines Urlaubsantrags (Inhaber 10.11.2026): um wie viele Tage gehen die verfügbaren Tage (hr_konto „verfuegbar“) mit den neuen Einträgen ins Minus?
 - `hr_ueberzug_text(u, max)` – Text zum Überzug für Antragsteller: über der Grenze (abgelehnt) oder darunter (Rückfrage „Trotzdem absenden“)
 
 **Urlaubsregeln und Sperren aus den Regeln (Inhaber 03.11.2026)**
@@ -235,7 +240,7 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 - `hr_eigene_ids(personal, me)` – Kennungen der eigenen Person(en) des angemeldeten Mitarbeiters (verknüpft, auch nicht im Urlaubsplan) – für das Vier-Augen-Prinzip bei Angaben, Zuordnung und …
 - `hr_eigene_person(personal, me, person)`
 - `hr_offen_entscheidbar(personal, eintraege, me)` – Offene Anträge, die der Mitarbeiter entscheiden kann (Zahlen an den Reitern, Startseite): mit „Urlaub genehmigen“ ohne die eigenen, Personalstelle ohne …
-- `hr_offene_antraege(personal, abw, me)` – Offene Urlaubsanträge für die Entscheidung (hr_verwaltung, hr_offen): Konto, Vertretung, wer aus derselben Abteilung gleichzeitig weg ist (ohne Grund), …
+- `hr_offene_antraege(personal, abw, me)` – Offene Urlaubsanträge für die Entscheidung (hr_verwaltung, hr_offen): Konto, Überzug (hr_ueberzug, mit allen offenen Anträgen), Vertretung, wer aus derselben …
 - `hr_zeitraeume_pruefen(l, was)` – Zeiträume (Urlaubssperren, Ferien) prüfen: [{von, bis, text}]
 - `hr_in_zeitraum(liste, d)`
 - `hr_ueberschneidung(liste, von, bis)`
@@ -257,7 +262,7 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 - `hr_gleit_norm(l)`
 - `hr_gleit_wirksam(p)` – Wirksame Gewährungen und Beginn des Kontos (Tag der ersten wirksamen Gewährung)
 - `hr_gleit_beginn(p)`
-- `hr_gleit_konto(p, eintraege, jahr, heute)` – Gleittage-Konto einer Person für ein Jahr: Übertrag (Rest des Vorjahres, ohne Verfall) + gewährt − genommen − geplant = Rest; verfügbar = Rest − beantragt.
+- `hr_gleit_konto(p, eintraege, jahr, heute)` – Gleittage-Konto einer Person für ein Jahr: Übertrag (Rest des Vorjahres, ohne Verfall) + gewährt − genommen − geplant = Rest; verfügbar = Rest − alle offenen …
 - `hr_gleit_aus(p, voll)` – Gewährungen für die Ausgabe (neueste zuerst); $voll: mit Kennung der gewährenden Person (nur Personalstelle)
 - `hr_gleittage_setzen(b, me)` – Gleittage gewähren oder eine Gewährung stornieren (Personalstelle, nie für sich selbst).
 
@@ -269,7 +274,9 @@ _Modul HR · Urlaubsverwaltung – Fachlogik (Daten, Feiertage, Urlaubskonto, An
 
 **Einträge (Anträge und Eintragungen der Personalstelle)**
 
-- `hr_eintrag_aus(e, p, frei)` – Eintrag für die Ausgabe.
+- `hr_notizen(e)` – Notizen eines Eintrags: „notiz“ schreibt der Mitarbeiter an seinen Antrag, „notizIntern“ die Personalstelle – die geht nie an den Mitarbeiter.
+- `hr_stand(werte)` – Kennung des Stands, den ein Formular beim Laden zeigt.
+- `hr_eintrag_aus(e, p, frei, intern)` – Eintrag für die Ausgabe.
 - `hr_kollision(eintraege, person, von, bis, ohne, art)` – Überschneidung mit einem aktiven Eintrag derselben Person (außer $ohne).
 - `hr_zeitraum_pruefen(b)`
 - `hr_neue_id(prefix)`
@@ -394,7 +401,9 @@ _STAFL-Plattform · HR · Urlaub Gleittage-Konto (02.11.2026)_
 
 - `eintragDialog(e)`
 - `mailFeld()` – Unentschuldigt (F): Haken „E-Mail an den Mitarbeiter“ (Standard an); beim Ändern eines F-Eintrags keine neue Mail
+- `eintraegeNeu()`
 - `nachEintrag()`
+- `eintragSenden(b, fehler)` – Speichern und Stornieren schicken den Stand beim Öffnen mit; hat inzwischen jemand anderes geändert (409), lädt die Liste dahinter neu
 
 **Geburtstage (hr.uebersicht oder Personalstelle): nächste Geburtstage, Geburtsdatum pflegt die Verwaltung**
 
@@ -504,6 +513,15 @@ _HR · Urlaubsverwaltung (Modul hr, Oberfläche hr.intern unter /module/hr/)._
 - `rest_setzen(route)`
 - `zr_setzen(i, von, bis)`
 - `anmelden_handy(user, pw, ip, hoehe)` – ── Handy (Prüfung 10.11.2026): echte Mobil-Simulation (390 px, Touch, mobiles Ansichtsfenster, 3-fache Pixeldichte) – im Browser (Höhe 664 mit Leisten) und …
+- `angaben(u, **werte)`
+- `eintragen(person, art, von, bis, **w)`
+- `aufraeumen(*personen)`
+- `excel_zeile(name, jahr, monat)` – Kürzel je Tag eines Mitarbeiters im Export (Index 0 = Tag 1), dazu die Summe Urlaub.
+- `plan_zeile(c_, person, jahr, monat)`
+- `einzeltage(jahr, *l)`
+- `meine(c_, id_)` – HRC-01: Notiz „nur für die Personalstelle“ geht nie an den Mitarbeiter – neue, geänderte und früher gespeicherte Einträge
+- `rita_dialog()`
+- `ole_dialog()` – R3A-01: Ole hat noch keine Angaben – kein Datum, die Arbeitstage gelten von Anfang an; nur angelegt (ohne Anspruch): Vorgabe Jahresbeginn statt heute
 
 ## `tests/e2e/test_hr_geburtstag.py`
 

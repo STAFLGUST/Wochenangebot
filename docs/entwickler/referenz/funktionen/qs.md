@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 496 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 508 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/qs.php`
 
@@ -232,9 +232,14 @@ _Qualitätssicherung · QM-System (IFS Wholesale)_
 - `qs_periode(art, d)` – Kalender-Periode eines Datums: Tag „2026-10-30“, Woche „2026-W44“, Monat „2026-10“
 - `qs_periode_ende(art, d)` – Letzter Tag der Periode (Fälligkeit)
 - `qs_perioden(intervall, ab, bis)` – Fällige Perioden von $ab bis $bis (einschließlich): Liste [Periode, Ende]; bei „Arbeitstage“ ohne Wochenende/Feiertage
-- `qs_monatsverlauf(eigene, heute, iv, ab, erledigt)` – Verlauf der letzten 6 Monate und des laufenden Monats für den Jahresplan: je Monat fällige Perioden (nur Kalender- Intervalle; die laufende, noch offene …
+- `qs_perioden_seit(art, bis)` – Frühester Tag, ab dem qs_perioden bis $bis höchstens 1000 Perioden liefert
+- `qs_pruefung_ab(p, heute)` – Beginn einer Prüfung mit Kalender-Intervall: „ab wann“, sonst die Anlage
+- `qs_perioden_bewertet(p, eigene, von, bis, heute)` – Perioden eines Kalender-Intervalls von $von bis zum Stichtag $bis, die zählen: [Periode, Ende, erfüllt] – vorbei oder schon mit Nachweis
+- `qs_intervall_wechsel(alt, neu, eigene, heute)` – Intervall geändert: das bisherige mit seinem „ab wann“ und dem letzten Tag in „frueher“ festhalten.
+- `qs_intervall_abschnitte(p, eigene)` – Prüfung in Abschnitte mit gleichem Intervall geteilt, ältester zuerst: [Prüfung mit dem Intervall und Beginn des Abschnitts, Nachweise dafür, erster Tag ('' …
+- `qs_monatsverlauf(eigene, heute, abschnitte)` – Verlauf der letzten 6 Monate und des laufenden Monats für den Jahresplan: je Monat fällige Perioden (nur Kalender- Intervalle; die laufende, noch offene …
 - `qs_faelligkeit(p, eigene, heute)`
-- `qs_faelligkeit_kern(p, eigene, heute)`
+- `qs_faelligkeit_kern(p, eigene, heute)` – Fälligkeit einer Prüfung.
 - `qs_nachweis_felder(b, p, heute)`
 - `qs_pruefung_finden(plan, id)`
 
@@ -362,7 +367,7 @@ _Qualitätssicherung · Vorlagen und Lenkungsangaben in Word- und Excel-Dateien 
 - `qs_vorlage_anwenden(vd, d, stamm, me, erzeugt)` – Neues Dokument aus der Vorlage: Dateien gefüllt mit den Stammangaben ablegen, Einträge für die erste Version zurückgeben.
 - `qs_lenkung_eintragen(d, v, stamm, me, erzeugt)` – Bei der Freigabe: Lenkungsangaben in die Word-/Excel-Dateien der Version eintragen (nicht bei Vorlagen).
 - `qs_lenkung_datei(d, v, f, stamm, me, erzeugt)` – Eine Datei einer freigegebenen Version ausfüllen (auch beim Nachtragen); unverändert, wenn nicht nötig oder nicht lesbar
-- `qs_dateien_uebernehmen(g, me, erzeugt)` – Überarbeitung: Dateien der gültigen Version (Rohfassung mit Platzhaltern) als Kopie in den neuen Entwurf
+- `qs_dateien_uebernehmen(g, me, erzeugt, fehlt)` – Überarbeitung: Dateien der gültigen Version (Rohfassung mit Platzhaltern) als Kopie in den neuen Entwurf
 - `qs_erzeugte_aufraeumen(erzeugt, fertig)` – Neu erzeugte Dateien wieder entfernen, wenn das Speichern scheitert (Aufruf am Ende der Anfrage)
 
 ## `app/module/qs/archiv.js`
@@ -503,6 +508,7 @@ _STAFL-Plattform · Qualitätssicherung (QM-System) – Oberfläche nach dem Des
 **Übersicht**
 
 - `renderUebersicht()`
+- `zeigeDokumente(kapitel, zustand)` – Aus der Übersicht geöffnet zeigt eine Liste genau das Gezählte: früher gesetzte Filter und Suchtexte gelten dort nicht weiter
 
 **Dokumente**
 
@@ -565,7 +571,9 @@ _STAFL-Plattform · Qualitätssicherung (QM-System) – Oberfläche nach dem Des
 
 **Einstellungen: Personen, Kapitel, Überprüfung, Datenpaket**
 
+- `zeichneTabelle(teil, html)`
 - `renderEinstellungen()`
+- `speichereTeil(form, teil, werte, text)` – 409: „senden“ hat den neuen Stand schon geladen.
 
 **Audit-Bericht**
 
@@ -584,6 +592,7 @@ _STAFL-Plattform · Qualitätssicherung (QM-System) – Oberfläche nach dem Des
 
 - `oeffne(dlg)`
 - `senden(form, action, body)`
+- `frage(titel, text, ja)` – Rückfrage im eigenen Fenster → true/false; „Abbrechen“ (dort liegt der Fokus) und Escape heißen nein
 - `frageGrund(titel, text, label, pflicht)` – Grund abfragen → Text oder null (abgebrochen)
 - `ladeCsv(liste, dateiname)` – CSV vom Server herunterladen – der Server vermerkt es im Protokoll
 
@@ -650,6 +659,9 @@ _Qualitätssicherung (Modul qs, Oberfläche qs.intern unter /module/qs/) – QM-
 - `toast(pg, inhalt)`
 - `nachts_erfasst(erfasst_t)`
 - `ab_setzen(route)`
+- `person(kz)` – Kapitel, Personen und Frist haben eigene Knöpfe: Speichern eines Teils lässt ungespeicherte Eingaben der anderen stehen
+- `funktion(kz, wert)`
+- `kapitel_speichern(titel)`
 
 ## `tests/e2e/test_qs_ablage.py`
 
@@ -749,7 +761,7 @@ _Qualitätssicherung – Organigramm im QM-System (app/api/module/qs/organigramm
 - `schritt(cli, s, **mehr)`
 - `vorschau(cli, did)`
 - `fehler_bei(name, liste, teil)`
-- `antwort(ja)`
+- `antworten(pg, ja)` – Rückfrage im eigenen Fenster (#dlg-frage, nie das Fenster des Browsers): Text merken, bestätigen oder abbrechen
 - `baum(pg)`
 - `lage(pg)`
 - `meldung(pg, teil)`

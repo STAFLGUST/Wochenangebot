@@ -22,7 +22,7 @@
   const TABS = ['uebersicht', 'dokumente', 'handbuch', 'pruefplan', 'massnahmen', 'bericht', 'verfahren', 'einstellungen'];
   const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
   const S = { csrf: '', d: null, tab: 'uebersicht', kap: '', zustand: '', ansicht: 'tafel', toast: 0, paket: null, dok: '', pruefung: '', edit: {}, grund: null, laden: null, wahl: null,
-    bericht: null, berichtLaeuft: false };
+    bericht: null, berichtLaeuft: false, berichtNr: 0 };
 
   /* ---------- Aufruf der API: wirft nie, liefert { status, data, json } ---------- */
   async function api(action, body, query = '') {
@@ -52,6 +52,7 @@
   const ortstag = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); };   // Kalendertag in deutscher Zeit (wie ortstag() im Server), ungültig → ''
   const zeitpunkt = (t) => { const d = new Date(t); return isNaN(d) ? '' : window.STAFL_FORMAT.datumZeit(d); };   // 02.11.2026, 14:05 wie überall
   const zahl = (n) => window.STAFL_FORMAT.zahl(n, 0, 2);   // echtes Minus wie überall (format.js)
+  const mehrzahl = (n, eins, viele) => `${zahl(n)} ${n === 1 ? eins : viele}`;
   const seitText = (f) => (f.versaeumtAb ? ` seit ${esc(datum(f.versaeumtAb))}` : '');   // nur die letzten 1000 Perioden gezählt (qs_faelligkeit_kern)
   const darf = (r) => !!(S.d && S.d.rechte && S.d.rechte[r]);
   const natCmp = (a, b) => String(a).localeCompare(String(b), 'de', { numeric: true, sensitivity: 'base' });
@@ -106,7 +107,7 @@
     $('#qm-p-neu').hidden = !darf('freigeben');
     $('#qm-datei-wahl').accept = (d.ablage ? d.ablage.arten : []).map((e) => '.' + e).join(',');
     const gel = d.dokumente.filter((x) => istGelenkt(x) && x.zustand !== 'eingezogen').length;
-    $('#qm-unterzeile').textContent = `IFS Wholesale · ${zahl(d.kapitel.length)} Kapitel · ${zahl(gel)} gelenkte Dokumente · ${zahl(d.handbuch.filter((a) => !a.entfallen).length)} Handbuch-Abschnitte · ${zahl(d.pruefungen.filter((p) => p.aktiv).length)} Prüfungen`;
+    $('#qm-unterzeile').textContent = `IFS Wholesale · ${zahl(d.kapitel.length)} Kapitel · ${mehrzahl(gel, 'gelenktes Dokument', 'gelenkte Dokumente')} · ${mehrzahl(d.handbuch.filter((a) => !a.entfallen).length, 'Handbuch-Abschnitt', 'Handbuch-Abschnitte')} · ${mehrzahl(d.pruefungen.filter((p) => p.aktiv).length, 'Prüfung', 'Prüfungen')}`;
   }
   async function neuLaden() {
     const r = await api('qs_start');
@@ -234,13 +235,19 @@
     const ml = [...massn].sort(sortFrist).slice(0, 8);
     $('#qm-u-massn').innerHTML = ml.length ? massnTabelle(ml) : '<p class="qm-leerzeile">Keine offenen Maßnahmen.</p>';
   }
+  /* Aus der Übersicht geöffnet zeigt eine Liste genau das Gezählte: früher gesetzte Filter und Suchtexte gelten dort nicht weiter */
+  function zeigeDokumente(kapitel, zustand) {
+    $('#qm-d-suche').value = ''; $('#qm-d-art').value = ''; $('#qm-d-kapitel').value = kapitel; S.zustand = zustand;
+    renderDokumente(); zeigeTab('dokumente');
+  }
   $('#qm-u-kpis').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-kpi]'); if (!b) return;
-    if (b.dataset.kpi === 'ueberpruefung' || b.dataset.kpi === 'dokumente') { S.zustand = b.dataset.kpi === 'dokumente' ? 'aktuell' : 'ueberpruefung'; $('#qm-d-kapitel').value = ''; renderDokumente(); zeigeTab('dokumente'); }
-    else if (b.dataset.kpi === 'pruefplan') { $('#qm-p-faellig').checked = true; renderPruefplan(); zeigeTab('pruefplan'); }
-    else zeigeTab(b.dataset.kpi);
+    if (b.dataset.kpi === 'dokumente') zeigeDokumente('', 'gueltig');
+    else if (b.dataset.kpi === 'ueberpruefung') zeigeDokumente('', 'ueberpruefung');
+    else if (b.dataset.kpi === 'pruefplan') { $('#qm-p-kapitel').value = ''; $('#qm-p-meine').checked = false; $('#qm-p-faellig').checked = true; renderPruefplan(); zeigeTab('pruefplan'); }
+    else { $('#qm-m-suche').value = ''; $('#qm-m-bezug').value = ''; $('#qm-m-status').value = 'nicht'; renderMassnahmen(); zeigeTab('massnahmen'); }
   });
-  $('#qm-u-kapitel').addEventListener('click', (ev) => { const b = ev.target.closest('[data-kap-dok]'); if (b) { $('#qm-d-kapitel').value = b.dataset.kapDok; S.zustand = ''; renderDokumente(); zeigeTab('dokumente'); } });
+  $('#qm-u-kapitel').addEventListener('click', (ev) => { const b = ev.target.closest('[data-kap-dok]'); if (b) zeigeDokumente(b.dataset.kapDok, ''); });
   /* Klicks auf Einträge überall auf der Seite (nicht in Eingabemasken) */
   document.addEventListener('click', (ev) => {
     if (!S.d || ev.target.closest('dialog')) return;
@@ -252,9 +259,10 @@
   });
 
   /* ---------- Dokumente ---------- */
-  const ZUSTAENDE = [['', 'Alle'], ['aktuell', 'Aktuell'], ['ueberpruefung', 'Überprüfung fällig', 'gelb'], ['arbeit', 'In Arbeit'], ['ohne', 'Ohne Freigabe'], ['eingezogen', 'Eingezogen'], ['register', 'Ordner & extern']];
+  const ZUSTAENDE = [['', 'Alle'], ['gueltig', 'Gültig'], ['aktuell', 'Aktuell'], ['ueberpruefung', 'Überprüfung fällig', 'gelb'], ['arbeit', 'In Arbeit'], ['ohne', 'Ohne Freigabe'], ['eingezogen', 'Eingezogen'], ['register', 'Ordner & extern']];
   function passtZustand(x, z) {
     if (!z) return true;
+    if (z === 'gueltig') return istGelenkt(x) && x.zustand !== 'eingezogen' && !!gueltige(x);   // wie die Kennzahl: auch zur Überprüfung fällig oder in Überarbeitung
     if (z === 'aktuell') return x.zustand === 'gueltig' && !ueberFaellig(x);
     if (z === 'ueberpruefung') return ueberFaellig(x);
     if (z === 'arbeit') return x.zustand === 'entwurf' || x.zustand === 'pruefung';
@@ -263,7 +271,7 @@
   function renderDokumente() {
     const q = SU.woerter($('#qm-d-suche').value), kap = $('#qm-d-kapitel').value, art = $('#qm-d-art').value;
     const basis = S.d.dokumente.filter((x) => (!kap || x.kapitel === kap) && (!art || x.art === art) && SU.passt(q, SU.heu(x.nr, x.titel)));
-    $('#qm-d-zustand').innerHTML = ZUSTAENDE.map(([z, n, f]) => { const c = basis.filter((x) => passtZustand(x, z)).length; return (z && !c && S.zustand !== z) ? '' : `<button type="button" data-zustand="${z}" aria-pressed="${S.zustand === z}" class="${f || ''}">${esc(n)} <b>${zahl(c)}</b></button>`; }).join('');
+    $('#qm-d-zustand').innerHTML = ZUSTAENDE.map(([z, n, f]) => { const c = basis.filter((x) => passtZustand(x, z)).length; return (z && (!c || z === 'gueltig') && S.zustand !== z) ? '' : `<button type="button" data-zustand="${z}" aria-pressed="${S.zustand === z}" class="${f || ''}">${esc(n)} <b>${zahl(c)}</b></button>`; }).join('');
     const liste = basis.filter((x) => passtZustand(x, S.zustand))
       .sort((a, b) => natCmp(a.kapitel, b.kapitel) || (istGelenkt(a) === istGelenkt(b) ? 0 : istGelenkt(a) ? -1 : 1) || natCmp(a.nr, b.nr) || natCmp(a.titel, b.titel));
     let html = '', kapAlt = null;
@@ -704,7 +712,11 @@
     return S.d.handbuch.filter((a) => (alle || !a.entfallen) && SU.passt(q, SU.heu(a.nr, a.titel, a.text, a.verweise || [], a.ifs)));
   }
   /* Suchwörter im Text hervorheben (jedes Wort der Eingabe; die Suche selbst folgt assets/suche.js und findet auch „ae“ für „ä“) */
-  const markiere = (text, q) => { const t = esc(text), w = String(q || '').trim().split(/\s+/).filter(Boolean).map((x) => esc(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); if (!w.length) return t; return t.replace(new RegExp(w.join('|'), 'gi'), (m) => `<mark>${m}</mark>`); };
+  const markiere = (text, q) => {
+    const w = String(q || '').trim().split(/\s+/).filter(Boolean).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (!w.length) return esc(text);
+    return String(text ?? '').split(new RegExp(`(${w.join('|')})`, 'gi')).map((t, i) => (i % 2 ? `<mark>${esc(t)}</mark>` : esc(t))).join('');   // jedes zweite Stück ist ein Treffer
+  };
   /* Verweis „1.3-L02 HACCP-Analyse“ → Dokument, wenn die Dokumenten-Nr. vorne steht */
   function verweisDok(text) {
     const t = text.toLocaleLowerCase('de-DE').replace(/\s+/g, ' ');
@@ -727,8 +739,8 @@
     $('#qm-h-ueber').textContent = k ? `Kapitel ${k.id}` : 'QM-Handbuch';
     $('#qm-h-titel').textContent = k ? k.titel : 'Alle Kapitel';
     const letzte = (k ? sicht.filter((a) => a.kapitel === k.id) : sicht).flatMap((a) => (a.aenderungen || []).map((c) => c.datum)).filter(Boolean).sort().pop();
-    $('#qm-h-meta').textContent = (k ? [k.zustaendig ? 'Zuständig ' + werName(k.zustaendig) : '', k.vertreter ? 'Vertreter ' + werName(k.vertreter) : '', `${zahl(liste.length + (ziel ? 1 : 0))} Abschnitte`]
-      : [`${zahl(sicht.length)} Abschnitte in ${zahl(new Set(sicht.map((a) => a.kapitel)).size)} Kapiteln`, q ? `Suche „${q}“` : '']).concat(letzte ? [`letzte Änderung ${datum(letzte)}`] : []).filter(Boolean).join(' · ');
+    $('#qm-h-meta').textContent = (k ? [k.zustaendig ? 'Zuständig ' + werName(k.zustaendig) : '', k.vertreter ? 'Vertreter ' + werName(k.vertreter) : '', mehrzahl(liste.length + (ziel ? 1 : 0), 'Abschnitt', 'Abschnitte')]
+      : [`${mehrzahl(sicht.length, 'Abschnitt', 'Abschnitte')} in ${mehrzahl(new Set(sicht.map((a) => a.kapitel)).size, 'Kapitel', 'Kapiteln')}`, q ? `Suche „${q}“` : '']).concat(letzte ? [`letzte Änderung ${datum(letzte)}`] : []).filter(Boolean).join(' · ');
     $('#qm-h-ziel').hidden = !ziel;
     $('#qm-h-ziel').innerHTML = ziel ? `<b>Ziel.</b> ${esc(ziel.text)}${darf('freigeben') ? ` <button class="btn sm ghost" type="button" data-abschnitt="${esc(ziel.id)}">Ändern</button>` : ''}` : '';
     let html = '', kapAlt = null;
@@ -786,11 +798,11 @@
       let inhalt = '';
       if (f.art === 'kalender' && m.faellig) {
         const fehlt = m.faellig - m.erfuellt, farbe = fehlt === 0 ? 'gruen' : fehlt <= Math.max(1, Math.floor(m.faellig / 10)) ? 'gelb' : 'rot';
-        inhalt = p.intervall === 'monatlich'
+        inhalt = p.intervall === 'monatlich' && m.faellig === 1
           ? (m.erfuellt ? `<i class="qm-pm ${m.abweichung ? 'abw' : 'ok'}" title="Nachweis ${esc(monatName(m.m))}">${m.abweichung ? '!' : '✓'}</i>` : '<i class="qm-pm ueber" title="versäumt">!</i>')
           : `<i class="qm-quote ${farbe}" title="${m.erfuellt} von ${m.faellig} erfüllt${m.abweichung ? ', mit Abweichung' : ''}">${m.erfuellt}/${m.faellig}</i>`;
       } else if (f.art === 'kalender' && i === aktuell && f.offen) inhalt = '<i class="qm-pm plan" title="offen"></i>';
-      else if (f.art !== 'kalender' && m.erfuellt) inhalt = `<i class="qm-pm ${m.abweichung ? 'abw' : 'ok'}" title="${m.erfuellt} Nachweis(e)">${m.abweichung ? '!' : '✓'}</i>`;
+      else if (m.erfuellt) inhalt = `<i class="qm-pm ${m.abweichung ? 'abw' : 'ok'}" title="${m.erfuellt} Nachweis(e)">${m.abweichung ? '!' : '✓'}</i>`;
       else if (f.art === 'rollend' && i === aktuell && f.ampel === 'rot') inhalt = '<i class="qm-pm ueber" title="überfällig">!</i>';
       else if (f.art === 'rollend' && m.m === nm) inhalt = `<i class="qm-pm plan" title="fällig ${esc(datum(f.naechste))}"></i>`;
       return `<span class="qm-zelle${m.m === heute ? ' heute' : ''}">${inhalt}</span>`;
@@ -811,13 +823,13 @@
       .sort((a, b) => (a.intervall === 'anlass') - (b.intervall === 'anlass') || natCmp(a.kapitel, b.kapitel) || natCmp(a.titel, b.titel));
     const heute = S.d.heute.slice(0, 7);
     const monate = Array.from({ length: 12 }, (_, i) => plusMonate(heute, i - 6));
-    $('#qm-p-unter').textContent = `${zahl(S.d.pruefungen.filter((p) => p.aktiv).length)} aktive Prüfungen · ${monatName(monate[0])} bis ${monatName(monate[11])} · täglich = jeder Arbeitstag (Mo–Fr ohne Feiertage)`;
+    $('#qm-p-unter').textContent = `${mehrzahl(S.d.pruefungen.filter((p) => p.aktiv).length, 'aktive Prüfung', 'aktive Prüfungen')} · ${monatName(monate[0])} bis ${monatName(monate[11])} · täglich = jeder Arbeitstag (Mo–Fr ohne Feiertage)`;
     const kopf = `<div class="qm-plan-zeile kopf"><span>Prüfung</span>${monate.map((m) => `<span class="${m === heute ? 'heute' : ''}">${esc(monatName(m))}</span>`).join('')}<span>Fällig</span><span></span></div>`;
     const zeilen = liste.map((p) => {
       const f = p.faellig || {};
       const ausf = (p.ausfuehrende || []).map(mitarbeiterName).filter(Boolean);
       const sub = [p.kapitel, ivKurz(p.intervall), p.zustaendig ? 'Zuständig ' + p.zustaendig : '', ausf.length ? ausf.slice(0, 2).join(', ') + (ausf.length > 2 ? ` +${ausf.length - 2}` : '') : ''].filter(Boolean).join(' · ');
-      const mitte = p.intervall === 'anlass' || !p.aktiv ? `<span class="qm-bedarf">${p.aktiv ? 'bei Bedarf' : 'inaktiv'} · ${zahl(f.anzahl || 0)} Nachweise${f.letzter ? ', zuletzt ' + esc(datum(f.letzter)) : ''}</span>` : planZellen(p);
+      const mitte = p.intervall === 'anlass' || !p.aktiv ? `<span class="qm-bedarf">${p.aktiv ? 'bei Bedarf' : 'inaktiv'} · ${mehrzahl(f.anzahl || 0, 'Nachweis', 'Nachweise')}${f.letzter ? ', zuletzt ' + esc(datum(f.letzter)) : ''}</span>` : planZellen(p);
       return `<div class="qm-plan-zeile qm-klick${p.aktiv ? '' : ' qm-aus'}${istMeine(p) ? ' qm-meine' : ''}" data-pruefung="${esc(p.id)}"><span class="qm-plan-titel"><b>${esc(p.titel)}</b><span>${esc(sub)}</span></span>${mitte}<span>${faelligChip(p)}${f.art === 'kalender' && f.versaeumtAnzahl ? `<span class="qm-sub">${zahl(f.versaeumtAnzahl)} versäumt${seitText(f)}</span>` : ''}</span><span>${darfNachweis(p) ? `<button class="btn sm" type="button" data-nachweis="${esc(p.id)}">Nachweis</button>` : ''}</span></div>`;
     }).join('');
     $('#qm-p-liste').innerHTML = `<div class="qm-plan">${kopf}${zeilen || `<p class="qm-leerzeile">${S.d.pruefungen.length ? 'Keine passenden Prüfungen.' : 'Der Prüfplan ist noch leer.'}</p>`}</div>`;
@@ -826,7 +838,7 @@
   $('#qm-p-csv').addEventListener('click', () => ladeCsv('pruefplan', `QM-Pruefplan_${S.d.heute}.csv`));
   $('#qm-p-neu').addEventListener('click', () => oeffnePruefForm(''));
   function oeffnePruefung(id) { if (!S.d.pruefungen.some((p) => p.id === id)) return; S.pruefung = id; renderPruefung(); oeffne($('#dlg-pruefung')); }
-  const periodeText = (k) => (k.length === 10 ? datum(k) : k.includes('-W') ? `KW ${Number(k.split('-W')[1])}/${k.slice(0, 4)}` : `${monatName(k)} ${k.slice(0, 4)}`);
+  const periodeText = (k) => (k.length === 10 ? datum(k) : k.includes('-W') ? `KW ${Number(k.split('-W')[1])}/${k.slice(0, 4)}` : `${MONATE[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`);
   function renderPruefung() {
     const p = S.d.pruefungen.find((x) => x.id === S.pruefung);
     if (!p) { $('#dlg-pruefung').close(); return; }
@@ -837,8 +849,8 @@
     const feld = (t, w) => (w ? `<dt>${esc(t)}</dt><dd>${w}</dd>` : '');
     const ausf = (p.ausfuehrende || []).map(mitarbeiterName).filter(Boolean);
     $('#pr-felder').innerHTML = feld('Durchführung', esc(p.beschreibung)) + feld('Sollwert', esc(p.sollwert)) + feld('Maßnahme bei Abweichung', esc(p.massnahme)) + feld('Wo? Womit?', esc(p.womit))
-      + feld('Ab wann', esc(datum(p.start))) + feld('Zuständig', p.zustaendig ? wer(p.zustaendig) + (p.vertreter ? ' · Vertreter ' + wer(p.vertreter) : '') : '') + feld('Durchführung durch', esc(ausf.join(', ')));
-    const art = p.intervall === 'woechentlich' ? 'Wochen' : p.intervall === 'monatlich' ? 'Monate' : 'Tage';
+      + feld('Früheres Intervall', (p.frueher || []).map((x) => `${esc(S.d.intervalle[x.intervall] || x.intervall)} bis ${esc(datum(x.bis))}`).join(', ')) + feld('Ab wann', esc(datum(p.start))) + feld('Zuständig', p.zustaendig ? wer(p.zustaendig) + (p.vertreter ? ' · Vertreter ' + wer(p.vertreter) : '') : '') + feld('Durchführung durch', esc(ausf.join(', ')));
+    const art = (p.frueher || []).length ? 'Termine' : p.intervall === 'woechentlich' ? 'Wochen' : p.intervall === 'monatlich' ? 'Monate' : 'Tage';
     $('#pr-versaeumt').innerHTML = f.art === 'kalender' && f.versaeumtAnzahl
       ? `<section class="qm-karte qm-versaeumt"><h3>${chip(`${zahl(f.versaeumtAnzahl)} versäumt`, 'rot')} ${art} ohne Nachweis ${f.versaeumtAb ? `seit ${esc(datum(f.versaeumtAb))} (frühere nicht gezählt)` : 'seit Beginn'}</h3><p class="qm-hilfe">${(f.versaeumt || []).slice(0, 40).map(periodeText).map(esc).join(' · ')}${(f.versaeumt || []).length > 40 ? ' …' : ''}</p>${darfNachweis(p) ? '<p class="qm-hilfe">Wurde die Kontrolle doch durchgeführt: Nachweis mit dem richtigen Datum nachtragen – er erscheint als „nachgetragen“.</p>' : ''}</section>` : '';
     const nw = S.d.nachweise.filter((n) => n.pruefung === p.id);
@@ -885,9 +897,14 @@
     $('#pf-womit').value = p ? p.womit : ''; $('#pf-soll').value = p ? p.sollwert : ''; $('#pf-massn').value = p ? p.massnahme : '';
     $('#pf-zust').value = p ? p.zustaendig : ''; $('#pf-vertr').value = p ? p.vertreter : ''; $('#pf-aktiv').checked = p ? !!p.aktiv : true;
     $('#pf-ma-suche').value = ''; maWahl(new Set(p ? p.ausfuehrende || [] : []));
+    $('#pf-intervall-hilfe').hidden = true;
     oeffne($('#dlg-pruefform'));
     $('#pf-titel-in').focus();
   }
+  $('#pf-intervall').addEventListener('change', (ev) => {   // am Tag der Anlage ohne Nachweis ist es eine Korrektur (qs_intervall_wechsel)
+    const p = S.edit.pruefung;
+    $('#pf-intervall-hilfe').hidden = !p || ev.target.value === p.intervall || !(p.faellig.anzahl || (p.erstellt && ortstag(p.erstellt.t) < S.d.heute));
+  });
   $('#pf-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const p = S.edit.pruefung;
@@ -1030,18 +1047,60 @@
     <td data-label="Funktion"><input class="qm-eingabe" data-f="funktion" maxlength="100" value="${esc(p.funktion)}" aria-label="Funktion"></td>
     <td data-label="Mitarbeiter"><select class="qm-eingabe" data-f="mitarbeiter" aria-label="Mitarbeiter">${maOptionen(p.mitarbeiter || '')}</select></td>
     <td data-label="aktiv"><input type="checkbox" data-f="aktiv"${p.aktiv === false ? '' : ' checked'} aria-label="aktiv"></td></tr>`;
+  /* Die drei Teile der Einstellungen werden einzeln gespeichert, danach lädt die Seite alles neu. Ein Teil wird nur neu gezeichnet, wenn sich
+     sein Stand auf dem Server geändert hat; ungespeicherte Eingaben und Zeilen kommen dann auf den neuen Stand, und die Meldung des Teils
+     nennt die fremden Änderungen (betreffen sie dasselbe Feld, mit dem fremden Wert). data-stand = Angaben der Zeile laut Server. */
+  const angaben = (tr) => Object.fromEntries($$('[data-f]', tr).map((e) => [e.dataset.f, e.type === 'checkbox' ? e.checked : e.value.trim()]));
+  const feldText = (e) => (e.type === 'checkbox' ? (e.checked ? 'ja' : 'nein') : e.tagName === 'SELECT' ? e.selectedOptions[0].textContent : e.value);
+  const fremdText = (was) => `Inzwischen hat jemand anderes gespeichert: ${was}. Ihre Eingaben stehen noch da – bitte prüfen und erneut speichern.`;
+  const gezeichnet = {};
+  function zeichneTabelle(teil, html) {
+    if (gezeichnet[teil] === html) return;
+    gezeichnet[teil] = html;
+    const tbody = $('#qm-e-' + teil), alte = $$('tr', tbody).map((tr) => ({ tr, stand: JSON.parse(tr.dataset.stand || 'null'), jetzt: angaben(tr) }));
+    tbody.innerHTML = html;
+    const neue = new Map($$('tr', tbody).map((tr) => { const stand = angaben(tr); tr.dataset.stand = JSON.stringify(stand); return [stand.id, { tr, stand }]; }));
+    const eigene = alte.filter((z) => !z.stand || Object.keys(z.jetzt).some((f) => z.jetzt[f] !== z.stand[f]));
+    if (!eigene.length) return;
+    const vorher = new Map(alte.filter((z) => z.stand).map((z) => [z.stand.id, z.tr.dataset.stand]));
+    const fremd = new Map([...vorher.keys()].filter((id) => !neue.has(id)).map((id) => [id, ['entfernt']]));
+    neue.forEach((n, id) => { if (vorher.get(id) !== n.tr.dataset.stand) fremd.set(id, []); });
+    for (const { tr, stand, jetzt } of eigene) {
+      const n = stand && neue.get(stand.id);
+      if (!n) { tbody.append(tr); continue; }
+      for (const e of $$('[data-f]', n.tr)) {
+        const f = e.dataset.f;
+        if (jetzt[f] === stand[f]) continue;
+        if (n.stand[f] !== stand[f] && n.stand[f] !== jetzt[f]) fremd.get(stand.id).push(`${e.getAttribute('aria-label')} „${feldText(e)}“`);
+        if (e.type === 'checkbox') e.checked = jetzt[f]; else e.value = jetzt[f];
+      }
+    }
+    if (fremd.size) $('.qm-meldung', tbody.closest('form')).textContent = fremdText([...fremd].map(([id, was]) => id + (was.length ? ` (${was.join(', ')})` : '')).join(', '));
+  }
   function renderEinstellungen() {
-    $('#qm-e-kapitel').innerHTML = S.d.kapitel.map(kapitelZeile).join('');
-    $('#qm-e-personen').innerHTML = S.d.personen.map(personZeile).join('');
-    $('#qm-e-monate').value = S.d.einstellungen.ueberpruefungMonate;
+    zeichneTabelle('kapitel', S.d.kapitel.map(kapitelZeile).join(''));
+    zeichneTabelle('personen', S.d.personen.map(personZeile).join(''));
+    const m = $('#qm-e-monate'), neu = String(S.d.einstellungen.ueberpruefungMonate);   // defaultValue = Stand laut Server
+    if (m.value === m.defaultValue) m.value = neu; else if (m.defaultValue !== neu) $('#qm-e-einst-meldung').textContent = fremdText(`${neu} Monate`);
+    m.defaultValue = neu;
+  }
+  /* 409: „senden“ hat den neuen Stand schon geladen. Betraf die fremde Änderung einen anderen Teil, geht dieser gleich noch einmal ab. */
+  async function speichereTeil(form, teil, werte, text) {
+    const rev = S.d.rev, stand = JSON.stringify(S.d[teil]), gesendet = $$('tbody tr', form).map((tr) => [tr, JSON.stringify(angaben(tr))]);
+    const d = await senden(form, 'qs_stamm_save', { rev, [teil]: werte() });
+    if (!d) { if (S.d.rev !== rev && JSON.stringify(S.d[teil]) === stand) await speichereTeil(form, teil, werte, text); return; }
+    S.d.rev = d.rev;
+    gesendet.forEach(([tr, w]) => { tr.dataset.stand = w; }); gezeichnet[teil] = '';   // das Gesendete ist jetzt der Stand
+    if (teil === 'einstellungen') $('#qm-e-monate').defaultValue = $('#qm-e-monate').value;
+    toast(text); await neuLaden();
   }
   $('#qm-e-kapitel-plus').addEventListener('click', () => { $('#qm-e-kapitel').insertAdjacentHTML('beforeend', kapitelZeile()); $('#qm-e-kapitel tr:last-child input').focus(); });
   $('#qm-e-person-plus').addEventListener('click', () => { $('#qm-e-personen').insertAdjacentHTML('beforeend', personZeile()); $('#qm-e-personen tr:last-child input').focus(); });
-  const zeilen = (tbody) => $$('tr', tbody).map((tr) => Object.fromEntries($$('[data-f]', tr).map((e) => [e.dataset.f, e.type === 'checkbox' ? e.checked : e.value.trim()])))
+  const zeilen = (tbody) => $$('tr', tbody).map(angaben)
     .filter((r) => Object.entries(r).some(([k, v]) => !['aktiv', 'mitarbeiter'].includes(k) && v));
-  $('#qm-e-kapitel-form').addEventListener('submit', async (ev) => { ev.preventDefault(); const d = await senden(ev.target, 'qs_stamm_save', { kapitel: zeilen($('#qm-e-kapitel')) }); if (d) { toast('Kapitel gespeichert'); await neuLaden(); } });
-  $('#qm-e-person-form').addEventListener('submit', async (ev) => { ev.preventDefault(); const d = await senden(ev.target, 'qs_stamm_save', { personen: zeilen($('#qm-e-personen')) }); if (d) { toast('Personen gespeichert'); await neuLaden(); } });
-  $('#qm-e-einst-form').addEventListener('submit', async (ev) => { ev.preventDefault(); const d = await senden(ev.target, 'qs_stamm_save', { einstellungen: { ueberpruefungMonate: $('#qm-e-monate').value.trim() } }); if (d) { toast('Einstellung gespeichert'); await neuLaden(); } });
+  $('#qm-e-kapitel-form').addEventListener('submit', (ev) => { ev.preventDefault(); speichereTeil(ev.target, 'kapitel', () => zeilen($('#qm-e-kapitel')), 'Kapitel gespeichert'); });
+  $('#qm-e-person-form').addEventListener('submit', (ev) => { ev.preventDefault(); speichereTeil(ev.target, 'personen', () => zeilen($('#qm-e-personen')), 'Personen gespeichert'); });
+  $('#qm-e-einst-form').addEventListener('submit', (ev) => { ev.preventDefault(); speichereTeil(ev.target, 'einstellungen', () => ({ ueberpruefungMonate: $('#qm-e-monate').value.trim() }), 'Einstellung gespeichert'); });
   $('#qm-e-datei').addEventListener('change', async () => {
     const f = $('#qm-e-datei').files[0]; S.paket = null; $('#qm-e-uebernehmen').disabled = true; $('#qm-e-meldung').textContent = ''; $('#qm-e-vorschau').innerHTML = '';
     if (!f) return;
@@ -1087,8 +1146,10 @@
     if (!$('#qm-b-von').value || !$('#qm-b-bis').value) zeitraumSetzen();
     const m = $('#qm-b-meldung');
     m.textContent = ''; m.className = 'qm-meldung';
+    const nr = ++S.berichtNr;
     S.berichtLaeuft = true; $('#qm-b-los').disabled = true;
     const r = await api('qs_bericht', null, `&von=${encodeURIComponent($('#qm-b-von').value)}&bis=${encodeURIComponent($('#qm-b-bis').value)}`);
+    if (nr !== S.berichtNr) return;   // inzwischen einen anderen Zeitraum gewählt
     S.berichtLaeuft = false; $('#qm-b-los').disabled = false;
     if (r.status === 401) { zeigeAnmeldung(); return; }
     if (r.status !== 200 || !r.data.ok) {
@@ -1121,12 +1182,13 @@
   const bAbschnitt = (titel, sub, inhalt) => `<section class="qm-panel qm-glas qm-b-abschnitt"><div class="qm-panelkopf"><div><h3>${esc(titel)}</h3>${sub ? `<p class="qm-hilfe">${esc(sub)}</p>` : ''}</div></div>${inhalt}</section>`;
   const bKpi = (titel, wert, sub, farbe = '') => `<div class="qm-kpi ${farbe}"><span>${esc(titel)}</span><b>${esc(wert)}</b><small>${esc(sub)}</small></div>`;
   const bLeer = (text) => `<p class="qm-leerzeile">${esc(text)}</p>`;
-  const bPruefung = (p) => `<b>${esc(p.titel)}</b><span class="qm-sub">${esc(p.kapitel + ' · ' + ivKurz(p.intervall))}</span>`;
+  const bIntervall = (p) => ivKurz(p.intervall) + (p.gilt ? ' ' + p.gilt : '');
+  const bPruefung = (p) => `<b>${esc(p.titel)}</b><span class="qm-sub">${esc(p.kapitel + ' · ' + bIntervall(p))}</span>`;
   function bMatrix(b) {
     if (!b.pruefungen.length) return bLeer('Im Zeitraum gibt es keine Prüfungen.');
     const kopf = `<tr><th>Prüfung</th>${b.monate.map((m) => `<th class="qm-b-mon">${esc(MONATE[Number(m.slice(5, 7)) - 1])}<small>${m.slice(0, 4)}</small></th>`).join('')}<th>Gesamt</th></tr>`;
     const zeilen = b.pruefungen.map((p) => {
-      const sub = [p.kapitel, ivKurz(p.intervall) + (p.art === 'inaktiv' ? ' · inaktiv' : ''), p.zustaendig ? 'Zuständig ' + p.zustaendig : '', p.ausfuehrende.join(', ')].filter(Boolean).join(' · ');
+      const sub = [p.kapitel, bIntervall(p) + (p.art === 'inaktiv' ? ' · inaktiv' : ''), p.zustaendig ? 'Zuständig ' + p.zustaendig : '', p.ausfuehrende.join(', ')].filter(Boolean).join(' · ');
       const zellen = b.monate.map((m) => {
         const c = p.monate[m] || {};
         if (p.art === 'kalender') return `<td class="qm-b-mon">${c.f ? `<i class="qm-quote ${quoteFarbe(c.e, c.f)}" title="${c.e} von ${c.f} erfüllt">${c.e}/${c.f}</i>` : ''}</td>`;
@@ -1138,7 +1200,7 @@
         const bewertet = p.fristen.filter((f) => f.status !== 'offen'), ok = bewertet.filter((f) => f.status === 'eingehalten').length;
         const farbe = bewertet.some((f) => f.status === 'ueberfaellig' || f.status === 'nie') ? 'rot' : bewertet.some((f) => f.status === 'verspaetet') ? 'gelb' : 'gruen';
         gesamt = bewertet.length ? `${chip(`${ok}/${bewertet.length} Fristen`, farbe)}` : '<span class="qm-sub">keine Frist im Zeitraum</span>';
-      } else gesamt = `<span class="qm-sub">${zahl(p.nachweise)} Nachweise</span>`;
+      } else gesamt = `<span class="qm-sub">${mehrzahl(p.nachweise, 'Nachweis', 'Nachweise')}</span>`;
       return `<tr><td class="qm-b-titel"><b>${esc(p.titel)}</b><span class="qm-sub">${esc(sub)}</span></td>${zellen}<td class="qm-b-gesamt">${gesamt}</td></tr>`;
     }).join('');
     return `<div class="qm-plan-wrap"><table class="qm-tabelle qm-b-matrix"><thead>${kopf}</thead><tbody>${zeilen}</tbody></table></div>
@@ -1213,12 +1275,12 @@
         ${bKpi('Maßnahmen offen', zahl(m.offen), `${zahl(m.ueberfaellig)} über der Frist · ${zahl(m.erfasst)} neu · ${zahl(m.abgeschlossen)} wirksam abgeschlossen`, m.ueberfaellig ? 'warn' : '')}
         ${bKpi('Gültige Dokumente', zahl(d.gueltig), `${zahl(d.freigaben)} ${d.freigaben === 1 ? 'Freigabe' : 'Freigaben'} im Zeitraum · ${zahl(d.faellig)} Überprüfung fällig`, d.faellig ? 'gelb' : '')}
       </div>
-      ${bAbschnitt('Prüfplan je Monat', `${zahl(p.pruefungen)} aktive Prüfungen · ${zahl(p.nachweise)} Nachweise im Zeitraum`, bMatrix(b))}
+      ${bAbschnitt('Prüfplan je Monat', `${mehrzahl(p.pruefungen, 'aktive Prüfung', 'aktive Prüfungen')} · ${mehrzahl(p.nachweise, 'Nachweis', 'Nachweise')} im Zeitraum`, bMatrix(b))}
       ${bAbschnitt('Versäumnisse und Fristen', 'Versäumte Perioden als zusammenhängende Bereiche; längere Intervalle mit verspäteter, überfälliger oder fehlender Prüfung', bVersaeumnisse(b))}
       ${bAbschnitt('Abweichungen', 'Nachweise mit Ergebnis „Abweichung“ und die zugehörige Maßnahme', bAbweichungen(b))}
       ${bAbschnitt('Maßnahmen', 'Im Zeitraum offene, neu erfasste oder abgeschlossene Maßnahmen · Status Stand ' + datum(b.heute), bMassnahmen(b))}
       ${bAbschnitt('Dokumentenlenkung', `${zahl(d.freigaben)} ${d.freigaben === 1 ? 'Freigabe' : 'Freigaben'} · ${zahl(d.ueberprueft)} ohne Änderung überprüft · ${zahl(d.eingezogen)} eingezogen · ${zahl(d.inArbeit)} in Überarbeitung oder Prüfung · ${zahl(d.ohneFreigabe)} noch nie freigegeben`, bDokumente(b))}
-      ${bAbschnitt('QM-Handbuch', `${zahl(k.handbuch)} Änderungen im Zeitraum`, bHandbuch(b))}`;
+      ${bAbschnitt('QM-Handbuch', `${mehrzahl(k.handbuch, 'Änderung', 'Änderungen')} im Zeitraum`, bHandbuch(b))}`;
   }
 
   /* ---------- Eingabemasken: gemeinsame Hilfen ---------- */
@@ -1235,6 +1297,13 @@
     m.textContent = fehlerText(r, 'Speichern fehlgeschlagen');
     if (r.status === 409 && r.data.code === 'konflikt') await neuLaden();
     return null;
+  }
+  /* Rückfrage im eigenen Fenster → true/false; „Abbrechen“ (dort liegt der Fokus) und Escape heißen nein */
+  function frage(titel, text, ja) {
+    const d = $('#dlg-frage');
+    $('#fr-titel').textContent = titel; $('#fr-text').textContent = text; $('#fr-ja').textContent = ja;
+    d.returnValue = '';
+    return new Promise((fertig) => { d.addEventListener('close', () => fertig(d.returnValue === 'ja'), { once: true }); oeffne(d); $('#fr-nein').focus(); });
   }
   /* Grund abfragen → Text oder null (abgebrochen) */
   function frageGrund(titel, text, label, pflicht) {
@@ -1298,7 +1367,7 @@
      ruft zeigen() auf), organigramm.js als STAFL_QS.organigramm (renderDok ruft karte(x) auf). */
   window.STAFL_QS = { $, $$, S, esc, api, senden, oeffne, toast, fehlerText, zeigeAnmeldung, datum, zeitpunkt, wer, werName, icon, chip, optionen, natCmp,
     verweisDok, gueltige, offene, naechsteVersion, darf, neuLaden, csrfNeu, oeffneDok, speichereDatei, verfahren: null, organigramm: null,
-    zahl, leerzeile, aktiv, istGelenkt, kapitelText, groesseText, frageGrund, dateiSenden, hochladen, herunterladen, waehleDateien, ladenHtml,
+    zahl, leerzeile, aktiv, istGelenkt, kapitelText, groesseText, mehrzahl, frage, frageGrund, dateiSenden, hochladen, herunterladen, waehleDateien, ladenHtml,
     ablageZone, dateienText, archiv: null };
   document.addEventListener('DOMContentLoaded', () => { laden().catch(() => fehler('Keine Verbindung zum Server.')); });
 })();

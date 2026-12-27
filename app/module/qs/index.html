@@ -25,7 +25,7 @@
   <header class="qm-kopf qm-glas">
     <a class="stafl-zurueck" id="qm-zurueck" href="../../dashboard/" title="Zur Startseite" aria-label="Zur Startseite"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span class="lbl">Start</span></a>
     <span class="qm-marke"><img class="brand-logo" src="../../assets/logo-standard-fleisch-kopf.png" width="428" height="96" alt="Standard-Fleisch"></span>
-    <span class="qm-modul"><svg class="i" aria-hidden="true"><use href="#i-schild"/></svg>Qualitätssicherung</span>
+    <span class="qm-modul"><svg class="i" data-symbol="shield-check" aria-hidden="true"><use href="#i-schild"/></svg>Qualitätssicherung</span>
     <div class="qm-aktionen">
       <span class="qm-user" id="qm-user" hidden><span class="qm-initialen" id="qm-initialen" aria-hidden="true"></span><span class="sr-only">Angemeldet als </span><span class="qm-user-name" id="qm-user-name"></span></span>
     </div>
@@ -41,19 +41,17 @@
     <p class="qm-fehler" id="qm-err" role="alert" hidden></p>
 
     <section id="qm-app" hidden>
-      <div class="qm-titelzeile">
-        <div class="qm-titel"><h1>QM-System</h1><p id="qm-unterzeile"></p></div>
-        <nav class="qm-tabs stafl-streifen" id="qm-tabs" role="tablist" aria-label="Bereiche des QM-Systems">
-          <button type="button" role="tab" data-tab="uebersicht" aria-selected="true">Übersicht</button>
-          <button type="button" role="tab" data-tab="dokumente" aria-selected="false">Dokumente</button>
-          <button type="button" role="tab" data-tab="handbuch" aria-selected="false">Handbuch</button>
-          <button type="button" role="tab" data-tab="pruefplan" aria-selected="false">Prüfplan</button>
-          <button type="button" role="tab" data-tab="massnahmen" aria-selected="false">Maßnahmen</button>
-          <button type="button" role="tab" data-tab="bericht" aria-selected="false">Audit</button>
-          <button type="button" role="tab" data-tab="verfahren" aria-selected="false" hidden>Verfahrensdoku</button>
-          <button type="button" role="tab" data-tab="einstellungen" aria-selected="false" hidden>Einstellungen</button>
-        </nav>
-      </div>
+      <nav class="qm-tabs stafl-streifen" id="qm-tabs" role="tablist" aria-label="Bereiche des QM-Systems">
+        <button type="button" role="tab" data-tab="uebersicht" aria-selected="true">Übersicht</button>
+        <button type="button" role="tab" data-tab="dokumente" aria-selected="false">Dokumente</button>
+        <button type="button" role="tab" data-tab="handbuch" aria-selected="false">Handbuch</button>
+        <button type="button" role="tab" data-tab="pruefplan" aria-selected="false">Prüfplan</button>
+        <button type="button" role="tab" data-tab="massnahmen" aria-selected="false">Maßnahmen</button>
+        <button type="button" role="tab" data-tab="bericht" aria-selected="false">Audit</button>
+        <button type="button" role="tab" data-tab="verfahren" aria-selected="false" hidden>Verfahrensdoku</button>
+        <button type="button" role="tab" data-tab="einstellungen" aria-selected="false" hidden>Einstellungen</button>
+      </nav>
+      <div class="qm-titel"><h1>QM-System</h1><p id="qm-unterzeile"></p></div>
 
       <!-- Übersicht -->
       <section class="qm-tab" id="qm-t-uebersicht" data-tab="uebersicht">
@@ -340,7 +338,7 @@
     <div class="qm-dialogkopf"><h2 id="pf-titel">Prüfung anlegen</h2><button class="qm-dialog-schliessen" type="button" data-schliessen aria-label="Schließen">×</button></div>
     <div class="qm-formraster">
       <label>Kapitel<select class="qm-eingabe" id="pf-kapitel" required></select></label>
-      <label>Intervall<select class="qm-eingabe" id="pf-intervall"></select></label>
+      <label>Intervall<select class="qm-eingabe" id="pf-intervall"></select><small class="qm-hilfe" id="pf-intervall-hilfe" hidden>Gilt ab heute. Die Zeit davor zählt weiter mit dem bisherigen Intervall.</small></label>
       <label class="qm-breit">Prüfung<input class="qm-eingabe" id="pf-titel-in" maxlength="200" required></label>
       <label class="qm-breit">Frequenz / Durchführung<textarea class="qm-eingabe" id="pf-beschr" rows="3" maxlength="4000"></textarea></label>
       <label>Ab wann (erste Fälligkeit)<input class="qm-eingabe" id="pf-start" type="date"></label>
@@ -488,6 +486,13 @@
   </form>
 </dialog>
 
+<dialog class="qm-dialog qm-dialog-klein" id="dlg-frage" aria-labelledby="fr-titel" aria-describedby="fr-text">
+  <form method="dialog">
+    <div class="qm-dialogkopf"><h2 id="fr-titel">Rückfrage</h2></div>
+    <p id="fr-text"></p>
+    <div class="qm-knopfreihe"><button class="btn" id="fr-nein" value="nein">Abbrechen</button><button class="btn primary" id="fr-ja" value="ja">Ja</button></div>
+  </form>
+</dialog>
 <dialog class="qm-dialog qm-dialog-klein" id="dlg-grund" aria-labelledby="gr-titel">
   <form id="gr-form" novalidate>
     <div class="qm-dialogkopf"><h2 id="gr-titel">Grund</h2><button class="qm-dialog-schliessen" type="button" data-schliessen aria-label="Schließen">×</button></div>

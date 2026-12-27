@@ -5,6 +5,7 @@ während der Wartung weiter; Anmeldung, Abmelden und Status bleiben erreichbar (
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -59,7 +60,7 @@ st, r = A.call('modul_wartung_save', {'bereich': 'einkauf.intern', 'active': Tru
 check('nicht freigegebener Bereich abgewiesen (Wartung ohne Wirkung)', st == 422 and 'nicht freigegeben' in r.get('error', ''), r)
 check('Sicherheitszentrale (mit dem Reiter System) nicht sperrbar (Aussperrschutz)', 'Aussperrung' in A.call('modul_wartung_save', {'bereich': 'sicherheit.intern', 'active': True, 'grund': 'Test'})[1].get('error', ''))
 check('frühere Oberfläche Verwaltung → System gibt es nicht mehr', A.call('modul_wartung_save', {'bereich': 'verwaltung.system', 'active': True, 'grund': 'Test'})[0] == 422)
-check('ungültige Uhrzeit abgewiesen', A.call('modul_wartung_save', {'bereich': 'angebot.eingabe', 'active': True, 'grund': 'Test', 'until': 'morgen'})[0] == 422)
+check('ungültige Uhrzeit abgewiesen, auch ein zweistelliges Jahr', all(A.call('modul_wartung_save', {'bereich': 'angebot.eingabe', 'active': True, 'grund': 'Test', 'until': u})[0] == 422 for u in ('morgen', '0027-01-04T15:00')))
 
 # ── Geplante Wartung: wirkt erst ab Beginn ──
 spaeter = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
@@ -98,7 +99,7 @@ check('Angebot für den Kunden erreichbar', K.call('offer')[0] == 200)
 # ── Protokoll und Verlauf ──
 log = json.dumps(A.call('log')[1], ensure_ascii=False)
 check('Protokoll: Wartung gestartet mit Grund', 'Wartung gestartet: Angebot · Mitarbeiter-Eingabe – Grund: Datenübernahme Stammdaten' in log)
-check('Protokoll: Planung vermerkt', 'Wartung geplant: Angebot · Mitarbeiter-Eingabe' in log)
+check('Protokoll: Planung vermerkt, Beginn in deutscher Schreibweise', re.search(r'Wartung geplant: Angebot · Mitarbeiter-Eingabe ab \d\d\.\d\d\.\d{4}, \d\d:\d\d Uhr', log), log[:300])
 verlauf = A.call('module_status')[1].get('verlauf', [])
 neu = verlauf[0] if verlauf else {}
 check('Verlauf: wer, wann, Bereich, alt, neu, Grund, bis', neu.get('wer') == 'Administrator' and neu.get('bereich') == 'angebot.eingabe' and neu.get('neu') == 'wartung'

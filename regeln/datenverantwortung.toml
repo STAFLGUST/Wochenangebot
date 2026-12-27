@@ -265,7 +265,7 @@ name = "hr-abwesenheiten"
 eigentuemer = "hr"
 bereich = "intern"
 schutz = "vertraulich"
-beschreibung = "Urlaubsanträge und Abwesenheiten (Urlaub, Krank, Gleittag, freie Tage) mit Status und Entscheidung; Art und Notiz nur für die Person selbst und die Personalstelle (hr.verwalten); wer Urlaub genehmigt (hr.genehmigen), sieht nur offene Urlaubsanträge mit Konto; die Urlaubsübersicht (hr.uebersicht) zeigt nur Summen je Mitarbeiter und Jahr, auch Krank- und Gleittage als Anzahl, nie Zeiträume oder Notizen; Kollegen (im Kalender nur die eigene Abteilung; Personalstelle und Urlaubsübersicht alle) sehen nur „abwesend“ – mit dem Recht hr.kalender (sensibel) bei Kollegen der eigenen Abteilung zusätzlich genehmigten Urlaub und Gleittage („U“/„U+“), nie Krankheit, Notizen, offene Anträge oder Konten"
+beschreibung = "Urlaubsanträge und Abwesenheiten (Urlaub, Krank, Gleittag, freie Tage) mit Status und Entscheidung; Art und Notiz nur für die Person selbst und die Personalstelle (hr.verwalten); die Notiz der Personalstelle (notizIntern) nur für die Personalstelle, nie für die Person selbst; wer Urlaub genehmigt (hr.genehmigen), sieht nur offene Urlaubsanträge mit Konto; die Urlaubsübersicht (hr.uebersicht) zeigt nur Summen je Mitarbeiter und Jahr, auch Krank- und Gleittage als Anzahl, nie Zeiträume oder Notizen; Kollegen (im Kalender nur die eigene Abteilung; Personalstelle und Urlaubsübersicht alle) sehen nur „abwesend“ – mit dem Recht hr.kalender (sensibel) bei Kollegen der eigenen Abteilung zusätzlich genehmigten Urlaub und Gleittage („U“/„U+“), nie Krankheit, Notizen, offene Anträge oder Konten"
 historie = "Einträge werden nie gelöscht: Ablehnen, Zurückziehen und Stornieren ändern nur den Status (mit Zeitpunkt und Person)"
 
 [[dokument]]
@@ -820,6 +820,69 @@ eigentuemer = "plattform"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "Ergebnisse der Dateiprüfung"
+
+# Abwehrzentrale (lib/abwehr.php, lib/abwehr-waechter.php; Modul Sicherheit → Abwehr)
+[[dokument]]
+name = "abwehr/*"
+dynamisch = true   # Name aus abwehr_dokument()
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Sicherheitsereignisse je Tag (Mitarbeiterseite, Postausgang): Zähler je Stunde und Art, Liste mit Adresse, Funktion, Benutzername und Programmkennung – nie Inhalte, Passwörter oder Tokens"
+historie = "Nur anhängen (gleiche Ereignisse zusammengefasst); Tagesdokumente älter als 30 Tage löscht abwehr_aufraeumen()"
+
+[[dokument]]
+name = "kundenabwehr/*"
+dynamisch = true   # Name aus abwehr_dokument()
+eigentuemer = "plattform"
+bereich = "kundenseite"
+schutz = "vertraulich"
+beschreibung = "Wie abwehr/*, geschrieben von der Kundenseite nach der Datentrennung – bei angemeldeten Kunden ohne Adresse; die Mitarbeiterseite liest beide zusammen"
+historie = "Wie abwehr/*"
+
+[[dokument]]
+name = "abwehr-gedaechtnis"
+eigentuemer = "plattform"
+bereich = "kundenseite"   # beide Seiten sperren und lernen (wie sperrliste); Merkmale werden bei jeder Anwendung erneut geprüft
+schutz = "intern"
+beschreibung = "Lernende Abwehr: gesperrte Adressen (Zahl der Sperren, 90 Tage) und Merkmale von Angreifern (Programmkennung, erfundene Funktionsnamen) mit Bewertung des Administrators"
+
+[[dokument]]
+name = "abwehr-lage"
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Lage der Abwehrzentrale: Abwehrstufe mit Grund, gelernte übliche Mengen, Vorfälle (Adressen, Benutzernamen) mit Bewertung, Verlauf"
+
+[[dokument]]
+name = "abwehr-stufe"
+eigentuemer = "plattform"
+bereich = "veroeffentlicht"
+trennstufe = 3   # Wächter schreibt innen, die Kundenseite liest nur die Kopie (ADR-007 Stufe 2c)
+schutz = "intern"
+beschreibung = "Wirksame Abwehrstufe {stufe, bis} – das Einzige, was die Kundenseite von der Lage erfährt"
+
+[[dokument]]
+name = "abwehr-zentral"
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Stand des Abrufs der Ereignisse der zentralen Anmeldung (lib/abwehr-zentral.php): Lesestand, Kennungen der letzten Minute, Fehler; dazu Anmeldungen und Fehlversuche der letzten zehn Minuten mit Zeit, Anschluss und bei Anmeldungen dem Konto – nie eingetippte Namen"
+
+[[dokument]]
+name = "server-lage"
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Letzte Meldung des Servers (deploy/server-ereignisse.sh, lib/server-lage.php): Zeit, freier Platz, Neustart nötig, Warnungen der Serverprüfung, Adressen der letzten SSH-Fehlversuche, gesehene Netze der SSH-Anmeldungen (365 Tage)"
+historie = "Bei jeder Meldung ersetzt; „server-ereignisse.sh aus“ löscht es"
+
+[[dokument]]
+name = "abwehr-konten"
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Je Mitarbeiter die Länder seiner Anmeldungen mit letztem Tag (Meldung bei einem neuen Land) – keine Adressen, keine Uhrzeiten; 365 Tage"
 
 [[dokument]]
 name = "protokoll/*"

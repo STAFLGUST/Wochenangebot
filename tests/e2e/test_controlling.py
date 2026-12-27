@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import urllib.parse
 from datetime import date
 
 import openpyxl
@@ -102,20 +103,21 @@ rev_v = r.get('rev', rev_v + 1)
 storage_write('kunden', {'rev': 1, 'customers': [{'id': 'k1', 'nr': 'K1', 'firma': 'Eins', 'vertreter': 'V1', 'active': True, 'angebote': []},
                                                   {'id': 'k2', 'nr': 'K2', 'firma': 'Zwei', 'vertreter': 'V2', 'active': True, 'angebote': []},
                                                   {'id': 'k3', 'nr': 'K3', 'firma': 'Drei ohne Vertreter', 'vertreter': '', 'active': True, 'angebote': []},
-                                                  {'id': 'k4', 'nr': 'K4', 'firma': 'Vier', 'vertreter': 'V99', 'active': True, 'angebote': []}]})
+                                                  {'id': 'k4', 'nr': 'K4', 'firma': 'Vier', 'vertreter': 'V99', 'active': True, 'angebote': []},
+                                                  {'id': 'k5', 'nr': 'K5', 'firma': 'Fünf, nur 2025', 'vertreter': 'V55', 'active': True, 'angebote': []}]})
 # Zeile: [Tag, Kunde, Artikel, Kolli, Menge (1/1000), Umsatz (Cent), EK-Wert (Cent), Umsatz mit EK (Cent), Positionen, berechnet]
 MONATE_D = {'2026-01': [[5, 'K1', 'A1', 10, 1250500, 2500000, 2150000, 2500000, 3, 1], [5, 'K1', 'L1', 0, 20000, 0, 0, 0, 2, 0],
                         [6, 'K2', 'A1', 4, 400000, 1200000, 1140000, 1200000, 2, 1], [7, 'K3', 'A2', 1, 50000, 100000, 0, 0, 1, 1],
                         [8, 'K4', 'A2', 1, 25000, 50000, 40000, 50000, 1, 1], [9, 'K9', 'A2', 1, 10000, 30000, 20000, 30000, 1, 1]],
             '2026-02': [[3, 'K1', 'A1', 1, 100000, 100000, 90000, 100000, 1, 1]],
-            '2025-12': [[1, 'K1', 'A1', 2, 800000, 2000000, 1800000, 2000000, 2, 1]]}
+            '2025-12': [[1, 'K1', 'A1', 2, 800000, 2000000, 1800000, 2000000, 2, 1], [2, 'K5', 'A1', 1, 200000, 500000, 450000, 500000, 1, 1]]}
 if not storage_sqlite():
     os.makedirs(os.path.join(os.environ['UDATA'], 'controlling-umsatzdaten'), exist_ok=True)
 for m, z in MONATE_D.items():
     storage_write('controlling-umsatzdaten/' + m, {'monat': m, 'hash': '0' * 64, 'zeilen': z})
 storage_write('controlling-umsatzdaten', {'rev': 1, 'monate': {m: {'hash': '0' * 64, 'zeilen': len(z), 'pos': 1, 'umsatz': 1, 'menge': 1, 'posOhne': 0, 'kunden': 1, 'artikel': 1,
                                                                    'ersterTag': z[0][0], 'letzterTag': z[-1][0]} for m, z in sorted(MONATE_D.items())},
-                                          'kunden': ['K1', 'K2', 'K3', 'K4', 'K9'], 'artikel': ['A1', 'A2', 'L1'],
+                                          'kunden': ['K1', 'K2', 'K3', 'K4', 'K5', 'K9'], 'artikel': ['A1', 'A2', 'L1'],
                                           'importe': [{'t': '2026-11-01T10:00:00Z', 'vonName': 'Ina Import', 'quelle': 'Test.csv', 'zeitraum': ['2025-12-01', '2026-02-03']}]})
 
 st, d = L.call('controlling_umsatz')
@@ -205,6 +207,15 @@ with sync_playwright() as p:
     pg.select_option('#ctl-u-jahr', '2025')
     pg.wait_for_function("document.querySelector('#ctl-u-kpis').textContent.includes('20.000,00')")
     check('Jahreswechsel lädt 2025 vom Server', '20.000,00 €' in text(pg, '#ctl-u-kpis') and pg.input_value('#ctl-u-jahr') == '2025')
+    pg.route('**/api/?action=controlling_umsatz&*', lambda route: route.abort())
+    pg.select_option('#ctl-u-jahr', '2026'); pg.wait_for_selector('#ctl-toast.zeigen.fehler')
+    check('Jahr nicht geladen: Auswahl steht wieder auf dem gezeigten Jahr', pg.input_value('#ctl-u-jahr') == '2025' and 'Jahr 2025' in text(pg, '#ctl-u-tabelle-titel'), pg.input_value('#ctl-u-jahr'))
+    pg.unroute('**/api/?action=controlling_umsatz&*')
+    pg.select_option('#ctl-u-jahr', '2026'); pg.wait_for_function("document.querySelector('#ctl-u-tabelle-titel').textContent.includes('2026')")
+    pg.click('#ctl-u-vertreterfilter summary'); pg.check('#ctl-u-vertreteroptionen [data-alle-vertreter]'); pg.keyboard.press('Escape')
+    pg.select_option('#ctl-u-jahr', '2025'); pg.wait_for_function("document.querySelector('#ctl-u-tabelle-titel').textContent.includes('2025')")
+    check('„Alle Vertreter“ bleibt beim Jahreswechsel „Alle“: Vertreter mit Umsatz nur im anderen Jahr zählen mit', text(pg, '#ctl-u-vertreterfilter-titel') == 'Alle Vertreter'
+          and '25.000,00 €' in text(pg, '#ctl-u-kpis') and 'V55' in text(pg, '#ctl-u-vertreterzeilen'), text(pg, '#ctl-u-kpis'))
     ctx.close()
 
     for breite, thema in ((390, 'light'), (390, 'dark'), (1280, 'dark')):
@@ -316,7 +327,8 @@ check('Filter Fleischart wirkt auf Summen, Reihe und Absatz', st == 200 and [z['
 check('Filter „ohne Artikelgruppe“ und Artikelnummer (führende Null)', [z['key'] for z in BT.call('controlling_bestand&ag=_')[1]['zeilen']] == ['99999']
       and [z['key'] for z in BT.call('controlling_bestand&a=010601')[1]['zeilen']] == ['10601'])
 st, r = BT.call('controlling_bestand&tage=90')
-check('90 Tage', st == 200 and r['zeitraum']['von'] == '2026-08-01' and r['zeitraum']['listen'] == 3 and r['zeitraum']['art'] == '90')
+check('90 Tage; der August hat keine Umsatzdaten und zählt nicht als Verkaufszeit', st == 200 and r['zeitraum']['von'] == '2026-08-01' and r['zeitraum']['listen'] == 3 and r['zeitraum']['art'] == '90'
+      and r['zeitraum']['absatzTage'] == 50 and r['summen']['reichweite'] == round(310 / (1210 / 50), 1), (r['zeitraum'], r['summen']))
 st, r = BT.call('controlling_bestand&von=2026-10-10&bis=2026-10-20')
 check('eigener Zeitraum: eine Liste, Absatz vom ersten Tag des Zeitraums an', st == 200 and r['zeitraum']['listen'] == 1 and r['zeitraum']['erste'] == '2026-10-15'
       and r['zeitraum']['art'] == 'eigen' and r['summen']['kg'] == 500 and r['summen']['delta'] == 0.0 and r['zeitraum']['absatzTage'] == 11 and r['summen']['absatz'] == 180, r.get('summen'))
@@ -412,8 +424,22 @@ with sync_playwright() as p:
     pg.fill('#ctl-b-von', '2026-10-10'); pg.fill('#ctl-b-bis', '2026-10-20'); pg.dispatch_event('#ctl-b-bis', 'change')
     pg.wait_for_function("document.querySelector('#ctl-b-kpis').textContent.includes('500 kg')")
     check('eigener Zeitraum über die Datumsfelder', '1 Liste im Zeitraum' in text(pg, '#ctl-b-stand'), text(pg, '#ctl-b-stand'))
+    check('Zeitraum in der Vergangenheit: „Bestand am 15.10.“ statt „Bestand heute“', 'Bestand am 15.10.' in pg.text_content('#ctl-b-kpis') and 'Bestand heute' not in pg.text_content('#ctl-b-bestand'),
+          pg.text_content('#ctl-b-kpis')[:200])
     pg.click('#ctl-b-zeit [data-zeit="30"]')
     pg.wait_for_function("document.querySelector('#ctl-b-kpis').textContent.includes('310 kg')")
+    check('Zeitraum bis zur jüngsten Liste: „Bestand heute“', 'Bestand heute' in pg.text_content('#ctl-b-kpis'))
+    # Gliederung gewechselt, Antwort noch unterwegs: die gezeigten Zeilen sind noch Artikel
+    pg.evaluate("""() => { const f = window.fetch, weiter = new Promise((ok) => { window.__frei = ok; });
+      window.fetch = async (...a) => { if (String(a[0]).includes('controlling_bestand&')) await weiter; return f(...a); }; }""")
+    pg.click('#ctl-b-nach [data-nach="vkgruppe"]'); pg.select_option('#ctl-b-sort', 'absatz')
+    check('… Liste neu sortiert: weiter als Artikel beschriftet', pg.text_content('#ctl-b-zeilenbox .ctl-b-zeilenkopf span') == 'Artikel' and 'NaN' not in pg.text_content('#ctl-b-zeilenbox'),
+          text(pg, '#ctl-b-zeilenbox')[:200])
+    pg.click('#ctl-b-zeilen [data-key="10601"]'); pg.wait_for_selector('#ctl-b-dialog[open] .ctl-b-tabelle tbody tr')
+    check('… Klick auf eine Zeile öffnet den Artikel, nicht eine Artikelgruppe gleicher Nummer', text(pg, '#ctl-b-d-titel') == 'Nacken Test', text(pg, '#ctl-b-d-titel'))
+    pg.click('#ctl-b-dialog [data-zu]'); pg.evaluate('window.__frei()')
+    pg.wait_for_function("document.querySelector('#ctl-b-zeilen').textContent.includes('Schwein frisch')")
+    pg.click('#ctl-b-nach [data-nach="artikel"]'); pg.wait_for_function("document.querySelector('#ctl-b-zeilen').textContent.includes('Nacken Test')")
     pg.screenshot(path=os.path.join(SH, 'controlling_bestand_1280.png'), full_page=True)
     ctx.close()
 
@@ -545,8 +571,8 @@ with sync_playwright() as p:
     jahr = dokument('controlling-arbeitszeit/2026') or {'tage': {}}
     check('übernommen: Index mit Mitarbeitern, Jahr, Import (Zeitraum bis heute)', idx and idx['rev'] == STAND0 + 1 and set(idx['personen']) == {P_ANNA, P_BERND, P_CARLA}
           and idx['importe'][0]['von'] == '2026-09-01' and idx['importe'][0]['bis'] == heute.isoformat() and idx['importe'][0]['neu'] == 15 and idx['importe'][0]['wer'] == 'Ida Import', idx)
-    check('Abteilung = jüngste Angabe; ohne Nummer über den Namen', idx['personen'][P_BERND] == {'name': 'Bernd Beispiel', 'nr': '102', 'abt': 'Versand'}
-          and idx['personen'][P_CARLA] == {'name': 'Carla Ohnenr', 'nr': '', 'abt': ''}, idx['personen'])
+    check('Abteilung = jüngste Angabe; ohne Nummer über den Namen', {k: idx['personen'][P_BERND][k] for k in ('name', 'nr', 'abt')} == {'name': 'Bernd Beispiel', 'nr': '102', 'abt': 'Versand'}
+          and {k: idx['personen'][P_CARLA][k] for k in ('name', 'nr', 'abt')} == {'name': 'Carla Ohnenr', 'nr': '', 'abt': ''}, idx['personen'])
     tg = jahr['tage'] if heute.year == 2026 else {**jahr['tage'], **(dokument(f'controlling-arbeitszeit/{heute.year}') or {'tage': {}})['tage']}
     check('gespeicherter Tag: Minuten, Stempel mit Folgezeile, Fehlercodes, laufend', tg[P_ANNA + '|2026-09-04'] == [480, 480, 0, 0, 0, [['06:00', '10:00'], ['10:30', '14:30']], [], 0]
           and tg[P_ANNA + '|2026-09-03'][6] == ['gehen'] and tg[P_ANNA + '|2026-10-02'][6] == ['null'] and tg[P_BERND + '|2026-09-01'][6] == ['ohne']
@@ -571,6 +597,10 @@ with sync_playwright() as p:
     check('Filter Abteilung', st == 200 and [x['name'] for x in r['personen']] == ['Bernd Beispiel'] and r['summe']['saldoOk'] == -30)
     st, r = AR.call('controlling_arbeitszeit&von=2026-09&bis=2026-10&abt=_')
     check('Filter „ohne Abteilung“', st == 200 and [x['name'] for x in r['personen']] == ['Carla Ohnenr'])
+    storage_write('controlling-arbeitszeit', {**idx, 'personen': {**idx['personen'], P_BERND: {**idx['personen'][P_BERND], 'abt': 'Versand, Lager'}}})
+    st, r = AR.call('controlling_arbeitszeit&von=2026-09&bis=2026-10&abt=' + urllib.parse.quote('Versand, Lager'))
+    check('Filter Abteilung mit Komma im Namen', st == 200 and [x['name'] for x in r['personen']] == ['Bernd Beispiel'], [x['name'] for x in r.get('personen', [])])
+    storage_write('controlling-arbeitszeit', idx)
     # höchstens 36 Monate je Anfrage (Server): ab 09/2029 beginnt der Zeitraum später, die festen Tage davor fallen heraus
     _j, _m = divmod(heute.year * 12 + heute.month - 1 - 35, 12)
     von_d = max('2026-09', f'{_j}-{_m + 1:02d}')
@@ -601,6 +631,11 @@ with sync_playwright() as p:
     try: pg.wait_for_function("document.querySelector('#ctl-az-kpis').textContent.includes('noch offen')", timeout=10000)
     except Exception: pass   # die Prüfung darunter meldet den Fehler
     check('Kennzahlen (Zeitraum bis heute): offener Tag genannt', '1 Tag noch offen (nicht gezählt)' in text(pg, '#ctl-az-kpis'), text(pg, '#ctl-az-kpis'))
+    gedrueckt = lambda: pg.eval_on_selector_all('#ctl-az-zeit [aria-pressed="true"]', 'k => k.map((b) => b.dataset.zeit)')   # noqa: E731
+    check('Zeitraum: „Jahr“ markiert (auch im Januar)', 'jahr' in gedrueckt(), gedrueckt())
+    pg.fill('#ctl-az-von', '2026-09'); pg.fill('#ctl-az-bis', '2026-09'); pg.dispatch_event('#ctl-az-bis', 'change')
+    pg.wait_for_function("document.querySelectorAll('#ctl-az-verlauf .ctl-az-mon').length === 1")
+    check('von Hand gewählter Monat: weder „Jahr“ noch „Letzter voller Monat“ markiert', gedrueckt() == [], gedrueckt())
     pg.fill('#ctl-az-von', '2026-09'); pg.fill('#ctl-az-bis', '2026-10'); pg.dispatch_event('#ctl-az-bis', 'change')
     pg.wait_for_function("document.querySelector('#ctl-az-kpis') && document.querySelector('#ctl-az-kpis').textContent.includes('52:00')")
     kpi = text(pg, '#ctl-az-kpis')
@@ -643,7 +678,13 @@ with sync_playwright() as p:
         pg.click('#ctl-az-csv')
     inhalt = open(dl.value.path(), encoding='utf-8-sig').read()
     check('CSV der Stempelfehler (gefiltert)', inhalt.count('\n') in (1, 2) and 'kein Stempel, keine Abwesenheit' in inhalt, inhalt)
-    pg.select_option('#ctl-az-art', '')
+    pg.select_option('#ctl-az-art', ''); pg.fill('#ctl-az-suche', 'Carla')
+    pg.wait_for_function("document.querySelectorAll('#ctl-az-fehlerliste > li').length === 1")
+    with pg.expect_download() as dl:
+        pg.click('#ctl-az-csv')
+    inhalt = open(dl.value.path(), encoding='utf-8-sig').read()
+    check('CSV der Stempelfehler: nur die gesuchten Mitarbeiter wie in der Liste', 'Carla Ohnenr' in inhalt and 'Bernd' not in inhalt and 'Anna' not in inhalt, inhalt)
+    pg.fill('#ctl-az-suche', ''); pg.wait_for_function("document.querySelectorAll('#ctl-az-fehlerliste > li').length === 6")
     pg.select_option('#ctl-az-abt', 'Versand')
     pg.wait_for_function("document.querySelectorAll('#ctl-az-fehlerliste > li').length === 3")
     check('Filter Abteilung in der Oberfläche', 'Anna' not in text(pg, '#ctl-az-fehlerliste'))
@@ -714,6 +755,52 @@ st, r = AR.call('controlling_arbeitszeit&von=2024-01&bis=2024-12')
 st4, r4 = AR.call('controlling_arbeitszeit_daten')
 check('verwaistes Jahresdokument ohne Verzeichniseintrag zählt nicht (Auswertung und Grunddaten)', st == 200 and r['summe']['tage'] == 0
       and st4 == 200 and '2024' not in r4['stand']['jahre'], (r.get('summe'), sorted(r4['stand']['jahre'])))
+
+
+# ── Durchsicht Runde 3 (R3A-07 bis R3A-10): Importe, die Gespeichertes nicht still verändern dürfen ──
+def tagz(datum, k='07:00', g='15:30', nr='107', name='Wechsel', abt='Zerlegung', saldo='00:00'):
+    return az_zeile('Greta', name, datum, k, g, '08:00', '08:00', saldo, nr, abt, pause='00:30')
+
+
+def importiert(*zeilen):
+    d_ = {'blaetter': [{'name': 'Zeitbericht', 'grid': [KOPF, *zeilen]}]}
+    st_, v_ = zb(ID, d_)
+    assert st_ == 200, (st_, v_)
+    st_, r_ = zb(ID, d_, v_['stand'])
+    assert st_ == 200, (st_, r_)
+    return v_
+
+
+def greta(feld='name'):
+    return next(p_ for p_ in dokument('controlling-arbeitszeit')['personen'].values() if p_['nr'] == '107').get(feld)
+
+
+abt_ = []
+for z_ in (tagz('03-08-2026'), tagz('01-06-2026', abt='Lager'), tagz('02-06-2026', abt=''), tagz('04-08-2026', abt='Versand')):
+    importiert(z_); abt_.append(greta('abt'))
+check('Abteilung: ein älterer Zeitraum und ein Tag ohne Angabe setzen sie nicht zurück, ein neuerer Tag ändert sie (R3A-07)', abt_ == ['Zerlegung', 'Zerlegung', 'Zerlegung', 'Versand'], abt_)
+idx_ = dokument('controlling-arbeitszeit')
+storage_write('controlling-arbeitszeit', {**idx_, 'rev': idx_['rev'] + 1, 'personen': {k_: {f_: w_ for f_, w_ in p_.items() if f_ != 'abtTag'} for k_, p_ in idx_['personen'].items()}})
+importiert(tagz('05-08-2026', abt='Lager')); alt_ = greta('abt')
+importiert(tagz(heute.strftime('%d-%m-%Y'), abt='Lager'))
+check('… früher ohne Tag gespeichert: gilt als so jung wie der jüngste gespeicherte Tag', (alt_, greta('abt')) == ('Versand', 'Lager'), (alt_, greta('abt')))
+
+GTAG = lambda d_: next((t_ for k_, t_ in dokument('controlling-arbeitszeit/2026')['tage'].items() if k_.startswith(P_GRETA) and k_.endswith(d_)), None)   # noqa: E731
+P_GRETA = next(k_ for k_, p_ in dokument('controlling-arbeitszeit')['personen'].items() if p_['nr'] == '107')
+v = importiert(tagz('10-08-2026'), tagz('11-08-2026', g='24:00'), folge('13:00', ''))
+check('Unlesbare Tageszeile: ihre Folgezeile landet nicht beim Vortag, beide werden gemeldet (R3A-08)', GTAG('2026-08-10')[5:7] == [[['07:00', '15:30']], []] and GTAG('2026-08-11') is None
+      and [z_['zeile'] for z_ in v['zeilen'] if z_['art'] == 'fehler'] == [3, 4], (GTAG('2026-08-10'), v['zeilen']))
+
+WOCHE = ('17-08-2026', '18-08-2026', '19-08-2026')
+importiert(*(tagz(d_) for d_ in WOCHE)); gut_ = GTAG('2026-08-18')
+v = importiert(tagz(WOCHE[0]), tagz(WOCHE[1], k='7.00 h'), tagz(WOCHE[2]))
+check('Tag steht in der Datei, ist aber nicht lesbar: der gespeicherte bleibt, die Vorschau meldet Zeile, Mitarbeiter und Tag (R3A-09)', GTAG('2026-08-18') == gut_ is not None
+      and v['zahlen'] == {'neu': 0, 'geaendert': 0, 'entfaellt': 0, 'unveraendert': 2, 'fehler': 1} and [z_['name'] for z_ in v['zeilen'] if z_['art'] == 'fehler'] == ['Greta Wechsel 18.08.2026']
+      and '1 Zeile ist nicht lesbar und wird übersprungen. 1 gespeicherter Tag dazu bleibt unverändert.' in ' '.join(h_['text'] for h_ in v['hinweise']), (GTAG('2026-08-18'), v))
+v = importiert(tagz(WOCHE[0]), tagz(WOCHE[2], g='15:00', saldo='01:00'))
+check('… Einzahl in den Hinweisen (R3A-10)', '1 gespeicherter Tag im Zeitraum steht nicht mehr in der Datei und wird gelöscht.' in ' '.join(h_['text'] for h_ in v['hinweise'])
+      and '1 Tag mit Stempelfehlern' in ' '.join(h_['text'] for h_ in v['hinweise']) and 'Er wird übernommen' in ' '.join(h_['text'] for h_ in v['hinweise']), v['hinweise'])
+check('… fehlt der Tag ganz, entfällt er wie bisher', GTAG('2026-08-18') is None and v['zahlen']['entfaellt'] == 1, v['zahlen'])
 
 check('keine JavaScript-Fehler', not fehler, fehler)
 print(f'{sum(res)}/{len(res)} passed')

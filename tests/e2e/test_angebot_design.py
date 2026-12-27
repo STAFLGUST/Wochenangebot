@@ -568,6 +568,10 @@ with sync_playwright() as p:
     shot(a.locator('#dlg-design'), f'{SH}/design-fenster-offen-1280-hell.png')
     a.click('#ds-zuruecksetzen')
     satz_im_rahmen(a, 2, 'hoch')
+    E.call('angebot_design_setzen', {'angebot': 'std', 'design': None})   # inzwischen speichert jemand anders
+    a.click('#ds-fuss [data-ds="speichern"]'); a.wait_for_function("document.querySelector('#ds-err').textContent.includes('inzwischen geändert')")
+    check('Design inzwischen von jemand anderem geändert: Hinweis statt stillem Überschreiben, die eigene Auswahl bleibt stehen',
+          'stdDesign' not in doc('angebote') and a.input_value('#ds-wahl') == gid and a.locator('#dlg-design[open]').count() == 1, doc('angebote').get('stdDesign'))
     a.click('#ds-fuss [data-ds="speichern"]'); a.wait_for_selector('#dlg-design:not([open])', state='attached')
     check('„Auf Vorlage zurücksetzen“ und Speichern: Anpassung weg', doc('angebote')['stdDesign'] == {'vorlage': gid}, doc('angebote').get('stdDesign'))
 
@@ -576,11 +580,20 @@ with sync_playwright() as p:
     a.click('#ds-r-vorlagen')
     a.click('[data-ds="v-neu"]'); a.fill('#ds-name', 'Messe')
     a.click('.ds-editor [data-ds="spalten"][data-wert="4"]')
-    a.click('[data-ds="neu-text"]'); a.fill('.ds-ab[data-i="0"] .ds-titel', 'Messe 2026'); a.fill('.ds-ab[data-i="0"] textarea', 'Stand 4, Halle B')
+    a.click('[data-ds="neu-text"]')
+    satz_im_rahmen(a, 4, 'quer')
+    check('Vorschau geht mit einem noch leeren Text-Abschnitt weiter (4 Spalten)', rahmen(a).locator('#print-root tr.row').count() > 0 and rahmen(a).locator('#print-root .pl-fest:empty').count() == 0)
+    a.fill('.ds-ab[data-i="0"] .ds-titel', 'Messe 2026'); a.fill('.ds-ab[data-i="0"] textarea', 'Stand 4, Halle B')
     a.click('[data-ds="neu-gruppen"]'); a.select_option('.ds-ab[data-i="1"] [data-f="neu"]', 'b:' + pub['sections'][0])
     a.click('.ds-ab[data-i="1"] [data-ds="hoch"]')
     satz_im_rahmen(a, 4, 'quer')
     shot(a.locator('#dlg-design'), f'{SH}/design-vorlage-1280-hell.png')
+    a.click('#ds-r-angebot'); a.click('#ds-r-vorlagen')
+    check('Reiterwechsel behält die angefangene Vorlage', a.locator('#ds-name').count() == 1 and a.input_value('#ds-name') == 'Messe' and a.locator('.ds-ab').count() == 2 and 'nicht gespeichert' in a.inner_text('#ds-stand'))
+    a.click('#ds-r-angebot'); a.click('#ds-fuss [data-ds="speichern"]'); a.wait_for_selector('#ds-r-vorlagen[aria-selected="true"]')
+    check('Speichern im anderen Reiter schließt nicht über der angefangenen Vorlage', a.locator('#dlg-design[open]').count() == 1 and a.input_value('#ds-name') == 'Messe' and 'noch nicht gespeichert' in a.inner_text('#ds-err'))
+    a.click('[data-ds="v-zurueck"]'); a.wait_for_selector('#dlg-confirm[open]'); a.click('#confirm-body [data-v="0"]')
+    check('„Zurück zur Liste“ fragt vor dem Verwerfen', a.input_value('#ds-name') == 'Messe')
     a.click('.ds-editor [data-ds="format"][data-wert="hoch"]')
     satz_im_rahmen(a, 3, 'hoch')
     check('Vorlage ins Hochformat: 4 Spalten werden zu 3', a.get_attribute('.ds-editor [data-ds="spalten"][data-wert="3"]', 'aria-checked') == 'true')
@@ -598,6 +611,18 @@ with sync_playwright() as p:
     a.click('[data-ds="v-speichern"]'); a.wait_for_selector('.ds-v:has-text("Messe klein")')
     namen = [v['name'] for v in A.call('angebot_designs')[1]['vorlagen']]
     check('Kopie gespeichert und umbenannt', 'Messe klein' in namen and 'Kopie von Messe' not in namen and 'Messe' in namen, namen)
+    # ein Kollege speichert inzwischen eine andere Vorlage: die eigenen Eingaben bleiben, erneutes Speichern genügt; dieselbe Vorlage: sagt es
+    ds_ = lambda: A.call('angebot_designs')[1]
+    def fremd(name, neu):
+        d_ = ds_(); v_ = next(v for v in d_['vorlagen'] if v['name'] == name)
+        assert A.call('angebot_design_speichern', {'rev': d_['rev'], 'id': v_['id'], 'name': neu, 'raster': v_['raster'], 'abschnitte': v_['abschnitte']})[0] == 200
+    a.click('.ds-v:has-text("Messe klein") [data-ds="v-bearbeiten"]'); a.fill('#ds-name', 'Messe mini'); fremd('Messe', 'Messe groß')
+    a.click('[data-ds="v-speichern"]'); a.wait_for_function("(document.querySelector('#ds-err') || {}).textContent.includes('diese hier nicht')")
+    check('Vorlage nach dem Speichern eines Kollegen: Eingaben bleiben stehen', a.input_value('#ds-name') == 'Messe mini', a.inner_text('#ds-err'))
+    fremd('Messe klein', 'Messe Kollege'); a.click('[data-ds="v-speichern"]'); a.wait_for_function("document.querySelector('#ds-err').textContent.includes('von jemand anderem')")
+    check('… hat er dieselbe Vorlage geändert, sagt es die Meldung; überschrieben ist nichts', a.input_value('#ds-name') == 'Messe mini' and 'Messe Kollege' in [v['name'] for v in ds_()['vorlagen']])
+    a.fill('#ds-name', 'Messe klein'); a.click('[data-ds="v-speichern"]'); a.wait_for_selector('.ds-v:has-text("Messe klein")'); fremd('Messe groß', 'Messe')
+    a.keyboard.press('Escape'); a.wait_for_selector('#dlg-design:not([open])', state='attached'); oeffnen(a); a.click('#ds-r-vorlagen')
     a.click('.ds-v:has-text("Messe klein") [data-ds="v-loeschen"]'); a.click('#confirm-body [data-v="1"]')
     a.wait_for_function("![...document.querySelectorAll('.ds-v b')].some((b) => b.textContent === 'Messe klein')")
     a.click('.ds-v:has-text("Gastro") [data-ds="v-loeschen"]'); a.click('#confirm-body [data-v="1"]')
