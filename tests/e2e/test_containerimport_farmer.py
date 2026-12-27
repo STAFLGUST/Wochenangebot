@@ -205,6 +205,15 @@ check('Ein Farmer mit Nummer, Datei ohne Nummer mit anderem Namen: nicht umbenan
 v, st, r = einlesen({**ort('', '', -56.4), 'datei': 'ohne Namen.txt'})
 check('… Datei ohne Namen und Nummer: der eine Farmer auf dieser Fläche, Name und Nummer bleiben', zuordnung(v) == [('Rancho Allein', allein['id'])] and st == 200
       and (betrieb('Rancho Allein')['kennung'], betrieb('Rancho Allein')['rev']) == ('G-300', allein['rev'] + 1), (zuordnung(v), st, r.get('error')))
+# Eigene GeoJSON-Datei für TRACES wieder einlesen: der Ort heißt dort „Name (Nummer)“
+container_anlegen(I, 'P-290090', betriebe=[norte['id'], maria['id'], allein['id'], uno['id']])
+export = I.call('containerimport_eudr_export&sendung=' + container(stand(I), 'P-290090')['id'])[1]['geojson']
+export['features'].reverse()
+vorher = {b['id']: (b['name'], b['kennung']) for b in stand(I)['betriebe']}
+v, st, r = einlesen({'art': 'geojson', 'datei': 'EUDR_P-290090.geojson', 'sha256': 'f' * 64, 'land': 'PY', 'text': json.dumps(export)})
+check('Eigene Datei für TRACES wieder eingelesen: jeder Farmer an Name und Nummer erkannt, auch zwei auf derselben Fläche; Namen und Nummern bleiben',
+      [b for _, b in zuordnung(v)] == [allein['id'], maria['id'], norte['id'], uno['id']] and st == 200 and v['dateien'][0]['hinweise'] == []
+      and {b['id']: (b['name'], b['kennung']) for b in r['betriebe']} == vorher, (zuordnung(v), v['dateien'][0]['hinweise'], st, r.get('error')))
 # Länge und Breite vertauscht: fällt in jedem Land auf, sonst ginge eine Fläche im Meer oder in der Antarktis an TRACES
 ORTE = {'CO': (-74.1, 4.7), 'EC': (-79.0, -2.0), 'PE': (-75.0, -10.0), 'BY': (27.6, 53.9), 'MX': (-88.0, 20.5), 'NZ': (175.5, -38.0), 'PY': (-57.6, -25.2)}
 

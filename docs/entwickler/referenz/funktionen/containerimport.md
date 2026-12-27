@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-47 Dateien, 518 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+47 Dateien, 520 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/containerimport.php`
 
@@ -111,6 +111,7 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 - `eudr_bekannt_umriss(neu, tabelle, schluessel)` – Betriebe unter einem Schlüssel der Tabelle („g …“, „gn …“, „gk …“), die der eingelesene sein können: Nennen beide eine Nummer aus den Papieren und ist es …
 - `eudr_bekannt_sicher(neu, tabelle)` – Gespeicherte Betriebe, die ein eingelesener sicher trifft: gleiche Nummer aus den Papieren im selben Land, sonst gleicher Umriss mit gleichem Namen ([] = …
 - `eudr_bekannt(neu, mitName, tabelle, vergeben, vorbehalt)` – Gespeicherter Betrieb zu einem eingelesenen, über den ganzen Durchgang eindeutig ($vergeben: schon zugeordnete ids, $vorbehalt: ids, die ein Ort des …
+- `eudr_eigene_ausfuhr(neu, tabelle)` – Ort aus unserer eigenen Datei für TRACES (eudr_geojson: „Name (Nummer)“, gleicher Umriss wie der Farmer mit dieser Nummer) → ['name', 'kennung'] wie …
 - `eudr_zwilling_hinweis(name, gleich)` – Hinweis der Vorschau: gespeicherte Farmer $gleich haben denselben Umriss wie der neue Farmer $name (höchstens drei genannt)
 - `eudr_portal_thema(portal)` – Thema eines Portals: „landrechte“ (LandMark) oder „entwaldung“ (alle anderen)
 - `eudr_pruefung_befund(p)` – Gegenprüfung mit Befund: Ergebnis „Befund“ oder Baumverlust über 0 (bei LandMark gibt es keinen Baumverlust)
@@ -163,6 +164,7 @@ _Container-Import: Container (ein Einkauf bei einem Lieferanten, eine Partienumm
 
 **GeoJSON für das EU-Informationssystem**
 
+- `eudr_ausfuhr_nummer(b)` – Zusatz am Namen des Produktionsorts: die Nummer aus den Papieren, wie eudr_eigene_ausfuhr sie wieder liest
 - `eudr_geojson(bs)` – FeatureCollection aus Betrieb-Sichten: Eigenschaften in der vorgeschriebenen Schreibweise, Fläche als Zahl.
 
 **Stand für die Oberfläche**

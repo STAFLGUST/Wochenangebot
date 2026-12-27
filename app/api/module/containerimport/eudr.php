@@ -356,6 +356,16 @@ function eudr_bekannt(array $neu, bool $mitName, array $tabelle, array $vergeben
     $ohneNummer = ci_nummer_norm($neu['kennung']) === '' && ci_nummer_norm($frei[0]['kennung']) === '';
     return !$mitName || $ohneNummer || eudr_name_norm($neu['name']) === eudr_name_norm($frei[0]['name']) ? $frei[0] : null;
 }
+/* Ort aus unserer eigenen Datei für TRACES (eudr_geojson: „Name (Nummer)“, gleicher Umriss wie der Farmer mit dieser Nummer)
+   → ['name', 'kennung'] wie gespeichert; [] = etwas anderes */
+function eudr_eigene_ausfuhr(array $neu, array $tabelle): array
+{
+    foreach ($neu['kennung'] === '' ? $tabelle['g ' . eudr_geo_kennung($neu['geometrie'])] ?? [] : [] as $b) {
+        $zusatz = eudr_ausfuhr_nummer($b);
+        if ($zusatz !== '' && str_ends_with($neu['name'], $zusatz)) return ['name' => substr($neu['name'], 0, -strlen($zusatz)), 'kennung' => $b['kennung']];
+    }
+    return [];
+}
 /* Hinweis der Vorschau: gespeicherte Farmer $gleich haben denselben Umriss wie der neue Farmer $name (höchstens drei genannt) */
 function eudr_zwilling_hinweis(string $name, array $gleich): string
 {
@@ -518,6 +528,7 @@ function eudr_geojson_lesen(string $text, string $datei): array
    EUDR_MAX_PUNKTE_ANFRAGE bricht die Prüfung mit 422 ab, vor der Prüfung des Umrisses (eudr_betrieb_sicht → geo_pruefen). */
 function eudr_dateien_pruefen(array $dateien, array $liste): array
 {
+    $bekannt = eudr_bekannt_tabelle($liste);
     $aus = []; $orte = [];   // $orte: je lesbarem Ort [Datei, Eingabe aus der Datei, Betrieb ohne Zuordnung, Ersatzname]
     $leer = fn($v): bool => $v === '' || $v === null;
     foreach ($dateien as $n => $d) {
@@ -541,14 +552,15 @@ function eudr_dateien_pruefen(array $dateien, array $liste): array
             $ort = array_filter(array_diff_key($ort, ['nameErsatz' => 1]), fn($v) => !$leer($v)) + ['land' => $land, 'quelle' => $quelle];
             try {
                 if ($ort['land'] === '') throw new InvalidArgumentException('Das Land fehlt – bitte das Herkunftsland wählen.');
-                $orte[] = [$n, $ort, eudr_betrieb_pruefen($ort + ['name' => $ersatz], null), $ersatz];
+                $b = eudr_betrieb_pruefen($ort + ['name' => $ersatz], null);
+                $eigen = eudr_eigene_ausfuhr($b, $bekannt);
+                $orte[] = [$n, $eigen + $ort, $eigen + $b, $ersatz];
             } catch (InvalidArgumentException $e) {
                 $aus[$n]['fehler'][] = (is_string($ort['name'] ?? null) ? $ort['name'] . ': ' : '') . $e->getMessage();
             }
         }
         if (count($orte) > EUDR_MAX_ORTE_JE_DATEI) fail('Mehr als ' . EUDR_MAX_ORTE_JE_DATEI . ' Farmer in einem Durchgang – bitte die Dateien einzeln einlesen.', 422);   // mehr nähme auch das Speichern nicht an
     }
-    $bekannt = eudr_bekannt_tabelle($liste);
     $vorbehalt = [];   // gespeicherte Betriebe, die ein Ort des Durchgangs sicher trifft – den nimmt ihm keiner nur am Umriss weg
     foreach ($orte as [, , $b]) foreach (eudr_bekannt_sicher($b, $bekannt) as $t) $vorbehalt[$t['id']] = true;
     $vergeben = []; $punkte = 0;
@@ -987,6 +999,8 @@ function eudr_sendung_sicht(array $s, array $betriebe, array $hofNamen, array $s
 }
 
 /* ---------- GeoJSON für das EU-Informationssystem ---------- */
+/* Zusatz am Namen des Produktionsorts: die Nummer aus den Papieren, wie eudr_eigene_ausfuhr sie wieder liest */
+function eudr_ausfuhr_nummer(array $b): string { return $b['kennung'] !== '' ? ' (' . $b['kennung'] . ')' : ''; }
 /* FeatureCollection aus Betrieb-Sichten: Eigenschaften in der vorgeschriebenen Schreibweise, Fläche als Zahl.
    Betriebe mit fehlerhafter Geolokalisierung bleiben draußen und stehen in „ausgelassen“. */
 function eudr_geojson(array $bs): array
@@ -996,7 +1010,7 @@ function eudr_geojson(array $bs): array
         if ($b['stand'] === 'fehler') { $ausgelassen[] = $b['name']; continue; }
         $features[] = ['type' => 'Feature',
             'properties' => ['ProducerName' => $b['erzeuger'] !== '' ? $b['erzeuger'] : $b['name'], 'ProducerCountry' => $b['land'],
-                'ProductionPlace' => $b['name'] . ($b['kennung'] !== '' ? ' (' . $b['kennung'] . ')' : ''), 'Area' => $b['flaeche']],
+                'ProductionPlace' => $b['name'] . eudr_ausfuhr_nummer($b), 'Area' => $b['flaeche']],
             'geometry' => $b['geometrie']];
     }
     return ['geojson' => ['type' => 'FeatureCollection', 'features' => $features], 'ausgelassen' => $ausgelassen];
