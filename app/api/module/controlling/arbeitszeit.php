@@ -145,14 +145,15 @@ function az_zeitbericht(array $e): array
         $zeilen++;
         $vor = az_text($wert($z, 'vorname'), 60); $nach = az_text($wert($z, 'nachname'), 60); $dRoh = $wert($z, 'datum');
         $k = az_uhrzeit($wert($z, 'kommen')); $g = az_uhrzeit($wert($z, 'gehen'));
+        $folge = $vor === '' && $nach === '' && ($dRoh === null || $dRoh === '');
+        if (!$folge) $akt = null;   // auch eine unlesbare Tageszeile beendet den Tag davor: ihre Folgezeilen gehören nicht zu ihm
         if ($k === false || $g === false) { $fehlerZeile($nrZeile, 'Uhrzeit von Hinein oder Hinaus nicht lesbar.'); continue; }
-        if ($vor === '' && $nach === '' && ($dRoh === null || $dRoh === '')) {
+        if ($folge) {
             /* Folgezeile: weiterer Stempel des vorigen Tages */
-            if ($akt === null) { $fehlerZeile($nrZeile, 'Stempel ohne Mitarbeiter und Tag (vor der ersten Tageszeile).'); continue; }
+            if ($akt === null) { $fehlerZeile($nrZeile, 'Stempel ohne lesbare Tageszeile davor.'); continue; }
             if ($k !== null || $g !== null) $tage[$akt]['stempel'][] = [$k, $g];
             continue;
         }
-        $akt = null;
         $d = az_datum($dRoh);
         $name = trim($vor . ' ' . $nach);
         if ($name === '') { $fehlerZeile($nrZeile, 'Zeile ohne Namen.'); continue; }

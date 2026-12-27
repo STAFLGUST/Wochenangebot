@@ -785,5 +785,11 @@ importiert(tagz('05-08-2026', abt='Lager')); alt_ = greta('abt')
 importiert(tagz(heute.strftime('%d-%m-%Y'), abt='Lager'))
 check('… früher ohne Tag gespeichert: gilt als so jung wie der jüngste gespeicherte Tag', (alt_, greta('abt')) == ('Versand', 'Lager'), (alt_, greta('abt')))
 
+GTAG = lambda d_: next((t_ for k_, t_ in dokument('controlling-arbeitszeit/2026')['tage'].items() if k_.startswith(P_GRETA) and k_.endswith(d_)), None)   # noqa: E731
+P_GRETA = next(k_ for k_, p_ in dokument('controlling-arbeitszeit')['personen'].items() if p_['nr'] == '107')
+v = importiert(tagz('10-08-2026'), tagz('11-08-2026', g='24:00'), folge('13:00', ''))
+check('Unlesbare Tageszeile: ihre Folgezeile landet nicht beim Vortag, beide werden gemeldet (R3A-08)', GTAG('2026-08-10')[5:7] == [[['07:00', '15:30']], []] and GTAG('2026-08-11') is None
+      and [z_['zeile'] for z_ in v['zeilen'] if z_['art'] == 'fehler'] == [3, 4], (GTAG('2026-08-10'), v['zeilen']))
+
 check('keine JavaScript-Fehler', not fehler, fehler)
 print(f'{sum(res)}/{len(res)} passed')
