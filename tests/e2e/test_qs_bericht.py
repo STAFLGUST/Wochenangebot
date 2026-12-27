@@ -260,6 +260,15 @@ check('Excel: Prüfplan nennt den Geltungsbereich des Intervalls', [row[2] for r
       == ['monatlich, bis 25.12.2026', 'wöchentlich, ab 26.12.2026'])
 b = bericht([{**W, 'frueher': FR}], NW, '2026-01-01', '2026-06-30', '2026-12-26')
 check('Bericht über die Zeit vor der Änderung: nur das damalige Intervall', [(x['intervall'], x['faellig'], x['erfuellt']) for x in b['pruefungen']] == [('monatlich', 6, 6)], b['pruefungen'])
+# monatlich → wöchentlich (nur am 16.09.) → wieder monatlich: der September zählt einmal, nicht für beide monatlichen Zeiten (R3A)
+Z = {**W, 'intervall': 'monatlich', 'start': '2026-08-01', 'frueher': [{'intervall': 'monatlich', 'start': '2026-08-01', 'bis': '2026-09-15'}, {'intervall': 'woechentlich', 'start': '2026-08-01', 'bis': '2026-09-16'}]}
+NZ = [nw('pW', '2026-08-12'), nw('pW', '2026-09-15')]
+f = kern({'faellig': {'p': Z, 'n': NZ, 'heute': '2026-10-05'}}).get('faellig', {})
+check('Im selben Monat zurück zum früheren Intervall: August, eine Woche und September je einmal erfüllt (R3A)', f.get('quote') == {'erfuellt': 3, 'faellig': 3} and f.get('versaeumtAnzahl') == 0
+      and [(m['faellig'], m['erfuellt']) for m in f['monate'] if m['m'] in ('2026-08', '2026-09')] == [(1, 1), (2, 2)], f)
+b = bericht([Z], NZ, '2026-08-01', '2026-09-30', '2026-10-05')
+check('… Audit-Bericht ebenso', [(x['gilt'], x['faellig'], x['erfuellt']) for x in b['pruefungen']] == [('bis 15.09.2026', 1, 1), ('ab 16.09.2026 bis 16.09.2026', 1, 1), ('ab 17.09.2026', 1, 1)]
+      and b['kennzahlen']['pruefplan']['faellig'] == 3, b['pruefungen'])
 H = {**R('HQ', 'Kalibrierung', 'quartal', '2026-02-01'), 'frueher': [{'intervall': 'halbjahr', 'start': '2026-02-01', 'bis': '2026-12-25'}]}
 f = kern({'faellig': {'p': H, 'n': [nw('HQ', '2026-08-01')], 'heute': '2026-12-26'}}).get('faellig', {})
 check('halbjährlich → vierteljährlich, letzter Nachweis 01.08.: fällig am Tag der Änderung, nicht rückwirkend überfällig', (f.get('naechste'), f.get('ampel')) == ('2026-12-26', 'gelb'), f)
