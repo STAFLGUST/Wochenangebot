@@ -310,8 +310,20 @@ try:
     check('… und wird dann verschickt', len(meldungen()) == 1 and 'gesperrt (2)' in meldungen()[0]['text'] and not auftraege(), (meldungen(), auftraege()))
     storage_write('benachrichtigung-stand', {}); smtp.messages.clear(); meldung('Kundenzugang gesperrt (3)', anlauf=3)
     code, out = dienst()
+    storage_write('benachrichtigung-stand', {})
     check('dreimal abgebrochen: verworfen, steht im Serverprotokoll', not auftraege() and not meldungen() and 'dreimal' in out, (out, auftraege()))
     storage_write('benachrichtigung-stand', {})
+
+    # ein Auftrag bricht den Dienst ab: die übrigen fälligen zählen nicht mit und kommen beim nächsten Durchgang vor ihm dran
+    smtp.close()
+    stumm = socket.socket(); stumm.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); stumm.bind(('127.0.0.1', SMTP_PORT)); stumm.listen(1)
+    meldung('Kundenzugang gesperrt (4)', anlauf=2)
+    erster = auftraege()[0]; storage_write('postausgang', {'auftraege': [erster, {**erster, 'id': 'm2', 'art': 'hinweis', 'anlauf': 2}]})
+    p_ = subprocess.Popen(['php', os.path.join(APP, 'api', 'postausgang.php')], env=INNEN, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    stumm.accept(); p_.kill(); p_.wait(); stumm.close()
+    check('Dienst beim ersten Auftrag beendet: der zweite gilt nicht als begonnen', [(a['id'], a['anlauf']) for a in auftraege()] == [('m1', 3), ('m2', 2)], auftraege())
+    storage_write('postausgang', {'auftraege': []}); storage_write('benachrichtigung-stand', {})
+    smtp = TestSmtp(SMTP_PORT, password='Test-Postfach-1')
 
     # ---------- Abmeldehinweis ----------
     A.call('benachrichtigung_save', {'events': {'abmeldung': {'on': True, 'to': 'verkauf@example.org'}}})

@@ -365,6 +365,10 @@ Alles in `lib/rechte.php`; Zuordnung Recht → Modul in `regeln/berechtigungen.t
   geliefert hat, und ein Speichern auf veraltetem Lesestand wird mit 409 „Bitte neu laden“ abgelehnt (wie
   `gruppen_speichern`). Ohne `rev` in der Anfrage (ältere Oberfläche, Skripte) wird wie bisher gespeichert; `rev` ist ein
   neues optionales Feld (GR-006).
+- **Zwei Administratoren, dieselbe Rolle:** Jede Rolle trägt in der Antwort von `rechte` einen `stand` (`rolle_stand()`: Name,
+  Beschreibung, Rechte). Die Oberfläche schickt ihn mit `rolle_save` zurück; hat inzwischen jemand anders dieselbe Rolle
+  geändert, antwortet der Server mit 409, die Seite lädt den neuen Stand und lässt die eigenen Änderungen stehen. Eine
+  Änderung an einer anderen Rolle stört nicht. Ohne `stand` (ältere Oberfläche) wird wie bisher gespeichert.
 
 **Wirksame Rechte** (`user_perms`): Rechte aller Rollen + `grant` → Voraussetzungen ergänzen (`rights_close`, Feld `r`:
 wer bearbeiten darf, darf auch sehen) → `deny` abziehen → alles entfernen, dessen Voraussetzung jetzt fehlt.

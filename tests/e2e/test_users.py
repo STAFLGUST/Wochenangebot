@@ -376,6 +376,25 @@ with sync_playwright() as p:
     check('Oberfläche: Hinweis, neue Fassung im Fenster, Zugang bleibt deaktiviert', not z.is_checked('#user-body [name=active]') and nutzer_roh('clara')['active'] is False, nutzer_roh('clara'))
     z.fill('#user-body [name=email]', 'clara.neu@example.org'); z.click('#user-body [type=submit]'); z.wait_for_function("!document.querySelector('#dlg-user').open")
     check('… erneut gespeichert: nur die E-Mail ist neu', nutzer_roh('clara')['email'] == 'clara.neu@example.org' and nutzer_roh('clara')['active'] is False, nutzer_roh('clara'))
+    # ── Passwort setzen und gleich den nächsten Mitarbeiter öffnen: die Antwort gilt nicht dem Fenster des zweiten (R3D-09, zentrale Anmeldung nachgestellt) ──
+    konto_ = {'eingerichtet': True, 'vorhanden': True, 'aktiv': True, 'gesperrt': False, 'email': 'x@example.org', 'verwaltbar': True}
+    def status_zentral(r_):
+        antwort = r_.fetch(); j = antwort.json(); j['zentral'] = True
+        if j.get('user'): j['user']['zentral'] = True
+        r_.fulfill(response=antwort, json=j)
+    offen_ = []
+    z.route('**/api/?action=status*', status_zentral)
+    z.route('**/api/?action=anmeldekonto&*', lambda r_: r_.fulfill(json={'ok': True, 'konto': konto_}))
+    z.route('**/api/?action=anmeldekonto_aendern', lambda r_: offen_.append(r_))
+    z.reload(); z.wait_for_selector('#screen-editor:not([hidden]) #vt-users'); z.click('#vt-users'); z.wait_for_selector(f'#view-users tr[data-uid="{cid}"]')
+    zweiter = z.locator(f'#view-users tr[data-uid]:not([data-uid="{cid}"]):not([data-uid="{aid}"])').first
+    z.click(f'#view-users tr[data-uid="{cid}"]'); z.click('[data-ka="pw-auf"]'); z.fill('[name="ka_pw"]', 'Probe-Passwort-1234'); z.click('[data-ka="passwort"]')
+    until(lambda: offen_ or z.wait_for_timeout(50), 5)
+    z.click('#dlg-user [data-close]'); zweiter.click(); z.wait_for_selector('#dlg-user[open] [data-ka="pw-auf"]')
+    offen_[0].fulfill(json={'ok': True, 'temporaer': True, 'konto': konto_}); z.wait_for_function("document.querySelector('#toast').textContent.includes('Passwort gesetzt')")
+    check('Passwort für einen Mitarbeiter gesetzt, inzwischen ein anderer geöffnet: Hinweis mit Namen, dessen Fenster bleibt unberührt', z.inner_text('#toast').startswith('Clara')
+          and z.evaluate("[document.querySelector('#ka-pw').hidden, document.querySelector('[name=ka_pw]').readOnly, document.querySelector('#ka-meldung').textContent]") == [True, False, ''], z.inner_text('#toast'))
+    z.unroute_all()
     check('no JS errors', not errs, errs)
     br.close()
 print(f'{sum(res)}/{len(res)} passed')

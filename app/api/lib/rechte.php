@@ -193,6 +193,13 @@ function rolle_name(string $id): string
     if ($id === 'admin') return ROLE_LABELS['admin'];
     return (string)(rollen_eigene()[$id]['name'] ?? $id);
 }
+/* Stand einer Rolle (Name, Beschreibung, Rechte): Die Seite schickt ihn beim Speichern zurück – hat inzwischen jemand anders
+   dieselbe Rolle geändert, lehnt rolle_save ab */
+function rolle_stand(string $id, array $roles): string
+{
+    $rechte = array_values($roles[$id] ?? []); sort($rechte);
+    return substr(hash('sha256', json_encode([rolle_name($id), (string)(rollen_eigene()[$id]['beschreibung'] ?? ''), $rechte])), 0, 16);
+}
 /* Alle Rollen eines Mitarbeiters (bekannte, ohne Doppelte); Administrator nur als Hauptrolle */
 function user_rollen(array $u): array
 {
@@ -383,11 +390,11 @@ function rollen_liste(?array $roles = null, ?array $users = null): array
     $out = [['id' => 'admin', 'name' => rolle_name('admin'), 'beschreibung' => 'Alle Rechte, dazu Mitarbeiter und Rechte, Sicherheit und E-Mail-Einstellungen',
              'art' => 'fest', 'rechte' => array_keys(perms_katalog()), 'mitarbeiter' => $zahl('admin')]];
     $besch = ['viewer' => 'Standardrolle: nur ansehen', 'editor' => 'Standardrolle: Angebot bearbeiten und veröffentlichen, Bestellungen, Bestand'];
-    foreach (PERM_ROLES as $r) $out[] = ['id' => $r, 'name' => rolle_name($r), 'beschreibung' => $besch[$r], 'art' => 'standard', 'rechte' => $roles[$r], 'mitarbeiter' => $zahl($r)];
+    foreach (PERM_ROLES as $r) $out[] = ['id' => $r, 'name' => rolle_name($r), 'beschreibung' => $besch[$r], 'art' => 'standard', 'rechte' => $roles[$r], 'stand' => rolle_stand($r, $roles), 'mitarbeiter' => $zahl($r)];
     $eigene = rollen_eigene();
     uasort($eigene, fn($a, $b) => strcasecmp((string)$a['name'], (string)$b['name']));
     foreach ($eigene as $id => $rl) $out[] = ['id' => $id, 'name' => (string)$rl['name'], 'beschreibung' => (string)($rl['beschreibung'] ?? ''), 'art' => 'eigen',
-        'rechte' => $roles[$id] ?? [], 'mitarbeiter' => $zahl($id), 'geaendert' => $rl['geaendert'] ?? null, 'geaendertVon' => (string)($rl['geaendertVon'] ?? '')];
+        'rechte' => $roles[$id] ?? [], 'stand' => rolle_stand($id, $roles), 'mitarbeiter' => $zahl($id), 'geaendert' => $rl['geaendert'] ?? null, 'geaendertVon' => (string)($rl['geaendertVon'] ?? '')];
     return $out;
 }
 /* Module für die Rechte-Übersicht: Kachel-Module in Dashboard-Reihenfolge, dazu „plattform“ für Rechte ohne Modul */

@@ -207,7 +207,7 @@
     : r.einladungFehler ? `Konto angelegt, die Einladung wurde aber nicht verschickt: ${r.einladungFehler}`
     : 'Konto angelegt – jetzt Passwort setzen oder den Link per Mail schicken.');
   async function kaAktion(was, knopf) {
-    const m = $('#ka-meldung'), body = { id: editUid, was: was === 'anlegen-einladen' ? 'anlegen' : was };
+    const m = $('#ka-meldung'), wer = ['vorname', 'nachname'].map((n) => $(`#user-body [name="${n}"]`).value.trim()).join(' '), body = { id: editUid, was: was === 'anlegen-einladen' ? 'anlegen' : was };
     if (was === 'anlegen-einladen') body.einladen = true;
     m.textContent = ''; m.className = 'ka-meldung';
     if (was === 'passwort') {
@@ -218,12 +218,17 @@
     if (knopf) knopf.disabled = true;
     try {
       const r = await api('anmeldekonto_aendern', { body });
-      if (editUid === body.id) kaZeigen(r.konto);
-      m.classList.add(r.einladungFehler ? 'st-warn' : 'st-ok');
-      m.textContent = was === 'passwort' ? ((r.temporaer ?? body.aendern) ? 'Passwort gesetzt – bitte persönlich weitergeben; bei der ersten Anmeldung legt der Mitarbeiter ein eigenes fest.' : 'Passwort gesetzt.')
+      const text = was === 'passwort' ? ((r.temporaer ?? body.aendern) ? 'Passwort gesetzt – bitte persönlich weitergeben; bei der ersten Anmeldung legt der Mitarbeiter ein eigenes fest.' : 'Passwort gesetzt.')
         : was === 'link' ? `Mail mit Link an ${r.an} geschickt (${72} Stunden gültig).` : was === 'entsperren' ? 'Konto entsperrt.' : kaAngelegtText(r);
+      if (editUid !== body.id) { toast(`${wer}: ${text}`, 7000); return; }   // inzwischen einen anderen Mitarbeiter geöffnet: sein Fenster bleibt, wie es ist
+      kaZeigen(r.konto);
+      m.classList.add(r.einladungFehler ? 'st-warn' : 'st-ok');
+      m.textContent = text;
       if (was === 'passwort') { $('#ka-pw').hidden = false; $('#user-body [name="ka_pw"]').readOnly = true; $('#ka-pw [data-ka="passwort"]').hidden = true; $('#ka-pw [data-ka="gen"]').hidden = true; }
-    } catch (ex) { m.textContent = ex.message; m.classList.add('form-err'); }
+    } catch (ex) {
+      if (editUid !== body.id) { toast(`${wer}: ${ex.message}`, 7000); return; }
+      m.textContent = ex.message; m.classList.add('form-err');
+    }
     if (knopf) knopf.disabled = false;
   }
   dlgUser.addEventListener('click', (e) => {

@@ -83,18 +83,19 @@ function postausgang_lauf(?int $jetzt = null): array
         foreach (postausgang_liste() as $a) {
             if ((int)($a['faellig'] ?? 0) <= $jetzt) {
                 if (!is_string($a['id'] ?? null) || $a['id'] === '') $a['id'] = bin2hex(random_bytes(8));
-                $a = ['faellig' => $jetzt + POSTAUSGANG_ANLAUF, 'anlauf' => (int)($a['anlauf'] ?? 0) + 1] + $a;
+                $a = ['faellig' => $jetzt + POSTAUSGANG_ANLAUF] + $a;
                 $jetztDran[] = $a;
             }
             $liste[] = $a;
         }
         if ($jetztDran) store_write('postausgang', ['auftraege' => $liste]);
+        usort($jetztDran, fn($a, $b) => (int)($a['anlauf'] ?? 0) <=> (int)($b['anlauf'] ?? 0));   // noch nie begonnene zuerst: ein Auftrag, der den Dienst abbricht, hält sie nicht auf
         return $jetztDran;
     });
     foreach ($faellig as $a) {
         $nochmal = null;
         try {
-            if ($a['anlauf'] > POSTAUSGANG_ANLAEUFE) throw new RuntimeException('dreimal mitten im Versand abgebrochen, verworfen');
+            if (postausgang_anlauf($a) > POSTAUSGANG_ANLAEUFE) throw new RuntimeException('dreimal mitten im Versand abgebrochen, verworfen');
             $nochmal = postausgang_ausfuehren($a);
             $r[$nochmal === null ? 'erledigt' : ($nochmal === false ? 'fehler' : 'wieder')]++;
         } catch (Throwable $e) {
@@ -241,6 +242,18 @@ function postausgang_bestellung(string $nr, int $versuche)
     $offen = array_filter($o['outbox'] ?? [], 'postausgang_wiederholbar');
     if (!$offen) return null;
     return POSTAUSGANG_WIEDERHOLEN[$versuche] ?? false;
+}
+/* Vor dem Versand eines Auftrags zählen, zum wievielten Mal er begonnen wird: Bricht der Dienst dabei ab, zählt nur dieser
+   Auftrag, nicht die übrigen fälligen */
+function postausgang_anlauf(array $a): int
+{
+    return with_lock('postausgang', function () use ($a) {
+        $liste = postausgang_liste(); $n = (int)($a['anlauf'] ?? 0) + 1;
+        foreach ($liste as &$x) if (($x['id'] ?? '') === $a['id']) $x['anlauf'] = $n;
+        unset($x);
+        store_write('postausgang', ['auftraege' => $liste]);
+        return $n;
+    });
 }
 /* Auftrag aus der Liste nehmen; mit $sekunden kommt er nach dieser Zeit erneut dran */
 function postausgang_abhaken(array $a, ?int $sekunden): void

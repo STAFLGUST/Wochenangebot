@@ -421,7 +421,18 @@ with sync_playwright() as pw:
     check('UI: ungespeicherte Änderungen werden nicht stillschweigend verworfen', 'verwerfen' in a.inner_text('#dlg-confirm'))
     a.click('#dlg-confirm [data-v="0"]'); a.wait_for_selector('#dlg-confirm:not([open])', state='attached')
     check('UI: nach Abbrechen bleibt die Rolle gewählt', 'Einkauf' in a.inner_text('#view-rollen .rl-item.on'))
+    # ein zweiter Administrator speichert inzwischen: eine andere Rolle stört nicht, dieselbe wird nicht still überschrieben
+    def fremde_rolle(rid, **neu):
+        r_ = next(x for x in A.call('rechte')[1]['rollen'] if x['id'] == rid)
+        assert A.call('rolle_save', {'id': rid, 'name': r_['name'], 'beschreibung': r_['beschreibung'], 'rechte': r_['rechte'], 'stand': r_['stand'], **neu})[0] == 200
+    check('Rolle mit überholtem Stand → 409', A.call('rolle_save', {'id': ek['id'], 'name': 'Einkauf', 'rechte': [], 'stand': 'x'})[0] == 409)
+    fremde_rolle('viewer')
+    fremde_rolle(ek['id'], beschreibung='Vom Kollegen'); a.click('[data-rl-akt="speichern"]'); a.wait_for_function("document.querySelector('#rl-err').textContent.includes('von jemand anderem')")
+    check('UI: dieselbe Rolle inzwischen geändert – Hinweis, die eigene Änderung bleibt', a.input_value('#rl-name') == 'Einkauf Hamburg' and 'nicht gespeichert' in a.inner_text('#rl-stand'), a.inner_text('#rl-err'))
     a.click('[data-rl-akt="verwerfen"]'); a.wait_for_function("() => document.querySelector('#rl-name').value === 'Einkauf'")
+    check('UI: dieselbe Rolle inzwischen geändert – „Verwerfen“ zeigt die neue Fassung', a.input_value('#rl-besch') == 'Vom Kollegen')
+    a.fill('#rl-besch', ''); a.click('[data-rl-akt="speichern"]'); a.wait_for_function("() => document.querySelector('#rl-stand').textContent.includes('Alles gespeichert')")
+    check('UI: nach einem Konflikt lässt sich wieder speichern', next(x for x in A.call('rechte')[1]['rollen'] if x['id'] == ek['id']).get('beschreibung', '') == '')
     # Rolle löschen (ohne Mitarbeiter)
     a.click('#view-rollen .rl-item:has-text("Lager Nord")'); a.wait_for_selector('#view-rollen .rl-item.on:has-text("Lager Nord")')
     a.click('[data-rl-akt="loeschen"]'); a.wait_for_selector('#dlg-confirm[open]')
