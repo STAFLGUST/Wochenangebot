@@ -547,8 +547,8 @@
     $('#nummern-text').value = ''; S.nummern = [];
     $('#nummern-vorschau').innerHTML = `<p class="ci-meldung neutral">${icon('info')} Übernommen – zum Festhalten den Container speichern.</p>`;
   }
-  /* Hat TRACES in der Produktion diese Referenznummer vergeben (aktueller oder früherer Vorgang)? Wie ci_traces_nummer_vergeben (traces.php) */
   const nummerNorm = (t) => (t || '').toLowerCase().replace(/[\s._/-]+/g, '');
+  /* Hat TRACES in der Produktion diese Referenznummer vergeben (aktueller oder früherer Vorgang)? Wie ci_traces_nummer_vergeben (traces.php) */
   const nummerVonTraces = (nr, t) => !!nummerNorm(nr) && [t || {}, ...(t?.frueher || [])].some((v) => v.umgebung === 'produktion' && nummerNorm(v.referenz) === nummerNorm(nr));
   function sendungOeffnen(id) {
     const neu = !id;
@@ -732,13 +732,15 @@
   }
   /* Container speichern; true = gespeichert und das Fenster zeigt den neuen Stand */
   async function sendungSpeichern(zusatz = {}) {
-    const noch = fensterMerken('sendung'), eingabe = sendungAusFenster(), nr = eingabe.dds.referenz;
+    const noch = fensterMerken('sendung'), eingabe = sendungAusFenster(), nr = eingabe.dds.referenz, nummern = ($('#nummern-text') || { value: '' }).value.trim();
     const r = await api('containerimport_eudr_sendung_save', { ...eingabe, ...zusatz });
     if (!uebernehmen(r, 'Der Container konnte nicht gespeichert werden')) return false;
     if (nr && nr !== sendung(r.data.id).dds.referenz) toast(`Container gespeichert – ohne die Referenznummer ${nr}: Sie gehört zu einer früheren oder zurückgezogenen Erklärung bei TRACES.`, true);
+    else if (nummern) toast('Container gespeichert. Die eingefügten Farmer-Nummern fehlen noch – bitte „Nummern prüfen“ und übernehmen.', true);
     else toast('Container gespeichert.');
     if (!noch()) return false;
     sendungOeffnen(r.data.id);
+    if (nummern && $('#nummern-text')) $('#nummern-text').value = nummern;
     return true;
   }
 
