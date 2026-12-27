@@ -1890,6 +1890,26 @@ with sync_playwright() as p:
                 A.call('einzel_loeschen', {'id': x['id']})
         pg.click('#dlg-kunde [data-schliessen]'); pg.wait_for_selector('#dlg-kunde', state='hidden')
         ctx.close()
+    # Notiz und Einzelangebot angefangen: auf beides einmal hinweisen, der dritte Versuch schließt und verwirft (R3A-03)
+    ctx = br.new_context(viewport={'width': 1280, 'height': 900}, extra_http_headers={'X-Forwarded-For': '198.51.100.2'}, locale='de-DE', timezone_id='Europe/Berlin')
+    pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
+    pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
+    pg.fill('#au-user', 'admin'); pg.fill('#pw1', PW); pg.click('#auth-submit'); pg.wait_for_selector('#screen-auth', state='hidden')
+    pg.goto(B + '/module/crm/#kunden')
+    for wie, schliessen in (('Knopf', lambda: pg.click('#dlg-kunde [data-schliessen]')), ('Escape', lambda: pg.keyboard.press('Escape'))):
+        pg.wait_for_selector('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]')
+        pg.click('#kunde-reiter [data-ku-tab="angebote"]'); pg.wait_for_selector('.crm-ez-liste'); leer_ = pg.locator('[data-k="titel"]').count() == 0
+        pg.click('[data-ez="neu"]'); pg.fill('[data-k="titel"]', 'Nur angefangen')
+        pg.click('#kunde-reiter [data-ku-tab="uebersicht"]'); pg.fill('#akt-notiz', 'Nur angefangene Notiz')
+        for hinweis in ('Die Notiz ist nicht gespeichert', 'Das Einzelangebot ist nicht gespeichert'):
+            schliessen(); pg.wait_for_function('t => document.querySelector("#crm-toast").textContent.startsWith(t)', arg=hinweis)
+            leer_ = leer_ and pg.is_visible('#dlg-kunde')
+        schliessen()
+        try: pg.wait_for_selector('#dlg-kunde', state='hidden', timeout=5000)
+        except Exception: pass   # die Prüfung darunter meldet den Fehler
+        check(f'Notiz und Einzelangebot nicht gespeichert, Schließen mit {wie}: je ein Hinweis, dann zu – der nächste Aufruf beginnt leer (R3A-03)', leer_ and pg.is_hidden('#dlg-kunde'), pg.text_content('#crm-toast'))
+        if pg.is_visible('#dlg-kunde'): break
+    ctx.close()
     br.close()
 
 # ── „Angebot senden“ in der Übersicht (Inhaber 02.12.2026): Karte „Angebote“, Fenster mit Angebot, Form und gewählten Adressen.

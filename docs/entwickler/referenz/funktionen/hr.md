@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 338 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 339 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -521,6 +521,7 @@ _HR · Urlaubsverwaltung (Modul hr, Oberfläche hr.intern unter /module/hr/)._
 - `einzeltage(jahr, *l)`
 - `meine(c_, id_)` – HRC-01: Notiz „nur für die Personalstelle“ geht nie an den Mitarbeiter – neue, geänderte und früher gespeicherte Einträge
 - `rita_dialog()`
+- `ole_dialog()` – R3A-01: Ole hat noch keine Angaben – kein Datum, die Arbeitstage gelten von Anfang an; nur angelegt (ohne Anspruch): Vorgabe Jahresbeginn statt heute
 
 ## `tests/e2e/test_hr_geburtstag.py`
 

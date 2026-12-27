@@ -571,8 +571,8 @@ with sync_playwright() as p:
     jahr = dokument('controlling-arbeitszeit/2026') or {'tage': {}}
     check('übernommen: Index mit Mitarbeitern, Jahr, Import (Zeitraum bis heute)', idx and idx['rev'] == STAND0 + 1 and set(idx['personen']) == {P_ANNA, P_BERND, P_CARLA}
           and idx['importe'][0]['von'] == '2026-09-01' and idx['importe'][0]['bis'] == heute.isoformat() and idx['importe'][0]['neu'] == 15 and idx['importe'][0]['wer'] == 'Ida Import', idx)
-    check('Abteilung = jüngste Angabe; ohne Nummer über den Namen', idx['personen'][P_BERND] == {'name': 'Bernd Beispiel', 'nr': '102', 'abt': 'Versand'}
-          and idx['personen'][P_CARLA] == {'name': 'Carla Ohnenr', 'nr': '', 'abt': ''}, idx['personen'])
+    check('Abteilung = jüngste Angabe; ohne Nummer über den Namen', {k: idx['personen'][P_BERND][k] for k in ('name', 'nr', 'abt')} == {'name': 'Bernd Beispiel', 'nr': '102', 'abt': 'Versand'}
+          and {k: idx['personen'][P_CARLA][k] for k in ('name', 'nr', 'abt')} == {'name': 'Carla Ohnenr', 'nr': '', 'abt': ''}, idx['personen'])
     tg = jahr['tage'] if heute.year == 2026 else {**jahr['tage'], **(dokument(f'controlling-arbeitszeit/{heute.year}') or {'tage': {}})['tage']}
     check('gespeicherter Tag: Minuten, Stempel mit Folgezeile, Fehlercodes, laufend', tg[P_ANNA + '|2026-09-04'] == [480, 480, 0, 0, 0, [['06:00', '10:00'], ['10:30', '14:30']], [], 0]
           and tg[P_ANNA + '|2026-09-03'][6] == ['gehen'] and tg[P_ANNA + '|2026-10-02'][6] == ['null'] and tg[P_BERND + '|2026-09-01'][6] == ['ohne']
@@ -755,6 +755,52 @@ st, r = AR.call('controlling_arbeitszeit&von=2024-01&bis=2024-12')
 st4, r4 = AR.call('controlling_arbeitszeit_daten')
 check('verwaistes Jahresdokument ohne Verzeichniseintrag zählt nicht (Auswertung und Grunddaten)', st == 200 and r['summe']['tage'] == 0
       and st4 == 200 and '2024' not in r4['stand']['jahre'], (r.get('summe'), sorted(r4['stand']['jahre'])))
+
+
+# ── Durchsicht Runde 3 (R3A-07 bis R3A-10): Importe, die Gespeichertes nicht still verändern dürfen ──
+def tagz(datum, k='07:00', g='15:30', nr='107', name='Wechsel', abt='Zerlegung', saldo='00:00'):
+    return az_zeile('Greta', name, datum, k, g, '08:00', '08:00', saldo, nr, abt, pause='00:30')
+
+
+def importiert(*zeilen):
+    d_ = {'blaetter': [{'name': 'Zeitbericht', 'grid': [KOPF, *zeilen]}]}
+    st_, v_ = zb(ID, d_)
+    assert st_ == 200, (st_, v_)
+    st_, r_ = zb(ID, d_, v_['stand'])
+    assert st_ == 200, (st_, r_)
+    return v_
+
+
+def greta(feld='name'):
+    return next(p_ for p_ in dokument('controlling-arbeitszeit')['personen'].values() if p_['nr'] == '107').get(feld)
+
+
+abt_ = []
+for z_ in (tagz('03-08-2026'), tagz('01-06-2026', abt='Lager'), tagz('02-06-2026', abt=''), tagz('04-08-2026', abt='Versand')):
+    importiert(z_); abt_.append(greta('abt'))
+check('Abteilung: ein älterer Zeitraum und ein Tag ohne Angabe setzen sie nicht zurück, ein neuerer Tag ändert sie (R3A-07)', abt_ == ['Zerlegung', 'Zerlegung', 'Zerlegung', 'Versand'], abt_)
+idx_ = dokument('controlling-arbeitszeit')
+storage_write('controlling-arbeitszeit', {**idx_, 'rev': idx_['rev'] + 1, 'personen': {k_: {f_: w_ for f_, w_ in p_.items() if f_ != 'abtTag'} for k_, p_ in idx_['personen'].items()}})
+importiert(tagz('05-08-2026', abt='Lager')); alt_ = greta('abt')
+importiert(tagz(heute.strftime('%d-%m-%Y'), abt='Lager'))
+check('… früher ohne Tag gespeichert: gilt als so jung wie der jüngste gespeicherte Tag', (alt_, greta('abt')) == ('Versand', 'Lager'), (alt_, greta('abt')))
+
+GTAG = lambda d_: next((t_ for k_, t_ in dokument('controlling-arbeitszeit/2026')['tage'].items() if k_.startswith(P_GRETA) and k_.endswith(d_)), None)   # noqa: E731
+P_GRETA = next(k_ for k_, p_ in dokument('controlling-arbeitszeit')['personen'].items() if p_['nr'] == '107')
+v = importiert(tagz('10-08-2026'), tagz('11-08-2026', g='24:00'), folge('13:00', ''))
+check('Unlesbare Tageszeile: ihre Folgezeile landet nicht beim Vortag, beide werden gemeldet (R3A-08)', GTAG('2026-08-10')[5:7] == [[['07:00', '15:30']], []] and GTAG('2026-08-11') is None
+      and [z_['zeile'] for z_ in v['zeilen'] if z_['art'] == 'fehler'] == [3, 4], (GTAG('2026-08-10'), v['zeilen']))
+
+WOCHE = ('17-08-2026', '18-08-2026', '19-08-2026')
+importiert(*(tagz(d_) for d_ in WOCHE)); gut_ = GTAG('2026-08-18')
+v = importiert(tagz(WOCHE[0]), tagz(WOCHE[1], k='7.00 h'), tagz(WOCHE[2]))
+check('Tag steht in der Datei, ist aber nicht lesbar: der gespeicherte bleibt, die Vorschau meldet Zeile, Mitarbeiter und Tag (R3A-09)', GTAG('2026-08-18') == gut_ is not None
+      and v['zahlen'] == {'neu': 0, 'geaendert': 0, 'entfaellt': 0, 'unveraendert': 2, 'fehler': 1} and [z_['name'] for z_ in v['zeilen'] if z_['art'] == 'fehler'] == ['Greta Wechsel 18.08.2026']
+      and '1 Zeile ist nicht lesbar und wird übersprungen. 1 gespeicherter Tag dazu bleibt unverändert.' in ' '.join(h_['text'] for h_ in v['hinweise']), (GTAG('2026-08-18'), v))
+v = importiert(tagz(WOCHE[0]), tagz(WOCHE[2], g='15:00', saldo='01:00'))
+check('… Einzahl in den Hinweisen (R3A-10)', '1 gespeicherter Tag im Zeitraum steht nicht mehr in der Datei und wird gelöscht.' in ' '.join(h_['text'] for h_ in v['hinweise'])
+      and '1 Tag mit Stempelfehlern' in ' '.join(h_['text'] for h_ in v['hinweise']) and 'Er wird übernommen' in ' '.join(h_['text'] for h_ in v['hinweise']), v['hinweise'])
+check('… fehlt der Tag ganz, entfällt er wie bisher', GTAG('2026-08-18') is None and v['zahlen']['entfaellt'] == 1, v['zahlen'])
 
 check('keine JavaScript-Fehler', not fehler, fehler)
 print(f'{sum(res)}/{len(res)} passed')

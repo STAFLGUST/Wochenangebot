@@ -1207,7 +1207,7 @@
       if (r.data.kunde && r.data.kunde.art !== 'akquise') neueAktivitaet(r.data.aktivitaet);   // Kontakte der Akquise zählen im Cockpit nicht mit
       toast('Notiz gespeichert.');
       if (!offen) { if (!offenKey) amOrt(zeichne); return; }
-      e.target.reset(); kuWarnung = '';   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
+      e.target.reset(); kuWarnung.clear();   // gespeichert: nicht als Entwurf in die neu gezeichnete Übersicht übernehmen
       oeffne(key);
       return;
     }
@@ -1331,26 +1331,26 @@
     }
   });
   /* Kunden-Pop-up schließen: ein ungespeichertes Einzelangebot erst nach einem zweiten Versuch verwerfen */
-  let kuWarnung = '';   // worauf der letzte Schließversuch hingewiesen hat – der nächste schließt trotzdem
+  const kuWarnung = new Set();   // worauf schon hingewiesen wurde – ist auf alles hingewiesen, schließt der nächste Versuch trotzdem
   function kuSchliessenOk() {
     const n = $('#akt-notiz'), ez = window.STAFL_CRM_EINZEL, ezOffen = ez && ez.ungespeichert();
-    if (n && n.value.trim() && kuWarnung !== 'notiz') {   // angefangene Notiz: erst nach Hinweis verwerfen
-      kuWarnung = 'notiz'; kuTabZeigen('uebersicht'); n.focus();
+    if (n && n.value.trim() && !kuWarnung.has('notiz')) {   // angefangene Notiz: erst nach Hinweis verwerfen
+      kuWarnung.add('notiz'); kuTabZeigen('uebersicht'); n.focus();
       toast('Die Notiz ist nicht gespeichert – erneut schließen verwirft sie.', true);
       return false;
     }
-    if (ezOffen && kuWarnung !== 'angebot') {
-      kuWarnung = 'angebot'; kuTabZeigen('angebote');
+    if (ezOffen && !kuWarnung.has('angebot')) {
+      kuWarnung.add('angebot'); kuTabZeigen('angebote');
       toast('Das Einzelangebot ist nicht gespeichert – erneut schließen verwirft die Änderungen.', true);
       return false;
     }
     if (ezOffen) ez.verwerfen();
-    kuWarnung = '';
+    kuWarnung.clear();
     return true;
   }
   $('#dlg-kunde').addEventListener('cancel', (e) => { if (!kuSchliessenOk()) e.preventDefault(); });
   // Wer nach dem Hinweis weiterarbeitet, wird beim nächsten Schließen wieder gewarnt
-  for (const art of ['input', 'click']) $('#dlg-kunde').addEventListener(art, (e) => { if (!e.target.closest('[data-schliessen]')) kuWarnung = ''; });
+  for (const art of ['input', 'click']) $('#dlg-kunde').addEventListener(art, (e) => { if (!e.target.closest('[data-schliessen]')) kuWarnung.clear(); });
   // Nach dem Schließen des Kundenblatts die aktuelle Ansicht mit den neuen Werten zeichnen
   /* Pop-up zu: die Liste dahinter neu zeichnen, ohne dass sie springt (amOrt). Der Browser hat den Fokus beim Schließen schon
      auf den Knopf gesetzt, der das Pop-up geöffnet hat – das Neuzeichnen ersetzt ihn, darum bekommt der neue Knopf an derselben

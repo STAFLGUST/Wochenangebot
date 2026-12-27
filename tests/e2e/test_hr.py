@@ -714,7 +714,8 @@ st, v = zimp(P)
 st, _ = zimp(P, True, v['stand'])
 check('… eine andere Person übernimmt die Zeile', st == 200 and len(ze('Pia Personal')) == 1 and len(ze('Quentin Quer')) == 1)
 st, v = zimp(PI)
-check('… eigene frühere Übernahme wird bei erneutem Import nicht ersetzt', st == 200 and v['zahlen']['entfaellt'] == 1, v['zahlen'])
+check('… eigene frühere Übernahme wird bei erneutem Import nicht ersetzt', st == 200 and v['zahlen']['entfaellt'] == 1
+      and any(z['text'].startswith('1 Eintrag der letzten Übernahme aus der Zeiterfassung wird ersetzt') for z in v['zeilen']), v)
 # gleichnamiger Mitarbeiter kommt dazu: Quentin ist mehrdeutig, wird übersprungen – seine frühere Übernahme bleibt (HR2)
 q_alt = ze('Quentin Quer')
 pz_ = dokument('hr-personal')
@@ -3127,6 +3128,16 @@ check('… Personalstelle sieht beide getrennt', [(vw_[i_]['notiz'], vw_[i_].get
       == [('', 'Intern-Eins'), ('', 'Intern-Zwei'), ('Meine Reise', 'Intern-Drei')], [(vw_[i_]['notiz'], vw_[i_].get('notizIntern')) for i_ in (ni_u['id'], ni_k['id'], ni_a)])
 pn_ = next(a_ for a_ in P.call(f'hr_planung&jahr={Y}')[1]['antraege'] if a_['id'] == ni_a)['notiz']
 check('… Jahresplanung (nur Personalstelle) zeigt beide', pn_ == 'Meine Reise · Intern-Drei', pn_)
+# R3A-05: eine vor dem Release geöffnete Seite schickt keinen Stand und als Notiz, was sie zeigt (die des Mitarbeiters bzw. nichts)
+eintragen(ids['rita'], 'U', FEB, FEB, id=ni_u['id'], notiz='')
+eintragen(ids['rita'], 'U', FEB + dt.timedelta(days=7), FEB + dt.timedelta(days=8), id=ni_a, notiz='Meine Reise')
+ni_l = lambda *l_: [next((e_['notiz'], e_['notizIntern'], e_['bis']) for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege'] if e_['id'] == i_) for i_ in l_]   # noqa: E731
+alt_seite = ni_l(ni_u['id'], ni_a)
+check('Alte Seite ändert nur den Zeitraum: die interne Notiz bleibt (R3A-05)', alt_seite == [('', 'Intern-Eins', iso(FEB)), ('Meine Reise', 'Intern-Drei', iso(FEB + dt.timedelta(days=8)))], alt_seite)
+eintragen(ids['rita'], 'U', FEB, FEB, id=ni_u['id'], notiz='Intern-Neu')
+neu_n = ni_l(ni_u['id'])
+eintragen(ids['rita'], 'U', FEB, FEB, id=ni_u['id'], notiz='', stand=next(e_['stand'] for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege'] if e_['id'] == ni_u['id']))
+check('… ein neuer Text ersetzt sie, die heutige Seite kann sie leeren', neu_n[0][1] == 'Intern-Neu' and ni_l(ni_u['id'])[0][1] == '', (neu_n, ni_l(ni_u['id'])))
 eintragen(ids['viktor'], 'U', FEB + dt.timedelta(days=7), FEB + dt.timedelta(days=9), id=ni_a, notiz='')
 check('… Antrag einem anderen Mitarbeiter zugeordnet: dieser sieht die Notiz des ersten nicht', meine(VI, ni_a)['notiz'] == '', meine(VI, ni_a))
 # früher gespeichert (nur „notiz“): Eintrag der Personalstelle und von ihr geänderter Antrag = intern, unveränderter Antrag = eigene Notiz
@@ -3135,13 +3146,14 @@ alt_ = {'person': ids['rita'], 'art': 'U', 'status': 'genehmigt', 'vertretung': 
 ab_['eintraege'] += [{**alt_, 'id': 'nialt1', 'von': iso(FEB + dt.timedelta(days=14)), 'bis': iso(FEB + dt.timedelta(days=14)), 'quelle': 'personalstelle', 'notiz': 'Alt-Intern-1'},
                      {**alt_, 'id': 'nialt2', 'von': iso(FEB + dt.timedelta(days=15)), 'bis': iso(FEB + dt.timedelta(days=15)), 'quelle': 'antrag', 'notiz': 'Alt-Intern-2',
                       'geaendert': {'t': '2026-11-03T09:00:00Z', 'by': 'x', 'byId': 'x'}},
+                     {**alt_, 'id': 'nialt4', 'von': iso(FEB + dt.timedelta(days=17)), 'bis': iso(FEB + dt.timedelta(days=17)), 'quelle': 'personalstelle', 'notizIntern': 'Alt-Intern-4', 'notiz': 'Alt-Intern-Rückfall'},
                      {**alt_, 'id': 'nialt3', 'von': iso(FEB + dt.timedelta(days=16)), 'bis': iso(FEB + dt.timedelta(days=16)), 'quelle': 'vorplanung', 'notiz': 'Alt-Eigen'}]
 ab_['rev'] = ab_.get('rev', 0) + 1
 storage_write('hr-abwesenheiten', ab_)
 raw_ = RI.call(f'hr_start&jahr={Y}', raw=True)[2]
 check('Schon gespeicherte Notizen der Personalstelle verschwinden beim Mitarbeiter, seine eigene bleibt', 'Alt-Intern' not in raw_ and meine(RI, 'nialt3')['notiz'] == 'Alt-Eigen', raw_[:200])
 vw_ = {e_['id']: e_ for e_ in P.call(f'hr_verwaltung&jahr={Y}')[1]['eintraege']}
-check('… die Personalstelle sieht sie weiter', [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3')] == ['Alt-Intern-1', 'Alt-Intern-2', ''], [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3')])
+check('… die Personalstelle sieht sie weiter', [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3', 'nialt4')] == ['Alt-Intern-1', 'Alt-Intern-2', '', 'Alt-Intern-4 · Alt-Intern-Rückfall'], [vw_[i_].get('notizIntern') for i_ in ('nialt1', 'nialt2', 'nialt3', 'nialt4')])
 # auch wer selbst zur Personalstelle gehört, sieht interne Notizen über sich nicht
 angaben('petra', aktiv=True)
 ni_p = eintragen(ids['petra'], 'K', FEB, FEB, notiz='Intern-Petra')
@@ -3162,6 +3174,16 @@ check('… Vorplanung über der Grenze von 4 Tagen abgelehnt, auch mit Bestätig
 VOR_FRIST = {'von': f'{Y}-02-01', 'bis': f'{Y}-02-09'}
 st, r = RI.call('hr_antrag_pruefen', {'vorplanung': True, 'zeitraeume': [VOR_FRIST] + ZR38[:2]})
 check('… 9 Tage vor dem Verfallstag und 28 danach reichen wie bisher', st == 200 and r['ueberzug'] == 0 and r['verfuegbarDanach'] == 2, (r.get('ueberzug'), r.get('verfuegbarDanach')))
+# R3A-04: was der Antrag vom verfallenden Resturlaub selbst nutzt, zählt als verfügbar – „nicht mitgezählt“ ist nur, was danach noch verfällt
+e_ = eintragen(ids['rita'], 'U', JUL, JUL + dt.timedelta(days=29))   # die 30 Tage Anspruch sind verplant, 9 Tage Resturlaub offen
+FRIST_ = f'nur bis zum 31.03.{Y} zu nehmen.'
+tx_ = [RI.call('hr_antrag_pruefen', {'vorplanung': True, 'zeitraeume': z_})[1]['ueberzugText'] or '' for z_ in (
+    [{'von': f'{Y}-02-01', 'bis': f'{Y}-02-12'}],
+    [{'von': f'{Y}-02-01', 'bis': f'{Y}-02-05'}, {'von': f'{Y}-09-06', 'bis': f'{Y}-09-07'}])]
+check('Hinweis beim Überziehen: 12 Tage im Februar brauchen den Resturlaub ganz auf, 5 im Februar und 2 im September lassen 4 Tage verfallen (R3A-04)',
+      'verfügbar 9 Tage, damit 3 Tage im Minus.' in tx_[0] and 'Nicht mitgezählt' not in tx_[0]
+      and 'verfügbar 5 Tage, damit 2 Tage im Minus.' in tx_[1] and f'Nicht mitgezählt: 4 Tage Resturlaub, {FRIST_}' in tx_[1], tx_)
+assert P.call('hr_eintrag_save', {'id': e_['id'], 'stornieren': True})[0] == 200
 # schon gespeicherte Anträge (Stand vor dieser Prüfung): Genehmigende sehen das Minus, die Jahresplanung meldet einen Konflikt, die Freigabe überspringt sie
 ab_ = dokument('hr-abwesenheiten')
 ab_['eintraege'] += [{'id': f'vf{i_}', 'person': ids['rita'], 'art': 'U', **z_, 'status': 'beantragt', 'notiz': '', 'vertretung': None, 'quelle': 'antrag',
@@ -3255,10 +3277,41 @@ aufraeumen(ids['rita'])
 PHP_TAGE = ("define('WA_API', true); function store_read($n) { return []; } require $argv[1]; $p = hr_person_norm(['id' => 'p', 'eintritt' => '2026-03-01', 'jahre' => ['2026' => ['anspruch' => 30]]]);"
             "$o = [hr_anspruch_info($p, 2026)['mindest']]; foreach (json_decode($argv[2], true) as [$t, $ab]) { $p = hr_person_norm(array_merge($p, hr_arbeitstage_ab($p, $t, $ab)));"
             "$o[] = array_map(function ($a) { return $a['bis'] . ':' . implode('', $a['tage']); }, $p['arbeitstageFrueher']); } $p['eintritt'] = '2026-06-15'; $o[] = hr_anspruch_info($p, 2026)['tage']; echo json_encode($o);")
-pt_ = json.loads(subprocess.run(['php', '-r', PHP_TAGE, HR_PHP, json.dumps([[[1, 2, 3, 4], '2027-01-01'], [[1, 3, 5], '2027-07-01'], [[1, 2], '2027-03-01'], [[1, 2, 3, 4], '2027-02-01']])],
+pt_ = json.loads(subprocess.run(['php', '-r', PHP_TAGE, HR_PHP, json.dumps([[[1, 2, 3, 4], '2027-01-01'], [[1, 3, 5], '2027-07-01'], [[1, 2], '2027-03-01'], [[1, 2, 3, 4], '2027-02-01'],
+                                                                             [[1, 2, 3, 4], '2027-04-01'], [[1, 2, 3, 4], '2026-06-01']])],
                                 check=True, capture_output=True, text=True).stdout)
-check('Mehrere Wechsel: Abschnitte aufsteigend, ein früherer Wechsel ersetzt spätere, gleiche Tage verschmelzen; Mindesturlaub im Eintrittsjahr nach den damaligen fünf Tagen',
-      pt_ == [False, ['2026-12-31:12345'], ['2026-12-31:12345', '2027-06-30:1234'], ['2026-12-31:12345', '2027-02-28:1234'], ['2026-12-31:12345'], 20], pt_)
+check('Mehrere Wechsel: Abschnitte aufsteigend, ein früherer Wechsel ersetzt spätere, gleiche Tage verschmelzen, ihr Beginn lässt sich nach hinten und vorn berichtigen; Mindesturlaub im Eintrittsjahr nach den damaligen Tagen',
+      pt_ == [False, ['2026-12-31:12345'], ['2026-12-31:12345', '2027-06-30:1234'], ['2026-12-31:12345', '2027-02-28:1234'], ['2026-12-31:12345'],
+              ['2027-03-31:12345'], ['2026-05-31:12345'], 16], pt_)
+
+# R3A-01/02: die ersten Angaben eines Mitarbeiters gelten von Anfang an, ein falsches „gültig ab“ lässt sich berichtigen
+for u, n in (('nadja', 'Nadja Neu'), ('ole', 'Ole Angelegt')):
+    st, r_ = A.call('user_save', {'id': '', 'name': n, 'username': u, 'role': 'viewer', 'active': True, 'password': 'Durchsicht-Zugang-77', 'mustChange': False})
+    assert st == 200, r_
+ids = {u['username']: u['id'] for u in A.call('users')[1]['users']}
+pers_ = lambda u_, j_=Y: next(p_ for p_ in P.call(f'mitarbeiter_hr&jahr={j_}')[1]['personen'] if p_['id'] == ids[u_])   # noqa: E731
+angaben('nadja', jahr=Y, anspruch=24, eintritt=f'{Y}-06-01', arbeitstage=[1, 2, 3, 4], arbeitstageAb=f'{Y}-09-01')
+eintragen(ids['nadja'], 'U', montag(Y, 7, 2), montag(Y, 7, 2) + dt.timedelta(days=11))   # zwei Wochen Mo–Do = 8 Tage
+n_ = pers_('nadja')
+check('Erste Angaben (Eintritt 01.06., 24 Tage, Mo–Do): gelten von Anfang an – Mindesturlaub 16, zwei Wochen Urlaub 8 Tage (R3A-01)',
+      n_['arbeitstageFrueher'] == [] and [n_['konto'][f_] for f_ in ('anspruch', 'geplant', 'rest')] == [16, 8, 8], (n_['arbeitstageFrueher'], n_['konto']))
+angaben('nadja', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=f'{Y}-10-01')
+stand_ = []
+for ab_ in (f'{Y}-07-01', f'{Y}-11-01', f'{Y}-11-01'):
+    angaben('nadja', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=ab_)
+    n_ = pers_('nadja'); stand_.append((n_['arbeitstageFrueher'], n_['konto']['geplant']))
+check('Falsches „gültig ab“ bei gleichen Arbeitstagen berichtigt, nach vorn und nach hinten: der Urlaub im Juli zählt 10 bzw. 8 Tage (R3A-02)',
+      stand_ == [([{'bis': f'{Y}-06-30', 'tage': [1, 2, 3, 4]}], 10)] + [([{'bis': f'{Y}-10-31', 'tage': [1, 2, 3, 4]}], 8)] * 2, stand_)
+lg_ = json.dumps(A.call('log')[1], ensure_ascii=False)
+check('… im Protokoll steht jede Berichtigung einmal, Speichern ohne Änderung nicht', [lg_.count(f'(Arbeitstage ab 01.{m_}.{Y}: Mo Di Mi Do Fr)') for m_ in ('10', '07', '11')] == [1, 1, 1], lg_[:900])
+angaben('nadja', arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb='1995-04-01')
+check('… Beginn vor 2000 (langjährige Mitarbeiter): gilt für alle Zeit', pers_('nadja')['arbeitstageFrueher'] == [], pers_('nadja')['arbeitstageFrueher'])
+hr(ids['paul'], arbeitstage=[1, 2, 3, 4, 5]); hr(ids['paul'], arbeitstage=[1, 2, 3, 4], arbeitstageAb=f'{Y}-01-01')
+eigen_ = [P.call('mitarbeiter_hr_save', {'nutzer': ids['paul'], 'rev': P.call('mitarbeiter_hr')[1]['rev'], 'arbeitstage': [1, 2, 3, 4], 'arbeitstageAb': ab_})[0] for ab_ in (f'{Y}-02-01', f'{Y}-01-01')]
+check('… den eigenen Beginn ändert nur eine andere Person (Vier-Augen-Prinzip), unverändert geschickt stört er nicht', eigen_ == [403, 200] and pers_('paul')['arbeitstageFrueher'][0]['bis'] == f'{Y - 1}-12-31', eigen_)
+rev = P.call('mitarbeiter_hr')[1]['rev']
+hr(ids['paul'], arbeitstage=[1, 2, 3, 4, 5], arbeitstageAb=f'{Y}-01-01')
+aufraeumen(ids['nadja']); angaben('nadja', aktiv=False)
 
 # HRC-05: wer in der Zeit selbst jemanden vertritt – Hinweis für Genehmigende und Konflikt in der Jahresplanung, keine Ablehnung
 angaben('rita', vertretung=ids['viktor']); angaben('viktor', abteilung='Durchsicht Zwei')   # Viktor vertritt Rita fest, andere Abteilung
@@ -3349,8 +3402,41 @@ with sync_playwright() as p:
     rita_dialog()
     txt_ = pg.inner_text('#dlg-hr-person .hr-tage-feld')
     check('… gespeichert: Liste und Dialog nennen den Beginn und die bisherigen Tage; 390 px ohne waagerechtes Scrollen', f'Gilt ab 01.01.{Y + 1}. Davor: Mo Di Mi Do Fr (bis 31.12.{Y})' in txt_ and breit_ <= 391, (txt_, breit_))
-    pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_gespeichert.png'))
-    pg.click('#dlg-hr-person [data-close]')
+    # R3A-02: der gespeicherte Beginn steht im Feld und lässt sich berichtigen, ohne die Arbeitstage zu ändern
+    da_ = pg.is_visible('.hr-tage-ab') and pg.input_value('[name="hr_tage_ab"]')
+    pg.locator('.hr-tage-ab').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'hr_durchsicht_arbeitstage_gespeichert.png'))
+    pg.fill('[name="hr_tage_ab"]', f'{Y + 1}-04-01')
+    pg.click('#dlg-hr-person button[type="submit"]'); pg.wait_for_selector('#dlg-hr-person', state='hidden')
+    pg.wait_for_selector(f'tr[data-hr-uid="{ids["rita"]}"]:has-text("ab 01.04.{Y + 1}")')
+    check('… Feld zeigt den gespeicherten Beginn; ein anderer Tag berichtigt ihn (R3A-02)', da_ == f'{Y + 1}-01-01' and pers_('rita')['arbeitstageFrueher'] == [{'bis': f'{Y + 1}-03-31', 'tage': [1, 2, 3, 4, 5]}], (da_, pers_('rita')['arbeitstageFrueher']))
+
+    # R3A-01: Ole hat noch keine Angaben – kein Datum, die Arbeitstage gelten von Anfang an; nur angelegt (ohne Anspruch): Vorgabe Jahresbeginn statt heute
+    def ole_dialog():
+        pg.reload(); pg.click('#vt-users'); pg.wait_for_selector(f'tr[data-hr-uid="{ids["ole"]}"]')
+        pg.click(f'tr[data-hr-uid="{ids["ole"]}"] button'); pg.wait_for_selector('#dlg-hr-person[open] [name="hr_tag"]')
+        pg.uncheck('#dlg-hr-person [name="hr_tag"][value="5"]')
+
+    ole_dialog(); neu_ = pg.is_hidden('.hr-tage-ab')
+    angaben('ole', arbeitstage=[1, 2, 3, 4, 5], jahr=Y - 1, anspruch='', uebertrag='')   # wie „Mitarbeiter anlegen“ des Administrators
+    ole_dialog(); vorgabe_ = pg.input_value('[name="hr_tage_ab"]') if pg.is_visible('.hr-tage-ab') else None
+    pg.fill('[name="hr_tage_ab"]', f'{Y - 1}-02-01'); pg.uncheck('#dlg-hr-person [name="hr_tag"][value="4"]'); bleibt_ = pg.input_value('[name="hr_tage_ab"]')
+    pg.fill('[name="hr_anspruch"]', '24')
+    pg.click('#dlg-hr-person button[type="submit"]'); pg.wait_for_selector('#dlg-hr-person', state='hidden')
+    check('Erste Angaben: kein „gültig ab“; nur angelegter Mitarbeiter: Vorgabe Jahresbeginn, weitere Haken lassen den gewählten Tag stehen (R3A-01)', neu_ and vorgabe_ == f'{Y - 1}-01-01' and bleibt_ == f'{Y - 1}-02-01'
+          and pers_('ole')['arbeitstage'] == [1, 2, 3] and pers_('ole')['arbeitstageFrueher'] == [{'bis': f'{Y - 1}-01-31', 'tage': [1, 2, 3, 4, 5]}], (neu_, vorgabe_, bleibt_, pers_('ole')))
+    angaben('ole', aktiv=False)
+    # R3A-06: „Speichern“ der Urlaubseinstellungen lässt angefangene Eingaben der E-Mail-Karte stehen
+    pg.click('#vt-urlaub'); pg.wait_for_selector('#hr-mail')
+    pg.fill('#hrm-test-adresse', 'angefangen@example.org'); pg.check('#hrm-geburtstag-an')
+    pg.evaluate("document.querySelector('#hr-einst').dataset.alt = '1'")
+    pg.click('#hr-einst [type="submit"]'); pg.wait_for_selector('#hr-einst:not([data-alt])'); pg.wait_for_selector('#hr-mail')
+    try: pg.wait_for_function("document.querySelector('#hrm-test-adresse').value === 'angefangen@example.org'", timeout=5000)
+    except Exception: pass   # die Prüfung darunter meldet den Fehler
+    offen_ = (pg.input_value('#hrm-test-adresse'), pg.is_checked('#hrm-geburtstag-an'), pg.text_content('#hr-mail-hinweis'))
+    pg.click('#hr-mail [type="submit"]'); pg.wait_for_function("!document.querySelector('#hr-mail-hinweis').textContent")
+    check('Urlaubseinstellungen gespeichert: Eingaben der E-Mail-Karte bleiben stehen und lassen sich danach speichern (R3A-06)', offen_ == ('angefangen@example.org', True, 'Geändert – bitte speichern, dann senden.')
+          and P.call('mitarbeiter_hr')[1]['mail']['einst']['test']['adresse'] == 'angefangen@example.org', (offen_, pg.text_content('#hr-mail-err')))
+    assert P.call('hr_mail_save', MB)[0] == 200
     # HRC-01/02/05: Karte unter „Anträge“ (Überzug, „Vertritt selbst“), getrennte Notizen in Liste, Dialog und „Mein Urlaub“
     angaben('rita', jahr=Y, anspruch=5, uebertrag=3, vertretung=ids['viktor']); angaben('viktor', vertretung=ids['rita'])
     V_ANTRAG = VI.call('hr_antrag', {'von': iso(AUG), 'bis': iso(AUG + dt.timedelta(days=4))})[1]['eintrag']['id']

@@ -463,11 +463,14 @@ switch ($action) {
                     $e = $abw['eintraege'][$i];
                     $artVorher = $e['art'];
                     if (!in_array($e['status'], HR_AKTIV, true)) fail('Erledigte Einträge lassen sich nicht mehr ändern.', 409);
+                    $notizen = hr_notizen($e);
+                    // eine vor dem Release geöffnete Seite schickt keinen Stand und zeigt nur „notiz“: unverändert zurückgeschickt ist das keine neue interne Notiz
+                    if (!isset($b['stand']) && $notiz === $notizen['notiz']) $notiz = $notizen['notizIntern'];
                     if ($e['status'] === 'beantragt') fail('Offene Anträge bitte genehmigen oder ablehnen.', 409);
                     // erste Korrektur eines Imports: ursprünglichen Zeitraum festhalten, damit ein erneuter Import ihn nicht wieder bucht (hr_zeit_planen)
                     if (($e['quelle'] ?? '') === 'zeiterfassung' && !isset($e['geaendert'])) $e['import'] = ['person' => $e['person'], 'von' => $e['von'], 'bis' => $e['bis']];
                     $e = array_merge($e, ['person' => $p['id'], 'art' => $art, 'von' => $von, 'bis' => $bis, 'notizIntern' => $notiz, 'geaendert' => $jetzt,
-                                          'notiz' => $e['person'] === $p['id'] ? hr_notizen($e)['notiz'] : '']);   // anderer Mitarbeiter: die Notiz des ersten geht ihn nichts an
+                                          'notiz' => $e['person'] === $p['id'] ? $notizen['notiz'] : '']);   // anderer Mitarbeiter: die Notiz des ersten geht ihn nichts an
                     if ($art !== 'K') unset($e['urlaubAbzug']);   // „vom Urlaub abgezogen“ gilt nur für Krankheit aus der Zeiterfassung
                     $abw['eintraege'][$i] = $e;
                 }
@@ -585,9 +588,9 @@ switch ($action) {
                 sort($at);
                 $werte['arbeitstage'] = $at;
             }
-            // geänderte Arbeitstage gelten ab diesem Tag; ohne Angabe (ältere Oberfläche) wie bisher auch rückwirkend
+            // die Arbeitstage gelten ab diesem Tag (wie der Eintritt auch vor 2000); ohne Angabe (ältere Oberfläche) wie bisher auch rückwirkend
             $tageAb = null;
-            if (($b['arbeitstageAb'] ?? '') !== '' && (($tageAb = hr_datum($b['arbeitstageAb'])) === null || $tageAb > hr_plus(hr_heute(), 3 * 366))) fail('Arbeitstage gültig ab: bitte ein gültiges Datum wählen.', 422);
+            if (($b['arbeitstageAb'] ?? '') !== '' && (($tageAb = hr_eintritt_datum($b['arbeitstageAb'])) === null || $tageAb > hr_plus(hr_heute(), 3 * 366))) fail('Arbeitstage gültig ab: bitte ein gültiges Datum wählen.', 422);
             $jahr = null; $jv = null;
             if (array_key_exists('jahr', $b)) {
                 $jahr = hr_jahr_param($b['jahr']);
@@ -604,16 +607,16 @@ switch ($action) {
                 $verfallVorher = true;
                 foreach ($roh['personen'] as $e) if ($e['nutzer'] === $uid) { $verfallVorher = $e['verfall']; $vertretungVorher = $e['vertretung']; $eintrittVorher = $e['eintritt'] ?? null; $geburtVorher = $e['geburtsdatum'] ?? null; }
                 if ((int)($b['rev'] ?? -1) !== $roh['rev']) fail('Die Mitarbeiterliste wurde inzwischen geändert. Bitte neu laden.', 409);
+                // Arbeitstage ab einem Tag – die ersten Angaben eines Mitarbeiters gelten von Anfang an
+                if ($tageAb !== null && isset($werte['arbeitstage']) && ($i = hr_eintrag_des_nutzers($roh, $uid)) !== null) {
+                    $neu = hr_arbeitstage_ab($roh['personen'][$i], $werte['arbeitstage'], $tageAb);
+                    if ($neu != array_intersect_key($roh['personen'][$i], $neu)) $werte = array_merge($werte, $neu);
+                }
                 // Vier-Augen-Prinzip: die eigenen Urlaubsangaben (Anspruch, Übertrag, Verfall, Arbeitstage, im Urlaubsplan, Personalnummer –
                 // sie bestimmt die Zuordnung beim Import) ändert eine andere Person der Personalstelle. Abteilung und Position
                 // (Reihenfolge im Plan) sind ohne Einfluss auf das Urlaubskonto und bleiben erlaubt. Unveränderte Werte (der
                 // Dialog schickt immer alle Felder) werden still übergangen, damit z. B. der eigene Name änderbar bleibt.
                 if ($uid === (string)$me['id']) hr_eigene_angaben_pruefen($werte, $jahr, $jv, $uid, $users[$ui]);
-                if ($tageAb !== null && isset($werte['arbeitstage'])) {
-                    $i = hr_eintrag_des_nutzers($roh, $uid);
-                    $ist = $i === null ? hr_person_norm([]) : $roh['personen'][$i];
-                    if ($werte['arbeitstage'] !== $ist['arbeitstage']) $werte = array_merge($werte, hr_arbeitstage_ab($ist, $werte['arbeitstage'], $tageAb));
-                }
                 if (($werte['vertretung'] ?? null) !== null) {
                     $idx = hr_personen_index(hr_personal());
                     $vp = $idx[$werte['vertretung']] ?? null;
@@ -674,7 +677,7 @@ switch ($action) {
                 hr_personal_schreiben($roh);
                 return [$p, $n, $doppelt, $name];
             });
-            audit('hr', 'HR: Eintrag der Urlaubsliste „' . $name . '“ dem Mitarbeiter ' . $u['name'] . ' zugeordnet (' . $n . ' Abwesenheiten' . ($doppelt ? ", $doppelt doppelte storniert" : '') . ')');
+            audit('hr', 'HR: Eintrag der Urlaubsliste „' . $name . '“ dem Mitarbeiter ' . $u['name'] . ' zugeordnet (' . plural_de($n, 'Abwesenheit', 'Abwesenheiten') . ($doppelt ? ", $doppelt doppelte storniert" : '') . ')');
             $personal = hr_personal();
             respond(['ok' => true, 'rev' => $personal['rev'], 'abwesenheiten' => $n, 'doppelt' => $doppelt]);
         }

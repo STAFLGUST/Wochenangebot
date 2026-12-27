@@ -111,9 +111,11 @@ function hr_arbeitstage(array $p, string $d): array
     return $p['arbeitstage'];
 }
 /* Neue Arbeitstage ab einem Tag (Felder für hr_angaben_setzen): davor bleibt alles, wie es war – sonst änderte sich genommener
-   Urlaub vergangener Jahre und damit der Übertrag. Später beginnende Abschnitte entfallen. */
+   Urlaub vergangener Jahre und damit der Übertrag. Später beginnende Abschnitte entfallen. Dieselben Arbeitstage ab einem
+   anderen Tag berichtigen den Beginn: bis dahin gelten die davor. */
 function hr_arbeitstage_ab(array $p, array $tage, string $ab): array
 {
+    if ($tage === $p['arbeitstage'] && $p['arbeitstageFrueher']) $p['arbeitstage'] = array_pop($p['arbeitstageFrueher'])['tage'];
     $bis = hr_plus($ab, -1);
     $frueher = array_values(array_filter($p['arbeitstageFrueher'], function ($a) use ($bis) { return $a['bis'] < $bis; }));
     $frueher[] = ['bis' => $bis, 'tage' => hr_arbeitstage($p, $bis)];
@@ -467,7 +469,8 @@ function hr_mit_neuen(array $p, array $eintraege, array $neu): array
 /* Überzug eines Urlaubsantrags (Inhaber 10.11.2026): um wie viele Tage gehen die verfügbaren Tage (hr_konto „verfuegbar“)
    mit den neuen Einträgen ins Minus? Je berührtem Jahr gerechnet, der größte Wert zählt – dazu spätere Jahre mit Urlaub, wenn
    ihnen der neue Antrag Übertrag nimmt. $neu wie hr_mit_neuen.
-   Rückgabe {tage, jahr, verfuegbar, bisFrist, frist (hr_konto vorher, im Jahr des größten Überzugs)} – tage 0: reicht. */
+   Rückgabe {tage, jahr (des größten Überzugs), verfuegbar (für diesen Antrag – mit dem verfallenden Resturlaub, den er noch
+   nutzt), bisFrist (Resturlaub, der dann noch bis zum Tag „frist“ zu nehmen ist)} – tage 0: reicht. */
 function hr_ueberzug(array $p, array $eintraege, array $neu): array
 {
     $jahre = [];
@@ -478,11 +481,12 @@ function hr_ueberzug(array $p, array $eintraege, array $neu): array
     $r = ['tage' => 0.0, 'jahr' => null, 'verfuegbar' => null];
     ksort($jahre);
     foreach ($jahre as $j => $beruehrt) {
-        $nach = (float)hr_konto($p, $mit, $j)['verfuegbar'];
-        if (-$nach <= $r['tage']) continue;
+        $nach = hr_konto($p, $mit, $j);
+        if (-(float)$nach['verfuegbar'] <= $r['tage']) continue;
         $k = hr_konto($p, $eintraege, $j);
-        if (!$beruehrt && $nach >= $k['verfuegbar']) continue;   // stand schon vorher so
-        $r = ['tage' => -$nach, 'jahr' => $j, 'verfuegbar' => (float)$k['verfuegbar'], 'bisFrist' => (float)$k['verfuegbar_frist'], 'frist' => $k['frist']];
+        if (!$beruehrt && $nach['verfuegbar'] >= $k['verfuegbar']) continue;   // stand schon vorher so
+        $r = ['tage' => -(float)$nach['verfuegbar'], 'jahr' => $j, 'verfuegbar' => (float)($k['verfuegbar'] + $k['verfuegbar_frist'] - $nach['verfuegbar_frist']),
+              'bisFrist' => (float)$nach['verfuegbar_frist'], 'frist' => $k['frist']];
     }
     return $r;
 }
@@ -844,7 +848,7 @@ function hr_eigene_angaben_pruefen(array &$werte, ?int &$jahr, ?array &$jv, stri
     foreach (hr_personal()['personen'] as $x) if ($x['nutzer'] === $uid) { $ist = $x; break; }
     $ist = $ist ?? hr_person_norm(['id' => $uid, 'nutzer' => $uid, 'aktiv' => !nutzer_hat_zugang($u) || !empty($u['active'])]);
     $nein = 'Ihre eigenen Urlaubsangaben (Anspruch, Übertrag, Verfall, Arbeitstage, Urlaubsplan, Personalnummer, Vertretung, Eintritt) ändert eine andere Person der Personalstelle.';
-    foreach (['aktiv', 'arbeitstage', 'personalnummer', 'verfall', 'vertretung', 'eintritt'] as $f) {
+    foreach (['aktiv', 'arbeitstage', 'arbeitstageFrueher', 'personalnummer', 'verfall', 'vertretung', 'eintritt'] as $f) {
         if (!array_key_exists($f, $werte)) continue;
         if ($werte[$f] !== $ist[$f]) fail($nein, 403);
         unset($werte[$f]);
@@ -1215,12 +1219,13 @@ function hr_uebersicht(int $jahr): array
 
 /* Notizen eines Eintrags: „notiz“ schreibt der Mitarbeiter an seinen Antrag, „notizIntern“ die Personalstelle – die geht nie an
    den Mitarbeiter. Bis 26.12.2026 gab es nur „notiz“: an Einträgen der Personalstelle und an von ihr geänderten Anträgen gilt
-   sie deshalb als intern (dort ist nicht mehr zu erkennen, von wem sie stammt). */
+   sie deshalb als intern (dort ist nicht mehr zu erkennen, von wem sie stammt). Steht an einem Eintrag der Personalstelle neben
+   „notizIntern“ noch eine „notiz“, hat sie die Vorversion nach einem Rückfall geschrieben: auch intern. */
 function hr_notizen(array $e): array
 {
     $n = (string)($e['notiz'] ?? '');
     $antrag = in_array($e['quelle'] ?? '', ['antrag', 'vorplanung'], true);
-    if (array_key_exists('notizIntern', $e)) return ['notiz' => $antrag ? $n : '', 'notizIntern' => (string)$e['notizIntern']];
+    if (array_key_exists('notizIntern', $e)) return ['notiz' => $antrag ? $n : '', 'notizIntern' => implode(' · ', array_filter([(string)$e['notizIntern'], $antrag ? '' : $n], 'strlen'))];
     return $antrag && !isset($e['geaendert']) ? ['notiz' => $n, 'notizIntern' => ''] : ['notiz' => '', 'notizIntern' => $n];
 }
 

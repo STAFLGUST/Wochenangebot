@@ -633,7 +633,7 @@ function qs_perioden_bewertet(array $p, array $eigene, string $von, string $bis,
     $iv = (string)$p['intervall']; $art = QS_KALENDER[$iv]; $erledigt = []; $out = [];
     foreach ($eigene as $n) if ($n['datum'] <= $bis) $erledigt[qs_periode($art, $n['datum'])] = true;
     foreach (qs_perioden($iv, max($von, qs_pruefung_ab($p, $heute)), $bis) as [$per, $ende]) {
-        $ok = isset($erledigt[$per]);
+        $ok = isset($erledigt[$per]) && $per !== ($p['ohne'] ?? '');   // „ohne“: qs_intervall_abschnitte
         if ($ok || ($ende <= $bis && $ende < $heute)) $out[] = [$per, $ende, $ok];
     }
     return $out;
@@ -666,6 +666,9 @@ function qs_intervall_abschnitte(array $p, array $eigene): array
         $out[] = [['intervall' => $a['intervall'], 'start' => $start] + $p, $n, $seit, $a['bis']];
         $seit = $a['bis'] === '' ? '' : qs_plus_tage($a['bis'], 1);
     }
+    // in derselben Woche bzw. demselben Monat zurück zum früheren Intervall: die Periode zählt nur im späteren Abschnitt
+    foreach ($out as $i => [$q]) if ($art = QS_KALENDER[$q['intervall']] ?? '')
+        for ($j = 0; $j < $i; $j++) if ((QS_KALENDER[$out[$j][0]['intervall']] ?? '') === $art && qs_periode($art, $out[$j][3]) === qs_periode($art, $q['start'])) $out[$j][0]['ohne'] = qs_periode($art, $q['start']);
     return $out;
 }
 /* Verlauf der letzten 6 Monate und des laufenden Monats für den Jahresplan: je Monat fällige Perioden (nur Kalender-
