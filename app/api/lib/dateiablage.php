@@ -468,6 +468,26 @@ function ablage_senden(string $bereich, string $id, string $name, string $mime):
     exit;
 }
 
+/* Bild für die Anzeige in der Seite (<img>) senden und beenden. Anders als bei ablage_senden darf der Browser es behalten, fragt
+   aber bei jeder Anzeige nach (ETag = Kennung, eine Datei der Ablage ändert sich nie): Die Rechte prüft die Aktion also jedes Mal,
+   übertragen wird das Bild nur einmal. „private“: ein CDN speichert es nie. */
+function ablage_bild_senden(string $bereich, string $id, string $mime): void
+{
+    $p = ablage_pfad($bereich, $id);
+    if (!is_file($p)) fail('Die Datei fehlt in der Ablage.', 404);
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();   // sonst laden die Bilder einer Liste nacheinander
+    header('Cache-Control: private, no-cache');
+    header('ETag: "' . $id . '"');
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: sandbox; default-src 'none'");
+    if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === '"' . $id . '"') { http_response_code(304); exit; }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . filesize($p));
+    while (ob_get_level() > 0) ob_end_clean();
+    readfile($p);
+    exit;
+}
+
 /* ---------- ZIP-Export (Methode „stored“) ----------
    $eintraege: Liste von ['pfad' => 'Ordner/Datei.pdf', 'bereich' => …, 'id' => …] (Datei aus der Ablage) oder
    ['pfad' => …, 'inhalt' => string] (z. B. eine CSV). Pfade mit „/“, UTF-8; doppelte Pfade bekommen „ (2)“ usw.

@@ -33,6 +33,7 @@ Voraussetzungen und Abgrenzung:
 | REWE · Vordisposition | `app/module/rewe/index.html` | `../../assets/theme.js`, `rewe.js` | `../../assets/app.css`, `rewe.css` (Gestaltung wie Leergut, Präfix `rw-`) |
 | Qualitätssicherung · QM-System | `app/module/qs/index.html` | `../../assets/theme.js`, `qs.js`, `archiv.js` (Ordnerbaum und Eingang), `ordnerimport.js` (Ordner-Import), `verfahren.js` (Reiter „Verfahrensdoku“, nutzt `window.STAFL_QS` aus `qs.js`), `organigramm.js` (Organigramm im Dokument, ebenso über `window.STAFL_QS`; ungespeicherte Zeichnung je Person und Entwurf in `sessionStorage` `stafl-qs-organigramm:<Nutzer>:<Dokument>:<Version>` – nur im Tab, gelöscht nach dem Speichern oder Verwerfen) | `../../assets/app.css`, `qs.css`, `organigramm.css` (Gestaltung „Liquid Glass“ nach dem Designvorschlag, Präfix `qm-`; Dokument-Seitenleiste unter 1100 px als Blatt von unten, Prüfplan unter 760 px als Liste). In „Dokumente“ (nur mit „bearbeiten“) öffnet der Knopf „Eingang“ (mit Zahl, gelb, sobald Dateien darin liegen) einen Dialog: hochladen ohne Ziel, Liste erst beim Öffnen (`qs_eingang`, höchstens 500 Zeilen angezeigt, Suche über Name und Ordnerpfad, Ordner-Filter), Mehrfachauswahl, zuordnen, löschen; „Ordner importieren“ zeigt Vorschau (Frage, wohin der gewählte Ordner gehört, Zuordnung und Freigaben je oberstem Ordner, Dateien je Nummer gruppiert und einzeln abwählbar), Fortschritt und Bericht (Regeln und Ziele nur vom Server, `qs_sammel_plan`, `qs_import_eintragen`). Ordner und externe Dokumente zeigen in der Seitenleiste den Ordnerbaum (`qs_archiv` beim Öffnen, `<details>` erst beim Aufklappen gefüllt, Suche höchstens 500 Zeilen, ZIP je Unterordner); Herunterladen immer über direkte Links |
 | Versand | `app/module/versand/index.html` | `../../assets/theme.js`, `versand.js` | `../../assets/app.css`, `versand.css` (Gestaltung „C2“ im gemeinsamen Rahmen, Präfix `vs-`) |
+| Hausmeister | `app/module/hausmeister/index.html` | `../../assets/theme.js`, `fotos.js` (Fotos aufnehmen oder wählen, auf dem Gerät verkleinern, hochladen: `window.STAFL_HM_FOTOS(ort, { max, senden })` → `leeren()`, `fertig()`), `hausmeister.js` (Listen, Aufgabe, Formulare) | `../../assets/app.css`, `hausmeister.css` (Gestaltung „C2“ im gemeinsamen Rahmen, Präfix `hm-`) |
 
 Jede dieser Seiten (außer Web-App und Rechtsseiten) lädt im `<head>` nach `theme.js` zusätzlich `format.js` (Zahlen und
 Einheiten, `window.STAFL_FORMAT`) und `suche.js` (Suchregel aller Suchfelder, `window.STAFL_SUCHE`,
@@ -794,8 +795,17 @@ Favoriten speichert `start_favoriten_save {favoriten: [Modul-IDs] | null}` (höc
 Schnellaktionen (`STARTSEITE_AKTIONEN`) führen auf `#<reiter>` oder `#<reiter>/neu`; wer „Anlegen“ anbietet, wertet im Modul
 beim Start den zweiten Teil aus, öffnet nur mit passendem Recht das vorhandene Fenster und lässt die Adresse von seiner
 Reiterwahl auf `#<reiter>` kürzen (Beispiele: CRM `#kunden/neu`, Marketing `#kalender/neu`). Eigene Anbieter haben heute
-Angebot (`angebot_startseite`, Bestellwünsche), Bestand (`bestand_startseite`, MHD-Liste), HR, QS, Leergut, REWE, Marketing, CRM und
+Angebot (`angebot_startseite`, Bestellwünsche), Bestand (`bestand_startseite`, MHD-Liste), HR, QS, Leergut, REWE, Marketing, CRM, Hausmeister und
 Versand (`versand_startseite`: unveröffentlichte Änderungen, noch nicht versendetes Wochenangebot – nur für den, der es erledigen darf).
+
+**Hausmeister** (`app/module/hausmeister/hausmeister.js`, seit 28.12.2026): Reiter „Zu tun“, „Erledigt“ (beide nur mit
+`hausmeister.bearbeiten`) und „Meine Meldungen“; Adressen `#zutun`, `#erledigt`, `#meine`, `#meine/neu` (öffnet das Formular) und
+`#aufgabe/<Kennung>` (so verweisen E-Mails und Startseite; „Zurück“ am Handy schließt die Aufgabe). „Zu tun“ ist eine Liste, die sich
+nach der Breite ihres Platzes richtet: breit eine Tabelle mit Spalten, schmal Karten unter „Sofort“, „Diese Woche“, „Wenn Zeit ist“.
+Knöpfe einer Aufgabe kommen aus `moeglich` und `aenderbar` der Antwort – Regeln stehen nur auf dem Server. Alle Schritte außer
+„Anfangen“ nutzen ein Fenster (`#dlg-schritt`, Beschriftungen in `SCHRITTE`), Einstellen und Ändern ein zweites (`#dlg-melden`). Ein
+geschlossenes Formular behält Eingaben und Fotos, bis es abgeschickt ist. Fotoknöpfe: mit dem Finger „Foto aufnehmen“ (Kamera) und
+„Aus der Galerie“, mit der Maus nur „Fotos auswählen“.
 
 **Versand** (`app/module/versand/versand.js`, seit 13.11.2026): eine Seite ohne Reiter. `laden()` holt `versand_start` (nur Zahlen
 und Namen) und zeichnet zwei Schritte – `#vs-s1` „Veröffentlichen“ (`#vs-pub`) und `#vs-s2` „An Kunden senden“ (`#vs-send`) –,

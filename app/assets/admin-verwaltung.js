@@ -1373,14 +1373,14 @@
     ['user', 'Mitarbeiter'],
     ['kunden', 'Kunden (Stammdaten, Anmeldungen, E-Mails, Bestellwünsche)'],
     ['security', 'Sicherheit'],
-    ['containerimport', 'Container-Import'], ['controlling', 'Controlling'], ['crm', 'CRM'], ['hr', 'HR'], ['leergut', 'Leergut'],
+    ['containerimport', 'Container-Import'], ['controlling', 'Controlling'], ['crm', 'CRM'], ['hausmeister', 'Hausmeister'], ['hr', 'HR'], ['leergut', 'Leergut'],
     ['marketing', 'Marketing'], ['qs', 'QM-System'], ['rewe', 'REWE'],
   ];
   const typeOf = (a) => ({ draft: 'offer', import: 'offer', discard: 'offer', offers: 'offer', publish: 'publish', history: 'history', stock: 'stock', einkauf: 'stock', master: 'master', login: 'auth', logout: 'auth', login_fail: 'auth', password: 'auth', setup: 'user', user: 'user', security: 'security', wartung: 'security', twofa: 'auth', geraet_neu: 'auth', reauth: 'auth', reauth_fail: 'auth', customers: 'kunden', kunde_login: 'kunden', kunde_login_fail: 'kunden', kunde_password: 'kunden', mail: 'kunden', kunde_abmeldung: 'kunden', bestellung: 'kunden', einzelangebot: 'kunden',
     oidc_ablauf: 'auth', oidc_ohne_konto: 'auth', oidc_stufe: 'auth', oidc_verknuepft: 'auth', notfall: 'security', modul_freigabe: 'security', modul_tester: 'security', protokoll_aufbewahrung: 'security', protokoll_groesse: 'security', protokoll_pruefung: 'security' }[a] || a);
   const ACTION_LABEL = { geraet_neu: 'Neues Gerät', einkauf: 'Einkauf', wartung: 'Wartungsmodus', bestellung: 'Bestellwunsch', kunde_abmeldung: 'Abmeldung Wochenangebot', mail: 'E-Mail', customers: 'Kunden', kunde_login: 'Kunden-Anmeldung', kunde_login_fail: 'Kunden-Anmeldung fehlgeschlagen', kunde_password: 'Kunden-Passwort', offers: 'Angebote', draft: 'Entwurf bearbeitet', import: 'Entwurf ersetzt', discard: 'Entwurf verworfen', publish: 'Veröffentlicht', history: 'Preisverlauf', stock: 'Bestand', master: 'Stammdaten', login: 'Anmeldung', logout: 'Abmeldung', login_fail: 'Anmeldung fehlgeschlagen', password: 'Passwort', setup: 'Einrichtung', user: 'Mitarbeiter', security: 'Sicherheit', twofa: 'Zwei-Faktor', reauth: 'Verwaltungsaktion bestätigt', reauth_fail: 'Passwortbestätigung fehlgeschlagen', protokoll_aufbewahrung: 'Aufbewahrung', protokoll_groesse: 'Aufbewahrung', protokoll_pruefung: 'Protokoll-Prüfung',
     oidc_ablauf: 'Sitzung abgelaufen', oidc_ohne_konto: 'Anmeldung ohne Mitarbeiterkonto', oidc_stufe: 'Zweite Stufe angefordert', oidc_verknuepft: 'Zentrale Anmeldung verknüpft', notfall: 'Notfallmodus', modul_freigabe: 'Modul-Freigabe', modul_tester: 'Modul-Tester',
-    einzelangebot: 'Einzelangebot', containerimport: 'Container-Import', controlling: 'Controlling', crm: 'CRM', hr: 'HR', leergut: 'Leergut', marketing: 'Marketing', qs: 'QM-System', rewe: 'REWE' };
+    einzelangebot: 'Einzelangebot', containerimport: 'Container-Import', controlling: 'Controlling', crm: 'CRM', hausmeister: 'Hausmeister', hr: 'HR', leergut: 'Leergut', marketing: 'Marketing', qs: 'QM-System', rewe: 'REWE' };
   function draftSummary(d) {
     let p = 0, n = 0, r = 0, o = 0;
     for (const c of d || []) { const f = c.k.split('|')[1]; if (f === 'price' || String(f).startsWith('v:')) p++; else if (f === '+') n++; else if (f === '-') r++; else o++; }

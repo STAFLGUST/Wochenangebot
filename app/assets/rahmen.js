@@ -46,6 +46,7 @@
     chart: '<path d="M5 20.5v-4M10 20.5v-7M15 20.5v-5M20 20.5V10M4 11.5 9.5 7l4 3L19.5 4M15.5 4h4v4"/>',
     crate: '<rect x="3" y="10" width="18" height="10.5" rx="2"/><path d="M3 15h18M9.5 12.5h5"/><path d="M7 7.2a5.5 5.5 0 0 1 9.6-2.4"/><path d="M17 2.2v3h-3"/>',
     container: '<rect x="2.5" y="6" width="19" height="12" rx="1.6"/><path d="M6.5 9v6M10 9v6M14 9v6M17.5 9v6"/><path d="M2.5 21h19"/>',
+    wrench: '<path d="M20.3 6.6a5.3 5.3 0 0 1-7 6.3l-6.6 6.6a2 2 0 0 1-2.9-2.9l6.6-6.6a5.3 5.3 0 0 1 6.3-7l-3.1 3.1.6 3 3 .6z"/>',
     raster: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
     abmelden: '<path d="M14 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14M10 12h10M16.5 8.5 20 12l-3.5 3.5"/>',
     menue: '<path d="M4 7h16M4 12h16M4 17h16"/>',

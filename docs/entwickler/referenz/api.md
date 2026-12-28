@@ -6,7 +6,7 @@ Aufruf: `/api/?action=<aktion>` (GET lesend, POST mit JSON und `X-CSRF-Token` sc
 
 Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST schreibt); **Kennzeichen** – öffentlich (ohne Mitarbeiteranmeldung), Kunden-Wartung, wartungsfrei, fremde Herkunft, eigene Anmeldung (siehe [regeln/aktionen/LIESMICH.md](../../../regeln/aktionen/LIESMICH.md)).
 
-369 Aktionen in 17 Modulen.
+378 Aktionen in 18 Modulen.
 
 ## Angebot (`angebot`)
 
@@ -323,6 +323,20 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | `controlling_umsatz_daten` | `controlling.intern` | lesend | – | Recht controlling.umsatz_sehen | `app/api/aktionen/controlling.php` |
 | `controlling_umsatz_detail` | `controlling.intern` | lesend | – | Recht controlling.umsatz_sehen | `app/api/aktionen/controlling.php` |
 | `controlling_umsatz_pausen` | `controlling.intern` | lesend | – | Recht controlling.umsatz_sehen | `app/api/aktionen/controlling.php` |
+
+## Hausmeister (`hausmeister`)
+
+| Aktion | Oberfläche | Art | Kennzeichen | Prüfung im Code | Datei |
+| --- | --- | --- | --- | --- | --- |
+| `hausmeister_aendern` | `hausmeister.intern` | schreibend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_aufgabe` | `hausmeister.intern` | lesend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_einstellen` | `hausmeister.intern` | schreibend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_erledigt` | `hausmeister.intern` | lesend | – | Recht hausmeister.bearbeiten | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_foto` | `hausmeister.intern` | lesend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_foto_hochladen` | `hausmeister.intern` | schreibend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_orte_save` | `hausmeister.intern` | schreibend | – | Recht hausmeister.verwalten | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_schritt` | `hausmeister.intern` | schreibend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_start` | `hausmeister.intern` | lesend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
 
 ## Versand (`versand`)
 

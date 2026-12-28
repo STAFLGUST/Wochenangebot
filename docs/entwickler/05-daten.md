@@ -999,6 +999,23 @@ Nutzer-ID, nur Mitarbeiter im Team). Mit Fehlern wird nichts übernommen, in ein
 allen Schreibvorgängen (`with_lock` ist im Dateispeicher keine Transaktion). Echte Pakete liegen nie
 im Repository (GR-007); Beispiel: `tests/fixtures/rewe/datenpaket.json`.
 
+### Hausmeister (`module/hausmeister/hausmeister.php`, seit 28.12.2026)
+
+Alle Schreibvorgänge an den Aufgaben laufen unter der Sperre `hausmeister-aufgaben`.
+
+- **`hausmeister-aufgaben`**: `{"rev": 12, "naechste": 8, "liste": [{"id": "<16 Hex>", "nr": 7, "titel", "text", "ort", "eile": "sofort|woche|zeit",
+  "termin": "JJJJ-MM-TT oder leer", "stand": "offen|arbeit|wartet|erledigt|zurueckgezogen", "grund": "material|firma|rueckfrage oder leer (nur bei
+  „wartet“)", "von": {"id", "name"}, "t", "r": 1, "schluessel": "<32 Hex>", "verlauf": [...]}]}`. `r` ist die Fassung der Angaben (nur
+  „Ändern“ erhöht sie, veraltet → 409); für Schritte zählt der Stand der Aufgabe (`HM_SCHRITTE`, nicht mehr passend → 409).
+  `schluessel` kommt aus dem Formular: Derselbe Schlüssel desselben Nutzers ist dieselbe Aufgabe (abgebrochenes Netz, doppelt getippt).
+- **`verlauf`**: `{"t", "vonId", "von", "was": "einstellen|aendern|<Schritt>", "text"?, "grund"?, "fotos"?: [{"gross": {"id", "groesse", "sha256"},
+  "klein": {…}}]}`. Er wird nur ergänzt; Name und Ort sind Schnappschüsse (GR-106). Wann und von wem erledigt wurde, steht nur hier
+  (letzter Eintrag `erledigen`). `groesse` und `sha256` braucht die Sicherung, um die Dateien der Ablage zu erkennen.
+- **`hausmeister-einstellungen`**: `{"rev": 2, "orte": ["Kühlhaus 1", …]}` – Auswahl beim Einstellen; Aufgaben behalten ihren Ort als Text.
+
+Ein Foto wird sofort beim Auswählen hochgeladen (`hausmeister_foto_hochladen`, Bild und Vorschaubild einzeln) und bleibt als fertiger
+Upload liegen, bis Einstellen oder ein Schritt ihn übernimmt; nicht gebrauchte räumt die Ablage nach 24 Stunden weg.
+
 ### Qualitätssicherung · QM-System (`module/qs/qs.php`, produktiv seit 30.10.2026)
 
 Löst die Excel „QM-System“ ab (Blätter Inhaltsverzeichnis, Managementsystem, Prüfungen). Alle Listen-Dokumente haben die Form

@@ -17,7 +17,8 @@ declare(strict_types=1);
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 const STARTSEITE_ANBIETER = ['angebot' => 'angebot_startseite', 'bestand' => 'bestand_startseite', 'hr' => 'hr_startseite', 'crm' => 'crm_startseite',
-    'qs' => 'qs_startseite', 'leergut' => 'lg_startseite', 'rewe' => 'rw_startseite', 'marketing' => 'mkt_startseite', 'versand' => 'versand_startseite'];
+    'qs' => 'qs_startseite', 'leergut' => 'lg_startseite', 'rewe' => 'rw_startseite', 'marketing' => 'mkt_startseite', 'versand' => 'versand_startseite',
+    'hausmeister' => 'hm_startseite'];
 const STARTSEITE_ARTEN = ['ueberfaellig' => 0, 'heute' => 1, 'demnaechst' => 2];
 const STARTSEITE_JE_MODUL = 8;        // Punkte je Modul in der Liste (gezählt werden alle)
 const STARTSEITE_VORLAUF = 3;         // „Demnächst“: Fälligkeit in höchstens so vielen Tagen (Module können eigene Fristen nutzen)
@@ -27,7 +28,7 @@ const STARTSEITE_FAVORITEN_MAX = 8;
 const STARTSEITE_PROTOKOLL_MODUL = ['draft' => 'angebot', 'publish' => 'angebot', 'discard' => 'angebot', 'offers' => 'angebot', 'import' => 'angebot',
     'bestellung' => 'angebot', 'history' => 'angebot', 'einzelangebot' => 'crm', 'stock' => 'bestand', 'master' => 'verwaltung', 'customers' => 'verwaltung',
     'hr' => 'hr', 'qs' => 'qs', 'leergut' => 'leergut', 'rewe' => 'rewe', 'marketing' => 'marketing', 'crm' => 'crm', 'controlling' => 'controlling',
-    'containerimport' => 'containerimport'];
+    'containerimport' => 'containerimport', 'hausmeister' => 'hausmeister'];
 /* Schnellaktionen in fester Reihenfolge (die ersten vier wie im Entwurf „C2“): Modul, nötiges Recht ('' = Modulzugang genügt),
    Text, Ziel im Modul (Reiter bzw. „<reiter>/neu“ – das Modul öffnet dann gleich das Fenster zum Anlegen); neu = Plus-Symbol */
 const STARTSEITE_AKTIONEN = [
@@ -42,6 +43,7 @@ const STARTSEITE_AKTIONEN = [
     ['modul' => 'crm', 'recht' => 'crm.sehen', 'titel' => 'Wiedervorlagen ansehen', 'ziel' => 'wiedervorlagen', 'neu' => false],
     ['modul' => 'rewe', 'recht' => 'rewe.bearbeiten', 'titel' => 'REWE-Wochenabfrage', 'ziel' => 'woche', 'neu' => false],
     ['modul' => 'leergut', 'recht' => 'leergut.bearbeiten', 'titel' => 'Leergut abstimmen', 'ziel' => 'abstimmungen', 'neu' => false],
+    ['modul' => 'hausmeister', 'recht' => 'hausmeister.melden', 'titel' => 'Aufgabe für den Hausmeister', 'ziel' => 'meine/neu', 'neu' => true],
 ];
 
 /* Hilfen für die Anbieter der Module: Tage von heute bis zu einem Datum und die Gruppe eines Punkts */

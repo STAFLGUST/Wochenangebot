@@ -1,0 +1,37 @@
+# Aktionen des Moduls „hausmeister“: Aufgaben mit Fotos einstellen, abarbeiten (Schritte mit Vermerk und Fotos), Orte pflegen.
+# Erklärung der Felder: regeln/aktionen/LIESMICH.md · nach Änderungen: python3 werkzeuge/regeln.py erzeugen
+
+schema = 1
+modul = "hausmeister"
+
+[aktion.hausmeister_start]
+oberflaeche = "hausmeister.intern"
+
+[aktion.hausmeister_erledigt]
+oberflaeche = "hausmeister.intern"
+
+[aktion.hausmeister_aufgabe]
+oberflaeche = "hausmeister.intern"
+
+[aktion.hausmeister_foto]
+oberflaeche = "hausmeister.intern"
+
+[aktion.hausmeister_foto_hochladen]
+oberflaeche = "hausmeister.intern"
+schreibend = true
+
+[aktion.hausmeister_einstellen]
+oberflaeche = "hausmeister.intern"
+schreibend = true
+
+[aktion.hausmeister_schritt]
+oberflaeche = "hausmeister.intern"
+schreibend = true
+
+[aktion.hausmeister_aendern]
+oberflaeche = "hausmeister.intern"
+schreibend = true
+
+[aktion.hausmeister_orte_save]
+oberflaeche = "hausmeister.intern"
+schreibend = true

@@ -90,6 +90,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `einkauf.php` | einkauf | Aktionen: Einkauf (Fehlmengen aus offenen Bestellwünschen) Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). |
 | `einzelangebote.php` | angebot | Aktionen: Einzelangebote (Angebot bearbeiten → Einzelangebote). |
 | `entwurf.php` | angebot | Aktionen: Entwurf, gemeinsames Bearbeiten, Veröffentlichen, Versionen Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). |
+| `hausmeister.php` | hausmeister | Aktionen: Hausmeister – Aufgaben mit Fotos einstellen und abarbeiten (Oberfläche hausmeister.intern, Daten und Regeln in app/api/module/hausmeister/hausmeister.php). |
 | `hr.php` | hr | Aktionen: HR · Urlaubsverwaltung (Oberfläche hr.intern, Logik in app/api/module/hr/) Rechte (GR-103): hr.antrag – eigener Urlaub und Gleittage, Anträge (nur wenn in Verwaltung → Urlaub eingeschaltet; Gleittage nur … |
 | `importzentrale.php` | verwaltung | Aktionen: Importzentrale (Verwaltung → Import; Ablauf und Prüfungen: module/verwaltung/importzentrale.php) GET import_arten Importarten, für die der Nutzer Recht und Modulzugang des Eigentümers hat (Anzeige ist keine … |
 | `integritaet.php` | plattform | Aktion: Dateiprüfung (lib/integritaet.php) – nur Administratoren. |
@@ -221,6 +222,12 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `cockpit.php` | crm | CRM · Mein Cockpit, Master-Cockpit und die Zahlen im Kunden-Pop-up – Reiter „Kennzahlen“ und Karte „Zuletzt gekauft“ der Übersicht (Auftrag des Inhabers 01.11.2026, Aufteilung 02.12.2026). |
 | `crm.php` | crm | CRM · Vertrieb: Daten und Regeln des Moduls „crm“ (Oberfläche crm.intern, Aktionen in app/api/aktionen/crm.php) Kundenstammdaten (Nummer, Firma, Anschrift, Telefon, E-Mail, Vertreter, Gruppe, aktiv) gehören der … |
 | `einzelangebot.php` | crm | CRM · Einzelangebot beim Kunden (Auftrag des Inhabers 01.11.2026): im Kunden-Pop-up Einzelangebote des Kunden ansehen, anlegen, bearbeiten, im Portal freigeben, als PDF ansehen und per E-Mail senden – wie in der … |
+
+## `app/api/module/hausmeister/`
+
+| Datei | Modul | Inhalt |
+| --- | --- | --- |
+| `hausmeister.php` | hausmeister | STAFL-Plattform · Modul Hausmeister (Auftrag des Inhabers 28.12.2026) |
 
 ## `app/api/module/hr/`
 
@@ -459,6 +466,15 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `index.html` | crm | Reiter „Wiedervorlagen“ vorerst ausgeblendet (Inhaber 04.12.2026): fällige Wiedervorlagen stehen im Cockpit unter „Heute dran“ |
 | `interessen.js` | crm | STAFL-Plattform · CRM · „Interessiert sich für“ (Inhaber 03.12.2026) Was einem Kunden, Interessenten oder Kontakt der Akquise wichtig ist – ohne Artikel: ein Interesse besteht aus Bausteinen (z. |
 | `senden.js` | crm | STAFL-Plattform · CRM · Angebot senden (Kunden-Pop-up, Inhaber 02.12.2026) Karte „Angebote“ der Übersicht (Angebotslink des Kunden und gültige Einzelangebote, je „Senden“) und das Fenster „Angebot per E-Mail senden“ … |
+
+## `app/module/hausmeister/`
+
+| Datei | Modul | Inhalt |
+| --- | --- | --- |
+| `fotos.js` | hausmeister | STAFL-Plattform · Modul Hausmeister – Fotos auswählen, verkleinern und hochladen (Baustein für die Fenster „Aufgabe einstellen“ und „Vermerk“, genutzt von hausmeister.js). |
+| `hausmeister.css` | hausmeister | STAFL-Plattform · Modul Hausmeister – Gestaltung „C2“ (Designvorschlag vom Inhaber freigegeben 28.12.2026, Variante A „Liste“) Rahmen, Seitenleiste und alle Farben kommen aus ../../assets/rahmen.css (--r-*), Knöpfe … |
+| `hausmeister.js` | hausmeister | STAFL-Plattform · Modul Hausmeister – Aufgaben mit Fotos einstellen und abarbeiten (Auftrag des Inhabers 28.12.2026, Designvorschlag Variante A). |
+| `index.html` | hausmeister | am Handy fest am unteren Rand (hausmeister.css) |
 
 ## `app/module/hr/`
 
@@ -723,6 +739,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `crm.md` | plattform | Funktionen: CRM (`crm`) |
 | `dashboard.md` | plattform | Funktionen: Dashboard (`dashboard`) |
 | `einkauf.md` | plattform | Funktionen: Einkauf (`einkauf`) |
+| `hausmeister.md` | plattform | Funktionen: Hausmeister (`hausmeister`) |
 | `hr.md` | plattform | Funktionen: HR (`hr`) |
 | `leergut.md` | plattform | Funktionen: Leergut (`leergut`) |
 | `marketing.md` | plattform | Funktionen: Marketing (`marketing`) |
@@ -778,6 +795,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `crm.toml` | crm | Aktionen des Moduls „crm“ |
 | `dashboard.toml` | dashboard | Aktionen des Moduls „dashboard“ |
 | `einkauf.toml` | einkauf | Aktionen des Moduls „einkauf“ |
+| `hausmeister.toml` | hausmeister | Aktionen des Moduls „hausmeister“ |
 | `hr.toml` | hr | Aktionen des Moduls „hr“ |
 | `import.toml` | verwaltung | Aktionen des Moduls „import“ (Importzentrale, Kachel Verwaltung → Import). |
 | `leergut.toml` | leergut | Aktionen des Moduls „leergut“ |
@@ -902,6 +920,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_geo.py` | plattform | Testgruppe geo: Ländersperre im Modul Sicherheit (Einstellungen → Ländersperre, Dialog) – Länderliste nach Kontinenten, Schnellauswahl (Kontinente, EU, EWR, DACH, Nachbarn, NATO, G7, BRICS), Suche, … |
 | `test_geo_ip.py` | plattform | Testgruppe geo_ip: IP-Suche der Ländersperre (Modul Sicherheit, Dialog Ländersperre) – IPv4/IPv6 einem Land zuordnen, Hinweise, nur für Administratoren. |
 | `test_geraete.py` | plattform | Vertraute Geräte: Ein Browser, auf dem sich ein Zugang schon erfolgreich angemeldet hat, kommt auch während einer fremd ausgelösten Kontosperre mit dem richtigen Passwort durch (Mitarbeiter mit und ohne Zwei-Faktor, … |
+| `test_hausmeister.py` | hausmeister | Modul Hausmeister (app/module/hausmeister/, Oberfläche hausmeister.intern, Auftrag des Inhabers 28.12.2026) |
 | `test_herkunft.py` | plattform | Herkunftsprüfung im API-Einstieg (GR-109, lib/herkunft.php): nur Anfragen von der eigenen Seite. `Sec-Fetch-Site` same-site/cross-site → 403 (auch von Nachbar-Subdomains wie test.angebot-stafl.de); bei Anfragen außer … |
 | `test_hist.py` | angebot | Testgruppe hist: Preisverlauf – Import alter Angebotslisten, Zeiträume, Datendialog; Frühere Wochen ansehen (KW wechseln, Angebot wählen, Quelle Wochenablage/Veröffentlichung/Version/Preisverlauf, Rechte); … |
 | `test_hr.py` | hr | HR · Urlaubsverwaltung (Modul hr, Oberfläche hr.intern unter /module/hr/). |

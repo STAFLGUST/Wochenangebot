@@ -453,6 +453,38 @@ hinweise = [
   sperrbar = true
 
 [[modul]]
+id = "hausmeister"
+name = "Hausmeister"
+beschreibung = "Aufgaben für den Hausmeister mit Fotos einstellen und abarbeiten: Stand, Vermerke, Rückfragen, Verlauf"
+icon = "wrench"
+reihenfolge = 77
+dashboard = true
+zugang_rollen = []   # Zugang kommt mit den Rechten des Moduls (hausmeister.melden setzt ihn voraus) – ohne Recht keine Kachel
+agent = "hausmeister"
+abhaengigkeiten = ["plattform"]   # Mitarbeiter (users_load), Dateiablage, internes Postfach
+testgruppen = ["hausmeister"]
+pfade = ["regeln/aktionen/hausmeister.toml", "app/api/aktionen/hausmeister.php", "app/api/module/hausmeister/**", "app/module/hausmeister/**", "tests/e2e/test_hausmeister*.py"]
+pfade_geplant = []
+hinweise = [
+  "Auftrag des Inhabers (28.12.2026): eine Berechtigung für den Hausmeister (Aufgaben sehen, abarbeiten, Vermerke) und eine zum Einstellen; Fotos, am Handy einfach hochzuladen. Designvorschlag Variante A (Liste) freigegeben.",
+  "Stand und Regeln je Aufgabe stehen nur in HM_SCHRITTE (module/hausmeister/hausmeister.php): wer welchen Schritt wann gehen darf und wer Bescheid bekommt. Die Oberfläche zeigt nur, was der Server je Aufgabe als möglich liefert.",
+  "Der Verlauf wird nur ergänzt, nie geändert; Aufgaben werden zurückgezogen, nicht gelöscht (Status statt Löschen).",
+  "Fotos verkleinert das Gerät vor dem Hochladen (höchstens 1600 px); dabei entfallen Aufnahmeort und Gerätedaten. Angezeigt werden sie nur über hausmeister_foto mit Rechteprüfung.",
+  "Rechte ohne Standardrollen: melden < bearbeiten < verwalten, jedes bringt den Modulzugang mit.",
+  "Später möglich (nicht beauftragt): wiederkehrende Aufgaben, Fachfirmen und Kosten, Auswertung, QR-Aufkleber je Ort, Verbindung zu Maßnahmen im QM-System.",
+]
+
+  [[modul.oberflaeche]]
+  id = "intern"
+  name = "Hausmeister"
+  art = "intern"
+  adresse = "https://hausmeister.dashboard-stafl.de/module/hausmeister/"
+  dns = false   # DNS-Eintrag, Keycloak-Client und Freigabe kommen mit eigenem PR (plattform/hausmeister-adresse)
+  entwicklung = "in_pruefung"
+  freigabe = "keine"
+  sperrbar = true
+
+[[modul]]
 id = "versand"
 name = "Versand"
 beschreibung = "Wochenangebot und Kundenangebote veröffentlichen und per E-Mail an Kunden senden (Wochenangebot, Sonderposten), Verlauf"
