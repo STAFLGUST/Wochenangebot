@@ -592,6 +592,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `release-zurueck.sh` | plattform | Notfall: auf die Version vor dem letzten Release zurückgehen (Daten bleiben unverändert). sh /opt/wochenangebot/deploy/release-zurueck.sh Der zurückgenommene Stand wird nicht erneut automatisch eingespielt; ein neuer … |
 | `server-ereignisse.sh` | plattform | Server-Ereignisse ins Sicherheitszentrum bringen (Inhaber 26.12.2026) |
 | `server-pruefen.sh` | plattform | Grundhärtung des Servers prüfen – NUR LESEND: dieses Skript ändert nichts (keine Einstellung, kein Paket, kein Dienst). |
+| `server-updates.sh` | plattform | Updates des Betriebssystems jede Nacht um 2 Uhr deutscher Zeit (Auftrag des Inhabers 28.12.2026). |
 | `server_ereignisse.py` | plattform | Server-Ereignisse sammeln, Teil auf dem Server – aufgerufen von deploy/server-ereignisse.sh (als root, im Installationsordner). python3 deploy/server_ereignisse.py STAND NEUER_STAND > Meldung Liest, was seit STAND (JSON |
 | `sichern.sh` | plattform | Tägliche Datensicherung des Ordners daten/ (nach der Datentrennung, ADR-007 Stufe 2, zusätzlich daten-intern/ als intern-*.tar.gz). |
 | `sicherung-einrichten.sh` | plattform | Einmalig auf dem Server (als root): eigene Zeitsteuerung für die Datensicherung einrichten. sh /opt/wochenangebot/deploy/sicherung-einrichten.sh Danach läuft die Sicherung täglich um 02:30 Uhr unabhängig von der … |
@@ -847,6 +848,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_release_pruefen.sh` | plattform | Test der Release-Prüfungen (.github/scripts/release-pruefen.sh) mit einem Platzhalter für gh |
 | `test_server_ereignisse.sh` | plattform | Test der Server-Ereignisse (deploy/server-ereignisse.sh, deploy/server_ereignisse.py, app/api/lib/server-lage.php) – die ganze Kette vom Journal bis in die gespeicherten Daten |
 | `test_server_pruefen.sh` | plattform | Test von deploy/server-pruefen.sh (Grundhärtung des Servers, nur lesend) – mit Platzhaltern für sshd, ss, apt, systemctl, passwd, nft, ufw, getent und docker in einem Wegwerf-Ordner. |
+| `test_server_updates.sh` | plattform | Test von deploy/server-updates.sh (Updates des Betriebssystems jede Nacht um 2 Uhr) in einem Wegwerf-Ordner |
 | `test_sichern.sh` | plattform | Test der Datensicherung (deploy/sichern.sh) in einem Wegwerf-Ordner mit Testdaten. |
 | `test_sicherung_extern.sh` | plattform | Test von deploy/sicherung-extern.sh (externe Kopie der Datensicherung) in einem Wegwerf-Ordner – mit echtem restic gegen ein lokales Repository (WA_SICHERUNG_EXTERN_REPO) und über den SFTP-Weg des Betriebs (Attrappe … |
 | `test_speicher.sh` | plattform | Test von deploy/speicher.sh – mit Platzhalter für docker, in einem Wegwerf-Ordner. |
