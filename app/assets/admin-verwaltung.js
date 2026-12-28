@@ -180,7 +180,9 @@
     if (k.gesperrt) t.push(`<span class="st-err">vorübergehend gesperrt nach ${esc(String(k.fehlversuche))} Fehlversuchen</span>`);
     t.push(k.passwort ? 'Passwort gesetzt' : '<span class="st-warn">noch kein Passwort</span>');
     if (k.passwortAendern) t.push('muss bei der nächsten Anmeldung ein eigenes Passwort festlegen');
-    if (k.einmalcode) t.push(k.einmalcode === 1 ? 'Einmalcode eingerichtet' : `${k.einmalcode} Einmalcode-Geräte`);
+    // Einmalcode mit Datum; ohne Pflicht ausdrücklich „freiwillig“ – sonst wirkt „eingerichtet“ neben einem leeren Pflicht-Haken widersprüchlich
+    if (k.einmalcode) t.push((k.einmalcode === 1 ? 'Einmalcode eingerichtet' : `${k.einmalcode} Einmalcode-Geräte`) + (k.einmalcodeSeit ? ` (seit ${esc(dateTime(k.einmalcodeSeit).split(',')[0])})` : '')
+      + (k.zweiFaktorPflicht === false ? ' – freiwillig, wird bei jeder Anmeldung abgefragt' : ''));
     if (k.passkeys) t.push(k.passkeys === 1 ? '1 Passkey' : `${k.passkeys} Passkeys`);
     st.innerHTML = t.join(' · ') + (k.hinweis ? `<br><span class="${k.warnung ? 'st-warn' : 'muted'}">${esc(k.hinweis)}</span>` : '');
     // Konten von Administratoren ändert nur die Serverkonsole (Stand 16): keine Knöpfe, der Hinweis nennt den Befehl
@@ -194,7 +196,8 @@
     if ($('#ka-nur-temporaer')) $('#ka-nur-temporaer').hidden = !nur;
     kn.innerHTML = `<button type="button" class="btn" data-ka="pw-auf">${icon('key', 'sm')}Passwort setzen …</button>`
       + (k.email ? `<button type="button" class="btn" data-ka="link">${icon('mail', 'sm')}Link zum Passwort-Festlegen per Mail</button>` : '')
-      + (k.gesperrt || !k.aktiv ? `<button type="button" class="btn" data-ka="entsperren">${icon('check', 'sm')}Entsperren</button>` : '');
+      + (k.gesperrt || !k.aktiv ? `<button type="button" class="btn" data-ka="entsperren">${icon('check', 'sm')}Entsperren</button>` : '')
+      + (k.einmalcode ? `<button type="button" class="btn" data-ka="einmalcode">${icon('trash', 'sm')}Einmalcode entfernen</button>` : '');
   }
   async function kaLaden(id) {
     let konto;
@@ -215,11 +218,14 @@
       body.aendern = $('#user-body [name="ka_aendern"]').checked;
       if (body.passwort.length < 12) { m.textContent = 'Das Passwort muss mindestens 12 Zeichen lang sein.'; m.classList.add('form-err'); return; }
     }
+    if (was === 'einmalcode' && !(await confirmBox('Einmalcode entfernen?', `Der Einmalcode von „${esc(wer)}“ wird in der zentralen Anmeldung gelöscht; Passwort und Passkeys bleiben. ${kaKonto && kaKonto.zweiFaktorPflicht
+      ? 'Der zweite Faktor ist für dieses Konto Pflicht: Bei der nächsten Anmeldung wird ein neuer Einmalcode oder Passkey eingerichtet.'
+      : 'Danach meldet sich der Mitarbeiter nur mit dem Passwort an, bis er wieder einen zweiten Faktor einrichtet.'}`, 'Entfernen', true))) return;
     if (knopf) knopf.disabled = true;
     try {
       const r = await api('anmeldekonto_aendern', { body });
       const text = was === 'passwort' ? ((r.temporaer ?? body.aendern) ? 'Passwort gesetzt – bitte persönlich weitergeben; bei der ersten Anmeldung legt der Mitarbeiter ein eigenes fest.' : 'Passwort gesetzt.')
-        : was === 'link' ? `Mail mit Link an ${r.an} geschickt (${72} Stunden gültig).` : was === 'entsperren' ? 'Konto entsperrt.' : kaAngelegtText(r);
+        : was === 'link' ? `Mail mit Link an ${r.an} geschickt (${72} Stunden gültig).` : was === 'entsperren' ? 'Konto entsperrt.' : was === 'einmalcode' ? 'Einmalcode entfernt.' : kaAngelegtText(r);
       if (editUid !== body.id) { toast(`${wer}: ${text}`, 7000); return; }   // inzwischen einen anderen Mitarbeiter geöffnet: sein Fenster bleibt, wie es ist
       kaZeigen(r.konto);
       m.classList.add(r.einladungFehler ? 'st-warn' : 'st-ok');

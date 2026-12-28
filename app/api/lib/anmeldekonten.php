@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /* Konten der zentralen Anmeldung (Keycloak, Realm „mitarbeiter“) aus der Verwaltung steuern – EIN Passwort für alles.
    Die Anwendung prüft weiterhin kein Passwort selbst (GR-110): sie bittet Keycloak über dessen Verwaltungsschnittstelle
-   (Admin-REST-API), ein Passwort zu setzen, eine Sperre nach Fehlversuchen aufzuheben, den Link zum Passwort-Festlegen
+   (Admin-REST-API), ein Passwort zu setzen, eine Sperre nach Fehlversuchen aufzuheben, einen Einmalcode zu entfernen, den Link zum Passwort-Festlegen
    zu schicken oder ein fehlendes Konto anzulegen. Zugang: eigener vertraulicher Client „konten“ nur mit Service-Account –
    keine Realm-, Client- oder Rollenverwaltung, kein Anmelden als andere Person. Einrichtung: deploy/anmeldung/konten.sh
    realm-aktualisieren (Stand 8, Geheimnis OIDC_SECRET_KONTEN nur in .env). Fehlt es, melden alle Funktionen „nicht
@@ -154,6 +154,8 @@ function konten_status(array $u): array
     [, $cred] = konten_api('GET', 'users/' . rawurlencode($id) . '/credentials');
     [, $bf] = konten_api('GET', 'attack-detection/brute-force/users/' . rawurlencode($id));
     $arten = array_count_values(array_map(fn($c) => (string)($c['type'] ?? ''), is_array($cred) ? $cred : []));
+    // Seit wann ist ein Einmalcode eingerichtet? (ältester; Keycloak liefert createdDate in Millisekunden)
+    $otpSeit = array_filter(array_map(fn($c) => is_array($c) && ($c['type'] ?? '') === 'otp' ? (int)($c['createdDate'] ?? 0) : 0, is_array($cred) ? $cred : []));
     // Darf der Client das Konto ändern? Keycloak meldet es je Konto (vor Stand 16 mit manage-users: immer ja)
     $keycloak = !is_array($k['access'] ?? null) || !empty($k['access']['manage']);
     $nurKonsole = konten_ist_admin($u) && konten_gruppe_da();   // Administratoren: nur Serverkonsole (Stand 16)
@@ -166,6 +168,7 @@ function konten_status(array $u): array
             'verwaltbar' => $verwaltbar, 'admin' => konten_ist_admin($u), 'hinweis' => trim($hinweis), 'warnung' => $nurKonsole && $keycloak,
             'aktiv' => !empty($k['enabled']), 'gesperrt' => !empty($bf['disabled']), 'fehlversuche' => (int)($bf['numFailures'] ?? 0),
             'passwort' => !empty($arten['password']), 'einmalcode' => (int)($arten['otp'] ?? 0),
+            'einmalcodeSeit' => $otpSeit ? gmdate('c', intdiv(min($otpSeit), 1000)) : null,
             'passkeys' => (int)($arten['webauthn'] ?? 0) + (int)($arten['webauthn-passwordless'] ?? 0),
             'passwortAendern' => in_array('UPDATE_PASSWORD', (array)($k['requiredActions'] ?? []), true), 'minLaenge' => konten_min_laenge(),
             'email' => (string)($k['email'] ?? ''), 'erstellt' => isset($k['createdTimestamp']) ? gmdate('c', (int)($k['createdTimestamp'] / 1000)) : null];
@@ -270,6 +273,27 @@ function konten_entsperren(array $u): void
     [$st] = konten_api('DELETE', 'attack-detection/brute-force/users/' . $id);
     konten_verboten($st, $u);
     if ($st !== 204 && $st !== 200) throw new KontenFehler('Die Sperre konnte nicht aufgehoben werden (' . $st . ').', 502);
+}
+
+/* Einmalcode (TOTP) entfernen – z. B. ungewollt eingerichtet (vor dem 02.12.2026 verlangte Keycloak ihn bei der ersten
+   Anmeldung) oder Telefon verloren. Passwort und Passkeys bleiben. Ist der zweite Faktor Pflicht, verlangt die Anwendung
+   bei der nächsten Anmeldung wieder die zweite Stufe (lib/oidc.php). Rückgabe: Zahl der entfernten Einmalcodes. */
+function konten_einmalcode_entfernen(array $u): int
+{
+    $k = konten_pflicht_aenderbar($u);
+    $id = rawurlencode((string)$k['id']);
+    [$st, $cred] = konten_api('GET', 'users/' . $id . '/credentials');
+    if ($st !== 200 || !is_array($cred)) throw new KontenFehler('Die Anmeldedaten in der zentralen Anmeldung sind nicht lesbar (' . $st . ').', 502);
+    $n = 0;
+    foreach ($cred as $c) {
+        if (!is_array($c) || ($c['type'] ?? '') !== 'otp' || !preg_match('/^[A-Za-z0-9-]{1,64}$/', (string)($c['id'] ?? ''))) continue;
+        [$st] = konten_api('DELETE', 'users/' . $id . '/credentials/' . rawurlencode((string)$c['id']));
+        konten_verboten($st, $u);
+        if ($st !== 204 && $st !== 200) throw new KontenFehler('Der Einmalcode konnte nicht entfernt werden (' . $st . ').', 502);
+        $n++;
+    }
+    if ($n === 0) throw new KontenFehler('Für dieses Konto ist kein Einmalcode eingerichtet.', 422);
+    return $n;
 }
 
 /* Mail mit Link zum Passwort-Festlegen (72 Stunden, nur „Passwort aktualisieren“) */
