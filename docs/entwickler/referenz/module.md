@@ -130,7 +130,7 @@ Agent: `hausmeister` · hängt ab von `plattform` · Testgruppen: `hausmeister`
 
 | Oberfläche | Art | Adresse | Entwicklung | Freigabe |
 | --- | --- | --- | --- | --- |
-| `hausmeister.intern` Hausmeister | intern | https://hausmeister.dashboard-stafl.de/module/hausmeister/ | in_pruefung | keine |
+| `hausmeister.intern` Hausmeister | intern | https://hausmeister.dashboard-stafl.de/module/hausmeister/ | fertig | produktiv |
 
 ## Versand (`versand`)
 

@@ -163,7 +163,8 @@ with sync_playwright() as pw:
               ('rewe', None, '/module/rewe/', '#rw-app:not([hidden])', []),
               ('sicherheit', None, '/module/sicherheit/', '#sic-app:not([hidden])', []),
               ('versand', None, '/module/versand/', '#vs-app:not([hidden])', []),
-              ('containerimport', None, '/module/containerimport/', '#ci-app:not([hidden])', [])]
+              ('containerimport', None, '/module/containerimport/', '#ci-app:not([hidden])', []),
+              ('hausmeister', None, '/module/hausmeister/', '#hm-app:not([hidden])', [])]
     zurueck = {}
     for breite in (1440, 390):
         for dunkel in (False, True):
@@ -643,7 +644,7 @@ with sync_playwright() as pw:
         if breite > 900:
             bunt = {n: z['farben'] for n, z in mods.items() if not z['farben'][0] or z['farben'][0] != z['farben'][1]}
             check(f'{breite} px: Symbol im Kopf in derselben Farbe wie in der Seitenleiste', not bunt, bunt)
-        check(f'{breite} px: Kopf aller Modulseiten gleich („Start“ an derselben Stelle, Symbol und Name daneben gleich groß, {len(mods)} Seiten)', len(mods) == 10 and not abw, (ref['x'], ref['y'], ref['titel'], abw))
+        check(f'{breite} px: Kopf aller Modulseiten gleich („Start“ an derselben Stelle, Symbol und Name daneben gleich groß, {len(mods)} Seiten)', len(mods) == 11 and not abw, (ref['x'], ref['y'], ref['titel'], abw))
     check('keine Seitenfehler', not fehler, fehler[:4])
     br.close()
 
