@@ -7,7 +7,7 @@ import time
 
 from kunden_hilfe import Client
 from playwright.sync_api import sync_playwright
-from umgebung import BASE, SH, storage_raw, until
+from umgebung import BASE, SH, storage_raw, storage_write, until
 
 PW = 'Sicheres-Passwort-1'
 ZIEL = 'https://angebot.dashboard-stafl.de/admin/'
@@ -40,6 +40,21 @@ check('Kundenseite: öffentliches Wochenangebot unverändert', code == 200 and r
 check('Kundenstatus unverändert', K.call('kunde_status')[0] == 200)
 code, r = K.call('kunde_login', {'username': 'gibt-es-nicht', 'password': 'falsch-falsch'})
 check('Kundenanmeldung unverändert (falsche Daten: abgelehnt, nicht „umgezogen“)', code in (401, 403, 422) and r.get('code') != 'umgezogen', (code, r))
+
+# Gesundheitsprüfung nach dem Einspielen (deploy/freigabe-einspielen.sh, gesund): Der Server ruft Status, Angebot, Startseite und /admin/
+# von seiner internen Adresse aus ab. Mit eingeschalteter IP-Freigabe bekam er dort 403 und nahm jedes Release zurück (28.12.2026)
+storage_write('sicherheit', {'ipEnabled': True, 'adminIps': ['192.0.2.1']})
+for ip, wer in (('172.19.0.1', 'den Server selbst (Docker-Netz)'), ('198.51.100.42', 'eine nicht freigegebene Adresse')):
+    code, r = Client(ip).call('status')
+    check(f'IP-Freigabe an: Status antwortet für {wer}, ohne Mitarbeiterdaten', code == 200 and r.get('ok') is True and r.get('loggedIn') is False
+          and all(r.get(k) is None for k in ('user', 'csrf', 'wartung', 'wartungEingabe', 'notfall')) and r.get('umgezogen') == ZIEL, (code, r))
+check('IP-Freigabe an: Wochenangebot antwortet der Gesundheitsprüfung', Client('172.19.0.1').call('offer')[0] == 200)
+for a, daten in (('users', None), ('draft', None), ('login', {'username': 'admin', 'password': PW})):
+    code, r = Client('198.51.100.42').call(a, daten) if daten else Client('198.51.100.42').call(a)
+    check(f'IP-Freigabe an: {a} bleibt geschlossen, keine Daten', code == 410 and set(r) <= {'ok', 'code', 'ziel', 'error'}, (code, r))
+storage_write('sicherheit', {'geoEnabled': True, 'geoMode': 'block', 'geoCountries': ['CN'], 'geoScope': 'admin'})
+check('Ländersperre gilt für den Status weiter', Client('1.0.1.1').call('status')[0] == 403 and Client('172.19.0.1').call('status')[0] == 200)
+storage_write('sicherheit', {'ipEnabled': False, 'adminIps': [], 'geoEnabled': False})
 
 # Firewall und Abwehrzentrale sehen auch, was hier stillgelegt ist (Befund 26.12.2026: 410 kam vor der Firewall) – gleiche Antwort wie immer
 X = '198.18.90.1'
