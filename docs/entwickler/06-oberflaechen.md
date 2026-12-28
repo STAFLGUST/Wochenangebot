@@ -799,13 +799,14 @@ Angebot (`angebot_startseite`, Bestellwünsche), Bestand (`bestand_startseite`, 
 Versand (`versand_startseite`: unveröffentlichte Änderungen, noch nicht versendetes Wochenangebot – nur für den, der es erledigen darf).
 
 **Hausmeister** (`app/module/hausmeister/hausmeister.js`, seit 28.12.2026): Reiter „Zu tun“, „Erledigt“ (beide nur mit
-`hausmeister.bearbeiten`) und „Meine Meldungen“; Adressen `#zutun`, `#erledigt`, `#meine`, `#meine/neu` (öffnet das Formular) und
-`#aufgabe/<Kennung>` (so verweisen E-Mails und Startseite; „Zurück“ am Handy schließt die Aufgabe). „Zu tun“ ist eine Liste, die sich
-nach der Breite ihres Platzes richtet: breit eine Tabelle mit Spalten, schmal Karten unter „Sofort“, „Diese Woche“, „Wenn Zeit ist“.
-Knöpfe einer Aufgabe kommen aus `moeglich` und `aenderbar` der Antwort – Regeln stehen nur auf dem Server. Alle Schritte außer
-„Anfangen“ nutzen ein Fenster (`#dlg-schritt`, Beschriftungen in `SCHRITTE`), Einstellen und Ändern ein zweites (`#dlg-melden`). Ein
-geschlossenes Formular behält Eingaben und Fotos, bis es abgeschickt ist. Fotoknöpfe: mit dem Finger „Foto aufnehmen“ (Kamera) und
-„Aus der Galerie“, mit der Maus nur „Fotos auswählen“.
+`hausmeister.bearbeiten`) und „Meine Meldungen“. Was auf dem Bildschirm steht, sagt die Adresse (`zeigen()`): `#zutun`, `#erledigt`,
+`#meine`, darüber `/neu` (Formular) und `/orte`; `#aufgabe/<Kennung>` (so verweisen E-Mails und Startseite), darüber `/<Schritt>` und
+`/aendern`. Jedes Fenster ist ein Eintrag im Verlauf des Browsers – „Zurück“ am Handy schließt nur das oberste. „Zu tun“ ist eine
+Liste, die sich nach der Breite ihres Platzes richtet: breit eine Tabelle mit Spalten, schmal Karten unter „Sofort“, „Diese Woche“,
+„Wenn Zeit ist“. Knöpfe einer Aufgabe kommen aus `moeglich` und `aenderbar` der Antwort – Regeln stehen nur auf dem Server.
+Gespeichert wird nur über `speichern()` (sperrt das Fenster, holt nach 409 den neuen Stand, lädt weggeräumte Fotos nach). Ein
+Formular ist ein Vorgang (`vorgang()`): Es behält Eingaben, Fotos und Schlüssel, bis es gespeichert ist. Fotoknöpfe: mit dem Finger
+„Foto aufnehmen“ (Kamera) und „Aus der Galerie“, mit der Maus nur „Fotos auswählen“.
 
 **Versand** (`app/module/versand/versand.js`, seit 13.11.2026): eine Seite ohne Reiter. `laden()` holt `versand_start` (nur Zahlen
 und Namen) und zeichnet zwei Schritte – `#vs-s1` „Veröffentlichen“ (`#vs-pub`) und `#vs-s2` „An Kunden senden“ (`#vs-send`) –,

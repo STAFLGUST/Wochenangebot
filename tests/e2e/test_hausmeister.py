@@ -9,6 +9,7 @@ import base64
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -71,7 +72,7 @@ kat = {p['key']: p for p in A.call('rechte')[1]['catalog'] if p['key'].startswit
 check('keine Rolle hat die Rechte von sich aus', len(kat) == 4 and all(p['default'] == [] for p in kat.values()), kat)
 
 SCHREIBEND = ['hausmeister_foto_hochladen', 'hausmeister_einstellen', 'hausmeister_schritt', 'hausmeister_aendern', 'hausmeister_orte_save']
-LESEND = ['hausmeister_start', 'hausmeister_erledigt', 'hausmeister_aufgabe', 'hausmeister_foto']
+LESEND = ['hausmeister_start', 'hausmeister_erledigt', 'hausmeister_am_ort', 'hausmeister_aufgabe', 'hausmeister_foto']
 check('ohne Anmeldung: keine Aktion', all(P.call(a, None if a in LESEND else {})[0] == 404 for a in LESEND + SCHREIBEND))
 check('ohne Recht: jede Aktion 403', all(OLE.call(a, None if a in LESEND else {})[0] == 403 for a in LESEND + SCHREIBEND))
 check('nur „melden“: Liste der erledigten und Orte 403', MIA.call('hausmeister_erledigt')[0] == 403 and MIA.call('hausmeister_orte_save', {'rev': 0, 'orte': []})[0] == 403)
@@ -110,7 +111,7 @@ def paar(c):
 
 
 def schritt(c, a, s, **mehr):
-    return c.call('hausmeister_schritt', {'id': a['id'], 'schritt': s, **mehr})
+    return c.call('hausmeister_schritt', {'schluessel': f'{next(N):032x}', 'id': a['id'], 'schritt': s, **mehr})
 
 
 falsch = {'ohne Titel': {'titel': ' '}, 'Titel zu lang': {'titel': 'x' * 121}, 'ohne Ort': {'ort': ''}, 'unbekannte Eile': {'eile': 'x'}, 'Eile als Liste': {'eile': []},
@@ -127,13 +128,17 @@ a1 = r.get('aufgabe', {})
 check('Aufgabe eingestellt: Nummer 1, offen, zwei Fotos, Verlauf mit Namen', code == 200 and a1['nr'] == 1 and a1['stand'] == 'offen' and a1['eigen'] and len(a1['verlauf']) == 1
       and a1['verlauf'][0]['von'] == 'Mia Melder' and len(a1['verlauf'][0]['fotos']) == 2 and a1['text'] == 'Sie klemmt oben.\nSeit heute früh.', r)
 code, r = MIA.call('hausmeister_einstellen', b1)
-check('dasselbe Formular ein zweites Mal: dieselbe Aufgabe, keine zweite', code == 200 and r['aufgabe']['id'] == a1['id'] and len(HANS.call('hausmeister_start')[1]['zuTun']) == 1, r)
+check('dasselbe Formular ein zweites Mal: dieselbe Aufgabe, keine zweite', code == 200 and r['neu'] is False and r['aufgabe']['id'] == a1['id'] and len(HANS.call('hausmeister_start')[1]['zuTun']) == 1, r)
 
 # ---------- Fotos ----------
 check('Foto: kein Bild, falsche Größe, zu groß → 422', foto(MIA, base64.b64encode(b'<script>alert(1)</script>').decode())[0] == 422 and foto(MIA, groesse=5)[0] == 422
       and foto(MIA, groesse=9999)[0] == 422 and foto(MIA, groesse=50_000_000)[0] == 422)
 fremd = paar(MORITZ)
 check('Foto: Upload eines anderen lässt sich nicht verwenden', MIA.call('hausmeister_einstellen', aufgabe(fotos=[fremd]))[0] == 422)
+gut = paar(MIA)
+code, r = MIA.call('hausmeister_einstellen', aufgabe(fotos=[gut, {'gross': 'a' * 24, 'klein': 'b' * 24}]))
+check('Foto: fehlt eines auf dem Server, sagt die Antwort das eigens – die übrigen bleiben verwendbar', code == 422 and r['code'] == 'fotos_fehlen'
+      and MIA.call('hausmeister_schritt', {'schluessel': 'c' * 32, 'id': a1['id'], 'schritt': 'vermerk', 'fotos': [gut]})[0] == 200, r)
 
 
 def bild(c, a, f, klein=False, kopf=None):
@@ -157,14 +162,15 @@ check('Foto: nur über seine eigene Aufgabe erreichbar', bild(MORITZ, a2, f1).co
 sys.path.insert(0, os.path.join(REPO, 'deploy'))
 from dateien_sichern import verweise   # noqa: E402
 v, _ = verweise(Path(datenordner('hausmeister-aufgaben')))
-check('Sicherung kennt jedes Foto und jedes Vorschaubild (Größe und Prüfsumme)', sum(d == 'hausmeister-aufgaben' for d, _, _ in v.values()) == 6 and v.get(f1), v)
+check('Sicherung kennt jedes Foto und jedes Vorschaubild (Größe und Prüfsumme)', sum(d == 'hausmeister-aufgaben' for d, _, _ in v.values()) == 8 and v.get(f1), v)
 
 # ---------- Was jeder sieht ----------
 check('fremde Aufgabe gibt es für andere Melder nicht (404)', MORITZ.call('hausmeister_aufgabe&id=' + a1['id'])[0] == 404 and schritt(MORITZ, a1, 'vermerk', text='x')[0] == 404
       and MORITZ.call('hausmeister_aendern', {'id': a1['id'], 'r': 1, **aufgabe()})[0] == 404 and MIA.call('hausmeister_aufgabe&id=gibtesnicht')[0] == 404)
 s = MIA.call('hausmeister_start')[1]
 check('Melder: nur eigene Meldungen, keine Liste „Zu tun“', s['zuTun'] is None and [a['id'] for a in s['meine']] == [a1['id']] and not s['bearbeiten'] and not s['verwalten'], s)
-check('Melder: Hinweis auf schon Gemeldetes am selben Ort – nur Titel und Stand', all(set(x) == {'ort', 'titel', 'stand', 't'} for x in s['amOrt']) and len(s['amOrt']) == 2, s['amOrt'])
+check('Melder: fremde Aufgaben nur als Hinweis zum gewählten Ort, nur Titel und Stand', 'Lampe' not in str(s) and MIA.call('hausmeister_am_ort&ort=hof')[1]['aufgaben'] == [{'titel': 'Lampe flackert', 'stand': 'offen'}]
+      and MIA.call('hausmeister_am_ort')[1]['aufgaben'] == [], MIA.call('hausmeister_am_ort&ort=hof')[1])
 a3 = neu(MIA, titel='Rampe defekt', eile='sofort', ort='Rampe 2', text='Fährt nicht hoch.')
 a4 = neu(MIA, titel='Regal anbringen', eile='woche', termin='2027-01-05')
 check('Zu tun: nach Eile, dann Termin, dann Alter', [a['nr'] for a in HANS.call('hausmeister_start')[1]['zuTun']] == [a3['nr'], a4['nr'], a1['nr'], a2['nr']],
@@ -190,7 +196,10 @@ mails(2)
 # ---------- Schritte ----------
 check('Melder darf nicht abarbeiten (403)', all(schritt(MIA, a1, s, grund='material')[0] == 403 for s in ('anfangen', 'warten', 'erledigen')))
 check('Hausmeister darf fremde Aufgaben nicht zurückziehen (403)', schritt(HANS, a1, 'zurueckziehen')[0] == 403)
-check('unbekannter Schritt 422', schritt(HANS, a1, 'loeschen')[0] == 422 and schritt(HANS, a1, ['anfangen'])[0] == 422)
+check('unbekannter Schritt oder ohne Schlüssel 422', schritt(HANS, a1, 'loeschen')[0] == 422 and schritt(HANS, a1, ['anfangen'])[0] == 422 and schritt(HANS, a1, 'anfangen', schluessel='x')[0] == 422)
+doppelt = {'schluessel': 'd' * 32, 'text': 'nur einmal', 'fotos': [paar(HANS)]}
+x, y = schritt(HANS, a1, 'vermerk', **doppelt), schritt(HANS, a1, 'vermerk', **doppelt)
+check('derselbe Schritt ein zweites Mal (Antwort verloren): schon gespeichert, kein zweiter Eintrag', x[0] == 200 and x[1]['neu'] is True and y[0] == 200 and y[1]['neu'] is False and y[1]['aufgabe']['verlauf'] == x[1]['aufgabe']['verlauf'], y)
 code, r = MIA.call('hausmeister_aendern', {'id': a1['id'], 'r': 1, **aufgabe(titel='Kühlhaustür schließt nicht')})
 check('Einsteller ändert, solange niemand angefangen hat; im Verlauf steht, was', code == 200 and r['aufgabe']['titel'] == 'Kühlhaustür schließt nicht' and r['aufgabe']['r'] == 2
       and r['aufgabe']['verlauf'][-1]['text'] == 'Aufgabe, Beschreibung', r)
@@ -256,10 +265,6 @@ with sync_playwright() as pw:
         pg.goto(B + '/module/hausmeister/' + ziel)
         return pg
 
-    def ruhig(pg):
-        """Wartet, bis das Einblenden der Fenster fertig ist"""
-        pg.evaluate("Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished))")
-
     o = seite('ole'); o.wait_for_selector('#hm-err:not([hidden])')
     check('Seite ohne Zugang: Hinweis statt Inhalt, nicht in der Seitenleiste', o.is_hidden('#hm-app') and o.locator('#r-leiste [data-modul="hausmeister"]').count() == 0, o.inner_text('#hm-err'))
     for name, breite, hoehe, farbe, text in [('vorher', 2400, 1800, '#8a5a3c', 'vorher'), ('nachher', 1800, 2400, '#3c7a5a', 'nachher')]:
@@ -274,25 +279,35 @@ with sync_playwright() as pw:
     h.wait_for_selector('#dlg-melden[open]')
     check('Handy: „Aufgabe einstellen“ aus der Schnellaktion öffnet das Formular', h.is_visible('.hm-fotoknopf.kamera') and h.get_attribute('.kamera input', 'capture') == 'environment' and h.evaluate(QUER))
     check('Handy: Melder sieht keine Reiter', h.is_hidden('#hm-reiter'))
-    h.click('#me-ok'); h.wait_for_function("document.querySelector('#me-fehler').textContent")
+    h.click('#me-ok'); h.wait_for_function("document.querySelector('#me-fehler').textContent.startsWith('Bitte')")
     check('Formular: fehlende Angabe wird benannt', 'Was ist zu tun' in h.inner_text('#me-fehler'), h.inner_text('#me-fehler'))
     h.set_input_files('.hm-fotoknopf:not(.kamera) input >> nth=0', [FOTO.format('vorher'), FOTO.format('kaputt')])
-    h.wait_for_selector('#me-fotos li.da'); h.wait_for_selector('#me-fotos li.fehler')
-    check('Fotos: gutes ist hochgeladen, unlesbares steht mit Meldung und „Erneut“', h.locator('#me-fotos li.da').count() == 1 and h.locator('#me-fotos .hm-erneut').count() == 1 and 'lässt sich nicht lesen' in h.inner_text('#me-fotos .hm-meldung'))
+    h.wait_for_selector('#me-fotos li.da'); h.wait_for_selector('#me-fotos li.kaputt')
+    check('Fotos: gutes ist hochgeladen, unlesbares steht mit Meldung, ohne „Erneut“', h.locator('#me-fotos li.da').count() == 1 and h.locator('#me-fotos .hm-erneut').count() == 0 and 'nicht lesen' in h.inner_text('#me-fotos .hm-meldung'))
     h.fill('#me-was', 'Rolltor klemmt'); h.select_option('#me-ort', label='Kühlhaus 2')
-    h.click('#me-ok'); h.wait_for_function("document.querySelector('#me-fehler').textContent.includes('Foto')")
+    h.wait_for_selector('#dlg-melden:not([data-busy])'); h.click('#me-ok'); h.wait_for_function("document.querySelector('#me-fehler').textContent.includes('Foto')")
     check('Einstellen wartet, bis jedes Foto da oder entfernt ist', h.locator('#dlg-melden[open]').count() == 1)
-    h.click('#me-fotos li.fehler .hm-weg')
+    h.click('#me-fotos li.kaputt .hm-weg')
     check('Foto entfernt: die Meldung ist weg', h.inner_text('#me-fehler') == '' and h.inner_text('#me-fotos .hm-meldung') == '')
     h.select_option('#me-ort', label='Anderer Ort …')
     check('„Anderer Ort“ öffnet ein freies Feld', h.is_visible('#me-ort-frei'))
-    h.fill('#me-ort-frei', 'hof')
+    h.fill('#me-ort-frei', 'hof'); h.wait_for_selector('#me-schon:not([hidden])')
     check('Hinweis: am selben Ort schon gemeldet', 'Lampe flackert' in h.inner_text('#me-schon'), h.inner_text('#me-schon'))
     h.fill('#me-ort-frei', 'Halle <b>3</b>'); h.click('#me-eile label:has-text("Sofort")')
     h.evaluate("document.querySelector('#dlg-melden .dlg-body').scrollTo(0, 0)"); h.screenshot(path=SH + '/hausmeister-melden-390.png')
-    h.click('#dlg-melden [data-zu]'); h.click('#hm-neu')
+    h.click('#dlg-melden [data-zu]'); h.wait_for_function("location.hash === '#meine'"); h.click('#hm-neu')
     check('geschlossenes Formular behält Eingaben und Foto', h.input_value('#me-was') == 'Rolltor klemmt' and h.locator('#me-fotos li.da').count() == 1)
+    h.go_back(); h.wait_for_selector('#dlg-melden', state='hidden')
+    check('„Zurück“ am Handy schließt das Formular, nicht das Modul', h.evaluate('location.hash') == '#meine')
+    h.click('#hm-neu'); check('… und die Eingaben sind noch da', h.input_value('#me-was') == 'Rolltor klemmt' and h.locator('#me-fotos li.da').count() == 1)
+    # auf dem Server sind die Fotos inzwischen weggeräumt: das Gerät lädt sie von selbst noch einmal hoch
+    versuche = []
+    def weggeraeumt(route):
+        versuche.append(1)
+        route.fulfill(status=422, content_type='application/json', body='{"ok":false,"error":"Ein Foto fehlt","code":"fotos_fehlen"}') if len(versuche) == 1 else route.continue_()
+    h.route('**/api/?action=hausmeister_einstellen', weggeraeumt)
     h.click('#me-ok'); h.wait_for_selector('#dlg-melden', state='hidden'); h.wait_for_selector('.hm-karte:has-text("Rolltor klemmt")')
+    h.unroute('**/api/?action=hausmeister_einstellen'); check('Fotos auf dem Server weggeräumt: von selbst erneut hochgeladen und eingestellt', len(versuche) == 2)
     t = next(a for a in HANS.call('hausmeister_start')[1]['zuTun'] if a['titel'] == 'Rolltor klemmt')
     check('eingestellt: eilig, freier Ort, Foto', t['eile'] == 'sofort' and t['ort'] == 'Halle <b>3</b>' and t['foto'], t)
     voll = HANS.call('hausmeister_aufgabe&id=' + t['id'])[1]['aufgabe']
@@ -310,7 +325,6 @@ with sync_playwright() as pw:
     check('Handy: Hausmeister landet in „Zu tun“, „Sofort“ zuerst, keine Querlage', g.get_attribute('[data-reiter=zutun]', 'aria-selected') == 'true' and g.inner_text('.hm-liste h2 >> nth=0') == 'Sofort' and g.evaluate(QUER))
     g.screenshot(path=SH + '/hausmeister-zutun-390.png', full_page=True)
     g.tap('.hm-zeile:has-text("Rolltor klemmt")'); g.wait_for_selector('#dlg-aufgabe[open]')
-    ruhig(g)
     check('Aufgabe öffnet über den ganzen Bildschirm, Adresse nennt sie', g.evaluate("location.hash") == '#aufgabe/' + t['id'] and g.evaluate("document.querySelector('#dlg-aufgabe').offsetWidth === innerWidth") and g.evaluate(QUER))
     check('neue Aufgabe: Hauptknopf „Anfangen“', g.inner_text('#dlg-aufgabe .btn.primary') == 'Anfangen')
     klein = g.evaluate("[...document.querySelectorAll('#dlg-aufgabe button')].filter((b) => b.offsetParent && Math.min(b.offsetWidth, b.offsetHeight) < 36).map((b) => b.outerHTML.slice(0, 80))")
@@ -319,38 +333,49 @@ with sync_playwright() as pw:
     g.go_back(); g.wait_for_selector('#dlg-aufgabe', state='hidden')
     check('„Zurück“ am Handy schließt die Aufgabe und bleibt im Modul', g.evaluate('location.hash') == '#zutun' and g.is_visible('.hm-zeile'))
     g.tap('.hm-zeile:has-text("Rolltor klemmt")'); g.wait_for_selector('#dlg-aufgabe[open]')
-    g.tap('#dlg-aufgabe [data-schritt=anfangen]'); g.wait_for_selector('#dlg-aufgabe .btn.primary:has-text("Erledigt")')
-    g.tap('#dlg-aufgabe [data-schritt=warten]'); g.wait_for_selector('#dlg-schritt[open]')
+    g.tap('#au-anfangen'); g.wait_for_selector('#dlg-aufgabe .btn.primary:has-text("Erledigt")')
+    g.tap('#dlg-aufgabe [data-ziel$="/warten"]'); g.wait_for_selector('#dlg-schritt[open]')
+    g.go_back(); g.wait_for_selector('#dlg-schritt', state='hidden')
+    check('„Zurück“ bei offenem Schritt schließt nur ihn, die Aufgabe bleibt offen', g.locator('#dlg-aufgabe[open]').count() == 1)
+    g.tap('#dlg-aufgabe [data-ziel$="/warten"]'); g.wait_for_selector('#dlg-schritt[open]')
     g.tap('#sch-gruende label:has-text("Rückfrage")')
     check('Rückfrage: Feld heißt nach dem Einsteller, Hinweis auf die E-Mail', 'Ihre Frage an Mia Melder' in g.inner_text('#sch-textname') and 'bekommt eine E-Mail' in g.inner_text('#sch-bescheid'), g.inner_text('#dlg-schritt'))
-    ruhig(g); check('Handy: Fenster für einen Schritt über die ganze Breite', g.evaluate("document.querySelector('#dlg-schritt').offsetWidth === innerWidth"))
+    check('Handy: Fenster für einen Schritt über die ganze Breite', g.evaluate("document.querySelector('#dlg-schritt').offsetWidth === innerWidth"))
     g.screenshot(path=SH + '/hausmeister-wartet-390.png')
     g.fill('#sch-text', 'Welches Tor?'); g.tap('#sch-ok'); g.wait_for_selector('#dlg-schritt', state='hidden'); g.wait_for_selector('#dlg-aufgabe .hm-marke:visible:has-text("Rückfrage")')
 
     # Melder antwortet
-    h.reload(); h.wait_for_selector('.hm-karte [data-schritt=antworten]')
+    h.reload(); h.wait_for_selector('.hm-karte [data-ziel$="/antworten"]')
     check('Meine Meldungen: Rückfrage steht oben mit Text', 'Hans Hausmeister: Welches Tor?' in h.inner_text('.hm-karte >> nth=0'), h.inner_text('.hm-karte >> nth=0'))
-    h.tap('.hm-karte [data-schritt=antworten]'); h.wait_for_selector('#dlg-schritt[open]'); h.fill('#sch-text', 'Das große.'); h.tap('#sch-ok'); h.wait_for_selector('#dlg-schritt', state='hidden')
-    h.wait_for_function("!document.querySelector('.hm-karte [data-schritt=antworten]')")
+    h.tap('.hm-karte [data-ziel$="/antworten"]'); h.wait_for_selector('#dlg-schritt[open]'); h.fill('#sch-text', 'Das große.'); h.tap('#sch-ok'); h.wait_for_selector('#dlg-schritt', state='hidden')
+    h.wait_for_function("!document.querySelector('.hm-karte [data-ziel$=\"/antworten\"]')")
+    check('aus der Karte beantwortet: danach steht wieder die Liste da', h.locator('dialog[open]').count() == 0)
 
     # Hausmeister meldet mit Foto erledigt; der offene Stand auf seinem Handy ist inzwischen veraltet
     g.reload(); g.wait_for_selector('#dlg-aufgabe[open] .hm-verlauf :text("Das große.")')
     check('Aufgabe direkt über die Adresse geöffnet', True)
-    g.tap('#dlg-aufgabe [data-schritt=erledigen]'); g.wait_for_selector('#dlg-schritt[open]')
+    g.tap('#dlg-aufgabe [data-ziel$="/erledigen"]'); g.wait_for_selector('#dlg-schritt[open]')
     g.set_input_files('#sch-fotos .kamera input', FOTO.format('nachher')); g.wait_for_selector('#sch-fotos li.da'); g.fill('#sch-text', 'Laufschiene gerichtet')
     g.screenshot(path=SH + '/hausmeister-erledigt-390.png')
+    # die Antwort des Servers geht verloren – gespeichert ist aber schon: der zweite Versuch meldet nichts doppelt
+    def verloren(route):
+        route.fetch(); route.abort()
+    g.route('**/api/?action=hausmeister_schritt', verloren, times=1)
+    g.tap('#sch-ok'); g.wait_for_function("document.querySelector('#sch-fehler').textContent.includes('Keine Verbindung')")
+    check('Antwort verloren: Meldung, Eingaben und Foto bleiben', g.input_value('#sch-text') == 'Laufschiene gerichtet' and g.locator('#sch-fotos li.da').count() == 1)
     g.tap('#sch-ok'); g.wait_for_selector('#dlg-aufgabe', state='hidden')
+    check('zweiter Versuch: „schon gespeichert“, nur ein Eintrag', 'schon gespeichert' in g.inner_text('#hm-toast') and [x['was'] for x in HANS.call('hausmeister_aufgabe&id=' + t['id'])[1]['aufgabe']['verlauf']].count('erledigen') == 1, g.inner_text('#hm-toast'))
     g.wait_for_function("![...document.querySelectorAll('.hm-zeile')].some((z) => z.textContent.includes('Rolltor'))")
     check('Erledigt: aus „Zu tun“ verschwunden', HANS.call('hausmeister_aufgabe&id=' + t['id'])[1]['aufgabe']['stand'] == 'erledigt')
     g.tap('[data-reiter=erledigt]'); g.wait_for_selector('.hm-zeile:has-text("Rolltor klemmt")')
     g.context.close()
     h.reload(); h.wait_for_selector('.hm-paar')
-    check('Meine Meldungen: Vorher und Nachher nebeneinander, „Noch nicht in Ordnung“', h.locator('.hm-karte:has-text("Rolltor") .hm-paar img').count() == 2 and h.locator('.hm-karte:has-text("Rolltor") [data-schritt=oeffnen]').count() == 1)
+    check('Meine Meldungen: Vorher und Nachher nebeneinander, „Noch nicht in Ordnung“', h.locator('.hm-karte:has-text("Rolltor") .hm-paar img').count() == 2 and h.locator('.hm-karte:has-text("Rolltor") [data-ziel$="/oeffnen"]').count() == 1)
     h.wait_for_function("[...document.querySelectorAll('.hm-paar img')].every((i) => i.complete)"); h.screenshot(path=SH + '/hausmeister-meine-fertig-390.png', full_page=True)
     h.context.close()
 
     # PC
-    HANS.call('hausmeister_schritt', {'id': a3['id'], 'schritt': 'anfangen'})
+    schritt(HANS, a3, 'anfangen')
     for i, (titel, ort, eile, termin) in enumerate([('Leuchtmittel tauschen', 'Büro 1. OG', 'zeit', ''), ('Abfluss reinigen', 'Kühlhaus 2', 'woche', '2020-01-02'), ('Hofbeleuchtung prüfen', 'Hof', 'woche', '')]):
         neu(MIA, titel=titel, ort=ort, eile=eile, termin=termin, text='Bitte kurz ansehen.' if i else '')
     v = seite('vera', '')
@@ -364,24 +389,33 @@ with sync_playwright() as pw:
     v.fill('#hm-suche', 'Lampe'); check('PC: Suche dazu', v.locator('.hm-zeile').count() == 1)
     v.fill('#hm-suche', ''); v.select_option('#hm-ort', '')
     v.click('.hm-zeile:has-text("Rampe defekt")'); v.wait_for_selector('#dlg-aufgabe[open]')
-    v.fill('#au-vermerk', 'Techniker angerufen'); v.press('#au-vermerk', 'Enter'); v.wait_for_selector('.hm-verlauf :text("Techniker angerufen")')
-    check('PC: Vermerk direkt im Fenster', v.input_value('#au-vermerk') == '')
-    v.fill('#au-vermerk', 'mit Foto'); v.click('#au-schnell [data-schritt=vermerk]'); v.wait_for_selector('#dlg-schritt[open]')
+    v.fill('#au-text', 'Techniker angerufen'); v.evaluate("(() => { const f = document.querySelector('#au-schnell'); f.requestSubmit(); f.requestSubmit(); })()"); v.wait_for_selector('.hm-verlauf :text("Techniker angerufen")')
+    check('PC: Vermerk direkt im Fenster, auch doppelt gedrückt nur einmal', v.input_value('#au-text') == '' and v.locator('.hm-verlauf :text("Techniker angerufen")').count() == 1)
+    v.fill('#au-text', 'mit Foto'); v.click('#au-schnell [data-ziel$="/vermerk"]'); v.wait_for_selector('#dlg-schritt[open]')
     check('PC: Vermerk mit Foto übernimmt den Text; nur ein Knopf für Fotos', v.input_value('#sch-text') == 'mit Foto' and v.is_hidden('#sch-fotos .kamera') and v.is_visible('#sch-fotos .maus'))
     v.set_input_files('#sch-fotos .hm-fotoknopf:not(.kamera) input', [FOTO.format('vorher'), FOTO.format('nachher')]); v.wait_for_function("document.querySelectorAll('#sch-fotos li.da').length === 2")
     v.click('#sch-ok'); v.wait_for_selector('#dlg-schritt', state='hidden'); v.wait_for_selector('.hm-galerie')
-    v.click('.hm-galerie .hm-streifen button >> nth=1')
-    check('PC: Foto wählen', 'Foto 2 von 2' in v.inner_text('.hm-galerie'))
+    v.fill('#au-text', 'halb getippt'); v.click('.hm-galerie .hm-streifen button >> nth=1')
+    check('PC: Foto wählen, der angefangene Vermerk bleibt stehen', 'Foto 2 von 2' in v.inner_text('.hm-galerie') and v.input_value('#au-text') == 'halb getippt')
     v.wait_for_function("document.querySelector('.hm-galerie > a > img').complete"); v.screenshot(path=SH + '/hausmeister-aufgabe-1440.png')
-    v.click('#au-aendern'); v.wait_for_selector('#dlg-melden[open]')
+    v.click('#dlg-aufgabe [data-ziel$="/aendern"]'); v.wait_for_selector('#dlg-melden[open]')
     check('Ändern: Angaben vorbelegt, freier Ort im freien Feld, ohne Fotos', v.input_value('#me-was') == 'Rampe defekt' and v.input_value('#me-ort-frei') == 'Rampe 2' and v.is_hidden('#me-fotos') and v.input_value('#me-text') == 'Fährt nicht hoch.')
     schritt(HANS, a3, 'vermerk', text='nebenbei')
     v.fill('#me-was', 'Laderampe defekt'); v.click('#me-ok'); v.wait_for_selector('#dlg-melden', state='hidden'); v.wait_for_selector('#au-titel:has-text("Laderampe defekt")')
     check('Ändern: ein Vermerk zwischendurch stört nicht', True)
+    v.click('#dlg-aufgabe [data-ziel$="/aendern"]'); v.wait_for_selector('#dlg-melden[open]'); v.fill('#me-was', 'Laderampe fährt nicht')
+    A.call('hausmeister_aendern', {'id': a3['id'], 'r': 2, **aufgabe(titel='Rampe links', ort='Rampe 2')})
+    v.click('#me-ok'); v.wait_for_function("document.querySelector('#me-fehler').textContent.includes('inzwischen geändert')")
+    check('gleichzeitig geändert: Meldung, eigene Eingaben bleiben, darunter schon der neue Stand', v.input_value('#me-was') == 'Laderampe fährt nicht' and until(lambda: v.text_content('#au-titel') == 'Rampe links'))
+    v.wait_for_selector('#dlg-melden:not([data-busy])'); v.click('#me-ok'); v.wait_for_selector('#dlg-melden', state='hidden')
+    check('… nochmals „Speichern“ übernimmt die eigenen Angaben', v.text_content('#au-titel') == 'Laderampe fährt nicht')
     schritt(HANS, a3, 'erledigen')
-    v.click('#dlg-aufgabe [data-schritt=zurueckziehen]'); v.wait_for_selector('#dlg-schritt[open]'); v.click('#sch-ok'); v.wait_for_function("document.querySelector('#sch-fehler').textContent")
+    v.click('#dlg-aufgabe [data-ziel$="/zurueckziehen"]'); v.wait_for_selector('#dlg-schritt[open]'); v.click('#sch-ok'); v.wait_for_function("document.querySelector('#sch-fehler').textContent")
+    v.wait_for_function("document.querySelector('#sch-fehler').textContent.includes('Stand')")
     check('veralteter Stand: Meldung im Fenster, nichts verloren', 'anderen Stand (Erledigt)' in v.inner_text('#sch-fehler') and v.locator('#dlg-schritt[open]').count() == 1, v.inner_text('#sch-fehler'))
-    v.click('#dlg-schritt [data-zu]'); v.click('#dlg-aufgabe [data-zu]'); v.wait_for_selector('#dlg-aufgabe', state='hidden')
+    v.wait_for_selector('#dlg-schritt:not([data-busy])'); v.click('#dlg-schritt [data-zu]'); v.wait_for_selector('#dlg-schritt', state='hidden')
+    check('… die Aufgabe darunter zeigt schon den neuen Stand', 'Erledigt' in v.inner_text('#dlg-aufgabe .dlg-head') and v.locator('#dlg-aufgabe [data-ziel$="/zurueckziehen"]').count() == 0)
+    v.click('#dlg-aufgabe [data-zu]'); v.wait_for_selector('#dlg-aufgabe', state='hidden')
     v.click('#hm-orte'); v.fill('#or-liste', 'Kühlhaus 1\nWerkstatt\n\n'); v.click('#or-ok'); v.wait_for_selector('#dlg-orte', state='hidden')
     check('Orte gepflegt', MIA.call('hausmeister_start')[1]['orte'] == ['Kühlhaus 1', 'Werkstatt'])
     v.click('[data-reiter=erledigt]'); v.wait_for_selector('.hm-liste.erledigt .hm-zeile'); v.fill('#hm-suche', 'rolltor')
@@ -389,11 +423,17 @@ with sync_playwright() as pw:
     check('Erledigt: Suche auf dem Server', 'Laufschiene gerichtet' in v.inner_text('.hm-zeile'))
     v.context.close()
 
-    d = seite('hans', '#aufgabe/' + a2['id'], schema='dark'); d.wait_for_selector('#dlg-aufgabe[open]'); ruhig(d); d.screenshot(path=SH + '/hausmeister-aufgabe-dunkel.png')
+    d = seite('hans', '#aufgabe/' + a2['id'], schema='dark'); d.wait_for_selector('#dlg-aufgabe[open]'); d.screenshot(path=SH + '/hausmeister-aufgabe-dunkel.png')
     d.click('#dlg-aufgabe [data-zu]'); d.wait_for_selector('#dlg-aufgabe', state='hidden')
     d.wait_for_function("location.hash === '#zutun'")
     check('direkt geöffnete Aufgabe geschlossen: die Liste steht da, nicht die vorige Seite', d.is_visible('.hm-zeile'))
-    d.screenshot(path=SH + '/hausmeister-zutun-dunkel.png'); d.context.close()
+    d.screenshot(path=SH + '/hausmeister-zutun-dunkel.png')
+    # Sitzung der zentralen Anmeldung abgelaufen: zur Anmeldung und danach zurück zur selben Aufgabe
+    d.route('**/api/?action=status*', lambda r: r.fulfill(status=403, content_type='application/json', body='{"ok":false,"code":"reauth_required","anmelden":"/oidc/neu?ziel=","error":"abgelaufen"}'))
+    d.route('**/oidc/**', lambda r: r.fulfill(status=200, content_type='text/html', body='Anmeldung'))
+    d.goto(B + '/module/hausmeister/?neu#aufgabe/' + a2['id']); d.wait_for_url('**/oidc/neu**')
+    check('abgelaufene Sitzung: weiter zur Anmeldung, mit der Adresse der Aufgabe', d.url.endswith(urllib.parse.quote('/module/hausmeister/?neu#aufgabe/' + a2['id'], safe='')), d.url)
+    d.context.close()
     d = seite('hans', '', handy=True, schema='dark'); d.wait_for_selector('.hm-zeile'); d.screenshot(path=SH + '/hausmeister-zutun-390-dunkel.png'); d.context.close()
     check('keine JavaScript-Fehler', not errs, errs[:3])
     br.close()

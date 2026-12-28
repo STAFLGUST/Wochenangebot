@@ -6,7 +6,7 @@ Aufruf: `/api/?action=<aktion>` (GET lesend, POST mit JSON und `X-CSRF-Token` sc
 
 Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST schreibt); **Kennzeichen** – öffentlich (ohne Mitarbeiteranmeldung), Kunden-Wartung, wartungsfrei, fremde Herkunft, eigene Anmeldung (siehe [regeln/aktionen/LIESMICH.md](../../../regeln/aktionen/LIESMICH.md)).
 
-378 Aktionen in 18 Modulen.
+379 Aktionen in 18 Modulen.
 
 ## Angebot (`angebot`)
 
@@ -329,6 +329,7 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | Aktion | Oberfläche | Art | Kennzeichen | Prüfung im Code | Datei |
 | --- | --- | --- | --- | --- | --- |
 | `hausmeister_aendern` | `hausmeister.intern` | schreibend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
+| `hausmeister_am_ort` | `hausmeister.intern` | lesend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
 | `hausmeister_aufgabe` | `hausmeister.intern` | lesend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
 | `hausmeister_einstellen` | `hausmeister.intern` | schreibend | – | Recht hausmeister.melden | `app/api/aktionen/hausmeister.php` |
 | `hausmeister_erledigt` | `hausmeister.intern` | lesend | – | Recht hausmeister.bearbeiten | `app/api/aktionen/hausmeister.php` |

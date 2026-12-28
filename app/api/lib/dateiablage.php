@@ -376,14 +376,20 @@ function ablage_teil(string $bereich, string $nutzerId, array $ziel, array $b, b
     }
     return $ablegen ? ablage_fertig_ablegen($bereich, $nutzerId, $upload) : ['fertig' => true, 'upload' => $upload, 'ziel' => $meta['ziel']];
 }
+/* Angaben eines fertigen Uploads, der noch auf ablage_fertig_ablegen() wartet – oder null (abgelaufen, schon übernommen, fremd) */
+function ablage_fertiger_upload(string $bereich, string $nutzerId, string $upload): ?array
+{
+    $ordner = ablage_teile_ordner();
+    $meta = preg_match('/^[0-9a-f]{24}$/D', $upload) && is_file("$ordner/$upload.tmp") ? json_decode((string)@file_get_contents("$ordner/$upload-meta.tmp"), true) : null;
+    return is_array($meta) && !empty($meta['fertig']) && ($meta['nutzer'] ?? '') === $nutzerId && ($meta['bereich'] ?? '') === ablage_bereich($bereich) ? $meta : null;
+}
 /* Fertigen Upload (ablage_teil mit $ablegen = false) in die Ablage übernehmen – nur für den Nutzer, der ihn hochgeladen hat.
    Rückgabe wie ablage_teil: ['fertig', 'ziel', 'datei' => id, name, art, mime, groesse, sha256]; unbekannt oder abgelaufen → InvalidArgumentException. */
 function ablage_fertig_ablegen(string $bereich, string $nutzerId, string $upload): array
 {
     $ordner = ablage_teile_ordner();
-    $meta = preg_match('/^[0-9a-f]{24}$/D', $upload) && is_file("$ordner/$upload.tmp") ? json_decode((string)@file_get_contents("$ordner/$upload-meta.tmp"), true) : null;
-    if (!is_array($meta) || empty($meta['fertig']) || ($meta['nutzer'] ?? '') !== $nutzerId || ($meta['bereich'] ?? '') !== ablage_bereich($bereich))
-        throw new InvalidArgumentException('Der Upload ist abgelaufen. Bitte die Datei erneut hochladen.');
+    $meta = ablage_fertiger_upload($bereich, $nutzerId, $upload);
+    if ($meta === null) throw new InvalidArgumentException('Der Upload ist abgelaufen. Bitte die Datei erneut hochladen.');
     try {
         $id = ablage_neue_id();
         $ziel = ablage_pfad($bereich, $id);

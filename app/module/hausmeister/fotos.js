@@ -3,7 +3,8 @@
    Am Handy zwei Knöpfe: „Foto aufnehmen“ öffnet gleich die Kamera, „Aus der Galerie“ nimmt mehrere auf einmal; am Computer nur
    die Dateiauswahl. Jedes Foto wird auf dem Gerät auf höchstens KANTE Pixel verkleinert und neu als JPEG gespeichert – das
    spart Datenvolumen, und Aufnahmeort und Gerätedaten bleiben auf dem Gerät. Hochgeladen wird schon während des Ausfüllens,
-   ein Foto nach dem anderen; scheitert eines, bleibt es mit „Erneut“ stehen. */
+   ein Foto nach dem anderen; scheitert das Hochladen, bleibt es mit „Erneut“ stehen. Die verkleinerten Bilder bleiben bis zum
+   Speichern im Speicher, damit sie sich notfalls noch einmal hochladen lassen. */
 'use strict';
 (() => {
   const KANTE = 1600, KANTE_KLEIN = 320;         // längste Seite in Pixeln: Bild und Vorschaubild
@@ -13,7 +14,7 @@
   async function lesen(datei) {
     const img = new Image();
     img.src = URL.createObjectURL(datei);
-    try { await img.decode(); } catch { throw new Error('Dieses Bild lässt sich nicht lesen. Bitte ein anderes wählen.'); }
+    try { await img.decode(); } catch { throw new Error('Dieses Bild lässt sich hier nicht lesen (z. B. HEIC). Bitte als JPEG wählen oder neu aufnehmen.'); }
     finally { URL.revokeObjectURL(img.src); }
     return img;
   }
@@ -34,7 +35,9 @@
   }
 
   /* Baustein in $ort zeichnen. senden(blob) lädt eine Datei hoch und liefert ihre Kennung (wirft bei Fehlern).
-     Rückgabe: leeren() · fertig() wartet auf laufende Fotos und liefert [{gross, klein}] (wirft, wenn eines fehlt) */
+     Rückgabe: leeren() · fertig() wartet auf laufende Fotos und liefert [{gross, klein}] (wirft, wenn eines fehlt) ·
+     erneut() lädt alle noch einmal hoch (auf dem Server weggeräumt)
+     Stand eines Fotos: laeuft · da · fehler (Hochladen gescheitert) · kaputt (nicht lesbar) */
   window.STAFL_HM_FOTOS = (ort, { max, senden }) => {
     let fotos = [], schlange = Promise.resolve();
     ort.className = 'hm-fotos';
@@ -67,7 +70,10 @@
     async function hochladen(f) {
       if (!fotos.includes(f)) return;   // inzwischen entfernt
       try {
-        if (!f.daten) { f.daten = await verkleinern(f.datei); f.datei = null; f.bild = URL.createObjectURL(f.daten.klein); zeichnen(); }
+        if (!f.daten) {
+          try { f.daten = await verkleinern(f.datei); } catch (e) { f.stand = 'kaputt'; meldung.textContent = e.message; zeichnen(); return; }
+          f.datei = null; f.bild = URL.createObjectURL(f.daten.klein); zeichnen();
+        }
         f.gross ||= await senden(f.daten.gross);
         f.klein ||= await senden(f.daten.klein);
         f.stand = 'da';
@@ -87,8 +93,10 @@
 
     return {
       leeren() { [...fotos].forEach(entfernen); },
+      erneut() { for (const f of fotos) { f.gross = f.klein = ''; einreihen(f); } },
       async fertig() {
         await schlange;
+        if (fotos.some((f) => f.stand === 'kaputt')) throw new Error('Ein Foto lässt sich nicht lesen. Bitte mit × entfernen.');
         if (fotos.some((f) => f.stand !== 'da')) throw new Error('Ein Foto ist noch nicht hochgeladen. Bitte „Erneut“ antippen oder das Foto entfernen.');
         return fotos.map(({ gross, klein }) => ({ gross, klein }));
       },

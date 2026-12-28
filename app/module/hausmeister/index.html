@@ -57,7 +57,8 @@
 <!-- Fenster schließen nur über ×, „Abbrechen“ oder Escape – nie durch einen Klick daneben (theme.js) -->
 <dialog class="modal hm-gross" id="dlg-aufgabe" aria-labelledby="au-titel"><div class="dlg" id="au-inhalt"></div></dialog>
 
-<dialog class="modal hm-gross-schmal" id="dlg-melden" aria-labelledby="me-titel"><form class="dlg" id="melden" novalidate autocomplete="off">
+<!-- data-ohne-warnung: beide behalten ihre Eingaben, wenn man sie schließt (hausmeister.js, vorgang) -->
+<dialog class="modal hm-gross-schmal" id="dlg-melden" aria-labelledby="me-titel" data-ohne-warnung><form class="dlg" id="melden" novalidate autocomplete="off">
   <div class="dlg-head"><h2 id="me-titel">Aufgabe einstellen</h2><button class="btn icon ghost" type="button" data-zu aria-label="Schließen">×</button></div>
   <div class="dlg-body hm-felder">
     <div id="me-fotos"></div>
@@ -74,7 +75,7 @@
   <div class="dlg-foot"><p class="hm-meldung" id="me-fehler" role="alert"></p><button class="btn primary" id="me-ok" type="submit">Aufgabe einstellen</button></div>
 </form></dialog>
 
-<dialog class="modal hm-schmal" id="dlg-schritt" aria-labelledby="sch-titel"><form class="dlg" id="schritt" novalidate autocomplete="off">
+<dialog class="modal hm-schmal" id="dlg-schritt" aria-labelledby="sch-titel" data-ohne-warnung><form class="dlg" id="schritt" novalidate autocomplete="off">
   <div class="dlg-head"><div><h2 id="sch-titel">Vermerk</h2><p id="sch-aufgabe"></p></div><button class="btn icon ghost" type="button" data-zu aria-label="Schließen">×</button></div>
   <div class="dlg-body hm-felder">
     <fieldset class="hm-wahl" id="sch-grund"><legend>Worauf wartet sie?</legend><div id="sch-gruende"></div></fieldset>
