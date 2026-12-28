@@ -1965,6 +1965,18 @@ with sync_playwright() as pw:
     check('… „dauerhaft“ wird übergangen: muss bei der nächsten Anmeldung ein eigenes festlegen', code == 200 and j.get('temporaer') is True
           and j['konto'].get('passwortAendern') is True, (code, j))
     V3.call('user_save', {'id': erika_id, 'name': 'Erika Editor', 'username': 'erika', 'role': 'editor', 'active': True, 'twofaPflicht': False})
+    # Einmalcode ohne Pflicht: Datum und „freiwillig“ im Zustand, aus der Verwaltung entfernbar (Befund Inhaber 28.12.2026)
+    code, j = pg.evaluate(hole, erika_id)
+    check('Zustand Einmalcode: Datum der Einrichtung, 2FA-Pflicht aus', code == 200 and j['konto'].get('einmalcode', 0) >= 1
+          and re.match(r'^\d{4}-\d\d-\d\dT', j['konto'].get('einmalcodeSeit') or '') and j['konto'].get('zweiFaktorPflicht') is False, (code, j))
+    code, j = pg.evaluate(post, ['anmeldekonto_aendern', {'id': erika_id, 'was': 'einmalcode'}])
+    check('Einmalcode entfernen: in Keycloak gelöscht, Passwort bleibt', code == 200 and j.get('entfernt', 0) >= 1 and j['konto'].get('einmalcode') == 0
+          and j['konto'].get('einmalcodeSeit') is None and j['konto'].get('passwort') is True, (code, j))
+    check('… im Protokoll', any('Einmalcode von „erika“ in der zentralen Anmeldung entfernt' in str(e) for e in protokoll_roh()))
+    code, j = pg.evaluate(post, ['anmeldekonto_aendern', {'id': erika_id, 'was': 'einmalcode'}])
+    check('… erneut: 422 „kein Einmalcode eingerichtet“', code == 422 and 'kein Einmalcode' in j.get('error', ''), (code, j))
+    code, j = pg.evaluate(post, ['anmeldekonto_aendern', {'id': nutzer_roh()['chef']['id'], 'was': 'einmalcode'}])
+    check('… Administrator: nur Serverkonsole (403)', code == 403 and 'Serverkonsole' in j.get('error', ''), (code, j))
     code, j = pg.evaluate(hole, kim)
     check('normales Konto: Wahl bleibt', code == 200 and j['konto'].get('nurTemporaer') is False, (code, j))
     code, j = pg.evaluate(post, ['anmeldekonto_aendern', {'id': kim, 'was': 'passwort', 'passwort': KIM['zweit'], 'aendern': False}])

@@ -109,7 +109,7 @@ Einstellungen ändern und `richtlinien` erneut ausführen.
 
 Stand 8 (26.10.2026, Wunsch des Inhabers „ein Passwort“): Client `konten` – kein Host, nur ein Service-Account, mit dem die
 Verwaltung (Verwaltung → Mitarbeiter → „Zentrale Anmeldung“, nur Administratoren, immer mit Bestätigung) Passwörter setzt,
-Sperren nach Fehlversuchen aufhebt, den Link zum Passwort-Festlegen schickt und fehlende Konten anlegt
+Sperren nach Fehlversuchen aufhebt, Einmalcodes entfernt, den Link zum Passwort-Festlegen schickt und fehlende Konten anlegt
 (`app/api/lib/anmeldekonten.php`). Rechte seit Stand 16 (ADR-007 Stufe 1b) und 20: lesen `view-users` und `view-events`, ändern und anlegen nur
 Konten der Gruppe `anwendungskonten` (feingranulare Verwaltungsrechte) – keine Realm-, Client- oder Rollenverwaltung, kein
 Anmelden im Namen anderer, kein Passwort-Grant; `realm-aktualisieren` entfernt zusätzliche Rollen (auch das frühere

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-141 Dateien, 1454 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+141 Dateien, 1456 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -32,6 +32,7 @@ _Aktionen: Konten der zentralen Anmeldung (Keycloak) aus Verwaltung → Mitarbei
 
 - `anmeldekonto_nutzer(id)` – Mitarbeiterkonto zur Kennung oder 404
 - `anmeldekonto_nur_temporaer(u)` – Administratoren und Konten mit Pflicht zum zweiten Faktor: Passwort nur vorübergehend setzen (muss bei der nächsten Anmeldung geändert werden) – sonst kennte …
+- `anmeldekonto_zusatz(u)` – Angaben der Anwendung zum Konto: Passwort nur vorübergehend?
 
 ## `app/api/geo.php`
 
@@ -198,6 +199,7 @@ _Konten der zentralen Anmeldung (Keycloak, Realm „mitarbeiter“) aus der Verw
 - `konten_startpasswort()` – Gut vorlesbares Startpasswort wie konten.sh (mindestens 16 Zeichen in Vierergruppen, ohne 0/O/1/l/I), immer mit Groß- und Kleinbuchstaben und Ziffer – …
 - `konten_passwort(u, passwort, temporaer)` – Passwort setzen; $temporaer = bei der nächsten Anmeldung ändern.
 - `konten_entsperren(u)` – Sperre nach Fehlversuchen aufheben (und ein in Keycloak gesperrtes Konto wieder aktivieren, wie konten.sh entsperren)
+- `konten_einmalcode_entfernen(u)` – Einmalcode (TOTP) entfernen – z. B. ungewollt eingerichtet (vor dem 02.12.2026 verlangte Keycloak ihn bei der ersten Anmeldung) oder Telefon verloren.
 - `konten_link(u)` – Mail mit Link zum Passwort-Festlegen (72 Stunden, nur „Passwort aktualisieren“)
 - `konten_anlegen(u)` – Fehlendes Konto anlegen (Benutzername, Name, E-Mail aus dem Mitarbeiterkonto) und verknüpfen.
 - `konten_entfernen(u)` – Mitarbeiter gelöscht (Aktion user_delete, nach dem Löschen aufgerufen): Konto in der zentralen Anmeldung mitlöschen – sonst bliebe es bestehen und ein später …

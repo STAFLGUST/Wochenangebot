@@ -64,7 +64,7 @@ Mitarbeiteranmeldung dort abschalten (Roadmap 8); HSTS der Kundendomain auf ein 
   (Master-Realm und Verwaltung: 404).
 - **Konten aus der Verwaltung (seit 26.10.2026, Stand 8):** Verwaltung → Mitarbeiter → Abschnitt „Zentrale Anmeldung“
   (nur Administratoren, mit Bestätigung, im Protokoll ohne Passwort): Konto anlegen, Passwort setzen (Standard: bei der
-  ersten Anmeldung eigenes festlegen), Sperre nach Fehlversuchen aufheben, Link zum Passwort-Festlegen per Mail. Technisch
+  ersten Anmeldung eigenes festlegen), Sperre nach Fehlversuchen aufheben, Einmalcode entfernen (seit 28.12.2026), Link zum Passwort-Festlegen per Mail. Technisch
   über den Client `konten` (nur Service-Account, Geheimnis `OIDC_SECRET_KONTEN` in `.env`), Keycloak im internen Netz. Seit
   Stand 16 (ADR-007 Stufe 1b) ändert er nur Konten der Gruppe `anwendungskonten` (Mitarbeiter ohne Administratorrolle);
   Konten von Administratoren nur in der Konsole, nach Beförderungen `konten.sh gruppe-abgleichen <name>`. **Entscheidung:** Unter der zentralen Anmeldung bietet die Verwaltung kein Passwort der
