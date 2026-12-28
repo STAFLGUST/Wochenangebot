@@ -155,8 +155,10 @@ if ($AKTION !== null && $AKTION['kunden_wartung'] && ($W = wartung()) && !kunden
 
 /* IP-Freigabe für den Eingabebereich (die öffentliche Angebotsseite bleibt frei). Ausnahme: der Notzugang über den SSH-Tunnel
    (lib/oidc.php, notzugang_host) – dorthin kommt nur, wer sich am Server anmelden kann; die Besucheradresse ist dort die
-   interne Adresse des Tunnels und stünde nie in der Liste. */
-if (!$isPublic && !notzugang_host()) {
+   interne Adresse des Tunnels und stünde nie in der Liste. Ebenso der Status auf dem Host ohne Eingabebereich (Kundenseite): er
+   antwortet dort immer ohne Anmeldung und ohne Mitarbeiterdaten, und die Gesundheitsprüfung nach jedem Release fragt ihn von der
+   internen Adresse des Servers ab (deploy/freigabe-einspielen.sh) – mit 403 ginge jedes Release automatisch wieder zurück. */
+if (!$isPublic && !notzugang_host() && !($action === 'status' && eigene_anmeldung_stillgelegt())) {
     if (!empty($S['ipEnabled']) && $S['adminIps'] && !ip_allowed(client_ip(), $S['adminIps'])) {
         abwehr_melden('ip');
         fail('Der Eingabebereich ist von dieser Internetadresse (' . client_ip() . ') aus nicht freigegeben.', 403);

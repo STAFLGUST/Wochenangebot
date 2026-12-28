@@ -62,6 +62,9 @@ Einstiegsdatei `app/api/index.php`; alle Aktionen heißen `/api/?action=<name>`,
 14. **Kunden-Wartung:** Aktionen mit `kunden_wartung` antworten bei aktivem Dokument `wartung` ohne
     Mitarbeitersitzung 503 mit `wartung: true`, `error`, `until` und `Retry-After: 600` (GR-009).
 15. **IP-Freigabe des Eingabebereichs:** Nicht öffentlich und `ipEnabled` mit Liste `adminIps`: andere Adressen → 403.
+    Ausgenommen: der Notzugang (`notzugang_host()`) und `status` auf dem Host ohne Eingabebereich (Kundenseite). Diesen
+    Status fragt die Gesundheitsprüfung nach jedem Release von der internen Adresse des Servers ab; er enthält dort nie
+    Mitarbeiterdaten. Bis 28.12.2026 galt die Ausnahme nicht: mit eingeschalteter IP-Freigabe ging jedes Release zurück.
 16. **`modul_durchsetzen($AKTION)`** (`lib/module.php`, GR-102/GR-107): Ist die Oberfläche der Aktion für diesen
     Nutzer nicht zugänglich, antwortet der Server 503 (Wartung, `bereich`, `until`, `Retry-After: 600`) oder 404
     („Dieser Bereich ist nicht verfügbar.“). Ausgenommen: öffentliche Aktionen und `wartung_frei`.
