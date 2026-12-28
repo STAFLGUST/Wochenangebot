@@ -119,6 +119,7 @@ body.hm dialog.hm-schmal { width: min(480px, calc(100vw - 32px)); }
 .hm-verlauf li > div { min-width: 0; overflow-wrap: anywhere; }
 .hm-verlauf .hm-notiz { white-space: pre-line; }
 .hm-kuerzel { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--r-neutral-bg); color: var(--r-text-2); font-size: 11.5px; font-weight: 600; }
+.hm-laedt { margin: 0; padding: 40px 22px; min-height: 160px; color: var(--r-leise); }
 .hm-schnell { margin-top: auto; display: flex; gap: 8px; align-items: flex-end; }
 .hm-schnell label { flex: 1; min-width: 0; }
 .hm-links { display: flex; gap: 14px; margin-right: auto; }
@@ -149,6 +150,8 @@ body.hm dialog.hm-schmal { width: min(480px, calc(100vw - 32px)); }
 .hm-hinweis { margin: -8px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--r-warn-bg); font-size: 14px; overflow-wrap: anywhere; }
 .hm-meldung { margin: 0; color: var(--r-rot); font-size: 14px; font-weight: 500; }
 .hm-meldung:empty { display: none; }
+dialog[data-busy] .dlg-foot .hm-meldung { color: var(--r-text-2); }
+dialog[data-busy] :is(.btn, .hm-link) { opacity: .5; pointer-events: none; }
 .dlg-foot .hm-meldung { flex: 1 1 100%; }
 .hm-bescheid { order: 3; flex: 1 1 100%; margin: 0; text-align: right; font-size: 13.5px; color: var(--r-text-2); }
 .hm-bescheid:empty { display: none; }

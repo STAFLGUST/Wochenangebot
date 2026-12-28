@@ -943,8 +943,8 @@ with sync_playwright() as pw:
     # diese Aktion gibt es nur auf dem Dashboard-Host (GR-109); hier läuft sie mit echter Anmeldung auf genau diesem Host
     pg.wait_for_selector('#db-heute-liste[aria-busy="false"]'); pg.wait_for_selector('#db-grid .db-tile')
     _lz = {m: (tag_, href) for m, tag_, href in pg.eval_on_selector_all('#r-leiste .r-eintrag[data-modul]', 'els => els.map(e => [e.dataset.modul, e.tagName, e.getAttribute("href")])')}
-    # Controlling und Versand: Modulzugang standardmäßig niemand (Finanzdaten, 28.10.2026; Versand, 13.11.2026) – der Eintrag fehlt ohne Zugang
-    check('Seitenleiste: Start und zwölf Anwendungen (ohne Controlling und Versand), Angebot verfügbar', len(_lz) == 13 and 'controlling' not in _lz and 'versand' not in _lz and _lz['angebot'][0] == 'A', sorted(_lz))
+    # Controlling und Versand: Modulzugang standardmäßig niemand (Finanzdaten, 28.10.2026; Versand, 13.11.2026), Hausmeister nur mit dessen Rechten – der Eintrag fehlt ohne Zugang
+    check('Seitenleiste: Start und zwölf Anwendungen (ohne Controlling, Versand und Hausmeister), Angebot verfügbar', len(_lz) == 13 and not {'controlling', 'versand', 'hausmeister'} & set(_lz) and _lz['angebot'][0] == 'A', sorted(_lz))
     check('Verwaltung verfügbar (freigegeben, Verweis)', _lz['verwaltung'][0] == 'A' and _lz['verwaltung'][1], _lz.get('verwaltung'))
     check('Bestand, Import, HR, CRM, Marketing, Leergut, REWE und Qualitätssicherung verfügbar (Verweise)', all(_lz[m][0] == 'A' and _lz[m][1]
           for m in ('bestand', 'import', 'hr', 'crm', 'marketing', 'leergut', 'rewe', 'qs')), _lz)

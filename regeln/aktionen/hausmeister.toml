@@ -10,6 +10,9 @@ oberflaeche = "hausmeister.intern"
 [aktion.hausmeister_erledigt]
 oberflaeche = "hausmeister.intern"
 
+[aktion.hausmeister_am_ort]
+oberflaeche = "hausmeister.intern"
+
 [aktion.hausmeister_aufgabe]
 oberflaeche = "hausmeister.intern"
 
