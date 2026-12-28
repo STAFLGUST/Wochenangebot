@@ -32,6 +32,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `ci_nachweis.py` | plattform | Nachweis „schon im Pull Request vollständig geprüft“ für einen Commit auf main (ci.yml, Auftrag „nachweis“). |
 | `release-pruefen.sh` | plattform | Prüfungen des Release-Laufs (.github/workflows/release.yml). |
 | `testumgebung.sh` | plattform | Testumgebung der CI einrichten (ci.yml |
+| `updates-zusammenfuehren.sh` | plattform | Container-Updates ohne Klick (Entscheidung des Inhabers 28.12.2026): führt den täglichen Pull Request „Sicherheitsupdates“ selbst zusammen, sobald seine CI vollständig grün ist. |
 
 ## `.github/workflows/`
 
@@ -40,7 +41,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `ci-nachweis.yml` | plattform | Trockenlauf des Nachweises „schon im Pull Request vollständig geprüft“ (ci.yml, Auftrag „nachweis“): zeigt für einen Commit auf main, ob die CI dort die schweren Aufträge überspringen würde und warum (nicht). |
 | `ci.yml` | plattform | Automatische Prüfungen für jeden Pull Request und jeden Commit auf main. |
 | `release.yml` | plattform | Produktive Freigabe. Nach jedem erfolgreichen CI-Lauf auf main startet die CI diesen Lauf automatisch; er wartet dann auf die Freigabe in der GitHub-Umgebung „produktion“ (E-Mail/App |
-| `sicherheitsupdates.yml` | plattform | Wöchentliche Sicherheitsupdates der Container-Images (PHP/Apache, Caddy, Keycloak, PostgreSQL, Hilfsimages). |
+| `sicherheitsupdates.yml` | plattform | Tägliche Updates der Container-Images (PHP/Apache, Caddy, Keycloak, PostgreSQL, Hilfsimages). |
 | `zwischenspeicher.yml` | plattform | Füllt den GitHub-Zwischenspeicher für die Testaufträge der CI (ci.yml |
 
 ## `app/`
@@ -581,6 +582,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `notfall-aus.php` | plattform | Notfallmodus beenden (Server-Werkzeug zu deploy/notfall-aus.sh) – ohne Anmeldung, aber mit genau derselben Funktion wie die Oberfläche: notfall_ende() in app/api/lib/notfall.php (Zustand „aus“, Verlauf ergänzen und … |
 | `notfall-aus.sh` | plattform | Notfallmodus beenden (Modul Sicherheit), wenn das in der Oberfläche nicht mehr geht – z. |
 | `notzugang.sh` | plattform | Notzugang zum alten Eingabebereich (eigene Anmeldung mit den bisherigen Passwörtern) – nur wenn die zentrale Anmeldung (Keycloak) gestört ist. |
+| `nur_images.py` | plattform | Unterscheiden sich zwei Commits nur in den Digests festgelegter Container-Images? Grundlage der automatischen Container-Updates (Entscheidung des Inhabers 28.12.2026) |
 | `passwort-zuruecksetzen.php` | plattform | Wird von passwort-zuruecksetzen.sh im App-Container ausgeführt (nicht über das Web erreichbar). |
 | `passwort-zuruecksetzen.sh` | plattform | Notfall: Passwort eines Nutzers zurücksetzen (z. |
 | `postfach-schluessel.sh` | plattform | Schlüssel des im Eingabebereich hinterlegten Postfach-Passworts aus dem gemeinsamen Datenordner in den Ordner daten-geheim umziehen (ADR-007, Postausgang von innen). daten-geheim ist nur in app-mitarbeiter und im … |
@@ -592,7 +594,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `release-zurueck.sh` | plattform | Notfall: auf die Version vor dem letzten Release zurückgehen (Daten bleiben unverändert). sh /opt/wochenangebot/deploy/release-zurueck.sh Der zurückgenommene Stand wird nicht erneut automatisch eingespielt; ein neuer … |
 | `server-ereignisse.sh` | plattform | Server-Ereignisse ins Sicherheitszentrum bringen (Inhaber 26.12.2026) |
 | `server-pruefen.sh` | plattform | Grundhärtung des Servers prüfen – NUR LESEND: dieses Skript ändert nichts (keine Einstellung, kein Paket, kein Dienst). |
-| `server-updates.sh` | plattform | Updates des Betriebssystems jede Nacht um 2 Uhr deutscher Zeit (Auftrag des Inhabers 28.12.2026). |
+| `server-updates.sh` | plattform | Updates jede Nacht um 2 Uhr deutscher Zeit, davor eine Sicherung zu Hetzner (Aufträge des Inhabers 28.12.2026). |
 | `server_ereignisse.py` | plattform | Server-Ereignisse sammeln, Teil auf dem Server – aufgerufen von deploy/server-ereignisse.sh (als root, im Installationsordner). python3 deploy/server_ereignisse.py STAND NEUER_STAND > Meldung Liest, was seit STAND (JSON |
 | `sichern.sh` | plattform | Tägliche Datensicherung des Ordners daten/ (nach der Datentrennung, ADR-007 Stufe 2, zusätzlich daten-intern/ als intern-*.tar.gz). |
 | `sicherung-einrichten.sh` | plattform | Einmalig auf dem Server (als root): eigene Zeitsteuerung für die Datensicherung einrichten. sh /opt/wochenangebot/deploy/sicherung-einrichten.sh Danach läuft die Sicherung täglich um 02:30 Uhr unabhängig von der … |
@@ -842,17 +844,19 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_landmark_laden.sh` | plattform | Test von deploy/landmark-laden.sh – mit Platzhaltern für docker und curl, in einem Wegwerf-Ordner (lädt nichts herunter). |
 | `test_notfallwerkzeuge.sh` | plattform | Test der Notfallwerkzeuge (wartung-aus, ip-freigabe-aus, notfall-aus, passwort-zuruecksetzen) |
 | `test_notzugang.sh` | plattform | Test von deploy/notzugang.sh (Notzugang über einen SSH-Tunnel, ADR-007 Regel 6) – mit Platzhalter für docker compose, in einem Wegwerf-Ordner. |
+| `test_nur_images.py` | plattform | Test von deploy/nur_images.py |
 | `test_passwort_zuruecksetzen.sh` | plattform | Test von deploy/passwort-zuruecksetzen.php (läuft im App-Container, nicht über das Web erreichbar): neuen Administrator anlegen, Passwort eines vorhandenen Mitarbeiters zurücksetzen, Mitarbeiter „ohne Anmeldung“ … |
 | `test_postfach_schluessel.sh` | plattform | Test von deploy/postfach-schluessel.sh (Schlüssel des Postfach-Passworts aus dem gemeinsamen Datenordner, ADR-007) – in einem Wegwerf-Ordner, ohne root (Besitzer wird nur versucht zu setzen) – und dass die Anwendung … |
 | `test_protokoll_pruefen.sh` | plattform | Test der Protokoll-Prüfung (deploy/protokoll-pruefen.sh, deploy/protokoll-pruefen.php, deploy/protokoll_pruefen.py; Inhaber 30.11.2026) – mit echtem PHP und einer Kopie der Anwendung in einem Wegwerf-Ordner; der … |
 | `test_release_pruefen.sh` | plattform | Test der Release-Prüfungen (.github/scripts/release-pruefen.sh) mit einem Platzhalter für gh |
 | `test_server_ereignisse.sh` | plattform | Test der Server-Ereignisse (deploy/server-ereignisse.sh, deploy/server_ereignisse.py, app/api/lib/server-lage.php) – die ganze Kette vom Journal bis in die gespeicherten Daten |
 | `test_server_pruefen.sh` | plattform | Test von deploy/server-pruefen.sh (Grundhärtung des Servers, nur lesend) – mit Platzhaltern für sshd, ss, apt, systemctl, passwd, nft, ufw, getent und docker in einem Wegwerf-Ordner. |
-| `test_server_updates.sh` | plattform | Test von deploy/server-updates.sh (Updates des Betriebssystems jede Nacht um 2 Uhr) in einem Wegwerf-Ordner |
+| `test_server_updates.sh` | plattform | Test von deploy/server-updates.sh (Updates jede Nacht um 2 Uhr, davor Sicherung zu Hetzner) in einem Wegwerf-Ordner |
 | `test_sichern.sh` | plattform | Test der Datensicherung (deploy/sichern.sh) in einem Wegwerf-Ordner mit Testdaten. |
 | `test_sicherung_extern.sh` | plattform | Test von deploy/sicherung-extern.sh (externe Kopie der Datensicherung) in einem Wegwerf-Ordner – mit echtem restic gegen ein lokales Repository (WA_SICHERUNG_EXTERN_REPO) und über den SFTP-Weg des Betriebs (Attrappe … |
 | `test_speicher.sh` | plattform | Test von deploy/speicher.sh – mit Platzhalter für docker, in einem Wegwerf-Ordner. |
 | `test_sqlite_http.sh` | plattform | Exercise real production PHP image and Apache, not the built-in test server. |
+| `test_updates_zusammenfuehren.sh` | plattform | Test von .github/scripts/updates-zusammenfuehren.sh (Container-Updates ohne Klick): echtes Git mit eigenem „origin“, Ersatz für gh. |
 | `test_zwischenspeichern.py` | plattform | Browser-Zwischenspeicher (Caddyfile, Abschnitt „zwischenspeichern“) mit echtem Caddy in der Fassung des Betriebs. |
 
 ## `tests/e2e/`

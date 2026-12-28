@@ -12,7 +12,8 @@ Aus [`AGENTS.md`](../../AGENTS.md), Sicherheitsgrenzen – gilt für Menschen un
 - **Nie direkt nach `main`.** Jede Änderung in einem eigenen Branch als Pull Request. Mergen und Releases freigeben
   ausschließlich der Inhaber (Konto `STAFLGUST`).
 - **Produktion nur über Release.** Der Server spielt nur Commits ein, die in der GitHub-Umgebung `produktion` freigegeben
-  wurden und eine grüne CI haben.
+  wurden und eine grüne CI haben. Einzige Ausnahme (Inhaber 28.12.2026): reine Digest-Wechsel derselben Container-Images,
+  siehe [Images aktualisieren](#images-aktualisieren).
 - **Nur mit ausdrücklicher Freigabe:** Änderungen an Server, Zugängen, Daten und Deploymentprozess; DNS;
   Datenbankmigrationen (z. B. `deploy/datenbank-umschalten.sh`); produktive Freigabe unfertiger Module.
 - **Keine Geheimnisse und keine echten Daten** im Repository. Geheimnisse stehen nur in `.env` auf dem Server.
@@ -32,7 +33,7 @@ den Release vorlegt.
 | Statische Prüfungen (`statisch`) | siehe Liste unten | immer |
 | Sicherheitsprüfungen (`sicherheit`) | gitleaks über den Verlauf bis `HEAD` (`.gitleaks.toml`, Version und Prüfsumme fest); Trivy: `tests/requirements.txt` (HIGH/CRITICAL blockiert), Images aus `docker-compose.yml` (nur Bericht) | immer |
 | Anwendungs-Image prüfen (`image`) | `deploy/image/pruefen.sh` (Bau, Vergleich mit `php:8.3-apache`); `deploy/anmeldung/pruefen.sh` mit festen Keycloak-/PostgreSQL-Digests; Trivy auf `stafl-app:pruefung` (CRITICAL mit Korrektur blockiert, HIGH als Bericht) | nach `statisch`, außer übernommen |
-| Sicherung und Release-Prozess (`betrieb`) | `tests/deploy/`: `test_datenbank.py`, `test_sqlite_http.sh`, `test_sichern.sh`, `test_freigabe.sh`, `test_release_pruefen.sh`, `test_anmeldung_einrichten.sh`, `test_notzugang.sh`, `test_cdn_netzsperre.py` (nftables in Netz-Namensräumen), `test_cdn_netzsperre.sh`, `test_konten_pruefen.sh`, `test_speicher.sh`, `test_server_pruefen.sh`, `test_server_updates.sh`, `test_server_ereignisse.sh` (Platzhalter für sshd, ss, apt, docker …), `test_sicherung_extern.sh` (echtes restic, lokal und über SFTP), `test_datenbank_umschalten.sh`, `test_altdateien.sh`, `test_karte_laden.sh`, `test_adressen_laden.sh`, `test_landmark_laden.sh` | nach `statisch`, außer übernommen |
+| Sicherung und Release-Prozess (`betrieb`) | `tests/deploy/`: `test_datenbank.py`, `test_sqlite_http.sh`, `test_sichern.sh`, `test_freigabe.sh`, `test_release_pruefen.sh`, `test_anmeldung_einrichten.sh`, `test_notzugang.sh`, `test_cdn_netzsperre.py` (nftables in Netz-Namensräumen), `test_cdn_netzsperre.sh`, `test_konten_pruefen.sh`, `test_speicher.sh`, `test_server_pruefen.sh`, `test_server_updates.sh`, `test_nur_images.py`, `test_updates_zusammenfuehren.sh`, `test_server_ereignisse.sh` (Platzhalter für sshd, ss, apt, docker …), `test_sicherung_extern.sh` (echtes restic, lokal und über SFTP), `test_datenbank_umschalten.sh`, `test_altdateien.sh`, `test_karte_laden.sh`, `test_adressen_laden.sh`, `test_landmark_laden.sh` | nach `statisch`, außer übernommen |
 | Ende-zu-Ende-Tests (*speicherart*, Teil *k*/3) (`e2e`) | Matrix `storage: [files, sqlite]` × `teil: [1, 2, 3]`, dazu über `include` „(sqlite, getrennt, Teil *k*/3)“ mit `WA_TEST_TRENNUNG=1` (Daten getrennt wie auf dem Server, ADR-007); `.github/scripts/testumgebung.sh e2e`, dann `python tests/run_e2e.py` mit `WA_JOBS=4`; Artefakt bei Fehler | nach `statisch`, außer übernommen |
 | Ende-zu-Ende-Tests (`e2e_required`) | fester Name für den Branchschutz; grün nur, wenn alle neun Teile grün sind | nach `e2e` |
 | Anmeldung über Keycloak (nur CI) (`oidc`) | `testumgebung.sh oidc`, `tests/oidc/umgebung.sh start`, `tests/oidc/test_oidc.py`, `stop`; Artefakt `oidc-ergebnisse` | nach `statisch`, außer übernommen |
@@ -73,7 +74,7 @@ Sicherheitsprüfungen laufen trotzdem. Bei jedem Zweifel läuft die volle CI. Ei
 | --- | --- | --- | --- |
 | Release | `.github/workflows/release.yml` | von Hand oder durch `release_vorlegen` | wartet auf Freigabe in `produktion`, prüft (`.github/scripts/release-pruefen.sh schutz`, `aktuell`, `ci`) und legt den Tag `release-<JJJJMMTT-HHMMSS>` mit Freigebendem und Grund an; nur vom Branch `main`; ein neuer Lauf beendet einen älteren wartenden |
 | Zwischenspeicher | `.github/workflows/zwischenspeicher.yml` | Push auf `main`, montags (Zeitplan), von Hand, PR nur bei Änderungen am Ablauf | füllt Paketvorrat (`testumgebung.sh vorrat`) und Keycloak/Caddy-Downloads (`tests/oidc/umgebung.sh laden`) für E2E und Keycloak; übernommen werden Pakete nur mit passender Prüfsumme (`.github/scripts/apt_vorrat.py`) |
-| Sicherheitsupdates | `.github/workflows/sicherheitsupdates.yml` | montags 04:41 UTC, von Hand | `werkzeuge/images_aktualisieren.py`: neue Digests derselben Image-Fassungen (vom Herausgeber neu gebaut, meist Betriebssystem-Korrekturen) überall gleich eintragen – nur dort, wo die Registry den alten Digest für genau diese Fassung (`name:tag`) gemeldet hat; steht derselbe Digest im Repository unter mehreren Fassungen (auch in reiner Doku), wird nichts eingetragen und der Lauf meldet einen Fehler. Branch `plattform/sicherheitsupdates-…`, Pull Request (ersetzt einen älteren offenen); dessen CI hält GitHub an, bis der Inhaber „Approve workflows to run“ klickt (Bot als Erstbeitragender) – nur diese PR-Prüfung zählt für die Pflicht-Prüfungen, ein CI-Start für den Branch nicht (nur im Rückfall ohne Pull Request); neuere Fassungen nur als Hinweis. Merge/Release wie immer durch den Inhaber. Digests stehen deshalb nie in Workflow-Dateien (das GITHUB_TOKEN darf sie nicht ändern; `tests/deploy/test_images.py` prüft das) |
+| Sicherheitsupdates | `.github/workflows/sicherheitsupdates.yml` | täglich 18:41 UTC, von Hand | `werkzeuge/images_aktualisieren.py`: neue Digests derselben Image-Fassungen (vom Herausgeber neu gebaut, meist Betriebssystem-Korrekturen) überall gleich eintragen – nur dort, wo die Registry den alten Digest für genau diese Fassung (`name:tag`) gemeldet hat; steht derselbe Digest im Repository unter mehreren Fassungen (auch in reiner Doku), wird nichts eingetragen und der Lauf meldet einen Fehler. Branch `plattform/sicherheitsupdates-…`, Pull Request (ersetzt einen älteren offenen); neuere Fassungen nur als Hinweis. Mit dem Schlüssel `UPDATE_TOKEN` (Umgebung `updates`) führt der zweite Auftrag ihn bei grüner CI selbst zusammen (`.github/scripts/updates-zusammenfuehren.sh`), der Server spielt ihn nachts ein. Ohne Schlüssel hält GitHub die CI an, bis der Inhaber „Approve workflows to run“ klickt, und er führt zusammen – nur die PR-Prüfung zählt für die Pflicht-Prüfungen, ein CI-Start für den Branch nicht. Abschnitt „Images aktualisieren“ |
 | CI-Nachweis (Trockenlauf) | `.github/workflows/ci-nachweis.yml` | von Hand | zeigt, ob ein `main`-Commit die PR-Prüfung übernehmen würde und warum (nicht); ändert nichts, zählt nicht als CI |
 
 ## 8.3 Release-Ablauf vom Merge bis zum Server
@@ -211,7 +212,7 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | `einrichten.sh` | Timer `wochenangebot-update` (alle 2 Min.) einrichten | Inhaber, einmalig |
 | `aktualisieren.sh` | Bereitstellung sicherstellen, im Release-Modus `freigabe-einspielen.sh`; trägt die Gesamtfrist (2 Stunden) in eine ältere Unit nach | systemd-Timer |
 | `release-modus-einrichten.sh` | Release-Modus einschalten (`.release-modus`, Token prüfen) | Inhaber, einmalig |
-| `freigabe-einspielen.sh` | freigegebenes Release einspielen (Sicherung vorher mit `sichern.sh` und `dateien_sichern.py` des neuen Commits), Healthcheck, automatischer Rückfall | `aktualisieren.sh` |
+| `freigabe-einspielen.sh` | freigegebenes Release einspielen (Sicherung vorher mit `sichern.sh` und `dateien_sichern.py` des neuen Commits), Healthcheck, automatischer Rückfall; mit `automatik` neue Digests ohne Freigabe | `aktualisieren.sh`; `automatik`: `server-updates.sh nacht` |
 | `release-gemeinsam.sh` | Gemeinsames der drei Skripte, die den Stand wechseln: Sperre, Vermerk des laufenden Wechsels, Status, Auswahl der betroffenen Container | wird eingebunden |
 | `bereitstellen.py` | Versionsnummern und Prüfliste aus dem aktiven Commit; `--pruefen` nur prüfen; `--verzeichnis` für einen Programmordner | Einspiel- und Rückfallskripte, `run_e2e.py`, `tests/deploy/test_freigabe.sh` |
 | `release-zurueck.sh` | Notfall-Rückfall auf den Stand vor dem letzten Release | Inhaber |
@@ -236,7 +237,8 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | `landmark-laden.sh` | LandMark-Daten für den Abgleich im Container-Import laden bzw. aktualisieren (`pruefen`: Stand und Größe beider Pakete ohne Download; ohne Angabe: Pakete aus `LANDMARK_QUELLEN` bzw. Fassung 06/2026, nur https-Zip-Adressen, über die angekündigte Größe geprüft – LandMark veröffentlicht keine Prüfsummen –, nur über https auch nach Weiterleitungen, vorher Probe mit `tests/fixtures/karte/landmark-probe.zip` (einzeln: `probe`), Umwandlung im Container `python:3.12-bookworm` – volles Image mit unzip für Deflate64 – mit pyshp fest über Prüfsumme (`deploy/karte/landmark-requirements.txt`, `deploy/karte/landmark.py`), Prüfung von Format, Anzahl, beiden Ebenen und den Pflichtländern `LANDMARK_LAENDER_PFLICHT` (Vorgabe PRY ARG BRA NZL), dann Austausch; Pakete werden danach gelöscht; `entfernen`) – mindestens 8 GB frei | Inhaber, einmalig bzw. etwa jährlich |
 | `speicher.sh` | Speicherbelegung anzeigen (nur lesend); `aufraeumen`: Docker-Bauzwischenspeicher und ungenutzte Images entfernen – nie Daten, Sicherungen, Volumes, Container oder `stafl-app:*` (Rückfall-Image) | Inhaber, bei Bedarf |
 | `server-pruefen.sh` | Grundhärtung des Servers prüfen – **nur lesend, ändert nichts** (Inhaber 30.11.2026): SSH (nur mit Schlüssel), automatische Sicherheitsupdates des Betriebssystems und wartende Updates, von außen ansprechbare Ports, Firewall auf dem Server, Konten mit Passwort, Dateirechte der Geheimnisse, Härtung der laufenden Container. Ausgabe OK / HINWEIS / WARNUNG ohne Adressen und Schlüssel; Ende 1 bei Warnungen. Die Firewall beim Anbieter sieht es nicht. Behoben wird nur mit Freigabe des Inhabers | Inhaber, bei Bedarf (z. B. nach Änderungen am Server, sonst vierteljährlich) |
-| `server-updates.sh` | Updates des Betriebssystems (Ubuntu und Docker) jede Nacht um 2 Uhr deutscher Zeit, Neustart nur bei Bedarf (Inhaber 28.12.2026): `einrichten` / `status` (ändert nichts) / `aus` (zurück auf die Voreinstellung von Ubuntu). Abschnitt „Updates des Betriebssystems“ | Inhaber, einmalig |
+| `server-updates.sh` | Jede Nacht um 2 Uhr deutscher Zeit: Sicherung zu Hetzner, dann geprüfte Container-Updates, dann Ubuntu und Docker, Neustart nur bei Bedarf (Inhaber 28.12.2026): `einrichten` / `status` (ändert nichts) / `aus` (zurück auf die Voreinstellung von Ubuntu); `nacht` ruft nur systemd auf. Abschnitt „Updates jede Nacht“ | Inhaber, einmalig |
+| `nur_images.py` | Unterscheiden sich zwei Commits allein in Digests derselben Images? Nur dann geht ein Stand ohne Freigabe live | `freigabe-einspielen.sh automatik`, `updates-zusammenfuehren.sh`, CI (`release_vorlegen`) |
 | `server-ereignisse.sh`, `server_ereignisse.py` | Meldet alle 5 Minuten ins Sicherheitszentrum, was am Server geschieht: `einrichten` (einmal melden, dann Timer) / `jetzt` / `status` (Timer, letzter Lauf und wörtlich die letzte Meldung) / `aus` (Timer und gespeicherte Angaben entfernen). Ändert am Server nur den eigenen Timer; Bewertung in `app/api/lib/server-lage.php`, Anleitung `docs/plattform/modul-sicherheit.md`, Abschnitt 12 | Inhaber, einmalig; Timer `wochenangebot-ereignisse` |
 | `anmeldung/einrichten.sh` | Geheimnisse der Anmeldung in `.env` ergänzen, Realm-Import vorbereiten; `--pruefen` | Inhaber, Inbetriebnahme |
 | `anmeldung/konten.sh` | Keycloak-Konten und Realm verwalten (siehe unten) | Inhaber |
@@ -447,28 +449,67 @@ Alle Notfallwerkzeuge laufen nur auf dem Server und nur durch den Inhaber.
 
 Stand: 2026-10-24
 
-## Updates des Betriebssystems
+## Updates jede Nacht
 
-`sh deploy/server-updates.sh einrichten` (einmalig, als root) lässt Ubuntu jede Nacht selbst aktualisieren. Es nutzt nur
-`unattended-upgrades` und dessen systemd-Timer; angelegt werden `/etc/apt/apt.conf.d/99stafl-updates` und je ein
-`stafl.conf` für `apt-daily.timer` (01:40 Uhr, Paketlisten) und `apt-daily-upgrade.timer` (02:00 Uhr, einspielen).
+`sh deploy/server-updates.sh einrichten` (einmalig, als root) stellt den Server auf nächtliche Updates um. Alles läuft
+nacheinander im Dienst `apt-daily-upgrade.service`, ab 2 Uhr deutscher Zeit:
 
-- **Umfang:** alle Updates von Ubuntu (auch die, die nicht als Sicherheitsupdate gekennzeichnet sind) und Docker. Ohne die
-  Einrichtung spielt Ubuntu nur Sicherheitsupdates ein und startet nie neu, ein neuer Kernel bleibt dann wirkungslos liegen.
-- **Uhrzeit** in deutscher Zeit, auch über die Zeitumstellung; immer vor der Datensicherung (02:30 Uhr UTC). In der Nacht der
-  Umstellung auf Sommerzeit gibt es 2 Uhr nicht, der Lauf entfällt einmal.
-- **Unterbrechung:** Verlangt ein Update einen Neustart, folgt er sofort. Alle Seiten sind dann einige Minuten nicht erreichbar,
-  auch für Kunden. Ein Update von Docker startet die Container neu.
-- **Grenze:** Danach prüft niemand die Seiten von selbst. Nötige Neustarts, wartende Updates und abgestürzte Container meldet
-  `server-ereignisse.sh` ins Sicherheitszentrum. Protokoll: `/var/log/unattended-upgrades/`.
+1. **Sicherung:** `sichern.sh`, dann die Kopie zu Hetzner (`sicherung-extern.sh jetzt`). Scheitert eine davon, gibt es in
+   dieser Nacht **keine** Updates. Zu sehen im Modul Sicherheit (Karten „Datensicherung“ und „Externe Kopie“).
+2. **Container-Updates:** neue Digests, die auf `main` liegen und die volle CI bestanden haben (nächster Abschnitt). Danach
+   müssen Kundenseite, Mitarbeiter-Hosts und Keycloak antworten, sonst geht es auf den alten Stand zurück; derselbe Commit wird
+   nicht noch einmal versucht. Scheitert dieser Schritt, läuft der nächste trotzdem.
+3. **Betriebssystem:** alle Updates von Ubuntu (auch die, die nicht als Sicherheitsupdate gekennzeichnet sind) und Docker, danach
+   ein Neustart, falls einer nötig ist. Ohne die Einrichtung spielt Ubuntu nur Sicherheitsupdates ein und startet nie neu, ein
+   neuer Kernel bleibt dann wirkungslos liegen.
+
+Angelegt werden `/etc/apt/apt.conf.d/99stafl-updates` und je ein `stafl.conf` für `apt-daily.timer` (01:40 Uhr, Paketlisten),
+`apt-daily-upgrade.timer` (02:00 Uhr) und `apt-daily-upgrade.service` (Schritte 1 und 2). Voraussetzung ist die eingerichtete
+externe Sicherung.
+
+- **Uhrzeit** in deutscher Zeit, auch über die Zeitumstellung. In der Nacht der Umstellung auf Sommerzeit gibt es 2 Uhr nicht,
+  der Lauf entfällt einmal.
+- **Unterbrechung:** Neue Images, ein Update von Docker und ein Neustart unterbrechen alle Seiten jeweils kurz, auch für Kunden.
+- **Releases** warten, solange der nächtliche Lauf dauert (`aktualisieren.sh`).
+- **Nachsehen:** `sh deploy/server-updates.sh status`, die ganze Nacht mit
+  `journalctl -u apt-daily-upgrade.service --since yesterday`.
+- **Grenze:** Nach dem Betriebssystem-Update prüft niemand die Seiten von selbst. Nötige Neustarts, wartende Updates und
+  abgestürzte Container meldet `server-ereignisse.sh` ins Sicherheitszentrum.
 - Pakete, die der Anbieter zurückhält (`cloud-init`), bleiben zurück.
-- **Nicht dabei:** Programme in den Containern (PHP, Caddy, Keycloak, PostgreSQL) – nächster Abschnitt.
+- **Vor einem Rückfall** auf ein Release ohne diesen Ablauf (`release-zurueck.sh` auf einen Stand vor dem 29.12.2026):
+  `sh deploy/server-updates.sh aus`, sonst startet systemd dort vergeblich `nacht`, und es gibt keine Updates mehr.
 
 ## Images aktualisieren
 
-Alle fremden Container-Images sind über Version und Digest festgelegt (`tests/deploy/test_images.py` prüft das): ein Release holt
-so nie unbemerkt eine andere Fassung, und die CI prüft genau das, was der Server später nutzt. Sicherheitsupdates kommen
-deshalb nur über einen eigenen PR:
+Alle fremden Container-Images sind über Version und Digest festgelegt (`tests/deploy/test_images.py` prüft das): Es kommt nie
+unbemerkt eine andere Fassung, und die CI prüft genau das, was der Server später nutzt.
+
+### Neue Digests: täglich und ohne Klick (Inhaber 28.12.2026)
+
+`sicherheitsupdates.yml` sucht täglich neue Digests derselben Fassungen, legt einen Pull Request an, wartet auf die volle CI und
+führt ihn zusammen. Der Server spielt ihn in der Nacht ein (vorheriger Abschnitt). Der Release-Lauf wird dafür nicht vorgelegt.
+
+**Warum das vertretbar ist:** Ohne Freigabe geht nur live, was sich allein in den 64 Ziffern hinter `name:fassung@sha256:`
+unterscheidet. Das prüfen drei Stellen unabhängig mit `deploy/nur_images.py`: der Lauf vor dem Zusammenführen, die CI auf `main` und der
+Server – dieser mit der Fassung des aktiven, freigegebenen Stands. Liegt auf `main` nicht freigegebener Programmcode, wartet alles auf
+den nächsten Release. **Restrisiko:** Veröffentlicht ein Herausgeber ein manipuliertes Image unter derselben Fassung und
+besteht es alle Tests, ginge es ungesehen live. Den Rückfall löst nur ein Ausfall aus.
+
+**Schlüssel `UPDATE_TOKEN` einrichten oder erneuern** (nur Inhaber; läuft er ab, scheitert der tägliche Lauf und GitHub schreibt eine E-Mail):
+
+1. GitHub → Bild oben rechts → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* →
+   *Generate new token*. Name `STAFL Updates`, Ablauf höchstens ein Jahr, *Only select repositories* → `Wochenangebot`,
+   *Repository permissions*: **Contents** und **Pull requests** je *Read and write*, sonst nichts.
+2. Repository → *Settings* → *Environments* → `updates` (anlegen, falls es sie nicht gibt) → *Deployment branches and tags* →
+   *Selected branches and tags* → `main`. Keine Prüfer eintragen, sonst wartet der Lauf doch auf einen Klick.
+3. Dort *Add environment secret*: Name `UPDATE_TOKEN`, Wert einfügen. Den Schlüssel nirgends sonst ablegen.
+
+Mit diesen zwei Rechten kann der Schlüssel keinen Release freigeben und keine Workflow-Datei ändern. Ohne ihn arbeitet der Lauf wie
+früher: Pull Request vom Bot, „Approve workflows to run“ und Merge von Hand, einspielen trotzdem nachts.
+
+### Neue Fassungen: von Hand
+
+Neuere Fassungen (z. B. Keycloak 26.8.4 statt 26.8.2) meldet der tägliche Pull Request nur. Sie brauchen einen eigenen PR und einen Release:
 
 1. Aktuelle Fassung und Digest ermitteln, z. B. `docker buildx imagetools inspect caddy:2` (Zeile „Digest“, Version aus
    `CADDY_VERSION`) bzw. `docker buildx imagetools inspect php:8.3-apache`.

@@ -16,8 +16,7 @@ Fassung betrifft auch Prüfsummen und Downloads der CI (tests/oidc/umgebung.sh) 
   --quelle DATEI    Digests aus einer JSON-Datei {"name:fassung": "sha256:…"} statt aus den Registries (Tests)
   --wurzel ORDNER   anderes Repository-Verzeichnis (Tests)
 
-Wöchentlich ausgeführt vom Workflow .github/workflows/sicherheitsupdates.yml (Pull Request, Merge und Release wie immer
-nur durch den Inhaber). Netz: nur lesende Anfragen an die Registries (Docker Hub, quay.io), ohne Zugangsdaten.
+Täglich ausgeführt vom Workflow .github/workflows/sicherheitsupdates.yml (Pull Request; bei grüner CI ohne Klick live, siehe dort). Netz: nur lesende Anfragen an die Registries (Docker Hub, quay.io), ohne Zugangsdaten.
 """
 import argparse
 import json

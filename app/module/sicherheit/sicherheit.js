@@ -279,7 +279,7 @@
   }
   function bereitstellungKarte(r, ziel = '') {
     if (!r || !r.t) return karte('warn', 'Bereitstellung', 'ohne Freigabe', 'Release-Modus noch nicht eingerichtet', ziel);
-    return r.ok ? karte('ok', 'Bereitstellung', esc(String(r.sha || '').slice(0, 7)), `freigegeben · ${esc(zeit(r.t))} Uhr`, ziel)
+    return r.ok ? karte('ok', 'Bereitstellung', esc(String(r.sha || '').slice(0, 7)), `${esc(r.meldung || 'freigegeben')} · ${esc(zeit(r.t))} Uhr`, ziel)
       : karte('bad', 'Bereitstellung', esc(String(r.sha || '').slice(0, 7)), esc(r.meldung || 'letztes Release fehlgeschlagen'), ziel);
   }
   function verlaufSvg(tl) {

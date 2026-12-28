@@ -1,6 +1,8 @@
 # Release freigeben
 
 Neue Stände gehen nur live, wenn der Inhaber sie ausdrücklich freigibt. Die Freigabe ist ein Klick in GitHub.
+Einzige Ausnahme (Inhaber 28.12.2026): neue Digests derselben Container-Images. Sie kommen täglich von selbst nach `main` und
+gehen nachts nach der Sicherung live, ohne Release-Lauf ([Betrieb](entwickler/08-betrieb.md#images-aktualisieren)).
 
 ## Ablauf
 
@@ -18,7 +20,8 @@ Neue Stände gehen nur live, wenn der Inhaber sie ausdrücklich freigibt. Die Fr
 Von Hand starten geht weiterhin: Actions → **Release** → **Run workflow** (Branch `main`, Grund eintragen). Auch
 dann wartet der Lauf auf die Freigabe.
 
-**Keine Freigabeanfrage nach dem Merge?** Nur der automatische CI-Lauf nach dem Merge (Ereignis „push“) legt den Release
+**Keine Freigabeanfrage nach dem Merge?** Sind seit dem letzten Release nur Container-Updates dazugekommen, ist keine nötig (siehe
+oben). Sonst: Nur der automatische CI-Lauf nach dem Merge (Ereignis „push“) legt den Release
 vor. Wurde die CI auf `main` von Hand gestartet (Actions → CI → Run workflow) oder kam der automatische Lauf nicht,
 den Release wie oben von Hand starten – der Release prüft selbst, dass es für genau diesen Commit eine grüne CI gibt.
 CI-Läufe auf `main` brechen sich nicht gegenseitig ab, sondern warten aufeinander (`concurrency` in `ci.yml`).

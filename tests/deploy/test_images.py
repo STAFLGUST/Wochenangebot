@@ -32,7 +32,7 @@ if not (php and php[0] == dockerfile):
 
 ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
 # CI lädt die Images der zentralen Anmeldung aus der Compose-Datei (dieselbe Fassung); Digests stehen nie in Workflow-Dateien –
-# der wöchentliche Lauf „Sicherheitsupdates“ (werkzeuge/images_aktualisieren.py) darf sie mit dem GITHUB_TOKEN nicht ändern
+# der tägliche Lauf „Sicherheitsupdates“ (werkzeuge/images_aktualisieren.py) darf sie mit dem GITHUB_TOKEN nicht ändern
 anmeldung = ci.split("Betriebskonfiguration der zentralen Anmeldung prüfen")[1].split("\n\n")[0] if "Betriebskonfiguration der zentralen Anmeldung prüfen" in ci else ""
 if "deploy/anmeldung/docker-compose.anmeldung.yml" not in anmeldung or 'docker pull -q "$img"' not in anmeldung:
     fehler.append("CI lädt die Images der zentralen Anmeldung nicht aus deploy/anmeldung/docker-compose.anmeldung.yml (Auftrag „image“)")

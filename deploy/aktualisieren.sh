@@ -9,6 +9,11 @@ cd "${WA_BASIS:-/opt/wochenangebot}"   # überschreibbar nur für Tests
 if ! systemctl is-enabled --quiet wochenangebot-sicherung.timer 2>/dev/null; then
   sh deploy/sichern.sh || echo "Hinweis: Datensicherung fehlgeschlagen – Status im Bereich Sicherheit"
 fi
+# Nächtliche Updates (server-updates.sh: Sicherung, Container, Betriebssystem, Neustart) laufen allein: Ein Release dazwischen träfe auf
+# ein Docker, das gerade neu startet. Der Dienst ist bis zum Ende „activating“ (oneshot)
+if [ "$(systemctl show -p ActiveState --value apt-daily-upgrade.service 2>/dev/null || true)" = activating ]; then
+  echo "Nächtliche Updates laufen – nächster Versuch danach"; exit 0
+fi
 . deploy/release-gemeinsam.sh
 sperren -n || { echo "Ein anderer Lauf wechselt gerade den Stand – nächster Versuch beim nächsten Lauf"; exit 0; }
 # Gesamtfrist der Unit (einrichten.sh) auf älteren Servern nachtragen, kein Konsolenschritt nötig: ohne sie hielte ein hängender
