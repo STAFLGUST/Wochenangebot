@@ -17,7 +17,9 @@ CI (`.github/workflows/ci.yml`), Branchschutz und den Release-Prozess (`.github/
 1. **Nie direkt nach `main`.** Jede Änderung in einem eigenen Branch und als Pull Request. Zusammenführen und
    Releases freigeben ausschließlich die Verantwortlichen (derzeit: Inhaber des Kontos STAFLGUST).
 2. **Produktion nur über Release.** Der Server spielt nur vom Inhaber freigegebene Commits mit grüner CI ein
-   (Freigabe in der GitHub-Umgebung `produktion`, `docs/release-freigabe.md`).
+   (Freigabe in der GitHub-Umgebung `produktion`, `docs/release-freigabe.md`). Einzige Ausnahme (Inhaber 28.12.2026):
+   neue Digests derselben Container-Images, sonst keine Zeile – die führt der tägliche Lauf bei voller grüner CI selbst zusammen,
+   und der Server spielt sie nachts nach der Sicherung ein (`deploy/nur_images.py` entscheidet; nicht ausweiten).
    Server, Zugänge, Daten und Deploymentprozess werden nur mit ausdrücklicher Freigabe verändert.
    Ebenso nur mit Freigabe: DNS, Datenbankmigrationen, produktive Freigabe unfertiger Module.
 3. **Vor jeder Änderung:** betroffene Geschäftsregeln (`regeln/katalog.toml`) und Tests lesen; einen

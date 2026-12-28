@@ -312,8 +312,11 @@ jobs:
         run: sh tests/deploy/test_speicher.sh
       - name: Grundhärtung des Servers prüfen (deploy/server-pruefen.sh, nur lesend, mit Platzhaltern)
         run: sh tests/deploy/test_server_pruefen.sh
-      - name: Nächtliche Updates des Betriebssystems (deploy/server-updates.sh, mit echtem apt-config und systemd-analyze)
-        run: sh tests/deploy/test_server_updates.sh
+      - name: Nächtliche Updates (deploy/server-updates.sh, mit echtem apt-config und systemd-analyze) und Container-Updates ohne Klick
+        run: |
+          sh tests/deploy/test_server_updates.sh
+          python3 tests/deploy/test_nur_images.py
+          sh tests/deploy/test_updates_zusammenfuehren.sh
       - name: Server-Ereignisse ins Sicherheitszentrum (deploy/server-ereignisse.sh, mit Platzhaltern und echtem PHP)
         run: sh tests/deploy/test_server_ereignisse.sh
       - name: Externe Kopie der Datensicherung (deploy/sicherung-extern.sh) – mit echtem restic, lokal und über SFTP (sftp-server)
@@ -518,8 +521,25 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write   # Release-Lauf starten
+      contents: read
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0   # mit den Markierungen release-…
+          persist-credentials: false
+      - name: Seit dem letzten Release nur Container-Updates? Die spielt der Server nachts selbst ein
+        id: automatik
+        run: |
+          letzter=$(git tag --list 'release-*' --sort=-creatordate | head -1)
+          if [ -n "${letzter}" ] && images=$(python3 deploy/nur_images.py "$(git rev-parse "${letzter}^{commit}")" "${GITHUB_SHA}"); then
+            echo "nur_images=true" >> "${GITHUB_OUTPUT}"
+            { echo "### Keine Freigabe nötig: nur Container-Updates seit \`${letzter}\`"; echo '```'; echo "${images}"; echo '```'
+              echo "Der Server spielt sie ab 2 Uhr nach der Sicherung ein (deploy/server-updates.sh)."; } >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "Freigabe nötig: ${images:-kein früherer Release}"
+          fi
       - name: Release-Lauf starten (wartet auf Freigabe)
+        if: steps.automatik.outputs.nur_images != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}

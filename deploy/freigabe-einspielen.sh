@@ -6,6 +6,10 @@
 # automatisch eingespielt (zurück nur von Hand mit deploy/release-zurueck.sh).
 # Bricht ein Lauf mitten im Wechsel ab (Neustart, Stromausfall), holt der nächste Einspielen und Prüfung bzw. den Rückfall nach
 # (Vermerk .release-laeuft, release-gemeinsam.sh). Eine gemeinsame Sperre hält Notfall-Rückfall und Release auseinander.
+# Mit „automatik“ (nur vom nächtlichen Lauf, deploy/server-updates.sh): Container-Updates ohne Freigabe (Entscheidung des Inhabers
+# 28.12.2026). Ziel ist dann der neueste Stand von main – aber nur, wenn er sich vom aktiven Stand allein in den Digests
+# festgelegter Images unterscheidet (deploy/nur_images.py) und die CI genau diesen Inhalt vollständig geprüft hat. Liegt auch nur
+# eine Zeile Programmcode dazwischen, geschieht nichts. Ab der Sicherung derselbe Weg wie bei jedem Release, mit Rückfall.
 # Wird von aktualisieren.sh aufgerufen, sobald der Release-Modus eingerichtet ist
 # (deploy/release-modus-einrichten.sh). Ohne diese Einrichtung ändert sich nichts.
 #
@@ -34,7 +38,7 @@
 # container_erneuern (release-gemeinsam.sh). Die Prüfung nach dem Einspielen fragt dann zusätzlich die Mitarbeiter-Hosts ab
 # (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
 #
-# Für Tests überschreibbar: WA_BASIS, WA_API (GitHub-API), WA_HEALTH_URL, WA_HEALTH_HOST, WA_HEALTH_MA_URL, WA_HEALTH_MA_HOST,
+# Für Tests überschreibbar: WA_BASIS, WA_API (GitHub-API), WA_HEALTH_URL, WA_HEALTH_HOST, WA_HEALTH_MA_URL, WA_HEALTH_MA_HOST, WA_HEALTH_KC_URL,
 # WA_COMPOSE, WA_DOCKER, WA_SICHERN, WA_PAUSE (alle Pausen), WA_FRIST (Abruf; Sekunden)
 set -eu
 BASIS=${WA_BASIS:-/opt/wochenangebot}
@@ -49,6 +53,8 @@ HEALTH_URL=${WA_HEALTH_URL:-https://$DOMAIN}
 HEALTH_HOST=${WA_HEALTH_HOST:-$DOMAIN:443:127.0.0.1}
 HEALTH_MA_URL=${WA_HEALTH_MA_URL:-https://dashboard-stafl.de}       # Mitarbeiter-Hosts (nur mit Ergänzungsdatei der Anmeldung)
 HEALTH_MA_HOST=${WA_HEALTH_MA_HOST:-dashboard-stafl.de:443:127.0.0.1}
+# Keycloak direkt am Container (Port nur auf 127.0.0.1): über Caddy prüfte erst die IP-Freigabe, wer da fragt
+HEALTH_KC_URL=${WA_HEALTH_KC_URL:-http://127.0.0.1:8180/realms/mitarbeiter/.well-known/openid-configuration}
 # bunny vor dem Server (docs/bunny-cdn.md): Mit CDN_PFLICHT=1 nimmt Caddy auch Abrufe vom Server selbst nur mit dem Schlüssel an.
 # Die Prüfung schickt ihn wie bunny mit – über die Konfiguration auf der Standardeingabe, nicht in der Prozessliste.
 CDN_KEY=$(envwert CDN_SCHLUESSEL)
@@ -62,7 +68,9 @@ SICHERN_NEU="$BASIS/deploy/.sichern-release.sh"
 WERKZEUG_NEU="$BASIS/deploy/.dateien_sichern-release.py"
 trap 'rm -f "$SICHERN_NEU" "$WERKZEUG_NEU"' EXIT
 trap 'exit 1' HUP INT TERM
+AUTOMATIK=0; [ "${1:-}" != automatik ] || AUTOMATIK=1
 BAUEN=0
+HINWEIS=""   # Text am Status eines gelungenen Laufs, leer = vom Inhaber freigegeben
 HC_URL=$(envwert HC_DEPLOY_URL)
 
 [ -n "$REPO" ] && [ -n "$TOKEN" ] || { echo "Release-Modus: GITHUB_REPO oder GITHUB_TOKEN_LESEN fehlt in .env"; exit 1; }
@@ -101,6 +109,16 @@ gesund() { # Status-API, Angebot, Startseite und Eingabebereich wie ein Besucher
   done
   return 1
 }
+anmeldung_ok() { # Nur bei der Automatik: Nachts sieht niemand hin, deshalb muss auch die Anmeldung der Mitarbeiter wieder antworten.
+  # Keycloak braucht nach einem Neustart bis zu einer Minute, gewartet wird höchstens drei
+  [ "$AUTOMATIK" = 1 ] && anmeldung_aktiv || return 0
+  i=0
+  while [ $i -lt 60 ]; do
+    curl -fsS -o /dev/null -m 5 "$HEALTH_KC_URL" 2>/dev/null && return 0
+    i=$((i + 1)); pause 3
+  done
+  return 1
+}
 bereitstellen() { # Versionsnummern und Prüfliste aus dem aktiven Commit (Skript des aktiven Stands; ältere Stände bringen beides mit)
   [ -f deploy/bereitstellen.py ] || return 0
   python3 deploy/bereitstellen.py || echo "Hinweis: Bereitstellung (Versionsnummern/Prüfliste) unvollständig – nächster Versuch beim nächsten Lauf"
@@ -121,8 +139,8 @@ einspielen() { # sha vorher [zurueck]: Code wechseln; nur die betroffenen Contai
 vorwaerts() {
   vermerken "$AKTUELL" "$SHA" vor "$BAUEN" "$LAUF_ID"
   if einspielen "$SHA" "$AKTUELL"; then
-    if gesund; then
-      status true "$SHA" "$AKTUELL" "$LAUF_ID" ""
+    if gesund && anmeldung_ok; then
+      status true "$SHA" "$AKTUELL" "$LAUF_ID" "$HINWEIS"
       # Vorheriger Stand für den Notfall-Rückfall (release-zurueck.sh) nur in einer root-Datei außerhalb von daten/. Nur nach
       # erfolgreichem Release: ein gescheiterter oder abgelehnter Lauf ließe sonst den aktiven Stand als „vorher“ zurück, und der
       # Notfall-Rückfall fände den Stand davor nicht mehr
@@ -169,39 +187,70 @@ if vermerk_lesen; then
   echo "Abgebrochenes Einspielen von $SHA nachholen"; vorwaerts
 fi
 
-# 1. Neuester erfolgreicher, von Hand gestarteter Release-Lauf auf main – selbst nach Startzeit ausgewählt (nicht der erste
-#    Eintrag der Antwort: GitHub lieferte am 03.11.2026 einmalig einen vier Tage alten Lauf zuerst, der Server ging zurück)
-LAUF=$(api "actions/workflows/release.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20") || { echo "GitHub-API nicht erreichbar"; exit 1; }
-json() { python3 -c "import json,sys; d=json.load(sys.stdin); $1" ; }
-NEUESTER="l=[r for r in d.get('workflow_runs') or [] if r.get('path')=='.github/workflows/release.yml' and r.get('head_branch')=='main' and r.get('conclusion')=='success']; r=max(l, key=lambda r: (str(r.get('created_at') or ''), int(r.get('id') or 0))) if l else {}"
-SHA=$(printf '%s' "$LAUF" | json "$NEUESTER; print(r.get('head_sha',''))")
-LAUF_ID=$(printf '%s' "$LAUF" | json "$NEUESTER; print(r.get('id',''))")
-[ -n "$SHA" ] || exit 0                       # noch kein Release
-AKTUELL=$(git rev-parse HEAD)
-[ "$SHA" = "$AKTUELL" ] && exit 0             # schon live
 ABGELEHNT="$BASIS/.release-abgelehnt"
-[ "$SHA" = "$(cat "$ABGELEHNT" 2>/dev/null)" ] && exit 0   # schon einmal abgelehnt/zurückgesetzt → nicht erneut versuchen
-# Nie automatisch zurück: Ein Release, der älter ist als der aktive Stand (Vorgänger von HEAD), kann nur eine veraltete oder
-# falsch sortierte Antwort von GitHub sein (Release-Läufe starten immer auf dem neuesten main). Zurück geht es nur von Hand
-# (deploy/release-zurueck.sh). Nichts ändern, nur im Protokoll vermerken.
-if git merge-base --is-ancestor "$SHA" "$AKTUELL" 2>/dev/null; then
-  echo "Release $SHA ist älter als der aktive Stand $(git rev-parse --short HEAD) – nicht eingespielt (kein automatischer Rückschritt)"
-  exit 0
-fi
+json() { python3 -c "import json,sys; d=json.load(sys.stdin); $1" ; }
 nicht_jetzt() { status false "$AKTUELL" "$AKTUELL" "$LAUF_ID" "$1"; melden fail; echo "$1"; exit 1; }
 ablehnen() { echo "$SHA" > "$ABGELEHNT"; nicht_jetzt "$1"; }
-printf '%s' "$SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "Ungültige Commit-Kennung"; exit 1; }
 
-# 2. CI für genau diesen Commit erfolgreich? Die gefilterte Läufe-Suche der API liefert gelegentlich eine leere Liste für einen
-#    vorhandenen Lauf (.github/scripts/ci_nachweis.py): bis zu zweimal nachfragen und das Release danach nie dauerhaft sperren
-VERSUCH=1
-while :; do
-  CI=$(api "actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=20") || { echo "GitHub-API nicht erreichbar"; exit 1; }
-  N=$(printf '%s' "$CI" | json "print(sum(1 for r in d.get('workflow_runs', []) if r.get('head_branch')=='main' and r.get('conclusion')=='success'))")
-  [ "$N" -lt 1 ] || break
-  [ "$VERSUCH" -lt 3 ] || nicht_jetzt "Release $SHA ohne erfolgreiche CI – nicht eingespielt (nächster Versuch beim nächsten Lauf)"
-  VERSUCH=$((VERSUCH + 1)); pause 5
-done
+# 1. Neuester erfolgreicher, von Hand gestarteter Release-Lauf auf main – selbst nach Startzeit ausgewählt (nicht der erste
+#    Eintrag der Antwort: GitHub lieferte am 03.11.2026 einmalig einen vier Tage alten Lauf zuerst, der Server ging zurück)
+ziel_freigabe() {
+  LAUF=$(api "actions/workflows/release.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20") || { echo "GitHub-API nicht erreichbar"; exit 1; }
+  NEUESTER="l=[r for r in d.get('workflow_runs') or [] if r.get('path')=='.github/workflows/release.yml' and r.get('head_branch')=='main' and r.get('conclusion')=='success']; r=max(l, key=lambda r: (str(r.get('created_at') or ''), int(r.get('id') or 0))) if l else {}"
+  SHA=$(printf '%s' "$LAUF" | json "$NEUESTER; print(r.get('head_sha',''))")
+  LAUF_ID=$(printf '%s' "$LAUF" | json "$NEUESTER; print(r.get('id',''))")
+  [ -n "$SHA" ] || exit 0                       # noch kein Release
+  AKTUELL=$(git rev-parse HEAD)
+  [ "$SHA" = "$AKTUELL" ] && exit 0             # schon live
+  [ "$SHA" = "$(cat "$ABGELEHNT" 2>/dev/null)" ] && exit 0   # schon einmal abgelehnt/zurückgesetzt → nicht erneut versuchen
+  # Nie automatisch zurück: Ein Release, der älter ist als der aktive Stand (Vorgänger von HEAD), kann nur eine veraltete oder
+  # falsch sortierte Antwort von GitHub sein (Release-Läufe starten immer auf dem neuesten main). Zurück geht es nur von Hand
+  # (deploy/release-zurueck.sh). Nichts ändern, nur im Protokoll vermerken.
+  if git merge-base --is-ancestor "$SHA" "$AKTUELL" 2>/dev/null; then
+    python3 deploy/nur_images.py "$SHA" "$AKTUELL" >/dev/null 2>&1 && exit 0   # seit dem Release nur Container-Updates der Automatik
+    echo "Release $SHA ist älter als der aktive Stand $(git rev-parse --short HEAD) – nicht eingespielt (kein automatischer Rückschritt)"
+    exit 0
+  fi
+  printf '%s' "$SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "Ungültige Commit-Kennung"; exit 1; }
+
+  # 2. CI für genau diesen Commit erfolgreich? Die gefilterte Läufe-Suche der API liefert gelegentlich eine leere Liste für einen
+  #    vorhandenen Lauf (.github/scripts/ci_nachweis.py): bis zu zweimal nachfragen und das Release danach nie dauerhaft sperren
+  VERSUCH=1
+  while :; do
+    CI=$(api "actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=20") || { echo "GitHub-API nicht erreichbar"; exit 1; }
+    N=$(printf '%s' "$CI" | json "print(sum(1 for r in d.get('workflow_runs', []) if r.get('head_branch')=='main' and r.get('conclusion')=='success'))")
+    [ "$N" -lt 1 ] || break
+    [ "$VERSUCH" -lt 3 ] || nicht_jetzt "Release $SHA ohne erfolgreiche CI – nicht eingespielt (nächster Versuch beim nächsten Lauf)"
+    VERSUCH=$((VERSUCH + 1)); pause 5
+  done
+}
+
+# 1a. Ziel der Automatik: der neueste Stand von main, aber nur bei reinem Digest-Wechsel und mit vollständiger CI. Was nicht passt,
+#     ist kein Fehler: Es wartet auf die Freigabe bzw. auf die nächste Nacht. Ein grüner Lauf allein genügt nicht, verlangt wird sein
+#     Nachweis-Auftrag (wie .github/scripts/release-pruefen.sh): alles hier geprüft – der Name nennt dann den Inhalt (Git-Tree) – oder
+#     die Prüfung genau dieses Inhalts aus dem Pull Request übernommen. Den Auftrag vergibt ci.yml im Stand von $SHA; die ist
+#     dieselbe wie im aktiven, freigegebenen Stand, denn geändert sind nur Digests
+ziel_automatik() {
+  abholen
+  AKTUELL=$(git rev-parse HEAD); SHA=$(git rev-parse origin/main); LAUF_ID=""
+  [ "$SHA" != "$AKTUELL" ] || { echo "Container-Updates: nichts Neues"; exit 0; }
+  [ "$SHA" != "$(cat "$ABGELEHNT" 2>/dev/null)" ] || { echo "Container-Updates: $(git rev-parse --short "$SHA") wurde schon einmal zurückgenommen – nicht erneut"; exit 0; }
+  git merge-base --is-ancestor "$AKTUELL" "$SHA" || { echo "Container-Updates: aktiver Stand liegt nicht auf main – nichts eingespielt"; exit 0; }
+  IMAGES=$(python3 deploy/nur_images.py "$AKTUELL" "$SHA") || { echo "Container-Updates: main wartet auf die Freigabe des Inhabers ($IMAGES)"; exit 0; }
+  NACHWEIS="Vollständig geprüft (Stand $(git rev-parse "$SHA^{tree}"))"; export NACHWEIS
+  LAEUFE=$(api "actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=20" | json "print(*[r['id'] for r in d.get('workflow_runs') or [] if r.get('head_branch')=='main' and r.get('head_sha')=='$SHA' and r.get('conclusion')=='success'])") \
+    || { echo "GitHub-API nicht erreichbar"; exit 1; }
+  for id in $LAEUFE; do
+    if api "actions/runs/$id/jobs?filter=latest&per_page=100" | json "import os; sys.exit(not any(j.get('name') in (os.environ['NACHWEIS'], 'Prüfung aus Pull Request übernommen') and j.get('conclusion')=='success' for j in d.get('jobs') or []))"; then
+      echo "Container-Updates:"; echo "$IMAGES"
+      HINWEIS="Container-Updates automatisch eingespielt"
+      return 0
+    fi
+  done
+  echo "Container-Updates: CI für $(git rev-parse --short "$SHA") noch nicht vollständig – nächster Versuch in der nächsten Nacht"; exit 0
+}
+
+if [ "$AUTOMATIK" = 1 ]; then ziel_automatik; else ziel_freigabe; fi
 
 # 3. Commit holen und prüfen, dass er auf main liegt
 abholen

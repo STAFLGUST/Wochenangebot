@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-141 Dateien, 1458 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+143 Dateien, 1467 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -1266,6 +1266,15 @@ _LandMark-Daten (Land indigener Völker und lokaler Gemeinschaften, landmarkmap.
 - `aus_json(quelle, z)` – Testdaten: GeoJSON-FeatureCollection in Grad; properties wie in LandMark (iso_code, name, layer, …).
 - `main(argv)`
 
+## `deploy/nur_images.py`
+
+_Unterscheiden sich zwei Commits nur in den Digests festgelegter Container-Images? Grundlage der automatischen Container-Updates (Entscheidung des Inhabers 28.12.2026)_
+
+- `git(*a)`
+- `geaendert(alt, neu)` – [(Datei, Blob alt, Blob neu)]; ValueError, wenn etwas anderes als der Inhalt einer Datei geändert ist
+- `images(alt, neu)` – {(name:fassung, Digest alt): Digest neu}; ValueError mit dem Grund, wenn mehr geändert ist
+- `main(argv)`
+
 ## `deploy/protokoll-pruefen.php`
 
 _Protokoll-Prüfung, Teil im Container (Server-Werkzeug zu deploy/protokoll-pruefen.sh, Inhaber 30.11.2026)._
@@ -1393,6 +1402,16 @@ _Falle für Angriffswerkzeuge (Caddyfile, Abschnitt „falle“) mit echtem Cadd
 _Container-Images fest über Digest (Sicherheitsdurchsicht 26.10.2026, Befund 12): jedes fremde Image in den Compose-Dateien und im Dockerfile ist mit @sha256 festgelegt – ein Release holt so nie unbemerkt eine andere …_
 
 - `images(pfad)`
+
+## `tests/deploy/test_nur_images.py`
+
+_Test von deploy/nur_images.py_
+
+- `check(name, bedingung, info)`
+- `git(*a)`
+- `schreiben(name, inhalt)`
+- `fall(tun)` – (Ende, Ausgabe) für einen Commit mit genau dieser Änderung
+- `beide(neu)`
 
 ## `tests/deploy/test_zwischenspeichern.py`
 

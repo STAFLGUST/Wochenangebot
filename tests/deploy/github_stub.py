@@ -28,6 +28,11 @@ class H(BaseHTTPRequestHandler):
             H.ci_abfragen = H.ci_abfragen + 1 if st.get('ci_leer') else 0
             da = sha in st.get('ci_ok', []) and (not st.get('ci_leer') or H.ci_abfragen > st['ci_leer'])
             runs = [{'id': 2, 'head_sha': sha, 'head_branch': 'main', 'event': 'push', 'conclusion': 'success'}] if da else []
+        elif u.path.endswith('/actions/runs/2/jobs'):
+            # Aufträge des CI-Laufs: „auftraege“ (nur für die Automatik von Bedeutung)
+            jobs = [{'name': n, 'conclusion': c} for n, c in st.get('auftraege', [])]
+            body = json.dumps({'total_count': len(jobs), 'jobs': jobs}).encode()
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(body); return
         else:
             self.send_response(404); self.end_headers(); return
         body = json.dumps({'total_count': len(runs), 'workflow_runs': runs}).encode()

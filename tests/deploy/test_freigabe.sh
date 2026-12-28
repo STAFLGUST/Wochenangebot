@@ -10,7 +10,8 @@
 # (deploy/release-zurueck.sh) mit Container-Neustart bei geänderter Konfiguration, gemerktem bzw. neu gebautem Image;
 # Bereitstellung (deploy/bereitstellen.py): Versionsnummern und Prüfliste aus genau dem eingespielten Commit, auch nach
 # Rückfall, neue Adresse bei geänderter Datei, fehlende Liste/Nummern nachgeholt, Übergang von und zu Ständen mit Liste;
-# abgebrochene Läufe (Neustart, Docker-Fehler) holt der nächste nach, Release und Notfall-Rückfall laufen nie gleichzeitig.
+# abgebrochene Läufe (Neustart, Docker-Fehler) holt der nächste nach, Release und Notfall-Rückfall laufen nie gleichzeitig;
+# Container-Updates ohne Freigabe („automatik“): nur reine Digest-Wechsel mit vollständiger CI für genau diesen Inhalt.
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 T=$(mktemp -d)
@@ -82,8 +83,8 @@ python3 "$REPO/tests/deploy/github_stub.py" $API_PORT "$T/state.json" & API_PID=
 sleep 1
 # Mitarbeiter-Hosts (nur mit COMPOSE_FILE der Anmeldung geprüft): dieselbe Testseite; MA_URL_TEST=… simuliert einen Ausfall
 lauf() { WA_BASIS="$B" WA_API="${API_TEST:-http://127.0.0.1:$API_PORT}" WA_HEALTH_URL="http://127.0.0.1:$WEB_PORT" WA_HEALTH_HOST="test.local:80:127.0.0.1" \
-         WA_HEALTH_MA_URL="${MA_URL_TEST:-http://127.0.0.1:$WEB_PORT}" WA_HEALTH_MA_HOST="test.local:80:127.0.0.1" \
-         WA_PAUSE="${PAUSE_TEST:-0.2}" WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/${SKRIPT:-freigabe-einspielen.sh}" > "${AUS:-$T/out.txt}" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
+         WA_HEALTH_MA_URL="${MA_URL_TEST:-http://127.0.0.1:$WEB_PORT}" WA_HEALTH_MA_HOST="test.local:80:127.0.0.1" WA_HEALTH_KC_URL="${KC_URL_TEST:-http://127.0.0.1:$WEB_PORT/}" \
+         WA_PAUSE="${PAUSE_TEST:-0.2}" WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/${SKRIPT:-freigabe-einspielen.sh}" ${ARG_TEST:-} > "${AUS:-$T/out.txt}" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
 # manueller Notfall-Rückfall mit denselben Ersatzbefehlen
 zurueck() { WA_COMPOSE="sh $T/compose.sh" WA_DOCKER="sh $T/docker.sh" sh "$B/deploy/release-zurueck.sh" > "$T/out.txt" 2>&1; rc=$?; [ -z "${DEBUG:-}" ] || { echo "--- rc=$rc"; cat "$T/out.txt"; }; return $rc; }
 kopf() { git -C "$B" rev-parse HEAD; }
@@ -558,6 +559,55 @@ zurueck || true
 ok "Notfall-Rückfall auf den Stand mit Liste: dessen Liste und Seiten wieder aktiv" '[ "$(kopf)" = "$ALT_SHA" ] && git -C "$B" diff --quiet HEAD && ! grep -q "aus Commit" "$LISTE" \
   && [ -z "$(git -C "$B" status --porcelain --ignored -- app/api/lib)" ]'
 H_SHA=$ALT_SHA   # aktueller Stand für die folgenden Prüfungen
+
+# ---------- Container-Updates ohne Freigabe (nächtlicher Lauf, deploy/server-updates.sh → freigabe-einspielen.sh automatik) ----------
+digest() { grep -oE 'php:8\.3-apache@sha256:[0-9a-f]{64}' "$T/src/docker-compose.yml" | cut -d: -f3; }
+neue_digests() { printf "cd '%s' && git grep -l %s | xargs sed -i s/%s/%s/g" "$T/src" "$(digest)" "$(digest)" "$1"; }   # wie werkzeuge/images_aktualisieren.py
+stand_json() { printf '{"release":"%s","ci_ok":["%s","%s"],"auftraege":[["%s","%s"]]}' "$1" "$1" "$2" "$3" "$4" > "$T/state.json"; }
+auto() { ARG_TEST=automatik lauf; }
+letzte() { find "$B/sicherungen" -maxdepth 1 -name 'daten-*.tar.gz' | sort | tail -1; }   # Zahl bleibt gleich: 30 werden behalten
+nachweis() { echo "Vollständig geprüft (Stand $(git -C "$T/src" rev-parse "$1^{tree}"))"; }
+AB_SHA=$(commit automatik-basis x "echo '<!-- basis -->' >> '$T/src/app/index.html'")
+printf 'COMPOSE_FILE=docker-compose.yml:deploy/anmeldung/docker-compose.anmeldung.yml\n' >> "$B/.env"
+stand_json "$AB_SHA" "$AB_SHA" - -; lauf || true
+auto; ok "Automatik ohne neuen Stand: nichts zu tun" '[ "$(kopf)" = "$AB_SHA" ] && grep -q "nichts Neues" "$T/out.txt"'
+AD_SHA=$(commit neue-digests x "$(neue_digests "$(printf 'd%.0s' $(seq 64))")")
+stand_json "$AB_SHA" "$AD_SHA" "$(nachweis "$AD_SHA")" success; lauf
+ok "neue Digests auf main ohne Freigabe: der normale Lauf spielt sie nicht ein" '[ "$(kopf)" = "$AB_SHA" ] && [ ! -s "$T/out.txt" ]'
+T0=$(st t); export T0
+stand_json "$AB_SHA" "$AB_SHA" "$(nachweis "$AD_SHA")" success; auto
+ok "Automatik, CI noch nicht fertig: nichts eingespielt, kein Fehlerstatus" '[ "$(kopf)" = "$AB_SHA" ] && grep -q "noch nicht vollständig" "$T/out.txt" && [ "$(st t)" = "$T0" ] && [ "$(cat "$B/.release-abgelehnt" 2>/dev/null)" != "$AD_SHA" ]'
+stand_json "$AB_SHA" "$AD_SHA" "Statische Prüfungen" success; auto
+ok "Automatik, grüner CI-Lauf ohne Nachweis der vollständigen Prüfung: nichts eingespielt" '[ "$(kopf)" = "$AB_SHA" ] && grep -q "noch nicht vollständig" "$T/out.txt"'
+stand_json "$AB_SHA" "$AD_SHA" "$(nachweis "$AB_SHA")" success; auto
+ok "Automatik, Prüfung für einen anderen Inhalt: nichts eingespielt" '[ "$(kopf)" = "$AB_SHA" ]'
+stand_json "$AB_SHA" "$AD_SHA" "$(nachweis "$AD_SHA")" failure; auto
+ok "Automatik, Prüfung gescheitert: nichts eingespielt" '[ "$(kopf)" = "$AB_SHA" ]'
+stand_json "$AB_SHA" "$AD_SHA" "$(nachweis "$AD_SHA")" success; LETZTE=$(letzte); export LETZTE; auto
+ok "Automatik: geprüfte neue Digests gehen ohne Freigabe live, mit Sicherung, neuem Anwendungs-Image und neuen Containern" '[ "$(kopf)" = "$AD_SHA" ] && [ "$(st ok)" = True ] \
+  && [ "$(letzte)" != "$LETZTE" ] && grep -q "^compose build --pull app" "$T/out.txt" && grep -qx "compose up -d --force-recreate" "$T/out.txt" && grep -q "^php:8.3-apache .* → dddddddddddd$" "$T/out.txt"'
+ok "Automatik: im Modul Sicherheit als automatisch erkennbar, Rückfallstand gemerkt" 'st meldung | grep -q "automatisch" && [ "$(cat "$B/.release-vorher")" = "$AB_SHA" ]'
+lauf; ok "normaler Lauf danach: bleibt auf dem neuen Stand, ohne alle 2 Minuten etwas zu melden" '[ "$(kopf)" = "$AD_SHA" ] && [ ! -s "$T/out.txt" ]'
+AC_SHA=$(commit code-und-mehr x "echo '<!-- Programmcode -->' >> '$T/src/app/index.html'")
+stand_json "$AB_SHA" "$AC_SHA" "Prüfung aus Pull Request übernommen" success; auto
+ok "Automatik, Programmcode auf main: nie ohne Freigabe, auch mit grüner CI" '[ "$(kopf)" = "$AD_SHA" ] && grep -q "wartet auf die Freigabe des Inhabers" "$T/out.txt"'
+AE_SHA=$(commit digests-nach-code x "$(neue_digests "$(printf 'e%.0s' $(seq 64))")")
+stand_json "$AB_SHA" "$AE_SHA" "$(nachweis "$AE_SHA")" success; auto
+ok "Automatik, neue Digests hinter nicht freigegebenem Programmcode: nehmen ihn nicht mit" '[ "$(kopf)" = "$AD_SHA" ] && grep -q "wartet auf die Freigabe" "$T/out.txt"'
+stand_json "$AE_SHA" "$AE_SHA" - -; lauf || true
+ok "nach der Freigabe geht beides live, wieder als freigegeben" '[ "$(kopf)" = "$AE_SHA" ] && [ -z "$(st meldung)" ]'
+AF_SHA=$(commit defekte-digests x "$(neue_digests "$(printf 'f%.0s' $(seq 64))")")
+stand_json "$AE_SHA" "$AF_SHA" "Prüfung aus Pull Request übernommen" success; RC=0; KC_URL_TEST="http://127.0.0.1:9/" PAUSE_TEST=0.02 auto || RC=$?
+ok "Automatik, Anmeldung antwortet danach nicht: zurück auf den alten Stand" '[ "$RC" = 1 ] && [ "$(kopf)" = "$AE_SHA" ] && [ "$(st ok)" = False ] && [ "$(cat "$B/.release-abgelehnt")" = "$AF_SHA" ]'
+auto; ok "… und nicht jede Nacht erneut" '[ "$(kopf)" = "$AE_SHA" ] && grep -q "schon einmal zurückgenommen" "$T/out.txt"'
+printf '#!/bin/sh\n[ "$1" = show ] && echo activating\nexit 0\n' > "$T/systemctl"
+AG_SHA=$(commit waehrend-der-nacht x "echo '<!-- nacht -->' >> '$T/src/app/index.html'")
+stand_json "$AG_SHA" "$AG_SHA" - -; touch "$B/.release-modus"; PATH="$T:$PATH" SKRIPT=aktualisieren.sh lauf
+ok "Release während der nächtlichen Updates: wartet deren Ende ab" '[ "$(kopf)" = "$AE_SHA" ] && grep -q "Nächtliche Updates laufen" "$T/out.txt"'
+printf '#!/bin/sh\n[ "$1" = show ] && echo inactive\nexit 0\n' > "$T/systemctl"
+PATH="$T:$PATH" SKRIPT=aktualisieren.sh lauf || true
+ok "… danach geht er live" '[ "$(kopf)" = "$AG_SHA" ]'
+cp "$T/env.ohne" "$B/.env"; H_SHA=$AG_SHA
 
 # Active SQLite must never be silently opened by an old file-only release.
 # … der Release ändert zugleich das Image (COMPOSE_FILE aktiv): abgelehnt vor Bau, Sicherung und Umtaggen – sonst liefe der
