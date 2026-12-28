@@ -376,14 +376,20 @@ function ablage_teil(string $bereich, string $nutzerId, array $ziel, array $b, b
     }
     return $ablegen ? ablage_fertig_ablegen($bereich, $nutzerId, $upload) : ['fertig' => true, 'upload' => $upload, 'ziel' => $meta['ziel']];
 }
+/* Angaben eines fertigen Uploads, der noch auf ablage_fertig_ablegen() wartet – oder null (abgelaufen, schon übernommen, fremd) */
+function ablage_fertiger_upload(string $bereich, string $nutzerId, string $upload): ?array
+{
+    $ordner = ablage_teile_ordner();
+    $meta = preg_match('/^[0-9a-f]{24}$/D', $upload) && is_file("$ordner/$upload.tmp") ? json_decode((string)@file_get_contents("$ordner/$upload-meta.tmp"), true) : null;
+    return is_array($meta) && !empty($meta['fertig']) && ($meta['nutzer'] ?? '') === $nutzerId && ($meta['bereich'] ?? '') === ablage_bereich($bereich) ? $meta : null;
+}
 /* Fertigen Upload (ablage_teil mit $ablegen = false) in die Ablage übernehmen – nur für den Nutzer, der ihn hochgeladen hat.
    Rückgabe wie ablage_teil: ['fertig', 'ziel', 'datei' => id, name, art, mime, groesse, sha256]; unbekannt oder abgelaufen → InvalidArgumentException. */
 function ablage_fertig_ablegen(string $bereich, string $nutzerId, string $upload): array
 {
     $ordner = ablage_teile_ordner();
-    $meta = preg_match('/^[0-9a-f]{24}$/D', $upload) && is_file("$ordner/$upload.tmp") ? json_decode((string)@file_get_contents("$ordner/$upload-meta.tmp"), true) : null;
-    if (!is_array($meta) || empty($meta['fertig']) || ($meta['nutzer'] ?? '') !== $nutzerId || ($meta['bereich'] ?? '') !== ablage_bereich($bereich))
-        throw new InvalidArgumentException('Der Upload ist abgelaufen. Bitte die Datei erneut hochladen.');
+    $meta = ablage_fertiger_upload($bereich, $nutzerId, $upload);
+    if ($meta === null) throw new InvalidArgumentException('Der Upload ist abgelaufen. Bitte die Datei erneut hochladen.');
     try {
         $id = ablage_neue_id();
         $ziel = ablage_pfad($bereich, $id);
@@ -463,6 +469,26 @@ function ablage_senden(string $bereich, string $id, string $name, string $mime):
     header('Cache-Control: private, no-store');
     header('X-Content-Type-Options: nosniff');
     header("Content-Security-Policy: sandbox; default-src 'none'");
+    while (ob_get_level() > 0) ob_end_clean();
+    readfile($p);
+    exit;
+}
+
+/* Bild für die Anzeige in der Seite (<img>) senden und beenden. Anders als bei ablage_senden darf der Browser es behalten, fragt
+   aber bei jeder Anzeige nach (ETag = Kennung, eine Datei der Ablage ändert sich nie): Die Rechte prüft die Aktion also jedes Mal,
+   übertragen wird das Bild nur einmal. „private“: ein CDN speichert es nie. */
+function ablage_bild_senden(string $bereich, string $id, string $mime): void
+{
+    $p = ablage_pfad($bereich, $id);
+    if (!is_file($p)) fail('Die Datei fehlt in der Ablage.', 404);
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();   // sonst laden die Bilder einer Liste nacheinander
+    header('Cache-Control: private, no-cache');
+    header('ETag: "' . $id . '"');
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: sandbox; default-src 'none'");
+    if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === '"' . $id . '"') { http_response_code(304); exit; }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . filesize($p));
     while (ob_get_level() > 0) ob_end_clean();
     readfile($p);
     exit;

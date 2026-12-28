@@ -374,7 +374,7 @@ class EchtesRegelwerk(unittest.TestCase):
         rw = regeln.laden(WURZEL)
         kacheln = [m["id"] for m in rw.modulliste if m.get("dashboard")]
         # Startumfang (Pflichtmodule) plus die vom Inhaber angelegten Module HR, Marketing, Controlling, Sicherheit
-        self.assertEqual(set(kacheln), {"angebot", "bestand", "leergut", "crm", "rewe", "qs", "einkauf", "containerimport", "import", "verwaltung", "hr", "marketing", "controlling", "sicherheit", "versand"})
+        self.assertEqual(set(kacheln), {"angebot", "bestand", "leergut", "crm", "rewe", "qs", "einkauf", "containerimport", "import", "verwaltung", "hr", "marketing", "controlling", "hausmeister", "sicherheit", "versand"})
         self.assertTrue(set(rw.module["dashboard"]["pflichtmodule"]) <= set(kacheln))
         # Container-Import (Reiter EUDR): Entscheidung des Inhabers 18.11.2026 „gleich Vollgas“ (Keycloak-Client, Caddy, produktiv
         # mit dem Merge) – eigener Host mit DNS

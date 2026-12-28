@@ -1,0 +1,221 @@
+/* STAFL-Plattform · Modul Hausmeister – Gestaltung „C2“ (Designvorschlag vom Inhaber freigegeben 28.12.2026, Variante A „Liste“)
+   Rahmen, Seitenleiste und alle Farben kommen aus ../../assets/rahmen.css (--r-*), Knöpfe (.btn) und die Grundform der Fenster
+   aus ../../assets/app.css. Hier nur, was es nur in diesem Modul gibt: die Liste (am PC eine Tabelle mit Spalten, am Handy
+   Karten nach Eile), die eigenen Meldungen, die Aufgabe mit Fotos und Verlauf und die Formulare mit den Fotoknöpfen.
+   Die Liste richtet sich nach der Breite ihres Platzes (@container), nicht des Bildschirms. */
+body.hm { line-height: 1.45; }
+.hm .r-i { width: 18px; height: 18px; }
+.hm-main { flex: 1; }
+.hm .btn { border-radius: 999px; }
+.hm .dlg-head .btn.icon { border-radius: 9px; }
+#hm-app { display: flex; flex-direction: column; gap: 24px; }   /* Reiter auf derselben Höhe wie in den übrigen Modulen */
+@media (max-width: 900px) { #hm-app { gap: 16px; } }
+#hm-app[hidden] { display: none; }
+.hm-login { box-sizing: border-box; width: 100%; max-width: 420px; margin: 10vh auto 0; padding: 32px 28px; text-align: center; background: var(--r-flaeche); border: 1px solid var(--r-linie); border-radius: 16px; box-shadow: var(--r-schatten); }
+.hm-login[hidden] { display: none; }
+.hm-login h1 { margin: 10px 0 6px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.hm-login p { margin: 0 0 20px; color: var(--r-text-2); font-size: 14px; }
+.hm .hm-login-i { width: 28px; height: 28px; color: var(--r-akzent-text); }
+.hm-fehler { max-width: 640px; margin: 10vh auto 0; padding: 12px 16px; border-radius: 12px; background: var(--r-flaeche); border: 1px solid var(--r-linie-2); color: var(--r-akzent-text); }
+.hm-marke { display: inline-block; padding: 2px 9px; border-radius: 7px; font-size: 13px; font-weight: 600; line-height: 1.5; white-space: nowrap; background: var(--r-neutral-bg); color: var(--r-neutral); }
+.hm-marke.ok { background: var(--r-ok-bg); color: var(--r-ok); }
+.hm-marke.warn { background: var(--r-warn-bg); color: var(--r-warn); }
+.hm-marke.rot { background: var(--r-rot-bg); color: var(--r-rot); }
+.hm small { display: block; font-size: 13px; color: var(--r-leise); }
+.hm small.rot { color: var(--r-rot); font-weight: 600; }
+
+/* Reiter und Filter */
+.hm-leiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.hm-leiste:not(:has(> :not([hidden]))) { display: none; }
+.hm-reiter { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--r-neutral-bg); }
+.hm-reiter[hidden] { display: none; }
+.hm-reiter button { height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--r-text-2); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.hm-reiter button[hidden] { display: none; }
+.hm-reiter button[aria-selected="true"] { background: var(--r-flaeche); color: var(--r-text); box-shadow: var(--r-schatten-aktiv); }
+.hm-zahl { margin-left: 3px; font-weight: 500; color: var(--r-leise); font-variant-numeric: tabular-nums; }
+.hm-filter { display: flex; gap: 10px; }
+.hm-filter[hidden], .hm-filter > [hidden] { display: none; }
+.hm-filter select, .hm-filter input { box-sizing: border-box; height: 40px; padding: 0 12px; border: 1px solid var(--r-feld-rand); border-radius: 10px; color: var(--r-text); font: inherit; font-size: 14px; }
+.hm-filter input { width: 230px; border-color: var(--r-suche-rand); }
+
+/* Liste: eine Zeile je Aufgabe, am PC mit Spalten */
+.hm-inhalt { container-type: inline-size; }
+.hm-liste { background: var(--r-flaeche); border: 1px solid var(--r-linie); border-radius: 16px; overflow: hidden; }
+.hm-kopf, .hm-zeile { display: grid; grid-template-columns: minmax(0, 1fr) 150px 130px 140px 170px; gap: 0 16px; align-items: center; padding: 11px 16px; }
+.hm-liste.erledigt :is(.hm-kopf, .hm-zeile) { grid-template-columns: minmax(0, 1fr) 150px 170px 170px; }
+.hm-kopf { font-size: 13px; font-weight: 600; color: var(--r-leise); background: var(--r-flaeche-2); border-bottom: 1px solid var(--r-linie); }
+.hm-liste h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }   /* am PC steht die Eile in ihrer Spalte */
+.hm-liste ul { list-style: none; margin: 0; padding: 0; }
+.hm-liste section + section, .hm-liste li + li { border-top: 1px solid var(--r-linie); }
+.hm-zeile { color: var(--r-text); font-size: 14px; text-decoration: none; }
+.hm-zeile:hover { background: var(--r-flaeche-2); color: var(--r-text); }
+.hm-zeile:focus-visible { box-shadow: inset var(--r-fokus); }
+.hm-was { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.hm-was > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.hm-was b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.hm-bild { flex: none; width: 64px; height: 52px; border-radius: 9px; object-fit: cover; background: var(--r-neutral-bg); }
+.hm-bild.leer { display: grid; place-items: center; color: var(--r-zart); }
+.hm-zeile .hm-klein { display: none; }
+@container (max-width: 820px) {
+  .hm-kopf, .hm-zeile > span:not(.hm-was, .hm-sp-stand) { display: none; }
+  .hm-liste, .hm-liste.erledigt { background: none; border: 0; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 18px; }
+  .hm-liste h2 { position: static; width: auto; height: auto; clip-path: none; margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .hm-liste h2.rot { color: var(--r-rot); }
+  .hm-liste ul { background: var(--r-flaeche); border: 1px solid var(--r-linie); border-radius: 16px; overflow: hidden; }
+  .hm-liste section + section { border: 0; }
+  .hm-zeile, .hm-liste.erledigt .hm-zeile { display: flex; gap: 10px; padding: 10px; }
+  .hm-was { flex: 1; gap: 12px; }
+  .hm-was b { font-size: 16px; }
+  .hm-bild { width: 60px; height: 60px; border-radius: 10px; }
+  .hm-zeile .hm-lang { display: none; }
+  .hm-zeile .hm-klein { display: block; font-size: 14px; color: var(--r-text-2); }
+  .hm-sp-stand:has(.offen) { display: none; }   /* „Offen“ ist der Normalfall – am Handy zählt nur die Abweichung */
+}
+.hm-leer { margin: 0; padding: 28px 20px; border: 1px solid var(--r-linie); border-radius: 16px; background: var(--r-flaeche); color: var(--r-text-2); text-align: center; }
+.hm-mehr { margin: 14px auto 0; display: flex; }
+
+/* Meine Meldungen: Karten mit vorher/nachher */
+.hm-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
+.hm-karte { background: var(--r-flaeche); border: 1px solid var(--r-linie); border-radius: 16px; overflow: hidden; }
+.hm-karte > a { display: block; color: var(--r-text); text-decoration: none; }
+.hm-karte > a:focus-visible { box-shadow: inset var(--r-fokus); }
+.hm-paar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+.hm-paar figure { position: relative; margin: 0; }
+.hm-paar img { display: block; width: 100%; height: 118px; object-fit: cover; }
+.hm-paar figcaption { position: absolute; left: 8px; bottom: 8px; padding: 2px 9px; border-radius: 999px; background: rgba(18, 16, 17, .78); color: #fff; font-size: 12.5px; font-weight: 600; }
+.hm-karte-text { display: flex; gap: 12px; padding: 12px 14px; }
+.hm-karte-text .hm-bild { width: 60px; height: 60px; border-radius: 10px; }
+.hm-karte-text > div { flex: 1; min-width: 0; }
+.hm-karte-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.hm-karte h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.hm-karte p { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 14px; color: var(--r-text-2); }
+.hm-karte > .btn { display: flex; width: calc(100% - 28px); height: 44px; margin: 0 14px 14px; justify-content: center; }
+
+/* Fenster */
+body.hm dialog.modal { border: 1px solid var(--r-linie-2); border-radius: 16px; background: var(--r-flaeche); color: var(--r-text); box-shadow: var(--r-schatten-menue); font-family: var(--font); animation: none; }
+body.hm dialog.hm-gross { width: min(980px, calc(100vw - 32px)); }
+body.hm dialog.hm-schmal { width: min(480px, calc(100vw - 32px)); }
+.hm .dlg-head { align-items: center; border-color: var(--r-linie); }
+.hm .dlg-head p { color: var(--r-text-2); font-size: 14px; }
+.hm .dlg-head h2 { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.hm .dlg-foot { align-items: center; border-color: var(--r-linie); }
+.hm .dlg-foot .btn { height: 40px; }
+.hm-titel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.hm-zwei { display: flex; padding: 0; }
+.hm-galerie { flex: 1 1 440px; min-width: 0; box-sizing: border-box; padding: 20px 0 20px 22px; }
+.hm-galerie > a { position: relative; display: block; border-radius: 12px; overflow: hidden; }
+.hm-galerie > a > img { display: block; width: 100%; height: 330px; object-fit: cover; background: var(--r-neutral-bg); }
+.hm-galerie > a > span { position: absolute; right: 10px; bottom: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(18, 16, 17, .78); color: #fff; font-size: 13px; font-weight: 600; }
+.hm-streifen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.hm-streifen button { padding: 0; border: 2px solid transparent; border-radius: 11px; background: none; cursor: pointer; }
+.hm-streifen button[aria-current="true"] { border-color: var(--r-m-wrench); }
+.hm-streifen img { display: block; width: 72px; height: 56px; border-radius: 8px; object-fit: cover; }
+.hm-angaben { flex: 1 1 400px; min-width: 0; box-sizing: border-box; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+.hm-angaben p { margin: 0; overflow-wrap: anywhere; }
+.hm-angaben .hm-text { font-size: 15px; white-space: pre-line; }
+.hm-angaben .hm-wo { color: var(--r-text-2); }
+.hm-verlauf { list-style: none; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--r-linie); display: flex; flex-direction: column; gap: 12px; }
+.hm-verlauf li { display: flex; gap: 11px; font-size: 14px; }
+.hm-verlauf li > div { min-width: 0; overflow-wrap: anywhere; }
+.hm-verlauf .hm-notiz { white-space: pre-line; }
+.hm-kuerzel { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--r-neutral-bg); color: var(--r-text-2); font-size: 11.5px; font-weight: 600; }
+.hm-laedt { margin: 0; padding: 40px 22px; min-height: 160px; color: var(--r-leise); }
+.hm-schnell { margin-top: auto; display: flex; gap: 8px; align-items: flex-end; }
+.hm-schnell label { flex: 1; min-width: 0; }
+.hm-links { display: flex; gap: 14px; margin-right: auto; }
+.hm-link { padding: 0; border: 0; background: none; color: var(--r-akzent-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.hm-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hm-schmal-nur { display: none; }
+
+/* Formulare */
+.hm-felder { display: flex; flex-direction: column; gap: 18px; }
+.hm-felder > [hidden] { display: none; }
+.hm-feld { display: flex; flex-direction: column; gap: 6px; }
+.hm-feld > span, .hm-wahl legend, .hm-name { margin: 0; padding: 0; font-size: 14px; font-weight: 600; }
+.hm-name { margin-bottom: 8px; }
+.hm-feld i { font-style: normal; font-weight: 400; color: var(--r-leise); }
+.hm-feld :is(input, select, textarea) { box-sizing: border-box; width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--r-feld-rand); border-radius: 10px; color: var(--r-text); font: inherit; font-size: 15px; }
+.hm-feld textarea { resize: vertical; }
+.hm-feld :is(input, select, textarea):focus-visible { border-color: var(--r-feld-rand-aktiv); }
+.hm-wahl { min-width: 0; margin: 0; padding: 0; border: 0; }
+.hm-wahl legend { margin-bottom: 6px; }
+.hm-wahl > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hm-wahl label { display: grid; place-items: center; min-height: 44px; padding: 2px 6px; box-sizing: border-box; border: 1px solid var(--r-linie-2); border-radius: 10px; background: var(--r-flaeche); color: var(--r-text-2); font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer; }
+.hm-wahl label:has(:checked) { border-color: var(--r-feld-akzent); background: var(--r-feld); color: var(--r-text); }
+.hm-wahl label.rot:has(:checked) { border-color: var(--r-rot); background: var(--r-rot-bg); color: var(--r-rot); }
+.hm-wahl label:has(:focus-visible) { box-shadow: var(--r-feld-fokus); }
+.hm-felder summary { color: var(--r-akzent-text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.hm-felder details[open] { display: flex; flex-direction: column; }
+.hm-felder details .hm-feld { margin-top: 14px; }
+.hm-hinweis { margin: -8px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--r-warn-bg); font-size: 14px; overflow-wrap: anywhere; }
+.hm-meldung { margin: 0; color: var(--r-rot); font-size: 14px; font-weight: 500; }
+.hm-meldung:empty { display: none; }
+dialog[data-busy] .dlg-foot .hm-meldung { color: var(--r-text-2); }
+dialog[data-busy] :is(.btn, .hm-link) { opacity: .5; pointer-events: none; }
+.dlg-foot .hm-meldung { flex: 1 1 100%; }
+.hm-bescheid { order: 3; flex: 1 1 100%; margin: 0; text-align: right; font-size: 13.5px; color: var(--r-text-2); }
+.hm-bescheid:empty { display: none; }
+
+/* Fotos auswählen (fotos.js) */
+.hm-fotoknoepfe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hm-fotoknopf { min-height: 88px; box-sizing: border-box; padding: 8px; border: 1px solid var(--r-linie-2); border-radius: 14px; background: var(--r-flaeche); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; text-align: center; cursor: pointer; }
+.hm-fotoknopf:hover { background: var(--r-flaeche-2); }
+.hm-fotoknopf:has(:focus-visible) { box-shadow: var(--r-fokus); }
+.hm .hm-fotoknopf .r-i { width: 28px; height: 28px; }
+.hm-fotoknopf.kamera { border-color: transparent; background: #44617b; color: #fff; }   /* in jedem Design gleich: weiße Schrift braucht die dunkle Fläche */
+.hm-fotoknopf .maus { display: none; }
+@media (hover: hover) and (pointer: fine) {   /* am Computer gibt es nur die Dateiauswahl */
+  .hm-fotoknoepfe { grid-template-columns: minmax(0, 1fr); }
+  .hm-fotoknopf { min-height: 64px; flex-direction: row; }
+  .hm-fotoknopf.kamera, .hm-fotoknopf .finger { display: none; }
+  .hm-fotoknopf .maus { display: inline; }
+}
+.hm-vorschau { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.hm-vorschau:not(:empty) { margin-top: 10px; }
+.hm-vorschau li { position: relative; width: 76px; height: 76px; border-radius: 10px; overflow: hidden; background: var(--r-neutral-bg); }
+.hm-vorschau img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hm-vorschau li:not(.da) img { opacity: .45; }
+.hm-weg { position: absolute; top: 0; right: 0; width: 34px; height: 34px; padding: 0 0 6px 6px; border: 0; border-radius: 0 0 0 14px; background: rgba(18, 16, 17, .72); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.hm-erneut { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; padding: 0; border: 0; background: var(--r-rot-flaeche); color: var(--r-rot-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.hm-laeuft { position: absolute; left: 8px; bottom: 8px; width: 18px; height: 18px; box-sizing: border-box; border: 2.5px solid var(--r-linie-2); border-top-color: var(--r-m-wrench); border-radius: 50%; animation: hm-dreht 1s linear infinite; }
+@keyframes hm-dreht { to { transform: rotate(360deg); } }
+.hm-fotos .hm-meldung { margin-top: 8px; }
+
+/* Handy: Hauptknopf fest unten, Fenster über den ganzen Bildschirm, große Knöpfe */
+@media (pointer: coarse) {
+  .hm-filter select, .hm-filter input { height: 44px; }
+  .hm-link, .hm-felder summary { padding-block: var(--r-tipp-polster); margin-block: calc(-1 * var(--r-tipp-polster)); }
+}
+@media (max-width: 700px) {
+  .hm-main { padding-bottom: 104px !important; }
+  .hm-neu { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--r-grund); border-top: 1px solid var(--r-linie); }
+  .hm-neu .btn { width: 100%; height: 52px; justify-content: center; font-size: 16px; }
+  .hm .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }   /* über dem Hauptknopf */
+  .hm-reiter { width: 100%; }
+  .hm-reiter button { flex: 1 1 auto; padding: 0 8px; }
+  .hm-filter { width: 100%; }
+  .hm-filter > * { flex: 1; min-width: 0; }
+  body.hm dialog.hm-schmal { width: 100vw; border-radius: 20px 20px 0 0; }   /* von unten eingeblendet (app.css) */
+  body.hm dialog.hm-gross, body.hm dialog.hm-gross-schmal { width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  :is(.hm-gross, .hm-gross-schmal) .dlg { height: 100dvh; max-height: 100dvh; }
+  :is(.hm-gross, .hm-gross-schmal) .dlg-body { flex: 1; }
+  .hm .dlg-head { padding: 10px 10px 10px 16px; }
+  .hm .dlg-body:not(.hm-zwei) { padding: 16px; }
+  .hm .dlg-foot { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .hm .dlg-foot .btn { flex: 1 1 auto; height: 48px; justify-content: center; font-size: 15px; }
+  .hm .dlg-foot .btn.primary { flex: 1 1 100%; order: 2; height: 54px; font-size: 17px; }
+  .hm-bescheid { text-align: center; }
+  .hm-breit-nur, .hm-schnell { display: none; }
+  .hm-schmal-nur { display: block; }
+  .hm-schmal-nur.hm-titel { display: flex; }
+  .hm-titel h3 { flex: 1 1 100%; order: 2; margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+  .hm-zwei { display: block; }
+  .hm-galerie { padding: 0; }
+  .hm-galerie > a { border-radius: 0; }
+  .hm-galerie > a > img { height: 214px; }
+  .hm-streifen { padding: 0 14px; }
+  .hm-angaben { padding: 16px; font-size: 16px; }
+  .hm-angaben .hm-text, .hm-verlauf li { font-size: 15.5px; }
+  .hm-links { flex: 1 1 100%; justify-content: center; gap: 28px; order: 3; margin: 4px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .hm-laeuft { animation: none; } }

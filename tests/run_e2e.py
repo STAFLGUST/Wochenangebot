@@ -166,6 +166,7 @@ SUITES['marketing'] = (8790, 'data-seed', True)   # Marketing · Redaktionsplan 
 SUITES['controlling'] = (8790, 'data-seed', True)   # Controlling · Umsatzstatistik (app/module/controlling/, Oberfläche controlling.intern)
 SUITES['controlling_umsatzdaten'] = (8790, 'data-seed', True)   # Controlling · Umsatzdaten der Warenwirtschaft: Import in Teilen, Umsatzauswertung
 SUITES['leergut'] = (8790, 'data-seed', True)   # Leergut · Leergutkonten und Abstimmung (app/module/leergut/, Oberfläche leergut.intern)
+SUITES['hausmeister'] = SUITES['bestellung']   # Hausmeister · Aufgaben mit Fotos (app/module/hausmeister/, Oberfläche hausmeister.intern); Test-Mailserver
 SUITES['rewe'] = (8790, 'data-seed', True)   # REWE · Vordisposition Dry Aged (app/module/rewe/, Oberfläche rewe.intern)
 SUITES['qs'] = (8790, 'data-seed', True)   # QM-System (app/module/qs/, Oberfläche qs.intern): Dokumentenlenkung, Handbuch, Prüfplan, Maßnahmen
 SUITES['qs_ablage'] = (8790, 'data-seed', True)   # QM-System: Dokumentenablage (lib/dateiablage.php) mit Hochladen in Teilen, Download und ZIP-Export
@@ -223,6 +224,7 @@ GEWICHT = {
     'controlling': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'controlling_umsatzdaten': 45,   # geschätzt (November 2026), noch ohne CI-Median
     'leergut': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
+    'hausmeister': 30,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'rewe': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs': 35,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs_ablage': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median

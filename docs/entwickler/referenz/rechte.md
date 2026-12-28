@@ -22,6 +22,7 @@ Für jedes Modul mit Kachel entsteht `<modul>.zugang` (lib/rechte.php, `perms_ka
 | `hr.zugang` | HR |
 | `marketing.zugang` | Marketing |
 | `controlling.zugang` | Controlling |
+| `hausmeister.zugang` | Hausmeister |
 | `versand.zugang` | Versand |
 | `verwaltung.zugang` | Verwaltung |
 | `sicherheit.zugang` | Sicherheit |
@@ -97,6 +98,9 @@ Für jedes Modul mit Kachel entsteht `<modul>.zugang` (lib/rechte.php, `perms_ka
 | `qs.verfahren_sehen` | Qualitätssicherung | Qualitätssicherung | sehen | Verfahrensdokumentation (GoBD) ansehen und exportieren | – | – |
 | `qs.verfahren_bearbeiten` | Qualitätssicherung | Qualitätssicherung | bearbeiten | Verfahrensdokumentation (GoBD) pflegen: Abschnitte und IT-Systeme | – | – |
 | `qs.verfahren_freigeben` | Qualitätssicherung | Qualitätssicherung | bearbeiten | Verfahrensdokumentation (GoBD) freigeben (Geschäftsführung) | – | – |
+| `hausmeister.melden` | Hausmeister | Hausmeister | sehen | Aufgaben für den Hausmeister einstellen (mit Fotos) | – | – |
+| `hausmeister.bearbeiten` | Hausmeister | Hausmeister | bearbeiten | Hausmeister: alle Aufgaben sehen und abarbeiten | – | – |
+| `hausmeister.verwalten` | Hausmeister | Hausmeister | bearbeiten | Hausmeister verwalten: jede Aufgabe ändern oder zurückziehen, Orte pflegen | – | `hausmeister.bearbeiten` |
 | `auswertung.sehen` | Verwaltung | Verwaltung | sehen | Auswertung: Karte der Kunden-Anmeldungen ansehen | – | `kunden.sehen` |
 
 ## Nur Administratoren

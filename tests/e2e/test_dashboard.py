@@ -376,8 +376,8 @@ with sync_playwright() as pw:
           and L[''][0]['id'] == 'start' and L[''][0]['aktiv'] == 'page' and L[''][0]['href'] == './', list(L))
     check('Seitenleiste: freigegebene Anwendungen in der Reihenfolge des Registers als Verweise', [e['id'] for e in L['Anwendungen']] == FREI
           and all(e['tag'] == 'A' and not e['aktiv'] for e in L['Anwendungen']), [e['id'] for e in L['Anwendungen']])
-    check('Seitenleiste: Einkauf unter „In Entwicklung“, ohne Verweis, mit „Bald“ (Container-Import seit 18.11.2026 freigegeben)',
-          [e['id'] for e in L['In Entwicklung']] == ['einkauf'] and all(e['tag'] == 'SPAN' and e['aus'] == 'true' and not e['href']
+    check('Seitenleiste: Einkauf und Hausmeister unter „In Entwicklung“, ohne Verweis, mit „Bald“ (Container-Import seit 18.11.2026 freigegeben)',
+          [e['id'] for e in L['In Entwicklung']] == ['einkauf', 'hausmeister'] and all(e['tag'] == 'SPAN' and e['aus'] == 'true' and not e['href']
           and e['bald'] == 'Bald' and 'bald verfügbar' in e['label'] for e in L['In Entwicklung']), L['In Entwicklung'])
     check('Seitenleiste: Import, Versand, Verwaltung, Sicherheit unten unter „Verwaltung & Daten“ (Versand direkt über der Verwaltung)', [e['id'] for e in L['Verwaltung & Daten']] == ['import', 'versand', 'verwaltung', 'sicherheit'])
     ziele = {e['id']: e['href'] for g in L.values() for e in g}

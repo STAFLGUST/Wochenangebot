@@ -17,8 +17,9 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [HR](hr.md) | `hr` | 14 | 339 |
 | [Marketing](marketing.md) | `marketing` | 4 | 81 |
 | [Controlling](controlling.md) | `controlling` | 17 | 265 |
+| [Hausmeister](hausmeister.md) | `hausmeister` | 5 | 95 |
 | [Versand](versand.md) | `versand` | 4 | 33 |
 | [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 246 |
 | [Sicherheit](sicherheit.md) | `sicherheit` | 9 | 149 |
 | [Dashboard](dashboard.md) | `dashboard` | 2 | 44 |
-| [Plattformkern](plattform.md) | `plattform` | 141 | 1456 |
+| [Plattformkern](plattform.md) | `plattform` | 141 | 1458 |
