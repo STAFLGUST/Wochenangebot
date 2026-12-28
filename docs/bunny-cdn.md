@@ -16,10 +16,11 @@ alles nach der Anmeldung leitet bunny unverändert an den Server weiter und spei
 | `stafl-kunde` | angebot-stafl.de, www.angebot-stafl.de, test.angebot-stafl.de |
 | `stafl-anmeldung` | login.dashboard-stafl.de |
 | `stafl-dashboard-1` | dashboard-stafl.de, www., angebot., verwaltung., bestand., hr., crm., marketing., sicherheit. (.dashboard-stafl.de) |
-| `stafl-dashboard-2` | controlling., leergut., rewe., qs., einkauf., container-import., test. (.dashboard-stafl.de) |
+| `stafl-dashboard-2` | controlling., leergut., rewe., qs., einkauf., container-import., test., versand. (.dashboard-stafl.de); hausmeister. mit der Inbetriebnahme des Moduls – dann ist die Zone voll |
 
 Eine Zone fasst höchstens 10 Adressen, ihre eigene `b-cdn.net`-Adresse mitgezählt. Deshalb gibt es zwei Zonen fürs
-Dashboard. Neue Modul-Adressen kommen in `stafl-dashboard-2`. Eine neue Adresse braucht zuerst ihr Zertifikat am Server –
+Dashboard. Mit `hausmeister` (28.12.2026) ist `stafl-dashboard-2` voll; die nächste Modul-Adresse braucht den Platz von `test` oder eine dritte
+Zone (`docs/plattform/inbetriebnahme-hausmeister.md`, Abschnitt 3). Eine neue Adresse braucht zuerst ihr Zertifikat am Server –
 das geht nicht über bunny (Caddy lehnt Verbindungen für einen Namen ohne Zertifikat ab); Vorgehen am Beispiel
 `versand.dashboard-stafl.de` (13.11.2026): `docs/plattform/inbetriebnahme-versand.md`.
 

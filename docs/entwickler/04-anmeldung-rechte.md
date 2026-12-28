@@ -33,6 +33,7 @@ Alle Mitarbeiter-Hosts sind dieselbe PHP-Anwendung. Welcher Bereich ein Host ist
 | `qs.dashboard-stafl.de` | eigene Seite `/module/qs/` (`/admin` → dorthin) | `qs.intern` | Client `qs` |
 | `versand.dashboard-stafl.de` | eigene Seite `/module/versand/` (`/admin` → dorthin) | `versand.intern` | Client `versand` |
 | `container-import.dashboard-stafl.de` | eigene Seite `/module/containerimport/` (`/admin` → dorthin); liefert als einziger Host die Herkunftskarte `/karte/herkunft.pmtiles` aus | `containerimport.intern` | Client `containerimport` |
+| `hausmeister.dashboard-stafl.de` | eigene Seite `/module/hausmeister/` (`/admin` → dorthin) | `hausmeister.intern` | Client `hausmeister` |
 | `einkauf.dashboard-stafl.de` | nur 503-Platzhalter in Caddy (GR-105) | – | – |
 
 Jeder Mitarbeiter-VirtualHost setzt außerdem `WA_OIDC 1`, `WA_OIDC_ISSUER` (Realm `mitarbeiter`) und

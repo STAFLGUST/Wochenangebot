@@ -37,6 +37,7 @@ check('Administrator angemeldet', A.call('login', {'username': 'admin', 'passwor
 ms = A.call('module_status')[1]
 m = next((x for x in ms['module'] if x['id'] == 'hausmeister'), None)
 check('Register: Modul Hausmeister im Bereich „Anwendungen“ mit eigenem Zeichen', m and m['dashboard'] and m.get('gruppe') == 'anwendungen' and m['icon'] == 'wrench', m)
+check('Register: fertig, produktiv, unter hausmeister.dashboard-stafl.de/module/hausmeister/', m and m['kachel']['adresse'] == 'https://hausmeister.dashboard-stafl.de/module/hausmeister/' and m['kachel']['status'] == 'verfuegbar', m)
 
 # ---------- Mitarbeiter ----------
 USERS = {'mia': ('Mia Melder', ['hausmeister.melden']), 'moritz': ('Moritz Melder', ['hausmeister.melden']),
@@ -46,12 +47,6 @@ for user, (name, grant) in USERS.items():
     A.call('user_save', {'id': '', 'name': name, 'username': user, 'role': 'viewer', 'active': True, 'password': 'Leser-Zugang-55', 'mustChange': False, 'email': f'{user}@example.org'})
     uid[user] = next(u['id'] for u in A.call('users')[1]['users'] if u['username'] == user)
     A.call('user_save', {'id': uid[user], 'name': name, 'role': 'viewer', 'active': True, 'email': f'{user}@example.org', 'grant': grant, 'deny': []})
-
-# Bis zur produktiven Freigabe (eigener PR mit der Adresse) läuft das Modul hier im Testbetrieb; alle Testkonten sind Tester
-admin_id = next(u['id'] for u in A.call('users')[1]['users'] if u['username'] == 'admin')
-check('vor der Freigabe ist das Modul auch für Administratoren zu (GR-102)', A.call('hausmeister_start')[0] == 404)
-check('Testbetrieb eingerichtet', A.call('modul_freigabe_save', {'bereich': 'hausmeister.intern', 'freigabe': 'test', 'grund': 'Test'})[0] == 200
-      and A.call('modul_tester_save', {'bereich': 'hausmeister.intern', 'tester': [admin_id, *uid.values()], 'grund': 'Test'})[0] == 200)
 
 
 def login(user):
@@ -72,7 +67,7 @@ check('keine Rolle hat die Rechte von sich aus', len(kat) == 4 and all(p['defaul
 
 SCHREIBEND = ['hausmeister_foto_hochladen', 'hausmeister_einstellen', 'hausmeister_schritt', 'hausmeister_aendern', 'hausmeister_orte_save']
 LESEND = ['hausmeister_start', 'hausmeister_erledigt', 'hausmeister_aufgabe', 'hausmeister_foto']
-check('ohne Anmeldung: keine Aktion', all(P.call(a, None if a in LESEND else {})[0] == 404 for a in LESEND + SCHREIBEND))
+check('ohne Anmeldung: jede Aktion 401', all(P.call(a, None if a in LESEND else {})[0] == 401 for a in LESEND + SCHREIBEND))
 check('ohne Recht: jede Aktion 403', all(OLE.call(a, None if a in LESEND else {})[0] == 403 for a in LESEND + SCHREIBEND))
 check('nur „melden“: Liste der erledigten und Orte 403', MIA.call('hausmeister_erledigt')[0] == 403 and MIA.call('hausmeister_orte_save', {'rev': 0, 'orte': []})[0] == 403)
 check('„bearbeiten“ ohne „verwalten“: Orte 403', HANS.call('hausmeister_orte_save', {'rev': 0, 'orte': []})[0] == 403)
@@ -150,7 +145,7 @@ check('Foto: Einsteller und Hausmeister sehen es, als Bild und nie öffentlich z
       r.code == 200 and r.read() == base64.b64decode(JPEG) and r.headers['Content-Type'] == 'image/jpeg' and r.headers['Cache-Control'] == 'private, no-cache'
       and r.headers['X-Content-Type-Options'] == 'nosniff' and bild(HANS, a1, f1, True).code == 200, dict(r.headers))
 check('Foto: unverändert → 304 ohne Inhalt, aber weiter nur mit Berechtigung', bild(MIA, a1, f1, kopf={'If-None-Match': r.headers['ETag']}).code == 304
-      and bild(MORITZ, a1, f1, kopf={'If-None-Match': r.headers['ETag']}).code == 404 and bild(P, a1, f1).code == 404)
+      and bild(MORITZ, a1, f1, kopf={'If-None-Match': r.headers['ETag']}).code == 404 and bild(P, a1, f1).code == 401)
 a2 = neu(MORITZ, titel='Lampe flackert', ort='Hof', eile='zeit', fotos=[fremd])
 check('Foto: nur über seine eigene Aufgabe erreichbar', bild(MORITZ, a2, f1).code == 404 and bild(HANS, a2, f1).code == 404)
 

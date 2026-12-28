@@ -760,6 +760,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `bestandsaufnahme.md` | plattform | Bestandsaufnahme (Phase 0) – Stand 21.10.2026 |
 | `inbetriebnahme-anmeldung.md` | plattform | Inbetriebnahme der zentralen Anmeldung (Keycloak) – Ablaufplan |
 | `inbetriebnahme-containerimport.md` | plattform | Inbetriebnahme: Modul „Container-Import“ (container-import.dashboard-stafl.de) |
+| `inbetriebnahme-hausmeister.md` | hausmeister | Inbetriebnahme: Modul „Hausmeister“ (hausmeister.dashboard-stafl.de) |
 | `inbetriebnahme-sicherung-extern.md` | plattform | Inbetriebnahme: Externe Kopie der Datensicherung (Hetzner Storage Box) |
 | `inbetriebnahme-versand.md` | versand | Inbetriebnahme: Modul „Versand“ (versand.dashboard-stafl.de) |
 | `modul-sicherheit.md` | sicherheit | Modul Sicherheit (sicherheit.dashboard-stafl.de) |

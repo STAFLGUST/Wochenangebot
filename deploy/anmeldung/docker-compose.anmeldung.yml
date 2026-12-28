@@ -75,7 +75,7 @@ services:
 
   app-mitarbeiter:
     # Mitarbeiter-Hosts (ADR-003, ADR-007): dashboard-stafl.de, angebot./verwaltung./bestand./hr./crm./marketing./sicherheit./
-    # controlling./leergut./rewe./qs./versand./container-import.dashboard-stafl.de und die Prüfung vor der Anmeldeseite (Caddy forward_auth). Gleiches Image
+    # controlling./leergut./rewe./qs./versand./container-import./hausmeister.dashboard-stafl.de und die Prüfung vor der Anmeldeseite (Caddy forward_auth). Gleiches Image
     # und gleicher Code wie app; das Image baut der Dienst app (nie aus dem Netz holen).
     image: stafl-app:${STAFL_APP_VERSION:-lokal}
     pull_policy: never
@@ -147,6 +147,9 @@ services:
       # Container-Import (container-import.dashboard-stafl.de, Stand 19): wie bei der Verwaltung – startbar vor dem Konsolenschritt
       OIDC_SECRET_CONTAINERIMPORT: ${OIDC_SECRET_CONTAINERIMPORT:-noch-nicht-eingerichtet}
       OIDC_CRYPTO_CONTAINERIMPORT: ${OIDC_CRYPTO_CONTAINERIMPORT:-${OIDC_CRYPTO_ANGEBOT:?in .env setzen}}
+      # Hausmeister (hausmeister.dashboard-stafl.de, Stand 21): wie bei der Verwaltung – startbar vor dem Konsolenschritt
+      OIDC_SECRET_HAUSMEISTER: ${OIDC_SECRET_HAUSMEISTER:-noch-nicht-eingerichtet}
+      OIDC_CRYPTO_HAUSMEISTER: ${OIDC_CRYPTO_HAUSMEISTER:-${OIDC_CRYPTO_ANGEBOT:?in .env setzen}}
       # Container-Import: Abfrage von Whisp (FAO) für die eigene Gegenprüfung – Schlüssel von der Kontoseite bei Whisp, nur in
       # diesem Container (nicht in der Kundenseite); leer = Abfrage aus (docs/plattform/inbetriebnahme-containerimport.md)
       WHISP_API_KEY: ${WHISP_API_KEY:-}

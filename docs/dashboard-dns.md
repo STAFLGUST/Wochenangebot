@@ -35,3 +35,7 @@ Reihenfolge – `docs/plattform/inbetriebnahme-versand.md`.
 Stand 18.11.2026: `container-import.dashboard-stafl.de` freigegeben (Modul Container-Import · EUDR, Entscheidung des Inhabers,
 produktiv mit dem Merge). Der DNS-Eintrag besteht seit 25.10.2026 und zeigt seit der Umstellung auf bunny.net auf die Zone
 `stafl-dashboard-2`; am DNS ändert sich nichts – Ablauf: `docs/plattform/inbetriebnahme-containerimport.md`.
+
+Stand 28.12.2026: neue Adresse `hausmeister.dashboard-stafl.de` (Modul Hausmeister, freigegeben mit dem Merge). Endgültiger
+DNS-Eintrag: CNAME `hausmeister` → `stafl-dashboard-2.b-cdn.net`; am Release-Tag kurz ein A-Eintrag auf den Server, damit er sein
+Zertifikat bekommt. Reihenfolge: `docs/plattform/inbetriebnahme-hausmeister.md`.

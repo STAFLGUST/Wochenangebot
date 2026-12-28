@@ -117,7 +117,7 @@ AKT = [(a['titel'], a['ziel']) for a in H.get('aktionen', [])]
 check('Schnellaktionen des Administrators in fester Reihenfolge (die ersten vier wie im Entwurf), Fenster zum Anlegen über „<reiter>/neu“', AKT == [
       ('Kundenangebot erstellen', 'einzel'), ('Urlaub beantragen', 'mein'), ('Interessent anlegen', 'kunden/neu'), ('Daten importieren', ''), ('Wochenangebot bearbeiten', ''),
       ('Angebot veröffentlichen', ''), ('Beitrag anlegen', 'kalender/neu'), ('Prüfnachweis erfassen', 'pruefplan'), ('Wiedervorlagen ansehen', 'wiedervorlagen'), ('REWE-Wochenabfrage', 'woche'),
-      ('Leergut abstimmen', 'abstimmungen')], AKT)
+      ('Leergut abstimmen', 'abstimmungen'), ('Aufgabe für den Hausmeister', 'meine/neu')], AKT)
 zl = H.get('zuletzt', [])
 check('Zuletzt bearbeitet: eigene Änderungen, neueste zuerst, ohne Vorsatz des Moduls, höchstens sechs',
       0 < len(zl) <= 6 and zl[0]['modul'] == 'crm' and all(not x['text'].startswith(('CRM:', 'REWE:', 'Marketing:')) for x in zl) and zl == sorted(zl, key=lambda x: x['zeit'], reverse=True), zl)
@@ -159,7 +159,7 @@ check('Favoriten gespeichert (ohne Doppelte), am Konto (auch in einer neuen Sitz
 check('Favoriten: leere Liste erlaubt (bewusst keine)', E.call('start_favoriten_save', {'favoriten': []})[1].get('favoriten') == [] and E2.call('start_heute')[1]['favoriten'] == [])
 check('Favoriten: null = zurück zum Standard', E.call('start_favoriten_save', {'favoriten': None})[0] == 200 and E2.call('start_heute')[1]['favoriten'] is None)
 # Freigegebene Anwendungen in der Reihenfolge des Registers (Seitenleiste „Anwendungen“)
-FREI = ['angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'containerimport', 'hr', 'marketing', 'controlling']
+FREI = ['angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'containerimport', 'hr', 'marketing', 'controlling', 'hausmeister']
 fehler = []
 
 
@@ -376,8 +376,8 @@ with sync_playwright() as pw:
           and L[''][0]['id'] == 'start' and L[''][0]['aktiv'] == 'page' and L[''][0]['href'] == './', list(L))
     check('Seitenleiste: freigegebene Anwendungen in der Reihenfolge des Registers als Verweise', [e['id'] for e in L['Anwendungen']] == FREI
           and all(e['tag'] == 'A' and not e['aktiv'] for e in L['Anwendungen']), [e['id'] for e in L['Anwendungen']])
-    check('Seitenleiste: Einkauf und Hausmeister unter „In Entwicklung“, ohne Verweis, mit „Bald“ (Container-Import seit 18.11.2026 freigegeben)',
-          [e['id'] for e in L['In Entwicklung']] == ['einkauf', 'hausmeister'] and all(e['tag'] == 'SPAN' and e['aus'] == 'true' and not e['href']
+    check('Seitenleiste: Einkauf unter „In Entwicklung“, ohne Verweis, mit „Bald“ (Container-Import seit 18.11.2026 freigegeben)',
+          [e['id'] for e in L['In Entwicklung']] == ['einkauf'] and all(e['tag'] == 'SPAN' and e['aus'] == 'true' and not e['href']
           and e['bald'] == 'Bald' and 'bald verfügbar' in e['label'] for e in L['In Entwicklung']), L['In Entwicklung'])
     check('Seitenleiste: Import, Versand, Verwaltung, Sicherheit unten unter „Verwaltung & Daten“ (Versand direkt über der Verwaltung)', [e['id'] for e in L['Verwaltung & Daten']] == ['import', 'versand', 'verwaltung', 'sicherheit'])
     ziele = {e['id']: e['href'] for g in L.values() for e in g}
