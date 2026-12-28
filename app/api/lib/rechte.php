@@ -111,6 +111,13 @@ const PERMS = [
                                    'h' => 'Schreibt am Arbeitsstand der Verfahrensdokumentation: Abschnitte, verknüpfte QM-Dokumente, IT-Systeme. Freigegebene Fassungen bleiben unverändert; freigeben darf nur, wer das Recht dazu hat.'],
     'qs.verfahren_freigeben'   => ['g' => 'Qualitätssicherung', 'l' => 'Verfahrensdokumentation (GoBD) freigeben (Geschäftsführung)', 'k' => 'machen', 'd' => [], 'r' => ['qs.verfahren_bearbeiten'],
                                    'h' => 'Gibt den Arbeitsstand als neue, unveränderliche Fassung frei (mit Anlass und „gültig ab“) und vermerkt die jährliche Überprüfung ohne Änderung.'],
+    // Modul Hausmeister (28.12.2026): ohne Standardrollen. Die Rechte bauen aufeinander auf und bringen den Modulzugang mit – je
+    // Mitarbeiter genügt ein Häkchen. „melden“ ist der Art nach „sehen“, damit die Stufen Ansehen/Bearbeiten/Voll genau den drei Rechten entsprechen.
+    'hausmeister.melden'       => ['g' => 'Hausmeister', 'l' => 'Aufgaben für den Hausmeister einstellen (mit Fotos)', 'k' => 'sehen', 'd' => [], 'r' => ['hausmeister.zugang'],
+                                   'h' => 'Für jeden, der etwas melden soll. Stellt Aufgaben mit Fotos ein, sieht den Stand der eigenen Aufgaben, beantwortet Rückfragen und kann eine erledigte Aufgabe wieder öffnen. Fremde Aufgaben sieht er nur als Hinweis (Titel und Stand), wenn am selben Ort schon etwas gemeldet ist.'],
+    'hausmeister.bearbeiten'   => ['g' => 'Hausmeister', 'l' => 'Hausmeister: alle Aufgaben sehen und abarbeiten', 'k' => 'machen', 'd' => [], 'r' => ['hausmeister.melden'],
+                                   'h' => 'Für den Hausmeister. Sieht alle Aufgaben, fängt sie an, trägt Vermerke und Fotos ein, stellt Rückfragen und meldet sie als erledigt. Bekommt bei eiligen Aufgaben eine E-Mail.'],
+    'hausmeister.verwalten'    => ['g' => 'Hausmeister', 'l' => 'Hausmeister verwalten: jede Aufgabe ändern oder zurückziehen, Orte pflegen', 'k' => 'machen', 'd' => [], 'r' => ['hausmeister.bearbeiten']],
     'auswertung.sehen'         => ['g' => 'Verwaltung', 'l' => 'Auswertung: Karte der Kunden-Anmeldungen ansehen', 'k' => 'sehen', 'd' => [], 'r' => ['kunden.sehen']],
 ];
 /* Darstellung in Verwaltung → Rollen und Rechte (nur Anzeige, keine Prüfung – durchgesetzt wird weiter je Aktion mit
@@ -122,7 +129,7 @@ const PERMS = [
    (GR-006, keine Migration). Neue Rechte ohne Eintrag erscheinen nach ihrer Art (Auftrag des Inhabers 02.11.2026). */
 const PERMS_STUFE_VOLL = ['angebote.loeschen', 'wochenangebot.senden', 'sonderposten.senden', 'leergut.verwalten',
     'crm.master', 'rewe.alle', 'rewe.verwalten', 'rewe.exportieren', 'qs.freigeben', 'qs.verwalten', 'hr.genehmigen', 'hr.uebersicht',
-    'marketing.freigeben', 'marketing.verwalten'];
+    'marketing.freigeben', 'marketing.verwalten', 'hausmeister.verwalten'];
 const PERMS_SENSIBEL = ['bestand.einkaufspreise', 'crm.exportieren', 'controlling.umsatz_ek', 'controlling.bestand_ek', 'controlling.arbeitszeit_sehen',
     'controlling.arbeitszeit_importieren', 'hr.verwalten', 'hr.kalender',
     'kunden.bearbeiten', 'sicherheit.notfall', 'qs.verfahren_sehen', 'qs.verfahren_bearbeiten', 'qs.verfahren_freigeben'];

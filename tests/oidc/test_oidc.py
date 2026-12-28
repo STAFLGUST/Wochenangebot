@@ -42,6 +42,7 @@ RW = f'https://rewe.stafl.test:{PORT}'   # Modul REWE (Stand 12, Auftrag des Inh
 QS = f'https://qs.stafl.test:{PORT}'   # Modul Qualitätssicherung (Stand 13, Auftrag des Inhabers 30.10.2026)
 VS = f'https://versand.stafl.test:{PORT}'   # Modul Versand (Stand 18, Auftrag des Inhabers 13.11.2026)
 CIM = f'https://container-import.stafl.test:{PORT}'   # Modul Container-Import (Stand 19, Entscheidung des Inhabers 18.11.2026)
+HM = f'https://hausmeister.stafl.test:{PORT}'   # Modul Hausmeister (Stand 21, Auftrag des Inhabers 28.12.2026)
 LEGACY = f'http://127.0.0.1:{os.environ.get("APACHE_PORT", "8280")}'
 NZ = f'http://127.0.0.1:{os.environ.get("NOTZUGANG_PORT", "8290")}'   # Notzugang über einen SSH-Tunnel (ADR-007 Regel 6)
 KC = f'http://127.0.0.1:{os.environ.get("KC_PORT", "8180")}'
@@ -234,7 +235,7 @@ check('Realm: nur HTTPS, Anmeldesitzung 4 Std. Leerlauf / 10 Std. höchstens',
       realm.get('sslRequired') == 'all' and realm.get('ssoSessionIdleTimeout') == 14400 and realm.get('ssoSessionMaxLifespan') == 36000)
 _, _, text = anfrage(KC + '/admin/realms/mitarbeiter/clients', kopf={'Authorization': 'Bearer ' + tok})
 clients = {c['clientId']: c for c in (json.loads(text) if text.startswith('[') else [])}
-for cid in ('dashboard', 'angebot', 'verwaltung', 'bestand', 'hr', 'crm', 'marketing', 'sicherheit', 'controlling', 'leergut', 'rewe', 'qs', 'versand', 'containerimport'):
+for cid in ('dashboard', 'angebot', 'verwaltung', 'bestand', 'hr', 'crm', 'marketing', 'sicherheit', 'controlling', 'leergut', 'rewe', 'qs', 'versand', 'containerimport', 'hausmeister'):
     c = clients.get(cid, {})
     check(f'Client {cid}: vertraulich, nur Code-Ablauf, PKCE S256, exakte Weiterleitung, kein CORS',
           c.get('publicClient') is False and c.get('directAccessGrantsEnabled') is False and c.get('implicitFlowEnabled') is False
@@ -249,7 +250,7 @@ for cid in ('dashboard', 'angebot', 'verwaltung', 'bestand', 'hr', 'crm', 'marke
           (c.get('attributes', {}).get('minimum.acr.value'), [m.get('protocolMapper') for m in c.get('protocolMappers', [])]))
 check('Realm: eigener Anmeldeablauf mit Stufen (Passwort, zweiter Faktor)', realm.get('browserFlow') == 'mitarbeiter-browser', realm.get('browserFlow'))
 _log = open(os.path.join(WORK, 'realm-aktualisieren.log'), encoding='utf-8').read()
-check('Realm auf aktuellem Stand (realm-aktualisieren beim Start, Protokoll)', 'Realm aktuell (Stand 20' in _log, _log[-300:])
+check('Realm auf aktuellem Stand (realm-aktualisieren beim Start, Protokoll)', 'Realm aktuell (Stand 21' in _log, _log[-300:])
 # Stand 15: Passwortregeln aus der Anwendung – beim Start ist sie hier nicht über APP_PHP erreichbar: Hinweis, nichts geändert, kein Abbruch
 check('Stand 15: ohne lesbare Anwendung Hinweis statt Abbruch, Passwortregeln unverändert',
       'Einstellungen der Anwendung nicht lesbar' in _log and 'konten.sh richtlinien' in _log and realm.get('failureFactor') == 5, _log[-500:])
@@ -320,6 +321,11 @@ check('Stand 19: Client „containerimport“ nachträglich angelegt, Geheimniss
       and GEHEIM['OIDC_SECRET_CONTAINERIMPORT'] not in _log, _log[-500:])
 check('Client „containerimport“: Geheimnis aus .env übernommen, kein Platzhalter, Rücksprung nur auf den eigenen Host',
       clients.get('containerimport', {}).get('secret') not in (None, '@GEHEIM_CONTAINERIMPORT@') and clients.get('containerimport', {}).get('redirectUris') == [CIM + '/oidc/callback'])
+check('Stand 21: Client „hausmeister“ nachträglich angelegt, Geheimnisse in .env erzeugt (ohne Anzeige)',
+      'angelegt:  Client hausmeister' in _log and 'erzeugt:   OIDC_SECRET_HAUSMEISTER in .env' in _log and 'erzeugt:   OIDC_CRYPTO_HAUSMEISTER in .env' in _log
+      and GEHEIM['OIDC_SECRET_HAUSMEISTER'] not in _log, _log[-500:])
+check('Client „hausmeister“: Geheimnis aus .env übernommen, kein Platzhalter, Rücksprung nur auf den eigenen Host',
+      clients.get('hausmeister', {}).get('secret') not in (None, '@GEHEIM_HAUSMEISTER@') and clients.get('hausmeister', {}).get('redirectUris') == [HM + '/oidc/callback'])
 check('Stand 8: Client „konten“ (Mitarbeiterkonten aus der Verwaltung) nachträglich angelegt, nur Geheimnis (kein Sitzungsschlüssel), nicht angezeigt',
       'angelegt:  Client konten' in _log and 'erzeugt:   OIDC_SECRET_KONTEN in .env' in _log and 'OIDC_CRYPTO_KONTEN' not in _log
       and GEHEIM['OIDC_SECRET_KONTEN'] not in _log and 'gesetzt:   Recht view-users' in _log and 'manage-users' not in _log, _log[-600:])
@@ -655,9 +661,20 @@ for pfad in ('/', '/admin/', '/admin'):
     check(f'Container-Import {pfad}: Weiterleitung zum Container-Import (/module/containerimport/), kein Eingabebereich auf dem Host des Container-Imports',
           code == 302 and (kopf.get('Location') or '').endswith('/module/containerimport/'), (code, kopf.get('Location')))
 check('Container-Import: Stylesheets ohne Anmeldung (Abmeldeseite)', anfrage(CIM + '/assets/app.css')[0] == 200 and anfrage(CIM + '/dashboard/abgemeldet.html')[0] == 200)
+code, kopf, _ = anfrage(HM + '/module/hausmeister/', kopf=SEITE)
+check('Hausmeister ohne Anmeldung → Keycloak, eigener Client und eigene Rücksprungadresse',
+      code in (302, 303) and urllib.parse.parse_qs(urllib.parse.urlparse(kopf.get('Location') or '').query).get('client_id') == ['hausmeister']
+      and urllib.parse.parse_qs(urllib.parse.urlparse(kopf.get('Location') or '').query).get('redirect_uri') == [HM + '/oidc/callback'], kopf.get('Location'))
+check('Hausmeister: Schnittstelle ohne Anmeldung 401 (auch hausmeister_start, hausmeister_foto)',
+      all(anfrage(HM + '/api/?action=' + a)[0] == 401 for a in ('status', 'hausmeister_start', 'hausmeister_foto&id=x&foto=x')))
+for pfad in ('/', '/admin/', '/admin'):
+    code, kopf, _ = anfrage(HM + pfad, kopf=SEITE)
+    check(f'Hausmeister {pfad}: Weiterleitung zum Hausmeister (/module/hausmeister/), kein Eingabebereich auf dem Hausmeister-Host',
+          code == 302 and (kopf.get('Location') or '').endswith('/module/hausmeister/'), (code, kopf.get('Location')))
+check('Hausmeister: Stylesheets ohne Anmeldung (Abmeldeseite)', anfrage(HM + '/assets/app.css')[0] == 200 and anfrage(HM + '/dashboard/abgemeldet.html')[0] == 200)
 code, kopf, _ = anfrage(CIM + '/karte/herkunft.pmtiles', kopf={'Range': 'bytes=0-6', **SEITE})
 check('Herkunftskarte: ohne Anmeldung nicht abrufbar (Weiterleitung zu Keycloak)', code in (302, 303, 401), (code, kopf.get('Location', '')[:80]))
-for h in (D, A, W, B, HR, CRM, MKT, SIC, CTL, LG, RW, QS, VS, CIM):
+for h in (D, A, W, B, HR, CRM, MKT, SIC, CTL, LG, RW, QS, VS, CIM, HM):
     code, kopf, text = anfrage(h + '/oidc/callback?' + urllib.parse.urlencode({'state': 'abgelaufen-oder-fremder-tab', 'code': 'x'}), kopf=SEITE)
     check(f'Rückkehr von der Anmeldung ohne passenden Zustand ({h.split("//")[1].split(".")[0]}): Weiterleitung zum Host statt „Bad Request“',
           code in (302, 303) and (kopf.get('Location') or '').startswith(h + '/'), (code, kopf.get('Location'), text[:80]))
@@ -926,8 +943,8 @@ with sync_playwright() as pw:
     # diese Aktion gibt es nur auf dem Dashboard-Host (GR-109); hier läuft sie mit echter Anmeldung auf genau diesem Host
     pg.wait_for_selector('#db-heute-liste[aria-busy="false"]'); pg.wait_for_selector('#db-grid .db-tile')
     _lz = {m: (tag_, href) for m, tag_, href in pg.eval_on_selector_all('#r-leiste .r-eintrag[data-modul]', 'els => els.map(e => [e.dataset.modul, e.tagName, e.getAttribute("href")])')}
-    # Controlling und Versand: Modulzugang standardmäßig niemand (Finanzdaten, 28.10.2026; Versand, 13.11.2026) – der Eintrag fehlt ohne Zugang
-    check('Seitenleiste: Start und zwölf Anwendungen (ohne Controlling und Versand), Angebot verfügbar', len(_lz) == 13 and 'controlling' not in _lz and 'versand' not in _lz and _lz['angebot'][0] == 'A', sorted(_lz))
+    # Controlling und Versand: Modulzugang standardmäßig niemand (Finanzdaten, 28.10.2026; Versand, 13.11.2026), Hausmeister nur mit dessen Rechten – der Eintrag fehlt ohne Zugang
+    check('Seitenleiste: Start und zwölf Anwendungen (ohne Controlling, Versand und Hausmeister), Angebot verfügbar', len(_lz) == 13 and not {'controlling', 'versand', 'hausmeister'} & set(_lz) and _lz['angebot'][0] == 'A', sorted(_lz))
     check('Verwaltung verfügbar (freigegeben, Verweis)', _lz['verwaltung'][0] == 'A' and _lz['verwaltung'][1], _lz.get('verwaltung'))
     check('Bestand, Import, HR, CRM, Marketing, Leergut, REWE und Qualitätssicherung verfügbar (Verweise)', all(_lz[m][0] == 'A' and _lz[m][1]
           for m in ('bestand', 'import', 'hr', 'crm', 'marketing', 'leergut', 'rewe', 'qs')), _lz)

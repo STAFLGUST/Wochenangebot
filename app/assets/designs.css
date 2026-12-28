@@ -124,7 +124,7 @@
 :root[data-design="hamburg"] .r-leiste, :root[data-design="reconquista"] .r-leiste {
   --r-m-tag: #e07b8a; --r-m-boxes: #74c08f; --r-m-crate: #c4a185; --r-m-users: #82aee6; --r-m-store: #ec8590;
   --r-m-shield-check: #6cc4bd; --r-m-truck: #d6b06a; --r-m-container: #7cc0dc; --r-m-calendar: #c393e0;
-  --r-m-megaphone: #f0956c; --r-m-chart: #a6c77a; --r-m-upload: #b9b2ac; --r-m-settings: #b9b2ac; --r-m-shield-lock: #b9b2ac; --r-m-send: #f0a3ae;
+  --r-m-megaphone: #f0956c; --r-m-chart: #a6c77a; --r-m-upload: #b9b2ac; --r-m-settings: #b9b2ac; --r-m-shield-lock: #b9b2ac; --r-m-send: #f0a3ae; --r-m-wrench: #9db8d0;
   --r-m-start: #ffffff; --r-m-sonst: #b9b2ac;
   --r-rot: #f3a0aa; --r-rot-bg: rgba(243, 160, 170, .16); --r-rot-flaeche: #f3a0aa; --r-rot-ink: #2a1014; --r-neutral: #d5dbe5; --r-neutral-bg: rgba(255, 255, 255, .1);
 }

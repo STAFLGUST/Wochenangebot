@@ -32,7 +32,7 @@ den Release vorlegt.
 | Statische Prüfungen (`statisch`) | siehe Liste unten | immer |
 | Sicherheitsprüfungen (`sicherheit`) | gitleaks über den Verlauf bis `HEAD` (`.gitleaks.toml`, Version und Prüfsumme fest); Trivy: `tests/requirements.txt` (HIGH/CRITICAL blockiert), Images aus `docker-compose.yml` (nur Bericht) | immer |
 | Anwendungs-Image prüfen (`image`) | `deploy/image/pruefen.sh` (Bau, Vergleich mit `php:8.3-apache`); `deploy/anmeldung/pruefen.sh` mit festen Keycloak-/PostgreSQL-Digests; Trivy auf `stafl-app:pruefung` (CRITICAL mit Korrektur blockiert, HIGH als Bericht) | nach `statisch`, außer übernommen |
-| Sicherung und Release-Prozess (`betrieb`) | `tests/deploy/`: `test_datenbank.py`, `test_sqlite_http.sh`, `test_sichern.sh`, `test_freigabe.sh`, `test_release_pruefen.sh`, `test_anmeldung_einrichten.sh`, `test_notzugang.sh`, `test_cdn_netzsperre.py` (nftables in Netz-Namensräumen), `test_cdn_netzsperre.sh`, `test_konten_pruefen.sh`, `test_speicher.sh`, `test_server_pruefen.sh`, `test_server_ereignisse.sh` (Platzhalter für sshd, ss, apt, docker …), `test_sicherung_extern.sh` (echtes restic, lokal und über SFTP), `test_datenbank_umschalten.sh`, `test_altdateien.sh`, `test_karte_laden.sh`, `test_adressen_laden.sh`, `test_landmark_laden.sh` | nach `statisch`, außer übernommen |
+| Sicherung und Release-Prozess (`betrieb`) | `tests/deploy/`: `test_datenbank.py`, `test_sqlite_http.sh`, `test_sichern.sh`, `test_freigabe.sh`, `test_release_pruefen.sh`, `test_anmeldung_einrichten.sh`, `test_notzugang.sh`, `test_cdn_netzsperre.py` (nftables in Netz-Namensräumen), `test_cdn_netzsperre.sh`, `test_konten_pruefen.sh`, `test_speicher.sh`, `test_server_pruefen.sh`, `test_server_updates.sh`, `test_server_ereignisse.sh` (Platzhalter für sshd, ss, apt, docker …), `test_sicherung_extern.sh` (echtes restic, lokal und über SFTP), `test_datenbank_umschalten.sh`, `test_altdateien.sh`, `test_karte_laden.sh`, `test_adressen_laden.sh`, `test_landmark_laden.sh` | nach `statisch`, außer übernommen |
 | Ende-zu-Ende-Tests (*speicherart*, Teil *k*/3) (`e2e`) | Matrix `storage: [files, sqlite]` × `teil: [1, 2, 3]`, dazu über `include` „(sqlite, getrennt, Teil *k*/3)“ mit `WA_TEST_TRENNUNG=1` (Daten getrennt wie auf dem Server, ADR-007); `.github/scripts/testumgebung.sh e2e`, dann `python tests/run_e2e.py` mit `WA_JOBS=4`; Artefakt bei Fehler | nach `statisch`, außer übernommen |
 | Ende-zu-Ende-Tests (`e2e_required`) | fester Name für den Branchschutz; grün nur, wenn alle neun Teile grün sind | nach `e2e` |
 | Anmeldung über Keycloak (nur CI) (`oidc`) | `testumgebung.sh oidc`, `tests/oidc/umgebung.sh start`, `tests/oidc/test_oidc.py`, `stop`; Artefakt `oidc-ergebnisse` | nach `statisch`, außer übernommen |
@@ -236,6 +236,7 @@ Ohne gültigen Schlüssel wirkt nichts davon. Jede neue Weiterleitung (`reverse_
 | `landmark-laden.sh` | LandMark-Daten für den Abgleich im Container-Import laden bzw. aktualisieren (`pruefen`: Stand und Größe beider Pakete ohne Download; ohne Angabe: Pakete aus `LANDMARK_QUELLEN` bzw. Fassung 06/2026, nur https-Zip-Adressen, über die angekündigte Größe geprüft – LandMark veröffentlicht keine Prüfsummen –, nur über https auch nach Weiterleitungen, vorher Probe mit `tests/fixtures/karte/landmark-probe.zip` (einzeln: `probe`), Umwandlung im Container `python:3.12-bookworm` – volles Image mit unzip für Deflate64 – mit pyshp fest über Prüfsumme (`deploy/karte/landmark-requirements.txt`, `deploy/karte/landmark.py`), Prüfung von Format, Anzahl, beiden Ebenen und den Pflichtländern `LANDMARK_LAENDER_PFLICHT` (Vorgabe PRY ARG BRA NZL), dann Austausch; Pakete werden danach gelöscht; `entfernen`) – mindestens 8 GB frei | Inhaber, einmalig bzw. etwa jährlich |
 | `speicher.sh` | Speicherbelegung anzeigen (nur lesend); `aufraeumen`: Docker-Bauzwischenspeicher und ungenutzte Images entfernen – nie Daten, Sicherungen, Volumes, Container oder `stafl-app:*` (Rückfall-Image) | Inhaber, bei Bedarf |
 | `server-pruefen.sh` | Grundhärtung des Servers prüfen – **nur lesend, ändert nichts** (Inhaber 30.11.2026): SSH (nur mit Schlüssel), automatische Sicherheitsupdates des Betriebssystems und wartende Updates, von außen ansprechbare Ports, Firewall auf dem Server, Konten mit Passwort, Dateirechte der Geheimnisse, Härtung der laufenden Container. Ausgabe OK / HINWEIS / WARNUNG ohne Adressen und Schlüssel; Ende 1 bei Warnungen. Die Firewall beim Anbieter sieht es nicht. Behoben wird nur mit Freigabe des Inhabers | Inhaber, bei Bedarf (z. B. nach Änderungen am Server, sonst vierteljährlich) |
+| `server-updates.sh` | Updates des Betriebssystems (Ubuntu und Docker) jede Nacht um 2 Uhr deutscher Zeit, Neustart nur bei Bedarf (Inhaber 28.12.2026): `einrichten` / `status` (ändert nichts) / `aus` (zurück auf die Voreinstellung von Ubuntu). Abschnitt „Updates des Betriebssystems“ | Inhaber, einmalig |
 | `server-ereignisse.sh`, `server_ereignisse.py` | Meldet alle 5 Minuten ins Sicherheitszentrum, was am Server geschieht: `einrichten` (einmal melden, dann Timer) / `jetzt` / `status` (Timer, letzter Lauf und wörtlich die letzte Meldung) / `aus` (Timer und gespeicherte Angaben entfernen). Ändert am Server nur den eigenen Timer; Bewertung in `app/api/lib/server-lage.php`, Anleitung `docs/plattform/modul-sicherheit.md`, Abschnitt 12 | Inhaber, einmalig; Timer `wochenangebot-ereignisse` |
 | `anmeldung/einrichten.sh` | Geheimnisse der Anmeldung in `.env` ergänzen, Realm-Import vorbereiten; `--pruefen` | Inhaber, Inbetriebnahme |
 | `anmeldung/konten.sh` | Keycloak-Konten und Realm verwalten (siehe unten) | Inhaber |
@@ -286,7 +287,7 @@ ohne SSH-Tunnel. Benutzernamen wie im Eingabebereich.
 | `mail-einrichten [<adresse>]` | Mailversand von Keycloak über das Postfach der Anwendung (Vorrang: Postfach für interne E-Mails), Testmail |
 | `design-setzen [standard]` | Anmeldeseite im Plattform-Design bzw. Rückfall auf Standard |
 | `passwort-vergessen an\|aus\|status` | „Passwort vergessen?“ auf der Anmeldeseite (Link per Mail, 15 Min.; eigener Ablauf: zweiter Faktor bleibt Pflicht, wenn eingerichtet) |
-| `realm-aktualisieren` | Realm auf den Stand von `realm-mitarbeiter.json` bringen (idempotent, neue Clients; Stand 20: Recht `view-events` für das Sicherheitszentrum; Stand 8: Client `konten` für die Verwaltung; Stand 9: Client `sicherheit`; Stand 10: Client `controlling`; Stand 11: Client `leergut`; Stand 12: Client `rewe`; Stand 13: Client `qs`; Stand 18: Client `versand` – Ablauf am Release-Tag: [inbetriebnahme-versand.md](../plattform/inbetriebnahme-versand.md); Stand 19: Client `containerimport` – [inbetriebnahme-containerimport.md](../plattform/inbetriebnahme-containerimport.md)) |
+| `realm-aktualisieren` | Realm auf den Stand von `realm-mitarbeiter.json` bringen (idempotent, neue Clients; Stand 20: Recht `view-events` für das Sicherheitszentrum; Stand 8: Client `konten` für die Verwaltung; Stand 9: Client `sicherheit`; Stand 10: Client `controlling`; Stand 11: Client `leergut`; Stand 12: Client `rewe`; Stand 13: Client `qs`; Stand 18: Client `versand` – Ablauf am Release-Tag: [inbetriebnahme-versand.md](../plattform/inbetriebnahme-versand.md); Stand 19: Client `containerimport` – [inbetriebnahme-containerimport.md](../plattform/inbetriebnahme-containerimport.md); Stand 21: Client `hausmeister` – [inbetriebnahme-hausmeister.md](../plattform/inbetriebnahme-hausmeister.md)) |
 
 Neue Mitarbeiter brauchen beides: Mitarbeiterkonto im Eingabebereich (Rechte) und Keycloak-Konto (Identität). Seit Stand 8 legt der
 Administrator das Keycloak-Konto auch direkt im Mitarbeiter an (Abschnitt „Zentrale Anmeldung“: anlegen, Passwort setzen,
@@ -445,6 +446,23 @@ Hostname der Testadresse in der bunny-Zone der Kundenseite). Neue Stände werden
 Alle Notfallwerkzeuge laufen nur auf dem Server und nur durch den Inhaber.
 
 Stand: 2026-10-24
+
+## Updates des Betriebssystems
+
+`sh deploy/server-updates.sh einrichten` (einmalig, als root) lässt Ubuntu jede Nacht selbst aktualisieren. Es nutzt nur
+`unattended-upgrades` und dessen systemd-Timer; angelegt werden `/etc/apt/apt.conf.d/99stafl-updates` und je ein
+`stafl.conf` für `apt-daily.timer` (01:40 Uhr, Paketlisten) und `apt-daily-upgrade.timer` (02:00 Uhr, einspielen).
+
+- **Umfang:** alle Updates von Ubuntu (auch die, die nicht als Sicherheitsupdate gekennzeichnet sind) und Docker. Ohne die
+  Einrichtung spielt Ubuntu nur Sicherheitsupdates ein und startet nie neu, ein neuer Kernel bleibt dann wirkungslos liegen.
+- **Uhrzeit** in deutscher Zeit, auch über die Zeitumstellung; immer vor der Datensicherung (02:30 Uhr UTC). In der Nacht der
+  Umstellung auf Sommerzeit gibt es 2 Uhr nicht, der Lauf entfällt einmal.
+- **Unterbrechung:** Verlangt ein Update einen Neustart, folgt er sofort. Alle Seiten sind dann einige Minuten nicht erreichbar,
+  auch für Kunden. Ein Update von Docker startet die Container neu.
+- **Grenze:** Danach prüft niemand die Seiten von selbst. Nötige Neustarts, wartende Updates und abgestürzte Container meldet
+  `server-ereignisse.sh` ins Sicherheitszentrum. Protokoll: `/var/log/unattended-upgrades/`.
+- Pakete, die der Anbieter zurückhält (`cloud-init`), bleiben zurück.
+- **Nicht dabei:** Programme in den Containern (PHP, Caddy, Keycloak, PostgreSQL) – nächster Abschnitt.
 
 ## Images aktualisieren
 

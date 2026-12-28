@@ -1066,3 +1066,19 @@ schutz = "vertraulich"
 beschreibung = "Container-Import · Kalkulation je Container: Fassungen mit Eingabe (Kurs, Seefracht, Provision, Nebenkosten, Teile mit Abnehmer, Positionen mit Zollregime, Ursprung, KN-Code, Gewichten, Einkaufs-, Imag.- und Verkaufspreisen, überschriebene Sätze mit Vermerk), Stand (vorläufig/endgültig), Grund einer neuen Fassung, wer/wann; endgültige Fassungen mit Schnappschuss von Sätzen, Ergebnis und Container (GR-106). Nichts wird gelöscht (GoBD)."
 dynamisch = true   # Name als Konstante CI_KALK_DOKUMENT (module/containerimport/kalkulation.php)
 
+# ───────────── Hausmeister ─────────────
+
+[[dokument]]
+name = "hausmeister-aufgaben"
+eigentuemer = "hausmeister"
+bereich = "intern"
+schutz = "intern"
+beschreibung = "Aufgaben für den Hausmeister: Titel, Beschreibung, Ort, Eile, Termin, Stand, wer sie eingestellt hat, Verlauf mit Vermerken und Verweisen auf Fotos (Dateiablage, Bereich „hausmeister“)"
+historie = "Der Verlauf wird nur ergänzt; Namen und Ort stehen als Schnappschuss (GR-106). Aufgaben werden zurückgezogen, nie gelöscht"
+
+[[dokument]]
+name = "hausmeister-einstellungen"
+eigentuemer = "hausmeister"
+bereich = "intern"
+schutz = "intern"
+beschreibung = "Hausmeister: Liste der Orte zur Auswahl beim Einstellen"

@@ -122,6 +122,16 @@ Agent: `controlling` · hängt ab von `plattform`, `verwaltung`, `bestand` · Te
 | --- | --- | --- | --- | --- |
 | `controlling.intern` Controlling | intern | https://controlling.dashboard-stafl.de/module/controlling/ | fertig | produktiv |
 
+## Hausmeister (`hausmeister`)
+
+Aufgaben für den Hausmeister mit Fotos einstellen und abarbeiten: Stand, Vermerke, Rückfragen, Verlauf
+
+Agent: `hausmeister` · hängt ab von `plattform` · Testgruppen: `hausmeister`
+
+| Oberfläche | Art | Adresse | Entwicklung | Freigabe |
+| --- | --- | --- | --- | --- |
+| `hausmeister.intern` Hausmeister | intern | https://hausmeister.dashboard-stafl.de/module/hausmeister/ | fertig | produktiv |
+
 ## Versand (`versand`)
 
 Wochenangebot und Kundenangebote veröffentlichen und per E-Mail an Kunden senden (Wochenangebot, Sonderposten), Verlauf
