@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 81 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 82 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/module/lernen/lernen.php`
 
@@ -125,9 +125,10 @@ _Modul Lernen: jede Übung einmal auf der echten Anwendung (GR-112, Auftrag des 
 _Spielt eine Übung auf der echten Anwendung durch und merkt sich alle Antworten des Servers (Gruppe lernen_uebungen)._
 
 - `anmelden(kontext, basis, benutzer, passwort)`
-- `aufzeichnen(browser, basis, u, passwort, versatz_ms, fotos)` – Spielt die Übung u durch und liefert ihre Antworten. versatz_ms: Uhr des Testservers minus eigene Uhr
+- `aufzeichnen(browser, basis, u, passwort, versatz_ms, alt, fotos)` – Spielt die Übung u durch und liefert ihre Antworten. versatz_ms: Uhr des Testservers minus eigene Uhr · alt: gespeicherte Aufzeichnung; ihre Anfragen wartet …
 - `weiter(route)`
-- `ruhe(seite, letzte, still)` – Wartet, bis die Seite still Sekunden lang nichts mehr vom Server wollte. letzte: Liste mit dem Zeitpunkt der letzten Antwort.
+- `beantworten(route)`
+- `ruhe(seite, netz, still)` – Wartet, bis keine Anfrage mehr läuft und still Sekunden lang keine neue kam. netz: laufende Anfragen und Zeitpunkt der letzten Antwort.
 
 **Vergleich**
 

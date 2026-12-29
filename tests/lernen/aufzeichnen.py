@@ -27,19 +27,25 @@ def anmelden(kontext, basis, benutzer, passwort):
         raise Gescheitert(f'Anmeldung {benutzer}: {a.status} {a.text()[:200]}')
 
 
-def aufzeichnen(browser, basis, u, passwort, versatz_ms, fotos=None):
-    """Spielt die Übung u durch und liefert ihre Antworten. versatz_ms: Uhr des Testservers minus eigene Uhr"""
+def aufzeichnen(browser, basis, u, passwort, versatz_ms, alt=None, fotos=None):
+    """Spielt die Übung u durch und liefert ihre Antworten. versatz_ms: Uhr des Testservers minus eigene Uhr · alt: gespeicherte
+    Aufzeichnung; ihre Anfragen wartet der Lauf am Ende ab, auch wenn die Maschine gerade langsam ist"""
     handy, zeit = u.get('handy', False), dt.datetime.fromtimestamp(time.time() + versatz_ms / 1000).astimezone()
     k = browser.new_context(viewport={'width': 390 if handy else 1180, 'height': 780}, is_mobile=handy, has_touch=handy, locale='de-DE', timezone_id='Europe/Berlin')
     k.add_init_script(UHR % versatz_ms)
     anmelden(k, basis, u['wer'], passwort)
-    seite, antworten, stand, fehler, letzte = k.new_page(), [], [0], [], [0]
+    seite, antworten, stand, fehler, netz = k.new_page(), [], [0], [], {'offen': 0, 'zuletzt': 0}
     seite.set_default_timeout(8000)
     seite.on('pageerror', lambda e: fehler.append(str(e)[:200]))
 
     def weiter(route):
+        if '_ping' in route.request.url: return route.continue_()   # „bin noch da“: kommt nach der Uhr und gehört zu keinem Schritt
+        netz['offen'] += 1
+        try: beantworten(route)
+        finally: netz['offen'] -= 1; netz['zuletzt'] = time.monotonic()
+
+    def beantworten(route):
         anfrage = route.request
-        if '_ping' in anfrage.url: return route.continue_()   # „bin noch da“: kommt nach der Uhr und gehört zu keinem Schritt
         e = {'a': re.search(r'[?&]action=(\w+)', anfrage.url)[1], 'q': anfrage.url[anfrage.url.index('?'):], 'z': stand[0]}
         if anfrage.method == 'POST':
             stand[0] += 1
@@ -47,7 +53,6 @@ def aufzeichnen(browser, basis, u, passwort, versatz_ms, fotos=None):
             try: e['b'] = json.loads(anfrage.post_data or 'null', object_hook=lambda d: {x: '' if isinstance(w, str) and len(w) > 2000 else w for x, w in d.items()})   # ohne Fotos
             except ValueError: e['b'] = None
         a = route.fetch()
-        letzte[0] = time.monotonic()
         e['s'], typ = a.status, a.headers.get('content-type', '').split(';')[0]
         antworten.append(e)
         if typ != 'application/json':
@@ -61,7 +66,7 @@ def aufzeichnen(browser, basis, u, passwort, versatz_ms, fotos=None):
     try:
         seite.goto(basis + '/' + u['seite'])
         if not handy: seite.mouse.move(700, 770)   # nicht über der Seitenleiste
-        ruhe(seite, letzte)
+        ruhe(seite, netz)
         for nr, s in enumerate(u['schritt'], 1):
             ziel = seite.locator(s['ziel']).filter(visible=True).first
             try:
@@ -71,11 +76,13 @@ def aufzeichnen(browser, basis, u, passwort, versatz_ms, fotos=None):
                 elif s['art'] == 'datei': ziel.locator('input[type=file]').last.set_input_files(str(DATEIEN / u['datei']))
                 elif s['art'] in ('text', 'datum'): ziel.fill(s['wert']); ziel.press('Tab')
                 elif s['art'] == 'wahl': ziel.select_option(label=s['wert'])
-                ruhe(seite, letzte)
+                ruhe(seite, netz)
             except Exception as ex:
                 if fotos: seite.screenshot(path=str(fotos / f'{u["id"]}-fehler.png'))
                 raise Gescheitert(f'Schritt {nr} „{s["titel"]}“ ({s["ziel"]}): {str(ex).splitlines()[0]}') from ex
-        ruhe(seite, letzte, 1.2 if u['seite'].startswith('admin/') else .3)   # der Eingabebereich speichert Entwürfe mit Verzögerung
+        ruhe(seite, netz, 1.2 if u['seite'].startswith('admin/') else .3)   # der Eingabebereich speichert Entwürfe mit Verzögerung
+        ende = time.monotonic() + 8
+        while alt and set(je_aktion(alt)) - set(je_aktion({'antworten': antworten})) and time.monotonic() < ende: seite.wait_for_timeout(100)
         schlecht = [f'{e["a"]} {e["s"]} {str(e["r"].get("error"))[:120]}' for e in antworten if e['s'] >= 400 and isinstance(e['r'], dict)]
         if schlecht or fehler: raise Gescheitert(f'Der Server lehnt ab oder die Seite hat Fehler: {schlecht + fehler}')
     finally:
@@ -89,11 +96,12 @@ def aufzeichnen(browser, basis, u, passwort, versatz_ms, fotos=None):
     return d
 
 
-def ruhe(seite, letzte=(0,), still=.3):
-    """Wartet, bis die Seite still Sekunden lang nichts mehr vom Server wollte. letzte: Liste mit dem Zeitpunkt der letzten
-    Antwort. Höchstens 8 Sekunden: Manche Seite fragt laufend nach."""
-    ende, ab = time.monotonic() + 8, time.monotonic()
-    while time.monotonic() < min(ende, max(ab, letzte[0]) + still):
+def ruhe(seite, netz, still=.3):
+    """Wartet, bis keine Anfrage mehr läuft und still Sekunden lang keine neue kam. netz: laufende Anfragen und Zeitpunkt der
+    letzten Antwort. Höchstens 8 Sekunden: Manche Seite fragt laufend nach."""
+    seite.evaluate('() => new Promise((r) => requestAnimationFrame(() => setTimeout(r)))')   # die Seite hat den Schritt verarbeitet
+    ab = time.monotonic()
+    while time.monotonic() < ab + 8 and (netz['offen'] or time.monotonic() < max(ab, netz['zuletzt']) + still):
         seite.wait_for_timeout(50)
 
 

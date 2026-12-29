@@ -58,13 +58,13 @@ with sync_playwright() as p:
     br = p.chromium.launch()
     for u in uebungen:
         zuruecksetzen()
+        datei = REPO_ZIEL / f'{u["id"]}.json'
+        alt = json.loads(datei.read_text(encoding='utf-8')) if datei.is_file() else None
         try:
-            neu = {**lernen.anzeige(u), **auf.aufzeichnen(br, BASE, u, daten.PASSWORT, versatz)}
+            neu = {**lernen.anzeige(u), **auf.aufzeichnen(br, BASE, u, daten.PASSWORT, versatz, alt)}
         except auf.Gescheitert as e:
             check(f'{u["id"]}: läuft auf der echten Anwendung', False, f'{e} – Schritt in {lernen.QUELLE}/{u["modul"]}.toml anpassen')
             continue
-        datei = REPO_ZIEL / f'{u["id"]}.json'
-        alt = json.loads(datei.read_text(encoding='utf-8')) if datei.is_file() else None
         anders = auf.vergleichen(alt, neu) if alt else 'fehlt'
         if SCHREIBEN and (SCHREIBEN == 'alle' or anders or {**alt, **lernen.anzeige(u)} != alt):   # unveränderte Übungen bleiben, wie sie sind
             datei.parent.mkdir(exist_ok=True)
