@@ -170,9 +170,11 @@ def anmelden(br, user, pw, ip, breite=1280, dunkel=False, uhr=None, ua=None):
     ctx = br.new_context(viewport={'width': breite, 'height': 900}, color_scheme='dark' if dunkel else 'light',
                          extra_http_headers={'X-Forwarded-For': ip}, timezone_id='Europe/Berlin', locale='de-DE', **({'user_agent': ua} if ua else {}))
     pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
-    pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
-    pg.fill('#au-user', user); pg.fill('#pw1', pw); pg.click('#auth-submit')
-    pg.wait_for_selector('#screen-auth', state='hidden')
+    # Ohne den Eingabebereich anmelden: Er vereinheitlicht beim ersten Öffnen den Entwurf. Ob das vor dem Wechsel zum Dashboard
+    # fertig wird, hängt vom Tempo der Maschine ab – dann stünde dort ein offener Punkt mehr.
+    csrf = ctx.request.get(B + '/api/?action=status').json()['csrf']
+    r = ctx.request.post(B + '/api/?action=login', data={'username': user, 'password': pw}, headers={'X-CSRF-Token': csrf})
+    assert r.ok, (r.status, r.text()[:200])
     if uhr:   # feste Uhrzeit nur für das Dashboard (Begrüßung, Datum); Zeitgeber laufen weiter
         pg.clock.set_fixed_time(uhr)
     pg.goto(B + '/dashboard/'); bereit(pg)
