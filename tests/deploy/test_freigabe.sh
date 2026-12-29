@@ -61,7 +61,7 @@ if [ "\$1" = build ] && [ -f "$T/bau-fehler" ]; then echo "Bau fehlgeschlagen"; 
 if [ "\$1" = up ] && [ -f "$T/up-fehler-einmal" ]; then rm -f "$T/up-fehler-einmal"; echo "Error response from daemon: port is already allocated"; exit 1; fi
 if [ "\$1" = up ] && [ -f "$T/up-fehler" ]; then echo "Error response from daemon: port is already allocated"; exit 1; fi
 if [ "\$*" = "\$(cat "$T/abbruch" 2>/dev/null)" ]; then rm -f "$T/abbruch"; exec 8>&-; kill -9 \$PPID; exit 1; fi
-# Keycloak-Ersatz: Die Datei $T/kc „antwortet“ (KC_URL_TEST=file://…), $T/kc-nach-up legt sie nach „up“ an oder entfernt sie
+# Ersatz für Keycloak: Die Datei $T/kc steht für seine Antwort (KC_URL_TEST=file://…), $T/kc-nach-up legt sie nach dem Neustart an oder entfernt sie
 if [ "\$1" = up ] && [ -f "$T/kc-nach-up" ]; then sh "$T/kc-nach-up" "\$(git rev-parse HEAD)"; fi
 exit 0
 STUB
@@ -615,7 +615,7 @@ ok "… danach geht er live" '[ "$(kopf)" = "$AG_SHA" ]'
 # Der Ersatz „antwortet“, solange $T/kc existiert; kc-nach-up bestimmt, was nach dem Neustart der Container gilt ($1 = aktiver Commit)
 kc_release() { KC_SHA=$(commit "$1" x "echo '# $1' >> '$T/src/deploy/anmeldung/docker-compose.anmeldung.yml'"); stand_json "$KC_SHA" "$KC_SHA" - -; RC=0; }
 kc_lauf() { KC_URL_TEST="file://$T/kc" PAUSE_TEST="${KC_PAUSE:-0.02}" lauf || RC=$?; }
-KA_SHA=$AG_SHA; touch "$T/kc"
+KA_SHA=$AG_SHA; export KA_SHA; touch "$T/kc"   # KA_SHA in den Prüfausdrücken verwendet
 kc_release keycloak-startet-nicht; echo "[ \"\$1\" = $KC_SHA ] && rm -f '$T/kc' || touch '$T/kc'" > "$T/kc-nach-up"; kc_lauf
 ok "Release, Keycloak startet danach nicht: zurück auf den alten Stand, Grund im Status, nicht erneut versucht" '[ "$RC" = 1 ] && [ "$(kopf)" = "$KA_SHA" ] && [ "$(st ok)" = False ] \
   && st meldung | grep -q "Anmeldung der Mitarbeiter antwortet nicht.*automatisch auf Vorversion zurückgesetzt" && [ "$(cat "$B/.release-abgelehnt")" = "$KC_SHA" ] && [ -e "$T/kc" ] && [ ! -e "$B/.release-laeuft" ]'
