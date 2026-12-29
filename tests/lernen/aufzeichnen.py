@@ -98,12 +98,15 @@ def ruhe(seite, letzte=(0,), still=.3):
 
 
 # ---------- Vergleich ----------
+JE_NACH_TRENNUNG = {'emailMaske'}   # liefert der Server nur bei getrennten Daten (ADR-007, app/api/lib/kunden.php); die Seiten zeigen es nicht
+
+
 def form(x):
     """Liefert den Aufbau eines Werts: Felder und Arten, ohne die Werte selbst."""
     if isinstance(x, dict):
         # Verzeichnisse mit wechselnden Kennungen als Schlüssel zählen wie eine Liste
         if x and all(re.fullmatch(r'[a-z]?[0-9a-f]{8,}|\d[\d.-]*', str(k)) for k in x): return form(list(x.values()))
-        return {k: form(v) for k, v in x.items()}
+        return {k: form(v) for k, v in x.items() if k not in JE_NACH_TRENNUNG}
     if isinstance(x, list):
         g = None
         for e in x: g = vereinen(g, form(e))
@@ -119,14 +122,14 @@ def vereinen(a, b):
 
 
 def unterschied(a, b, wo=''):
-    """Liefert die erste Abweichung zweier Formen als Text oder None. Leere Werte passen zu allem."""
+    """Liefert die erste Abweichung der Form a (heute) von b (Aufzeichnung) als Text oder None. Leere Werte passen zu allem."""
     if a is None or b is None: return None
     if type(a) is not type(b) or (isinstance(a, str) and a != b): return f'{wo}: {a if isinstance(a, str) else type(a).__name__} statt {b if isinstance(b, str) else type(b).__name__}'
     if isinstance(a, list): return unterschied(a[0], b[0], wo + '[]')
     if isinstance(a, dict):
         for k in {**a, **b}:
-            if k not in a: return f'{wo}.{k} ist neu'
-            if k not in b: return f'{wo}.{k} fehlt'
+            if k not in a: return f'{wo}.{k} fehlt'
+            if k not in b: return f'{wo}.{k} ist neu'
             if t := unterschied(a[k], b[k], f'{wo}.{k}'): return t
     return None
 

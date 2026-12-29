@@ -228,7 +228,7 @@ GEWICHT = {
     'controlling_umsatzdaten': 45,   # geschätzt (November 2026), noch ohne CI-Median
     'leergut': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'hausmeister': 30,   # geschätzt (Dezember 2026), noch ohne CI-Median
-    'lernen': 25, 'lernen_uebungen': 100, 'lernen_spielen': 100,   # gemessen lokal (Dezember 2026), noch ohne CI-Median
+    'lernen': 25, 'lernen_uebungen': 120, 'lernen_spielen': 75,   # gemessen in der CI (Dezember 2026)
     'rewe': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs': 35,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs_ablage': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median

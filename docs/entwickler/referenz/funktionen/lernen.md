@@ -133,7 +133,7 @@ _Spielt eine Übung auf der echten Anwendung durch und merkt sich alle Antworten
 
 - `form(x)` – Liefert den Aufbau eines Werts: Felder und Arten, ohne die Werte selbst.
 - `vereinen(a, b)`
-- `unterschied(a, b, wo)` – Liefert die erste Abweichung zweier Formen als Text oder None.
+- `unterschied(a, b, wo)` – Liefert die erste Abweichung der Form a (heute) von b (Aufzeichnung) als Text oder None.
 - `je_aktion(d)`
 - `vergleichen(alt, neu)` – Liefert die erste Abweichung zwischen gespeicherter und frischer Aufzeichnung oder None.
 
