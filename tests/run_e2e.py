@@ -171,6 +171,7 @@ SUITES['lernen'] = (8790, 'data-seed', True)   # Lernen (app/module/lernen/, Obe
 SUITES['lernen_uebungen'] = SUITES['kunden_mail']   # Lernen: jede Übung auf der echten Anwendung, Vergleich mit der Aufzeichnung (GR-112); Uhr siehe UHR
 SUITES['lernen_spielen'] = (8790, 'data-seed', True, {'PHP_CLI_SERVER_WORKERS': '3'})   # Lernen: jede Aufzeichnung auf der Lernseite, PC und Handy (GR-112)
 SUITES['rewe'] = (8790, 'data-seed', True)   # REWE · Vordisposition Dry Aged (app/module/rewe/, Oberfläche rewe.intern)
+SUITES['rewe_feiertag'] = SUITES['rewe']   # REWE: Bestellschluss an Feiertagen (Inhaber 29.12.2026), feste Uhr
 SUITES['qs'] = (8790, 'data-seed', True)   # QM-System (app/module/qs/, Oberfläche qs.intern): Dokumentenlenkung, Handbuch, Prüfplan, Maßnahmen
 SUITES['qs_ablage'] = (8790, 'data-seed', True)   # QM-System: Dokumentenablage (lib/dateiablage.php) mit Hochladen in Teilen, Download und ZIP-Export
 SUITES['qs_eingang'] = (8790, 'data-seed', True)   # QM-System: Eingang (Dateien ohne Ziel) – zuordnen, löschen, Rechte, Grenzen
@@ -229,7 +230,7 @@ GEWICHT = {
     'leergut': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'hausmeister': 30,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'lernen': 25, 'lernen_uebungen': 120, 'lernen_spielen': 75,   # gemessen in der CI (Dezember 2026)
-    'rewe': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
+    'rewe': 40, 'rewe_feiertag': 8,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs': 35,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs_ablage': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs_eingang': 30,   # geschätzt (November 2026), noch ohne CI-Median
@@ -353,7 +354,8 @@ ZUSATZ = {'dashboard': [('dashboard', 'dashboard')], 'designs': [('dashboard', '
 
 # Gruppen mit fester Uhr des PHP-Servers (Programm faketime): Die Übungen des Moduls Lernen nennen feste Tage; sie sollen an jedem
 # Tag dasselbe zeigen, auch über Jahreswechsel, Feiertage und Urlaubssperren hinweg. Ein Dienstag ohne Feiertag und ohne Jahresplanung des Urlaubs.
-UHR = {'lernen_uebungen': '2027-04-13 08:00:00'}
+# rewe_feiertag: Mittwoch vor einem Freitag, der ein Feiertag ist.
+UHR = {'lernen_uebungen': '2027-04-13 08:00:00', 'rewe_feiertag': '2026-12-30 08:00:00'}
 
 # Testzustand des Modulregisters für einzelne Gruppen: um Testfreigabe und Produktivfreigabe der Modulverwaltung zu
 # prüfen, braucht die Gruppe ein Modul „in Prüfung“ ohne Freigabe und ein fertiges, nicht freigegebenes Modul. Dafür stellt sie

@@ -199,13 +199,14 @@ icon = "store"
 reihenfolge = 40
 dashboard = true
 agent = "rewe"
-abhaengigkeiten = ["plattform", "verwaltung"]   # Mitarbeiter (users_load) und Kundenstamm (customers_load) der Verwaltung, nur lesend
-testgruppen = ["rewe"]
-pfade = ["regeln/aktionen/rewe.toml", "app/api/aktionen/rewe.php", "app/api/module/rewe/**", "app/module/rewe/**", "tests/e2e/test_rewe*.py", "tests/fixtures/rewe/**"]
+abhaengigkeiten = ["plattform", "verwaltung", "hr"]   # Mitarbeiter (users_load) und Kundenstamm (customers_load) der Verwaltung, Feiertage (hr_feiertag) des Moduls HR – nur lesend
+testgruppen = ["rewe", "rewe_feiertag"]
+pfade = ["regeln/aktionen/rewe.toml", "app/api/aktionen/rewe.php", "app/api/module/rewe/**", "app/module/rewe/**", "tests/e2e/test_rewe*.py", "tests/unit/rewe_*.php", "tests/fixtures/rewe/**"]
 pfade_geplant = []
 hinweise = [
   "Auftrag des Inhabers (30.10.2026): löst die Excel-Listen „Vordispo Rewe …“ ab. Jeder Mitarbeiter hat seine eigene Liste, die der Inhaber zuweist; Listen nach REWE-Zentrallagern und Direktbelieferung sortiert; je Markt Verlauf, Kaufbereitschaft und Notizen („fast wie ein CRM“); Excel der Verkäufe einer Woche für die Eingabe in der Warenwirtschaft.",
   "Antworten des Inhabers (Notion, 30.10.2026): 1 Stück = 1 Kolli (ganzes Roastbeef Dry Aged); KW = Lieferwoche, Bestellschluss in der Regel Freitag früh der Vorwoche (je Lieferweg änderbar); Eingabe in WinAB von Hand, immer Einzelaufträge (eine Auftragsnummer je Markt im Excel); Filetkopf gehört ins Excel; Lagerwechsel eines Marktes mit „ab KW“ änderbar; Famila gehört nicht ins Modul; die Märkte sind WinAB-Kunden (Name und Anschrift aus dem Kundenstamm der Verwaltung über die Kd.-Nr.); Team-Zuweisung im Modul (alle Listen, Wochenabschluss); ruhende Märkte als eigene Liste; Ansprechpartner und Notizen bleiben im REWE-Modul, nicht im CRM sichtbar.",
+  "Bestellschluss an Feiertagen (Inhaber 29.12.2026): Ist der übliche Freitag in Hamburg gesetzlicher Feiertag, gilt der letzte Arbeitstag davor (rw_schlusstag, Feiertage über hr_feiertag des Moduls HR).",
   "Zuständigkeit und Lieferweg tragen eine „ab KW“-Historie (Lagerwechsel, Vertretung); jede Antwort speichert Lieferweg und Zuständigkeit als Schnappschuss (GR-106). „Eigene Märkte“ prüft der Server je Markt und KW (GR-103), fremde Märkte ohne rewe.alle sind wie nicht vorhanden (404).",
   "Echte Daten nie ins Repository (GR-007): Übernahme der bisherigen Excel-Listen über ein Datenpaket (rewe_import) in der Oberfläche; die Listen werden dabei Mitarbeitern zugeordnet.",
   "Freigegeben mit dem Merge (Auftrag des Inhabers 30.10.2026 nach dem Merge von #210: „am Ende nur konten.sh realm-aktualisieren“): rewe.dashboard-stafl.de mit eigenem Keycloak-Client „rewe“ (Stand 12); / und /admin/ führen zu /module/rewe/. Aktionen rewe_* nur auf diesem Host (GR-109, lib/herkunft.php), dort außer ihnen nur Status und Abmelden. Modulzugang wie üblich für die Standardrollen; Inhalte erst mit „REWE ansehen“ (ohne Standardrollen). DNS-Eintrag rewe besteht seit 21.10.2026.",
