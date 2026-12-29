@@ -36,7 +36,8 @@
 # Zwei Anwendungs-Container (ADR-007): Mit aktiver Ergänzungsdatei der Anmeldung laufen die Kundenseite („app“) und die
 # Mitarbeiter-Hosts („app-mitarbeiter“) getrennt aus demselben Image. Welche Container neu entstehen, entscheidet
 # container_erneuern (release-gemeinsam.sh). Die Prüfung nach dem Einspielen fragt dann zusätzlich die Mitarbeiter-Hosts ab
-# (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück.
+# (dashboard-stafl.de/api/?action=status: ohne Anmeldung 401) – fällt ihr Container aus, geht es zurück. Ebenso, wenn die Anmeldung
+# der Mitarbeiter (Keycloak) vor dem Wechsel antwortete und danach nicht mehr.
 #
 # Für Tests überschreibbar: WA_BASIS, WA_API (GitHub-API), WA_HEALTH_URL, WA_HEALTH_HOST, WA_HEALTH_MA_URL, WA_HEALTH_MA_HOST, WA_HEALTH_KC_URL,
 # WA_COMPOSE, WA_DOCKER, WA_SICHERN, WA_PAUSE (alle Pausen), WA_FRIST (Abruf; Sekunden)
@@ -70,6 +71,7 @@ trap 'rm -f "$SICHERN_NEU" "$WERKZEUG_NEU"' EXIT
 trap 'exit 1' HUP INT TERM
 AUTOMATIK=0; [ "${1:-}" != automatik ] || AUTOMATIK=1
 BAUEN=0
+GRUND=""     # warum der Healthcheck scheiterte, soweit bekannt
 HINWEIS=""   # Text am Status eines gelungenen Laufs, leer = vom Inhaber freigegeben
 HC_URL=$(envwert HC_DEPLOY_URL)
 
@@ -109,15 +111,23 @@ gesund() { # Status-API, Angebot, Startseite und Eingabebereich wie ein Besucher
   done
   return 1
 }
-anmeldung_ok() { # Nur bei der Automatik: Nachts sieht niemand hin, deshalb muss auch die Anmeldung der Mitarbeiter wieder antworten.
-  # Keycloak braucht nach einem Neustart bis zu einer Minute, gewartet wird höchstens drei
-  [ "$AUTOMATIK" = 1 ] && anmeldung_aktiv || return 0
+anmeldung_antwortet() { # versuche: Anmeldung der Mitarbeiter (Keycloak), alle 3 s ein Versuch
   i=0
-  while [ $i -lt 60 ]; do
+  while [ $i -lt "$1" ]; do
     curl -fsS -o /dev/null -m 5 "$HEALTH_KC_URL" 2>/dev/null && return 0
     i=$((i + 1)); pause 3
   done
   return 1
+}
+# 0 = die Anmeldung antwortete schon vor dem Wechsel nicht. Dann darf das Release nicht an ihr scheitern: es könnte die Reparatur sein.
+# Sonst 1, auch beim Nachholen eines abgebrochenen Laufs (der Stand davor ist nicht mehr bekannt) und immer bei der Automatik
+ANMELDUNG_VORHER=1
+anmeldung_ok() { # Nach dem Wechsel muss die Anmeldung wieder antworten. Keycloak braucht nach einem Neustart bis zu einer Minute, gewartet wird rund drei
+  anmeldung_aktiv || return 0
+  anmeldung_antwortet 60 && return 0
+  [ "$ANMELDUNG_VORHER" = 0 ] || return 1
+  HINWEIS="Eingespielt. Die Anmeldung der Mitarbeiter (Keycloak) antwortet nicht, schon vor dem Release nicht. Sofort prüfen!"
+  echo "$HINWEIS"
 }
 bereitstellen() { # Versionsnummern und Prüfliste aus dem aktiven Commit (Skript des aktiven Stands; ältere Stände bringen beides mit)
   [ -f deploy/bereitstellen.py ] || return 0
@@ -139,7 +149,8 @@ einspielen() { # sha vorher [zurueck]: Code wechseln; nur die betroffenen Contai
 vorwaerts() {
   vermerken "$AKTUELL" "$SHA" vor "$BAUEN" "$LAUF_ID"
   if einspielen "$SHA" "$AKTUELL"; then
-    if gesund && anmeldung_ok; then
+    GRUND=""
+    if gesund && { anmeldung_ok || { GRUND="Anmeldung der Mitarbeiter antwortet nicht"; false; }; }; then
       status true "$SHA" "$AKTUELL" "$LAUF_ID" "$HINWEIS"
       # Vorheriger Stand für den Notfall-Rückfall (release-zurueck.sh) nur in einer root-Datei außerhalb von daten/. Nur nach
       # erfolgreichem Release: ein gescheiterter oder abgelehnter Lauf ließe sonst den aktiven Stand als „vorher“ zurück, und der
@@ -153,7 +164,7 @@ vorwaerts() {
       $DOCKER image prune -f || echo "Hinweis: Aufräumen alter Images fehlgeschlagen – Release ist trotzdem eingespielt."
       exit 0
     fi
-    echo "Healthcheck fehlgeschlagen – zurück auf $AKTUELL"
+    echo "Healthcheck fehlgeschlagen${GRUND:+ ($GRUND)} – zurück auf $AKTUELL"
   else
     echo "Einspielen fehlgeschlagen – zurück auf $AKTUELL"
   fi
@@ -166,10 +177,12 @@ rueckwaerts() {
   if ! einspielen "$AKTUELL" "$SHA" zurueck; then   # Vermerk bleibt: der nächste Lauf versucht den Rückfall erneut
     status false "$(git rev-parse HEAD)" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – Rückfall auf die Vorversion gescheitert (Ausgabe im Protokoll), nächster Versuch beim nächsten Lauf. Sofort prüfen!"
   else
-    if gesund; then
-      status false "$AKTUELL" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – automatisch auf Vorversion zurückgesetzt"
-    else
+    if ! gesund; then
       status false "$AKTUELL" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – Rückfall durchgeführt, Seite antwortet aber nicht. Sofort prüfen!"
+    elif [ "$ANMELDUNG_VORHER" = 1 ] && ! anmeldung_ok; then
+      status false "$AKTUELL" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft – Rückfall durchgeführt, die Anmeldung der Mitarbeiter (Keycloak) antwortet aber nicht. Sofort prüfen!"
+    else
+      status false "$AKTUELL" "$SHA" "$LAUF_ID" "Release $SHA fehlerhaft${GRUND:+ ($GRUND)} – automatisch auf Vorversion zurückgesetzt"
     fi
     # release-vorher ist jetzt das aktive Image, nicht das des Stands in .release-vorher: der Notfall-Rückfall baut dessen Image
     # sonst nicht neu, sondern taggte dieses für den alten Code
@@ -293,4 +306,7 @@ rm -f "$SICHERN_NEU" "$WERKZEUG_NEU"
 # 6. Einspielen, prüfen, bei Fehler zurück – auch wenn schon das Einspielen scheitert (z. B. compose up: Port belegt, Docker hängt).
 #    Bisheriges Image für den Rückfall merken: vor dem Vermerk, eine Wiederholung merkte sich sonst schon das neue
 [ "$BAUEN" = 0 ] || $DOCKER tag "$APP_BILD" "$BILD_VORHER" || true
+if [ "$AUTOMATIK" = 0 ] && anmeldung_aktiv && ! anmeldung_antwortet 3; then
+  ANMELDUNG_VORHER=0; echo "Hinweis: Die Anmeldung der Mitarbeiter (Keycloak) antwortet schon vor dem Release nicht – kein Grund für einen Rückfall"
+fi
 vorwaerts

@@ -135,7 +135,8 @@ Schritte im Einzelnen:
 9. **Healthcheck** über Caddy wie ein Besucher: `status` (`"ok":true`), Angebots-API (200, 401 oder 503 im
    Wartungsmodus), Startseite mit `assets/frontend.js`, `/admin/` mit `assets/admin.js`; mit der Ergänzungsdatei der
    Anmeldung zusätzlich die Mitarbeiter-Hosts (`dashboard-stafl.de/api/?action=status` → 401, eigener Container
-   `app-mitarbeiter`); zwei Erfolge hintereinander, insgesamt bis etwa 40 s.
+   `app-mitarbeiter`); zwei Erfolge hintereinander, insgesamt bis etwa 40 s. Danach die Anmeldung (Keycloak), bis rund drei
+   Minuten. War sie schon vor dem Release gestört, ist sie kein Grund für einen Rückfall ([release-freigabe.md](../release-freigabe.md)).
 10. **Ergebnis:** Erfolg → `docker image prune -f` (nur hängende Images). Fehler → automatischer Rückfall auf den alten
     Commit und `stafl-app:release-vorher`. Status steht in `daten/deployment.php` und im Eingabebereich; optional
     Meldung an `HC_DEPLOY_URL`. Bricht der Lauf vorher ab (Neustart, Stromausfall), bringt der nächste ihn zu Ende
@@ -519,6 +520,7 @@ Neuere Fassungen (z. B. Keycloak 26.8.5 statt 26.8.4) meldet der tägliche Pull 
    Originalen der neuen Fassung vergleichen und die Fassung dort im Kommentar nachziehen.
 3. PR mit grüner CI (Caddy-Prüfung, Anwendungs-Image, Trivy-Bericht); nach dem Release startet der betroffene Container einmal
    neu (Caddy: wenige Sekunden, Zertifikate bleiben im Volume; Keycloak: bis etwa eine Minute keine neue Anmeldung).
-4. Nach einem Wechsel von Keycloak sofort eine Anmeldung prüfen. Startet Keycloak nicht, holt ein normaler Release die alte
-   Fassung **nicht** von selbst zurück. Rückweg: `sh /opt/wochenangebot/deploy/release-zurueck.sh`.
+4. Nach einem Wechsel von Keycloak sofort eine Anmeldung mit Einmalcode prüfen. Startet Keycloak nicht, holt das Release die alte
+   Fassung von selbst zurück. Es prüft aber nur, ob Keycloak antwortet, nicht die Anmeldung selbst. Rückweg von Hand:
+   `sh /opt/wochenangebot/deploy/release-zurueck.sh`.
 
