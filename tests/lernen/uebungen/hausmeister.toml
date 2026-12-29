@@ -1,0 +1,79 @@
+# Übungen zum Modul Hausmeister (Felder: tests/lernen/LIESMICH.md)
+modul = "hausmeister"
+
+[[uebung]]
+id = "hm-einstellen"
+titel = "Schaden mit Foto melden"
+ziel = "Danach können Sie dem Hausmeister in einer Minute Bescheid geben und sehen, wie es weitergeht."
+minuten = 2
+rechte = ["hausmeister.melden"]
+fassung = 1
+seite = "module/hausmeister/"
+wer = "behn"
+handy = true
+datei = "kuehlraum.jpg"
+merke = [
+  "Ein Foto spart meistens die Beschreibung.",
+  "„Sofort“ schickt dem Hausmeister gleich eine E-Mail.",
+  "Unter „Meine Meldungen“ sehen Sie den Stand.",
+]
+schritt = [
+  { art = "klick", ziel = "#hm-neu", titel = "Neue Aufgabe öffnen", text = "Sie sind Tim aus dem Lager. Die Tür vom Kühlraum schließt nicht mehr. Tippen Sie auf „Aufgabe einstellen“." },
+  { art = "datei", ziel = "#me-fotos .hm-fotoknoepfe", titel = "Foto machen", text = "Am Handy öffnet sich hier die Kamera. Für die Übung liegt ein Foto bereit." },
+  { art = "text", ziel = "#me-was", wert = "Kühlraumtür schließt nicht mehr dicht", titel = "Was ist zu tun?", text = "Ein kurzer Satz reicht. Schreiben Sie gern Ihren eigenen." },
+  { art = "wahl", ziel = "#me-ort", wert = "Kühlraum 2", genau = true, titel = "Ort auswählen", text = "Wählen Sie „Kühlraum 2“. Fehlt ein Ort in der Liste, gibt es ganz unten „Anderer Ort“." },
+  { art = "info", ziel = "#me-schon", titel = "Schon gemeldet?", text = "Der gelbe Kasten zeigt, was an diesem Ort schon offen ist. So meldet niemand etwas doppelt." },
+  { art = "klick", ziel = "#me-eile label:has(input[value=sofort])", titel = "Wie eilig ist es?", text = "Die Ware wird warm, also „Sofort“. Der Hausmeister bekommt dann gleich eine E-Mail." },
+  { art = "klick", ziel = "#me-ok", titel = "Einstellen", text = "Fertig ausgefüllt. Jetzt absenden." },
+  { art = "info", ziel = ".hm-karte:first-of-type", titel = "Das haben Sie gemeldet", text = "Hier sehen Sie, ob die Aufgabe offen, in Arbeit oder erledigt ist. Bei „Erledigt“ bekommen Sie eine E-Mail." },
+]
+
+[[uebung]]
+id = "hm-abarbeiten"
+titel = "Aufgabe annehmen und erledigen"
+ziel = "Danach können Sie eine Aufgabe annehmen, einen Vermerk schreiben und sie fertig melden."
+minuten = 2
+rechte = ["hausmeister.bearbeiten"]
+fassung = 1
+seite = "module/hausmeister/"
+wer = "petersen"
+handy = true
+datei = "wasserhahn-neu.jpg"
+merke = [
+  "Das Eilige steht immer oben.",
+  "„Wartet …“ ist für fehlendes Material oder eine Rückfrage.",
+  "Wer gemeldet hat, bekommt bei „Erledigt“ von selbst Bescheid.",
+]
+schritt = [
+  { art = "info", ziel = "#hm-reiter", titel = "Ihre Liste", text = "Sie sind Jens, der Hausmeister. Unter „Zu tun“ steht alles, was offen ist, das Eilige zuerst." },
+  { art = "klick", ziel = ".hm-zeile:has(img):not(:has(.hm-marke.ok)):not(:has(.hm-marke.warn))", titel = "Aufgabe öffnen", text = "Im Sozialraum tropft der Wasserhahn. Tippen Sie die Aufgabe an." },
+  { art = "klick", ziel = "[data-ziel$='/anfangen'],[data-schritt=anfangen],dialog[open] .btn.primary", titel = "Anfangen", text = "Mit „Anfangen“ sieht Sabine, dass sich jemand kümmert." },
+  { art = "klick", ziel = "[data-ziel$='/erledigen']", titel = "Fertig melden", text = "Die Dichtung ist getauscht. Tippen Sie auf „Erledigt“." },
+  { art = "datei", ziel = "#sch-fotos .hm-fotoknoepfe", titel = "Foto vom Ergebnis", text = "Ein Foto zeigt, dass es wirklich fertig ist. Es ist freiwillig." },
+  { art = "text", ziel = "#sch-text", wert = "Dichtung getauscht, tropft nicht mehr", titel = "Kurz sagen, was war", text = "Ein Satz genügt." },
+  { art = "klick", ziel = "#sch-ok", titel = "Absenden", text = "Sabine bekommt jetzt eine E-Mail." },
+  { art = "info", ziel = "#hm-reiter", titel = "Erledigt", text = "Die Aufgabe ist aus „Zu tun“ verschwunden und steht jetzt unter „Erledigt“." },
+]
+
+[[uebung]]
+id = "hm-rueckfrage"
+titel = "Rückfrage beantworten"
+ziel = "Danach bekommt der Hausmeister Ihre Antwort und kann weitermachen."
+minuten = 1
+rechte = ["hausmeister.melden"]
+fassung = 1
+seite = "module/hausmeister/"
+wer = "kroeger"
+handy = true
+merke = [
+  "Bei einer Rückfrage bekommen Sie eine E-Mail.",
+  "Solange die Antwort fehlt, ruht die Aufgabe.",
+  "Hat sich etwas erledigt, können Sie die Aufgabe zurückziehen.",
+]
+schritt = [
+  { art = "info", ziel = ".hm-karte:first-of-type", titel = "Eine Rückfrage", text = "Sie sind Sabine und haben eine flackernde Lampe gemeldet. Jens möchte noch etwas wissen." },
+  { art = "klick", ziel = "[data-ziel$='/antworten']", titel = "Antworten", text = "Tippen Sie auf „Antworten“." },
+  { art = "text", ziel = "#sch-text", wert = "Die Lampe im 1. Stock vor dem Büro", titel = "Kurz antworten", text = "Schreiben Sie, welche Lampe gemeint ist. Ein Foto geht auch." },
+  { art = "klick", ziel = "#sch-ok", titel = "Absenden", text = "Jens sieht Ihre Antwort sofort." },
+  { art = "info", ziel = ".hm-karte:first-of-type", titel = "Weiter geht es", text = "Die Aufgabe steht wieder auf „Offen“." },
+]

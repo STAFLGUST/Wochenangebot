@@ -1,0 +1,105 @@
+# Übungen zum Modul Angebot (Felder: tests/lernen/LIESMICH.md)
+modul = "angebot"
+
+[[uebung]]
+id = "ang-preis"
+titel = "Preis im Wochenangebot ändern"
+ziel = "Danach können Sie Preise pflegen und wissen, wann Kunden die Änderung sehen."
+minuten = 3
+rechte = ["angebot.bearbeiten"]
+fassung = 1
+seite = "admin/"
+bereich = "angebot.eingabe"
+wer = "claussen"
+merke = [
+  "Gespeichert wird von selbst, Sie arbeiten immer im Entwurf.",
+  "Kunden sehen neue Preise erst nach dem Veröffentlichen im Modul Versand.",
+  "„Rückgängig“ nimmt den letzten Schritt zurück.",
+]
+schritt = [
+  { art = "info", ziel = "tr[data-id]", titel = "Eine Zeile je Artikel", text = "Links der Artikel, rechts der Preis für die neue Woche und der Bestand. Am Computer steht auch der Preis der Vorwoche dabei." },
+  { art = "text", ziel = "tr[data-id] input[data-f=price]", wert = "26,90", genau = true, titel = "Neuen Preis eintragen", text = "Setzen Sie das Roastbeef auf 26,90." },
+  { art = "info", ziel = "tr[data-id]", titel = "Schon gespeichert", text = "Die Zeile ist markiert, der alte Preis steht durchgestrichen darunter. Einen Speichern-Knopf brauchen Sie nicht." },
+  { art = "klick", ziel = "tr[data-id] [data-act=bestand]", titel = "Bestand ansehen", text = "Ein Klick auf die Menge zeigt Partien und MHD, ohne das Modul zu wechseln." },
+  { art = "info", ziel = "dialog[open]", titel = "Partien und MHD", text = "So sehen Sie vor einer Preisaktion, wie viel Ware da ist und wie lange sie hält." },
+]
+
+[[uebung]]
+id = "ang-empfehlung"
+titel = "Artikel als Empfehlung zeigen"
+ziel = "Danach bringen Sie Ware mit kurzem MHD gezielt an den Kunden."
+minuten = 2
+rechte = ["angebot.bearbeiten"]
+fassung = 1
+pc = true
+seite = "admin/"
+bereich = "angebot.eingabe"
+wer = "claussen"
+merke = [
+  "Mit Preis sehen Kunden „Sonderposten“ und den alten Preis durchgestrichen.",
+  "Ohne Preis wird der Artikel nur hervorgehoben.",
+  "Ist kein Bestand mehr da, verschwindet ein Sonderposten von selbst.",
+]
+schritt = [
+  { art = "klick", ziel = "tr[data-id]:has(input[value='10701']) [data-act=sale]", titel = "Empfehlung öffnen", text = "Das Entrecôte läuft am 18.04. ab. Klicken Sie neben dem Preis auf das kleine Etikett." },
+  { art = "text", ziel = "dialog[open] input[name=value]", wert = "23,90", genau = true, titel = "Sonderpreis eintragen", text = "Tragen Sie 23,90 ein. Lassen Sie das Feld leer, wird nur hervorgehoben." },
+  { art = "info", ziel = "dialog[open] table", titel = "Für welche Angebote?", text = "Je Angebot können Sie wählen, ob die Empfehlung gilt. „wie oben“ übernimmt Ihren Preis." },
+  { art = "klick", ziel = "dialog[open] .btn.primary", titel = "Übernehmen", text = "Damit steht die Empfehlung im Entwurf." },
+  { art = "info", ziel = "tr[data-id]:has(input[value='10701'])", titel = "Im Entwurf markiert", text = "Das Etikett ist jetzt gefüllt und der Sonderpreis steht dabei. Kunden sehen ihn nach dem Veröffentlichen." },
+]
+
+[[uebung]]
+id = "ang-einzel"
+titel = "Einzelangebot schreiben"
+ziel = "Danach machen Sie einem Kunden in zwei Minuten ein eigenes Angebot."
+minuten = 3
+rechte = ["einzelangebote.bearbeiten"]
+fassung = 1
+seite = "admin/"
+bereich = "angebot.eingabe"
+wer = "claussen"
+merke = [
+  "Ein Einzelangebot sieht nur dieser eine Kunde.",
+  "Nach dem Speichern können Sie es im Portal freigeben, drucken oder per E-Mail senden.",
+  "Mit einer Partie sieht der Kunde auch deren MHD.",
+]
+schritt = [
+  { art = "klick", ziel = "#vt-einzel", titel = "Einzelangebote öffnen", text = "Das Steakhaus Rindwerk möchte ein Angebot über Entrecôte." },
+  { art = "klick", ziel = "#ez-neu", titel = "Neu beginnen", text = "Klicken Sie auf „Neues Einzelangebot“." },
+  { art = "klick", ziel = "#ez-kunde", titel = "Kunde suchen", text = "Klicken Sie in das Feld. In echt tippen Sie hier Name, Ort oder Kundennummer." },
+  { art = "klick", ziel = "#ez-kunde-list [data-kid=k000000000005]", titel = "Steakhaus Rindwerk wählen", text = "Klicken Sie den Kunden an." },
+  { art = "klick", ziel = "#ez-add", titel = "Artikel hinzufügen", text = "Jetzt kommt die Ware dazu." },
+  { art = "text", ziel = "#ezp-q", wert = "Entrecote", genau = true, titel = "Artikel suchen", text = "Schreiben Sie „Entrecote“ in das Suchfeld. Oder Sie wählen eine VK-Gruppe und sehen alles darin." },
+  { art = "klick", ziel = "dialog[open] [data-sel='10701']", titel = "Entrecôte markieren", text = "Sie können auch mehrere Artikel auf einmal markieren." },
+  { art = "klick", ziel = "#ezp-ok", titel = "Hinzufügen", text = "Der Artikel wandert in das Angebot." },
+  { art = "text", ziel = "#view-einzel [data-f=price]", wert = "25,50", genau = true, titel = "Preis anpassen", text = "Vorgeschlagen ist der Wochenpreis. Machen Sie 25,50 daraus." },
+  { art = "text", ziel = "#view-einzel [data-f=qty]", wert = "40", genau = true, titel = "Menge eintragen", text = "Der Kunde braucht 40 kg." },
+  { art = "klick", ziel = "#ez-save", titel = "Speichern", text = "Bis hierhin sieht der Kunde noch nichts." },
+  { art = "info", ziel = "#ez-save", titel = "Wie es weitergeht", text = "Neben „Speichern“ stehen jetzt die Wege zum Kunden: im Portal freigeben, drucken oder per E-Mail senden." },
+]
+
+[[uebung]]
+id = "ang-bestellung"
+titel = "Bestellwunsch bearbeiten"
+ziel = "Danach geht keine Bestellung aus dem Kundenportal unter."
+minuten = 2
+rechte = ["bestellungen.bearbeiten"]
+fassung = 1
+seite = "admin/"
+bereich = "angebot.eingabe"
+wer = "claussen"
+merke = [
+  "Ein Bestellwunsch ist noch keine Zusage. Sie bestätigen ihn.",
+  "Die Preise stammen immer aus dem Angebot des Kunden.",
+  "Mit „Verantwortlich“ sehen alle, wer sich kümmert.",
+]
+schritt = [
+  { art = "klick", ziel = "#vt-orders", titel = "Bestellungen öffnen", text = "Zwei Kunden haben über das Portal bestellt." },
+  { art = "klick", ziel = "#view-orders tbody tr:first-child", titel = "Bestellung ansehen", text = "Öffnen Sie die oberste, vom Steakhaus Rindwerk." },
+  { art = "info", ziel = "dialog[open] table", titel = "Was bestellt wurde", text = "Hier stehen Artikel, Menge und Preis. Den Frachtanteil rechnet die Plattform dazu." },
+  { art = "wahl", ziel = "dialog[open] select[name=workflow]", wert = "In Bearbeitung", genau = true, titel = "Status setzen", text = "Wählen Sie „In Bearbeitung“. Dann wissen die Kollegen Bescheid." },
+  { art = "wahl", ziel = "dialog[open] select[name=assignee]", wert = "Nina Claußen", genau = true, titel = "Wer kümmert sich?", text = "Sie sind Nina. Tragen Sie sich ein." },
+  { art = "text", ziel = "dialog[open] textarea[name=note]", wert = "Liefertermin am Telefon abstimmen", titel = "Notiz dazu", text = "Eine kurze Notiz für die Kollegen. Der Kunde sieht sie nicht." },
+  { art = "klick", ziel = "dialog[open] .btn.primary", titel = "Speichern", text = "Fertig, jetzt speichern." },
+  { art = "info", ziel = "#view-orders tbody tr:first-child", titel = "In der Liste", text = "Der neue Status steht in der Zeile. So sehen Sie sofort, was noch offen ist." },
+]

@@ -34,6 +34,7 @@ Voraussetzungen und Abgrenzung:
 | Qualitätssicherung · QM-System | `app/module/qs/index.html` | `../../assets/theme.js`, `qs.js`, `archiv.js` (Ordnerbaum und Eingang), `ordnerimport.js` (Ordner-Import), `verfahren.js` (Reiter „Verfahrensdoku“, nutzt `window.STAFL_QS` aus `qs.js`), `organigramm.js` (Organigramm im Dokument, ebenso über `window.STAFL_QS`; ungespeicherte Zeichnung je Person und Entwurf in `sessionStorage` `stafl-qs-organigramm:<Nutzer>:<Dokument>:<Version>` – nur im Tab, gelöscht nach dem Speichern oder Verwerfen) | `../../assets/app.css`, `qs.css`, `organigramm.css` (Gestaltung „Liquid Glass“ nach dem Designvorschlag, Präfix `qm-`; Dokument-Seitenleiste unter 1100 px als Blatt von unten, Prüfplan unter 760 px als Liste). In „Dokumente“ (nur mit „bearbeiten“) öffnet der Knopf „Eingang“ (mit Zahl, gelb, sobald Dateien darin liegen) einen Dialog: hochladen ohne Ziel, Liste erst beim Öffnen (`qs_eingang`, höchstens 500 Zeilen angezeigt, Suche über Name und Ordnerpfad, Ordner-Filter), Mehrfachauswahl, zuordnen, löschen; „Ordner importieren“ zeigt Vorschau (Frage, wohin der gewählte Ordner gehört, Zuordnung und Freigaben je oberstem Ordner, Dateien je Nummer gruppiert und einzeln abwählbar), Fortschritt und Bericht (Regeln und Ziele nur vom Server, `qs_sammel_plan`, `qs_import_eintragen`). Ordner und externe Dokumente zeigen in der Seitenleiste den Ordnerbaum (`qs_archiv` beim Öffnen, `<details>` erst beim Aufklappen gefüllt, Suche höchstens 500 Zeilen, ZIP je Unterordner); Herunterladen immer über direkte Links |
 | Versand | `app/module/versand/index.html` | `../../assets/theme.js`, `versand.js` | `../../assets/app.css`, `versand.css` (Gestaltung „C2“ im gemeinsamen Rahmen, Präfix `vs-`) |
 | Hausmeister | `app/module/hausmeister/index.html` | `../../assets/theme.js`, `fotos.js` (Fotos aufnehmen oder wählen, auf dem Gerät verkleinern, hochladen: `window.STAFL_HM_FOTOS(ort, { max, senden })` → `leeren()`, `fertig()`), `hausmeister.js` (Listen, Aufgabe, Formulare) | `../../assets/app.css`, `hausmeister.css` (Gestaltung „C2“ im gemeinsamen Rahmen, Präfix `hm-`) |
+| Lernen | `app/module/lernen/index.html`; Fenster einer Übung: `fenster.html` | `../../assets/theme.js`, `lernen.js` (Übersicht, Ablauf, Fortschritt der Mitarbeiter); im Fenster `fenster.js` und `uebung.js` | `../../assets/app.css`, `lernen.css` (Gestaltung „C2“ im gemeinsamen Rahmen, Präfix `ln-`) |
 
 Jede dieser Seiten (außer Web-App und Rechtsseiten) lädt im `<head>` nach `theme.js` zusätzlich `format.js` (Zahlen und
 Einheiten, `window.STAFL_FORMAT`) und `suche.js` (Suchregel aller Suchfelder, `window.STAFL_SUCHE`,
@@ -807,6 +808,19 @@ Liste, die sich nach der Breite ihres Platzes richtet: breit eine Tabelle mit Sp
 Gespeichert wird nur über `speichern()` (sperrt das Fenster, holt nach 409 den neuen Stand, lädt weggeräumte Fotos nach). Ein
 Formular ist ein Vorgang (`vorgang()`): Es behält Eingaben, Fotos und Schlüssel, bis es gespeichert ist. Fotoknöpfe: mit dem Finger
 „Foto aufnehmen“ (Kamera) und „Aus der Galerie“, mit der Maus nur „Fotos auswählen“.
+
+**Lernen** (`app/module/lernen/`): Die Adresse sagt, was zu sehen ist: `#` (eigene Übungen), `#fortschritt`, `#uebung-<Kennung>`.
+Eine Übung besteht aus zwei Seiten, die nur über `postMessage` sprechen:
+
+- `lernen.js` zeigt links die Schritte und rechts das Fenster. Schmal liegt die Anleitung als Karte über dem Fenster, immer dort,
+  wo das Ziel nicht ist. Der Lichtkegel (`#ln-licht`) hebt das Ziel hervor.
+- `fenster.js` lädt die Aufzeichnung und die echte Seite der Anwendung und schreibt sie mit `uebung.js` als erstem Skript in das
+  Fenster. `uebung.js` beantwortet jede Anfrage aus der Aufzeichnung, stellt die Uhr auf deren Tag und gibt der Seite einen leeren
+  Browser-Speicher. An den Server geht nichts. Eigene Texte setzt es in alle späteren Antworten ein.
+
+Während der Führung wirkt nur ein Klick auf das Ziel. „Zeig es mir“ führt den Schritt vor. Nach dem Ende ist die Seite frei, aber
+Verweise führen nicht hinaus, und Speichern geht nicht. Übungen schreiben und neu aufzeichnen: `tests/lernen/LIESMICH.md`.
+Tests: Gruppen `lernen`, `lernen_uebungen`, `lernen_spielen`.
 
 **Versand** (`app/module/versand/versand.js`, seit 13.11.2026): eine Seite ohne Reiter. `laden()` holt `versand_start` (nur Zahlen
 und Namen) und zeichnet zwei Schritte – `#vs-s1` „Veröffentlichen“ (`#vs-pub`) und `#vs-s2` „An Kunden senden“ (`#vs-send`) –,

@@ -1018,6 +1018,15 @@ Ein Foto wird sofort beim Auswählen hochgeladen (`hausmeister_foto_hochladen`, 
 Upload liegen, bis Einstellen oder ein Schritt ihn übernimmt; nicht gebrauchte räumt die Ablage nach 24 Stunden weg. Fehlt
 einer, antwortet der Server mit `code: "fotos_fehlen"`, und das Gerät lädt die Fotos von selbst noch einmal hoch.
 
+### Lernen (`module/lernen/lernen.php`)
+
+- **`lernen-stand`**: `{"rev": 7, "stand": {"<Mitarbeiter-ID>": {"<Übung>": {"t": "<UTC>", "fassung": 1}}}}` – je Übung nur der letzte
+  Abschluss. Versuche, Fehler und Dauer speichert die Plattform bewusst nicht. Ist `fassung` kleiner als die der Übung in
+  `app/module/lernen/verzeichnis.json`, hat sich der Ablauf geändert, und der Abschluss zählt nicht mehr. Den Stand gelöschter Mitarbeiter
+  entfernt der nächste Abschluss (`ln_geschafft`, Sperre `lernen-stand`).
+
+Übungen und Aufzeichnungen sind keine Speicher-Dokumente, sondern Dateien des Repositorys (`tests/lernen/LIESMICH.md`).
+
 ### Qualitätssicherung · QM-System (`module/qs/qs.php`, produktiv seit 30.10.2026)
 
 Löst die Excel „QM-System“ ab (Blätter Inhaltsverzeichnis, Managementsystem, Prüfungen). Alle Listen-Dokumente haben die Form

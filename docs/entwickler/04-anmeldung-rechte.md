@@ -19,7 +19,7 @@ Alle Mitarbeiter-Hosts sind dieselbe PHP-Anwendung. Welcher Bereich ein Host ist
 | --- | --- | --- | --- |
 | `angebot-stafl.de` | Kundenseite, Kundenportal; `/admin/` stillgelegt | – (kein `WA_OIDC`) | Kunden: eigene Anmeldung |
 | `login.dashboard-stafl.de` | Keycloak; Caddy leitet nur `/realms/mitarbeiter/*` und `/resources/*` weiter, sonst 404 | – | – |
-| `dashboard-stafl.de` | Mitarbeiter-Dashboard (`/` → `/dashboard/`) | `dashboard.start` | Keycloak-Client `dashboard` |
+| `dashboard-stafl.de` | Mitarbeiter-Dashboard (`/` → `/dashboard/`), dazu das Modul Lernen unter `/module/lernen/` (`lernen.intern`, Registerfeld `host`) | `dashboard.start` | Keycloak-Client `dashboard` |
 | `angebot.dashboard-stafl.de` | Eingabebereich (`/` → `/admin/`) | `angebot.eingabe` | Client `angebot` |
 | `verwaltung.dashboard-stafl.de` | derselbe Eingabebereich, nur Verwaltung; `/import/` → Importzentrale | `verwaltung.verwaltung` | Client `verwaltung` |
 | `bestand.dashboard-stafl.de` | derselbe Eingabebereich, nur Bestand | `bestand.intern` | Client `bestand` |
@@ -308,7 +308,8 @@ Reihenfolge in `app/api/index.php` (Eigenschaften der Aktion aus `lib/aktionen-l
 2. `host_pruefen()` (GR-109, nur auf Keycloak-Hosts): Aktionen einer Oberfläche mit eigener Seite (heute `hr.intern`,
    `crm.intern`, `marketing.intern`, `plattform.anmeldung`) gibt es nur auf ihrem Host; auf einem solchen Host gibt es sonst nur Plattform-Aktionen mit
    `wartung_frei` (Status, Abmelden, Modulübersicht). Sonst 404. Ebenso auf dem Dashboard-Host (`dashboard.start`,
-   `host_nur_grundaktionen`): dort nur diese Grundaktionen. Angebot, Verwaltung und Bestand teilen sich die Aktionen von
+   `host_nur_grundaktionen`): dort nur diese Grundaktionen. Nennt eine Oberfläche im Register einen `host`, gelten ihre Aktionen
+   auf dessen Host statt auf einem eigenen (`oberflaeche_host`; heute `lernen.intern` auf `dashboard.start`). Angebot, Verwaltung und Bestand teilen sich die Aktionen von
    `angebot.eingabe`.
 3. Schreibende Aktionen (`schreibend`): nur POST (405) mit `Content-Type: application/json` (415).
 4. Stilllegung (410 `umgezogen`, 4.1) und Sperre `lokale_anmeldung` auf Keycloak-Hosts (403).

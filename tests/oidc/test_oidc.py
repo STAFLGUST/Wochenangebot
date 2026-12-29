@@ -25,7 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PwTimeout, sync_playwright
 
 for _v in ('no_proxy', 'NO_PROXY'):   # Testhosts nie über einen Proxy
     os.environ[_v] = ','.join(x for x in (os.environ.get(_v), '.stafl.test') if x)
@@ -535,6 +535,8 @@ for k in ({'OIDC_CLAIM_sub': 'x', 'OIDC-CLAIM-sub': 'x', 'OIDC_CLAIM_preferred_u
           {'X-Forwarded-User': 'admin', 'X-Auth-Request-User': 'admin'}):
     check(f'untergeschobene Kopfzeilen melden nicht an: {", ".join(k)}', anfrage(D + '/api/?action=status', kopf=k)[0] == 401)
 check('abgemeldet-Seite und Stylesheets ohne Anmeldung erreichbar', anfrage(D + '/dashboard/abgemeldet.html')[0] == 200 and anfrage(D + '/assets/app.css')[0] == 200)
+check('Lernen ohne Anmeldung: Seite → Keycloak, Schnittstelle 401', anfrage(D + '/module/lernen/', kopf=SEITE)[0] in (302, 303)
+      and all(anfrage(D + '/api/?action=' + a)[0] == 401 for a in ('lernen_start', 'lernen_fortschritt')))
 check('Mitarbeiter-Eingabe (angebot) ohne Anmeldung → Keycloak', anfrage(A + '/admin/', kopf=SEITE)[0] in (302, 303))
 code, kopf, _ = anfrage(W + '/admin/', kopf=SEITE)
 check('Verwaltung ohne Anmeldung → Keycloak, eigener Client und eigene Rücksprungadresse',
@@ -944,7 +946,7 @@ with sync_playwright() as pw:
     pg.wait_for_selector('#db-heute-liste[aria-busy="false"]'); pg.wait_for_selector('#db-grid .db-tile')
     _lz = {m: (tag_, href) for m, tag_, href in pg.eval_on_selector_all('#r-leiste .r-eintrag[data-modul]', 'els => els.map(e => [e.dataset.modul, e.tagName, e.getAttribute("href")])')}
     # Controlling und Versand: Modulzugang standardmäßig niemand (Finanzdaten, 28.10.2026; Versand, 13.11.2026), Hausmeister nur mit dessen Rechten – der Eintrag fehlt ohne Zugang
-    check('Seitenleiste: Start und zwölf Anwendungen (ohne Controlling, Versand und Hausmeister), Angebot verfügbar', len(_lz) == 13 and not {'controlling', 'versand', 'hausmeister'} & set(_lz) and _lz['angebot'][0] == 'A', sorted(_lz))
+    check('Seitenleiste: Start und dreizehn Anwendungen mit Lernen (ohne Controlling, Versand und Hausmeister), Angebot verfügbar', len(_lz) == 14 and 'lernen' in _lz and not {'controlling', 'versand', 'hausmeister'} & set(_lz) and _lz['angebot'][0] == 'A', sorted(_lz))
     check('Verwaltung verfügbar (freigegeben, Verweis)', _lz['verwaltung'][0] == 'A' and _lz['verwaltung'][1], _lz.get('verwaltung'))
     check('Bestand, Import, HR, CRM, Marketing, Leergut, REWE und Qualitätssicherung verfügbar (Verweise)', all(_lz[m][0] == 'A' and _lz[m][1]
           for m in ('bestand', 'import', 'hr', 'crm', 'marketing', 'leergut', 'rewe', 'qs')), _lz)
@@ -956,6 +958,19 @@ with sync_playwright() as pw:
           and pg.text_content('#db-sub') == 'keine offenen Punkte', (pg.text_content('#db-heute-liste'), pg.text_content('#db-sub')))
     check('Marketing führt zum Redaktionsplan (Testserver: Pfad /module/marketing/)', _lz['marketing'][1] == '/module/marketing/', _lz['marketing'])
     pg.screenshot(path=os.path.join(SH, 'oidc_dashboard_1280.png'), full_page=True)
+    # Lernen liegt auf dem Host des Dashboards (Registerfeld host): Seite, Schnittstelle und das Fenster einer Übung mit der echten
+    # Content-Security-Policy; das Fenster zeigt die Seite einer anderen Anwendung und fragt nie den Server (GR-112)
+    pln = ctx.new_page(); _aus_fenster, _csp = [], []
+    pln.on('request', lambda r: _aus_fenster.append(r.url) if 'action=' in r.url and r.frame.parent_frame else None)
+    pln.on('console', lambda m: _csp.append(m.text) if 'Content Security Policy' in m.text else None)
+    for _u in ('dash-start', 'ang-preis'):
+        pln.goto(D + '/module/lernen/'); pln.wait_for_selector(f'.ln-module [data-uebung="{_u}"]')
+        pln.click(f'.ln-module [data-uebung="{_u}"]')
+        try: pln.wait_for_selector('#ln-licht.an', timeout=20000); _da = True
+        except PwTimeout: _da = False
+        check(f'Lernen auf dem Dashboard-Host: Übung {_u} läuft im Fenster, ohne Anfrage an den Server', _da and not _aus_fenster and not _csp, (_da, _aus_fenster[:3], _csp[:2]))
+    check('Lernen: Reiter „Fortschritt der Mitarbeiter“ fehlt ohne das Recht', not pln.is_visible('#ln-reiter'))
+    pln.screenshot(path=os.path.join(SH, 'oidc_lernen_1280.png')); pln.close()
     k = kekse(ctx, f'dashboard.stafl.test')
     check('Cookies des Dashboards nur mit __Host-Präfix (Secure, Pfad /, ohne Domain)',
           k and all(n.startswith('__Host-') and c['secure'] and c['path'] == '/' for n, c in k.items()), sorted(k))
@@ -1436,6 +1451,8 @@ with sync_playwright() as pw:
     for a in ('betrieb_status', 'security_diag', 'wartung_save', 'modul_wartung_save', 'modul_freigabe_save', 'modul_tester_save'):
         code = pg.evaluate("a => fetch('../api/?action=' + a).then(r => r.status)", a)
         check(f'GR-109: {a} auf dem Verwaltungs-Host → 404 (Sicherheit → System)', code == 404, code)
+    code = pg.evaluate("fetch('../api/?action=lernen_start').then(r => r.status)")
+    check('GR-109: lernen_start auf dem Verwaltungs-Host → 404 (Lernen gehört zum Dashboard-Host)', code == 404, code)
     ctx.close()
 
     # ── Sensible Aktion: erneute Anmeldung bei Keycloak statt eigener Passwortabfrage (ADR-003, max_age=0) ──

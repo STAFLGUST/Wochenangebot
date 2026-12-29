@@ -26,6 +26,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import lernen
+
 WURZEL = Path(__file__).resolve().parent.parent
 
 ENTWICKLUNG = ["geplant", "in_entwicklung", "in_pruefung", "fertig"]
@@ -308,6 +310,11 @@ def pruefe_module(rw: Regelwerk) -> None:
                 rw.f(f"Oberfläche {oid}: ziel muss mit https:// beginnen")
             if o.get("dns") is False and o.get("freigabe") != "keine":
                 rw.f(f"Oberfläche {oid}: ohne DNS-Eintrag (dns = false) ist nur freigabe = \"keine\" zulässig")
+            if "host" in o:
+                gast = rw.modul(str(o["host"]).split(".")[0])
+                ziel_ob = next((x for x in (gast or {}).get("oberflaeche", []) if f"{gast['id']}.{x.get('id')}" == o["host"]), None)
+                if not ziel_ob or host(str(ziel_ob.get("ziel") or ziel_ob.get("adresse"))) != host(str(o.get("adresse", ""))):
+                    rw.f(f"Oberfläche {oid}: host „{o['host']}“ muss eine Oberfläche mit derselben Adresse nennen")
             e, fr = o.get("entwicklung"), o.get("freigabe")
             if e not in ENTWICKLUNG:
                 rw.f(f"Oberfläche {oid}: unbekannter Entwicklungsstand „{e}“ ({', '.join(ENTWICKLUNG)})")
@@ -810,7 +817,7 @@ def module_php(rw: Regelwerk) -> str:
         for o in m.get("oberflaeche", []):
             obs[o["id"]] = {"name": o["name"], "art": o["art"], "adresse": o["adresse"], "ziel": o.get("ziel"),
                             "entwicklung": o["entwicklung"], "freigabe": o["freigabe"], "sperrbar": o["sperrbar"],
-                            "dns": o.get("dns", True)}
+                            "dns": o.get("dns", True), **({"host": o["host"]} if "host" in o else {})}
         eintrag = {"name": m["name"], "beschreibung": m.get("beschreibung", ""), "icon": m.get("icon", ""),
                    "reihenfolge": m.get("reihenfolge"), "dashboard": bool(m.get("dashboard")), "teil_von": m.get("teil_von"),
                    "kachel_ziel": kachel_ziel(m) if m.get("dashboard") else None,
@@ -936,6 +943,20 @@ def pruefe_fremddateien(rw: Regelwerk, liste: list) -> None:
         rw.f(f"{HERKUNFT}: Eintrag „{pfad}“ zeigt auf keine Datei unter {VENDOR}/")
 
 
+def pruefe_uebungen(rw: Regelwerk) -> None:
+    """Jede freigegebene Anwendung hat eine Übung, und die erzeugten Dateien passen zu ihren Quellen (GR-112, werkzeuge/lernen.py)."""
+    if not rw.modul("lernen"):
+        return
+    frei = lambda m: not m.get("oberflaeche") or any(o.get("freigabe") == "produktiv" and o.get("art") == "intern" for o in m["oberflaeche"])
+    noetig = {m["id"]: bool(m.get("dashboard")) and m["id"] != "lernen" and frei(m) for m in rw.modulliste}
+    rechte = set(perms_aus_code(rw.wurzel)) | {f"{m}.zugang" for m in noetig}
+    for fehler in lernen.pruefen(rw.wurzel, rechte, noetig):
+        rw.f(fehler)
+    eigene = set((rw.modul("lernen") or {}).get("abhaengigkeiten", []))
+    for m in sorted({u["modul"] for u in lernen.uebungen(rw.wurzel)} & set(noetig) - eigene):
+        rw.f(f"Modul lernen: {m} fehlt unter abhaengigkeiten – sonst nennt „betroffen“ bei Änderungen an {m} die Übungen nicht (GR-112)")
+
+
 def pruefen(rw: Regelwerk) -> Regelwerk:
     liste = dateien(rw.wurzel)
     pruefe_module(rw)
@@ -948,6 +969,7 @@ def pruefen(rw: Regelwerk) -> Regelwerk:
     pruefe_wartung(rw)
     pruefe_caddy(rw)
     pruefe_aktionen(rw)
+    pruefe_uebungen(rw)
     return rw
 
 

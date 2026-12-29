@@ -1,0 +1,28 @@
+# Übungen zum Modul Versand (Felder: tests/lernen/LIESMICH.md)
+modul = "versand"
+
+[[uebung]]
+id = "vs-woche"
+titel = "Wochenangebot veröffentlichen und senden"
+ziel = "Danach bringen Sie das neue Wochenangebot sicher zu den Kunden."
+minuten = 3
+rechte = ["angebot.veroeffentlichen", "wochenangebot.senden"]
+fassung = 1
+seite = "module/versand/"
+wer = "claussen"
+merke = [
+  "Erst veröffentlichen, dann senden. Die Plattform führt Sie in dieser Reihenfolge.",
+  "Vor dem Veröffentlichen sehen Sie jede Preisänderung.",
+  "In der E-Mail stehen nur Links, nie Preise.",
+]
+schritt = [
+  { art = "info", ziel = "main table", titel = "Was sich geändert hat", text = "Sie sind Nina aus dem Verkauf. Der Entwurf für die nächste Woche ist fertig. Hier sehen Sie je Angebot die Änderungen." },
+  { art = "klick", ziel = "#vs-pub", titel = "Veröffentlichen", text = "Klicken Sie auf „Veröffentlichen“. Es geht noch nichts hinaus." },
+  { art = "info", ziel = "dialog[open]", titel = "Letzte Kontrolle", text = "Alter und neuer Preis stehen nebeneinander. Stimmt etwas nicht, gehen Sie zurück in das Angebot." },
+  { art = "klick", ziel = "#pub-jetzt", titel = "Jetzt veröffentlichen", text = "Passt alles? Dann los. Der bisherige Stand bleibt als Version erhalten." },
+  { art = "klick", ziel = "#fertig-senden", titel = "Gleich weiter zum Senden", text = "Das Angebot ist online. Jetzt sollen die Kunden davon erfahren." },
+  { art = "info", ziel = "dialog[open]", titel = "Wer bekommt es?", text = "Alle Kunden mit Haken bekommen eine eigene E-Mail. Nehmen Sie den Haken weg, wenn jemand nichts bekommen soll." },
+  { art = "text", ziel = "#send-note", wert = "Diese Woche besonders günstig: Filet.", titel = "Ein Satz dazu", text = "Der Zusatztext steht in jeder E-Mail. Er ist freiwillig." },
+  { art = "klick", ziel = "#send-jetzt", titel = "Senden", text = "In dieser Übung geht keine echte E-Mail hinaus." },
+  { art = "info", ziel = "dialog[open]", titel = "Verschickt", text = "Die Plattform meldet, bei wem es geklappt hat. Der Versand steht danach auch im Verlauf." },
+]

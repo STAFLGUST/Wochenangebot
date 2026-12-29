@@ -148,6 +148,7 @@ bash tests/oidc/umgebung.sh start && python3 tests/oidc/test_oidc.py; bash tests
 | Chromium | `python -m playwright install chromium` | CI: `--with-deps chromium` (inkl. Systempakete) |
 | PHP 8.3 (CLI) | System | CI installiert PHP nicht eigens, sondern nutzt das PHP 8.3 des Runners `ubuntu-24.04` |
 | Node.js | System | für `tests/unit/*.js` und die Syntaxprüfung |
+| faketime | `apt-get install faketime` | feste Uhr des Testservers, nur für die Gruppe `lernen_uebungen` (`UHR` in `tests/run_e2e.py`) |
 | Docker | System | nur für einzelne Deploy-Prüfungen und Image-Prüfungen |
 | Für `tests/oidc/` | `apache2 libapache2-mod-auth-openidc libapache2-mod-php8.3 postgresql`, Java 21 | wie `.github/scripts/testumgebung.sh oidc` |
 

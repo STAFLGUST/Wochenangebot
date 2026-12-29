@@ -21,6 +21,7 @@ Eintrag – das Dashboard liest das Register, es gibt keine fest programmierte L
 | qs | nur technische Grundlage | intern `qs.dashboard-stafl.de` · extern QS-Portal (Domain offen) |
 | versand (seit 13.11.2026) | Oberfläche und Ablauf ohne eigene Daten: veröffentlicht und sendet über Funktionen des Angebots | `versand.dashboard-stafl.de`; eigener Modulzugang ohne Standardrolle ([Inbetriebnahme](inbetriebnahme-versand.md)) |
 | hausmeister (seit 28.12.2026) | Aufgaben mit Fotos für den Hausmeister: einstellen, abarbeiten, Verlauf | `hausmeister.dashboard-stafl.de`; Zugang nur mit den Rechten des Moduls ([Inbetriebnahme](inbetriebnahme-hausmeister.md)) |
+| lernen (seit 29.12.2026) | Geführte Übungen an den Seiten aller Anwendungen, eigener Lernstand, Fortschritt der Mitarbeiter | `dashboard-stafl.de/module/lernen/` auf dem Host des Dashboards, ohne eigene Adresse; für jeden Mitarbeiter, Fortschritt aller mit eigenem Recht |
 | import | eigene Kachel, **Teil der Verwaltung** | Kachel → `verwaltung.dashboard-stafl.de/import/`; keine eigene Implementierung (CI prüft) |
 | verwaltung | Stammdaten, Benutzer/Rechte (Oberfläche), Module & Wartung | `verwaltung.…/`, `/import/`, `/system/` (nie sperrbar) |
 | dashboard | Einstieg, keine Kachel | `dashboard-stafl.de` (nie sperrbar) |

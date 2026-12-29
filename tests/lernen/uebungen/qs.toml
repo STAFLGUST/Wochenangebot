@@ -1,0 +1,46 @@
+# Übungen zum Modul Qualitätssicherung (Felder: tests/lernen/LIESMICH.md)
+modul = "qs"
+
+[[uebung]]
+id = "qs-kontrolle"
+titel = "Kontrolle eintragen"
+ziel = "Danach erledigen Sie Ihre täglichen Nachweise in Sekunden."
+minuten = 1
+rechte = ["qs.nachweis"]
+fassung = 1
+seite = "module/qs/"
+wer = "brandt"
+merke = [
+  "Ihre fälligen Kontrollen stehen auf der Übersicht ganz oben.",
+  "Bei „Abweichung“ beschreiben Sie, was nicht in Ordnung war.",
+  "Ein Nachweis lässt sich nicht löschen, nur mit Grund stornieren.",
+]
+schritt = [
+  { art = "info", ziel = "[data-nachweis]", titel = "Ihre Kontrollen", text = "Sie sind Oliver. Rot ist überfällig, Gelb ist heute dran." },
+  { art = "klick", ziel = "[data-nachweis]", titel = "Kontrolle öffnen", text = "Die Thermometer sind überfällig. Gerade haben Sie alle kalibriert. Öffnen Sie die Kontrolle." },
+  { art = "klick", ziel = "[data-ergebnis=io]", titel = "Ergebnis", text = "Alle Werte stimmen, also „In Ordnung“." },
+  { art = "text", ziel = "#nw-bem", wert = "Alle sechs Einstechthermometer geprüft", titel = "Bemerkung", text = "Eine Bemerkung ist freiwillig. Bei einer Abweichung ist sie wichtig." },
+  { art = "klick", ziel = "dialog[open] .btn.primary", titel = "Speichern", text = "Datum und Ihr Name stehen schon drin." },
+  { art = "info", ziel = "[data-kpi=pruefplan]", titel = "Erledigt", text = "Eine Kontrolle weniger. Der Nachweis steht für das nächste Audit bereit." },
+]
+
+[[uebung]]
+id = "qs-freigabe"
+titel = "Dokument prüfen und freigeben"
+ziel = "Danach wird aus einem Entwurf ein gültiges Dokument."
+minuten = 2
+rechte = ["qs.freigeben"]
+fassung = 1
+seite = "module/qs/"
+wer = "wulf"
+merke = [
+  "Niemand prüft seinen eigenen Entwurf.",
+  "Beim Zurückgeben schreiben Sie dazu, was fehlt.",
+  "Alte Fassungen bleiben im Verlauf erhalten.",
+]
+schritt = [
+  { art = "klick", ziel = ".qm-aufgabe[data-dok]", titel = "Aufgabe öffnen", text = "Sie sind Katja. Oliver hat ein neues Formblatt zur Prüfung gegeben." },
+  { art = "info", ziel = "[data-schritt=pruefen_freigeben]", titel = "Drei Möglichkeiten", text = "Sie können zurückgeben, nur prüfen oder prüfen und gleich freigeben." },
+  { art = "klick", ziel = "[data-schritt=pruefen_freigeben]", titel = "Prüfen und freigeben", text = "Der Entwurf ist in Ordnung. Geben Sie ihn frei." },
+  { art = "info", ziel = "main", titel = "Gültig ab heute", text = "Das Dokument ist jetzt gültig, mit Ihrem Kürzel und dem heutigen Datum." },
+]

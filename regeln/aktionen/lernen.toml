@@ -1,0 +1,16 @@
+# Aktionen des Moduls „lernen“: Übungen mit eigenem Stand, Fortschritt der Mitarbeiter. Die Oberfläche liegt auf dem Host des
+# Dashboards (Feld „host“ in regeln/module.toml).
+# Erklärung der Felder: regeln/aktionen/LIESMICH.md · nach Änderungen: python3 werkzeuge/regeln.py erzeugen
+
+schema = 1
+modul = "lernen"
+
+[aktion.lernen_start]
+oberflaeche = "lernen.intern"
+
+[aktion.lernen_geschafft]
+oberflaeche = "lernen.intern"
+schreibend = true
+
+[aktion.lernen_fortschritt]
+oberflaeche = "lernen.intern"

@@ -1,0 +1,23 @@
+# Übungen zum Modul Sicherheit (Felder: tests/lernen/LIESMICH.md)
+modul = "sicherheit"
+
+[[uebung]]
+id = "si-probealarm"
+titel = "Probealarm auslösen"
+ziel = "Danach wissen Sie, ob im Ernstfall alles bereit ist."
+minuten = 2
+rechte = ["sicherheit.sehen", "sicherheit.notfall"]
+fassung = 1
+seite = "module/sicherheit/"
+wer = "lorenz"
+merke = [
+  "Der Probealarm sperrt niemanden. Kunden merken nichts.",
+  "Rote Punkte zuerst erledigen, zum Beispiel den zweiten Faktor.",
+  "Üben Sie zweimal im Jahr, am besten zu zweit.",
+]
+schritt = [
+  { art = "info", ziel = "[data-notfall-start]", titel = "Der rote Knopf", text = "Damit sperren Sie im Ernstfall alles ab. Heute brauchen wir ihn nicht." },
+  { art = "klick", ziel = "[data-probe-start]", titel = "Probealarm", text = "Der Knopf darunter übt nur. Klicken Sie auf „Probealarm“." },
+  { art = "klick", ziel = "dialog[open] .btn.primary", titel = "Starten", text = "Lesen Sie kurz, was geprüft wird. Dann starten Sie." },
+  { art = "info", ziel = "dialog[open]", titel = "Das Ergebnis", text = "Grün ist bereit, Rot fehlt noch. Unter jedem Punkt steht, was zu tun ist." },
+]

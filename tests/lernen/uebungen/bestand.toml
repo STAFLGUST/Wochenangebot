@@ -1,0 +1,27 @@
+# Übungen zum Modul Bestand (Felder: tests/lernen/LIESMICH.md)
+modul = "bestand"
+
+[[uebung]]
+id = "be-mhd"
+titel = "Kurzes MHD finden"
+ziel = "Danach sehen Sie rechtzeitig, welche Ware bald weg muss."
+minuten = 2
+rechte = ["bestand.sehen"]
+fassung = 1
+seite = "admin/"
+bereich = "bestand.intern"
+wer = "behn"
+merke = [
+  "Die Farben zeigen, wie eilig es ist. Rot heißt höchstens vier Tage.",
+  "Die Zahlen stammen aus der zuletzt hochgeladenen Bestandsliste.",
+  "Wer das Recht dazu hat, schickt die Liste mit „MHD an Verkauf“ direkt an die Kollegen.",
+]
+schritt = [
+  { art = "info", ziel = "table tbody tr:has(td:nth-child(5))", titel = "Der Bestand", text = "Sie sind Tim aus dem Lager. Je Artikel sehen Sie Preis, Menge und das kürzeste MHD." },
+  { art = "text", ziel = "#st-q", wert = "MHD", genau = true, titel = "Nur kurzes MHD", text = "Schreiben Sie „MHD“ in das Suchfeld. Dann bleibt nur, was in den nächsten zwei Wochen abläuft." },
+  { art = "klick", ziel = "table tbody tr:has(td:nth-child(5)) td:nth-child(2)", titel = "Artikel öffnen", text = "Das Entrecôte bleibt übrig. Klicken Sie auf den Namen." },
+  { art = "info", ziel = "dialog[open]", titel = "Jede Partie einzeln", text = "287,5 kg laufen am 18.04. ab, der Rest erst später. Mit der Partienummer finden Sie die Ware im Kühlraum." },
+  { art = "klick", ziel = "dialog[open] [data-close]", titel = "Schließen", text = "Zurück zur Liste." },
+  { art = "text", ziel = "#st-q", wert = "Filet", genau = true, titel = "Einen Artikel suchen", text = "Genauso finden Sie jeden Artikel. Schreiben Sie „Filet“." },
+  { art = "info", ziel = "table tbody tr:has(td:nth-child(5))", titel = "So viel ist da", text = "Neben dem Bestand steht, wann neue Ware kommt." },
+]

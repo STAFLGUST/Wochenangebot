@@ -73,9 +73,17 @@ function host_fremd(?array $aktion): bool
     $host = oidc_einstellung('WA_OBERFLAECHE');
     if ($host === '') return false;
     $eigen = (string)$aktion['oberflaeche'];
-    if (host_eigene_seite($eigen)) return $eigen !== $host;
+    if (host_eigene_seite($eigen)) return oberflaeche_host($eigen) !== $host;
     if (host_eigene_seite($host) || host_nur_grundaktionen($host)) return !($aktion['modul'] === 'plattform' && $aktion['wartung_frei']);
     return false;
+}
+
+/* Host, auf dem eine Oberfläche liegt: ihr eigener – oder der im Register genannte (Feld „host“), z. B. liegt das Lernmodul
+   auf dem Host des Dashboards */
+function oberflaeche_host(string $oberflaeche): string
+{
+    [$modul, $id] = array_pad(explode('.', $oberflaeche, 2), 2, '');
+    return MODULE[$modul]['oberflaechen'][$id]['host'] ?? $oberflaeche;
 }
 
 function host_pruefen(?array $aktion): void

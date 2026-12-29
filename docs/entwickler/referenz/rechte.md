@@ -24,6 +24,7 @@ Für jedes Modul mit Kachel entsteht `<modul>.zugang` (lib/rechte.php, `perms_ka
 | `controlling.zugang` | Controlling |
 | `hausmeister.zugang` | Hausmeister |
 | `versand.zugang` | Versand |
+| `lernen.zugang` | Lernen |
 | `verwaltung.zugang` | Verwaltung |
 | `sicherheit.zugang` | Sicherheit |
 
@@ -101,6 +102,7 @@ Für jedes Modul mit Kachel entsteht `<modul>.zugang` (lib/rechte.php, `perms_ka
 | `hausmeister.melden` | Hausmeister | Hausmeister | sehen | Aufgaben für den Hausmeister einstellen (mit Fotos) | – | – |
 | `hausmeister.bearbeiten` | Hausmeister | Hausmeister | bearbeiten | Hausmeister: alle Aufgaben sehen und abarbeiten | – | – |
 | `hausmeister.verwalten` | Hausmeister | Hausmeister | bearbeiten | Hausmeister verwalten: jede Aufgabe ändern oder zurückziehen, Orte pflegen | – | `hausmeister.bearbeiten` |
+| `lernen.fortschritt` | Lernen | Lernen | sehen | Lernfortschritt aller Mitarbeiter ansehen | – | – |
 | `auswertung.sehen` | Verwaltung | Verwaltung | sehen | Auswertung: Karte der Kunden-Anmeldungen ansehen | – | `kunden.sehen` |
 
 ## Nur Administratoren

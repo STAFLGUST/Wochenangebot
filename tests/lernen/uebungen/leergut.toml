@@ -1,0 +1,48 @@
+# Übungen zum Modul Leergut (Felder: tests/lernen/LIESMICH.md)
+modul = "leergut"
+
+[[uebung]]
+id = "lg-buchen"
+titel = "Kisten und Paletten buchen"
+ziel = "Danach stimmt das Leergutkonto nach jeder Lieferung."
+minuten = 2
+rechte = ["leergut.bearbeiten"]
+fassung = 1
+seite = "module/leergut/"
+wer = "schroeder"
+merke = [
+  "Abgang heißt: Wir geben ab. Zugang heißt: Wir bekommen.",
+  "Mit Plus schuldet uns der Partner etwas, mit Minus schulden wir ihm etwas.",
+  "Falsch gebucht? Stornieren und neu buchen, gelöscht wird nichts.",
+]
+schritt = [
+  { art = "klick", ziel = "#lg-neu-bewegung", titel = "Bewegung buchen", text = "Sie sind Paul aus dem Lager. Die Spedition Nord war gerade da." },
+  { art = "wahl", ziel = "#bw-partner", wert = "Spedition Nord", genau = true, titel = "Partner wählen", text = "Wählen Sie „Spedition Nord“." },
+  { art = "text", ziel = "#bw-beleg", wert = "LS-5570", titel = "Belegnummer", text = "Die Nummer vom Lieferschein. Damit finden Sie die Buchung später wieder." },
+  { art = "text", ziel = "dialog[open] [data-lm=e2][data-seite=a]", wert = "120", genau = true, titel = "Kisten abgegeben", text = "Der Fahrer hat 120 volle E2-Kisten mitgenommen. Das ist der Abgang." },
+  { art = "text", ziel = "dialog[open] [data-lm=e2][data-seite=z]", wert = "100", genau = true, titel = "Kisten zurückbekommen", text = "Dafür ließ er 100 leere Kisten da. Das ist der Zugang." },
+  { art = "klick", ziel = "dialog[open] .btn.primary", titel = "Buchen", text = "Mehr ist es nicht." },
+  { art = "info", ziel = "#lg-u-salden", titel = "Neuer Saldo", text = "Die Spedition schuldet uns jetzt 20 Kisten mehr als vorher." },
+]
+
+[[uebung]]
+id = "lg-abstimmen"
+titel = "Kontoauszug abstimmen"
+ziel = "Danach prüfen Sie Auszüge rechtzeitig, bevor sie als anerkannt gelten."
+minuten = 2
+rechte = ["leergut.bearbeiten"]
+fassung = 1
+seite = "module/leergut/"
+wer = "schroeder"
+merke = [
+  "Ohne Widerspruch bis zur Frist gilt der Saldo des Partners.",
+  "Stimmt die Zahl nicht, setzen Sie „Widersprochen“ und schreiben den Grund dazu.",
+  "Offene Fristen stehen auf der Übersicht ganz oben.",
+]
+schritt = [
+  { art = "klick", ziel = ".lg-frist", titel = "Offenen Auszug öffnen", text = "Die Spedition Nord hat ihren Kontoauszug für März geschickt. Die Frist läuft." },
+  { art = "info", ziel = "dialog[open] table", titel = "Vergleichen", text = "Links steht der Saldo des Partners, daneben unserer. Die letzte Spalte zeigt den Unterschied." },
+  { art = "wahl", ziel = "#az-status", wert = "Bestätigt", genau = true, titel = "Bestätigen", text = "Es gibt keinen Unterschied. Setzen Sie den Status auf „Bestätigt“." },
+  { art = "klick", ziel = "dialog[open] .btn.primary", titel = "Speichern", text = "Damit ist der Auszug erledigt." },
+  { art = "info", ziel = "#lg-u-fristen", titel = "Keine Frist mehr offen", text = "Der Auszug ist aus der Liste verschwunden." },
+]

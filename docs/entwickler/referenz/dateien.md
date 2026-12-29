@@ -99,6 +99,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `kundenportal.php` | angebot | Aktionen: Kunden auf der Angebotsseite |
 | `kundenverwaltung.php` | verwaltung | Aktionen: Kundenstammdaten (Administrator) Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). |
 | `leergut.php` | leergut | Aktionen: Leergut · Leergutkonten und Abstimmung (Oberfläche leergut.intern, Daten und Regeln in app/api/module/leergut/leergut.php) Rechte (GR-103): leergut.sehen – Übersicht, Konten mit Bewegungen, Abstimmungen, … |
+| `lernen.php` | lernen | Aktionen: Lernen – eigene Übungen mit Stand und Fortschritt der Mitarbeiter (Oberfläche lernen.intern, Daten und Regeln in app/api/module/lernen/lernen.php). |
 | `mail.php` | plattform | Aktionen: E-Mail-Versand (Administrator) Wird von api/index.php im globalen Gültigkeitsbereich eingebunden; jede Aktion endet mit respond()/fail(). |
 | `marketing.php` | marketing | Aktionen: Marketing · Redaktionsplan (Oberfläche marketing.intern, Daten und Regeln in app/api/module/marketing/marketing.php) Rechte (GR-103): marketing.sehen – Übersicht, Kalender, Board, Liste, Kampagnen ansehen, … |
 | `module.php` | plattform | Modulübersicht (Plattformkern) |
@@ -247,6 +248,12 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
 | `leergut.php` | leergut | Leergut · Leergutkonten und Abstimmung |
+
+## `app/api/module/lernen/`
+
+| Datei | Modul | Inhalt |
+| --- | --- | --- |
+| `lernen.php` | lernen | STAFL-Plattform · Modul Lernen (Auftrag des Inhabers 29.12.2026): geführte Übungen an den echten Seiten der Anwendungen mit erfundenen Daten (Oberfläche lernen.intern auf dem Host des Dashboards, Aktionen in … |
 
 ## `app/api/module/marketing/`
 
@@ -494,6 +501,17 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `index.html` | leergut | Übersicht |
 | `leergut.css` | leergut | STAFL-Plattform · Leergut – Gestaltung „Liquid Glass“ wie Dashboard, Controlling, HR, CRM und Marketing: warmer Grund mit drei weichen Farbflächen, Glasflächen, kein Rot im Hintergrund. |
 | `leergut.js` | leergut | STAFL-Plattform · Leergut – Oberfläche der Leergutkonten |
+
+## `app/module/lernen/`
+
+| Datei | Modul | Inhalt |
+| --- | --- | --- |
+| `fenster.html` | lernen | Fenster einer Übung (fenster.js): lädt die echte Seite des Moduls und setzt uebung.js davor |
+| `fenster.js` | lernen | STAFL-Plattform · Modul Lernen – Fenster einer Übung: lädt die Aufzeichnung (#<Übung>) und die echte Seite des Moduls und schreibt sie an ihre eigene Adresse in dieses Fenster, mit uebung.js als erstem Skript. |
+| `index.html` | lernen | Ablauf einer Übung: links die Schritte, rechts die echte Anwendung (fenster.html); schmal liegt die Anleitung als Karte darüber |
+| `lernen.css` | lernen | STAFL-Plattform · Modul Lernen – Übersicht, Ablauf einer Übung, Fortschritt der Mitarbeiter (Auftrag des Inhabers 29.12.2026) Rahmen, Seitenleiste und alle Farben kommen aus ../../assets/rahmen.css (--r-*), Knöpfe … |
+| `lernen.js` | lernen | STAFL-Plattform · Modul Lernen – Übersicht der Übungen, Ablauf einer Übung und Fortschritt der Mitarbeiter (Auftrag des Inhabers 29.12.2026). |
+| `uebung.js` | lernen | STAFL-Plattform · Modul Lernen – Übungsschicht: läuft im Fenster einer Übung vor den Skripten der echten Modulseite (fenster.js). |
 
 ## `app/module/marketing/`
 
@@ -745,6 +763,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `hausmeister.md` | plattform | Funktionen: Hausmeister (`hausmeister`) |
 | `hr.md` | plattform | Funktionen: HR (`hr`) |
 | `leergut.md` | plattform | Funktionen: Leergut (`leergut`) |
+| `lernen.md` | plattform | Funktionen: Lernen (`lernen`) |
 | `marketing.md` | plattform | Funktionen: Marketing (`marketing`) |
 | `plattform.md` | plattform | Funktionen: Plattformkern (`plattform`) |
 | `qs.md` | plattform | Funktionen: Qualitätssicherung (`qs`) |
@@ -803,6 +822,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `hr.toml` | hr | Aktionen des Moduls „hr“ |
 | `import.toml` | verwaltung | Aktionen des Moduls „import“ (Importzentrale, Kachel Verwaltung → Import). |
 | `leergut.toml` | leergut | Aktionen des Moduls „leergut“ |
+| `lernen.toml` | lernen | Aktionen des Moduls „lernen“ |
 | `marketing.toml` | marketing | Aktionen des Moduls „marketing“ |
 | `plattform.toml` | plattform | Aktionen des Moduls „plattform“ |
 | `qs.toml` | qs | Aktionen des Moduls „qs“ (QM-System nach IFS Wholesale): gelenkte Dokumente mit Versionen und Freigabe nach dem 4-Augen-Prinzip, QM-Handbuch (Abschnitte je Kapitel), Prüfplan mit Nachweisen und Fälligkeiten, … |
@@ -941,6 +961,9 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_kundenimport.py` | verwaltung | Stammdaten → Angebote mit Kundengruppen (Freischaltung über die Gruppe), Import der Kundenstammdaten aus der Warenwirtschaft (CSV, alle Spalten, Aktiv-Regel 18 Monate) und Passwort-Auswahl im Kunden-Dialog. |
 | `test_leergut.py` | leergut | Leergut (Modul leergut, Oberfläche leergut.intern unter /module/leergut/) – Leergutkonten und Abstimmung. |
 | `test_legal_pages.py` | angebot | Öffentlich erreichbar, Navigation ohne JavaScript und mobile Darstellung. |
+| `test_lernen.py` | lernen | Modul Lernen (app/module/lernen/, Oberfläche lernen.intern auf dem Host des Dashboards, Auftrag des Inhabers 29.12.2026 |
+| `test_lernen_spielen.py` | lernen | Modul Lernen: jede gespeicherte Übung auf der Lernseite durchspielen (GR-112), am PC von Hand und am Handy mit „Zeig es mir“. |
+| `test_lernen_uebungen.py` | lernen | Modul Lernen: jede Übung einmal auf der echten Anwendung (GR-112, Auftrag des Inhabers 29.12.2026 |
 | `test_lieferanten.py` | verwaltung | Stammdaten → Lieferanten und Versandarten (Wunsch des Inhabers 06.11.2026): vollständiger Lieferanten-Export der Warenwirtschaft (alle Spalten, Name darf fehlen, Umsätze nur für Bearbeiter), Versandarten (Nummer, … |
 | `test_mail_intern.py` | plattform | Postfach für interne E-Mails (z. |
 | `test_marketing.py` | marketing | Marketing · Redaktionsplan (Modul marketing, Oberfläche marketing.intern unter /module/marketing/). |
@@ -1006,6 +1029,36 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `umgebung.py` | plattform | Gemeinsame Pfade für die Ende-zu-Ende-Tests (gesetzt vom Testlauf tests/run_e2e.py). |
 | `versand_hilfe.py` | plattform | Hilfe für Tests des Eingabebereichs: veröffentlichen, seit das Veröffentlichen im Modul Versand liegt (13.11.2026). |
 
+## `tests/lernen/`
+
+| Datei | Modul | Inhalt |
+| --- | --- | --- |
+| `LIESMICH.md` | lernen | Übungen des Moduls Lernen |
+| `aufzeichnen.py` | lernen | Spielt eine Übung auf der echten Anwendung durch und merkt sich alle Antworten des Servers (Gruppe lernen_uebungen). |
+| `daten.py` | lernen | Erfundener Betrieb für die Übungen des Moduls Lernen |
+| `spielen.py` | lernen | Spielt eine aufgezeichnete Übung auf der Seite des Moduls Lernen durch, wie ein Mitarbeiter (Gruppe lernen_spielen). |
+
+## `tests/lernen/uebungen/`
+
+| Datei | Modul | Inhalt |
+| --- | --- | --- |
+| `angebot.toml` | lernen | Übungen zum Modul Angebot (Felder: tests/lernen/LIESMICH.md) |
+| `bestand.toml` | lernen | Übungen zum Modul Bestand (Felder: tests/lernen/LIESMICH.md) |
+| `containerimport.toml` | lernen | Übungen zum Modul Container-Import (Felder: tests/lernen/LIESMICH.md) |
+| `controlling.toml` | lernen | Übungen zum Modul Controlling (Felder: tests/lernen/LIESMICH.md) |
+| `crm.toml` | lernen | Übungen zum Modul CRM (Felder: tests/lernen/LIESMICH.md) |
+| `dashboard.toml` | lernen | Übungen zum Dashboard (Felder: tests/lernen/LIESMICH.md) |
+| `hausmeister.toml` | lernen | Übungen zum Modul Hausmeister (Felder: tests/lernen/LIESMICH.md) |
+| `hr.toml` | lernen | Übungen zum Modul HR (Felder: tests/lernen/LIESMICH.md) |
+| `import.toml` | lernen | Übungen zum Modul Import (Felder: tests/lernen/LIESMICH.md) |
+| `leergut.toml` | lernen | Übungen zum Modul Leergut (Felder: tests/lernen/LIESMICH.md) |
+| `marketing.toml` | lernen | Übungen zum Modul Marketing (Felder: tests/lernen/LIESMICH.md) |
+| `qs.toml` | lernen | Übungen zum Modul Qualitätssicherung (Felder: tests/lernen/LIESMICH.md) |
+| `rewe.toml` | lernen | Übungen zum Modul REWE (Felder: tests/lernen/LIESMICH.md) |
+| `sicherheit.toml` | lernen | Übungen zum Modul Sicherheit (Felder: tests/lernen/LIESMICH.md) |
+| `versand.toml` | lernen | Übungen zum Modul Versand (Felder: tests/lernen/LIESMICH.md) |
+| `verwaltung.toml` | lernen | Übungen zum Modul Verwaltung (Felder: tests/lernen/LIESMICH.md) |
+
 ## `tests/oidc/`
 
 | Datei | Modul | Inhalt |
@@ -1064,6 +1117,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `karte_auszug.py` | plattform | Kleiner Ausschnitt aus einer Protomaps-Basiskarte (PMTiles, OpenStreetMap-Daten, ODbL) – für Testdaten und lokale Vorschau der Detailkarte. |
 | `karte_bauen.py` | verwaltung | Baut die Landkarte für die Auswertung (app/assets/karte.json) aus Natural Earth (gemeinfrei), weitergegeben als TopoJSON im npm-Paket „world-atlas“ (ISC). |
 | `karte_stil.mjs` | plattform | – |
+| `lernen.py` | plattform | Übungen des Moduls Lernen (GR-112): lesen, prüfen, neu aufzeichnen. python3 werkzeuge/lernen.py pruefen # Quellen, Rechte, Abdeckung und erzeugte Dateien (Teil von regeln.py pruefen) python3 werkzeuge/lernen.py … |
 | `lokal.py` | plattform | Lokaler Entwicklungsserver mit Testdaten – wie ein Testserver der E2E-Suite, aber zum Ausprobieren im Browser. python3 werkzeuge/lokal.py http://127.0.0.1:8080 mit Testdaten (tests/fixtures/data-seed) python3 … |
 | `nielsen_gebiete.py` | plattform | Nielsen-Gebiete für die CRM-Karte (app/module/crm/nielsen.json) aus den Bundesländern von Natural Earth erzeugen. |
 | `qs_ablage_leser.py` | plattform | QM-System: „dateien“ an Ordnern und externen Dokumenten nur in den vier Lesern von app/api/module/qs/ablage.php lesen. |

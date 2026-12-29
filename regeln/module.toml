@@ -10,6 +10,8 @@
 #                produktiv setzt entwicklung = fertig voraus; test setzt mindestens in_entwicklung voraus.
 #   sperrbar     false = darf nie in Wartung/Deaktivierung gehen (Schutz vor Aussperrung der Administration)
 #   adresse      heutige Adresse; ziel = beschlossene künftige Adresse (ADR-003), noch nicht in Betrieb
+#   host         Oberfläche liegt auf dem Host einer anderen, z. B. "dashboard.start": keine eigene Adresse, kein eigener
+#                Keycloak-Client; ihre Aktionen beantwortet nur dieser Host (GR-109)
 #   dns = false  Host hat noch keinen DNS-Eintrag und darf noch nicht im Caddyfile stehen (nur mit freigabe = "keine")
 # Feld je Modul: zugang_rollen = Standardrollen mit Modulzugang „<modul>.zugang“ (ohne Angabe: viewer und editor; [] = keine)
 #   Der Betriebszustand (normal/wartung) steht bewusst NICHT hier – er ist reine Laufzeit (regeln/wartung.toml).
@@ -482,6 +484,37 @@ hinweise = [
   adresse = "https://hausmeister.dashboard-stafl.de/module/hausmeister/"
   entwicklung = "fertig"
   freigabe = "produktiv"   # mit dem Merge dieses PR durch den Inhaber; DNS-Eintrag hausmeister nach docs/plattform/inbetriebnahme-hausmeister.md
+  sperrbar = true
+
+[[modul]]
+id = "lernen"
+name = "Lernen"
+beschreibung = "Geführte Übungen an den echten Seiten aller Anwendungen mit erfundenen Daten, eigener Lernstand, Fortschritt der Mitarbeiter"
+icon = "book"
+reihenfolge = 79
+dashboard = true
+agent = "lernen"
+# Mitarbeiter (users_load) und Rechte vom Plattformkern; von jeder Anwendung mit Übung die Seite, nur als Datei im Browser (GR-112)
+abhaengigkeiten = ["plattform", "angebot", "bestand", "leergut", "crm", "rewe", "qs", "containerimport", "import", "hr", "marketing", "controlling", "hausmeister", "versand", "verwaltung", "sicherheit", "dashboard"]
+testgruppen = ["lernen", "lernen_uebungen", "lernen_spielen"]
+pfade = ["regeln/aktionen/lernen.toml", "app/api/aktionen/lernen.php", "app/api/module/lernen/**", "app/module/lernen/**", "tests/e2e/test_lernen*.py", "tests/lernen/**"]
+pfade_geplant = []
+hinweise = [
+  "Auftrag des Inhabers (29.12.2026): alle Anwendungen interaktiv mit Testdaten zeigen und erklären; bei jedem Update aktuell (GR-112); jeder sieht seinen Stand, den Fortschritt aller nur ein eigenes Recht.",
+  "Eine Übung ist die echte Seite des Moduls. app/module/lernen/uebung.js beantwortet darin jede Anfrage aus der Aufzeichnung; es geht nichts an den Server.",
+  "Quelle der Übungen: tests/lernen/uebungen/<modul>.toml. app/module/lernen/uebungen/ und verzeichnis.json sind erzeugt (python3 werkzeuge/lernen.py aufzeichnen).",
+  "Wer ein Modul ändert, passt dessen Übungen im selben PR an – auch wenn die Dateien zum Modul Lernen gehören (GR-112).",
+  "Gespeichert wird je Mitarbeiter nur, welche Übung wann geschafft ist – keine Versuche, keine Dauer.",
+]
+
+  [[modul.oberflaeche]]
+  id = "intern"
+  name = "Lernen"
+  art = "intern"
+  adresse = "https://dashboard-stafl.de/module/lernen/"
+  host = "dashboard.start"   # braucht keine neue Adresse: kein DNS, kein Keycloak-Client, keine Zone bei bunny
+  entwicklung = "fertig"
+  freigabe = "produktiv"   # mit dem Merge dieses PR durch den Inhaber
   sperrbar = true
 
 [[modul]]

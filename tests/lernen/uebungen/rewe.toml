@@ -1,0 +1,48 @@
+# Übungen zum Modul REWE (Felder: tests/lernen/LIESMICH.md)
+modul = "rewe"
+
+[[uebung]]
+id = "rewe-woche"
+titel = "Märkte der Woche abfragen"
+ziel = "Danach haben Sie Ihre Anrufe und Bestellungen an einem Ort."
+minuten = 2
+rechte = ["rewe.bearbeiten"]
+fassung = 1
+seite = "module/rewe/"
+wer = "vogt"
+merke = [
+  "Die kleinen Kästchen zeigen, was der Markt zuletzt bestellt hat.",
+  "Vertippt? Unten erscheint kurz „Rückgängig“.",
+  "Ein Dauerauftrag bestellt zum Bestellschluss von selbst.",
+]
+schritt = [
+  { art = "info", ziel = "main .rw-kpi", titel = "Ihre Woche", text = "Sie sind Lena und rufen drei Märkte an. Oben sehen Sie, wie weit Sie sind." },
+  { art = "klick", ziel = "[data-s=bestellt]", titel = "Der Markt bestellt", text = "Der erste Markt möchte Ware. Klicken Sie auf „Bestellt“." },
+  { art = "klick", ziel = "[data-menge=rb][data-d='1']", titel = "Menge erhöhen", text = "Er nimmt zwei Stück. Mit dem Plus zählen Sie hoch." },
+  { art = "klick", ziel = "[data-s=kein][aria-pressed=null]", titel = "Kein Bedarf", text = "Der zweite Markt braucht nichts. Auch das halten Sie fest, damit niemand noch einmal anruft." },
+  { art = "klick", ziel = "[data-s=ne][aria-pressed=null]", titel = "Nicht erreicht", text = "Beim dritten geht niemand ans Telefon. Erreichen Sie ihn später, ändern Sie die Antwort einfach." },
+  { art = "info", ziel = "main .rw-kpi", titel = "Alles erfasst", text = "Die Bestellungen stehen jetzt schon beim Wochenabschluss. Sie müssen nichts mehr übertragen." },
+]
+
+[[uebung]]
+id = "rewe-abschluss"
+titel = "Wochenabschluss für WinAB"
+ziel = "Danach wissen Sie, wie aus den Anrufen Aufträge in WinAB werden."
+minuten = 2
+rechte = ["rewe.exportieren"]
+fassung = 1
+seite = "module/rewe/"
+wer = "ohlsen"
+merke = [
+  "Erst prüfen, ob noch Märkte ohne Antwort sind.",
+  "Die Excel-Datei enthält einen Auftrag je Markt.",
+  "Nach der Eingabe in WinAB setzen Sie den Haken. So wird nichts doppelt erfasst.",
+]
+schritt = [
+  { art = "klick", ziel = "[data-tab=abschluss]", titel = "Wochenabschluss öffnen", text = "Sie sind Henrik und schließen die Woche ab." },
+  { art = "info", ziel = "#rw-a-inhalt > :first-child", titel = "Vier Schritte", text = "Abfragen, prüfen, Excel erstellen, in WinAB erfassen. Hier sehen Sie, wo Sie gerade stehen." },
+  { art = "info", ziel = "#rw-a-inhalt table", titel = "Vorschau", text = "So sieht die Datei aus: ein Auftrag je Markt mit Artikel und Menge." },
+  { art = "info", ziel = "#rw-a-export", titel = "Excel erstellen", text = "Mit diesem Knopf laden Sie die Datei herunter. In der Übung lassen wir das weg." },
+  { art = "klick", ziel = "#rw-a-zurueck", titel = "Eine Woche zurück", text = "Mit dem Pfeil sehen Sie frühere Wochen." },
+  { art = "info", ziel = "#rw-a-inhalt table", titel = "Frühere Wochen", text = "Auch hier steht jede Bestellung. Nachträge nach dem Export werden eigens gezählt." },
+]

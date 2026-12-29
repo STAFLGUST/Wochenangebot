@@ -37,9 +37,9 @@ check('ohne Anmeldung 401', P.call('module_status')[0] == 401)
 code, r = L.call('module_status')
 check('Leser darf die Übersicht sehen', code == 200 and r.get('ok'), (code, r))
 mods = nach_id(r.get('module', []))
-check('alle Module des Registers', set(mods) == {'angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'einkauf', 'containerimport', 'import', 'hr', 'marketing', 'controlling', 'hausmeister', 'versand', 'verwaltung', 'sicherheit', 'dashboard', 'plattform'}, sorted(mods))
+check('alle Module des Registers', set(mods) == {'angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'einkauf', 'containerimport', 'import', 'hr', 'marketing', 'controlling', 'hausmeister', 'lernen', 'versand', 'verwaltung', 'sicherheit', 'dashboard', 'plattform'}, sorted(mods))
 kacheln = [m['id'] for m in sorted(r['module'], key=lambda m: m['reihenfolge'] or 999) if m['dashboard']]
-check('sechzehn Kacheln in fester Reihenfolge (Versand vor der Verwaltung, Sicherheit danach)', kacheln == ['angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'einkauf', 'containerimport', 'import', 'hr', 'marketing', 'controlling', 'hausmeister', 'versand', 'verwaltung', 'sicherheit'], kacheln)
+check('siebzehn Kacheln in fester Reihenfolge (Versand vor der Verwaltung, Sicherheit danach)', kacheln == ['angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'einkauf', 'containerimport', 'import', 'hr', 'marketing', 'controlling', 'hausmeister', 'versand', 'lernen', 'verwaltung', 'sicherheit'], kacheln)
 gruppen = {m['id']: m['gruppe'] for m in r['module'] if m['dashboard']}
 check('Bereich je Kachel aus dem Register: Import, Versand, Verwaltung und Sicherheit unter „Verwaltung & Daten“, alle anderen Anwendungen',
       {k for k, g in gruppen.items() if g == 'verwaltung'} == {'import', 'versand', 'verwaltung', 'sicherheit'} and all(g in ('anwendungen', 'verwaltung') for g in gruppen.values())

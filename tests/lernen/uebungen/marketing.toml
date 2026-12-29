@@ -1,0 +1,50 @@
+# Übungen zum Modul Marketing (Felder: tests/lernen/LIESMICH.md)
+modul = "marketing"
+
+[[uebung]]
+id = "mk-beitrag"
+titel = "Beitrag planen"
+ziel = "Danach wird aus einer Idee ein Beitrag mit Termin."
+minuten = 3
+rechte = ["marketing.bearbeiten"]
+fassung = 1
+seite = "module/marketing/"
+wer = "jensen"
+merke = [
+  "Eine Idee braucht nur einen Titel. Alles andere kann warten.",
+  "Der Weg ist immer gleich: Idee, Planung, Produktion, Freigabe, geplant.",
+  "Im Kalender verschieben Sie einen Beitrag mit der Maus.",
+]
+schritt = [
+  { art = "klick", ziel = "#mkt-neu", titel = "Neuer Beitrag", text = "Sie sind Mia aus dem Marketing und haben eine Idee für ein Video." },
+  { art = "text", ziel = "#bt-titel", wert = "Reel: Steak richtig salzen", titel = "Titel", text = "Worum geht es?" },
+  { art = "wahl", ziel = "#bt-format", wert = "Reel / Kurzvideo", genau = true, titel = "Format", text = "Wählen Sie „Reel / Kurzvideo“." },
+  { art = "klick", ziel = "dialog[open] label:has(input[value=instagram])", titel = "Kanal", text = "Der Beitrag soll auf Instagram laufen." },
+  { art = "datum", ziel = "#bt-datum", wert = "2027-04-20", genau = true, titel = "Wann soll er erscheinen?", text = "Nehmen Sie Dienstag, den 20.04.2027." },
+  { art = "klick", ziel = "#bt-speichern", titel = "Speichern", text = "Den Text und die Aufgaben können Sie später ergänzen." },
+  { art = "klick", ziel = "dialog[open] .btn[data-schliessen]", titel = "Schließen", text = "Unten steht „Gespeichert“. Schließen Sie das Fenster." },
+  { art = "klick", ziel = "[data-tab=kalender]", titel = "Im Kalender ansehen", text = "Schauen Sie nach, ob er am richtigen Tag steht." },
+  { art = "info", ziel = "#tab-kalender", titel = "Der Redaktionsplan", text = "Alle geplanten Beiträge stehen hier an ihrem Tag. So fallen Lücken auf." },
+]
+
+[[uebung]]
+id = "mk-freigeben"
+titel = "Beitrag freigeben"
+ziel = "Danach prüfen Sie Beiträge und geben sie frei oder zurück."
+minuten = 1
+rechte = ["marketing.freigeben"]
+fassung = 1
+seite = "module/marketing/"
+wer = "ohlsen"
+merke = [
+  "Nur freigegebene Beiträge gelten als fertig.",
+  "Mit „Änderungen nötig“ geht der Beitrag zurück. Schreiben Sie einen Kommentar dazu.",
+  "Der Verlauf zeigt, wer wann was geändert hat.",
+]
+schritt = [
+  { art = "klick", ziel = "[data-gehe=board].warn", titel = "Zur Freigabe", text = "Sie sind Henrik. Ein Beitrag wartet auf Ihr Ja." },
+  { art = "klick", ziel = "[data-spalte=freigabe] [data-oeffnen]", titel = "Beitrag öffnen", text = "Öffnen Sie das Reel über den Dry-Aged-Rücken." },
+  { art = "info", ziel = "#bt-text", titel = "Text prüfen", text = "Lesen Sie den Text. Rechts stehen Kanal und Termin." },
+  { art = "klick", ziel = "dialog[open] [data-status=geplant]", titel = "Freigeben", text = "Alles gut? Dann geben Sie frei." },
+  { art = "info", ziel = "dialog[open]", titel = "Freigegeben", text = "Der Beitrag steht jetzt auf „geplant“ und kann erscheinen." },
+]

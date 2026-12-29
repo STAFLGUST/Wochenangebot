@@ -295,3 +295,16 @@ quelle = "AGENTS.md"
 status = "verbindlich"
 version = 1
 seit = "2026-10-21"
+
+[[regel]]
+id = "GR-112"
+titel = "Übungen aktuell halten"
+beschreibung = "Jede freigegebene Anwendung hat im Modul Lernen mindestens eine Übung (tests/lernen/uebungen/<modul>.toml). Wer eine Anwendung ändert, prüft im selben PR ihre Übungen: Ablauf und auch die Texte. Passt ein Schritt nicht mehr oder antwortet der Server anders als aufgezeichnet, ist die CI rot; dann „python3 werkzeuge/lernen.py aufzeichnen“ ausführen und die Dateien einchecken. Hat sich der Ablauf für den Mitarbeiter geändert, steigt fassung – ein älterer Abschluss zählt dann nicht mehr. Übungen enthalten nur erfundene Daten aus tests/lernen/daten.py (GR-007). Eine Übung stellt im Browser nie eine Anfrage an den Server und speichert nichts."
+verantwortlich = "lernen"
+module = ["lernen", "angebot", "bestand", "leergut", "crm", "rewe", "qs", "containerimport", "import", "hr", "marketing", "controlling", "hausmeister", "versand", "verwaltung", "sicherheit", "dashboard"]
+daten = ["lernen-stand"]
+tests = ["e2e:lernen_uebungen", "e2e:lernen_spielen", "datei:tests/regeln/test_regeln.py"]
+quelle = "Auftrag des Inhabers 29.12.2026"
+status = "verbindlich"
+version = 1
+seit = "2026-12-29"

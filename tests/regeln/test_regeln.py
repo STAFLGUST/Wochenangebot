@@ -15,6 +15,7 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(WURZEL / "werkzeuge"))
+import lernen  # noqa: E402
 import regeln  # noqa: E402
 
 WARTUNG = (WURZEL / "regeln/wartung.toml").read_text(encoding="utf-8")
@@ -374,7 +375,7 @@ class EchtesRegelwerk(unittest.TestCase):
         rw = regeln.laden(WURZEL)
         kacheln = [m["id"] for m in rw.modulliste if m.get("dashboard")]
         # Startumfang (Pflichtmodule) plus die vom Inhaber angelegten Module HR, Marketing, Controlling, Sicherheit
-        self.assertEqual(set(kacheln), {"angebot", "bestand", "leergut", "crm", "rewe", "qs", "einkauf", "containerimport", "import", "verwaltung", "hr", "marketing", "controlling", "hausmeister", "sicherheit", "versand"})
+        self.assertEqual(set(kacheln), {"angebot", "bestand", "leergut", "crm", "rewe", "qs", "einkauf", "containerimport", "import", "verwaltung", "hr", "marketing", "controlling", "hausmeister", "lernen", "sicherheit", "versand"})
         self.assertTrue(set(rw.module["dashboard"]["pflichtmodule"]) <= set(kacheln))
         # Container-Import (Reiter EUDR): Entscheidung des Inhabers 18.11.2026 „gleich Vollgas“ (Keycloak-Client, Caddy, produktiv
         # mit dem Merge) – eigener Host mit DNS
@@ -879,6 +880,71 @@ class Verstoesse(unittest.TestCase):
         e = regeln.folgen(rw, ["app/api/lib/rechte.php"])
         self.assertEqual(list(e["koordination"]), ["Rechte"])
         self.assertTrue(e["volle_suite_noetig"])
+
+
+class Uebungen(unittest.TestCase):
+    """Übungen des Moduls Lernen (GR-112): werkzeuge/lernen.py an einem kleinen Ordner"""
+    TOML = """modul = "crm"
+[[uebung]]
+id = "crm-notiz"
+titel = "Notiz"
+ziel = "z"
+minuten = 1
+rechte = ["crm.bearbeiten"]
+fassung = 1
+seite = "module/crm/"
+wer = "nina"
+merke = ["m"]
+schritt = [{ art = "klick", ziel = "#a", titel = "A", text = "a" }, { art = "text", ziel = "#b", wert = "Hallo", titel = "B", text = "b" }]
+"""
+
+    def setUp(self):
+        self.wurzel = Path(tempfile.mkdtemp(prefix="lernen-test-"))
+        self.addCleanup(shutil.rmtree, self.wurzel, True)
+        for o in (lernen.QUELLE, lernen.ZIEL):
+            (self.wurzel / o).mkdir(parents=True)
+        self.quelle(self.TOML)
+        self.aufzeichnen()
+
+    def quelle(self, text):
+        (self.wurzel / lernen.QUELLE / "crm.toml").write_text(text, encoding="utf-8")
+
+    def aufzeichnen(self):
+        liste = lernen.uebungen(self.wurzel)
+        for u in liste:
+            lernen.schreiben(self.wurzel / lernen.ZIEL / f"{u['id']}.json", {**lernen.anzeige(u), "zeit": "", "antworten": []})
+        lernen.schreiben(self.wurzel / lernen.VERZEICHNIS, lernen.verzeichnis(liste))
+
+    def fehler(self, module=None):
+        return "\n".join(lernen.pruefen(self.wurzel, {"crm.bearbeiten"}, module or {"crm": True}))
+
+    def test_stimmig(self):
+        self.assertEqual(self.fehler(), "")
+
+    def test_freigegebenes_modul_ohne_uebung(self):
+        self.assertIn("Modul hr ist freigegeben, hat aber keine Übung", self.fehler({"crm": True, "hr": True}))
+        self.assertEqual(self.fehler({"crm": True, "einkauf": False}), "")
+
+    def test_geaenderte_schritte_verlangen_neue_aufzeichnung(self):
+        self.quelle(self.TOML.replace('text = "a"', 'text = "neuer Text"'))
+        self.assertIn("Aufzeichnung veraltet", self.fehler())
+
+    def test_neue_fassung_verlangt_neues_verzeichnis(self):
+        self.quelle(self.TOML.replace("fassung = 1", "fassung = 2"))
+        self.assertIn("verzeichnis.json passt nicht", self.fehler())
+
+    def test_unbekanntes_recht_modul_feld_und_fehlender_wert(self):
+        for alt, neu, meldung in (("crm.bearbeiten", "crm.zaubern", "Recht „crm.zaubern“ gibt es nicht"), ('modul = "crm"', 'modul = "cmr"', "Modul „cmr“ gibt es nicht"),
+                                  ('wer = "nina"', 'wer = "nina"\nfarbe = "rot"', "unbekannte Felder ['farbe']"), ('wert = "Hallo", ', "", "Schritt 2: wert fehlt"), ('art = "klick"', 'art = "wischen"', "Schritt 1: art")):
+            with self.subTest(neu):
+                self.quelle(self.TOML.replace(alt, neu))
+                self.assertIn(meldung, self.fehler())
+
+    def test_verwaiste_und_fehlende_aufzeichnung(self):
+        d = self.wurzel / lernen.ZIEL / "crm-notiz.json"
+        d.rename(d.with_name("crm-alt.json"))
+        self.assertIn("noch nicht aufgezeichnet", self.fehler())
+        self.assertIn("crm-alt.json gehört zu keiner Übung", self.fehler())
 
 
 class Muster(unittest.TestCase):

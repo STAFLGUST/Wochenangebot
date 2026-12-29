@@ -167,6 +167,9 @@ SUITES['controlling'] = (8790, 'data-seed', True)   # Controlling · Umsatzstati
 SUITES['controlling_umsatzdaten'] = (8790, 'data-seed', True)   # Controlling · Umsatzdaten der Warenwirtschaft: Import in Teilen, Umsatzauswertung
 SUITES['leergut'] = (8790, 'data-seed', True)   # Leergut · Leergutkonten und Abstimmung (app/module/leergut/, Oberfläche leergut.intern)
 SUITES['hausmeister'] = SUITES['bestellung']   # Hausmeister · Aufgaben mit Fotos (app/module/hausmeister/, Oberfläche hausmeister.intern); Test-Mailserver
+SUITES['lernen'] = (8790, 'data-seed', True)   # Lernen (app/module/lernen/, Oberfläche lernen.intern auf dem Host des Dashboards): Rechte, Lernstand, Fortschritt, Oberfläche
+SUITES['lernen_uebungen'] = SUITES['kunden_mail']   # Lernen: jede Übung auf der echten Anwendung, Vergleich mit der Aufzeichnung (GR-112); Uhr siehe UHR
+SUITES['lernen_spielen'] = (8790, 'data-seed', True, {'PHP_CLI_SERVER_WORKERS': '3'})   # Lernen: jede Aufzeichnung auf der Lernseite, PC und Handy (GR-112)
 SUITES['rewe'] = (8790, 'data-seed', True)   # REWE · Vordisposition Dry Aged (app/module/rewe/, Oberfläche rewe.intern)
 SUITES['qs'] = (8790, 'data-seed', True)   # QM-System (app/module/qs/, Oberfläche qs.intern): Dokumentenlenkung, Handbuch, Prüfplan, Maßnahmen
 SUITES['qs_ablage'] = (8790, 'data-seed', True)   # QM-System: Dokumentenablage (lib/dateiablage.php) mit Hochladen in Teilen, Download und ZIP-Export
@@ -225,6 +228,7 @@ GEWICHT = {
     'controlling_umsatzdaten': 45,   # geschätzt (November 2026), noch ohne CI-Median
     'leergut': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'hausmeister': 30,   # geschätzt (Dezember 2026), noch ohne CI-Median
+    'lernen': 25, 'lernen_uebungen': 100, 'lernen_spielen': 100,   # gemessen lokal (Dezember 2026), noch ohne CI-Median
     'rewe': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs': 35,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs_ablage': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median
@@ -345,7 +349,11 @@ def run(name):
 
 # Noch nicht produktiv ausgelieferte Oberflächen (nicht in app/): nur in der jeweiligen Testgruppe unter dem Testserver
 ZUSATZ = {'dashboard': [('dashboard', 'dashboard')], 'designs': [('dashboard', 'dashboard')], 'einheit': [('dashboard', 'dashboard')], 'rollen': [('dashboard', 'dashboard')],
-          'sicherheit_modul': [('dashboard', 'dashboard')], 'integritaet': [('dashboard', 'dashboard')]}   # integritaet: Dashboard in der Prüfliste
+          'sicherheit_modul': [('dashboard', 'dashboard')], 'lernen': [('dashboard', 'dashboard')], 'lernen_uebungen': [('dashboard', 'dashboard')], 'lernen_spielen': [('dashboard', 'dashboard')], 'integritaet': [('dashboard', 'dashboard')]}   # integritaet: Dashboard in der Prüfliste
+
+# Gruppen mit fester Uhr des PHP-Servers (Programm faketime): Die Übungen des Moduls Lernen nennen feste Tage; sie sollen an jedem
+# Tag dasselbe zeigen, auch über Jahreswechsel, Feiertage und Urlaubssperren hinweg. Ein Dienstag ohne Feiertag und ohne Jahresplanung des Urlaubs.
+UHR = {'lernen_uebungen': '2027-04-13 08:00:00'}
 
 # Testzustand des Modulregisters für einzelne Gruppen: um Testfreigabe und Produktivfreigabe der Modulverwaltung zu
 # prüfen, braucht die Gruppe ein Modul „in Prüfung“ ohne Freigabe und ein fertiges, nicht freigegebenes Modul. Dafür stellt sie
@@ -441,7 +449,10 @@ def run_in(name, slot):
     shutil.rmtree(sessions, ignore_errors=True)
     os.makedirs(sessions)
     log = open(os.path.join(WORK, f'php-{name}.log'), 'w')
-    srv = subprocess.Popen(['php', '-d', 'session.save_path=' + sessions, '-S', f'127.0.0.1:{port}'], cwd=app, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=php_env)
+    uhr = ['env', 'TZ=Europe/Berlin', 'faketime', '-f', '@' + UHR[name]] if name in UHR else []
+    if uhr and not shutil.which('faketime'):
+        raise RuntimeError('Programm „faketime“ fehlt (Debian/Ubuntu: apt-get install faketime)')
+    srv = subprocess.Popen(uhr + ['php', '-d', 'session.save_path=' + sessions, '-S', f'127.0.0.1:{port}'], cwd=app, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=php_env)
     try:
         wait_port(port)
         env = {**os.environ, 'TZ': 'Europe/Berlin', 'UDATA': data, 'UINTERN': intern, 'WA_WORK': WORK, 'WA_SESSION_DIR': sessions,   # Tests rechnen wie der Server in deutscher Zeit
