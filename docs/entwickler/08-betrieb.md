@@ -509,13 +509,16 @@ früher: Pull Request vom Bot, „Approve workflows to run“ und Merge von Hand
 
 ### Neue Fassungen: von Hand
 
-Neuere Fassungen (z. B. Keycloak 26.8.4 statt 26.8.2) meldet der tägliche Pull Request nur. Sie brauchen einen eigenen PR und einen Release:
+Neuere Fassungen (z. B. Keycloak 26.8.5 statt 26.8.4) meldet der tägliche Pull Request nur. Sie brauchen einen eigenen PR und einen Release:
 
 1. Aktuelle Fassung und Digest ermitteln, z. B. `docker buildx imagetools inspect caddy:2` (Zeile „Digest“, Version aus
    `CADDY_VERSION`) bzw. `docker buildx imagetools inspect php:8.3-apache`.
 2. Eintragen: Caddy in `docker-compose.yml`; PHP an beiden Stellen gleich (`deploy/image/Dockerfile`,
-   `docker-compose.yml`); Keycloak/PostgreSQL in
-   `deploy/anmeldung/docker-compose.anmeldung.yml` und den `docker pull`-Zeilen in `.github/workflows/ci.yml`.
+   `docker-compose.yml`); Keycloak/PostgreSQL in `deploy/anmeldung/docker-compose.anmeldung.yml`. Bei Keycloak dazu Fassung
+   und SHA-256 des Downloads in `tests/oidc/umgebung.sh`. Die Vorlagen in `deploy/anmeldung/theme/stafl/login/` mit den
+   Originalen der neuen Fassung vergleichen und die Fassung dort im Kommentar nachziehen.
 3. PR mit grüner CI (Caddy-Prüfung, Anwendungs-Image, Trivy-Bericht); nach dem Release startet der betroffene Container einmal
-   neu (Caddy: wenige Sekunden, Zertifikate bleiben im Volume).
+   neu (Caddy: wenige Sekunden, Zertifikate bleiben im Volume; Keycloak: bis etwa eine Minute keine neue Anmeldung).
+4. Nach einem Wechsel von Keycloak sofort eine Anmeldung prüfen. Startet Keycloak nicht, holt ein normaler Release die alte
+   Fassung **nicht** von selbst zurück. Rückweg: `sh /opt/wochenangebot/deploy/release-zurueck.sh`.
 

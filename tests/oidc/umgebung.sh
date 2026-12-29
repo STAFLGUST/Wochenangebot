@@ -17,8 +17,8 @@ LADEN="${OIDC_DOWNLOADS:-$REPO/tests/.arbeit/downloads}"
 export OIDC_PORT=8443 OIDC_HTTP_PORT="${OIDC_HTTP_PORT:-8081}" KC_PORT="${KC_PORT:-8180}" KC_MGMT_PORT="${KC_MGMT_PORT:-9180}"
 export APACHE_PORT="${APACHE_PORT:-8280}" PG_PORT="${PG_PORT:-5433}" NOTZUGANG_PORT="${NOTZUGANG_PORT:-8290}"
 
-KC_VERSION=26.8.2
-KC_SHA256=dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f
+KC_VERSION=26.8.4
+KC_SHA256=2668ac3b86df262d3ee1356ab90610606d2648ef7f0cce7b718d62be52e9f9cd
 CADDY_VERSION=2.11.9
 CADDY_SHA512=0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75
 HOSTS="login.stafl.test dashboard.stafl.test angebot.stafl.test verwaltung.stafl.test bestand.stafl.test hr.stafl.test crm.stafl.test marketing.stafl.test sicherheit.stafl.test controlling.stafl.test leergut.stafl.test rewe.stafl.test qs.stafl.test versand.stafl.test container-import.stafl.test hausmeister.stafl.test legacy.stafl.test"

@@ -2280,11 +2280,17 @@ with sync_playwright() as pw:
     vorher_alle, vorher_eva = len(pf.nachrichten), len(pf.an('eva@stafl.test'))
     ctx = br.new_context(ignore_https_errors=True); pg = eigene_seite(ctx.new_page())
     t_unbekannt = vergessen_anfordern(pg, 'gibt.es.nicht')
-    t_eva = vergessen_anfordern(pg, 'eva.einladung')
+    t_eva = vergessen_anfordern(pg, 'eva.einladung'); eva_angefordert = time.monotonic()
     m = warte_mail('eva@stafl.test', vorher_eva + 1)
     _meldung = lambda t: next((z for z in t.splitlines() if 'Wenn es zu diesem Benutzernamen' in z), '')   # noqa: E731
     check('unbekannter Benutzername: dieselbe neutrale Bestätigung, keine Mail', _meldung(t_unbekannt) != '' and _meldung(t_unbekannt) == _meldung(t_eva)
           and len(pf.nachrichten) == vorher_alle + 1, (_meldung(t_unbekannt), len(pf.nachrichten) - vorher_alle))
+    # Keycloak verschickt je Konto höchstens alle 30 Sekunden eine Mail (ab 26.8.3) – auch aus einem anderen Browser
+    ctx2 = br.new_context(ignore_https_errors=True)
+    t_noch_einmal = vergessen_anfordern(eigene_seite(ctx2.new_page()), 'eva.einladung')
+    ctx2.close()
+    check('gleich noch einmal angefordert: dieselbe neutrale Bestätigung, keine zweite Mail (30 Sekunden Sperre)', _meldung(t_noch_einmal) == _meldung(t_eva)
+          and len(pf.an('eva@stafl.test')) == vorher_eva + 1, (_meldung(t_noch_einmal), len(pf.an('eva@stafl.test')) - vorher_eva, round(time.monotonic() - eva_angefordert)))
     link = link_aus(m)
     check('Mail „Passwort vergessen“ im STAFL-Design: Betreff, Benutzername, Knopf, 15 Minuten, Hinweis „Nicht angefordert?“, ohne Bilder',
           m and m['betreff'] == 'STAFL-Plattform – neues Passwort festlegen' and 'Neues Passwort festlegen &rarr;' in m['html'] and 'eva.einladung' in m['html']
@@ -2356,6 +2362,7 @@ with sync_playwright() as pw:
     pg.wait_for_selector('#registerWebAuthn'); pg.click('#registerWebAuthn'); pg.wait_for_selector('#db-grid .db-tile')
     pg.click('#r-abmelden'); pg.wait_for_url('**/dashboard/abgemeldet.html')
     vorher_eva = len(pf.an('eva@stafl.test'))
+    time.sleep(max(0, 31 - (time.monotonic() - eva_angefordert)))   # Sperre in Keycloak abwarten (oben geprüft), kein Zustand der Seite
     vergessen_anfordern(pg, 'eva.einladung')
     link = link_aus(warte_mail('eva@stafl.test', vorher_eva + 1))
     pg.goto(link); pg.wait_for_selector('#authenticateWebAuthnButton, #otp, #password-new')

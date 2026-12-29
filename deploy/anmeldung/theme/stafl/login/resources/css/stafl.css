@@ -192,7 +192,6 @@ html.login-pf, .login-pf body {
 .login-pf .kc-login-tooltip .kc-tooltip-text { top: calc(100% + 8px); left: auto; right: 0; border-radius: 8px; background: var(--r-text); color: var(--r-grund); font-size: 13px; box-shadow: none; }
 .login-pf .kc-login-tooltip .kc-tooltip-text::after { display: none; }
 /* angemeldeter Benutzername über dem Einmalcode: Abstand zum nächsten Feld */
-.login-pf .pf-v5-c-login__main-body > .pf-v5-c-form.pf-v5-u-mb-md-on-md { margin-bottom: 18px; }
 .login-pf .pf-v5-c-login__main-body > .pf-v5-c-form:first-child:not(:only-child) { margin-bottom: 18px; }
 /* Hilfstexte und Fehler unter dem Feld */
 .login-pf .pf-v5-c-form__helper-text { margin-top: 6px; }

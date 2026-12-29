@@ -12,7 +12,7 @@ sie. Postfach-Zugangsdaten und den Schlüssel des hinterlegten Postfach-Passwort
 
 | Datei | Inhalt |
 | --- | --- |
-| `docker-compose.anmeldung.yml` | Ergänzung zu `docker-compose.yml`: App mit dem Image aus `deploy/image` (mod_auth_openidc), Keycloak 26.8.2 und eigene PostgreSQL 17 – fest über Digest; Keycloak nur auf `127.0.0.1:8180`, Datenbank nur im internen Netz |
+| `docker-compose.anmeldung.yml` | Ergänzung zu `docker-compose.yml`: App mit dem Image aus `deploy/image` (mod_auth_openidc), Keycloak 26.8.4 und eigene PostgreSQL 17 – fest über Digest; Keycloak nur auf `127.0.0.1:8180`, Datenbank nur im internen Netz |
 | `apache-oidc.conf` | Keycloak-Hosts `dashboard-stafl.de`, `angebot.dashboard-stafl.de`, `verwaltung.dashboard-stafl.de` (dort `/import/` → Importzentrale), `bestand.dashboard-stafl.de`, `hr.dashboard-stafl.de`, `sicherheit.dashboard-stafl.de` (`/` und `/admin/` → `/module/sicherheit/`), `controlling.dashboard-stafl.de` (`/` und `/admin/` → `/module/controlling/`), `leergut.dashboard-stafl.de` (`/` und `/admin/` → `/module/leergut/`), `rewe.dashboard-stafl.de` (`/` und `/admin/` → `/module/rewe/`), `qs.dashboard-stafl.de` (`/` und `/admin/` → `/module/qs/`), `versand.dashboard-stafl.de` (`/` und `/admin/` → `/module/versand/`), `container-import.dashboard-stafl.de` (`/` und `/admin/` → `/module/containerimport/`, dazu die Herkunftskarte `/karte/herkunft.pmtiles`), `hausmeister.dashboard-stafl.de` (`/` und `/admin/` → `/module/hausmeister/`) (`/` und `/admin/` → `/module/hr/`) , `crm.dashboard-stafl.de` (`/` und `/admin/` → `/module/crm/`) und `marketing.dashboard-stafl.de` (`/` und `/admin/` → `/module/marketing/`) (wie `tests/oidc/apache.conf`); je Host eigener Client, eigene Sitzung und `WA_OBERFLAECHE`; als `sites-enabled/zz-…` eingebunden, damit `angebot-stafl.de` Standard-Host bleibt |
 | `realm-mitarbeiter.json` | Realm für den Betrieb, **erzeugt** von `werkzeuge/realm_produktion.py` aus dem Test-Realm (ohne Testnutzer, Geheimnisse als Platzhalter) – nicht von Hand ändern |
 | `pruefen.sh` | Prüfung mit Docker (CI-Auftrag „Anwendungs-Image prüfen“) |
@@ -20,7 +20,7 @@ sie. Postfach-Zugangsdaten und den Schlüssel des hinterlegten Postfach-Passwort
 | `app-abfrage.php` | von `konten.sh` im App-Container ausgeführt: Postfach der Anwendung (für den Mailversand von Keycloak) und ob es ein Mitarbeiterkonto gibt |
 | `ruecksicherung-probe.sh` | Schritt 7: Rücksicherung der Keycloak-Sicherung in eine Probedatenbank üben (Konten zählen, danach löschen) |
 | `konten.sh` | Schritt 4 und Betrieb: Konten in der Serverkonsole verwalten (Verwaltungskonto, anlegen, Startpasswort, zweiten Faktor zurücksetzen, Passkey, sperren, Liste, „Passwort vergessen“ ein/aus) |
-| `theme/stafl/login/` | Design der Anmeldeseite („C2“ wie Dashboard und Module seit 10.11.2026: Farben wie `--r-*` in `app/assets/rahmen.css`, Eingabefelder hellgrün wie im Rahmen (`--r-feld*`, seit 04.12.2026), Schrift Geist, Logo und Schriften aus `app/assets/`): erbt von `keycloak.v2`; eigen sind `stafl.css`, `resources/fonts/` (Geist), `stafl-otp.js` (Einmalcode-Felder), `messages_de.properties` und zwei Vorlagen (`login-otp.ftl`, `login-config-totp.ftl`, Grundlage Keycloak 26.8.2). Per Volume nur lesend in Keycloak |
+| `theme/stafl/login/` | Design der Anmeldeseite („C2“ wie Dashboard und Module seit 10.11.2026: Farben wie `--r-*` in `app/assets/rahmen.css`, Eingabefelder hellgrün wie im Rahmen (`--r-feld*`, seit 04.12.2026), Schrift Geist, Logo und Schriften aus `app/assets/`): erbt von `keycloak.v2`; eigen sind `stafl.css`, `resources/fonts/` (Geist), `stafl-otp.js` (Einmalcode-Felder), `messages_de.properties` und zwei Vorlagen (`login-otp.ftl`, `login-config-totp.ftl`, Grundlage Keycloak 26.8.4). Per Volume nur lesend in Keycloak |
 
 **Releases:** Ändert ein Release `deploy/image/` (z. B. neuer Digest des Basis-Images), baut `deploy/freigabe-einspielen.sh`
 das Image vor dem Einspielen neu (`docker compose build --pull app`) und erstellt die App neu – nur solange `COMPOSE_FILE`
@@ -265,7 +265,8 @@ Getestet gegen echtes Keycloak in `tests/oidc/test_oidc.py` (Abschnitt „Konten
 Seit 03.11.2026 (Wunsch des Inhabers) kann ein Mitarbeiter sein Passwort selbst zurücksetzen: Anmeldeseite → „Passwort
 vergessen?“ → Benutzername → Mail mit Link (15 Minuten gültig, einmal verwendbar, Vorlage `password-reset` im
 Plattform-Design). Die Bestätigung ist neutral (verrät nicht, ob es den Benutzernamen gibt); ohne hinterlegte E-Mail-Adresse
-kommt keine Mail.
+kommt keine Mail. Fordert jemand den Link für dasselbe Konto innerhalb von 30 Sekunden noch einmal an, verschickt Keycloak keine
+zweite Mail. Die Bestätigung bleibt dieselbe.
 
 Sicherheit: Keycloaks eingebauter Ablauf „reset credentials“ enthält „Reset OTP“ – er entfernt den Einmalcode, wer an das
 Postfach kommt, könnte dann ein Administratorkonto samt zweitem Faktor übernehmen. `konten.sh passwort-vergessen an` legt

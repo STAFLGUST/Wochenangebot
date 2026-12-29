@@ -7,7 +7,7 @@
 # Ohne Klick (Entscheidung des Inhabers 28.12.2026): Ist die CI grün, führt der zweite Auftrag ihn selbst zusammen
 # (.github/scripts/updates-zusammenfuehren.sh), und der Server spielt ihn in der Nacht ein (deploy/server-updates.sh). Beide
 # Stellen prüfen, dass sich allein Digests derselben Images geändert haben (deploy/nur_images.py). Alles andere geht weiter nur mit
-# Merge und Release durch den Inhaber live. Neuere Fassungen (z. B. Keycloak 26.8.4) meldet der Lauf nur – ein Fassungswechsel
+# Merge und Release durch den Inhaber live. Neuere Fassungen (z. B. Keycloak 26.8.5) meldet der Lauf nur – ein Fassungswechsel
 # betrifft auch die Downloads und Prüfsummen der CI (tests/oidc/umgebung.sh) und wird von Hand gemacht.
 #
 # Schlüssel: Für Pull Requests des eigenen Bots verlangt GitHub vor der CI bewusst die Freigabe eines Menschen („Approve workflows
