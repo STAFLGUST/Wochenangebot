@@ -142,6 +142,16 @@ Agent: `versand` · hängt ab von `plattform`, `angebot`, `verwaltung` · Testgr
 | --- | --- | --- | --- | --- |
 | `versand.intern` Versand | intern | https://versand.dashboard-stafl.de/module/versand/ | fertig | produktiv |
 
+## Lernen (`lernen`)
+
+Geführte Übungen an den echten Seiten aller Anwendungen mit erfundenen Daten, eigener Lernstand, Fortschritt der Mitarbeiter
+
+Agent: `lernen` · hängt ab von `plattform`, `angebot`, `bestand`, `leergut`, `crm`, `rewe`, `qs`, `containerimport`, `import`, `hr`, `marketing`, `controlling`, `hausmeister`, `versand`, `verwaltung`, `sicherheit`, `dashboard` · Testgruppen: `lernen`, `lernen_uebungen`, `lernen_spielen`
+
+| Oberfläche | Art | Adresse | Entwicklung | Freigabe |
+| --- | --- | --- | --- | --- |
+| `lernen.intern` Lernen | intern | https://dashboard-stafl.de/module/lernen/ | fertig | produktiv |
+
 ## Verwaltung (`verwaltung`)
 
 Stammdaten, Import, Benutzer, Berechtigungen, Geschäftsregeln, E-Mail, Protokoll

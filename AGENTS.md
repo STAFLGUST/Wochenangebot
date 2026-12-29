@@ -72,6 +72,9 @@ Einstieg für neue Entwickler und Agenten: `docs/entwickler/README.md` (Schnells
   Host (Aktion ↔ Host, `Sec-Fetch-Site`, `Origin`, CSRF, keine CORS-Freigaben) · **GR-110** Mitarbeiteranmeldung nur über
   Keycloak (OIDC), keine eigenen Logins in Modulen · **GR-111** Testumgebungen ohne Produktivsitzungen, -geheimnisse und
   -daten; Keycloak bis zur eigenen Testdomain nur in der CI. GR-108–GR-110 sind geplant; neuer Code hält sie schon ein.
+- **GR-112 Übungen aktuell halten:** Jede freigegebene Anwendung hat mindestens eine Übung im Modul Lernen. Wer eine Anwendung
+  ändert, prüft im selben PR auch Ablauf **und Texte** ihrer Übungen (`tests/lernen/uebungen/<modul>.toml`) und zeichnet sie bei
+  Bedarf neu auf: `python3 werkzeuge/lernen.py aufzeichnen`. Anleitung: `tests/lernen/LIESMICH.md`.
 
 ## Arbeiten mit mehreren Agenten
 

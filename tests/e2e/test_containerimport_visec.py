@@ -156,7 +156,10 @@ vorher = {x['nummer']: x for x in container(r, 'VISEC-1')['visec']}
 st, r = I.call('containerimport_visec_abfragen', {'id': ar['id']})
 nach = {x['nummer']: x for x in container(r, 'VISEC-1')['visec']}
 gefragt = lambda n: [a['inhalt']['numero'] for a in SPIEL['anfragen'][-n:]]
-check('Nie abgefragte Nummern kommen zuerst: Reicht die Zeit nicht für alle, holt der nächste Klick die übrigen', gefragt(3) == ['777000777', '100200300', '100200301'], gefragt(3))
+# Antworten aus derselben Sekunde sind gleich alt und behalten die Reihenfolge des Containers – je nach Tempo der Maschine
+nach_alter = sorted(('100200300', '777000777', '100200301'), key=lambda n: vorher[n].get('t') or '')
+check('Nie abgefragte Nummern kommen zuerst, dann die mit der ältesten Antwort: Reicht die Zeit nicht für alle, holt der nächste Klick die übrigen',
+      nach_alter[0] == '777000777' and gefragt(3) == nach_alter, (gefragt(3), nach_alter))
 check('VISEC scheitert an einer Nummer: Die übrigen werden trotzdem abgefragt und abgelegt, sie steht in „offen“ mit dem Grund',
       st == 200 and r.get('offen') == ['777000777'] and 'HTTP 500' in r.get('hinweis', '') and nach['100200300']['tropa'] == 'T-0043'
       and nach['100200301']['t'] >= vorher['100200301']['t'] and nach['777000777']['stand'] == 'nie', (st, r.get('offen'), r.get('hinweis')))

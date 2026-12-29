@@ -1,0 +1,53 @@
+# Übungen zum Modul Verwaltung (Felder: tests/lernen/LIESMICH.md)
+modul = "verwaltung"
+
+[[uebung]]
+id = "vw-mitarbeiter"
+titel = "Mitarbeiter anlegen"
+ziel = "Danach hat ein neuer Kollege einen Zugang mit den richtigen Rechten."
+minuten = 2
+rechte = []
+nurAdmin = true
+fassung = 1
+seite = "admin/"
+bereich = "verwaltung.verwaltung"
+wer = "lorenz"
+merke = [
+  "Geben Sie nur die Rollen, die jemand braucht.",
+  "Das Passwort legt der neue Kollege selbst fest.",
+  "Wer nur im Urlaubsplan stehen soll, bekommt „Ohne Anmeldung“.",
+]
+schritt = [
+  { art = "klick", ziel = "#vt-users", titel = "Mitarbeiter öffnen", text = "Sie sind Vera. Morgen fängt Lea Thiessen im Verkauf an." },
+  { art = "klick", ziel = "#user-add", titel = "Neu anlegen", text = "Klicken Sie auf „Mitarbeiter anlegen“." },
+  { art = "text", ziel = "dialog[open] [name=vorname]", wert = "Lea", titel = "Vorname", text = "Der Benutzername entsteht von selbst." },
+  { art = "text", ziel = "dialog[open] [name=nachname]", wert = "Thiessen", titel = "Nachname", text = "Achten Sie auf die richtige Schreibweise." },
+  { art = "text", ziel = "dialog[open] [name=email]", wert = "lea.thiessen@example.org", titel = "E-Mail", text = "An diese Adresse geht die Einladung." },
+  { art = "info", ziel = "dialog[open] label:has([name=rollen][value=editor])", titel = "Rolle", text = "„Bearbeiter“ ist schon angekreuzt. Damit darf Lea Preise ändern. Mehrere Rollen zählen zusammen." },
+  { art = "info", ziel = "dialog[open] .btn.primary", titel = "Anlegen", text = "Mit diesem Knopf entsteht das Konto, und Lea bekommt ihre Einladung. In der Übung hören wir hier auf." },
+]
+
+[[uebung]]
+id = "vw-recht"
+titel = "Einzelnes Recht freigeben"
+ziel = "Danach geben Sie einem Mitarbeiter genau ein Recht mehr, ohne seine Rolle zu ändern."
+minuten = 2
+rechte = []
+nurAdmin = true
+fassung = 1
+seite = "admin/"
+bereich = "verwaltung.verwaltung"
+wer = "lorenz"
+merke = [
+  "Die Rolle bleibt, wie sie ist. Die Abweichung gilt nur für diesen Mitarbeiter.",
+  "„verbieten“ geht vor: Es nimmt ein Recht weg, das die Rolle gibt.",
+  "Brauchen es mehrere, legen Sie besser eine eigene Rolle an.",
+]
+schritt = [
+  { art = "klick", ziel = "#vt-users", titel = "Mitarbeiter öffnen", text = "Henrik soll sehen, wie weit alle mit den Übungen sind. Dafür gibt es ein eigenes Recht." },
+  { art = "klick", ziel = "#view-users tr:nth-child(5) [data-uedit]", titel = "Henrik bearbeiten", text = "Klicken Sie in seiner Zeile auf „Bearbeiten“." },
+  { art = "info", ziel = "dialog[open] details > summary", titel = "Abweichende Rechte", text = "Henrik hat schon drei Rechte mehr als seine Rolle. Darunter steht die ganze Liste." },
+  { art = "wahl", ziel = "dialog[open] [data-ur='lernen.fortschritt']", wert = "erlauben", genau = true, titel = "Recht erlauben", text = "Wählen Sie bei „Lernfortschritt aller Mitarbeiter ansehen“ den Eintrag „erlauben“." },
+  { art = "klick", ziel = "dialog[open] .btn.primary", titel = "Speichern", text = "Das Recht gilt sofort." },
+  { art = "info", ziel = "#view-users tr:nth-child(5)", titel = "In der Liste zu sehen", text = "An der Zeile erkennen Sie, dass jemand abweichende Rechte hat." },
+]

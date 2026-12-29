@@ -1,0 +1,25 @@
+# Übungen zum Modul Controlling (Felder: tests/lernen/LIESMICH.md)
+modul = "controlling"
+
+[[uebung]]
+id = "ctl-kunde"
+titel = "Umsatz eines Kunden ansehen"
+ziel = "Danach beantworten Sie in einer Minute, wie sich ein Kunde entwickelt."
+minuten = 2
+rechte = ["controlling.umsatz_sehen"]
+fassung = 1
+seite = "module/controlling/"
+wer = "schroeder"
+merke = [
+  "Verglichen wird immer mit demselben Zeitraum im Vorjahr.",
+  "A, B und C zeigen, wie wichtig ein Kunde für den Umsatz ist.",
+  "Unter „Bestellpausen“ stehen Kunden, die länger als üblich nichts gekauft haben.",
+]
+schritt = [
+  { art = "info", ziel = "main", titel = "Das laufende Jahr", text = "Oben stehen Umsatz und Menge bis gestern, jeweils mit dem Vorjahr verglichen." },
+  { art = "klick", ziel = "[data-nach=kunde]", titel = "Nach Kunden sortieren", text = "Wählen Sie „Kunden“ statt „Kundengruppen“." },
+  { art = "klick", ziel = ".ctl-ua-rangzeile[data-zeile='20106']", titel = "Kunden öffnen", text = "Klicken Sie auf das Steakhaus Rindwerk." },
+  { art = "info", ziel = "dialog[open]", titel = "Der Kunde in Zahlen", text = "Sie sehen Umsatz, Menge und letzten Kauf. Die gestrichelte Linie ist das Vorjahr." },
+  { art = "klick", ziel = "[data-ud-reiter=lieferungen]", titel = "Lieferungen ansehen", text = "Hier steht jeder Liefertag." },
+  { art = "info", ziel = "dialog[open]", titel = "Tag für Tag", text = "So sehen Sie, ob ein Kunde regelmäßig bestellt oder Lücken lässt." },
+]

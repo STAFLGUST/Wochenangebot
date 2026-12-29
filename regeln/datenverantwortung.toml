@@ -1082,3 +1082,11 @@ eigentuemer = "hausmeister"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "Hausmeister: Liste der Orte zur Auswahl beim Einstellen"
+
+[[dokument]]
+name = "lernen-stand"
+eigentuemer = "lernen"
+bereich = "intern"
+schutz = "vertraulich"
+beschreibung = "Lernstand: je Mitarbeiter, welche Übung er wann in welcher Fassung geschafft hat – keine Versuche, keine Dauer"
+historie = "Nur der letzte Abschluss je Übung. Einträge gelöschter Mitarbeiter entfallen beim nächsten Speichern"

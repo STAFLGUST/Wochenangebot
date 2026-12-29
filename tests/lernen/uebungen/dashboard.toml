@@ -1,0 +1,25 @@
+# Übungen zum Dashboard (Felder: tests/lernen/LIESMICH.md)
+modul = "dashboard"
+
+[[uebung]]
+id = "dash-start"
+titel = "Sich zurechtfinden"
+ziel = "Danach finden Sie jede Anwendung mit einem Klick und legen Ihre wichtigsten nach vorn."
+minuten = 2
+rechte = []
+fassung = 1
+seite = "dashboard/"
+wer = "behn"
+merke = [
+  "„Heute für Sie“ zeigt nur, was Sie wirklich betrifft.",
+  "Bis zu acht Favoriten sind möglich.",
+  "Die Suche öffnet auch die Taste Strg zusammen mit K.",
+]
+schritt = [
+  { art = "info", ziel = "#db-heute", titel = "Heute für Sie", text = "Sie sind Tim aus dem Lager. Auf der Startseite steht zuerst, was heute auf Sie wartet. Gerade ist alles erledigt." },
+  { art = "klick", ziel = "#db-fav-bearbeiten", titel = "Favoriten ändern", text = "Oben liegen Ihre Favoriten. Mit „Bearbeiten“ wählen Sie selbst aus." },
+  { art = "klick", ziel = "#db-fav-auswahl [data-modul=hr]", titel = "HR dazunehmen", text = "Unter HR steht Ihr Urlaub. Nehmen Sie es zu den Favoriten." },
+  { art = "klick", ziel = "#db-fav-speichern", titel = "Speichern", text = "Die Auswahl gilt für Sie auf jedem Gerät." },
+  { art = "info", ziel = "#db-grid", titel = "Fertig sortiert", text = "HR liegt jetzt oben bei den anderen Favoriten. Alle Anwendungen finden Sie außerdem in der Leiste links." },
+  { art = "info", ziel = "#db-aktionen", titel = "Schnellaktionen", text = "Was oft vorkommt, geht hier direkt, zum Beispiel Urlaub beantragen." },
+]

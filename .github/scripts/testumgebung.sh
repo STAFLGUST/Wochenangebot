@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Testumgebung der CI einrichten (ci.yml: Ende-zu-Ende-Tests, Anmeldung über Keycloak; zwischenspeicher.yml).
 #
-#   bash .github/scripts/testumgebung.sh e2e      # Python-Abhängigkeiten, Chromium mit Systempaketen
+#   bash .github/scripts/testumgebung.sh e2e      # Python-Abhängigkeiten, Chromium mit Systempaketen, faketime
 #   bash .github/scripts/testumgebung.sh oidc     # zusätzlich Apache, mod_auth_openidc, PHP-Modul, PostgreSQL
 #   bash .github/scripts/testumgebung.sh vorrat   # wie oidc, danach alle Pakete in den Paketvorrat sammeln
 #
@@ -32,6 +32,7 @@ python_und_browser() {
 case "${1:-}" in
 e2e)
   pakete_vorbereiten
+  sudo apt-get install -y -q faketime   # feste Uhr für die Übungen des Moduls Lernen (tests/run_e2e.py, UHR)
   python_und_browser
   ;;
 oidc|vorrat)

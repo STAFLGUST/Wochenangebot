@@ -1,0 +1,27 @@
+# Übungen zum Modul Container-Import (Felder: tests/lernen/LIESMICH.md)
+modul = "containerimport"
+
+[[uebung]]
+id = "ci-anlegen"
+titel = "Container anlegen"
+ziel = "Danach hat jeder Container von Anfang an seine Akte."
+minuten = 3
+rechte = ["containerimport.eudr_bearbeiten"]
+fassung = 1
+seite = "module/containerimport/"
+wer = "schroeder"
+merke = [
+  "Partienummer und Lieferant genügen zum Anlegen.",
+  "Unterlagen lädt man danach hoch. Die Plattform liest vieles selbst aus.",
+  "Das Risikoprofil zeigt, was für die EUDR noch fehlt.",
+]
+schritt = [
+  { art = "klick", ziel = "#ci-sendung-neu", titel = "Neuer Container", text = "Der Einkauf hat Ware in Uruguay gekauft. Legen Sie den Container an." },
+  { art = "text", ziel = "dialog[open] [name=partie]", wert = "P-270403", titel = "Partienummer", text = "Die Nummer aus dem Einkauf. Daran erkennen alle den Container." },
+  { art = "text", ziel = "dialog[open] [name=lieferant]", wert = "Carnes del Sur Ltda.", genau = true, titel = "Lieferant", text = "Schreiben Sie „Carnes del Sur Ltda.“. In echt genügen ein paar Buchstaben, dann schlägt die Plattform Namen vor." },
+  { art = "wahl", ziel = "dialog[open] [name=land]", wert = "Uruguay (UY)", genau = true, titel = "Herkunftsland", text = "Wählen Sie „Uruguay (UY)“. Danach richtet sich die Prüfung." },
+  { art = "text", ziel = "dialog[open] [name=ware]", wert = "Rindfleisch, gekühlt, ohne Knochen", titel = "Ware", text = "Was ist im Container?" },
+  { art = "text", ziel = "dialog[open] [name=mengeKg]", wert = "23500", genau = true, titel = "Menge", text = "23.500 kg netto. Schreiben Sie die Zahl ohne Punkt." },
+  { art = "klick", ziel = "dialog[open] .ci-knopf.primaer", titel = "Speichern", text = "Alles andere tragen Sie nach, sobald es da ist." },
+  { art = "info", ziel = "dialog[open]", titel = "Angelegt", text = "Der Container ist gespeichert. Oben sind jetzt auch „Farmer“, „Prüfung“ und „Dokumente“ für ihn da." },
+]

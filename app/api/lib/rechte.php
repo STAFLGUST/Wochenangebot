@@ -118,12 +118,17 @@ const PERMS = [
     'hausmeister.bearbeiten'   => ['g' => 'Hausmeister', 'l' => 'Hausmeister: alle Aufgaben sehen und abarbeiten', 'k' => 'machen', 'd' => [], 'r' => ['hausmeister.melden'],
                                    'h' => 'Für den Hausmeister. Sieht alle Aufgaben, fängt sie an, trägt Vermerke und Fotos ein, stellt Rückfragen und meldet sie als erledigt. Bekommt bei eiligen Aufgaben eine E-Mail.'],
     'hausmeister.verwalten'    => ['g' => 'Hausmeister', 'l' => 'Hausmeister verwalten: jede Aufgabe ändern oder zurückziehen, Orte pflegen', 'k' => 'machen', 'd' => [], 'r' => ['hausmeister.bearbeiten']],
+    // Modul Lernen (29.12.2026): „ueben“ für jeden, auch in eigenen Rollen (Standard an); der Fortschritt anderer nur einzeln freigegeben
+    'lernen.ueben'             => ['g' => 'Lernen', 'l' => 'Übungen machen und den eigenen Lernstand sehen', 'k' => 'sehen', 'd' => ['viewer', 'editor'], 'r' => ['lernen.zugang'], 'e' => true,
+                                   'h' => 'Für jeden Mitarbeiter. Übt an den echten Seiten mit erfundenen Daten. Zu sehen sind nur Übungen zu Anwendungen und Rechten, die er selbst hat, und nur der eigene Stand.'],
+    'lernen.fortschritt'       => ['g' => 'Lernen', 'l' => 'Lernfortschritt aller Mitarbeiter ansehen', 'k' => 'sehen', 'd' => [], 'r' => ['lernen.ueben'],
+                                   'h' => 'Zum Beispiel für die Geschäftsführung. Sieht je Mitarbeiter, welche Übungen er geschafft hat und wann. Versuche, Fehler und Dauer speichert die Plattform nicht.'],
     'auswertung.sehen'         => ['g' => 'Verwaltung', 'l' => 'Auswertung: Karte der Kunden-Anmeldungen ansehen', 'k' => 'sehen', 'd' => [], 'r' => ['kunden.sehen']],
 ];
 /* Darstellung in Verwaltung → Rollen und Rechte (nur Anzeige, keine Prüfung – durchgesetzt wird weiter je Aktion mit
    require_perm, GR-103). Die Oberfläche fasst die Rechte eines Moduls zu Stufen zusammen: Ansehen (Art „sehen“),
    Bearbeiten (Art „machen“), Voll (zusätzlich freigeben, verwalten, löschen: PERMS_STUFE_VOLL). Sensible Rechte
-   (PERMS_SENSIBEL: Einkaufswerte, Kontaktdaten-Export, Personaldaten, Kundenzugänge, Notfall, Verfahrensdokumentation) gehören zu keiner Stufe und
+   (PERMS_SENSIBEL: Einkaufswerte, Kontaktdaten-Export, Personaldaten, Kundenzugänge, Notfall, Verfahrensdokumentation, Lernfortschritt) gehören zu keiner Stufe und
    werden einzeln freigegeben. PERMS_VORSCHAU: Vorschau-Bild je Recht (admin-rollen-vorschau.js, nur Beispieldaten);
    der Modulzugang zeigt immer die Kachel. Gespeichert wird weiter nur die Liste der Rechte – Stufen sind nicht gespeichert
    (GR-006, keine Migration). Neue Rechte ohne Eintrag erscheinen nach ihrer Art (Auftrag des Inhabers 02.11.2026). */
@@ -132,7 +137,7 @@ const PERMS_STUFE_VOLL = ['angebote.loeschen', 'wochenangebot.senden', 'sonderpo
     'marketing.freigeben', 'marketing.verwalten', 'hausmeister.verwalten'];
 const PERMS_SENSIBEL = ['bestand.einkaufspreise', 'crm.exportieren', 'controlling.umsatz_ek', 'controlling.bestand_ek', 'controlling.arbeitszeit_sehen',
     'controlling.arbeitszeit_importieren', 'hr.verwalten', 'hr.kalender',
-    'kunden.bearbeiten', 'sicherheit.notfall', 'qs.verfahren_sehen', 'qs.verfahren_bearbeiten', 'qs.verfahren_freigeben'];
+    'kunden.bearbeiten', 'sicherheit.notfall', 'qs.verfahren_sehen', 'qs.verfahren_bearbeiten', 'qs.verfahren_freigeben', 'lernen.fortschritt'];
 const PERMS_VORSCHAU = ['bestand.sehen' => 'bestand', 'bestand.einkaufspreise' => 'ek', 'bestand.importieren' => 'import', 'bestand.mhd_senden' => 'mhd',
     'angebot.veroeffentlichen' => 'veroeffentlichen', 'crm.umsatz_euro' => 'umsatz', 'crm.exportieren' => 'export', 'controlling.umsatz_ek' => 'spanne',
     'controlling.bestand_ek' => 'lagerwert', 'hr.genehmigen' => 'genehmigen', 'kunden.bearbeiten' => 'kundenzugang', 'sicherheit.notfall' => 'notfall'];

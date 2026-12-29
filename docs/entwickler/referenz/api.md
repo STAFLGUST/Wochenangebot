@@ -6,7 +6,7 @@ Aufruf: `/api/?action=<aktion>` (GET lesend, POST mit JSON und `X-CSRF-Token` sc
 
 Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST schreibt); **Kennzeichen** – öffentlich (ohne Mitarbeiteranmeldung), Kunden-Wartung, wartungsfrei, fremde Herkunft, eigene Anmeldung (siehe [regeln/aktionen/LIESMICH.md](../../../regeln/aktionen/LIESMICH.md)).
 
-379 Aktionen in 18 Modulen.
+382 Aktionen in 19 Modulen.
 
 ## Angebot (`angebot`)
 
@@ -350,6 +350,14 @@ Spalten: **Art** – lesend, schreibend (nur POST) oder post (GET liest, POST sc
 | `versand_verlauf` | `versand.intern` | lesend | – | – | `app/api/aktionen/versand.php` |
 | `versand_veroeffentlichen` | `versand.intern` | schreibend | – | Recht angebot.veroeffentlichen | `app/api/aktionen/versand.php` |
 | `versand_vorschau` | `versand.intern` | schreibend | – | – | `app/api/aktionen/versand.php` |
+
+## Lernen (`lernen`)
+
+| Aktion | Oberfläche | Art | Kennzeichen | Prüfung im Code | Datei |
+| --- | --- | --- | --- | --- | --- |
+| `lernen_fortschritt` | `lernen.intern` | lesend | – | Recht lernen.fortschritt | `app/api/aktionen/lernen.php` |
+| `lernen_geschafft` | `lernen.intern` | schreibend | – | Recht lernen.ueben | `app/api/aktionen/lernen.php` |
+| `lernen_start` | `lernen.intern` | lesend | – | Recht lernen.ueben | `app/api/aktionen/lernen.php` |
 
 ## Verwaltung (`verwaltung`)
 

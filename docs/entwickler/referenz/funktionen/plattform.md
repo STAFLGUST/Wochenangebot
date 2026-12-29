@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-143 Dateien, 1467 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+144 Dateien, 1478 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -409,6 +409,7 @@ _Herkunftsprüfung im API-Einstieg (GR-109, ADR-003 §1)_
 - `host_eigene_seite(oberflaeche)` – Aktion ↔ Host (GR-109, ADR-003 §3): Auf einem Keycloak-Host meldet der Webserver seine Oberfläche (SetEnv WA_OBERFLAECHE, nie aus Kopfzeilen).
 - `host_nur_grundaktionen(host)` – Hosts ohne Fachaktionen: das Dashboard (dashboard-stafl.de) braucht nur Status, Modulübersicht, Darstellung und Abmelden – dazu seine eigenen Aktionen der …
 - `host_fremd(aktion)` – true, wenn die Aktion auf diesem Host nicht angeboten wird
+- `oberflaeche_host(oberflaeche)` – Host, auf dem eine Oberfläche liegt: ihr eigener – oder der im Register genannte (Feld „host“), z. B. liegt das Lernmodul auf dem Host des Dashboards
 - `host_pruefen(aktion)`
 
 ## `app/api/lib/integritaet.php`
@@ -2173,6 +2174,10 @@ _Tests für werkzeuge/regeln.py: das echte Regelwerk ist stimmig, und typische V
 - `setUp()`
 - `tearDown()`
 - `assertFehler(teiltext)`
+- `setUp()`
+- `quelle(text)`
+- `aufzeichnen()`
+- `fehler(module)`
 
 ## `tests/run_e2e.py`
 
@@ -2390,6 +2395,16 @@ _Kleiner Ausschnitt aus einer Protomaps-Basiskarte (PMTiles, OpenStreetMap-Daten
 - `main()`
 - `eintrag(tid)`
 
+## `werkzeuge/lernen.py`
+
+_Übungen des Moduls Lernen (GR-112): lesen, prüfen, neu aufzeichnen. python3 werkzeuge/lernen.py pruefen # Quellen, Rechte, Abdeckung und erzeugte Dateien (Teil von regeln.py pruefen) python3 werkzeuge/lernen.py …_
+
+- `uebungen(wurzel)` – Liefert alle Übungen aus den Quellen in fester Reihenfolge (Dateiname, dann Reihenfolge in der Datei).
+- `anzeige(u)` – Liefert den Teil einer Übung, den die Aufzeichnung unverändert aus der Quelle übernimmt.
+- `verzeichnis(liste)` – Liefert den Inhalt von verzeichnis.json: was Server und Übersicht über jede Übung wissen.
+- `schreiben(pfad, inhalt)`
+- `pruefen(wurzel, rechte, module)` – Liefert Fehlertexte. rechte: alle Rechte der Plattform · module: Modul → braucht mindestens eine Übung
+
 ## `werkzeuge/lokal.py`
 
 _Lokaler Entwicklungsserver mit Testdaten – wie ein Testserver der E2E-Suite, aber zum Ausprobieren im Browser. python3 werkzeuge/lokal.py http://127.0.0.1:8080 mit Testdaten (tests/fixtures/data-seed) python3 …_
@@ -2492,6 +2507,7 @@ _Regelwerk der STAFL-Plattform prüfen und Änderungsfolgen ermitteln (nur Pytho
 - `module_php(rw)` – Laufzeitfassung des Modulregisters (ohne Code-Pfade, Agenten oder Hinweise) und der Entscheidungstabelle.
 - `pruefe_aktionen(rw)`
 - `pruefe_fremddateien(rw, liste)` – Jede Datei unter app/assets/vendor/ hat einen Herkunftsanker mit passender Prüfsumme (HERKUNFT.toml).
+- `pruefe_uebungen(rw)` – Jede freigegebene Anwendung hat eine Übung, und die erzeugten Dateien passen zu ihren Quellen (GR-112, werkzeuge/lernen.py).
 - `pruefen(rw)`
 
 **Änderungsfolgen**

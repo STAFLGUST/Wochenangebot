@@ -28,6 +28,9 @@ VIEWER_DEFAULT |= ZUGANG
 # CRM: Umsätze in € und Mengen in kg – Standard an (Inhaber 01.11.2026), wirken nur zusammen mit „CRM ansehen“ (ohne Standardrolle)
 EDITOR_DEFAULT |= {'crm.umsatz_euro', 'crm.umsatz_kg'}
 VIEWER_DEFAULT |= {'crm.umsatz_euro', 'crm.umsatz_kg'}
+# Lernen: Übungen für jeden Mitarbeiter (29.12.2026), der Fortschritt aller nur ausdrücklich
+EDITOR_DEFAULT |= {'lernen.zugang', 'lernen.ueben'}
+VIEWER_DEFAULT |= {'lernen.zugang', 'lernen.ueben'}
 STOCK = {'date': '2026-10-16', 'source': 'Bestand.xls', 'articles': [{'code': '1', 'name': 'Testartikel', 'kg': 10, 'lots': []}]}
 
 smtp = TestSmtp(SMTP_PORT, password='Test-Postfach-1')

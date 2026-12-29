@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>STAFL-Plattform · Lernen</title>
+<link rel="icon" href="../../assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<script src="../../assets/theme.js"></script>
+<script src="../../assets/format.js"></script>
+<script src="../../assets/suche.js"></script>
+<link rel="stylesheet" href="../../assets/app.css">
+<link rel="stylesheet" href="../../assets/rahmen.css">
+<link rel="stylesheet" href="lernen.css">
+<link rel="stylesheet" href="../../assets/designs.css">
+</head>
+<body class="ln r" data-rahmen="lernen">
+<div class="r-app" id="ln-rahmen">
+<nav class="r-leiste" id="r-leiste" aria-label="Hauptnavigation" hidden></nav>
+<div class="r-inhalt">
+  <main class="ln-main r-seite">
+    <section class="ln-login" id="ln-login" hidden>
+      <h1>Bitte anmelden</h1>
+      <p>Die Übungen stehen nach der Anmeldung als Mitarbeiter zur Verfügung.</p>
+      <a class="btn primary" href="../../admin/">Zur Anmeldung</a>
+    </section>
+    <p class="ln-fehler" id="ln-err" role="alert" hidden></p>
+    <section id="ln-app" hidden>
+      <header class="r-seitenkopf"><div><h1>Lernen</h1></div></header>
+      <nav class="ln-reiter" id="ln-reiter" role="tablist" aria-label="Bereiche" hidden>
+        <button type="button" role="tab" data-reiter="uebungen" aria-controls="ln-inhalt">Meine Übungen</button>
+        <button type="button" role="tab" data-reiter="fortschritt" aria-controls="ln-inhalt">Fortschritt der Mitarbeiter</button>
+      </nav>
+      <div class="ln-inhalt" id="ln-inhalt" role="tabpanel"></div>
+    </section>
+  </main>
+</div>
+</div>
+
+<!-- Ablauf einer Übung: links die Schritte, rechts die echte Anwendung (fenster.html); schmal liegt die Anleitung als Karte darüber -->
+<div class="ln-spieler" id="ln-spieler" role="dialog" aria-modal="true" aria-labelledby="ln-titel" tabindex="-1" hidden>
+  <aside class="ln-anleitung">
+    <header><button type="button" class="btn icon ghost" data-tu="zu" aria-label="Übung verlassen">×</button><div><small id="ln-modul"></small><h1 id="ln-titel"></h1></div></header>
+    <ol id="ln-schritte"></ol>
+    <div id="ln-ende" hidden></div>
+    <footer><button type="button" class="ln-link" data-tu="neu">Von vorn beginnen</button><span>Erfundene Daten, nichts wird gespeichert</span></footer>
+  </aside>
+  <div class="ln-buehne" id="ln-buehne"><div class="ln-geraet" id="ln-geraet"><div class="ln-licht" id="ln-licht" aria-hidden="true"></div></div></div>
+  <section class="ln-karte" id="ln-karte" aria-live="polite"></section>
+</div>
+
+<dialog class="modal ln-person" id="dlg-person" aria-labelledby="pe-name"><div class="dlg">
+  <div class="dlg-head"><div><h2 id="pe-name"></h2><p id="pe-stand"></p></div><button class="btn icon ghost" type="button" data-tu="person-zu" aria-label="Schließen">×</button></div>
+  <div class="dlg-body" id="pe-liste"></div>
+</div></dialog>
+<div class="toast" id="ln-toast" role="status" aria-live="polite"></div>
+
+<script src="../../assets/rahmen.js"></script>
+<script src="lernen.js"></script>
+</body>
+</html>

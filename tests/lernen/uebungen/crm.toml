@@ -1,0 +1,74 @@
+# Übungen zum Modul CRM (Felder: tests/lernen/LIESMICH.md)
+modul = "crm"
+
+[[uebung]]
+id = "crm-notiz"
+titel = "Kundengespräch festhalten"
+ziel = "Danach geht kein Gespräch mehr verloren, und die Plattform erinnert Sie an den nächsten Anruf."
+minuten = 2
+rechte = ["crm.bearbeiten"]
+fassung = 1
+seite = "module/crm/"
+wer = "claussen"
+merke = [
+  "Die Suche findet auch Orte, Ansprechpartner und Telefonnummern.",
+  "Ein nächster Schritt mit Datum erscheint an dem Tag in Ihrem Cockpit.",
+  "Alle Notizen stehen im Verlauf, die neueste oben.",
+]
+schritt = [
+  { art = "text", ziel = "#k-suche", wert = "Elbblick", genau = true, titel = "Kunden suchen", text = "Sie sind Nina aus dem Verkauf und haben mit dem Restaurant Elbblick telefoniert. Suchen Sie nach „Elbblick“." },
+  { art = "klick", ziel = "tr:has(.crm-firma) .crm-firma", titel = "Kunden öffnen", text = "Klicken Sie auf den Namen." },
+  { art = "text", ziel = "#akt-notiz", wert = "Braucht ab Mai 20 kg Entrecôte pro Woche", titel = "Notiz schreiben", text = "Einfach lostippen, gern in eigenen Worten. „Telefonat“ ist schon ausgewählt." },
+  { art = "text", ziel = "#akt-naechster", wert = "Preis für Entrecôte nennen", titel = "Nächster Schritt", text = "Was wollen Sie als Nächstes tun?" },
+  { art = "klick", ziel = "[data-wv]:nth-of-type(3)", titel = "Erinnerung setzen", text = "Mit einem Klick auf „1 Woche“ steht das Datum." },
+  { art = "klick", ziel = "#akt-speichern", titel = "Speichern", text = "Notiz und Erinnerung werden zusammen gespeichert." },
+  { art = "info", ziel = "#verlauf > li:first-child", titel = "Im Verlauf", text = "Ihre Notiz steht oben, mit Datum und Wiedervorlage. Kollegen mit Zugang zum CRM sehen sie auch." },
+]
+
+[[uebung]]
+id = "crm-cockpit"
+titel = "Der Tag im Cockpit"
+ziel = "Danach wissen Sie jeden Morgen in einer Minute, wen Sie anrufen."
+minuten = 2
+rechte = ["crm.bearbeiten"]
+fassung = 1
+seite = "module/crm/"
+wer = "claussen"
+merke = [
+  "„Heute dran“ kommt aus Ihren Wiedervorlagen und dem Anrufrhythmus.",
+  "Eine Bestellpause heißt: Der Kunde bestellt sonst öfter.",
+  "Erledigtes verschwindet erst, wenn Sie es abhaken oder eine Notiz schreiben.",
+]
+schritt = [
+  { art = "klick", ziel = "[data-tab=cockpit]", titel = "Cockpit öffnen", text = "Sie sind Nina aus dem Verkauf. Der Tag beginnt im Cockpit." },
+  { art = "info", ziel = ".crm-ck-heute", titel = "Heute dran", text = "Hier steht, wen Sie heute anrufen wollten. Unter „Bestellpausen“ stehen Kunden, die länger als üblich nichts gekauft haben." },
+  { art = "klick", ziel = "#tab-cockpit [data-oeffnen=k000000000005]", titel = "Kunden öffnen", text = "Beim Steakhaus Rindwerk war eine Probe versprochen. Öffnen Sie den Kunden." },
+  { art = "text", ziel = "#akt-notiz", wert = "Probe kommt am Donnerstag mit", titel = "Gespräch festhalten", text = "Sie haben gerade telefoniert. Schreiben Sie kurz auf, was war." },
+  { art = "klick", ziel = "#akt-speichern", titel = "Speichern", text = "Die Notiz steht danach im Verlauf." },
+  { art = "klick", ziel = "[data-ku-erledigt]", titel = "Abhaken", text = "Damit ist die Wiedervorlage erledigt." },
+  { art = "info", ziel = "#verlauf > li:first-child", titel = "Alles im Verlauf", text = "Beim nächsten Anruf sehen Sie sofort, was besprochen war." },
+]
+
+[[uebung]]
+id = "crm-interessent"
+titel = "Interessenten anlegen"
+ziel = "Danach geht kein neuer Kontakt mehr verloren."
+minuten = 2
+rechte = ["crm.bearbeiten"]
+fassung = 1
+seite = "module/crm/"
+wer = "claussen"
+merke = [
+  "Es reicht der Firmenname. Den Rest ergänzen Sie später.",
+  "Interessenten stehen in derselben Liste wie Kunden, mit eigenem Status.",
+  "Schreiben Sie gleich eine Wiedervorlage dazu, dann erinnert Sie das Cockpit.",
+]
+schritt = [
+  { art = "klick", ziel = "[data-neu-interessent]", titel = "Neuer Interessent", text = "Auf einer Messe haben Sie das Bistro am Kai kennengelernt. Legen Sie es an." },
+  { art = "text", ziel = "#aq-firma", wert = "Bistro am Kai", titel = "Firma", text = "Wie heißt der Betrieb?" },
+  { art = "wahl", ziel = "#aq-bereich", wert = "Gastronomie", genau = true, titel = "Bereich", text = "Wählen Sie „Gastronomie“. Danach können Sie später filtern." },
+  { art = "text", ziel = "#aq-ansprechpartner", wert = "Frau Lühr", titel = "Ansprechpartner", text = "Mit wem haben Sie gesprochen?" },
+  { art = "text", ziel = "#aq-telefon", wert = "040 5550 199", titel = "Telefon", text = "Eine Nummer genügt für den ersten Anruf." },
+  { art = "klick", ziel = "#aq-speichern", titel = "Speichern", text = "Der Interessent gehört dann zu Ihren Kunden." },
+  { art = "info", ziel = "dialog[open]", titel = "Angelegt", text = "Jetzt können Sie Notizen und den nächsten Anruf eintragen, genau wie bei einem Kunden." },
+]

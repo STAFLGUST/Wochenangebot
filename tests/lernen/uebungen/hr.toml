@@ -1,0 +1,47 @@
+# Übungen zum Modul HR (Felder: tests/lernen/LIESMICH.md)
+modul = "hr"
+
+[[uebung]]
+id = "hr-urlaub"
+titel = "Urlaub beantragen"
+ziel = "Danach wissen Sie, wie viel Urlaub Sie haben und wie Sie ihn beantragen."
+minuten = 2
+rechte = ["hr.antrag"]
+fassung = 1
+seite = "module/hr/"
+wer = "behn"
+merke = [
+  "Die Vertretung muss in der Zeit selbst da sein.",
+  "Einen Antrag können Sie zurückziehen, solange der Urlaub nicht begonnen hat.",
+  "Kollegen sehen im Kalender nur „abwesend“, nie den Grund.",
+]
+schritt = [
+  { art = "info", ziel = "#mein-konto", titel = "Ihr Urlaubskonto", text = "Links steht, wie viele Tage übrig sind. Daneben sehen Sie, woraus sich die Zahl ergibt." },
+  { art = "datum", ziel = "#antrag-von", wert = "2027-06-21", genau = true, titel = "Erster Urlaubstag", text = "Nehmen Sie für die Übung Montag, den 21.06.2027." },
+  { art = "datum", ziel = "#antrag-bis", wert = "2027-06-25", genau = true, titel = "Letzter Urlaubstag", text = "Freitag, der 25.06.2027." },
+  { art = "info", ziel = "#antrag-tage", titel = "Die Plattform rechnet mit", text = "Wochenenden und Feiertage zählen nicht mit. Sie sehen sofort, wie viele Tage der Antrag kostet." },
+  { art = "wahl", ziel = "#antrag-vertretung", wert = "Paul Schröder", genau = true, titel = "Vertretung wählen", text = "Wählen Sie Paul Schröder. Ist jemand selbst im Urlaub, sagt die Plattform das gleich." },
+  { art = "klick", ziel = "#antrag-senden", titel = "Antrag stellen", text = "Der Antrag geht an die Person, die Urlaub genehmigt." },
+  { art = "info", ziel = "#mein-liste", titel = "Ihr Antrag", text = "Der neue Urlaub steht auf „beantragt“. Sobald entschieden ist, sehen Sie hier „genehmigt“ oder „abgelehnt“." },
+]
+
+[[uebung]]
+id = "hr-genehmigen"
+titel = "Urlaub genehmigen"
+ziel = "Danach entscheiden Sie Anträge in wenigen Klicks und sehen vorher, ob es passt."
+minuten = 2
+rechte = ["hr.genehmigen"]
+fassung = 1
+seite = "module/hr/"
+wer = "albers"
+merke = [
+  "Die rote Zahl am Reiter zeigt, wie viele Anträge offen sind.",
+  "Beim Ablehnen geben Sie einen Grund an. Der Mitarbeiter sieht ihn.",
+  "Den eigenen Urlaub entscheidet immer jemand anderes.",
+]
+schritt = [
+  { art = "klick", ziel = "[data-tab=antraege]", titel = "Anträge öffnen", text = "Sie sind Marion aus der Buchhaltung und entscheiden über Urlaub. Zwei Anträge warten." },
+  { art = "info", ziel = "#tab-antraege article:has([data-genehmigen]), #tab-antraege .hr-antrag", titel = "Alles auf einen Blick", text = "Hier stehen Zeitraum, Resturlaub danach und wer vertritt. Überschneidet sich etwas, steht auch das hier." },
+  { art = "klick", ziel = "#tab-antraege [data-genehmigen]", titel = "Genehmigen", text = "Paul hat genug Urlaub und Tim vertritt ihn. Genehmigen Sie den Antrag." },
+  { art = "info", ziel = "[data-tab=antraege]", titel = "Einer weniger", text = "Jetzt wartet nur noch ein Antrag. Paul sieht in seinem Urlaub „genehmigt“." },
+]

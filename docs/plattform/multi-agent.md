@@ -11,7 +11,7 @@ Jedes Modul in `regeln/module.toml` nennt seinen Agenten (`agent`). Startbesetzu
 | --- | --- | --- |
 | dashboard | dashboard | `app/dashboard/**` |
 | angebot | angebot | Angebotsdateien laut Register, `app/eingabe/**` |
-| bestand, leergut, crm, rewe, einkauf, containerimport, qs, hr, marketing, controlling, hausmeister | je eins | `app/module/<id>/**`, `app/api/module/<id>/**`, eigene Tests |
+| bestand, leergut, crm, rewe, einkauf, containerimport, qs, hr, marketing, controlling, hausmeister, lernen | je eins | `app/module/<id>/**`, `app/api/module/<id>/**`, eigene Tests und die Übungen des eigenen Moduls (`tests/lernen/uebungen/<id>.toml`, GR-112) |
 | verwaltung | verwaltung, import | Verwaltungsdateien laut Register |
 | plattform | plattform | Kern, `regeln/`, CI, Betrieb – **koordinationspflichtig** |
 | prüfung (H) | – | nichts; prüft PRs (Tests, Sicherheit, Änderungsfolgen), schreibt Befunde |

@@ -113,11 +113,19 @@ Abschnitt „Koordination“.
 3. **Code:** Server unter `app/api/module/<modul>/` + `app/api/aktionen/<modul>.php` + `regeln/aktionen/<modul>.toml`;
    Seite unter `app/module/<modul>/` nach dem Muster von HR/CRM (Kopf mit `.stafl-zurueck`, `theme.js`,
    `STAFL_THEME.konto(...)` nach dem Status, eigene `api()`); Rechte `<modul>.*`; eigene Dokumente; Tests.
-4. **Entwicklungsstand** im Register hochsetzen (`in_entwicklung` → `in_pruefung` → `fertig`). Testen lässt sich ein
+4. **Übung:** mindestens eine Übung in `tests/lernen/uebungen/<modul>.toml` ([Anleitung](../../tests/lernen/LIESMICH.md)). Ohne sie lehnt
+   die CI die Freigabe ab (GR-112). Das Modul auch unter `abhaengigkeiten` von `lernen` eintragen.
+5. **Entwicklungsstand** im Register hochsetzen (`in_entwicklung` → `in_pruefung` → `fertig`). Testen lässt sich ein
    nicht freigegebenes Modul über die Modulverwaltung (Testfreigabe mit eingetragenen Testern).
-5. **Produktiv** wird ein Modul nur mit Freigabe des Inhabers: Keycloak-Client, Apache-Host
+6. **Produktiv** wird ein Modul nur mit Freigabe des Inhabers: Keycloak-Client, Apache-Host
    (`deploy/anmeldung/apache-oidc.conf`, `WA_OBERFLAECHE`), Caddy-Route, ggf. DNS – Ablauf wie in den
    Inbetriebnahme-Dokumenten der bisherigen Module ([08 Betrieb](08-betrieb.md)).
+
+## Eine Übung anlegen oder anpassen
+
+Wer eine Anwendung ändert, prüft im selben PR ihre Übungen im Modul Lernen (GR-112). Ablauf, Felder und Befehle:
+[tests/lernen/LIESMICH.md](../../tests/lernen/LIESMICH.md). Kurzfassung: Schritte und Texte in `tests/lernen/uebungen/<modul>.toml` anpassen,
+bei geändertem Ablauf `fassung` erhöhen, `python3 werkzeuge/lernen.py aufzeichnen` ausführen, geänderte Dateien einchecken.
 
 ## Eine neue Ansicht im Eingabebereich
 

@@ -1,0 +1,26 @@
+# Übungen zum Modul Import (Felder: tests/lernen/LIESMICH.md)
+modul = "import"
+
+[[uebung]]
+id = "imp-bestand"
+titel = "Bestandsliste hochladen"
+ziel = "Danach bringen Sie den Bestand aus WinAB in die Plattform und erkennen Fehler vorher."
+minuten = 2
+rechte = ["bestand.importieren"]
+fassung = 1
+seite = "admin/"
+bereich = "verwaltung.import"
+wer = "claussen"
+datei = "bestandsliste.csv"
+merke = [
+  "Vor dem Übernehmen sehen Sie immer eine Vorschau. Bis dahin ändert sich nichts.",
+  "Entfällt plötzlich sehr viel, ist es oft die falsche Datei.",
+  "Eine neue Bestandsliste ersetzt die alte vollständig.",
+]
+schritt = [
+  { art = "klick", ziel = "[data-imp-waehlen=bestand]", titel = "Bestand wählen", text = "Für jede Art von Datei gibt es eine Zeile. Sie laden heute den Bestand hoch." },
+  { art = "datei", ziel = ".imp-art[data-art=bestand]", titel = "Datei auswählen", text = "In echt wählen Sie die Datei aus WinAB. Für die Übung liegt eine bereit." },
+  { art = "info", ziel = ".imp-zahlen, #view-importe dl, #view-importe", titel = "Die Vorschau", text = "Neu, geändert, entfällt: So sehen Sie vorher, was die Datei bewirkt." },
+  { art = "klick", ziel = "#imp-ok", titel = "Übernehmen", text = "Ein Artikel ist neu, einer entfällt. Das passt. Übernehmen Sie die Liste." },
+  { art = "info", ziel = "#imp-ergebnis", titel = "Übernommen", text = "Der neue Bestand gilt sofort, auch für Angebot und Einkauf." },
+]

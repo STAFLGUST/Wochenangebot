@@ -71,7 +71,7 @@ STUFEN_ERWARTET = {'voll': {'angebote.loeschen', 'wochenangebot.senden', 'sonder
                               'marketing.freigeben', 'marketing.verwalten', 'hausmeister.verwalten'},
                    'sensibel': {'bestand.einkaufspreise', 'crm.exportieren', 'controlling.umsatz_ek', 'controlling.bestand_ek', 'controlling.arbeitszeit_sehen',
                                 'controlling.arbeitszeit_importieren', 'hr.verwalten', 'hr.kalender',
-                                'kunden.bearbeiten', 'sicherheit.notfall', 'qs.verfahren_sehen', 'qs.verfahren_bearbeiten', 'qs.verfahren_freigeben'}}
+                                'kunden.bearbeiten', 'sicherheit.notfall', 'qs.verfahren_sehen', 'qs.verfahren_bearbeiten', 'qs.verfahren_freigeben', 'lernen.fortschritt'}}
 check('Katalog: Stufe je Recht für die Darstellung (Zugang, Art „sehen“ → Ansehen, „machen“ → Bearbeiten, Voll, Sensibel)',
       all(p['stufe'] == ('zugang' if p['kind'] == 'zugang' else 'sensibel' if p['key'] in STUFEN_ERWARTET['sensibel'] else 'voll' if p['key'] in STUFEN_ERWARTET['voll']
                          else 'ansehen' if p['kind'] == 'sehen' else 'bearbeiten') and p['sensibel'] == (p['stufe'] == 'sensibel') for p in rr['catalog'])
@@ -81,7 +81,7 @@ check('Katalog: Vorschau-Bild je wichtigem Recht, Modulzugang zeigt die Kachel',
       all(p['vorschau'] == 'kachel' for p in rr['catalog'] if p['kind'] == 'zugang') and KAT['bestand.einkaufspreise']['vorschau'] == 'ek'
       and KAT['sicherheit.notfall']['vorschau'] == 'notfall' and KAT['angebot.bearbeiten']['vorschau'] == '' and len({p['vorschau'] for p in rr['catalog']} - {''}) == 13,
       sorted({p['vorschau'] for p in rr['catalog']}))
-check('Modulzugang für jede Kachel des Registers', ZUGANG == {f'{m}.zugang' for m in ['angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'einkauf', 'containerimport', 'import', 'hr', 'marketing', 'controlling', 'hausmeister', 'versand', 'verwaltung', 'sicherheit']}, sorted(ZUGANG))
+check('Modulzugang für jede Kachel des Registers', ZUGANG == {f'{m}.zugang' for m in ['angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'einkauf', 'containerimport', 'import', 'hr', 'marketing', 'controlling', 'hausmeister', 'lernen', 'versand', 'verwaltung', 'sicherheit']}, sorted(ZUGANG))
 OHNE_STANDARD = {'sicherheit.zugang', 'controlling.zugang', 'hausmeister.zugang', 'versand.zugang'}
 check('Modulzugang gehört zum Modul, Standard: beide Standardrollen (außer Register-Feld zugang_rollen: Sicherheit, Controlling, Hausmeister und Versand ohne)',
       all(p['modul'] == p['key'].split('.')[0] and p['default'] == ([] if p['key'] in OHNE_STANDARD else ['viewer', 'editor']) for p in rr['catalog'] if p['kind'] == 'zugang'))
@@ -243,7 +243,8 @@ alt = json.loads(json.dumps(rollen_vorher))
 for r_ in alt['eigene'].values():
     r_.pop('bekannt', None)
 storage_write('rollen', alt)
-check('Eigene Rolle von früher (ohne „bekannt“): € und kg an, sonst unverändert', rechte(L) == {'bestand.zugang', 'bestand.einkaufspreise', 'bestand.sehen'} | EK, sorted(rechte(L)))
+LERNEN = {'lernen.zugang', 'lernen.ueben'}   # Standard an, auch in eigenen Rollen (29.12.2026)
+check('Eigene Rolle von früher (ohne „bekannt“): € und kg und Lernen an, sonst unverändert', rechte(L) == {'bestand.zugang', 'bestand.einkaufspreise', 'bestand.sehen'} | EK | LERNEN, sorted(rechte(L)))
 storage_write('rechte', {'roles': {r_: [k for k in rechte_vorher['roles'][r_] if k not in EK] for r_ in ('viewer', 'editor')}})
 rr = A.call('rechte')[1]['roles']
 check('Rollenrechte von früher (ohne „bekannt“): € und kg für beide Standardrollen an', EK <= set(rr['viewer']) and EK <= set(rr['editor']) and EK <= rechte(V), rr)
@@ -411,7 +412,7 @@ with sync_playwright() as pw:
     a.click('[data-rl-akt="speichern"]'); a.wait_for_selector('#view-rollen .rl-item.on[data-rl-wahl]:has-text("Einkauf")')
     a.wait_for_function("() => document.querySelector('#rl-stand').textContent.includes('Alles gespeichert')")
     ek = next(x for x in A.call('rechte')[1]['rollen'] if x['name'] == 'Einkauf')
-    check('UI: Rolle gespeichert (abgewähltes € bleibt aus)', set(ek['rechte']) == {'einkauf.zugang', 'einkauf.sehen', 'einkauf.melden', 'crm.umsatz_kg'}, ek)
+    check('UI: Rolle gespeichert (abgewähltes € bleibt aus)', set(ek['rechte']) == {'einkauf.zugang', 'einkauf.sehen', 'einkauf.melden', 'crm.umsatz_kg'} | LERNEN, ek)
     check('UI: nach dem Speichern alles gespeichert', 'Alles gespeichert' in a.inner_text('#rl-stand'))
     # Wechsel mit ungespeicherten Änderungen fragt nach
     a.fill('#rl-name', 'Einkauf Hamburg')

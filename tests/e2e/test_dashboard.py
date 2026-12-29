@@ -159,7 +159,7 @@ check('Favoriten gespeichert (ohne Doppelte), am Konto (auch in einer neuen Sitz
 check('Favoriten: leere Liste erlaubt (bewusst keine)', E.call('start_favoriten_save', {'favoriten': []})[1].get('favoriten') == [] and E2.call('start_heute')[1]['favoriten'] == [])
 check('Favoriten: null = zurück zum Standard', E.call('start_favoriten_save', {'favoriten': None})[0] == 200 and E2.call('start_heute')[1]['favoriten'] is None)
 # Freigegebene Anwendungen in der Reihenfolge des Registers (Seitenleiste „Anwendungen“)
-FREI = ['angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'containerimport', 'hr', 'marketing', 'controlling', 'hausmeister']
+FREI = ['angebot', 'bestand', 'leergut', 'crm', 'rewe', 'qs', 'containerimport', 'hr', 'marketing', 'controlling', 'hausmeister', 'lernen']
 fehler = []
 
 
@@ -170,9 +170,11 @@ def anmelden(br, user, pw, ip, breite=1280, dunkel=False, uhr=None, ua=None):
     ctx = br.new_context(viewport={'width': breite, 'height': 900}, color_scheme='dark' if dunkel else 'light',
                          extra_http_headers={'X-Forwarded-For': ip}, timezone_id='Europe/Berlin', locale='de-DE', **({'user_agent': ua} if ua else {}))
     pg = ctx.new_page(); pg.on('pageerror', lambda e: fehler.append(str(e)))
-    pg.goto(B + '/admin/'); pg.wait_for_selector('#screen-auth:not([hidden])')
-    pg.fill('#au-user', user); pg.fill('#pw1', pw); pg.click('#auth-submit')
-    pg.wait_for_selector('#screen-auth', state='hidden')
+    # Ohne den Eingabebereich anmelden: Er vereinheitlicht beim ersten Öffnen den Entwurf. Ob das vor dem Wechsel zum Dashboard
+    # fertig wird, hängt vom Tempo der Maschine ab – dann stünde dort ein offener Punkt mehr.
+    csrf = ctx.request.get(B + '/api/?action=status').json()['csrf']
+    r = ctx.request.post(B + '/api/?action=login', data={'username': user, 'password': pw}, headers={'X-CSRF-Token': csrf})
+    assert r.ok, (r.status, r.text()[:200])
     if uhr:   # feste Uhrzeit nur für das Dashboard (Begrüßung, Datum); Zeitgeber laufen weiter
         pg.clock.set_fixed_time(uhr)
     pg.goto(B + '/dashboard/'); bereit(pg)
@@ -658,8 +660,8 @@ with sync_playwright() as pw:
     ang = next(e for e in L['Anwendungen'] if e['id'] == 'angebot')
     check('Bearbeiter: Seitenleiste ohne Controlling; Angebot ohne Verweis mit Stand „Wartung“', 'controlling' not in [e['id'] for g in L.values() for e in g]
           and ang['tag'] == 'SPAN' and ang['aus'] == 'true' and ang['stand'] == 'Wartung' and '(Wartung)' in ang['label'], ang)
-    check('Bearbeiter: Bestand, Leergut, CRM, REWE, Qualitätssicherung, Container-Import, HR, Marketing verfügbar, Import und Verwaltung unten', [e['id'] for e in L['Anwendungen'] if e['tag'] == 'A']
-          == ['bestand', 'leergut', 'crm', 'rewe', 'qs', 'containerimport', 'hr', 'marketing'] and [e['id'] for e in L['Verwaltung & Daten']] == ['import', 'verwaltung'], L)
+    check('Bearbeiter: Bestand, Leergut, CRM, REWE, Qualitätssicherung, Container-Import, HR, Marketing, Lernen verfügbar, Import und Verwaltung unten', [e['id'] for e in L['Anwendungen'] if e['tag'] == 'A']
+          == ['bestand', 'leergut', 'crm', 'rewe', 'qs', 'containerimport', 'hr', 'marketing', 'lernen'] and [e['id'] for e in L['Verwaltung & Daten']] == ['import', 'verwaltung'], L)
     pg.screenshot(path=os.path.join(SH, 'dashboard_wartung_bearbeiter.png'), full_page=True)
     ctx.close()
     ctx, pg = anmelden(br, 'admin', PW, '198.51.100.44')
