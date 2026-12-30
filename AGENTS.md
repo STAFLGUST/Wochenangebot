@@ -75,6 +75,8 @@ Einstieg für neue Entwickler und Agenten: `docs/entwickler/README.md` (Schnells
 - **GR-112 Übungen aktuell halten:** Jede freigegebene Anwendung hat mindestens eine Übung im Modul Lernen. Wer eine Anwendung
   ändert, prüft im selben PR auch Ablauf **und Texte** ihrer Übungen (`tests/lernen/uebungen/<modul>.toml`) und zeichnet sie bei
   Bedarf neu auf: `python3 werkzeuge/lernen.py aufzeichnen`. Anleitung: `tests/lernen/LIESMICH.md`.
+- **GR-113 Virenprüfung:** Hochgeladene Dateien speichert ein Modul nur über `ablage_teil()` – dort prüft ClamAV jede Datei vorher.
+  Kein zweiter Weg, keine Ausnahme je Modul. Einzelheiten: `docs/plattform/modul-sicherheit.md`, Abschnitt 13.
 
 ## Arbeiten mit mehreren Agenten
 

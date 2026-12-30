@@ -870,6 +870,13 @@ schutz = "vertraulich"
 beschreibung = "Stand des Abrufs der Ereignisse der zentralen Anmeldung (lib/abwehr-zentral.php): Lesestand, Kennungen der letzten Minute, Fehler; dazu Anmeldungen und Fehlversuche der letzten zehn Minuten mit Zeit, Anschluss und bei Anmeldungen dem Konto – nie eingetippte Namen"
 
 [[dokument]]
+name = "virenpruefung"
+eigentuemer = "plattform"
+bereich = "intern"
+schutz = "intern"
+beschreibung = "Störung der Virenprüfung (lib/virenpruefung.php): seit wann der Scanner nicht antwortet oder die Signaturen veraltet sind {seit}; leer, wenn alles läuft"
+
+[[dokument]]
 name = "server-lage"
 eigentuemer = "plattform"
 bereich = "intern"

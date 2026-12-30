@@ -47,6 +47,7 @@ require __DIR__ . '/abwehr.php';           // Abwehrzentrale: Ereignisse sammeln
 require __DIR__ . '/abwehr-zentral.php';   // … Ereignisse der zentralen Anmeldung (Keycloak) abholen
 require __DIR__ . '/abwehr-waechter.php';  // … bewerten, Vorfälle, Übersicht
 require __DIR__ . '/server-lage.php';      // … Meldungen des Servers (deploy/server-ereignisse.sh) prüfen, eintragen, anzeigen
+require __DIR__ . '/virenpruefung.php';   // Virenprüfung hochgeladener Dateien (ClamAV)
 require __DIR__ . '/notfall.php';         // Notfallmodus (Modul Sicherheit): wirkt über Wartung, Sitzungen, E-Mail, Firewall
 require __DIR__ . '/bereitschaft.php';    // Leitfaden, Probealarm, Wochenbericht (Modul Sicherheit)
 require __DIR__ . '/integritaet.php';

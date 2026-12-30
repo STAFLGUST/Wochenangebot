@@ -349,7 +349,7 @@
       + ` title="Erlaubt: ${esc(a.arten.join(', '))} – bis ${mb} MB je Datei">${icon(klein ? 'plus' : 'upload')}`
       + `<span><b>${esc(text)}</b><span>hierher ziehen oder <u>auswählen</u><small> · bis ${mb} MB je Datei</small></span></span></div>`;
   }
-  const ladenText = (e) => e.fehler || (e.fertig ? 'abgelegt' : e.empfangen ? `${Math.round(100 * e.empfangen / e.groesse)} %` : 'wartet');
+  const ladenText = (e) => e.fehler || (e.fertig ? 'abgelegt' : e.prueft ? 'wird geprüft …' : e.empfangen ? `${Math.round(100 * e.empfangen / e.groesse)} %` : 'wartet');
   function ladenHtml(x, vid) {
     const L = S.laden;
     if (!L || L.dok !== x.id || L.version !== vid) return '';
@@ -382,6 +382,7 @@
       const stueck = f.slice(pos, pos + a.teil);
       let daten;
       try { daten = await alsBase64(stueck); } catch { return { fehler: 'Die Datei ist nicht lesbar.' }; }
+      if (beiTeil && pos && pos + stueck.size >= f.size) beiTeil(pos, true);   // letzter Teil: danach prüft der Server die Datei, auch auf Viren
       const r = await api('qs_datei_hochladen', { ...extra, dokument: dok, version: ver, name: f.name.normalize('NFC'), groesse: f.size, sha256: sha, upload, teil, daten });
       if (r.status === 401) return { anmelden: true };
       if (r.status !== 200 || !r.data.ok) return { fehler: fehlerText(r, 'Hochladen fehlgeschlagen') };
@@ -408,7 +409,7 @@
     for (let i = 0; i < liste.length; i++) {
       const e = liste[i];
       if (e.fehler) continue;
-      const r = await dateiSenden(e.datei, dok, vid, (pos) => { e.empfangen = pos; ladenAktualisieren(i); });
+      const r = await dateiSenden(e.datei, dok, vid, (pos, prueft) => { e.empfangen = pos; e.prueft = prueft; ladenAktualisieren(i); });
       if (r.anmelden) { S.laden = null; zeigeAnmeldung(); return; }
       if (r.fehler) e.fehler = r.fehler; else { e.fertig = true; ok++; }
       ladenAktualisieren(i);

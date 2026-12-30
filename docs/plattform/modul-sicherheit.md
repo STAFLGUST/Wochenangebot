@@ -31,7 +31,7 @@ Hauptansichten bleiben schlank (Lage, Listen, Zustände); Details, Bearbeiten un
 | **Anmeldung & Sitzungen** | aktive Sitzungen (beenden mit Rückfrage), gesperrte Zugänge, Fehlanmeldungen 7 Tage, Zugänge ohne Zwei-Faktor | Administrator |
 | **Dateiprüfung** | letzter Lauf, Befunde (Details im Dialog), Komponenten, „Jetzt prüfen“ | Administrator |
 | **Ereignisse** | Sicherheitsprotokoll mit Filter (Art, Zeitraum, Suche), Details im Dialog, CSV-Export | Administrator, `sicherheit.sehen` |
-| **Einstellungen & Vorlagen** | Vorlagen Standard · Streng · **Notfall** (Vorschau der Änderungen im Dialog; „Notfall“ startet den Notfallmodus), Export/Import, Anmeldung und Passwörter, IP-Freigabe, Ländersperre (Schnellauswahl nach Kontinent und Gruppe – EU, EWR, DACH, Nachbarn, NATO, G7, BRICS – aus `laendergruppen.json`, Liste nach Kontinenten), Passwortbestätigung | Administrator |
+| **Einstellungen & Vorlagen** | Vorlagen Standard · Streng · **Notfall** (Vorschau der Änderungen im Dialog; „Notfall“ startet den Notfallmodus), Export/Import, Anmeldung und Passwörter, IP-Freigabe, Ländersperre (Schnellauswahl nach Kontinent und Gruppe – EU, EWR, DACH, Nachbarn, NATO, G7, BRICS – aus `laendergruppen.json`, Liste nach Kontinenten), Passwortbestätigung, Virenprüfung (Abschnitt 13) | Administrator |
 | **Konten** | Privilegierte Konten (Administratoren und Inhaber sicherheitsrelevanter Rechte mit Zwei-Faktor/Passkey, letzter Anmeldung, Sitzungen, Sperre; Details im Dialog) und **ungenutzte Zugänge** (Zeitraum wählbar, Deaktivieren im Dialog) | Administrator |
 | **System** | Betriebskarten (Notfallmodus, Datensicherung, Externe Kopie, Bereitstellung, Datenablage, Speicherplatz, E-Mail-Versand, Bestellwünsche, Kunden), **Wartungsmodus der Angebotsseite** und **Wartung des Eingabebereichs** (einschalten bzw. planen, ändern, beenden im Dialog), **Module und Freigaben** (Freigabe und Tester je Bereich im Dialog), **Diagnose** (nur lesend), Verlauf | Administrator |
 
@@ -397,3 +397,58 @@ gespeichert. Eine erfolgreiche Anmeldung zählt nur, wenn `sshd` selbst (root) s
 
 Wer root auf dem Server ist, kann die Meldungen abschalten oder fälschen. Die Karte zeigt dann „keine Meldung“, der Eintrag der ersten
 Anmeldung bleibt im Protokoll. Anmeldungen an der Konsole des Anbieters laufen nur dann über SSH, wenn der Anbieter das so gebaut hat.
+
+## 13. Virenprüfung (Dezember 2026)
+
+Auftrag des Inhabers (30.12.2026): ClamAV einbauen. Jede hochgeladene Datei wird geprüft, bevor die Plattform sie speichert (GR-113). Das
+betrifft das QM-System, den Container-Import und die Fotos im Hausmeister. Code: `lib/virenpruefung.php`, aufgerufen an einer einzigen
+Stelle in `ablage_teil()` (`lib/dateiablage.php`).
+
+### Ergebnis je Datei
+
+| Der Scanner meldet | Folge für den Nutzer | Folge im Sicherheitszentrum |
+|---|---|---|
+| ohne Fund | Datei gespeichert | keine |
+| Schadsoftware | Datei abgelehnt, Meldung mit dem Namen der Schadsoftware | Vorfall mit Datei, Anwendung und Person; E-Mail „Sicherheitsereignisse“; Zahl „Schadsoftware“ im Reiter Abwehr |
+| nicht vollständig prüfbar (zu tief verschachtelt, zu viel Inhalt, länger als 45 Sekunden) | Datei abgelehnt mit dem Hinweis, das Archiv zu entpacken | Eintrag im Protokoll |
+| keine Antwort | Datei abgelehnt, später erneut versuchen | Vorfall, wenn die Störung eine halbe Stunde dauert |
+
+- Ein Fund sperrt weder die Adresse noch das Konto. Meist hat der Mitarbeiter nur einen verseuchten Anhang weitergegeben.
+- Derselbe Versuch mit derselben Datei zählt den Vorfall weiter und schickt keine zweite E-Mail.
+- Dateiname und Person stehen im Vorfall, weil der Administrator sonst nicht nachfragen kann.
+
+### Störung
+
+Dauert eine Störung länger, nimmt ein Administrator unter **Einstellungen & Vorlagen → Virenprüfung** den Haken „Dateien nur nach der
+Virenprüfung speichern“ heraus. Dateien werden dann während der Störung ungeprüft gespeichert, jede mit einem Eintrag im Protokoll. Antwortet
+der Scanner, prüft er weiter und lehnt Funde ab. Nach der Störung den Haken wieder setzen.
+
+**Prüfen:** System → „Virenprüfung testen“. Der Test schickt die Testdatei EICAR, die jeder Virenscanner erkennt und die nichts tut.
+
+Die Überwachung (`viren_ueberwachen`) schaut höchstens alle zehn Minuten nach, solange Mitarbeiter angemeldet sind. Sie meldet auch
+Signaturen, die älter als vier Tage sind.
+
+### Dienste auf dem Server
+
+| Dienst | Aufgabe | Netz |
+|---|---|---|
+| `virenscanner` | `clamd` nimmt Dateien an und antwortet mit dem Ergebnis | nur mit `app-mitarbeiter`, kein Internet |
+| `virensignaturen` | `freshclam` holt alle zwei Stunden neue Signaturen | nur Internet, sieht keine Datei |
+
+Der Scanner öffnet fremde Dateien und ist deshalb selbst ein Angriffsziel. Er läuft ohne root und ohne Sonderrechte, sein Dateisystem ist nur
+lesbar, und er sieht weder den Datenordner noch Geheimnisse. Die Anwendung schickt ihm die Datei über das Netzwerk. Einstellungen:
+`deploy/virenpruefung/`.
+
+- **Speicher:** rund 1 GB für die Signaturen, beim Wechsel kurz das Doppelte. Grenze 5 GB (`VIREN_SPEICHER` in `.env`), 3 Kerne (`VIREN_CPUS`).
+- **Dauer:** gewöhnliche Dateien unter einer Sekunde, ein Video mit 250 MB rund 25 Sekunden (gemessen auf 2 Kernen).
+- **Erster Start:** Der Scanner wartet, bis die Signaturen da sind (rund 110 MB). Solange lässt sich nichts hochladen.
+
+### Grenzen
+
+- Mit Kennwort geschützte Dateien kann der Scanner nicht lesen. Sie gelten als ohne Fund.
+- Geprüft wird beim Hochladen. Dateien, die vorher schon in der Ablage lagen, sind nicht geprüft.
+- ClamAV erkennt nicht jede Schadsoftware. Der Virenschutz auf den Rechnern bleibt nötig.
+- Andere Wege speichern keine Dateien: Importe liest der Browser und schickt nur die Werte.
+
+**Rückfall auf die Vorversion:** unbedenklich, keine Datenänderung. Beide Dienste laufen dann ungenutzt weiter; `docker compose up -d
+--remove-orphans` entfernt sie.

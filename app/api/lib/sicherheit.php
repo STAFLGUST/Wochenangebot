@@ -8,18 +8,19 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
 const SEC_DEFAULTS = ['twofa' => 'off', 'pwMin' => 10, 'pwComplex' => false, 'pwLeak' => false, 'idleMinutes' => 480,
                       'ipEnabled' => false, 'adminIps' => [], 'lockAfter' => 10, 'lockMinutes' => 15,
                       'geoEnabled' => false, 'geoMode' => 'block', 'geoCountries' => [], 'geoScope' => 'admin',
-                      'bestaetigungAus' => [], 'bestaetigungMinuten' => 5];
+                      'bestaetigungAus' => [], 'bestaetigungMinuten' => 5, 'virenPflicht' => true];
 /* Bezeichnungen der Felder im Protokoll (Sicherheitseinstellungen speichern und aus Datei übernehmen) */
 const SEC_FELD_LABEL = ['twofa' => 'Zwei-Faktor-Pflicht', 'pwMin' => 'Passwort-Mindestlänge', 'pwComplex' => 'Passwort-Komplexität',
     'pwLeak' => 'Passwörter gegen Datenlecks prüfen', 'idleMinutes' => 'Abmeldung nach Inaktivität (Min.)',
     'ipEnabled' => 'IP-Freigabe Eingabebereich', 'adminIps' => 'Freigegebene Adressen', 'lockAfter' => 'Kontosperre nach Fehlversuchen',
     'lockMinutes' => 'Kontosperre (Min.)', 'geoEnabled' => 'Ländersperre', 'geoMode' => 'Ländersperre – Art',
-    'geoCountries' => 'Ländersperre – Länder', 'geoScope' => 'Ländersperre – gilt für', 'bestaetigungMinuten' => 'Passwortbestätigung gilt (Min.)'];
+    'geoCountries' => 'Ländersperre – Länder', 'geoScope' => 'Ländersperre – gilt für', 'bestaetigungMinuten' => 'Passwortbestätigung gilt (Min.)',
+    'virenPflicht' => 'Dateien nur nach Virenprüfung speichern'];
 /* Wertebereiche der übertragbaren Felder für den Import aus einer Datei: Auswahl bzw. [kleinster, größter Wert] bzw. „bool“.
    sec_clean/fw_clean klemmen diese Felder stillschweigend auf den Standard – eine unvertraute Datei wird deshalb abgewiesen. */
 const SEC_IMPORT_WERTE = ['twofa' => ['off', 'admins', 'all'], 'idleMinutes' => [15, 30, 60, 120, 240, 480, 720],
     'pwMin' => 'min:10:32', 'lockAfter' => 'min:3:20', 'lockMinutes' => 'min:5:1440', 'treffer' => 'min:1:50', 'fehlerLimit' => 'min:0:500',
-    'pwComplex' => 'bool', 'pwLeak' => 'bool', 'autoSperre' => 'bool', 'feed' => 'bool', 'lernen' => 'bool'];
+    'pwComplex' => 'bool', 'pwLeak' => 'bool', 'virenPflicht' => 'bool', 'autoSperre' => 'bool', 'feed' => 'bool', 'lernen' => 'bool'];
 /* Passwortbestätigung je Aktion (Sicherheit → Passwortbestätigung). Schlüssel = Aktion; [Bereich, Bezeichnung, fest].
    „fest“ = immer Pflicht (Zugänge, Rechte, Sitzungen, Sperren, Sicherheit, Postfach-Zugangsdaten) – nicht abschaltbar.
    Gespeichert werden nur die abgeschalteten Schlüssel (`bestaetigungAus`); unbekannte Schlüssel verlangen immer die Bestätigung. */
@@ -292,6 +293,7 @@ function sec_clean(array $b, array $old, array $me): array
         : 'Bitte richten Sie zuerst für sich selbst die Zwei-Faktor-Anmeldung ein (Menü „…“ → „Zwei-Faktor-Anmeldung“).');
     $new = ['twofa' => $twofa, 'pwMin' => max(10, min(32, (int)($b['pwMin'] ?? 10))), 'pwComplex' => !empty($b['pwComplex']),
             'pwLeak' => array_key_exists('pwLeak', $b) ? !empty($b['pwLeak']) : !empty($old['pwLeak']),   // ältere Oberfläche ohne Feld: unverändert
+            'virenPflicht' => !empty($b['virenPflicht'] ?? $old['virenPflicht'] ?? true),   // ohne Angabe: unverändert
             'idleMinutes' => in_array((int)($b['idleMinutes'] ?? 480), [15, 30, 60, 120, 240, 480, 720], true) ? (int)($b['idleMinutes'] ?? 480) : 480,
             'ipEnabled' => $ipEnabled, 'adminIps' => $ips,
             'lockAfter' => max(3, min(20, (int)($b['lockAfter'] ?? 10))), 'lockMinutes' => max(5, min(1440, (int)($b['lockMinutes'] ?? 15))),

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-145 Dateien, 1479 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+146 Dateien, 1489 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -837,6 +837,21 @@ _Startseite des Dashboards (Gestaltung „C2“)_
 - `startseite_zuletzt(me, module)` – Eigene letzte Änderungen aus dem Protokoll (laufender und vorheriger Monat), je Text nur die neueste
 - `startseite_aktionen(me, module)`
 - `startseite_favoriten_pruefen(liste)` – Favoriten prüfen: nur Module mit Kachel, ohne Doppelte, höchstens STARTSEITE_FAVORITEN_MAX; null = zurück zum Standard
+
+## `app/api/lib/virenpruefung.php`
+
+_Virenprüfung (Plattformkern, GR-113): prüft jede hochgeladene Datei mit ClamAV, bevor die Dateiablage sie speichert (Aufruf: ablage_teil in lib/dateiablage.php – der einzige Weg, auf dem Dateien von Nutzern in die …_
+
+- `viren_adresse()`
+- `viren_pflicht()`
+- `viren_befehl(befehl, frist, senden)` – Einen Befehl an den Scanner schicken und seine Antwort liefern.
+- `viren_scannen(fh)` – Eine offene Datei prüfen: ['sauber', ''], ['fund', Name der Signatur] oder ['unvollstaendig', Grenze].
+- `viren_schreiben(s, daten)` – Alles schreiben (fwrite nimmt bei vollem Puffer nur einen Teil an); false, wenn die Gegenstelle nicht mehr annimmt
+- `viren_pruefen(pfad, name, bereich)` – Hochgeladene Datei vor dem Ablegen prüfen; kehrt nur zurück, wenn sie gespeichert werden darf.
+- `viren_stand()` – Zustand für Anzeige und Überwachung: ['stufe' => ok\|warn\|bad\|info, 'wert' => kurz, 'text' => Satz]
+- `viren_stand_abfragen()`
+- `viren_ueberwachen()` – Störung melden, bevor sie jemandem beim Hochladen auffällt – veraltete Signaturen fielen sonst nie auf.
+- `viren_testen(testvirus)` – Selbsttest für Sicherheit → System: findet der Scanner die harmlose Testdatei EICAR, und lässt er eine gewöhnliche durch?
 
 ## `app/api/mail.php`
 

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 149 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+10 Dateien, 160 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/sicherheit.php`
 
@@ -128,6 +128,7 @@ _STAFL-Plattform · Sicherheit (Modul sicherheit, Oberfläche sicherheit.intern;
 - `importDialog()`
 - `secSpeichern(aenderung, text)` – Speichern der Einstellungen: immer vollständig (security_save erwartet alle Felder)
 - `anmeldungDialog()`
+- `virenDialog()`
 - `ipDialog()`
 - `geoDialog()` – Ländersperre mit Auswahl: Schnellauswahl nach Kontinent und Gruppe (ein Klick wählt alle, ein zweiter keines), Liste nach Kontinenten gegliedert, Suche nach …
 - `geoListe()`
@@ -291,3 +292,38 @@ _Modul Sicherheit (Oberfläche sicherheit.intern unter /module/sicherheit/, docs
 - `tab(pg, t)`
 - `dialog_zu(pg)`
 - `halten(pg)` – Notfall auslösen: Knopf gedrückt halten, bis der Dialog „Notfallmodus ist aktiv“ zeigt (1,5 s), dann loslassen
+
+## `tests/e2e/test_virenpruefung.py`
+
+_Virenprüfung hochgeladener Dateien (GR-113, app/api/lib/virenpruefung.php)._
+
+- `__init__()`
+- `an()`
+- `aus()`
+- `_annehmen(sock)`
+- `_antworten(c)`
+- `pdf(text, groesse)`
+- `senden(cli, aktion, name, inhalt, teil, **mehr)` – Datei in Teilen hochladen wie die Oberfläche → (Status, letzte Antwort)
+- `vorfaelle(art)`
+
+**Ohne Fund: gespeichert, der Scanner hat genau diese Datei gesehen**
+
+**Fund: überall abgelehnt, nichts bleibt liegen**
+
+**Meldung im Sicherheitszentrum und per E-Mail**
+
+**Nicht vollständig prüfbar**
+
+**Lange Prüfung hält niemanden auf**
+
+**Scanner gestört: nichts wird ungeprüft gespeichert**
+
+**Pflicht abschalten: nur Administrator, nur für den Ausfall**
+
+**Diagnose und Überwachung**
+
+- `ueberwachen(adresse)` – Ein Durchgang der Überwachung wie nach der Statusabfrage, ohne die Bremse von zehn Minuten
+
+**Oberfläche**
+
+- `oeffnen(user, pw, ziel, bereit, vp, schema)`
