@@ -942,6 +942,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_einkauf.py` | einkauf | Einkauf: Fehlmengen aus offenen Bestellwünschen gegenüber dem Bestand, Rechte je Rolle (Ansehen für alle, Kundennamen und Melden ab Bearbeiter), E-Mail an die Empfänger „Einkaufsbedarf“, Status „gemeldet“, Oberfläche. |
 | `test_einzelangebote.py` | angebot | Einzelangebote (Angebot bearbeiten → Einzelangebote) |
 | `test_fehlerpruefung.py` | angebot | Regressionstests der Design- und Fehlerprüfung |
+| `test_fenster.py` | plattform | Fenster (<dialog>) aller Seiten |
 | `test_frontend.py` | angebot | search |
 | `test_gemeinsam.py` | angebot | Mehrere Mitarbeiter bearbeiten den Entwurf gleichzeitig |
 | `test_geo.py` | plattform | Testgruppe geo: Ländersperre im Modul Sicherheit (Einstellungen → Ländersperre, Dialog) – Länderliste nach Kontinenten, Schnellauswahl (Kontinente, EU, EWR, DACH, Nachbarn, NATO, G7, BRICS), Suche, … |

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-9 Dateien, 82 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+9 Dateien, 83 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/module/lernen/lernen.php`
 
@@ -59,8 +59,6 @@ _STAFL-Plattform · Modul Lernen – Übersicht der Übungen, Ablauf einer Übun
 
 _STAFL-Plattform · Modul Lernen – Übungsschicht: läuft im Fenster einer Übung vor den Skripten der echten Modulseite (fenster.js)._
 
-**Speicher des Browsers: leer bis auf das eigene Design**
-
 - `speicher(start)`
 
 **Zeit**
@@ -109,7 +107,8 @@ _Modul Lernen (app/module/lernen/, Oberfläche lernen.intern auf dem Host des Da
 _Modul Lernen: jede gespeicherte Übung auf der Lernseite durchspielen (GR-112), am PC von Hand und am Handy mit „Zeig es mir“._
 
 - `mit_csp(route)`
-- `teil(auftraege)` – Spielt mehrere Übungen in einem eigenen Browser und liefert je Übung (Text, Fehler oder None).
+- `teil(auftraege)` – Spielt mehrere Übungen in eigenen Browsern und liefert je Übung (Text, Fehler oder None).
+- `noetig(u, browser, lauf)` – Am Handy nur, was es dort gibt; Safari am Mac nur, was es am iPhone nicht gibt.
 
 ## `tests/e2e/test_lernen_uebungen.py`
 
@@ -169,5 +168,5 @@ _Erfundener Betrieb für die Übungen des Moduls Lernen_
 
 _Spielt eine aufgezeichnete Übung auf der Seite des Moduls Lernen durch, wie ein Mitarbeiter (Gruppe lernen_spielen)._
 
-- `spielen(seite, basis, u, von_hand, fotos)` – Spielt die Übung u durch und liefert None oder den Fehler. von_hand: selbst klicken und tippen statt „Zeig es mir“
+- `spielen(seite, basis, u, von_hand, fotos, finger)` – Spielt die Übung u durch und liefert None oder den Fehler. von_hand: selbst klicken und tippen statt „Zeig es mir“ · finger: antippen statt klicken
 - `anfrage(a)`

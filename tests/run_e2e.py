@@ -169,7 +169,8 @@ SUITES['leergut'] = (8790, 'data-seed', True)   # Leergut · Leergutkonten und A
 SUITES['hausmeister'] = SUITES['bestellung']   # Hausmeister · Aufgaben mit Fotos (app/module/hausmeister/, Oberfläche hausmeister.intern); Test-Mailserver
 SUITES['lernen'] = (8790, 'data-seed', True)   # Lernen (app/module/lernen/, Oberfläche lernen.intern auf dem Host des Dashboards): Rechte, Lernstand, Fortschritt, Oberfläche
 SUITES['lernen_uebungen'] = SUITES['kunden_mail']   # Lernen: jede Übung auf der echten Anwendung, Vergleich mit der Aufzeichnung (GR-112); Uhr siehe UHR
-SUITES['lernen_spielen'] = (8790, 'data-seed', True, {'PHP_CLI_SERVER_WORKERS': '3'})   # Lernen: jede Aufzeichnung auf der Lernseite, PC und Handy (GR-112)
+SUITES['lernen_spielen'] = (8790, 'data-seed', True, {'PHP_CLI_SERVER_WORKERS': '3'})   # Lernen: jede Aufzeichnung auf der Lernseite, PC und Handy (GR-112); WA_BROWSER: auch Safari und Firefox
+SUITES['fenster'] = SUITES['lernen_spielen']   # Fenster aller Seiten zeigen ihren Inhalt; WA_BROWSER: auch Safari und Firefox
 SUITES['rewe'] = (8790, 'data-seed', True)   # REWE · Vordisposition Dry Aged (app/module/rewe/, Oberfläche rewe.intern)
 SUITES['rewe_feiertag'] = SUITES['rewe']   # REWE: Bestellschluss an Feiertagen (Inhaber 29.12.2026), feste Uhr
 SUITES['qs'] = (8790, 'data-seed', True)   # QM-System (app/module/qs/, Oberfläche qs.intern): Dokumentenlenkung, Handbuch, Prüfplan, Maßnahmen
@@ -230,6 +231,7 @@ GEWICHT = {
     'leergut': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'hausmeister': 30,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'lernen': 25, 'lernen_uebungen': 120, 'lernen_spielen': 75,   # gemessen in der CI (Dezember 2026)
+    'fenster': 60,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'rewe': 40, 'rewe_feiertag': 8,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs': 35,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'qs_ablage': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median
@@ -350,7 +352,7 @@ def run(name):
 
 # Noch nicht produktiv ausgelieferte Oberflächen (nicht in app/): nur in der jeweiligen Testgruppe unter dem Testserver
 ZUSATZ = {'dashboard': [('dashboard', 'dashboard')], 'designs': [('dashboard', 'dashboard')], 'einheit': [('dashboard', 'dashboard')], 'rollen': [('dashboard', 'dashboard')],
-          'sicherheit_modul': [('dashboard', 'dashboard')], 'lernen': [('dashboard', 'dashboard')], 'lernen_uebungen': [('dashboard', 'dashboard')], 'lernen_spielen': [('dashboard', 'dashboard')], 'integritaet': [('dashboard', 'dashboard')]}   # integritaet: Dashboard in der Prüfliste
+          'sicherheit_modul': [('dashboard', 'dashboard')], 'lernen': [('dashboard', 'dashboard')], 'lernen_uebungen': [('dashboard', 'dashboard')], 'lernen_spielen': [('dashboard', 'dashboard')], 'fenster': [('dashboard', 'dashboard')], 'integritaet': [('dashboard', 'dashboard')]}   # integritaet: Dashboard in der Prüfliste
 
 # Gruppen mit fester Uhr des PHP-Servers (Programm faketime): Die Übungen des Moduls Lernen nennen feste Tage; sie sollen an jedem
 # Tag dasselbe zeigen, auch über Jahreswechsel, Feiertage und Urlaubssperren hinweg. Ein Dienstag ohne Feiertag und ohne Jahresplanung des Urlaubs.

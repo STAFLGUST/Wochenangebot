@@ -252,7 +252,7 @@ body.r dialog::backdrop { background: var(--r-schleier); -webkit-backdrop-filter
 .r-palette-feld input:focus-visible { box-shadow: none; }
 .r-palette-zu { flex: none; width: 32px; height: 32px; border: 0; border-radius: 8px; display: grid; place-items: center; background: transparent; color: var(--r-leise); cursor: pointer; }
 .r-palette-zu:hover { background: var(--r-hover); color: var(--r-text); }
-.r-palette-liste { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px 8px; }
+.r-palette-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px 8px; }
 .r-palette-gruppe { margin: 8px 8px 4px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--r-leise); }
 .r-palette-treffer { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: var(--r-text); font-size: 14px; font-weight: 500; text-decoration: none; }
 .r-palette-treffer .r-i { color: var(--r-m, var(--r-text-2)); }

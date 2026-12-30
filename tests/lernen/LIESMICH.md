@@ -76,6 +76,7 @@ wie auf der Seite.
   Aussehen steht deshalb sofort auch in der Übung.
 - Die Gruppe `lernen_uebungen` spielt jede Übung auf der echten Anwendung durch und vergleicht die Form der Antworten mit der
   Aufzeichnung: dieselben Aktionen, dieselben Felder. Werte wie Kennungen und Uhrzeiten vergleicht sie nicht.
-- Die Gruppe `lernen_spielen` spielt jede Aufzeichnung auf der Lernseite durch, am Computer und am Handy.
+- Die Gruppe `lernen_spielen` spielt jede Aufzeichnung auf der Lernseite durch, am Computer und am Handy. Die CI wiederholt das in
+  Safari (WebKit) und Firefox: `WA_BROWSER=webkit,firefox python3 tests/run_e2e.py lernen_spielen`.
 - `python3 werkzeuge/regeln.py pruefen` verlangt für jede freigegebene Anwendung mindestens eine Übung und lehnt Aufzeichnungen ab, die
   nicht zu ihrer Quelle passen.
