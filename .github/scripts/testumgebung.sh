@@ -2,6 +2,7 @@
 # Testumgebung der CI einrichten (ci.yml: Ende-zu-Ende-Tests, Anmeldung über Keycloak; zwischenspeicher.yml).
 #
 #   bash .github/scripts/testumgebung.sh e2e      # Python-Abhängigkeiten, Chromium mit Systempaketen, faketime
+#   bash .github/scripts/testumgebung.sh browser  # Python-Abhängigkeiten, WebKit und Firefox mit Systempaketen
 #   bash .github/scripts/testumgebung.sh oidc     # zusätzlich Apache, mod_auth_openidc, PHP-Modul, PostgreSQL
 #   bash .github/scripts/testumgebung.sh vorrat   # wie oidc, danach alle Pakete in den Paketvorrat sammeln
 #
@@ -25,15 +26,19 @@ pakete_vorbereiten() {
 python_und_browser() {
   python -m pip install -q -r tests/requirements.txt
   zeit "Python-Abhängigkeiten"
-  python -m playwright install --with-deps chromium
-  zeit "Chromium mit Systempaketen"
+  python -m playwright install --with-deps "$@"
+  zeit "Browser mit Systempaketen: $*"
 }
 
 case "${1:-}" in
 e2e)
   pakete_vorbereiten
   sudo apt-get install -y -q faketime   # feste Uhr für die Übungen des Moduls Lernen (tests/run_e2e.py, UHR)
-  python_und_browser
+  python_und_browser chromium
+  ;;
+browser)
+  pakete_vorbereiten
+  python_und_browser webkit firefox
   ;;
 oidc|vorrat)
   # Vorrat: heruntergeladene Pakete sicher behalten (apt-get tut das ohnehin; gilt dann auch für „apt“)
@@ -41,7 +46,7 @@ oidc|vorrat)
   pakete_vorbereiten
   sudo apt-get install -y -q "${OIDC_PAKETE[@]}"
   zeit "Apache, mod_auth_openidc, PHP-Modul, PostgreSQL"
-  python_und_browser
+  python_und_browser chromium
   if [ "$1" = vorrat ]; then
     rm -rf "$VORRAT"
     sudo python3 -I "$HIER/apt_vorrat.py" sammeln "$VORRAT"
@@ -49,5 +54,5 @@ oidc|vorrat)
   fi
   ;;
 *)
-  echo "Aufruf: $0 e2e|oidc|vorrat" >&2; exit 2 ;;
+  echo "Aufruf: $0 e2e|browser|oidc|vorrat" >&2; exit 2 ;;
 esac

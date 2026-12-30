@@ -409,6 +409,37 @@ jobs:
           RESULT: ${{ needs.e2e.result }}
         run: test "$RESULT" = success
 
+  browser:
+    # Die volle Suite läuft nur in Chromium. Hier öffnen WebKit (die Technik von Safari, iPhone und Mac) und Firefox jedes Fenster
+    # der Plattform und spielen jede Übung des Moduls Lernen von Hand durch. Anlass: Fenster, die nur in Safari zusammenfielen (30.12.2026).
+    name: Safari und Firefox
+    needs: [nachweis, statisch]
+    if: ${{ !cancelled() && needs.statisch.result == 'success' && !(needs.nachweis.result == 'success' && needs.nachweis.outputs.uebernommen == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Testumgebung einrichten
+        run: bash .github/scripts/testumgebung.sh browser
+      - name: Fenster und Übungen in WebKit und Firefox
+        env:
+          WA_BROWSER: webkit,firefox
+          WA_JOBS: "2"
+        run: python tests/run_e2e.py fenster lernen_spielen
+      - name: Protokolle bei Fehler sichern
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-ergebnisse
+          path: tests/.arbeit/*.log
+          include-hidden-files: true   # tests/.arbeit beginnt mit einem Punkt
+          retention-days: 7
+
   oidc:
     # Anmeldung über Keycloak (Roadmap 7b, ADR-003): Keycloak + PostgreSQL + Caddy + Apache/mod_auth_openidc nur hier in
     # der CI (GR-111) – nichts davon läuft auf dem Server. Versionen und Prüfsummen in tests/oidc/umgebung.sh.
@@ -483,7 +514,7 @@ jobs:
     # nach dem Merge (Auftrag „nachweis“), dass genau dieser Inhalt schon vollständig geprüft ist. Auch release-pruefen.sh
     # verlangt diesen Auftrag (oder „Prüfung aus Pull Request übernommen“) im CI-Lauf des Release-Commits.
     name: Vollständig geprüft (Stand ${{ needs.nachweis.outputs.tree }})
-    needs: [nachweis, statisch, sicherheit, image, betrieb, e2e_required, oidc]
+    needs: [nachweis, statisch, sicherheit, image, betrieb, e2e_required, browser, oidc]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

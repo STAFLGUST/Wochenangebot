@@ -146,6 +146,7 @@ bash tests/oidc/umgebung.sh start && python3 tests/oidc/test_oidc.py; bash tests
 | Python 3.12 | System | CI: `actions/setup-python` mit `3.12` |
 | Python-Pakete | `pip install -r tests/requirements.txt` | fest versioniert: `playwright`, `openpyxl`, `cryptography` |
 | Chromium | `python -m playwright install chromium` | CI: `--with-deps chromium` (inkl. Systempakete) |
+| WebKit, Firefox | `python -m playwright install --with-deps webkit firefox` | nur für `WA_BROWSER=webkit,firefox` (Gruppen `fenster` und `lernen_spielen`); in der CI der Auftrag „Safari und Firefox“ |
 | PHP 8.3 (CLI) | System | CI installiert PHP nicht eigens, sondern nutzt das PHP 8.3 des Runners `ubuntu-24.04` |
 | Node.js | System | für `tests/unit/*.js` und die Syntaxprüfung |
 | faketime | `apt-get install faketime` | feste Uhr des Testservers, nur für die Gruppe `lernen_uebungen` (`UHR` in `tests/run_e2e.py`) |
@@ -328,6 +329,7 @@ Bei jedem Pull Request und jedem Commit auf `main` läuft `.github/workflows/ci.
 - **Sicherheitsprüfungen:** gitleaks über den Verlauf, Trivy für Testabhängigkeiten und Images.
 - **Ende-zu-Ende-Tests:** 2 Speicherarten × 3 Teile, je 4 Gruppen parallel (`WA_JOBS=4`); Pflicht-Check
   „Ende-zu-Ende-Tests“ nur grün, wenn alle sechs Teile grün sind.
+- **Safari und Firefox:** Gruppen `fenster` und `lernen_spielen` in WebKit und Firefox (`WA_BROWSER`), einmal mit Dateien.
 - **Anmeldung über Keycloak (nur CI):** `tests/oidc/` vollständig.
 - Dazu Anwendungs-Image und Betriebsskripte (`tests/deploy/`).
 - Auf `main` werden die schweren Aufträge übersprungen, wenn der PR genau denselben Inhalt schon vollständig geprüft hat

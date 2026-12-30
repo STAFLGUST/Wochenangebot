@@ -90,15 +90,15 @@ a.ci-knopf { text-decoration: none; }
   .ci-tab td[data-t] .ci-unter { flex-basis: 100%; }
 }
 
-/* Fenster */
+/* Fenster: „1 1 auto“ statt „1“, denn ohne feste Höhe rechnet Safari „flex: 1“ als Höhe 0, das Fenster fiel dort auf eine Linie zusammen */
 body.ci dialog.modal { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--r-linie-2); border-radius: 16px; background: var(--r-flaeche); color: var(--r-text);
   box-shadow: var(--r-schatten-menue); font-family: var(--font); }
 body.ci dialog.modal.ci-breit { width: min(940px, calc(100vw - 32px)); }
 body.ci dialog.modal[open] { display: flex; flex-direction: column; animation: none; }
-body.ci .dlg { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+body.ci .dlg { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 body.ci .dlg-head { border-bottom: 1px solid var(--r-linie); }
 body.ci .dlg-head p { color: var(--r-text-2); }
-body.ci .dlg-body { flex: 1; min-height: 0; }
+body.ci .dlg-body { flex: 1 1 auto; min-height: 0; }
 body.ci .dlg-foot { border-top: 1px solid var(--r-linie); align-items: center; }
 .ci-zu { flex: none; width: 36px; height: 36px; border: 0; border-radius: 9px; display: grid; place-items: center; background: transparent; color: var(--r-text-2); cursor: pointer; }
 .ci-zu:hover { background: var(--r-hover); color: var(--r-text); }

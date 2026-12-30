@@ -2,8 +2,9 @@
 KLICK, TITEL = '[data-tu={}]:not([disabled])', '''t => { const e = document.querySelector(innerWidth < 960 ? '.ln-kartekopf b' : '#ln-schritte .jetzt > b'); return !!e && e.textContent === t }'''
 
 
-def spielen(seite, basis, u, von_hand, fotos=None):
-    """Spielt die Übung u durch und liefert None oder den Fehler. von_hand: selbst klicken und tippen statt „Zeig es mir“"""
+def spielen(seite, basis, u, von_hand, fotos=None, finger=False):
+    """Spielt die Übung u durch und liefert None oder den Fehler. von_hand: selbst klicken und tippen statt „Zeig es mir“ · finger: antippen statt klicken"""
+    druecken = lambda e: e.tap() if finger else e.click()
     fehler, breite, nr = [], seite.viewport_size['width'], 0
 
     def anfrage(a):
@@ -14,7 +15,7 @@ def spielen(seite, basis, u, von_hand, fotos=None):
     seite.on('console', lambda m: fehler.append(m.text) if m.text.startswith('Übung:') or 'Content Security Policy' in m.text else None)
     seite.on('pageerror', lambda e: fehler.append('Fehler auf der Seite: ' + str(e)[:200]))
     seite.set_default_timeout(10000)
-    tu = lambda was: seite.locator(KLICK.format(was)).filter(visible=True).first.click()
+    tu = lambda was: druecken(seite.locator(KLICK.format(was)).filter(visible=True).first)
     try:
         seite.goto(f'{basis}/module/lernen/#uebung-{u["id"]}')
         for nr, s in enumerate(u['schritt'], 1):
@@ -29,7 +30,7 @@ def spielen(seite, basis, u, von_hand, fotos=None):
             elif not von_hand or s['art'] in ('datei', 'wahl'):   # Dateiauswahl und Auswahlliste gehören dem Browser
                 tu('zeigen')
             elif s['art'] == 'klick':
-                ziel.click()
+                druecken(ziel)
             else:
                 ziel.fill(s['wert'] if s.get('genau') else 'Eigener Text')
                 if not s.get('genau'): tu('weiter')

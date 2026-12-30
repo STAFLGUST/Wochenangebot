@@ -11,7 +11,8 @@
 (() => {
   const A = window.AUFNAHME, melden = (art, d = {}) => parent.postMessage({ uebung: A.id, art, ...d }, location.origin);
 
-  /* ---------- Speicher des Browsers: leer bis auf das eigene Design ---------- */
+  /* ---------- Speicher des Browsers: leer bis auf das eigene Design; der einmalige Hinweis des Dashboards in Firefox
+     (Startseite) gilt als erledigt, sonst läge er über der Übung ---------- */
   const DESIGN = ['wochenangebot.theme', 'stafl.design', 'stafl.darstellung'], eigen = {};
   for (const k of DESIGN) { try { eigen[k] = localStorage.getItem(k); } catch { eigen[k] = null; } }
   function speicher(start) {
@@ -19,7 +20,7 @@
     return { getItem: (k) => m.get(String(k)) ?? null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(String(k)); },
       clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } };
   }
-  Object.defineProperty(window, 'localStorage', { value: speicher(Object.entries(eigen).filter(([, v]) => v !== null)) });
+  Object.defineProperty(window, 'localStorage', { value: speicher([['stafl.startseite', '{"erledigt":true}'], ...Object.entries(eigen).filter(([, v]) => v !== null)]) });
   Object.defineProperty(window, 'sessionStorage', { value: speicher([]) });
   const wert = (k) => { try { return JSON.parse(eigen[k] || '""') || ''; } catch { return ''; } };
 

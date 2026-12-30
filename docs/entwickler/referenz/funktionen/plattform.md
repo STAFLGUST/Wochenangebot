@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-144 Dateien, 1478 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+145 Dateien, 1479 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -1637,6 +1637,12 @@ _Einheitliches Erscheinungsbild aller Mitarbeiter-Oberflächen (Dashboard, Einga
 - `neue_seite(breite, dunkel)`
 - `als_bereich(pg, bereich)`
 - `umleiten(route)`
+
+## `tests/e2e/test_fenster.py`
+
+_Fenster (<dialog>) aller Seiten_
+
+- `check(n, c, i)`
 
 ## `tests/e2e/test_geo.py`
 

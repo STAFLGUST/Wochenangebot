@@ -607,6 +607,8 @@ Teilaktualisierungen dasselbe Ergebnis liefern wie ein Neuzeichnen. Messen mit P
   mit Klasse `toast` bzw. `…-toast`) liegt als Popover in der obersten Ebene; `theme.js` holt ihn beim Öffnen eines Fensters
   erneut nach oben, damit er nicht hinter dem abgedunkelten Hintergrund verschwindet (Prüfung in `einheit`). Neue Toasts
   deshalb mit `role="status"` und einer Klasse auf `-toast`, unsichtbar über `opacity: 0; pointer-events: none`.
+- In einem Fenster ohne feste Höhe bekommt der Bereich zum Scrollen `flex: 1 1 auto; min-height: 0`, nie `flex: 1`. Safari rechnet
+  `flex: 1` dort als Höhe 0, und das Fenster fällt zusammen. Die Testgruppe `fenster` prüft das auch in Safari und Firefox.
 - `aria-labelledby` jedes Dialogs zeigt auf die `<h2>` im Kopf.
 
 ### Seitenleiste
