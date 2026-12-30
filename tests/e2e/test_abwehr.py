@@ -112,8 +112,8 @@ assert S.call('login', {'username': 'sina', 'password': 'Editor-Zugang-78'})[0] 
 sicht = S.call('sicherheit_abwehr')
 check('„Sicherheit ansehen“ liest, bedient aber nicht', sicht[0] == 200 and all(S.call(a, d)[0] == 403 for a, d in AKT.items()), sicht[1].get('error'))
 st, r = A.call('sicherheit_abwehr')
-check('Ausgangslage: lernt, Stufe normal, sechs Gruppen, Quellen', st == 200 and r['abwehr']['lernt'] and r['abwehr']['stufe'] == 0
-      and len(r['abwehr']['gruppen']) == 6 and {'Mitarbeiterseite', 'Wächter', 'Dateiprüfung', 'Protokoll-Prüfung'} <= {q['name'] for q in r['abwehr']['quellen']}, r)
+check('Ausgangslage: lernt, Stufe normal, sieben Gruppen, Quellen', st == 200 and r['abwehr']['lernt'] and r['abwehr']['stufe'] == 0
+      and len(r['abwehr']['gruppen']) == 7 and {'Mitarbeiterseite', 'Wächter', 'Dateiprüfung', 'Protokoll-Prüfung'} <= {q['name'] for q in r['abwehr']['quellen']}, r)
 
 # ---------- Sammeln ----------
 roh('203.0.113.1', MUSTER)
@@ -516,7 +516,7 @@ with sync_playwright() as p:
         a.goto(BASE + '/module/sicherheit/#abwehr')
         a.wait_for_selector('#tab-abwehr .ab-stufe')
         art = f'{w}px{" dunkel" if dunkel else ""}'
-        check(f'{art}: Stufe, sechs Gruppen und Server, Vorfälle, Merkmale, Wiederholungstäter, Quellen', a.inner_text('.ab-skala li.an strong') == 'Erhöht' and a.locator('.ab-gruppen .sic-karte').count() == 7
+        check(f'{art}: Stufe, sieben Gruppen und Server, Vorfälle, Merkmale, Wiederholungstäter, Quellen', a.inner_text('.ab-skala li.an strong') == 'Erhöht' and a.locator('.ab-gruppen .sic-karte').count() == 8
               and a.locator('.ab-vorfall').count() == 2 and a.locator('[data-merkmal]').count() == 3 and '4' in a.inner_text('#tab-abwehr'))
         check(f'{art}: Text eines Vorfalls wird maskiert', a.locator('.ab-vorfall b').count() == 0 and '<b>' in a.inner_text('.ab-vorfall >> nth=0'))
         check(f'{art}: kein waagrechtes Scrollen', a.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') <= 1)

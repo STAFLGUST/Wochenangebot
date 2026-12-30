@@ -45,6 +45,7 @@ const ABWEHR_ARTEN = [
     'herkunft'   => ['Anfrage von einer fremden Seite', 'zugriff', 'info'],
     'anfrage'    => ['Ungültige Anfrage', 'anfrage', 'info'],
     'fehler'     => ['Interner Fehler', 'technik', 'bad'],
+    'virus'      => ['Schadsoftware in einer hochgeladenen Datei', 'virus', 'bad'],   // lib/virenpruefung.php
     // vom Server gemeldet (lib/server-lage.php), nie aus einer Anfrage
     'ssh'         => ['SSH-Anmeldung am Server', 'server', 'warn'],
     'ssh_fehler'  => ['SSH-Anmeldung am Server gescheitert', 'server', 'info'],
@@ -53,7 +54,7 @@ const ABWEHR_ARTEN = [
     'container'   => ['Container abgestürzt', 'server', 'bad'],
 ];
 const ABWEHR_GRUPPEN = ['angriff' => 'Angriffe', 'abwehr' => 'Abgewehrt', 'anmeldung' => 'Anmeldung', 'zugriff' => 'Unerlaubter Zugriff',
-                        'anfrage' => 'Ungültige Anfragen', 'technik' => 'Interne Fehler'];
+                        'anfrage' => 'Ungültige Anfragen', 'technik' => 'Interne Fehler', 'virus' => 'Schadsoftware'];
 const ABWEHR_TAGE = 30;               // Aufbewahrung der Tagesdokumente
 const ABWEHR_LISTE_MAX = 400;         // Ereignisse je Tag und Seite (Zähler laufen unabhängig davon weiter)
 const ABWEHR_ZUSAMMEN = 600;          // gleiche Ereignisse innerhalb von 10 Minuten zählen als eines

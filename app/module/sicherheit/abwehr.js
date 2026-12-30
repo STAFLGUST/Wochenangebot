@@ -34,7 +34,7 @@
   const serverHtml = (s) => karte(s.stufe, 'Server', esc(s.wert), `${s.zeilen.map((z) => `<span class="ab-zeile">${s.befehl ? '' : punkt(z.stufe)}<span>${esc(z.text)}</span></span>`).join('')}${s.befehl ? `<code class="ab-befehl">${esc(s.befehl)}</code>` : ''}`);
 
   function zeichnen() {
-    const gruppen = A.gruppen.map((g) => karte((g.grenze && g.h1 >= g.grenze) || (g.key === 'technik' && g.h24) ? 'warn' : 'ok', g.label, zahl(g.h24),
+    const gruppen = A.gruppen.map((g) => karte((g.grenze && g.h1 >= g.grenze) || (['technik', 'virus'].includes(g.key) && g.h24) ? 'warn' : 'ok', g.label, zahl(g.h24),
       `in 24 Stunden<br>${zahl(g.t7)} in 7 Tagen<br>${zahl(g.h1)} in der letzten Stunde${g.grenze ? `, auffällig ab ${zahl(g.grenze)}` : ''}`));
     const merkmale = A.merkmale.map((m, i) => `<tr class="${S.rechte.admin ? 'sic-klick' : ''}"${S.rechte.admin ? ` data-merkmal="${i}" tabindex="0"` : ''}><td><div class="sic-nm mono-s">${esc(m.wert)}</div><div class="sub">${esc(m.name)}</div></td><td class="num-s">${zahl(m.adressen)}</td><td>${zustand(m)}</td></tr>`).join('');
     const taeter = A.wiederholung.map((t) => `<tr><td class="mono-s">${esc(t.ip)}${t.cc ? `<div class="sub">${esc(land(t.cc))}</div>` : ''}</td><td class="num-s">${zahl(t.n)}</td><td>${esc(t.grund)}<div class="sub">${esc(sekZeit(t.zuletzt))} Uhr</div></td>${S.rechte.admin ? `<td class="act"><button type="button" class="btn sm" data-ab="sperren" data-ip="${esc(t.ip)}">Sperren …</button></td>` : ''}</tr>`).join('');

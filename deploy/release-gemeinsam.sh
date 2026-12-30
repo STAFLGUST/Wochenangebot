@@ -65,6 +65,8 @@ container_erneuern() { # von nach image(0|1)
     if dienst_da app-mitarbeiter; then DIENSTE="$DIENSTE app-mitarbeiter"; else DIENSTE=app; fi
   fi
   if [ "$3" = 1 ] && dienst_da postausgang; then DIENSTE="$DIENSTE postausgang"; fi
+  # Virenprüfung: beide Dienste lesen ihre Einstellungen nur beim Start
+  if geaendert 'deploy/virenpruefung/.*' && dienst_da virenscanner; then DIENSTE="$DIENSTE virenscanner virensignaturen"; fi
   # shellcheck disable=SC2086  # bewusst mehrere Dienste
   [ -z "$DIENSTE" ] || $COMPOSE up -d --force-recreate $DIENSTE
 }

@@ -109,6 +109,7 @@ Gelesen und geschrieben über `app/api/storage.php` (`store_read`, `store_write`
 | `sperrliste` | Plattformkern | intern | – | – | Gesperrte Adressen |
 | `testpostfach` | Plattformkern | vertraulich | – | angebot | Abgefangene E-Mails der Testumgebung (WA_TESTUMGEBUNG=1) |
 | `verkehr` | Plattformkern | intern | – | – | Live-Verkehr (Ringpuffer) der Schutzzentrale |
+| `virenpruefung` | Plattformkern | intern | – | – | Störung der Virenprüfung (lib/virenpruefung.php): seit wann der Scanner nicht antwortet oder die Signaturen veraltet sind {seit}; leer, wenn alles läuft |
 | `wartung` | Plattformkern | intern | – | – | Heutiger globaler Wartungsmodus der Angebotsseite (nur Kundenfunktionen) |
 | `qs-ablage*` | Qualitätssicherung | intern | – | – | Dateien (Metadaten) der Ordner, externen Dokumente und des Eingangs: je Datei Kennung, Name, Art, Größe, Prüfsumme, hochgeladen (wann, wer), Ziel (Dokument-Kennung oder „eingang“), Unterordner „pfad“, entfernt (wann, wer, Grund); dazu die Prüfsummen endgültig im Eingang gelöschter Dateien (verworfen, begrenzt). Die Dateien selbst liegen in der Dateiablage (lib/dateiablage.php) – Historie: Dateien an Ordnern und externen Dokumenten werden nie gelöscht, nur als „entfernt“ vermerkt (mit Grund); im Eingang endgültig gelöscht (kein Nachweis) |
 | `qs-ablage-zahlen*` | Qualitätssicherung | intern | – | – | Zahl und Bytes der aktiven Dateien je Ziel aus qs-ablage – damit die Startseite des QM-Systems nicht die ganze Liste lesen muss – Historie: keine – abgeleitet, heilt sich bei jedem Schreiben von qs-ablage |

@@ -308,3 +308,16 @@ quelle = "Auftrag des Inhabers 29.12.2026"
 status = "verbindlich"
 version = 1
 seit = "2026-12-29"
+
+[[regel]]
+id = "GR-113"
+titel = "Hochgeladene Dateien nur nach Virenprüfung speichern"
+beschreibung = "Jede Datei, die ein Nutzer hochlädt, geht durch ablage_teil() (lib/dateiablage.php) und dort vor dem Speichern durch die Virenprüfung (lib/virenpruefung.php, ClamAV). Kein Modul speichert hochgeladene Dateien auf einem anderen Weg. Gespeichert wird nur, was vollständig geprüft und ohne Fund ist. Antwortet der Scanner nicht, wird nichts gespeichert; ausgenommen, ein Administrator hat die Pflicht unter Sicherheit → Einstellungen abgeschaltet – dann steht jede ungeprüfte Datei im Protokoll. Einen Fund speichert die Plattform nie. Der Scanner läuft ohne Internet und ohne Zugriff auf den Datenordner; nur app-mitarbeiter erreicht ihn."
+verantwortlich = "plattform"
+module = ["plattform", "sicherheit", "qs", "containerimport", "hausmeister"]
+daten = ["sicherheit", "virenpruefung", "abwehr-lage"]
+tests = ["e2e:virenpruefung", "datei:tests/deploy/test_virenpruefung.sh", "datei:deploy/anmeldung/pruefen.sh"]
+quelle = "Auftrag des Inhabers 30.12.2026"
+status = "verbindlich"
+version = 1
+seit = "2026-12-30"

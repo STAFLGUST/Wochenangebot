@@ -27,10 +27,14 @@ flowchart TB
     subgraph postnetz [Netz postausgang]
       P[postausgang<br/>E-Mail-Versand]
     end
+    subgraph viren [Netz viren, ohne Internet]
+      VS[virenscanner<br/>prüft hochgeladene Dateien]
+    end
     C --> A
     C --> AM
     C --> KC
     AM --> KC
+    AM --> VS
     KC --> DB
     A --> D1[(daten/)]
     AM --> D1
@@ -58,6 +62,7 @@ flowchart TB
 | Keycloak | Prüft Passwort und zweiten Faktor. Vergibt **keine** Rechte in der Plattform | [ADR-003](../plattform/adr-003-domains-anmeldung.md) |
 | API-Einstieg | Prüft jede Anfrage in fester Reihenfolge, bevor eine Aktion läuft | [Kapitel 3.1](../entwickler/03-server.md#31-ablauf-einer-anfrage) |
 | `postausgang` | Verschickt E-Mails und bestimmt die Empfänger selbst | [ADR-007](../plattform/adr-007-kundencontainer.md) |
+| `virenscanner`, `virensignaturen` | Prüfen jede hochgeladene Datei vor dem Speichern bzw. holen die Signaturen dafür | [modul-sicherheit.md, 13](../plattform/modul-sicherheit.md#13-virenprüfung-dezember-2026) |
 | Modul Sicherheit | Lagebild, Abwehrzentrale, Firewall, Notfallmodus, Einstellungen | [modul-sicherheit.md](../plattform/modul-sicherheit.md) |
 | CI und Release | Prüfen jeden Stand und lassen nur freigegebene Commits auf den Server | [release-freigabe.md](../release-freigabe.md) |
 
@@ -122,6 +127,7 @@ Manche Kontrollen sperren bei einer Störung alles, andere lassen bewusst durch.
 | Sicherung scheitert vor Release oder Updates | **sperrt:** kein Release, keine Updates | Ohne Sicherung kein Rückweg |
 | Schlüssel von bunny.net fehlt in `.env` | **lässt durch:** Caddy prüft nicht mehr | Ein Tippfehler soll nicht alle Seiten abschalten. Die Netzsperre wirkt weiter. |
 | Länderdatenbank fehlt | **lässt durch:** keine Ländersperre | Sonst wären alle ausgesperrt |
+| Virenscanner antwortet nicht | **sperrt:** kein Hochladen, bis er antwortet oder ein Administrator die Pflicht abschaltet | Eine ungeprüfte Datei darf nicht unbemerkt in die Ablage |
 | Datenleck-Prüfung oder Bedrohungsliste nicht erreichbar | **lässt durch:** Prüfung entfällt bzw. alter Stand gilt | Ein fremder Dienst darf die Anmeldung nicht anhalten |
 
 ## Daten und Geheimnisse

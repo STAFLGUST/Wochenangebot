@@ -76,6 +76,7 @@ Die Schreibweise ist dieselbe wie in `regeln/katalog.toml`:
 | SR-403 | Hochgeladene Dateien liefert nur eine Aktion mit Rechteprüfung aus. Der Datenordner ist über das Web nicht erreichbar. | V5, V14 | `e2e:qs_ablage` |
 | SR-404 | Jeder Abruf eines fremden Dienstes hat Gesamtfrist und Mengengrenze und folgt höchstens einer Weiterleitung. Eine abgeschnittene Antwort ersetzt nie den bisherigen Stand. | V4, V15 | `e2e:containerimport_hafen`, `e2e:containerimport_whisp`; Regeln in [03-server.md, 3.8](../entwickler/03-server.md#38-sicherheitsfunktionen-im-überblick) |
 | SR-405 | E-Mails gehen nur an Empfänger, die der Server selbst bestimmt. Die Kundenseite kann nur Aufträge ablegen. | V2 | `e2e:postausgang`, `e2e:kunden_mail` |
+| SR-406 | Jede hochgeladene Datei wird vor dem Speichern auf Schadsoftware geprüft (GR-113). Der Scanner hat weder Internet noch Zugriff auf die Daten. | V5 | `e2e:virenpruefung`, `datei:tests/deploy/test_virenpruefung.sh` |
 
 ## 5. Daten und Geheimnisse
 

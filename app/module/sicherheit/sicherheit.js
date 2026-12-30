@@ -1129,7 +1129,7 @@
 
   /* ======================= Einstellungen & Vorlagen ======================= */
   const SEC_LABEL = { twofa: 'Zwei-Faktor-Pflicht', pwMin: 'Passwort-Mindestlänge', pwComplex: 'Passwort-Komplexität', pwLeak: 'Datenleck-Prüfung', idleMinutes: 'Abmeldung nach Inaktivität (Min.)',
-    lockAfter: 'Kontosperre nach Fehlversuchen', lockMinutes: 'Kontosperre (Min.)', bestaetigungMinuten: 'Passwortbestätigung gilt (Min.)' };
+    lockAfter: 'Kontosperre nach Fehlversuchen', lockMinutes: 'Kontosperre (Min.)', bestaetigungMinuten: 'Passwortbestätigung gilt (Min.)', virenPflicht: 'Dateien nur nach Virenprüfung speichern' };
   const FW_LABEL = { waf: 'Firewall', autoSperre: 'Automatische Sperre', treffer: 'Treffer bis zur Sperre', sperrMinuten: 'Sperrdauer', fehlerLimit: 'Fehlerbremse', feed: 'Bedrohungsliste', lernen: 'Lernende Abwehr', mitschnittMinuten: 'Mitschnitt (Min.)' };
   const TWOFA = { off: 'freiwillig', admins: 'für Administratoren', all: 'für alle Zugänge' };
   const wertText = (k, v) => (typeof v === 'boolean' ? (v ? 'an' : 'aus') : k === 'twofa' ? TWOFA[v] || v : k === 'sperrMinuten' ? DAUER[v] || v + ' Min.' : k === 'waf' && S.fw ? S.fw.modi[v] || v : String(v ?? '—'));
@@ -1159,6 +1159,8 @@
           ['gilt für', St.geoScope === 'all' ? 'die ganze Seite' : 'den Eingabebereich'], ['Länderdaten', G ? `Stand ${esc(datum(G.date + 'T12:00:00Z'))}` : '<span class="sic-pille bad">fehlen</span>']],
           `<button type="button" class="btn sm" data-e="geo-update">${icon('download')}Länderdaten aktualisieren</button>`, 'e-geo')}
         ${zusammen('Passwortbestätigung', [['gilt', `${St.bestaetigungMinuten || 5} Minuten`], ['Aktionen', `${zahl((d.bestaetigung || []).length - aus)} mit Bestätigung${aus ? ` · <strong>${aus} ohne</strong>` : ''}`]], '', 'e-bst')}
+        ${zusammen('Virenprüfung', [['Status', `<span class="sic-pille ${{ ok: 'ok', warn: 'warn', bad: 'bad' }[d.viren.stufe] || ''}">${esc(d.viren.wert)}</span> ${esc(d.viren.text)}`],
+          ['Bei einer Störung', St.virenPflicht ? 'Hochladen gesperrt' : '<strong>Dateien werden ungeprüft gespeichert</strong>']], '', 'e-viren')}
         ${B ? zusammen('Wochenbericht', [['Versand', B.an ? `<span class="sic-pille ok">an</span> jeden ${esc(B.tage[B.tag])}` : '<span class="sic-pille">aus</span>'],
           ['Empfänger', B.empfaenger.length ? esc(B.empfaenger.join(', ')) : '<span class="sic-pille bad">keine eingetragen</span>']],
           `<button type="button" class="btn sm" data-bericht>${icon('bericht')}Bericht ansehen</button>`, 'e-bericht') : ''}
@@ -1175,6 +1177,7 @@
     if (a === 'e-ip') ipDialog();
     if (a === 'e-geo') geoDialog();
     if (a === 'e-bst') bstDialog();
+    if (a === 'e-viren') virenDialog();
     if (a === 'e-bericht') berichtEinstellen();
     if (a === 'export') lauf(b, async () => { const r = await api('fw_export'); herunterladen(`sicherheitseinstellungen-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(r.export, null, 2), 'application/json'); toast('Einstellungen exportiert.'); });
     if (a === 'import') importDialog();
@@ -1270,6 +1273,13 @@
       const zentral = ['pwMin', 'pwComplex', 'lockAfter', 'lockMinutes'].some((k) => neu[k] !== St[k]);
       await secSpeichern(neu, zentral ? 'Sicherheitseinstellungen gespeichert. Für die zentrale Anmeldung in der Serverkonsole übernehmen: sh deploy/anmeldung/konten.sh richtlinien' : 'Sicherheitseinstellungen gespeichert.');
     } });
+  }
+  function virenDialog() {
+    dialog(`${dKopf('Virenprüfung', 'Jede hochgeladene Datei wird geprüft, bevor sie gespeichert wird')}<div class="sic-dinhalt">
+        <label class="sic-check"><input type="checkbox" id="vi-pflicht"${S.sec.settings.virenPflicht ? ' checked' : ''}><span>Dateien nur nach der Virenprüfung speichern</span></label>
+        <p class="sic-hinweis">Bei einer Störung des Scanners lässt sich dann solange nichts hochladen. Dauert sie länger, nehmen Sie den Haken heraus: Dateien werden während der Störung ungeprüft gespeichert und im Protokoll vermerkt. Schadsoftware wird immer abgelehnt.</p></div>
+      ${dFuss(`<button type="button" class="btn" data-d="zu">Abbrechen</button><button type="submit" class="btn primary">${icon('check')}Speichern</button>`)}`,
+    { handler: async (a) => { if (a === 'submit') await secSpeichern({ virenPflicht: $('#vi-pflicht', dlg).checked }, 'Virenprüfung gespeichert.'); } });
   }
   function ipDialog() {
     const St = S.sec.settings;
@@ -1526,7 +1536,8 @@
   const MV_ENTW = { geplant: 'Geplant', in_entwicklung: 'In Entwicklung', in_pruefung: 'In Prüfung', fertig: 'Fertig' };
   const MV_FREI = { keine: 'Nicht freigegeben', test: 'Testbetrieb (nur Tester)', produktiv: 'Produktiv', deaktiviert: 'Deaktiviert' };
   const DIAG = [['storage', 'Datenablage prüfen', 'Lesbarkeit und Unversehrtheit aller Datensätze'], ['mail', 'E-Mail-Verbindung prüfen', 'Verbindung und Anmeldung am Mailserver, ohne E-Mail'],
-    ['files', 'Dateien und Speicher', 'Schreibrechte, Schreibschutz, freier Speicher'], ['php', 'PHP-Umgebung', 'Version, Erweiterungen, Grenzwerte, Serverzeit']];
+    ['files', 'Dateien und Speicher', 'Schreibrechte, Schreibschutz, freier Speicher'],
+    ['viren', 'Virenprüfung testen', 'Prüft eine harmlose Testdatei, die jeder Virenscanner erkennt'], ['php', 'PHP-Umgebung', 'Version, Erweiterungen, Grenzwerte, Serverzeit']];
   const mbZahl = (n) => window.STAFL_FORMAT.zahl(n / 1024 / 1024, 1, 1);
   const gbZahl = (n) => window.STAFL_FORMAT.zahl(n / 1024 ** 3, 1, 1);
   const syBis = (w) => (w && w.until ? `${esc(zeit(w.until))} Uhr` : '<span class="sub">offen</span>');

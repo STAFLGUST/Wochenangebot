@@ -547,7 +547,7 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
 .ab-skala li.an { color: var(--sic-text); border-color: currentColor; }
 .ab-skala li.an.ok { background: var(--sic-ok-bg); } .ab-skala li.an.warn { background: var(--sic-warn-bg); } .ab-skala li.an.bad { background: var(--sic-bad-bg); }
 .sic-karten.ab-gruppen { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.ab-gruppen .sic-karte:last-child { grid-column: 1 / -1; }   /* Server */
+.ab-gruppen .sic-karte:last-child { grid-column: 2 / -1; }   /* Server: neben der siebten Gruppe (Schadsoftware) */
 .ab-zeile { display: flex; gap: 8px; align-items: baseline; margin-top: 4px; overflow-wrap: anywhere; }
 .ab-zeile .sic-punkt { width: 8px; height: 8px; }
 .ab-befehl { display: block; margin-top: 8px; font: 500 13px/1.5 var(--mono); color: var(--sic-text); overflow-wrap: anywhere; user-select: all; }
@@ -564,6 +564,7 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
 @media (max-width: 1280px) { .sic-oben { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .sic-konsole { grid-column: 1 / -1; } }
 @media (max-width: 1100px) {
   .sic-karten, .sic-karten.vier, .sic-karten.ab-gruppen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ab-gruppen .sic-karte:nth-last-child(-n+2) { grid-column: 1 / -1; }
   .sic-zwei, .sic-zwei.breit-links, .sic-oben { grid-template-columns: 1fr; }
   .sic-uhr { display: none; }
   .sic-vorlagen { grid-template-columns: 1fr; }

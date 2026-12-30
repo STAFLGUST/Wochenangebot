@@ -198,7 +198,7 @@ Administratoren Sitzungen beenden. Kunden haben ein eigenes Register `kundensitz
 **`sicherheit`**: Sicherheitseinstellungen, gelesen über `sec()` mit `SEC_DEFAULTS`: `twofa` (`off`, `admins`,
 `all`), `pwMin`, `pwComplex`, `pwLeak`, `idleMinutes`, `ipEnabled`, `adminIps`, `lockAfter`, `lockMinutes`,
 `geoEnabled`, `geoMode` (`block`/`allow`), `geoCountries`, `geoScope` (`admin`/`all`), `bestaetigungAus`,
-`bestaetigungMinuten`. Geschrieben nur über `sec_clean` (schützt u. a. vor Selbstaussperrung).
+`bestaetigungMinuten`, `virenPflicht` (Dateien nur nach der Virenprüfung speichern, GR-113). Geschrieben nur über `sec_clean` (schützt u. a. vor Selbstaussperrung).
 
 **`module`**: Laufzeitzustand je Oberfläche (`lib/module.php`):
 

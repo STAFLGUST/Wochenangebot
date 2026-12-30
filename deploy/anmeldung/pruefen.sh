@@ -206,7 +206,7 @@ elif was == 'kunden-dateien':
                           '/etc/apache2/conf-enabled/zz-kunde.conf'}, ziele(app)
     assert all(v.get('read_only') for v in app['volumes'] if v['target'] != '/var/www/html/data'), app['volumes']
 elif was == 'kunden-netz':
-    assert set(app['networks']) == {'kunde'} and set(ma['networks']) == {'intern'}   # Kundenseite nicht mehr in „default“
+    assert set(app['networks']) == {'kunde'} and set(ma['networks']) == {'intern', 'viren'}   # Kundenseite nicht mehr in „default“
     assert d['networks']['kunde'].get('internal') is True   # Kundenseite ohne Ausgang ins Internet (Härtung)
     assert set(s['keycloak']['networks']) == {'intern', 'anmeldung'} and {'default', 'edge', 'intern', 'kunde'} <= set(s['caddy']['networks'])
     assert d['networks']['intern'].get('internal') is not True   # Ausgang (Postfach, Keycloak-Metadaten) bleibt möglich
@@ -239,6 +239,20 @@ elif was == 'datentrennung':
     assert 'WA_DATEN_INTERN' not in app['environment'] and not [x for x in app.get('volumes', []) if 'daten-intern' in x.get('source', '')]
     assert ma['environment']['WA_DATEN_INTERN'] == '/var/www/daten-intern' and '/var/www/daten-intern' in ziele(ma)
     assert all(not x['target'].startswith('/var/www/html/') or x['target'] == '/var/www/html/data' for s2 in (ma, s['postausgang']) for x in s2['volumes'] if 'daten-intern' in x.get('source', ''))
+elif was == 'virenpruefung':
+    # GR-113: Dateien prüft ein Dienst ohne Internet, ohne Datenordner und ohne Geheimnisse, erreichbar nur für app-mitarbeiter; die
+    # Signaturen holt ein zweiter, der keine Datei sieht. Verhalten mit echtem ClamAV: tests/deploy/test_virenpruefung.sh
+    v, h = s['virenscanner'], s['virensignaturen']
+    assert ma['environment']['WA_VIRENPRUEFUNG'] == 'virenscanner:3310' and 'WA_VIRENPRUEFUNG' not in app['environment']
+    assert {n for n, x in s.items() if 'viren' in (x.get('networks') or {})} == {'app-mitarbeiter', 'virenscanner'} and set(v['networks']) == {'viren'}
+    assert d['networks']['viren'].get('internal') is True and {n for n, x in s.items() if 'signaturen' in (x.get('networks') or {})} == {'virensignaturen'}
+    for x, nur_lesen in ((v, True), (h, False)):
+        assert x['image'] == v['image'] and x.get('user') == 'clamav' and x.get('read_only') is True and x.get('cap_drop') == ['ALL'] and not x.get('cap_add')
+        assert x.get('security_opt') == ['no-new-privileges:true'] and not x.get('ports') and not x.get('environment') and not x.get('privileged')
+        assert int(x['mem_limit']) > 0 and float(x['cpus']) > 0 and int(x['pids_limit']) > 0 and x['restart'] == 'unless-stopped'
+        ein = {y['target']: y for y in x['volumes']}
+        assert set(ein) == {'/var/lib/clamav', '/etc/stafl'} and ein['/etc/stafl']['read_only'] and bool(ein['/var/lib/clamav'].get('read_only')) is nur_lesen, ein
+    assert not [n for n, x in s.items() if set(x.get('depends_on') or {}) & {'virenscanner', 'virensignaturen'}]   # eine Störung hält nichts anderes auf
 elif was == 'postausgang-dienst':
     p = s['postausgang']; e = p['environment']
     assert p['image'] == app['image'] and p.get('pull_policy') == 'never' and not p.get('build') and p.get('user') == 'www-data'
@@ -261,6 +275,7 @@ pruefe_json mitarbeiter-vollstaendig && ok "app-mitarbeiter: gleiches Image, all
 pruefe_json postausgang-kunde && ok "Postausgang: Kundenseite ohne Postfach-Werte und ohne Schlüsselordner, legt nur ab (ADR-007)" || nein "Postausgang: Kundenseite kennt das Postfach"
 pruefe_json datentrennung && ok "Datentrennung: daten-intern nur in app-mitarbeiter und postausgang (außerhalb der Webwurzel), nie in der Kundenseite" || nein "Datentrennung: Einbindung von daten-intern"
 pruefe_json postausgang-dienst && ok "Postausgang: eigener Dienst, gleiches Image, www-data, nur lesbar, kein Port, eigenes Netz, Postfach und Schlüssel nur lesend" || nein "Dienst postausgang"
+pruefe_json virenpruefung && ok "Virenprüfung: Scanner nur für app-mitarbeiter, ohne Internet, Datenordner und Geheimnisse; Signaturen holt ein eigener Dienst" || nein "Dienste der Virenprüfung"
 rm -f "$MIT" "$OHNE"
 
 # ── 3. Anwendungs-Image mit der Betriebskonfiguration ──

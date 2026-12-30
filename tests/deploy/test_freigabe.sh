@@ -384,6 +384,12 @@ printf '{"release":"%s","ci_ok":["%s"]}' "$OA_SHA" "$OA_SHA" > "$T/state.json"
 lauf || true
 ok "Apache-Konfiguration beider Seiten geändert (kunde-apache.conf, apache-oidc.conf): beide neu erstellt, sonst nichts" '[ "$(kopf)" = "$OA_SHA" ] \
   && [ "$(grep "^compose up" "$T/out.txt")" = "compose up -d --force-recreate app app-mitarbeiter" ]'
+# Einstellungen der Virenprüfung (deploy/virenpruefung): die beiden Dienste lesen sie nur beim Start
+OA_SHA=$(commit viren-conf x "mkdir -p '$T/src/deploy/virenpruefung'; echo '# geändert' >> '$T/src/deploy/virenpruefung/clamd.conf'")
+printf '{"release":"%s","ci_ok":["%s"]}' "$OA_SHA" "$OA_SHA" > "$T/state.json"
+lauf || true
+ok "Einstellungen der Virenprüfung geändert: nur ihre beiden Dienste neu erstellt" '[ "$(kopf)" = "$OA_SHA" ] && [ "$(st ok)" = True ] \
+  && [ "$(grep "^compose up" "$T/out.txt")" = "compose up -d --force-recreate virenscanner virensignaturen" ]'
 # Mitarbeiter-Hosts antworten nach dem Einspielen nicht (eigener Container ausgefallen): zurück, obwohl die Kundenseite antwortet
 MT_SHA=$(commit ma-tot x "echo '<!-- ma -->' >> '$T/src/app/index.html'")
 printf '{"release":"%s","ci_ok":["%s"]}' "$MT_SHA" "$MT_SHA" > "$T/state.json"

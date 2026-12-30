@@ -191,6 +191,7 @@ SUITES['abwehr_zentral'] = (8790, 'data-seed', True, {   # Ereignisse der zentra
     'WA_KONTEN_URL': 'http://127.0.0.1:{AUX}', 'OIDC_SECRET_KONTEN': 'nur-fuer-den-test'})
 SUITES['abwehr'] = (8790, 'data-seed', True)   # Abwehrzentrale: Ereignisse sammeln, daraus lernen, Abwehrstufe (lib/abwehr.php, lib/abwehr-waechter.php)
 SUITES['server_ereignisse'] = (8790, 'data-seed', True)   # Meldungen des Servers im Sicherheitszentrum (lib/server-lage.php); die Serverseite prüft tests/deploy/test_server_ereignisse.sh
+SUITES['virenpruefung'] = (*SUITES['bestellung'][:3], {**SUITES['bestellung'][3], 'WA_VIRENPRUEFUNG': '127.0.0.1:{AUX}', 'PHP_CLI_SERVER_WORKERS': '4'})   # Virenprüfung hochgeladener Dateien (lib/virenpruefung.php, GR-113); nachgebauter Scanner, Test-Mailserver
 SUITES['sicherheit_bereitschaft'] = SUITES['bestellung']   # Leitfaden, Probealarm, Wochenbericht, ungenutzte Zugänge (lib/bereitschaft.php); Test-Mailserver
 # Gruppe → zusätzliche Umgebungsvariablen für den PHP-Server (4. Eintrag, optional)
 
@@ -222,6 +223,7 @@ GEWICHT = {
     'sicherheit_modul': 40,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'notfall': 25,   # geschätzt (Oktober 2026), noch ohne CI-Median
     'abwehr_zentral': 25,   # geschätzt (Dezember 2026), noch ohne CI-Median
+    'virenpruefung': 15,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'abwehr': 60,   # geschätzt (Dezember 2026), noch ohne CI-Median
     'server_ereignisse': 20,   # gemessen lokal (Dezember 2026), noch ohne CI-Median
     'sicherheit_bereitschaft': 45,   # geschätzt (Oktober 2026), noch ohne CI-Median

@@ -7,6 +7,7 @@ offen, der Lieferweg nennt den vorgezogenen Tag, ein eigener Text ohne Freitag b
 als „heute“; am Donnerstag ist KW 1 geschlossen: der fällige Dauerauftrag ist bestellt, der Wochenabschluss zeigt KW 1, abgefragt
 wird KW 2 mit dem üblichen Freitag; Oberfläche 1280 und 390 px ohne waagerechtes Scrollen und ohne JavaScript-Fehler. Nur erfundene Testdaten."""
 import os
+import signal
 import subprocess
 import time
 import urllib.request
@@ -107,7 +108,7 @@ try:
     check('Woche: geschlossen, Dauerauftrag mit Herkunft „auto“', w['bestellschluss'] is True and maerkte['Dauerdorf']['antwort']['auto'] is True and maerkte['Dauerdorf']['antwort']['mengen'] == {'rb': 2})
     punkt = next((x for x in M.call('start_heute')[1].get('punkte', []) if x.get('modul') == 'rewe'), {})
     check('Startseite: KW 2, Bestellschluss am Freitag, 08.01., ohne Zusatz', punkt.get('datum') == '2027-01-08' and punkt.get('detail') == 'Wochenabfrage KW 2/2027 · Bestellschluss 08.01.', punkt)
-finally:
-    srv.terminate(); srv.wait(timeout=10); log.close()
+finally:   # ganze Prozessgruppe: faketime startet PHP als Kindprozess, der sonst weiterläuft und den Port für die nächste Gruppe belegt
+    os.killpg(srv.pid, signal.SIGTERM); srv.wait(timeout=10); log.close()
 
 print(f'{sum(res)}/{len(res)} passed')

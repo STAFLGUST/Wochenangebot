@@ -162,6 +162,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `sicherheit.php` | plattform | Sicherheitseinstellungen, Länder-/IP-Sperre, Zwei-Faktor, Sitzungsregister, Wartungsmodus |
 | `sitzung.php` | plattform | Mitarbeiter-Sitzung, Rollen, Passwortbestätigung, CSRF |
 | `startseite.php` | plattform | Startseite des Dashboards (Gestaltung „C2“) |
+| `virenpruefung.php` | plattform | Virenprüfung (Plattformkern, GR-113): prüft jede hochgeladene Datei mit ClamAV, bevor die Dateiablage sie speichert (Aufruf: ablage_teil in lib/dateiablage.php – der einzige Weg, auf dem Dateien von Nutzern in die … |
 
 ## `app/api/module/angebot/`
 
@@ -706,6 +707,13 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `herkunft.geojson` | plattform | – |
 | `landmark.py` | plattform | LandMark-Daten (Land indigener Völker und lokaler Gemeinschaften, landmarkmap.org, CC BY 4.0) für den Abgleich der Farmer im Container-Import |
 
+## `deploy/virenpruefung/`
+
+| Datei | Modul | Inhalt |
+| --- | --- | --- |
+| `clamd.conf` | plattform | Virenscanner clamd (Dienst „virenscanner“, deploy/anmeldung/docker-compose.anmeldung.yml). |
+| `freshclam.conf` | plattform | Signaturen für den Virenscanner holen (Dienst „virensignaturen“, deploy/anmeldung/docker-compose.anmeldung.yml): alle zwei Stunden nachsehen. |
+
 ## `docs/`
 
 | Datei | Modul | Inhalt |
@@ -886,6 +894,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_speicher.sh` | plattform | Test von deploy/speicher.sh – mit Platzhalter für docker, in einem Wegwerf-Ordner. |
 | `test_sqlite_http.sh` | plattform | Exercise real production PHP image and Apache, not the built-in test server. |
 | `test_updates_zusammenfuehren.sh` | plattform | Test von .github/scripts/updates-zusammenfuehren.sh (Container-Updates ohne Klick): echtes Git mit eigenem „origin“, Ersatz für gh. |
+| `test_virenpruefung.sh` | plattform | Virenprüfung (GR-113) mit dem echten ClamAV – Einstellungen genau aus deploy/anmeldung/docker-compose.anmeldung.yml und deploy/virenpruefung/. |
 | `test_zwischenspeichern.py` | plattform | Browser-Zwischenspeicher (Caddyfile, Abschnitt „zwischenspeichern“) mit echtem Caddy in der Fassung des Betriebs. |
 
 ## `tests/e2e/`
@@ -1033,6 +1042,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_users.py` | plattform | Testgruppe users: Mitarbeiterzugänge – Rollen, serverseitige Rechte, Protokoll, Sperren und Zwei-Faktor-Pflicht je Nutzer. |
 | `test_versand.py` | versand | Modul Versand (app/module/versand/, Oberfläche versand.intern, Auftrag des Inhabers 13.11.2026) |
 | `test_vertreter.py` | verwaltung | Stammdaten → Vertreter (Liste aus der Warenwirtschaft) und die Felder „Vertreter“ und „Vertreter 2“ in den Kunden |
+| `test_virenpruefung.py` | sicherheit | Virenprüfung hochgeladener Dateien (GR-113, app/api/lib/virenpruefung.php). |
 | `test_vkgruppen.py` | verwaltung | Stammdaten → VK-Gruppen und Import der Artikelstammdaten (CSV-Export der Warenwirtschaft) |
 | `test_wartung.py` | angebot | Wartungsmodus und erweiterte Übersicht im Eingabebereich. |
 | `test_web_app.py` | angebot | Web-App (zum Home-Bildschirm) |

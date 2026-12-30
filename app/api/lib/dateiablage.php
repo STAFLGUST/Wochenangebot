@@ -15,6 +15,8 @@ declare(strict_types=1);
    noch schreiben werden (gebucht beim ersten Teil, unter einer Sperre); je Nutzer höchstens ABLAGE_OFFEN_JE_NUTZER unvollständige Uploads. Ein ZIP-Archiv darf keine Einträge
    gesperrter Arten enthalten (ohne Entpacken: Verzeichnis, lokale Köpfe, Unicode-Pfad; höchstens ABLAGE_ZIP_EINTRAEGE_MAX) – geprüft
    beim letzten Teil, also auch für fertige Uploads, die erst ablage_fertig_ablegen() übernimmt.
+   Virenprüfung (GR-113, lib/virenpruefung.php): ebenfalls beim letzten Teil. Eine Datei mit Fund, eine nicht vollständig prüfbare und –
+   solange der Scanner nicht antwortet – jede Datei wird verworfen, bevor sie in der Ablage liegt.
    Vom Server erzeugte Dateien (z. B. aus einer Vorlage ausgefüllt) legt ablage_ablegen() ab, ablage_kopieren() legt eine Datei
    unter neuer Kennung ab (z. B. in eine neue Version; fester Verweis, da Ablage-Dateien sich nie ändern), ablage_lesen()
    liefert den Inhalt (nur bis ABLAGE_LESEN_MAX). Downloads geben die Sitzung vor dem Senden frei.
@@ -367,7 +369,13 @@ function ablage_teil(string $bereich, string $nutzerId, array $ziel, array $b, b
         $sha = (string)hash_file('sha256', $teilPfad);
         if ($meta['sha256'] !== '' && !hash_equals($meta['sha256'], $sha)) throw new InvalidArgumentException('Die Datei kam beschädigt an (Prüfsumme). Bitte erneut hochladen.');
         if (!ablage_inhalt_passt($teilPfad, $meta['art'])) throw new InvalidArgumentException('Der Inhalt passt nicht zur Dateiendung „.' . $meta['art'] . '“.');
-        if ($meta['art'] === 'zip') ablage_zip_pruefen($teilPfad);   // vor „fertig“: auch gebündelte Uploads (ablage_fertig_ablegen)
+        // vor „fertig“, damit beides auch für gebündelte Uploads gilt (ablage_fertig_ablegen)
+        if ($meta['art'] === 'zip') ablage_zip_pruefen($teilPfad);
+        // Der Scanner braucht für eine große Datei bis zu einer Minute. Solange dürfen andere Uploads weiterlaufen: Stand vermerken – ein
+        // wiederholter letzter Teil passt dann nicht mehr zu „naechster“ – und die Sperre freigeben.
+        if (file_put_contents("$ordner/$upload-meta.tmp", json_encode($meta), LOCK_EX) === false) throw new RuntimeException('Ablage nicht beschreibbar');
+        if (is_resource($sperre)) fclose($sperre);
+        viren_pruefen($teilPfad, (string)$meta['name'], $bereich);
         $meta['sha256'] = $sha; $meta['fertig'] = true;
         if (file_put_contents("$ordner/$upload-meta.tmp", json_encode($meta), LOCK_EX) === false) throw new RuntimeException('Ablage nicht beschreibbar');
     } catch (Throwable $e) {

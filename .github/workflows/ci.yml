@@ -238,6 +238,8 @@ jobs:
             docker pull -q "$img" >/dev/null
           done
           bash deploy/anmeldung/pruefen.sh
+      - name: Virenprüfung (GR-113) mit echtem ClamAV – Einstellungen des Betriebs, Testvirus, Grenzen, Härtung
+        run: bash tests/deploy/test_virenpruefung.sh
       - name: Trivy installieren
         run: |
           curl -sSLf -o /tmp/tv.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"

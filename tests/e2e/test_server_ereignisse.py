@@ -71,7 +71,7 @@ t = int(time.time())
 
 # ---------- Ohne Einrichtung ----------
 k = abwehr()
-check('ohne Einrichtung: Karte und Quelle nennen den Befehl, die sechs Gruppen bleiben', len(k['gruppen']) == 6 and k['server']['wert'] == 'noch nicht eingerichtet'
+check('ohne Einrichtung: Karte und Quelle nennen den Befehl, die sieben Gruppen bleiben', len(k['gruppen']) == 7 and k['server']['wert'] == 'noch nicht eingerichtet'
       and k['server']['befehl'] == 'sh /opt/wochenangebot/deploy/server-ereignisse.sh einrichten' and quelle()['stufe'] == 'info' and k['server']['befehl'] in quelle()['text'], k['server'])
 
 # ---------- Gewöhnliche Meldung ----------
@@ -199,9 +199,9 @@ with sync_playwright() as p:
 
     def bild(a, name):
         a.goto(BASE + '/module/sicherheit/#lage'); a.goto(BASE + '/module/sicherheit/#abwehr'); a.reload()
-        a.wait_for_selector('.ab-gruppen .sic-karte:nth-child(7)')
+        a.wait_for_selector('.ab-gruppen .sic-karte:last-child')
         a.screenshot(path=os.path.join(SH, f'server_{name}.png'), full_page=True)
-        return a.inner_text('.ab-gruppen .sic-karte:nth-child(7)')
+        return a.inner_text('.ab-gruppen .sic-karte:last-child')
 
     seiten = {f'{w}{"_dunkel" if d else ""}': seite(w, h, d) for w, h, d in ((1280, 900, False), (1280, 900, True), (390, 820, False), (390, 820, True))}
     melden('platte 62 248', 'neustart 0', 'pruefung 0')

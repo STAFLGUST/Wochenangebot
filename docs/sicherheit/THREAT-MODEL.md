@@ -77,7 +77,7 @@ Die Schutzklasse jedes einzelnen Dokuments steht in [`regeln/datenverantwortung.
 | T08 | Ein eingeschleustes Skript läuft im Browser eines Mitarbeiters. | T, E | A3, A7 → W1, W3 | SR-304, SR-305 | gering |
 | T09 | Ein Angreifer führt Code auf der **Kundenseite** aus. | E | A1, A2 → W3, W7 | SR-503, SR-602, SR-603. Was er dann noch kann, steht in [ADR-007, „Wirkung“](../plattform/adr-007-kundencontainer.md#wirkung). | gering |
 | T10 | Ein Angreifer führt Code auf der **Mitarbeiterseite** aus. | E | A2, A4 → W1 bis W6 | SR-101 (Anmeldung davor), SR-401, SR-602. Dieser Container hat alle internen Daten und einen Ausgang ins Internet. | mittel |
-| T11 | Eine hochgeladene Datei enthält Schadcode. | T, E | A4, A7 → W6 | SR-401 bis SR-403. Einen Virenscanner gibt es nicht; Office-Dateien mit Makros sind erlaubt. | mittel |
+| T11 | Eine hochgeladene Datei enthält Schadcode. | T, E | A4, A7 → W6 | SR-401 bis SR-403, SR-406. Neue Schadsoftware erkennt der Scanner nicht immer, Dateien mit Kennwort kann er nicht lesen. Office-Dateien mit Makros sind erlaubt. | mittel |
 | T12 | Ein fremder Dienst liefert falsche, halbe oder endlose Antworten. | T, D | A7 → W6, W7 | SR-404 | gering |
 | T13 | Jemand verschickt über die Plattform E-Mails im Namen der Firma. | S | A2, A3 → W8 | SR-405. Mengengrenzen je Kunde und Tag. | gering |
 | T14 | Jemand löscht oder verändert Spuren. | R | A2, A4 → W6 | SR-505, SR-703. Die externe Kopie enthält auch die Vergleichswerte. | gering |

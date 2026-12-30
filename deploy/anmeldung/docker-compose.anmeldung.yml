@@ -14,6 +14,8 @@
 #   postausgang      – verschickt die E-Mails, die die Kundenseite nur als Auftrag ablegt (Postausgang von innen, ADR-007): nur
 #                      hier und in app-mitarbeiter gibt es Postfach-Zugangsdaten und den Schlüssel des hinterlegten Postfach-Passworts
 #                      (Ordner daten-geheim, nie in der Kundenseite). Kein Port, eigenes Netz nur mit Ausgang ins Internet (SMTP).
+#   virenscanner     – prüft jede hochgeladene Datei, bevor app-mitarbeiter sie speichert (ClamAV, GR-113). Netz „viren“ ohne Internet.
+#   virensignaturen  – holt die Signaturen für den Scanner aus dem Internet; sieht keine hochgeladene Datei.
 # Alle nutzen den Datenordner daten/. Nach der Datentrennung (ADR-007 Stufe 2, sh deploy/daten-trennen.sh trennen) liegen interne
 # Dokumente (Personal, Nutzer, CRM, Controlling, QS, Dateiablage …) in daten-intern/ – nur app-mitarbeiter und postausgang.
 services:
@@ -177,6 +179,9 @@ services:
       # Interne Daten (ADR-007 Stufe 2): wirksam erst nach sh deploy/daten-trennen.sh trennen (Kennzeichen in daten/ und daten-intern/);
       # vorher liegt alles wie bisher in daten/
       WA_DATEN_INTERN: /var/www/daten-intern
+      # Virenprüfung hochgeladener Dateien (GR-113, app/api/lib/virenpruefung.php): Dienst virenscanner. Antwortet er nicht, lässt sich nichts
+      # hochladen – abschaltbar unter Sicherheit → Einstellungen
+      WA_VIRENPRUEFUNG: virenscanner:3310
     ports:
       # Notzugang (ADR-007 Regel 6): nur auf 127.0.0.1 des Servers – vom eigenen Rechner per SSH-Tunnel
       # (ssh -L 8190:127.0.0.1:8190 …, dann http://localhost:8190/admin/), wie die Keycloak-Verwaltung; nie über Caddy
@@ -199,6 +204,75 @@ services:
       - no-new-privileges:true
     networks:
       intern:                                              # mit Caddy und Keycloak; nicht im Netz der Kundenseite
+      viren:                                               # allein mit dem Virenscanner
+
+  virenscanner:
+    # Virenprüfung (GR-113): clamd nimmt Dateien von app-mitarbeiter über das Netzwerk an und antwortet mit „ohne Fund“ oder dem
+    # Namen der Schadsoftware. Er öffnet fremde Dateien, ist also selbst ein Angriffsziel: kein Internet, kein Datenordner, keine Sonderrechte,
+    # Dateisystem und Signaturen nur lesbar. Bis zum ersten Laden der Signaturen wartet er; die übrigen Dienste hängen nicht von ihm ab.
+    image: clamav/clamav:1.5_base@sha256:ee425afd8686954aa1cb6588d92d38ede7b26323e8a1c16b4a9fa1d05032463a
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    init: true
+    entrypoint: ["sh", "-c", "until ls /var/lib/clamav/main.c?d /var/lib/clamav/daily.c?d >/dev/null 2>&1; do sleep 5; done; exec clamd --config-file=/etc/stafl/clamd.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", "echo PING | nc -w 5 127.0.0.1 3310 | grep -q PONG"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 10m                                    # erstes Laden der Signaturen
+    volumes:
+      - viren_signaturen:/var/lib/clamav:ro
+      - ./deploy/virenpruefung:/etc/stafl:ro
+    user: clamav
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,size=2g,noexec,nosuid,nodev         # die Datei während der Prüfung, bei Archiven auch ihr Inhalt
+    # Signaturen belegen rund 1 GB, beim Wechsel kurz das Doppelte; dazu /tmp
+    cpus: ${VIREN_CPUS:-3}
+    mem_limit: ${VIREN_SPEICHER:-5g}
+    pids_limit: 128
+    networks:
+      viren:
+
+  virensignaturen:
+    # Signaturen für den Virenscanner (freshclam): beim ersten Start alle (rund 110 MB), danach alle zwei Stunden die neuen. Schlägt das
+    # erste Laden fehl, neuer Versuch nach zehn Minuten. Eigener Dienst, damit der Scanner ohne Internet auskommt.
+    image: clamav/clamav:1.5_base@sha256:ee425afd8686954aa1cb6588d92d38ede7b26323e8a1c16b4a9fa1d05032463a
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    init: true
+    entrypoint: ["sh", "-c", "until freshclam --config-file=/etc/stafl/freshclam.conf; do sleep 600; done; exec freshclam --daemon --config-file=/etc/stafl/freshclam.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", "find /var/lib/clamav -name 'daily.c?d' -mtime -4 | grep -q ."]
+      interval: 10m
+      timeout: 10s
+      retries: 3
+      start_period: 30m
+    volumes:
+      - viren_signaturen:/var/lib/clamav
+      - ./deploy/virenpruefung:/etc/stafl:ro
+    user: clamav
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,size=512m,noexec,nosuid,nodev
+    cpus: 1
+    mem_limit: 2500m                                       # lädt neue Signaturen vor dem Einsetzen einmal zur Probe
+    pids_limit: 64
+    networks:
+      signaturen:
 
   postausgang:
     # Postausgang von innen (ADR-007, lib/postausgang.php, api/postausgang.php): verschickt Bestellwünsche, Benachrichtigungen und
@@ -341,6 +415,11 @@ networks:
   intern:
   anmeldung:
     internal: true
+  # app-mitarbeiter und der Virenscanner, ohne Ausgang ins Internet
+  viren:
+    internal: true
+  # Dienst virensignaturen allein: Ausgang zu database.clamav.net, sonst nichts
+  signaturen:
   # Dienst postausgang allein: Ausgang zum Postfach (SMTP), sonst nichts
   postausgang:
   # Kundenseite (app) und Caddy – ohne Ausgang ins Internet (ADR-007, Härtung): eine übernommene Kundenseite kann weder
@@ -349,4 +428,5 @@ networks:
     internal: true
 
 volumes:
+  viren_signaturen:                                        # jederzeit neu ladbar, nicht in der Datensicherung
   keycloak_db:

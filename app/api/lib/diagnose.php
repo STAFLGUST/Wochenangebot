@@ -6,7 +6,7 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
 
 /* Sicherheitsrelevante Vorgänge im Protokoll (Export, Verlauf) */
 const SEC_LOG_TYPES = ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'security', 'user', 'setup', 'wartung', 'kunde_login', 'kunde_login_fail', 'kunde_password', 'mail', 'notfall', 'oidc_stufe', 'oidc_ohne_konto', 'oidc_verknuepft', 'geraet_neu',
-    'modul_freigabe', 'modul_tester', 'protokoll_pruefung'];
+    'modul_freigabe', 'modul_tester', 'protokoll_pruefung', 'virenpruefung'];
 
 /* Protokolleinträge der letzten $days Tage (Monatsdateien) */
 function sec_log_entries(int $days): array
@@ -172,6 +172,8 @@ function sec_config_checks(array $users): array
         ? 'Das Protokoll wurde nachträglich verändert oder Einträge fehlen: Verwaltung → Protokoll ansehen, mit der externen Kopie der Datensicherung vergleichen. Erklärte Abweichung hinnehmen: sh deploy/protokoll-pruefen.sh bestaetigen.'
         : ($x['wert'] === 'gekürzt' ? 'Ein Monat hat die Größengrenze erreicht, die ältesten Einträge wurden verworfen.'
         : 'Die Prüfung läuft täglich mit der Datensicherung auf dem Server (deploy/protokoll-pruefen.sh); Ergebnis dort: sicherungen/protokoll-pruefung.txt.')));
+    $x = viren_stand();
+    $add('Dienste', $x['stufe'], 'Virenprüfung', $x['wert'] . ' – ' . $x['text'], in_array($x['stufe'], ['ok', 'info'], true) ? '' : 'Unter System „Virenprüfung testen“. Dienste auf dem Server: virenscanner und virensignaturen (docs/entwickler/08-betrieb.md).');
     $g = geo_info();
     $gAge = $g ? (int)floor((time() - strtotime($g['date'] . 'T00:00:00Z')) / 86400) : null;
     if (!empty(sec()['pwLeak'])) {
@@ -239,6 +241,13 @@ function sec_diag(string $check): array
         $it('Freier Speicher', $free && $total ? round($free / 1073741824, 1) . ' GB von ' . round($total / 1073741824, 1) . ' GB' : 'unbekannt', $free && $free < 1073741824 ? 'bad' : ($free && $free < 5 * 1073741824 ? 'warn' : 'ok'));
         $locks = glob($DATA . '/.*.lock') ?: [];
         $it('Sperrdateien', (string)count($locks), count($locks) > 200 ? 'warn' : 'info');
+    } elseif ($check === 'viren') {
+        $x = viren_stand();
+        $it('Virenscanner', $x['wert'] . ' – ' . $x['text'], $x['stufe']);
+        if (in_array($x['stufe'], ['ok', 'warn'], true)) foreach ([['Testvirus (harmlos)', true, 'fund', 'erkannt', 'nicht erkannt'], ['Gewöhnliche Datei', false, 'sauber', 'ohne Fund', 'abgelehnt']] as [$was, $virus, $soll, $gut, $schlecht]) {
+            try { [$ergebnis, $text] = viren_testen($virus); $it($was, $ergebnis === $soll ? $gut : $schlecht . ' (' . trim($ergebnis . ' ' . $text) . ')', $ergebnis === $soll ? 'ok' : 'bad'); }
+            catch (VirenAusfall $e) { $it($was, $e->getMessage(), 'bad'); }
+        }
     } elseif ($check === 'php') {
         $it('PHP', PHP_VERSION . ' · ' . PHP_SAPI . ' · ' . PHP_OS_FAMILY, 'info');
         foreach (['sodium', 'openssl', 'pdo_sqlite', 'mbstring', 'intl', 'opcache' => 'Zend OPcache'] as $k => $ext) {
@@ -277,7 +286,7 @@ const SEC_EREIGNIS_ARTEN = [
     'anmeldung' => ['Anmeldung', ['login', 'login_fail', 'logout', 'reauth', 'reauth_fail', 'twofa', 'password', 'oidc_stufe', 'oidc_ohne_konto', 'oidc_verknuepft', 'geraet_neu']],
     'kunden' => ['Kunden-Anmeldung', ['kunde_login', 'kunde_login_fail', 'kunde_password']],
     'konten' => ['Zugänge und Rollen', ['user', 'setup']],
-    'einstellungen' => ['Einstellungen und Schutz', ['security', 'wartung', 'mail', 'modul_freigabe', 'modul_tester', 'protokoll_pruefung']],
+    'einstellungen' => ['Einstellungen und Schutz', ['security', 'wartung', 'mail', 'modul_freigabe', 'modul_tester', 'protokoll_pruefung', 'virenpruefung']],
     'notfall' => ['Notfallmodus', ['notfall']],
     'abwehr' => ['Abwehr', []],   // Ereignisse der Abwehrzentrale (lib/abwehr.php), nicht aus dem Protokoll
 ];
