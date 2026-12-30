@@ -22,6 +22,7 @@ Ergänzt die Definition of Done in [`AGENTS.md`](../../AGENTS.md#definition-of-d
 - [ ] Die Antwort enthält nur Felder, die das Recht erlaubt. Einkaufspreise, Mengen, Chargen und MHD sind geprüft.
 - [ ] Texte aus Eingaben, Importen und fremden Diensten sind vor der Ausgabe maskiert.
 - [ ] Neue Uploads, Importe und Abrufe haben Grenzen für Größe, Anzahl und Zeit.
+- [ ] Hochgeladene Dateien speichert nur `ablage_teil()`, dort läuft die Virenprüfung (GR-113).
 - [ ] Neue Dokumente haben Eigentümer, Bereich und Schutzklasse in `regeln/datenverantwortung.toml`.
 - [ ] Kein Geheimnis, keine echte Adresse, keine echten Daten im Diff, in Testdaten und auf Bildschirmfotos.
 - [ ] Der PR-Text beschreibt keine Lücke, die auf dem Server noch offen ist.
@@ -70,7 +71,7 @@ Einmal vollständig, bevor die Plattform für alle Mitarbeiter und Kunden freige
 | Notzugang | `sh deploy/notzugang.sh status` | „geschlossen (Normalbetrieb)“ |
 | Nächtliche Updates | `sh deploy/server-updates.sh status` | „eingerichtet“, kein Neustart nötig |
 | Meldungen ins Sicherheitszentrum | `sh deploy/server-ereignisse.sh status` | „eingerichtet“, letzte Meldung unter 10 Minuten alt |
-| Container | `docker compose ps` | alle „Up“, `postausgang` „healthy“ |
+| Container | `docker compose ps` | alle „Up“, `postausgang`, `virenscanner` und `virensignaturen` „healthy“ |
 
 ### 3.4 Von außen
 
@@ -116,6 +117,7 @@ Bei bunny.net dazu: Firewall-Regeln stehen in allen Zonen auf „Block“, die R
 - [ ] Sicherheit → Lagebild: Die Konfigurationsprüfung zeigt nichts Kritisches, jeder Hinweis ist angesehen.
 - [ ] Sicherheit → Abwehr: Alle Quellen sind grün.
 - [ ] Sicherheit → Dateiprüfung: „Jetzt prüfen“ endet ohne Befund.
+- [ ] Sicherheit → System: „Virenprüfung testen“ zeigt drei grüne Zeilen.
 - [ ] Sicherheit → Firewall: Die Büroadresse steht bei „Nie sperren“.
 - [ ] Leitfaden: Ansprechpartner mit Telefonnummer sind eingetragen.
 - [ ] Ein Probealarm ist ausgelöst, und eine zweite Person hat ihn bestätigt.
