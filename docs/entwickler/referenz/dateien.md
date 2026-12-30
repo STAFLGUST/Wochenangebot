@@ -796,6 +796,15 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | --- | --- | --- |
 | `import.md` | plattform | Schnittstelle: Importverträge und Importzentrale |
 
+## `docs/sicherheit/`
+
+| Datei | Modul | Inhalt |
+| --- | --- | --- |
+| `SECURITY-ARCHITECTURE.md` | plattform | Sicherheitsarchitektur |
+| `SECURITY-CHECKLIST.md` | plattform | Sicherheits-Checkliste |
+| `SECURITY-REQUIREMENTS.md` | plattform | Sicherheitsanforderungen |
+| `THREAT-MODEL.md` | plattform | Bedrohungsmodell |
+
 ## `regeln/`
 
 | Datei | Modul | Inhalt |

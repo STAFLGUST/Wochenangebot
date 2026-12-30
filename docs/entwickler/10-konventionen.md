@@ -119,7 +119,8 @@ prüfen, Tippflächen ≥ 36 px, Kontrast ≥ 4,5 : 1. Gemeinsame Bausteine in `
 - Passwörter nur als Hash; Geheimnisse nie in Antworten, Protokoll oder Repository (GR-007).
 - Cookies nur `__Host-`, keine Freigaben für fremde Herkunft, Aktionen nur auf ihrem Host (GR-108, GR-109).
 - Protokoll (`audit`) ohne Kontaktdaten und Freitexte von Kunden.
-Ausführlich: [04 Anmeldung und Rechte](04-anmeldung-rechte.md).
+Ausführlich: [04 Anmeldung und Rechte](04-anmeldung-rechte.md), [Sicherheitsanforderungen](../sicherheit/SECURITY-REQUIREMENTS.md),
+[Prüfpunkte je Pull Request](../sicherheit/SECURITY-CHECKLIST.md#1-jeder-pull-request).
 
 ## Commits und Pull Requests
 
