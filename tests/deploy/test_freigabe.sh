@@ -11,7 +11,8 @@
 # Bereitstellung (deploy/bereitstellen.py): Versionsnummern und Prüfliste aus genau dem eingespielten Commit, auch nach
 # Rückfall, neue Adresse bei geänderter Datei, fehlende Liste/Nummern nachgeholt, Übergang von und zu Ständen mit Liste;
 # abgebrochene Läufe (Neustart, Docker-Fehler) holt der nächste nach, Release und Notfall-Rückfall laufen nie gleichzeitig;
-# Container-Updates ohne Freigabe („automatik“): nur reine Digest-Wechsel mit vollständiger CI für genau diesen Inhalt.
+# Container-Updates ohne Freigabe („automatik“): nur reine Digest-Wechsel mit vollständiger CI für genau diesen Inhalt;
+# Anmeldung der Mitarbeiter (Keycloak): antwortet sie nach einem Release nicht mehr, geht es zurück; war sie schon vorher gestört, nicht.
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 T=$(mktemp -d)
@@ -60,6 +61,8 @@ if [ "\$1" = build ] && [ -f "$T/bau-fehler" ]; then echo "Bau fehlgeschlagen"; 
 if [ "\$1" = up ] && [ -f "$T/up-fehler-einmal" ]; then rm -f "$T/up-fehler-einmal"; echo "Error response from daemon: port is already allocated"; exit 1; fi
 if [ "\$1" = up ] && [ -f "$T/up-fehler" ]; then echo "Error response from daemon: port is already allocated"; exit 1; fi
 if [ "\$*" = "\$(cat "$T/abbruch" 2>/dev/null)" ]; then rm -f "$T/abbruch"; exec 8>&-; kill -9 \$PPID; exit 1; fi
+# Ersatz für Keycloak: Die Datei $T/kc steht für seine Antwort (KC_URL_TEST=file://…), $T/kc-nach-up legt sie nach dem Neustart an oder entfernt sie
+if [ "\$1" = up ] && [ -f "$T/kc-nach-up" ]; then sh "$T/kc-nach-up" "\$(git rev-parse HEAD)"; fi
 exit 0
 STUB
 # Docker-Ersatz: gibt Befehle aus; stafl-app:release-vorher fehlt (inspect und tag scheitern), solange $T/kein-vorher
@@ -607,7 +610,31 @@ ok "Release während der nächtlichen Updates: wartet deren Ende ab" '[ "$(kopf)
 printf '#!/bin/sh\n[ "$1" = show ] && echo inactive\nexit 0\n' > "$T/systemctl"
 PATH="$T:$PATH" SKRIPT=aktualisieren.sh lauf || true
 ok "… danach geht er live" '[ "$(kopf)" = "$AG_SHA" ]'
-cp "$T/env.ohne" "$B/.env"; H_SHA=$AG_SHA
+
+# ---------- Anmeldung der Mitarbeiter (Keycloak) nach einem freigegebenen Release ----------
+# Der Ersatz „antwortet“, solange $T/kc existiert; kc-nach-up bestimmt, was nach dem Neustart der Container gilt ($1 = aktiver Commit)
+kc_release() { KC_SHA=$(commit "$1" x "echo '# $1' >> '$T/src/deploy/anmeldung/docker-compose.anmeldung.yml'"); stand_json "$KC_SHA" "$KC_SHA" - -; RC=0; }
+kc_lauf() { KC_URL_TEST="file://$T/kc" PAUSE_TEST="${KC_PAUSE:-0.02}" lauf || RC=$?; }
+KA_SHA=$AG_SHA; export KA_SHA; touch "$T/kc"   # KA_SHA in den Prüfausdrücken verwendet
+kc_release keycloak-startet-nicht; echo "[ \"\$1\" = $KC_SHA ] && rm -f '$T/kc' || touch '$T/kc'" > "$T/kc-nach-up"; kc_lauf
+ok "Release, Keycloak startet danach nicht: zurück auf den alten Stand, Grund im Status, nicht erneut versucht" '[ "$RC" = 1 ] && [ "$(kopf)" = "$KA_SHA" ] && [ "$(st ok)" = False ] \
+  && st meldung | grep -q "Anmeldung der Mitarbeiter antwortet nicht.*automatisch auf Vorversion zurückgesetzt" && [ "$(cat "$B/.release-abgelehnt")" = "$KC_SHA" ] && [ -e "$T/kc" ] && [ ! -e "$B/.release-laeuft" ]'
+kc_release keycloak-bleibt-aus; echo "rm -f '$T/kc'" > "$T/kc-nach-up"; kc_lauf
+ok "… antwortet sie auch nach dem Rückfall nicht: Status verlangt sofortige Prüfung" '[ "$RC" = 1 ] && [ "$(kopf)" = "$KA_SHA" ] && st meldung | grep -q "Anmeldung der Mitarbeiter (Keycloak) antwortet aber nicht. Sofort prüfen!"'
+kc_release anmeldung-vorher-gestoert; kc_lauf
+ok "Release, Anmeldung schon vorher gestört: bleibt live, Hinweis im Status, keine Sperre" '[ "$RC" = 0 ] && [ "$(kopf)" = "$KC_SHA" ] && [ "$(st ok)" = True ] \
+  && st meldung | grep -q "schon vor dem Release nicht. Sofort prüfen!" && [ "$(cat "$B/.release-abgelehnt" 2>/dev/null)" != "$KC_SHA" ]'
+kc_release repariert-die-anmeldung; echo "touch '$T/kc'" > "$T/kc-nach-up"; kc_lauf
+ok "Release repariert die gestörte Anmeldung: live, ohne Hinweis" '[ "$RC" = 0 ] && [ "$(kopf)" = "$KC_SHA" ] && [ "$(st ok)" = True ] && [ -z "$(st meldung)" ]'
+kc_release keycloak-startet-langsam; echo "rm -f '$T/kc'; (exec 8>&- >/dev/null 2>&1; sleep 2; touch '$T/kc') &" > "$T/kc-nach-up"; KC_PAUSE=0.2 kc_lauf
+ok "Keycloak antwortet erst nach einer Weile: der Release wartet und bleibt live" '[ "$RC" = 0 ] && [ "$(kopf)" = "$KC_SHA" ] && [ "$(st ok)" = True ] && [ -z "$(st meldung)" ]'
+KA_SHA=$KC_SHA; kc_release abbruch-dann-keycloak-aus; rm -f "$T/kc-nach-up"; echo "up -d --force-recreate" > "$T/abbruch"; kc_lauf
+rm -f "$T/kc"; echo "[ \"\$1\" = $KC_SHA ] && rm -f '$T/kc' || touch '$T/kc'" > "$T/kc-nach-up"; RC=0; kc_lauf
+ok "abgebrochener Release, beim Nachholen antwortet die Anmeldung nicht: zurück auf den alten Stand" '[ "$RC" = 1 ] && [ "$(kopf)" = "$KA_SHA" ] && [ "$(st ok)" = False ] && [ -e "$T/kc" ]'
+cp "$T/env.ohne" "$B/.env"; rm -f "$T/kc" "$T/kc-nach-up"
+kc_release ohne-zentrale-anmeldung; kc_lauf
+ok "ohne Ergänzungsdatei der Anmeldung: Keycloak wird nicht geprüft" '[ "$RC" = 0 ] && [ "$(kopf)" = "$KC_SHA" ] && [ "$(st ok)" = True ] && [ -z "$(st meldung)" ]'
+H_SHA=$KC_SHA
 
 # Active SQLite must never be silently opened by an old file-only release.
 # … der Release ändert zugleich das Image (COMPOSE_FILE aktiv): abgelehnt vor Bau, Sicherung und Umtaggen – sonst liefe der
