@@ -51,8 +51,27 @@ def kw_plus(kw, n):
     return kw_von(datetime.date.fromisocalendar(int(kw[:4]), int(kw[5:]), 1) + datetime.timedelta(weeks=n))
 
 
+def feiertag(d):
+    """Gesetzlicher Feiertag in Hamburg (Ostersonntag nach Gauß, unabhängig von der Berechnung im Modul HR)"""
+    a, b, c = d.year % 19, d.year % 4, d.year % 7   # gilt 1900–2099
+    e = (19 * a + 24) % 30; f = (2 * b + 4 * c + 6 * e + 5) % 7
+    n = 22 + e + f
+    if n == 57 or (n == 56 and e == 28 and a > 10):
+        n -= 7
+    ostern = datetime.date(d.year, 3, 1) + datetime.timedelta(days=n - 1)
+    return (d - ostern).days in (-2, 1, 39, 50) or (d.month, d.day) in ((1, 1), (5, 1), (10, 3), (10, 31), (12, 25), (12, 26))
+
+
+def schlusstag(kw):
+    """Tag des Bestellschlusses: Freitag der Vorwoche, an einem Feiertag der letzte Arbeitstag davor"""
+    d = datetime.date.fromisocalendar(int(kw[:4]), int(kw[5:]), 1) - datetime.timedelta(days=3)
+    while feiertag(d):
+        d -= datetime.timedelta(days=1)
+    return d
+
+
 HEUTE = datetime.date.today()
-ABSCHLUSS = kw_von(HEUTE + datetime.timedelta(days=3))   # Woche des zuletzt erreichten Bestellschlusses (Freitag früh)
+ABSCHLUSS = max(k for k in (kw_plus(kw_von(HEUTE), i) for i in range(-1, 3)) if schlusstag(k) <= HEUTE)   # Woche des zuletzt erreichten Bestellschlusses
 ABFRAGE = kw_plus(ABSCHLUSS, 1)
 kw_text = f'KW {int(ABFRAGE[5:])}/{ABFRAGE[:4]}'
 

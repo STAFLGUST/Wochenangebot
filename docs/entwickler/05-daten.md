@@ -920,7 +920,9 @@ gespeichert werden nur die Buchungen.
 
 ### REWE (`module/rewe/rewe.php`, in Prüfung)
 
-Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Mengen sind Zuordnungen Artikel → ganze Stückzahl
+Kalenderwochen sind ISO-Wochen „JJJJ-WW“ und meinen die **Lieferwoche**. Ihr Bestellschluss ist früh am Freitag der Vorwoche. Ist der
+Freitag in Hamburg gesetzlicher Feiertag, ist es der letzte Arbeitstag davor (`rw_schlusstag`, Feiertage aus `hr_feiertag` des Moduls HR).
+Der Text `bestellschluss` je Lieferweg ist nur Anzeige und bleibt unverändert gespeichert. Mengen sind Zuordnungen Artikel → ganze Stückzahl
 (`{"rb": 2, "fk": 1}`, 1 Stück = 1 Kolli). Alle Schreibvorgänge laufen unter der Sperre `rewe-maerkte`.
 
 - **`rewe-stamm`**: `{"rev": 2, "lieferwege": [{"id": "l…|direkt", "name": "…", "art": "lager|direkt", "bestellschluss": "Freitag früh der Vorwoche",

@@ -999,6 +999,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_restposten.py` | angebot | Empfehlung (früher „Sonderpreis“): mit Preis Sonderposten (kurzes MHD, solange der Vorrat reicht), ohne Preis nur hervorgehoben; neu gesetzt nur im bearbeiteten Angebot. |
 | `test_revert.py` | angebot | sauberer Ausgangspunkt: einmal veröffentlichen |
 | `test_rewe.py` | rewe | REWE (Modul rewe, Oberfläche rewe.intern unter /module/rewe/) – Vordisposition Dry Aged für REWE-Märkte. |
+| `test_rewe_feiertag.py` | rewe | REWE: Bestellschluss an Feiertagen (Inhaber 29.12.2026). |
 | `test_rollen.py` | plattform | Rollen und Rechte: eigene Rollen (anlegen, umbenennen, kopieren, löschen), Modulzugang „<modul>.zugang“ je Rolle, mehrere Rollen je Mitarbeiter, Standardrollen unverändert, Durchsetzung auf dem Server (GR-103), … |
 | `test_rollen_host.py` | plattform | Modulzugang je Host: der Testserver meldet sich wie bestand.dashboard-stafl.de (WA_OBERFLAECHE=bestand.intern). |
 | `test_schutz.py` | plattform | Schutzzentrale (Verwaltung → Schutz) |
@@ -1089,6 +1090,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `hr_geburtstag.php` | hr | Einheitentest: Fälligkeit der Geburtstagsmails (app/api/module/hr/geburtstag.php, hr_geburtstag_faellig) ohne Server. |
 | `landmark.php` | plattform | Hilfsskript für tests/unit/test_landmark.py |
 | `merge.test.js` | angebot | Unit-Test: Drei-Wege-Abgleich beim gemeinsamen Bearbeiten des Entwurfs (OfferCore.mergeModels) und Aufbau nach Angebotskategorien mit eigener Gruppe je Angebot (OfferCore.nachKategorien). |
+| `rewe_bestellschluss.php` | rewe | Einheitentest: Bestellschluss der REWE-Wochenabfrage an Feiertagen (rw_schlusstag, rw_kw_abschluss, rw_schluss_text in app/api/module/rewe/rewe.php) ohne Server. |
 | `speicher_gemerkt.php` | plattform | Gemerktes Lesen der Speicherschicht (store_read_gemerkt in app/api/storage.php), ohne Server, in der Speicherart des Datenordners (Dateien oder SQLite – tests/unit/test_speicher_gemerkt.py prüft beide): innerhalb … |
 | `stock_prices.php` | bestand | Isolated calendar/history selection tests, no server or production storage. |
 | `stock_prices.test.js` | bestand | Unit-Test: Preisvergleich, Wochenpreise und Summenzeile der Bestandsliste (StockCore aus app/assets/stock-core.js). |

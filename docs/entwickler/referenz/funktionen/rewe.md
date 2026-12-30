@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-5 Dateien, 200 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+7 Dateien, 208 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/rewe.php`
 
@@ -64,7 +64,10 @@ _REWE · Vordisposition Dry Aged_
 **Kalenderwochen (ISO, „JJJJ-WW“)**
 
 - `rw_kw_heute()`
-- `rw_kw_abschluss()` – Woche, deren Bestellschluss (Freitag früh) zuletzt war bzw. gerade läuft: ab Freitag zählt schon die nächste Woche
+- `rw_schlusstag(kw)` – Tag, an dem früh der Bestellschluss der Lieferwoche ist: Freitag der Vorwoche.
+- `rw_schluss_feiertag(kw)` – Feiertag, wegen dem der Bestellschluss der Lieferwoche vorgezogen ist ('' = wie üblich am Freitag)
+- `rw_schluss_text(text, kw)` – Bestellschluss eines Lieferwegs für die Lieferwoche: hinterlegter Text; nennt er den Freitag und ist der ein Feiertag, mit dem vorgezogenen Tag
+- `rw_kw_abschluss(heute)` – Woche, deren Bestellschluss zuletzt war bzw. gerade läuft: ab dem Schlusstag (meist Freitag) zählt schon die nächste Woche
 - `rw_kw_abfrage()` – Lieferwoche, für die gerade abgefragt wird (die Woche nach dem nächsten Bestellschluss)
 - `rw_kw_montag(kw)`
 - `rw_kw(v, was)`
@@ -310,6 +313,8 @@ _REWE (Modul rewe, Oberfläche rewe.intern unter /module/rewe/) – Vordispositi
 - `check(n, c, i)`
 - `kw_von(d)`
 - `kw_plus(kw, n)`
+- `feiertag(d)` – Gesetzlicher Feiertag in Hamburg (Ostersonntag nach Gauß, unabhängig von der Berechnung im Modul HR)
+- `schlusstag(kw)` – Tag des Bestellschlusses: Freitag der Vorwoche, an einem Feiertag der letzte Arbeitstag davor
 - `neuer_markt(ort, kd, dauer, **extra)` – ── Daueraufträge neu (Inhaber 12.11.2026): Rhythmus 6/8, Pause von–bis, Enddatum, Rechte, automatisch zum Bestellschluss ── Eigene Testmärkte bei Nina (nicht …
 - `wochenmarkt(kw, mid, wer)`
 - `antworte(m_, status, **mehr)`
@@ -325,3 +330,16 @@ _REWE (Modul rewe, Oberfläche rewe.intern unter /module/rewe/) – Vordispositi
 - `bis(fn, runden)` – ── Eingaben gehen beim Neuzeichnen nicht verloren (R2A-14 bis R2A-18), Team mit zwei Bearbeitern ──
 - `druecke(sel)`
 - `vorversion(r)`
+
+## `tests/e2e/test_rewe_feiertag.py`
+
+_REWE: Bestellschluss an Feiertagen (Inhaber 29.12.2026)._
+
+- `check(n, c, i)`
+- `gruppen(k, kw)`
+
+## `tests/unit/rewe_bestellschluss.php`
+
+_Einheitentest: Bestellschluss der REWE-Wochenabfrage an Feiertagen (rw_schlusstag, rw_kw_abschluss, rw_schluss_text in app/api/module/rewe/rewe.php) ohne Server._
+
+- `check(n, c, info)`
