@@ -9,6 +9,7 @@ declare(strict_types=1);
    - Wochenbericht: Zusammenfassung der letzten 7 Tage per E-Mail an die Empfänger der Sicherheitsereignisse – automatisch einmal
      je Woche ab dem eingestellten Wochentag (angestoßen von der ersten Mitarbeiter-Anfrage, versendet nach der Antwort; kein
      Zeitplan auf dem Server nötig), jederzeit auf Knopfdruck. Der erste automatische Bericht kommt in der Woche nach dem Einschalten.
+   - Tagesmeldung über automatische Sperren: einmal am Tag eine E-Mail statt einer je gesperrter Adresse (sperrbericht_anstossen).
    Dokument „sicherheit-bereitschaft“: {leitfaden{schritte[], kontakte[], hinweis, geaendert, von}, haken{<Notfall seit>: {<Schritt>: {t, name}}},
    proben[{id, t, uid, von, vonName, punkte[], mail{}, quittiert[]}], bericht{an, tag, woche, verlauf[]}}.
    Die Wirkung des Notfalls selbst liegt in lib/notfall.php; dieser Dienst ändert dort nichts. Rechte prüfen die Aktionen. */
@@ -20,7 +21,7 @@ const BEREIT_HAKEN_MAX = 20;          // abgehakte Leitfäden der letzten Notfä
 const BEREIT_PROBEN_MAX = 20;
 const BEREIT_PROBE_PAUSE = 300;       // Sekunden zwischen zwei Probealarmen
 const BEREIT_PROBE_OFFEN = 86400;     // so lange lässt sich ein Probealarm als „gesehen“ bestätigen
-const BERICHT_AB_STUNDE = 7;          // automatischer Wochenbericht frühestens ab 7 Uhr (Ortszeit)
+const BERICHT_AB_STUNDE = 7;          // Wochenbericht und Tagesmeldung über Sperren frühestens ab 7 Uhr (Ortszeit)
 const BERICHT_VERLAUF_MAX = 12;
 const BERICHT_TAGE = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
@@ -498,4 +499,46 @@ function bericht_anstossen(): void
     } catch (Throwable $e) {
         error_log('[wochenangebot] Wochenbericht prüfen: ' . $e->getMessage());
     }
+}
+
+/* ---------- Tagesmeldung über automatische Sperren ---------- */
+
+/* Einmal am Tag alle Sperren seit der letzten Meldung bis gestern Mitternacht (Ortszeit) in einer E-Mail – nur wenn es welche gab
+   und die „Sicherheitsereignisse“ eingeschaltet sind. Angestoßen vom Dienst „postausgang“ und von der Statusabfrage; gemerkt ist
+   in „benachrichtigung-stand“ nur, bis wann gemeldet ist (genau ein Versand). Der erste Aufruf überhaupt setzt nur diesen Stand. */
+function sperrbericht_anstossen(?int $jetzt = null): void
+{
+    $jetzt ??= time();
+    $bis = (int)strtotime('today', $jetzt);
+    $stand = fn(array $st): int => (int)($st['sperren']['bis'] ?? 0);
+    if (!store_innen() || (int)date('G', $jetzt) < BERICHT_AB_STUNDE || $stand(store_read('benachrichtigung-stand') ?? []) >= $bis) return;
+    $von = with_lock('benachrichtigung-stand', function () use ($bis, $stand) {
+        $st = store_read('benachrichtigung-stand') ?? [];
+        $von = $stand($st);
+        if ($von < $bis) store_write('benachrichtigung-stand', ['sperren' => ['bis' => $bis]] + $st);
+        return $von;
+    });
+    $to = notify_targets('sicherheit');
+    if ($von <= 0 || $von >= $bis || !$to) return;
+    if ($inhalt = sperrbericht_mail(max($von, $bis - ABWEHR_TAGE * 86400), $bis)) notify_send('sicherheit', $to, [], 0, false, 'Tagesmeldung', $inhalt);
+}
+/* Inhalt der Tagesmeldung: [Betreff, Text, HTML] oder null ohne Sperren. Die Zahl kommt aus den Stundenzählern (vollständig), Gründe
+   und Adressen aus der Ereignisliste (bei sehr vielen Ereignissen gekürzt). */
+function sperrbericht_mail(int $von, int $bis): ?array
+{
+    $dok = abwehr_dokumente($von);
+    $n = 0;
+    foreach (abwehr_stunden($von, $dok) as $t => $arten) if ($t < $bis) $n += (int)($arten['sperre'] ?? 0);
+    if ($n === 0) return null;
+    $sperren = array_values(array_filter(abwehr_ereignisse($von, $dok), fn($e) => $e['a'] === 'sperre' && $e['t'] < $bis));
+    $gruende = [];
+    foreach ($sperren as $e) { $g = trim(preg_split('/ [(·]/u', $e['x'])[0]); $gruende[$g] = ($gruende[$g] ?? 0) + $e['n']; }
+    arsort($gruende);
+    $tag = fn(int $t): string => date('d.m.Y', $t);
+    $zeit = $tag($von) === $tag($bis - 1) ? 'am ' . $tag($von) : 'vom ' . $tag($von) . ' bis ' . $tag($bis - 1);
+    $zahl = $n === 1 ? '1 automatische Sperre' : $n . ' automatische Sperren';
+    return bereit_mail($zahl . ' ' . $zeit, "die Firewall hat {$zeit} auffällige Adressen von selbst gesperrt ({$zahl}). Sie müssen nichts tun; die Sperren laufen von selbst ab.", [
+        ['titel' => 'Gründe', 'zeilen' => array_map(fn($g, $z) => [$g, (string)$z, 'info'], array_keys($gruende), $gruende)],
+        ['titel' => count($sperren) > 10 ? 'Die letzten zehn' : 'Adressen', 'liste' => array_map(fn($e) => date('d.m., H:i', $e['t']) . ' Uhr · ' . $e['ip'] . ' · ' . $e['x'], array_slice($sperren, 0, 10))],
+    ], 'Abwehr');
 }

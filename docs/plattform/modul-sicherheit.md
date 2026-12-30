@@ -159,6 +159,14 @@ der Antwort. Der erste Aufruf nach dem Einspielen und das Wiedereinschalten verm
 der folgenden Woche. Grenzen: Ist eine ganze Woche niemand angemeldet, entfällt der Bericht; Fehlanmeldungen bei Keycloak zählt
 Keycloak selbst (im Bericht vermerkt).
 
+**Tagesmeldung über automatische Sperren** (Dezember 2026). Seit die Fallen auf allen Hosts stehen, sperrt die Firewall täglich viele
+Scanner; eine E-Mail je Sperre verdeckte die wichtigen. `sperrbericht_anstossen()` fasst sie zusammen: einmal am Tag ab 7 Uhr alle
+Sperren bis Mitternacht mit Zahl, Gründen und den letzten zehn Adressen, an dieselben Empfänger. Ohne Sperre keine E-Mail. Den Anstoß
+geben der Dienst `postausgang` (auch am Wochenende) und die Statusabfrage; gemerkt ist in `benachrichtigung-stand` unter `sperren.bis`,
+bis wann gemeldet ist. Nach dem Einspielen setzt der erste Aufruf nur diesen Stand. Scheitert der Versand, steht das unter „Zuletzt
+versendet“; die Tagesmeldung wird nicht wiederholt. Sofort gemeldet werden weiterhin Vorfälle, Änderungen und eine Sperre wegen
+Ausprobierens von Zugängen an der zentralen Anmeldung (`melden` in `fw_auto_sperren`). Im Protokoll steht jede Meldung wie bisher.
+
 **Ungenutzte Zugänge.** `sec_ungenutzt()` (lib/diagnose.php; eine Quelle für Konfigurationsprüfung, Reiter Konten und Bericht):
 aktive Zugänge, deren letzte Anmeldung (ohne Anmeldung: Anlage) länger als 30/60/90/180/365 Tage zurückliegt, ohne laufende
 Sitzung. Auf Keycloak-Hosts schreibt die Anwendung seit dieser Erweiterung die Anmeldezeit bei Keycloak in `lastLogin`
@@ -322,7 +330,9 @@ Nicht gesammelt werden Anfragen ohne Anmeldung an `/api/` der Mitarbeiter-Adress
 Anmeldung typische Angriffspfade ab, dazu jede Adresse mit `.php`, `.asp`, `.jsp`, `.cgi`, `.sql`, `.bak` und ähnlichen Endungen
 außerhalb von `/api/`, und auf dem Host der Anmeldung die nie erreichbare Verwaltung von Keycloak. Alle Hosts teilen sich die
 Sperren: Wer auf einer Adresse auffällt, ist überall gesperrt. `tests/deploy/test_fallen.py` prüft mit echtem Caddy, dass keine der
-wirklichen Dateien und Seiten in die Falle gerät.
+wirklichen Dateien und Seiten in die Falle gerät. Weitere Anfragen einer schon gesperrten Adresse zählen als „Anfrage einer gesperrten
+Adresse“, nicht als „Ungültige Anfrage“. Die Browserprüfung des Lagebilds fragt den Datenordner über `/data/.storage.lock` ab: Eine
+Adresse mit `.php` liefe in die Falle und meldete den eigenen Rechner als Angreifer.
 
 ## 12. Server (Dezember 2026)
 

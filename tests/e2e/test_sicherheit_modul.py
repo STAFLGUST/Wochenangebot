@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import sys
 import time
+import urllib.parse
 
 from playwright.sync_api import sync_playwright
 
@@ -169,11 +170,16 @@ with sync_playwright() as p:
         pg.mouse.up()
 
     ctx, pg = anmelden('admin', PW, '198.51.100.2')
+    abrufe = []
+    pg.on('request', lambda r: abrufe.append(urllib.parse.urlsplit(r.url).path))
+    pg.reload()
     pg.wait_for_selector('#sic-app:not([hidden])'); pg.wait_for_selector('#sic-gesamt strong')
     sichtbar = pg.eval_on_selector_all('#sic-tabs [data-tab]', 'b => b.filter(x => !x.hidden).map(x => x.dataset.tab)')
     check('Administrator: alle zehn Reiter (mit System)', sichtbar == ['lage', 'abwehr', 'notfall', 'firewall', 'sitzungen', 'datei', 'ereignisse', 'einstellungen', 'konten', 'system'], sichtbar)
     check('Kopf: Normalbetrieb, Benutzer', 'Normalbetrieb' in pg.inner_text('#sic-lage-pille') and pg.inner_text('#sic-user-name') == 'Administrator')
     pg.wait_for_function("!document.querySelector('#sic-bchecks').textContent.includes('laufen')")
+    check('Lagebild prüft den Datenordner, ohne in die Falle für Angreifer zu laufen (keine .php außerhalb von /api/)', any(p.startswith('/data/') for p in abrufe)
+          and not [p for p in abrufe if p.endswith('.php') and not p.startswith('/api/')], abrufe)
     lage = pg.inner_text('#tab-lage')
     check('Lagebild: Gesamtbewertung, Karten, Verlauf, auffällige Adressen, Prüfung, Ereignisse', all(t in lage for t in (
         'Angriffsversuche', 'Fehlanmeldungen', 'Zwei-Faktor-Anmeldung', 'Dateiprüfung', 'Datensicherung', 'Auffällige Adressen', 'Konfigurationsprüfung', 'Letzte Ereignisse', 'Normalbetrieb')), lage[:500])

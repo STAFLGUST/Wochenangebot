@@ -116,7 +116,7 @@ try:
     tausch = ["/wp-login.php&action=offer", "/wp-login.php%26action=offer", "/wp-login.php%3Faction=offer", "/wp-login.php?action=offer", "/wp-login.php%23&action=status"]
     durch = [(p, abruf("angebot-stafl.de", p)[2]) for p in tausch if not gefangen("angebot-stafl.de", p)]
     check("Aktion lässt sich über den Pfad nicht austauschen", not durch, durch)
-    check("/data bleibt gesperrt (404 von Caddy)", all(abruf(h, p)[:2] == (404, "") for h in ("angebot-stafl.de", "crm.dashboard-stafl.de") for p in ("/data", "/data/nutzer")))
+    check("/data bleibt gesperrt (404 von Caddy)", all(abruf(h, p)[:2] == (404, "") for h in ("angebot-stafl.de", "crm.dashboard-stafl.de") for p in ("/data", "/data/nutzer", "/data/.storage.lock")))
 finally:
     subprocess.run(["docker", "rm", "-f", behaelter], capture_output=True)
     shutil.rmtree(arbeit, ignore_errors=True)

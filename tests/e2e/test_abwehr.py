@@ -468,6 +468,12 @@ z = {x['ip'] for x in S.call('sicherheit_ereignisse&tage=1&art=abwehr')[1]['erei
 za = {x['ip'] for x in A.call('sicherheit_ereignisse&tage=1&art=abwehr')[1]['ereignisse']}
 check('ohne „Kunden ansehen“: Adresse bei Kundenvorgängen leer, bei Angriffen sichtbar', '198.18.9.9' not in z and '198.18.9.8' in z and {'198.18.9.9', '198.18.9.8'} <= za, (z, za))
 
+# ---------- Gesperrte Adresse in der Falle ----------
+sperren('198.18.81.1', query='waf_probe&p=/wp-login.php', n=15)
+gibt('abgewiesen', '198.18.81.1')
+check('Falle: weitere Anfragen einer gesperrten Adresse zählen als abgewiesen, nicht als „Ungültige Anfrage“',
+      ereignisse('sperre', '198.18.81.1') and ereignisse('abgewiesen', '198.18.81.1') and not ereignisse('anfrage', '198.18.81.1'), [(e['a'], e['n']) for e in ereignisse(ip='198.18.81.1')])
+
 # ---------- Benachrichtigung ----------
 php = '''const WA_API = true; const WA_CLI = true; $_SERVER += ["REMOTE_ADDR" => "127.0.0.1"]; $_GET["action"] = $action = "status"; require $argv[1] . "/api/lib/laden.php";
     abwehr_vorfall_eintragen(["art" => "probe", "stufe" => 1, "titel" => "Probe", "text" => "Anmeldung von 203.0.113.99", "adr" => []]);

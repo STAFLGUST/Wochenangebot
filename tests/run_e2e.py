@@ -187,7 +187,7 @@ SUITES['qs_organigramm'] = (8790, 'data-seed', True)   # QM-System: Organigramm 
 SUITES['qs_kapitel15'] = (8790, 'data-seed', True)   # QM-System: Kapitel 1.5 „Mitarbeiter“ samt 1.5.x nur mit „bearbeiten“ (alle Lesewege)
 SUITES['sicherheit_modul'] = SUITES['bestellung']   # Modul Sicherheit (app/module/sicherheit/, Oberfläche sicherheit.intern); Test-Mailserver
 SUITES['notfall'] = SUITES['bestellung']   # Notfallmodus (lib/notfall.php): Kunden-Wartung, Aussperren, Sitzungen, Mailsperre, Firewall
-SUITES['abwehr_zentral'] = (8790, 'data-seed', True, {   # Ereignisse der zentralen Anmeldung im Sicherheitszentrum (lib/abwehr-zentral.php, nachgebautes Keycloak auf dem Hilfsport)
+SUITES['abwehr_zentral'] = (*SUITES['bestellung'][:3], {**SUITES['bestellung'][3],   # Ereignisse der zentralen Anmeldung im Sicherheitszentrum (lib/abwehr-zentral.php, nachgebautes Keycloak auf dem Hilfsport); Test-Mailserver
     'WA_KONTEN_URL': 'http://127.0.0.1:{AUX}', 'OIDC_SECRET_KONTEN': 'nur-fuer-den-test'})
 SUITES['abwehr'] = (8790, 'data-seed', True)   # Abwehrzentrale: Ereignisse sammeln, daraus lernen, Abwehrstufe (lib/abwehr.php, lib/abwehr-waechter.php)
 SUITES['server_ereignisse'] = (8790, 'data-seed', True)   # Meldungen des Servers im Sicherheitszentrum (lib/server-lage.php); die Serverseite prüft tests/deploy/test_server_ereignisse.sh

@@ -172,7 +172,8 @@ function fw_zaehlen(string $ip, string $art, int $fenster, int $gewicht = 1): in
         return count($l);
     });
 }
-/* Automatisch sperren (Protokoll → Benachrichtigung „Sicherheitsereignisse“). $v: Verdacht aus abwehr_verdacht() – Zahl der
+/* Automatisch sperren. Per E-Mail kommt das gesammelt einmal am Tag (sperrbericht_anstossen in lib/bereitschaft.php), mit
+   $v['melden'] zusätzlich sofort – für Sperren, auf die jemand reagieren soll. $v: Verdacht aus abwehr_verdacht() – Zahl der
    früheren Sperren (bestimmt die Dauer) und Gründe, warum schon weniger Treffer genügten; „fest“ = eingestellte Dauer, nichts lernen (außer mit „merken“: die Adresse) */
 function fw_auto_sperren(string $ip, string $grund, array $v): void
 {
@@ -200,8 +201,9 @@ function fw_auto_sperren(string $ip, string $grund, array $v): void
     if ($ip === client_ip()) abwehr_melden('sperre', $grund);
     else abwehr_schreiben([['a' => 'sperre', 'ip' => $ip, 'q' => '', 'x' => $grund, 'n' => 1, 'u' => '', 'ua' => '']]);
     if (empty($v['fest']) || !empty($v['merken'])) abwehr_lernen($ip, $grund);
-    if ($melden >= 0) audit('security', 'Adresse ' . fw_key($ip) . ' automatisch gesperrt (' . $grund . ', ' . fw_dauer($min) . ')'
-        . ($melden ? " – seit der letzten Meldung {$melden} weitere Adresse(n) gesperrt" : ''), [], ['username' => 'firewall', 'name' => 'Firewall', 'role' => '', 'ip' => $ip]);
+    $text = 'Adresse ' . fw_key($ip) . ' automatisch gesperrt (' . $grund . ', ' . fw_dauer($min) . ')';
+    if (!empty($v['melden'])) notify('sicherheit', $text);
+    if ($melden >= 0) audit('security', $text . ($melden ? " – seit der letzten Meldung {$melden} weitere Adresse(n) gesperrt" : ''), [], ['username' => 'firewall', 'name' => 'Firewall', 'role' => '', 'ip' => $ip, 'still' => true]);
 }
 function fw_dauer(int $min): string
 {
@@ -317,7 +319,8 @@ function fw_falle(): void
     $ip = client_ip();
     $p = mb_substr(preg_replace('/[^\x20-\x7e]/', '', (string)($_GET['p'] ?? '')), 0, 80);
     if (fw_erlaubt($ip)) abwehr_melden('falle', 'Suche nach Schwachstellen (' . ($p !== '' ? $p : 'Pfad') . ')');   // nie sperren, aber festhalten
-    elseif (fw_gesperrt($ip) === null) {   // schon gesperrt: nur antworten, nichts schreiben
+    elseif (($grund = fw_gesperrt($ip)) !== null) abwehr_melden('abgewiesen', $grund);   // schon gesperrt: nur zählen, sonst gälte das 404 als „Ungültige Anfrage“
+    else {
         fw_verkehr(['st' => 404, 'why' => 'Falle: ' . ($p !== '' ? $p : 'unbekannter Pfad')]);
         fw_treffer($ip, 'falle', 'Suche nach Schwachstellen (' . ($p !== '' ? $p : 'Pfad') . ')');
     }

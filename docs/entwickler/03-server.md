@@ -397,7 +397,8 @@ Nachrichten), `mail_build` (Text/HTML, Anhänge als multipart/mixed; Anhänge mi
 `sicherheit`, `einkauf`, `abmeldung`), Empfänger im Dokument `benachrichtigungen`. `notify($ev, $titel, $fakten)` merkt
 nur vor; `audit()` meldet über `NOTIFY_AUDIT` automatisch (`security`, `twofa`, `user`, `wartung`, `setup` →
 `sicherheit`). Versendet wird **nach** der Antwort in `notify_flush` (Shutdown-Funktion), gebündelt mit Pause je
-Ereignis (`benachrichtigung-stand`). Bei offener Transaktion oder nach `store_rollback()` wird nichts gemeldet.
+Ereignis (`benachrichtigung-stand`). Mit `'still' => true` in `$who` steht ein Vorgang nur im Protokoll: So meldet die Firewall
+automatische Sperren gesammelt einmal am Tag (`sperrbericht_anstossen` in `lib/bereitschaft.php`). Bei offener Transaktion oder nach `store_rollback()` wird nichts gemeldet.
 
 ## 3.7 Protokoll (`audit`)
 
