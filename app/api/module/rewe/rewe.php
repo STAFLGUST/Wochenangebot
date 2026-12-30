@@ -21,8 +21,8 @@ declare(strict_types=1);
                        automatisch aus dem Dauerauftrag, rw_dauer_automatisch); Wochenabschluss je KW (exportiert, in WinAB erfasst)
      rewe-verlauf      Notizen, Telefonate, Wiedervorlagen und Änderungen (Kaufbereitschaft, Zuweisung, Dauerauftrag)
    Kalenderwochen als ISO-Woche „JJJJ-WW“ = Lieferwoche; Bestellschluss meist Freitag früh der Vorwoche (je Lieferweg
-   hinterlegt). Die Abfrage startet deshalb mit der nächsten Lieferwoche (rw_kw_abfrage), der Wochenabschluss mit der
-   Woche, deren Bestellschluss zuletzt war (rw_kw_abschluss).
+   hinterlegt), an einem Feiertag am letzten Arbeitstag davor (rw_schlusstag). Die Abfrage startet deshalb mit der nächsten
+   Lieferwoche (rw_kw_abfrage), der Wochenabschluss mit der Woche, deren Bestellschluss zuletzt war (rw_kw_abschluss).
    Fremde Daten nur lesend über die Schnittstellen der Verwaltung: Mitarbeiter (users_load) und Kundenstamm
    (customers_load) – REWE-Märkte sind WinAB-Kunden; Name, Anschrift und Telefon kommen über die Kd.-Nr. aus dem
    Kundenstamm, die eigenen Felder des Marktes gelten nur, solange die Nummer dort fehlt. Notizen und Ansprechpartner
@@ -173,8 +173,32 @@ function rw_leer(): bool
 
 /* ---------- Kalenderwochen (ISO, „JJJJ-WW“) ---------- */
 function rw_kw_heute(): string { return date('o-W'); }
-/* Woche, deren Bestellschluss (Freitag früh) zuletzt war bzw. gerade läuft: ab Freitag zählt schon die nächste Woche */
-function rw_kw_abschluss(): string { return date('o-W', strtotime('+3 days')); }
+/* Tag, an dem früh der Bestellschluss der Lieferwoche ist: Freitag der Vorwoche. Ist er in Hamburg gesetzlicher Feiertag (Modul HR),
+   der letzte Arbeitstag davor – sonst gälten Daueraufträge erst als bestellt, wenn niemand arbeitet (Inhaber 29.12.2026). */
+function rw_schlusstag(string $kw): string
+{
+    $tag = rw_kw_montag($kw)->modify('-3 days')->format('Y-m-d');
+    while (hr_feiertag($tag) !== null) $tag = hr_plus($tag, -1);
+    return $tag;
+}
+/* Feiertag, wegen dem der Bestellschluss der Lieferwoche vorgezogen ist ('' = wie üblich am Freitag) */
+function rw_schluss_feiertag(string $kw): string { return (string)hr_feiertag(rw_kw_montag($kw)->modify('-3 days')->format('Y-m-d')); }
+/* Bestellschluss eines Lieferwegs für die Lieferwoche: hinterlegter Text; nennt er den Freitag und ist der ein Feiertag, mit dem vorgezogenen Tag */
+function rw_schluss_text(string $text, string $kw): string
+{
+    $feiertag = rw_schluss_feiertag($kw);
+    if ($feiertag === '' || mb_stripos($text, 'freitag') === false) return $text;
+    $tag = new DateTimeImmutable(rw_schlusstag($kw));
+    return $text . ', wegen ' . $feiertag . ' schon ' . array_values(RW_TAGE)[(int)$tag->format('N')] . ' früh (' . $tag->format('d.m.') . ')';
+}
+/* Woche, deren Bestellschluss zuletzt war bzw. gerade läuft: ab dem Schlusstag (meist Freitag) zählt schon die nächste Woche */
+function rw_kw_abschluss(?string $heute = null): string
+{
+    $heute ??= date('Y-m-d');
+    $kw = (new DateTimeImmutable($heute))->modify('+3 days')->format('o-W');
+    $naechste = rw_kw_plus($kw, 1);
+    return $heute >= rw_schlusstag($naechste) ? $naechste : $kw;   // vorgezogen: der Schlusstag liegt vor dem Freitag
+}
 /* Lieferwoche, für die gerade abgefragt wird (die Woche nach dem nächsten Bestellschluss) */
 function rw_kw_abfrage(): string { return rw_kw_plus(rw_kw_abschluss(), 1); }
 function rw_kw_montag(string $kw): DateTimeImmutable
@@ -848,7 +872,7 @@ function rw_woche(string $kw, array $me, string $wer): array
     foreach ($gruppen as $id => $liste) {
         usort($liste, function ($a, $b) { return [$a['ort'], $a['name']] <=> [$b['ort'], $b['name']]; });
         $l = $id === '_' ? null : rw_lieferweg($stamm, $id);
-        $aus[] = ['id' => $id === '_' ? '' : $id, 'name' => $l ? $l['name'] : 'Ohne Lieferweg', 'art' => $l ? $l['art'] : '', 'bestellschluss' => $l ? (string)($l['bestellschluss'] ?? '') : '',
+        $aus[] = ['id' => $id === '_' ? '' : $id, 'name' => $l ? $l['name'] : 'Ohne Lieferweg', 'art' => $l ? $l['art'] : '', 'bestellschluss' => $l ? rw_schluss_text((string)($l['bestellschluss'] ?? ''), $kw) : '',
                   'maerkte' => $liste];
     }
     // Zentrallager nach Name, Direktbelieferung danach, ohne Lieferweg zuletzt
@@ -874,7 +898,7 @@ function rw_woche(string $kw, array $me, string $wer): array
 }
 /* Startseite des Dashboards („Heute für Sie“, lib/startseite.php): Märkte der eigenen Liste in der laufenden Wochenabfrage, die
    noch keine Antwort haben – gezählt wie der Filter „Offen“ der Wochenliste (rewe.js erledigt(): beantwortet, Dauerauftrag
-   in dieser Woche nicht fällig oder fällig und wird automatisch bestellt). „Heute“ ab dem Tag vor dem Bestellschluss (Freitag früh), sonst „Demnächst“. */
+   in dieser Woche nicht fällig oder fällig und wird automatisch bestellt). „Heute“ ab dem Tag vor dem Bestellschluss (rw_schlusstag), sonst „Demnächst“. */
 function rw_startseite(array $me): array
 {
     if (!rw_sehen($me) || !rw_bearbeiten($me)) return [];   // Recht oder Team des Moduls (rw_bearbeiten)
@@ -885,9 +909,9 @@ function rw_startseite(array $me): array
         if (empty($m['antwort']) && !$nichtFaellig && empty($m['dauerAuto'])) $offen++;   // fälliger Dauerauftrag wird automatisch bestellt
     }
     if (!$offen) return [];
-    $schluss = rw_kw_montag(rw_kw_abschluss())->modify('+4 days')->format('Y-m-d');
+    $schluss = rw_schlusstag($w['kw']); $feiertag = rw_schluss_feiertag($w['kw']);
     return [['art' => startseite_tage($schluss) <= 1 ? 'heute' : 'demnaechst', 'titel' => $offen === 1 ? '1 Markt ohne Antwort' : "$offen Märkte ohne Antwort",
-             'detail' => 'Wochenabfrage ' . $w['kwText'] . ' · Bestellschluss ' . startseite_de($schluss), 'datum' => $schluss, 'ziel' => 'woche', 'anzahl' => $offen]];
+             'detail' => 'Wochenabfrage ' . $w['kwText'] . ' · Bestellschluss ' . startseite_de($schluss) . ($feiertag !== '' ? ' wegen ' . $feiertag : ''), 'datum' => $schluss, 'ziel' => 'woche', 'anzahl' => $offen]];
 }
 
 /* Fällige Daueraufträge einer KW als Bestellung übernehmen (eigene Märkte bzw. mit „alle“ die gewählte Liste) */

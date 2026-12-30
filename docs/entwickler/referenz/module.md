@@ -49,7 +49,7 @@ Agent: `crm` · hängt ab von `plattform`, `verwaltung`, `bestand`, `controlling
 
 Vordisposition Dry Aged: Wochenabfrage der REWE-Märkte je Mitarbeiter, Marktakte mit Verlauf, Zuweisung und Excel für WinAB
 
-Agent: `rewe` · hängt ab von `plattform`, `verwaltung` · Testgruppen: `rewe`
+Agent: `rewe` · hängt ab von `plattform`, `verwaltung`, `hr` · Testgruppen: `rewe`, `rewe_feiertag`
 
 | Oberfläche | Art | Adresse | Entwicklung | Freigabe |
 | --- | --- | --- | --- | --- |
