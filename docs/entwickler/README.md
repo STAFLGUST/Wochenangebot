@@ -39,6 +39,8 @@ Code passt oder eine Code-Datei keinen beschreibenden Kopfkommentar hat (`python
 
 - [`docs/architektur.md`](../architektur.md) – ausführliche Beschreibung jeder Server-Datei und der Gestaltung („was liegt wo“)
 - [`docs/plattform/`](../plattform/README.md) – Zielarchitektur, Entscheidungen (ADR), Roadmap, Arbeiten mit mehreren Agenten
+- [`docs/sicherheit/`](../sicherheit/SECURITY-REQUIREMENTS.md) – Sicherheit auf einen Blick: [Anforderungen](../sicherheit/SECURITY-REQUIREMENTS.md),
+  [Bedrohungsmodell](../sicherheit/THREAT-MODEL.md), [Architektur](../sicherheit/SECURITY-ARCHITECTURE.md), [Checkliste](../sicherheit/SECURITY-CHECKLIST.md)
 - [`tests/README.md`](../../tests/README.md) – alle Testgruppen mit Inhalt
 - [`docs/release-freigabe.md`](../release-freigabe.md), [`docs/datenbank.md`](../datenbank.md) – Betrieb
 - [`docs/app-grundlagen.md`](../app-grundlagen.md) – Geschichte der (am 18.11.2026 entfernten) nativen App und ihres
