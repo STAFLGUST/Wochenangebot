@@ -12,7 +12,7 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
    'manuell': nur auf Knopfdruck (immer bereit, kein Schalter; versendet von der jeweiligen Aktion). */
 const NOTIFY_EVENTS = [
     'bestellung' => ['label' => 'Neuer Bestellwunsch', 'text' => 'Ein angemeldeter Kunde sendet einen Bestellwunsch über das Portal (mit allen Positionen).', 'fest' => true, 'pause' => 0],
-    'sicherheit' => ['label' => 'Sicherheitsereignisse', 'text' => 'Anmeldesperre nach Fehlversuchen, Administrator-Anmeldung von neuem Gerät, Passwort in Datenleck, Änderungen an Nutzern und Rollen, Zwei-Faktor, Sicherheitseinstellungen, Wartungsmodus.', 'fest' => false, 'pause' => 600],
+    'sicherheit' => ['label' => 'Sicherheitsereignisse', 'text' => 'Anmeldesperre nach Fehlversuchen, Administrator-Anmeldung von neuem Gerät, Passwort in Datenleck, Änderungen an Nutzern und Rollen, Zwei-Faktor, Sicherheitseinstellungen, Wartungsmodus. Automatisch gesperrte Adressen gesammelt einmal am Tag.', 'fest' => false, 'pause' => 600],
     'einkauf' => ['label' => 'Einkaufsbedarf', 'text' => 'Fehlmengen aus offenen Bestellwünschen – auf Knopfdruck im Bereich „Einkauf“ (Bearbeiter und Administratoren).', 'fest' => false, 'pause' => 0, 'manuell' => true],
     'mhd' => ['label' => 'MHD-Liste an den Verkauf', 'text' => 'Artikel mit MHD in den nächsten 14 Tagen (oder abgelaufen) – auf Knopfdruck im Bestand („MHD an Verkauf“), als Bild in der E-Mail und Excel-Datei im Anhang.', 'fest' => false, 'pause' => 0, 'manuell' => true],
     'abmeldung' => ['label' => 'Abmeldung vom Wochenangebot', 'text' => 'Ein Kunde bestellt das Wochenangebot per E-Mail ab oder wieder an.', 'fest' => false, 'pause' => 0, 'ersatz' => true],
@@ -87,7 +87,7 @@ function notify(string $ev, string $title, array $facts = []): void
 function notify_from_audit(string $a, string $s, array $d, ?array $who): void
 {
     $ev = NOTIFY_AUDIT[$a] ?? null;
-    if (!$ev) return;
+    if (!$ev || !empty($who['still'])) return;   // still: nur Protokoll – der Aufrufer meldet selbst oder gesammelt (fw_auto_sperren)
     // Was nach außen geht, entscheidet dieselbe Quelle wie für Leser des Protokolls (protokoll_maskieren in lib/protokoll.php).
     // Empfänger einer Benachrichtigung haben keine geprüften Rechte, darum gilt der Leser ohne Rechte: bei Kundenvorgängen also
     // ohne IP-Adresse (die der Protokolleintrag selbst nicht speichert), ohne Namen des Kundenzugangs und ohne Änderungsliste.

@@ -16,7 +16,8 @@ import urllib.request
 import zoneinfo
 
 from kunden_hilfe import Client
-from umgebung import AUX_PORT, BASE, abwehr_bremse_loesen, storage_raw, storage_write, until
+from smtp_test import TestSmtp
+from umgebung import AUX_PORT, BASE, SMTP_PORT, abwehr_bremse_loesen, storage_raw, storage_write, until
 
 PW = 'Sicheres-Passwort-1'
 res = []
@@ -135,10 +136,14 @@ check('Quelle „Zentrale Anmeldung“ grün', q.get('Zentrale Anmeldung', {}).g
 
 # ---------- Ausprobieren ----------
 auto = lambda: (doc('sperrliste') or {}).get('auto') or {}
+smtp = TestSmtp(SMTP_PORT, password='Test-Postfach-1')
+storage_write('benachrichtigungen', {'events': {'sicherheit': {'on': True, 'to': ['it@example.org']}}})
 for i in range(5):
     ereignis('LOGIN_ERROR', '203.0.113.20', f'name{i}', 'user_not_found')
 abholen()
 check('fünf unbekannte Namen von einer Adresse: gesperrt', '203.0.113.20' in auto() and 'zentralen Anmeldung' in auto()['203.0.113.20']['grund'], auto())
+check('… sofort per E-Mail gemeldet (nicht erst in der Tagesmeldung)', until(lambda: any('203.0.113.20 automatisch gesperrt' in m['text'] for m in smtp.messages), 10), [m['subject'] for m in smtp.messages])
+storage_write('benachrichtigungen', {'events': {'sicherheit': {'on': False, 'to': []}}})
 check('… die Anmeldeseite ist von dort zu', Client('203.0.113.20').call('anmeldung_pruefen')[0] == 403)
 check('… die abfragende Adresse nicht', '198.51.100.2' not in auto() and A.call('status')[0] == 200)
 check('… gemerkt wird die Adresse, nicht das Programm des Abrufers', '203.0.113.20' in doc('abwehr-gedaechtnis')['adr'] and not doc('abwehr-gedaechtnis')['ua'], doc('abwehr-gedaechtnis'))

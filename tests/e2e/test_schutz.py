@@ -3,11 +3,14 @@ Firewall-Muster (Abfrage, Werkzeuge, JSON-Inhalt ohne Anmeldung, Mitarbeiter nic
 nie gesperrte Adressen, Fehlerbremse, Sperren/Freigeben von Hand (Prüfungen, Bestätigung, Protokoll), Bedrohungsliste,
 Live-Verkehr (Tokens unkenntlich, „seit“, Filter, Mitschnitt), Vorlagen, Export/Import und Oberfläche (Desktop, 390 px).
 Nur synthetische Testdaten und Adressen aus Dokumentationsnetzen; es werden keine echten E-Mails versendet."""
+import datetime
 import json
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+import zoneinfo
 
 from playwright.sync_api import sync_playwright
 
@@ -74,12 +77,43 @@ check('… andere Adressen nicht betroffen', roh('203.0.113.11', 'offer')[0] == 
 L = doc('sperrliste')
 check('automatische Sperre gespeichert (Grund, Dauer 1 h)', X in L['auto'] and 'Schwachstellen' in L['auto'][X]['grund'] and 3500 < L['auto'][X]['bis'] - time.time() <= 3600, L.get('auto'))
 check('Protokoll: automatisch gesperrt', 'Adresse 203.0.113.10 automatisch gesperrt' in json.dumps(A.call('log')[1], ensure_ascii=False))
-until(lambda: any('Sicherheitsereignisse' in m.get('subject', '') for m in smtp.messages), timeout=10)
-check('Benachrichtigung „Sicherheitsereignisse“ verschickt', any('Sicherheitsereignisse' in m.get('subject', '') and 'it@example.org' in m.get('to', []) for m in smtp.messages),
-      [m.get('subject') for m in smtp.messages])
 # IPv6: ganzes /64
 for i in range(5): roh(f'3fff:0:5:6::{i + 1}', 'waf_probe&p=/xmlrpc.php')   # 3fff::/20: Dokumentationsnetz (RFC 9637)
 check('IPv6: Sperre gilt für das ganze /64', roh('3fff:0:5:6:abcd::1', 'offer')[0] == 403 and roh('3fff:0:5:7::1', 'offer')[0] == 200)
+
+# ---------- Benachrichtigung: Sperren gesammelt einmal am Tag, alles andere sofort ----------
+POSTFACH = {'MAIL_SMTP_HOST': '127.0.0.1', 'MAIL_SMTP_PORT': str(SMTP_PORT), 'MAIL_SMTP_SECURE': 'none', 'MAIL_SMTP_USER': 'portal@example.org',
+            'MAIL_SMTP_PASS': 'Test-Postfach-1', 'MAIL_FROM': 'angebot@example.org', 'MAIL_FROM_NAME': 'Standard-Fleisch', 'WA_URL': BASE}
+def mails(teil): return [m for m in smtp.messages if 'it@example.org' in m['to'] and teil in m['subject']]
+def tagesmeldung(tage, stunde):
+    """Anstoßen wie Dienst und Statusabfrage, zur Uhrzeit $stunde (Ortszeit) in $tage Tagen"""
+    t = datetime.datetime.combine(HEUTE + datetime.timedelta(days=tage), datetime.time(stunde), zoneinfo.ZoneInfo('Europe/Berlin'))
+    php = '''const WA_API = true; const WA_CLI = true; date_default_timezone_set("Europe/Berlin"); $_SERVER += ["REMOTE_ADDR" => "127.0.0.1"];
+        $_GET["action"] = $action = "status"; require $argv[1] . "/api/lib/laden.php"; sperrbericht_anstossen((int)$argv[2]);'''
+    p = subprocess.run(['php', '-r', php, '--', os.path.dirname(os.environ['UDATA']), str(int(t.timestamp()))], capture_output=True, text=True, timeout=60, env={**os.environ, **POSTFACH})
+    assert p.returncode == 0 and not p.stdout, (p.stdout, p.stderr)
+    return len(mails('automatische Sperren'))
+
+
+HEUTE = datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Berlin')).date()
+until(lambda: sum(e['n'] for d in (doc('abwehr/' + t) for t in {time.strftime('%Y-%m-%d', time.gmtime(time.time() - x)) for x in (0, 600)}) if d for e in d['liste'] if e['a'] == 'sperre') == 2, timeout=8)
+assert A.call('fw_save', {'treffer': 6})[0] == 200 and A.call('fw_save', {'treffer': 5})[0] == 200
+until(lambda: mails('Sicherheitsereignisse'), timeout=10)
+check('Einstellung geändert: sofort eine E-Mail, für die Sperren davor keine', len(mails('Sicherheitsereignisse')) == 1 and 'automatisch gesperrt' not in json.dumps(smtp.messages, ensure_ascii=False, default=str),
+      [m['subject'] for m in smtp.messages])
+stand = {k: v for k, v in (doc('benachrichtigung-stand') or {}).items() if k != 'sperren'}
+storage_write('benachrichtigung-stand', stand)
+check('Tagesmeldung: der erste Aufruf merkt nur den Stand', tagesmeldung(0, 8) == 0 and doc('benachrichtigung-stand')['sperren']['bis'] > 0 and doc('benachrichtigung-stand').get('sicherheit') == stand.get('sicherheit'))
+check('… am nächsten Tag vor 7 Uhr noch nichts', tagesmeldung(1, 6) == 0)
+check('… ab 7 Uhr genau eine E-Mail', tagesmeldung(1, 7) == 1 and tagesmeldung(1, 9) == 1)
+m = (mails('automatische Sperren') or [{'subject': '', 'text': ''}])[0]
+check('… mit Zahl, Tag, Gründen und Adressen', '2 automatische Sperren am ' + HEUTE.strftime('%d.%m.%Y') in m['subject'] and all(x in m['text'] for x in (
+    'Suche nach Schwachstellen:', X, '3fff:0:5:6::', '/xmlrpc.php', '#abwehr')), m['text'])
+check('… ein Tag ohne Sperren: keine E-Mail', tagesmeldung(2, 8) == 1)
+storage_write('benachrichtigung-stand', {**stand, 'sperren': {'bis': int(time.time()) - 86400}})
+storage_write('benachrichtigungen', {'events': {'sicherheit': {'on': False, 'to': ['it@example.org']}}})
+check('… Sicherheitsereignisse ausgeschaltet: keine E-Mail', tagesmeldung(1, 8) == 1)
+storage_write('benachrichtigungen', {'events': {'sicherheit': {'on': True, 'to': ['it@example.org']}}})
 
 # ---------- von fremden Seiten ausgelöst: abweisen, aber nicht zählen ----------
 def fremd(ip, query):

@@ -134,7 +134,13 @@ with sync_playwright() as pw:
     a = ctx.new_page(); a.on('pageerror', lambda e: errs.append(str(e)))
     a.goto(B + '/admin/'); a.wait_for_selector('#screen-auth:not([hidden])')
     a.fill('#au-user', 'admin'); a.fill('#pw1', PW); a.click('#auth-submit'); a.wait_for_selector('#screen-editor:not([hidden])')
-    a.goto(B + '/module/sicherheit/'); a.wait_for_selector('#sic-gesamt strong')
+    # /data sperrt im Betrieb Caddy (tests/deploy/test_fallen.py); der Testserver kennt die Regel nicht: beide Antworten vorgeben
+    offen = [200]
+    a.route('**/data/**', lambda route: route.fulfill(status=offen[0], body=''))
+    a.goto(B + '/module/sicherheit/'); a.wait_for_selector('#sic-bchecks tr.cf-bad:has-text("Datenordner")')
+    check('browser check: open data folder is reported', 'lesbar (/data/' in a.inner_text('#sic-bchecks tr:has-text("Datenordner")'))
+    offen[0] = 404
+    a.reload(); a.wait_for_selector('#sic-gesamt strong')
     check('tabs of the security module (Lagebild first)', a.eval_on_selector_all('#sic-tabs [data-tab]:not([hidden])', 'e => e.map(x => x.dataset.tab)')[:4] == ['lage', 'abwehr', 'notfall', 'firewall'])
     check('overall status shown', a.locator('#sic-gesamt strong').count() == 1 and 'in Ordnung' in a.inner_text('#sic-gesamt'))
     check('timeline chart with 14 days', a.locator('.sic-tl svg g').count() == 14)

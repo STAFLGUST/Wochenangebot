@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-146 Dateien, 1489 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+146 Dateien, 1493 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -257,6 +257,11 @@ _Bereitschaft für den Ernstfall (Oberfläche_
 - `bericht_vermerken(e)`
 - `bericht_anstossen()` – Automatischer Versand: von der Statusabfrage angemeldeter Mitarbeiter aufgerufen (api status).
 
+**Tagesmeldung über automatische Sperren**
+
+- `sperrbericht_anstossen(jetzt)` – Einmal am Tag alle Sperren seit der letzten Meldung bis gestern Mitternacht (Ortszeit) in einer E-Mail – nur wenn es welche gab und die …
+- `sperrbericht_mail(von, bis)` – Inhalt der Tagesmeldung: [Betreff, Text, HTML] oder null ohne Sperren.
+
 ## `app/api/lib/bestand-mhd.php`
 
 _Modul Bestand · MHD-Liste an den Verkauf: dieselbe Liste wie die Suche „MHD“ im Bestand (kürzestes MHD bis heute + 14 Tage, früheste zuerst), als Excel-Datei (ohne PHP-Erweiterung „zip“, unkomprimiertes ZIP) und …_
@@ -359,7 +364,7 @@ _Schutzzentrale: Firewall (Angriffsmuster), Sperrliste (von Hand, automatisch, B
 - `fw_pruefen(text)`
 - `fw_angriff()`
 - `fw_zaehlen(ip, art, fenster, gewicht)` – Zähler (Treffer / Fehler) je Adresse – liefert die Anzahl im Zeitfenster; $gewicht: so viele Treffer zählt dieser
-- `fw_auto_sperren(ip, grund, v)` – Automatisch sperren (Protokoll → Benachrichtigung „Sicherheitsereignisse“).
+- `fw_auto_sperren(ip, grund, v)` – Automatisch sperren.
 - `fw_dauer(min)`
 - `fw_opfer()`
 - `fw_treffer(ip, art, grund)` – Treffer zählen und bei genügend sperren.
@@ -1954,6 +1959,11 @@ _Schutzzentrale (Verwaltung → Schutz)_
 **Rechte**
 
 **Falle → automatische Sperre**
+
+**Benachrichtigung: Sperren gesammelt einmal am Tag, alles andere sofort**
+
+- `mails(teil)`
+- `tagesmeldung(tage, stunde)` – Anstoßen wie Dienst und Statusabfrage, zur Uhrzeit $stunde (Ortszeit) in $tage Tagen
 
 **von fremden Seiten ausgelöst: abweisen, aber nicht zählen**
 

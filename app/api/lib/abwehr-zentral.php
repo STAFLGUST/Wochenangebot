@@ -215,7 +215,7 @@ function abwehr_zentral_adresse(string $ip, array $zeilen, int $jetzt): void
         $mal = array_filter($drinnen, fn($o) => abs($o - $t) < $dauer) ? 2 : 1;
         $sperren = count($fremd) >= ABWEHR_ZENTRAL_NAMEN * $mal || $fehler >= ABWEHR_ZENTRAL_FEHLER * $mal;
     }
-    if ($sperren) fw_auto_sperren($ip, 'Ausprobieren von Zugängen an der zentralen Anmeldung', ['merken' => true] + FW_FEST);
+    if ($sperren) fw_auto_sperren($ip, 'Ausprobieren von Zugängen an der zentralen Anmeldung', ['merken' => true, 'melden' => true] + FW_FEST);
     if ($drin && $drin[0] !== '' && $drin[1] >= ABWEHR_ZENTRAL_FEHLER / 2)
         abwehr_vorfall_eintragen(['art' => 'erraten:' . $drin[0], 'stufe' => 1, 'titel' => 'Anmeldung nach vielen Fehlversuchen: „' . $drin[0] . '“',
             'text' => $drin[1] . ' Fehlversuche von derselben Adresse, danach erfolgreich angemeldet. Beim Mitarbeiter nachfragen; im Zweifel Sitzungen beenden und das Passwort neu setzen.', 'adr' => [fw_key($ip)]]);

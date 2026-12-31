@@ -23,4 +23,4 @@ Karte für Entwickler und Agenten: Abschnitte und Funktionen jeder Code-Datei (P
 | [Verwaltung](verwaltung.md) | `verwaltung` | 22 | 246 |
 | [Sicherheit](sicherheit.md) | `sicherheit` | 10 | 160 |
 | [Dashboard](dashboard.md) | `dashboard` | 2 | 44 |
-| [Plattformkern](plattform.md) | `plattform` | 146 | 1489 |
+| [Plattformkern](plattform.md) | `plattform` | 146 | 1493 |

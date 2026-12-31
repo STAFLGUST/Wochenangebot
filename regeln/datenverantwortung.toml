@@ -928,7 +928,7 @@ name = "benachrichtigung-stand"
 eigentuemer = "plattform"
 bereich = "intern"
 schutz = "intern"
-beschreibung = "Bündelungsstand der Benachrichtigungen"
+beschreibung = "Bündelungsstand der Benachrichtigungen; unter „sperren“, bis wann die Tagesmeldung über automatische Sperren verschickt ist"
 
 [[dokument]]
 name = "postausgang"

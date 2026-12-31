@@ -479,11 +479,12 @@
       const pb = r.headers.get('x-powered-by') || '';
       add(pb ? 'warn' : 'ok', 'Server-Software verborgen', pb ? `sichtbar: ${pb}` : 'keine Versionsangabe (X-Powered-By)', pb ? 'Header X-Powered-By entfernen.' : '');
     } catch { /* nicht prüfbar */ }
-    for (const [pfad, titel] of [['/data/nutzer.php', 'Datenordner'], ['/api/lib/kern.php', 'Programmdateien']]) {
+    // Nur Pfade, die nicht in die Falle führen (Caddyfile, Abschnitt „falle“: außerhalb von /api/ jede .php) – sonst meldet dieser Abruf
+    // den eigenen Rechner als Angreifer. Die Sperrdatei des Datenordners hat keinen Inhalt: Erreichbar heißt hier schon offen.
+    for (const [pfad, titel, offen] of [['/data/.storage.lock', 'Datenordner', () => true], ['/api/lib/kern.php', 'Programmdateien', (t) => /"(hash|username|password)"/.test(t)]]) {
       try {
         const r = await fetch(pfad, { cache: 'no-store', credentials: 'omit' });
-        const t = r.status === 200 ? await r.text() : '';
-        const leck = r.status === 200 && /"(hash|username|password)"/.test(t);
+        const leck = r.status === 200 && offen(await r.text());
         add(leck ? 'bad' : 'ok', `${titel} von außen gesperrt`, leck ? `lesbar (${pfad})` : `gesperrt (Status ${r.status})`, leck ? 'Sofort Webserver-Regeln prüfen!' : '');
       } catch { add('info', `${titel} von außen gesperrt`, 'nicht prüfbar'); }
     }

@@ -73,7 +73,7 @@ Gelesen und geschrieben über `app/api/storage.php` (`store_read`, `store_write`
 | `admin` | Plattformkern | geheim | – | – | Altformat des ersten Administratorzugangs (wird beim Lesen in „nutzer“ übernommen) |
 | `anmeldenamen` | Plattformkern | intern | – | – | Vergebene Benutzernamen |
 | `bedrohungsliste` | Plattformkern | intern | – | – | Externe Bedrohungsliste (Spamhaus DROP) mit Suchindex |
-| `benachrichtigung-stand` | Plattformkern | intern | – | – | Bündelungsstand der Benachrichtigungen |
+| `benachrichtigung-stand` | Plattformkern | intern | – | – | Bündelungsstand der Benachrichtigungen; unter „sperren“, bis wann die Tagesmeldung über automatische Sperren verschickt ist |
 | `benachrichtigungen` | Plattformkern | intern | – | – | Einstellungen der Benachrichtigungen an Mitarbeiter |
 | `datenleck` | Plattformkern | intern | – | – | Ergebnis der Datenleck-Prüfung von Passwörtern (ohne Passwort) |
 | `deployment` | Plattformkern | intern | – | – | Status des Release-Einspielens (Datei neben der Datenbank) |

@@ -208,7 +208,7 @@ function abwehr_waechter(bool $immer = false): void
    bewerten – beides gebremst, für Installationen ohne den Dienst „postausgang“ zugleich der einzige Auslöser */
 function abwehr_anstossen(): void
 {
-    try { if (empty($GLOBALS['store_tx'])) { abwehr_zentral_abholen(); abwehr_waechter(); viren_ueberwachen(); } }
+    try { if (empty($GLOBALS['store_tx'])) { abwehr_zentral_abholen(); abwehr_waechter(); viren_ueberwachen(); sperrbericht_anstossen(); } }
     catch (Throwable $e) { store_rollback(); error_log('[wochenangebot] abwehr: ' . $e->getMessage()); }
 }
 function abwehr_stufe_setzen(array &$l, int $stufe, int $bis, string $grund, string $von, int $jetzt): void

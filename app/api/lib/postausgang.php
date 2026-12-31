@@ -142,6 +142,9 @@ function postausgang_lauf(?int $jetzt = null): array
     // Wächter der Abwehrzentrale: auch nachts und ohne angemeldete Mitarbeiter (höchstens einmal je Minute)
     try { abwehr_waechter(); }
     catch (Throwable $e) { store_rollback(); error_log('[postausgang] Abwehr: ' . $e->getMessage()); }
+    // Tagesmeldung über automatische Sperren (lib/bereitschaft.php): ab 7 Uhr, auch am Wochenende
+    try { sperrbericht_anstossen(); }
+    catch (Throwable $e) { store_rollback(); error_log('[postausgang] Tagesmeldung Sperren: ' . $e->getMessage()); }
     if ($durchsicht) {
         // abgeschlossene Bestellwünsche archivieren (orders.php) – vor der Durchsicht, die danach weniger liest
         try { order_archivieren(false, ['username' => 'postausgang', 'name' => 'Postausgang', 'role' => 'system']); }
