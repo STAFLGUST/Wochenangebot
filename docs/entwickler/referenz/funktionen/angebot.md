@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-65 Dateien, 1047 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+66 Dateien, 1048 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -710,36 +710,10 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 
 - `nachSpeichernZu(adresse)` – Direkt nach einer Eingabe geklickt: erst speichern, dann wechseln – im Modul Versand stünde sonst noch der alte Preis
 
-**Preisverlauf**
+**Ansicht umschalten**
 
-- `seriesKey(it, dup)` – Artikel-Schlüssel über alle Wochen: Artikelnummer; bei mehrfach vergebenen Nummern zusätzlich Bezeichnung + Gruppe
-- `buildHistory(weeks)`
-- `rangeIdx(H)` – Wochen-Indizes im gewählten Zeitraum
-- `statsFor(s, idx)` – Kennzahlen eines Artikels im Zeitraum
-- `setRange(k)`
-- `loadHistory(force)`
-- `sparkSVG(vals, w, h)` – Mini-Verlauf
 - `navSichtbar(btn)` – Aktiven Eintrag in der Seitenleiste sichtbar halten: am Computer scrollt die Leiste senkrecht (mehr Einträge als Bildschirmhöhe), schmal ist sie eine …
 - `setView(v)`
-- `renderHistView()`
-- `renderHistList()`
-
-**Daten: gespeicherte Wochen verwalten**
-
-- `renderHistData()`
-
-**Detail: Diagramm + Wochentabelle**
-
-- `chartSVG(s, weeks, vals)`
-- `openSeries(key)`
-- `fillItemHistory(it)` – Verlauf im Artikel-Dialog des Editors
-
-**Alte Angebote hochladen (mehrere Dateien)**
-
-- `histAusDatei(file)` – Eine Angebotsliste als Woche lesen (Angebotsleser offer-core.js) – hier und in der Importzentrale
-- `histImportFiles(files)`
-- `hiFlags()`
-- `renderHistImport()`
 
 **Bestand (Mengen, MHD – nur im Eingabebereich)**
 
@@ -1265,6 +1239,41 @@ _STAFL-Plattform · Angebot · Darstellung der Vorschau „Artikelpreise (CSV)�
 
 - `html(ctx)`
 - `binden(root, ctx)`
+
+## `app/module/angebot/preisverlauf.js`
+
+_STAFL-Plattform · Angebot · Ansicht „Preisverlauf“ im Eingabebereich Liste aller Artikel mit Verlauf über die gespeicherten Wochen, Fenster „Verlauf“ (Diagramm und Wochenwerte), Fenster „Daten“ (Wochen ansehen und …_
+
+- `seriesKey(it, dup)` – Artikel-Schlüssel über alle Wochen: Artikelnummer; bei mehrfach vergebenen Nummern zusätzlich Bezeichnung + Gruppe
+- `buildHistory(weeks)`
+- `rangeIdx(H)` – Wochen-Indizes im gewählten Zeitraum
+- `statsFor(s, idx)` – Kennzahlen eines Artikels im Zeitraum
+- `setRange(k)`
+- `loadHistory(force)`
+- `sparkSVG(vals, w, h)` – Mini-Verlauf
+- `renderHistView()`
+- `renderHistList()`
+
+**Daten: gespeicherte Wochen verwalten**
+
+- `renderHistData()`
+
+**Detail: Diagramm + Wochentabelle**
+
+- `chartSVG(s, weeks, vals)`
+- `openSeries(key)`
+- `fillItemHistory(it)` – Verlauf im Artikel-Dialog des Editors
+
+**Alte Angebote hochladen (mehrere Dateien)**
+
+- `histAusDatei(file)` – Eine Angebotsliste als Woche lesen (Angebotsleser offer-core.js) – hier und in der Importzentrale
+- `histImportFiles(files)`
+- `hiFlags()`
+- `renderHistImport()`
+
+**Anbindung an Eingabebereich und Importzentrale**
+
+- `verwerfen()`
 
 ## `app/module/angebot/sonderangebote.js`
 
