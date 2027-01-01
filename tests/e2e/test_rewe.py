@@ -1492,6 +1492,20 @@ with sync_playwright() as p:
     pg.click('#dlg-karte [data-schliessen]')
     ok, wert = bis(lambda: (hinweis_() == 'Rampe wieder frei', hinweis_()))
     check('… und wird beim Schließen gespeichert', ok, wert)
+    # Wiedervorlagen erledigen: in der Marktkarte und in der Marktakte (derselbe Knopf, je eigene Ansicht neu geladen)
+    wv_ = [LE.call('rewe_notiz_save', {'markt': markt_['Neustadt'], 'art': 'notiz', 'text': t, 'wiedervorlage': HEUTE.isoformat()})[1]['notiz']['id'] for t in ('Karte: zurückrufen', 'Akte: zurückrufen')]
+    wv_erledigt = lambda: {n['id']: bool(n['erledigt']) for n in LE.call('rewe_markt&id=' + markt_['Neustadt'])[1]['notizen'] if n['id'] in wv_}   # noqa: E731
+    pg.click(f'{zn} .rw-mname'); pg.click('#dlg-karte [data-kreiter="wv"]'); pg.wait_for_selector('#dlg-karte .rw-wv:has-text("Karte: zurückrufen")')
+    pg.route('**/api/?action=rewe_notiz_save', lambda r: r.abort())
+    pg.click('#dlg-karte .rw-wv:has-text("Karte: zurückrufen") button')
+    frei_ = warte_auf(pg, "(() => { const b = [...document.querySelectorAll('#dlg-karte .rw-wv button')]; return b.length > 0 && b.every((x) => !x.disabled) && document.querySelector('#rw-toast').classList.contains('fehler'); })()")
+    check('Wiedervorlage erledigen ohne Verbindung: Fehler gemeldet, Knopf wieder frei, nichts erledigt', frei_ and wv_erledigt() == {wv_[0]: False, wv_[1]: False}, wv_erledigt())
+    pg.unroute('**/api/?action=rewe_notiz_save')
+    pg.click('#dlg-karte .rw-wv:has-text("Karte: zurückrufen") button'); pg.wait_for_selector('#dlg-karte .rw-wv:has-text("Karte: zurückrufen")', state='hidden')
+    check('Marktkarte: Wiedervorlage erledigt, die andere bleibt offen', wv_erledigt() == {wv_[0]: True, wv_[1]: False} and pg.locator('#dlg-karte .rw-wv:has-text("Akte: zurückrufen")').count() == 1, wv_erledigt())
+    pg.click('#dlg-karte [data-schliessen]'); pg.click(f'{zn} .rw-akte-link'); pg.click('#rw-akte .rw-wv:has-text("Akte: zurückrufen") button')
+    pg.wait_for_selector('#rw-akte .rw-wv:has-text("Akte: zurückrufen")', state='hidden')
+    check('Marktakte: Wiedervorlage erledigt und im Verlauf so gekennzeichnet', wv_erledigt() == {wv_[0]: True, wv_[1]: True} and 'erledigt' in text(pg, '#rw-akte .rw-verlaufsliste'), wv_erledigt())
     # Dauerauftrag beenden, während ein Kollege den Markt geändert hat: nach dem Hinweis geht es ohne Schließen weiter
     pg.click('#rw-tabs [data-tab="dauer"]'); pg.click(f'#rw-d-liste [data-dauer="{markt_["Neustadt"]}"]'); pg.wait_for_selector('#dlg-dauer[open]')
     assert LE.call('rewe_markt_save', {'id': markt_['Neustadt'], 'hinweis': 'Rampe frei'})[0] == 200

@@ -59,10 +59,10 @@
   function zeigeAnmeldung() { $$('dialog[open]').forEach((d) => d.close()); $('#rw-login').hidden = false; $('#rw-app').hidden = true; $('#rw-user').hidden = true; }
   const initialen = (name) => { const t = String(name || '').trim().split(/[\s.\-_]+/).filter(Boolean); return (t.length > 1 ? t[0][0] + t[1][0] : (t[0] || '?').slice(0, 2)).toLocaleUpperCase('de-DE'); };
   const obj = (m) => (m && typeof m === 'object' && !Array.isArray(m) ? m : {});   // PHP liefert leere Zuordnungen als []
-  const zahl = (n) => window.STAFL_FORMAT.zahl(n, 0, 2);   // echtes Minus wie überall (format.js)
-  const maerkte = (n) => `${zahl(n)} ${Number(n) === 1 ? 'Markt' : 'Märkte'}`;   // Einzahl/Mehrzahl („1 Markt“, „3 Märkte“)
+  const zahl = (n) => window.STAFL_FORMAT.zahl(n, 0, 2);
+  const maerkte = (n) => `${zahl(n)} ${Number(n) === 1 ? 'Markt' : 'Märkte'}`;
   const datum = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
-  const zeitpunkt = (t) => { const d = new Date(t); return isNaN(d) ? '' : window.STAFL_FORMAT.datumZeit(d); };   // 02.11.2026, 14:05 wie überall
+  const zeitpunkt = (t) => { const d = new Date(t); return isNaN(d) ? '' : window.STAFL_FORMAT.datumZeit(d); };
   const darf = (r) => !!(S.d && S.d.rechte && S.d.rechte[r]);
 
   /* Neu zeichnen, ohne Eingaben zu stören: Aus html wird nur übernommen, was sich gegenüber dem gezeigten Inhalt geändert hat.
@@ -81,7 +81,7 @@
     while (alt.childNodes.length > soll.length) alt.lastChild.remove();
   }
   function elementAngleichen(a, n) {
-    const getippt = a === document.activeElement && a.value !== a.defaultValue;   // dieses Feld wird gerade ausgefüllt
+    const getippt = a === document.activeElement && a.value !== a.defaultValue;
     [...a.attributes].forEach((x) => { if (!n.hasAttribute(x.name)) a.removeAttribute(x.name); });
     [...n.attributes].forEach((x) => { if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
     kinderAngleichen(a, n);
@@ -123,7 +123,6 @@
      die Mengen bleiben, wie sie gespeichert sind (der bei jedem Roastbeef enthaltene Filetkopf wird nirgends dazugerechnet) */
   const artAnzeige = (a) => a.anzeige || a.name;
   const VERLAUF_ZEIGEN = 3;   // Marktzeile in „Meine Woche“: so viele vergangene Wochen (Inhaber 12.11.2026, vorher 8)
-  const artName = (id) => artAnzeige(S.d.artikel.find((a) => a.id === id) || { name: id });
   // Beschriftung an der Mengeneingabe (Wochenantwort/Vorbestellung, Fenster „Dauerauftrag“) mit Hinweis bei Extra-Artikeln
   const artMarke = (a) => `<span>${esc(artAnzeige(a))}${a.extra ? `<small class="rw-mextra">zusätzlich${a.extraHinweis ? ` – ${esc(a.extraHinweis)}` : ''}</small>` : ''}</span>`;
   function mengenText(m) {
@@ -147,16 +146,13 @@
   const rhythmusText = (r) => (S.d.rhythmen && S.d.rhythmen[r]) || `alle ${r} Wochen`;
   const pauseText = (d) => (d.pauseVon ? `${kwText(d.pauseVon)} bis einschließlich ${kwText(d.pauseBis)}` : `bis einschließlich ${kwText(d.pauseBis)}`);
   const dauerZusatz = (d) => (d.pauseBis ? `, Pause ${pauseText(d)}` : '') + (d.bis ? `, läuft bis einschließlich ${kwText(d.bis)}` : '');
-  const personName = (id) => (S.d.personen.find((p) => p.id === id) || { name: '' }).name;
   const kaufChip = (k) => `<span class="rw-chip ${k === 'regelmaessig' ? 'gruen' : k === 'gelegentlich' || k === 'interessiert' ? 'blau' : ''}">${esc(S.d.kauf[k] || k)}</span>`;
   const lwOptionen = (alle, nurAktiv = true) => (alle ? `<option value="">${esc(alle)}</option>` : '') + S.d.lieferwege.filter((l) => !nurAktiv || l.aktiv).map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
   const kaufOptionen = (alle) => (alle ? `<option value="">${esc(alle)}</option>` : '') + Object.entries(S.d.kauf).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
   const personOptionen = (vorne = '') => vorne + S.d.personen.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   const passt = (m, q) => SU.passt(q, SU.heu(m.name, m.strasse, m.plz, m.ort, m.kdNr, m.reweNr));   // q = SU.woerter(Eingabe)
 
-  /* Rückweg zum Dashboard auf der echten Adresse */
   if (/(^|\.)dashboard-stafl\.de$/.test(location.hostname)) $('#rw-zurueck').href = 'https://dashboard-stafl.de/';
-
 
   /* ---------- Reiter und Adresse ---------- */
   const erlaubt = (tab) => tab === 'woche' || tab === 'dauer' || tab === 'maerkte' || (tab === 'abschluss' && darf('exportieren')) || ((tab === 'zuweisung' || tab === 'einstellungen') && darf('verwalten'));
@@ -242,7 +238,7 @@
   /* Daueraufträge in der Woche (Inhaber 12.11.2026): nicht fällig → kompakt in einer Zeile je Lager; fällig ohne Antwort →
      „wird zum Bestellschluss automatisch bestellt“ (zählt als erledigt: es gibt nichts zu tun); nach dem Bestellschluss hat
      der Server die Antwort schon geschrieben. „Diese Woche anders“ (offenSeg) zeigt die normalen Antworten. */
-  const nichtFaellig = (m) => !m.antwort && !m.dauerFaellig && m.dauer && m.dauer.rhythmus > 0 && m.dauerNaechste && !S.offenSeg.has(m.id);
+  const nichtFaellig = (m) => !m.antwort && !m.dauerFaellig && dauerAktiv(m) && m.dauerNaechste && !S.offenSeg.has(m.id);
   const autoGeplant = (m) => !m.antwort && m.dauerFaellig && m.dauerAuto && !S.offenSeg.has(m.id) && !(S.woche && S.woche.bestellschluss);
   const erledigt = (m) => !!m.antwort || nichtFaellig(m) || autoGeplant(m);
   // Gerade beantwortete Märkte bleiben im Filter „Offen“ stehen (Mengen nachtragen), bis der Filter neu gewählt oder die Woche gewechselt wird;
@@ -252,7 +248,7 @@
   function renderWoche() {
     const w = S.woche; if (!w) return;
     const eigen = !w.wer;
-    $('#rw-w-titel').innerHTML = `${esc(eigen ? 'Meine Woche' : w.werName)} · <span class="rw-kw">${kwText(w.kw)}</span>`;   // KW 46/2026 wie überall
+    $('#rw-w-titel').innerHTML = `${esc(eigen ? 'Meine Woche' : w.werName)} · <span class="rw-kw">${kwText(w.kw)}</span>`;
     const alleM = w.gruppen.flatMap((g) => g.maerkte);
     const ziel = w.kw === S.d.abfrage ? ' · aktuelle Abfragewoche' : '';
     $('#rw-w-sub').textContent = `Lieferwoche ${zeitraum(w.kw)}${ziel} · ${maerkte(alleM.length)}`;
@@ -271,7 +267,7 @@
     bestelltHtml(w, best, mengen);
     const such = sucheAktiv(), quelle = sicht(), q = SU.woerter(S.suche);
     $$('#rw-w-filter button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === S.filter)));
-    $('#rw-w-filter').classList.toggle('ruht', such);   // gilt während der Suche nicht
+    $('#rw-w-filter').classList.toggle('ruht', such);
     $('#rw-t-woche').classList.toggle('rw-sucht', such);   // am Handy: Kennzahlen und „Bestellungen“ während der Suche aus (rewe.css)
     $('#rw-w-filter').title = such ? 'Während der Suche werden alle Märkte durchsucht – der Filter gilt wieder, sobald das Suchfeld leer ist.' : '';
     $('#rw-w-suche-leeren').hidden = !S.suche;
@@ -282,7 +278,7 @@
     const html = quelle.gruppen.map((g) => {
       const zeilen = g.maerkte.filter((m) => passt(m, q) && (such || zeigen(m)) && !nichtFaellig(m));
       const kompakt = (such || S.filter === 'alle' || S.filter === 'erledigt') ? g.maerkte.filter((m) => nichtFaellig(m) && passt(m, q)) : [];
-      if (such && !zeilen.length && !kompakt.length) return '';   // bei der Suche nur Lager mit Treffern
+      if (such && !zeilen.length && !kompakt.length) return '';
       treffer += such ? zeilen.length + kompakt.length : 0;
       const offen = g.maerkte.filter((m) => !erledigt(m)).length;
       const zahl = such ? `${zeilen.length + kompakt.length} Treffer` : `${maerkte(g.maerkte.length)} · ${offen} offen`;
@@ -300,10 +296,10 @@
     if (such) {
       treffer += ruhend.length;
       info.textContent = `${wo} · ${treffer} Treffer`;
-      zeichne($('#rw-w-gruppen'), treffer ? html + ruhendHtml(quelle.ruhend || [], q, true)
+      zeichne($('#rw-w-gruppen'), treffer ? html + ruhendHtml(ruhend, true)
         : `<div class="rw-leer rw-glas" id="rw-w-keintreffer"><h2>Kein Markt gefunden</h2><p>Für „${esc(S.suche.trim())}“ gibt es in ${darf('alle') ? 'allen Listen' : 'Ihren Märkten'} dieser Woche keinen Markt. Gesucht wird in Ort, Name, Straße, PLZ, Kd.-Nr. und Marktnummer.</p></div>`);
     } else {
-      zeichne($('#rw-w-gruppen'), (html || `<div class="rw-leer rw-glas"><h2>Keine Märkte in dieser Liste</h2><p>${darf('verwalten') ? 'Märkte weisen Sie unter „Zuweisung“ zu.' : 'Die Leitung weist Ihnen Märkte zu.'}</p></div>`) + ruhendHtml(w.ruhend || [], q));
+      zeichne($('#rw-w-gruppen'), (html || `<div class="rw-leer rw-glas"><h2>Keine Märkte in dieser Liste</h2><p>${darf('verwalten') ? 'Märkte weisen Sie unter „Zuweisung“ zu.' : 'Die Leitung weist Ihnen Märkte zu.'}</p></div>`) + ruhendHtml(ruhend));
     }
     if (S.zeigeNach) {   // aus dem Verlauf eines Marktes in eine andere Woche gewechselt: Zeile zeigen
       const z = $(`.rw-zeile[data-id="${CSS.escape(S.zeigeNach)}"]`); S.zeigeNach = '';
@@ -365,24 +361,24 @@
   }
   // Marktakte: Telefon des Marktes und aus dem Kundenstamm (je einmal); die Nummern der Ansprechpartner stehen bei ihnen
   const akteTel = (m) => [...new Set([m.eigen && m.eigen.telefon, m.telefon].map((n) => (n || '').trim()).filter(Boolean))];
+  const telLink = (nr) => `tel:${esc(nr.replace(/[^\d+]/g, ''))}`;
   const adresse = (m) => [m.strasse, [m.plz, m.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   function zeileHtml(m) {
     const a = m.antwort, w = sicht() || S.woche;   // bei der Suche ggf. alle Listen (Zuständig-Chip)
     const chips = [];
     if (w.wer === '*' && m.zustaendigName) chips.push(`<span class="rw-chip">${esc(m.zustaendigName)}</span>`);
-    if (m.dauer && m.dauer.rhythmus > 0) chips.push(m.darfAntworten ? `<button type="button" class="rw-chip gruen rw-chipknopf" data-dauer-dlg="${esc(m.id)}" title="${esc(m.dauerText)} – ändern">Dauerauftrag ${esc(rhythmusText(m.dauer.rhythmus))}</button>`
+    if (dauerAktiv(m)) chips.push(m.darfAntworten ? `<button type="button" class="rw-chip gruen rw-chipknopf" data-dauer-dlg="${esc(m.id)}" title="${esc(m.dauerText)} – ändern">Dauerauftrag ${esc(rhythmusText(m.dauer.rhythmus))}</button>`
       : `<span class="rw-chip gruen" title="${esc(m.dauerText)}">Dauerauftrag ${esc(rhythmusText(m.dauer.rhythmus))}</span>`);
     if (m.abfragetag) chips.push(`<span class="rw-chip gelb">${esc(S.d.tage[m.abfragetag])} anrufen</span>`);
     if (m.kauf !== 'regelmaessig') chips.push(kaufChip(m.kauf));
     m.wiedervorlagen.slice(0, 2).forEach((v) => chips.push(`<span class="rw-chip gelb" title="${esc(v.text)}">Wiedervorlage: ${esc(v.text.slice(0, 32))}${v.text.length > 32 ? '…' : ''}</span>`));
     if (!m.winab && m.kdNr) chips.push('<span class="rw-chip akzent" title="Die Kd.-Nr. fehlt im WinAB-Kundenstamm der Verwaltung">nicht im Kundenstamm</span>');
     const nz = m.notizen || 0, nzText = nz ? `${nz} ${nz === 1 ? 'Notiz' : 'Notizen'}` : '';
-    // Hinweis einzeilig mit „…“ in der Zeile der Chips; voller Text im title, Klick öffnet die Marktkarte
     const hinweis = m.hinweis || nz ? `<button type="button" class="rw-mhinweis" data-karte="${esc(m.id)}" title="${esc([m.hinweis, nzText].filter(Boolean).join('\n'))} – Marktkarte öffnen">
         <svg class="i" aria-hidden="true"><use href="#i-info"/></svg>${m.hinweis ? `<span>${esc(m.hinweis.replace(/\s*\n\s*/g, ' · '))}</span>` : ''}${nz ? `<b>${esc(nzText)}</b>` : ''}</button>` : '';
     // Telefon (Inhaber 12.11.2026): erste Nummer als Link zum Anrufen, weitere als „+n“ (alle in der Marktakte); ohne Nummer nichts
     const tels = m.telefone || [];
-    const tel = tels.length ? `<span class="rw-mtelw"><a class="rw-mtel" href="tel:${esc(tels[0].replace(/[^\d+]/g, ''))}" title="Anrufen: ${esc(tels[0])}"><svg class="i" aria-hidden="true"><use href="#i-telefon"/></svg>${esc(tels[0])}</a>${tels.length > 1
+    const tel = tels.length ? `<span class="rw-mtelw"><a class="rw-mtel" href="${telLink(tels[0])}" title="Anrufen: ${esc(tels[0])}"><svg class="i" aria-hidden="true"><use href="#i-telefon"/></svg>${esc(tels[0])}</a>${tels.length > 1
       ? `<a class="rw-mtelmehr" href="#markt/${esc(m.id)}" data-gehe="markt/${esc(m.id)}" title="Weitere Nummern: ${esc(tels.slice(1).join(' · '))} – Marktakte öffnen">+${tels.length - 1}</a>` : ''}</span>` : '';
     let antwort = '';
     const dis = m.darfAntworten ? '' : ' disabled';
@@ -390,7 +386,7 @@
       // fällig: vor dem Bestellschluss automatisch; sonst (ruhender Markt, Woche schon abgeschlossen) ausdrücklich bestellen
       const auto = autoGeplant(m);
       antwort = `<div class="rw-dauerbox${auto ? '' : ' warn'}"><span><b>Dauerauftrag ${esc(kwKurz(w.kw))}:</b> ${esc(mengenText(m.dauer.mengen))} · ${auto ? 'wird zum Bestellschluss automatisch bestellt' : 'wird nicht automatisch bestellt'}</span>
-        ${m.darfAntworten ? `<div class="rw-knopfreihe">${auto ? '' : `<button class="btn sm primary" type="button" data-dauer-ok="${esc(m.id)}"${dis}>Bestellen</button>`}<button class="btn sm" type="button" data-offen="${esc(m.id)}">Diese Woche anders</button>
+        ${m.darfAntworten ? `<div class="rw-knopfreihe">${auto ? '' : `<button class="btn sm primary" type="button" data-dauer-ok="${esc(m.id)}">Bestellen</button>`}<button class="btn sm" type="button" data-offen="${esc(m.id)}">Diese Woche anders</button>
           <button class="btn sm ghost" type="button" data-dauer-dlg="${esc(m.id)}">Dauerauftrag ändern</button></div>` : ''}</div>`;
     } else {
       antwort = `<div class="rw-seg antwort" role="group" aria-label="Antwort ${esc(m.ort)}">${Object.entries(S.d.antworten).map(([k, v]) =>
@@ -405,9 +401,9 @@
       if (a) antwort += `<div class="rw-azeile"><input class="rw-eingabe rw-notizfeld" data-notiz="${esc(m.id)}" maxlength="300" value="${esc(a.notiz)}" placeholder="Notiz zur Woche (optional)" aria-label="Notiz zur Woche ${esc(m.ort)}"${dis}>
         ${a.status === 'bestellt' ? `<label class="rw-check"><input type="checkbox" data-ob="${esc(m.id)}"${a.ohneBerechnung ? ' checked' : ''}${dis}> ohne Berechnung</label>` : ''}</div>`;
     }
-    const zurueck = a && m.darfAntworten ? `<button type="button" class="rw-zuruecksetzen${S.zurueckFrage === m.id ? ' frage' : ''}" data-zurueck="${esc(m.id)}"${dis}>${esc(S.zurueckFrage === m.id ? zurueckFrageText() : 'Zurücksetzen')}</button>` : '';
+    const zurueck = a && m.darfAntworten ? `<button type="button" class="rw-zuruecksetzen${S.zurueckFrage === m.id ? ' frage' : ''}" data-zurueck="${esc(m.id)}">${esc(S.zurueckFrage === m.id ? zurueckFrageText() : 'Zurücksetzen')}</button>` : '';
     const meta = a ? `<div class="rw-ameta">${a.nachtrag ? '<span class="rw-chip akzent">Nachtrag</span>' : ''}${a.auto ? '<span class="rw-chip gruen">automatisch</span>' : ''}<span>Erfasst: ${esc(a.von)}${a.t ? ' · ' + esc(zeitpunkt(a.t)) : ''}</span>${zurueck}</div>`
-      : !m.antwort && m.dauerFaellig && S.offenSeg.has(m.id) && m.dauerAuto && !w.bestellschluss ? '<div class="rw-ameta"><span>Ohne Antwort wird zum Bestellschluss der Dauerauftrag bestellt.</span></div>' : '';
+      : m.dauerFaellig && S.offenSeg.has(m.id) && m.dauerAuto && !w.bestellschluss ? '<div class="rw-ameta"><span>Ohne Antwort wird zum Bestellschluss der Dauerauftrag bestellt.</span></div>' : '';
     const jetzt = { kw: w.kw, status: a ? a.status : '', menge: a ? summe(a.mengen) : 0, dauer: !a && m.dauerFaellig ? summe(m.dauer.mengen) : 0 };
     const adr = adresse(m);
     return `<div class="rw-zeile${erledigt(m) ? ' erledigt' : ''}${S.sichtbar.has(m.id) && S.filter === 'offen' && erledigt(m) ? ' gerade' : ''}" data-id="${esc(m.id)}">
@@ -423,12 +419,11 @@
     </div>`;
   }
   const zurueckFrageText = () => (S.woche && S.woche.abschluss && S.woche.abschluss.exportiert ? 'Schon an WinAB übergeben – wirklich zurücksetzen?' : 'Wirklich zurücksetzen?');
-  function ruhendHtml(liste, q, suche = false) {
-    const z = liste.filter((m) => passt(m, q));
-    if (!liste.length || (suche && !z.length)) return '';   // bei der Suche nur mit Treffern, dann aufgeklappt
-    return `<details class="rw-panel rw-glas" id="rw-ruhend"${suche ? ' open' : ''}><summary class="rw-panelkopf"><h2>Ruhende Märkte <span class="rw-sub">${suche ? `${z.length} Treffer` : liste.length} · seit längerer Zeit ohne Bestellung, nicht in der Abfrage</span></h2></summary>
+  function ruhendHtml(liste, suche = false) {
+    if (!liste.length) return '';
+    return `<details class="rw-panel rw-glas" id="rw-ruhend"${suche ? ' open' : ''}><summary class="rw-panelkopf"><h2>Ruhende Märkte <span class="rw-sub">${liste.length}${suche ? ' Treffer' : ''} · seit längerer Zeit ohne Bestellung, nicht in der Abfrage</span></h2></summary>
       <div class="rw-tabelle-wrap"><table class="rw-tabelle rw-karten"><thead><tr><th>Markt</th><th>Lieferweg</th><th>Zuletzt bestellt</th><th>Hinweis</th><th></th></tr></thead><tbody>
-      ${z.map((m) => `<tr><td data-label="Markt"><button type="button" class="rw-mname" data-karte="${esc(m.id)}" title="Marktkarte öffnen">${esc(m.ort)}</button><span class="rw-sub">${esc([m.strasse, m.kdNr ? 'Kd. ' + m.kdNr : ''].filter(Boolean).join(' · '))}</span></td>
+      ${liste.map((m) => `<tr><td data-label="Markt"><button type="button" class="rw-mname" data-karte="${esc(m.id)}" title="Marktkarte öffnen">${esc(m.ort)}</button><span class="rw-sub">${esc([m.strasse, m.kdNr ? 'Kd. ' + m.kdNr : ''].filter(Boolean).join(' · '))}</span></td>
         <td data-label="Lieferweg">${esc(m.lieferwegName)}</td><td data-label="Zuletzt bestellt">${esc(m.letzte ? kwText(m.letzte) : 'nie')}</td>
         <td data-label="Hinweis">${m.hinweis ? `<span class="rw-sub">${esc(m.hinweis.slice(0, 80))}</span>` : '—'}</td>
         <td class="rw-voll"><a class="btn sm ghost" href="#markt/${esc(m.id)}" data-gehe="markt/${esc(m.id)}">Akte</a>${m.darfPflegen ? ` <button class="btn sm" type="button" data-wieder="${esc(m.id)}">Wieder abfragen</button>` : ''}</td></tr>`).join('')}
@@ -459,7 +454,7 @@
     if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); eingabenZurueck(id); return; }
     m.antwort = r.data.antwort;
     if (S.woche.kw === kw) {
-      jedeZeile(id, (x) => { x.antwort = r.data.antwort; });   // auch in der anderen geladenen Woche (Suche über alle Listen)
+      jedeZeile(id, (x) => { x.antwort = r.data.antwort; });
       S.offenSeg.delete(id);
       S.sichtbar.add(id);   // Zeile bleibt stehen (Mengen, Notiz), auch im Filter „Offen“
       renderWoche();
@@ -479,7 +474,6 @@
   const eingabenZurueck = (id) => setTimeout(() => $$(`#rw-w-gruppen .rw-zeile[data-id="${CSS.escape(id)}"] input`).forEach((i) => {
     if (i !== document.activeElement || i.type === 'checkbox' || i.value === i.gesendet) { i.value = i.defaultValue; i.checked = i.defaultChecked; }
   }));
-  /* neue Menge eines Artikels: menge(bisher) → neu */
   function sendeMenge(id, artikelId, menge) {
     sende(id, (a) => {
       if (a.status !== 'bestellt') return null;
@@ -488,7 +482,6 @@
       toast('Mindestens eine Menge – sonst „Kein Bedarf“ wählen.', true); eingabenZurueck(id); return null;
     });
   }
-  /* Rückfrage „Wirklich zurücksetzen?“ beenden */
   function frageWeg() {
     const b = S.zurueckFrage && $(`[data-zurueck="${CSS.escape(S.zurueckFrage)}"]`);
     S.zurueckFrage = ''; clearTimeout(S.zurueckTimer);
@@ -532,7 +525,7 @@
   $('#rw-w-gruppen').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.dataset.mzahl) ev.target.blur(); });
   $('#rw-w-gruppen').addEventListener('change', (ev) => {
     const t = ev.target;
-    if (t.dataset.mzahl) {   // Menge eingetippt
+    if (t.dataset.mzahl) {
       const n = stueck(t.value);
       if (Number.isNaN(n)) { toast('Bitte eine ganze Stückzahl (0–999) eingeben.', true); t.value = t.defaultValue; return; }
       t.value = n;
@@ -598,39 +591,55 @@
     S.akte = r.data;
     renderAkte();
   }
-  /* Eintrag im Verlauf der Notizen (Marktakte und Marktkarte) */
   const notizLi = (n) => `<li>
     <time datetime="${esc(n.t)}">${esc(zeitpunkt(n.t).split(',')[0])}</time>
     <span class="rw-av${n.art === 'system' ? ' system' : ''}" aria-hidden="true">${n.art === 'system' ? '↻' : esc(initialen(n.von))}</span>
     <div><div class="rw-kopfzeile"><b>${esc(n.von)}</b><span class="rw-chip">${esc(S.d.notizArten[n.art] || n.art)}</span>
       ${n.wv ? `<span class="rw-chip ${n.erledigt ? 'gruen' : 'gelb'}">Wiedervorlage ${esc(datum(n.wv))}${n.erledigt ? ' · erledigt' : ''}</span>` : ''}</div>
       <p>${esc(n.text)}</p></div></li>`;
-  /* Wochenraster je Jahr (Marktakte und Marktkarte): eine Zelle je KW, Farbe nach Antwort */
+  const notizenHtml = (liste) => `<ol class="rw-verlaufsliste">${liste.map(notizLi).join('') || '<li class="rw-leerzeile" style="display:block">Noch keine Notizen.</li>'}</ol>`;
+  const wvHtml = (n, darfPflegen) => `<div class="rw-wv"><p><b>${esc(datum(n.wv))}</b> · ${esc(n.text)}</p>${darfPflegen ? `<button class="btn sm" type="button" data-wv-erledigt="${esc(n.id)}">Erledigt</button>` : ''}</div>`;
+  async function wvErledigt(b) {
+    b.disabled = true;
+    const r = await api('rewe_notiz_save', { id: b.dataset.wvErledigt, erledigt: true });
+    if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); b.disabled = false; return false; }
+    toast('Wiedervorlage erledigt');
+    return true;
+  }
+  const kontakteHtml = (m) => (m.ansprechpartner || []).map((k) => `<div class="rw-kontakt"><span class="rw-av" aria-hidden="true">${esc(initialen(k.name))}</span><div><b>${esc(k.name)}</b><span class="rw-sub">${esc([k.rolle, k.telefon, k.email].filter(Boolean).join(' · '))}</span></div></div>`).join('');
+  /* Wochenraster je Jahr: eine Zelle je KW, Farbe nach Antwort */
   function heatHtml(A) {
     const wochen = obj(A.wochen), z = obj(A.zahlen), jahr = S.d.heute.slice(0, 4);
     const jahre = [...new Set(Object.keys(wochen).map((k) => k.slice(0, 4)).concat([jahr]))].sort().reverse().slice(0, 7);
     return jahre.map((j) => {
-      const n = (+j % 4 === 0 && +j % 100 !== 0) || +j % 400 === 0 ? 0 : 0; void n;
       const max = isoKw(new Date(Date.UTC(+j, 11, 28))).slice(5);
       const zellen = [];
       for (let w = 1; w <= 53; w++) {
         const k = `${j}-${String(w).padStart(2, '0')}`;
         if (w > +max) { zellen.push('<i class="leer" aria-hidden="true"></i>'); continue; }
         const e = wochen[k];
-        const cls = e ? ({ bestellt: 'b', ne: 'n', pause: 'p', kein: '' }[e.status] ?? '') : (k > S.d.heute ? 'leer' : 'leer');
+        const cls = e ? ({ bestellt: 'b', ne: 'n', pause: 'p', kein: '' }[e.status] ?? '') : 'leer';
         const t = `${kwKurz(k)}: ${e ? S.d.antworten[e.status] + (e.status === 'bestellt' ? ' ' + mengenText(e.mengen) : '') + (e.notiz ? ' – ' + e.notiz : '') : 'keine Angabe'}`;
         zellen.push(`<i class="${cls}${k === S.d.abfrage ? ' jetzt' : ''}" title="${esc(t)}"></i>`);
       }
       return `<span class="jahr">${esc(j)}</span><div class="wochen" role="img" aria-label="${esc(j)}: ${obj(z[j]).lieferungen || 0} Bestellungen">${zellen.join('')}</div>`;
     }).join('');
   }
+  /* Kennzahlen, Wochenraster und Legende (Marktakte und Marktkarte) */
+  function wochenverlaufHtml(A) {
+    const z = obj(A.zahlen), jahr = S.d.heute.slice(0, 4), vorjahr = String(+jahr - 1);
+    return `<div class="rw-zahlen">
+        <div><span>Bestellungen ${esc(jahr)}</span><b>${obj(z[jahr]).lieferungen || 0}</b></div>
+        <div><span>Bestellungen ${esc(vorjahr)}</span><b>${obj(z[vorjahr]).lieferungen || 0}</b></div>
+        <div><span>Stück ${esc(jahr)}</span><b>${zahl(summe(obj(z[jahr]).mengen))}</b></div>
+        <div><span>Letzte Bestellung</span><b>${esc(z.letzte ? kwText(z.letzte) : '—')}</b></div>
+      </div>
+      <div class="rw-heat">${heatHtml(A)}</div>
+      <div class="rw-legende"><span><i class="rw-z b"></i>bestellt</span><span><i class="rw-z"></i>kein Bedarf</span><span><i class="rw-z n"></i>nicht erreicht</span><span><i class="rw-z p"></i>Pause</span><span><i class="rw-z o"></i>keine Angabe</span></div>`;
+  }
   function renderAkte() {
-    const A = S.akte, m = A.markt, z = obj(A.zahlen);
-    const jahr = S.d.heute.slice(0, 4), vorjahr = String(+jahr - 1);
-    const heat = heatHtml(A);
-    const notizen = A.notizen;
-    const offeneWv = notizen.filter((n) => n.wv && !n.erledigt);
-    const kontakte = m.ansprechpartner || [];
+    const A = S.akte, m = A.markt;
+    const offeneWv = A.notizen.filter((n) => n.wv && !n.erledigt);
     const zuHist = m.zustaendigHist.map((h) => `${esc(h.name)} ab ${esc(kwText(h.ab))}`).reverse().join('<br>');
     const lwHist = m.lieferwegHist.map((h) => `${esc(h.name)} ab ${esc(kwText(h.ab))}`).reverse().join('<br>');
     const naechste = A.naechsteDauer ? ` · nächste Lieferung ${kwText(A.naechsteDauer)}` : '';
@@ -638,11 +647,11 @@
       <div class="rw-knopfreihe" style="justify-content:flex-start;margin:0 0 10px"><a class="btn sm ghost" href="#maerkte" data-gehe="maerkte"><svg class="i" aria-hidden="true"><use href="#i-links"/></svg>Alle Märkte</a></div>
       <section class="rw-aktekopf rw-glas">
         <div><h1>${esc(m.ort)}</h1>
-          <div class="rw-meta"><span>${esc(m.name)}</span><span>${esc([m.strasse, [m.plz, m.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</span>
+          <div class="rw-meta"><span>${esc(m.name)}</span><span>${esc(adresse(m))}</span>
             ${m.kdNr ? `<span>Kd. ${esc(m.kdNr)}${m.winab ? ' (WinAB)' : ' – nicht im Kundenstamm'}</span>` : ''}${m.reweNr ? `<span>REWE-Markt ${esc(m.reweNr)}</span>` : ''}${m.region ? `<span>Region ${esc(m.region)}</span>` : ''}</div>
           <div class="rw-hinweise" style="margin-top:8px">${kaufChip(m.kauf)}<span class="rw-chip blau">${esc(m.lieferwegName || 'ohne Lieferweg')}</span>${m.zustaendigName ? `<span class="rw-chip">${esc(m.zustaendigName)}</span>` : ''}</div></div>
         <div class="rw-knopfreihe" style="margin:0">
-          ${m.telefon ? `<a class="btn" href="tel:${esc(m.telefon.replace(/[^\d+]/g, ''))}"><svg class="i" aria-hidden="true"><use href="#i-telefon"/></svg>Anrufen</a>` : ''}
+          ${m.telefon ? `<a class="btn" href="${telLink(m.telefon)}"><svg class="i" aria-hidden="true"><use href="#i-telefon"/></svg>Anrufen</a>` : ''}
           ${A.darfPflegen ? `<button class="btn" type="button" id="rw-a-bearbeiten"><svg class="i" aria-hidden="true"><use href="#i-stift"/></svg>Bearbeiten</button>
           <button class="btn primary" type="button" id="rw-a-notiz"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Notiz</button>` : ''}
         </div>
@@ -651,31 +660,24 @@
         <div>
           <section class="rw-panel rw-glas">
             <div class="rw-panelkopf"><h2>Wochenverlauf</h2><span class="rw-hilfe">jede Antwort der Abfrage · Lieferwoche</span></div>
-            <div class="rw-zahlen">
-              <div><span>Bestellungen ${esc(jahr)}</span><b>${obj(z[jahr]).lieferungen || 0}</b></div>
-              <div><span>Bestellungen ${esc(vorjahr)}</span><b>${obj(z[vorjahr]).lieferungen || 0}</b></div>
-              <div><span>Stück ${esc(jahr)}</span><b>${zahl(summe(obj(z[jahr]).mengen))}</b></div>
-              <div><span>Letzte Bestellung</span><b>${esc(z.letzte ? kwText(z.letzte) : '—')}</b></div>
-            </div>
-            <div class="rw-heat">${heat}</div>
-            <div class="rw-legende"><span><i class="rw-z b"></i>bestellt</span><span><i class="rw-z"></i>kein Bedarf</span><span><i class="rw-z n"></i>nicht erreicht</span><span><i class="rw-z p"></i>Pause</span><span><i class="rw-z o"></i>keine Angabe</span></div>
+            ${wochenverlaufHtml(A)}
           </section>
           <section class="rw-panel rw-glas">
             <div class="rw-panelkopf"><h2>Notizen und Verlauf</h2></div>
-            <ol class="rw-verlaufsliste">${notizen.map(notizLi).join('') || '<li class="rw-leerzeile" style="display:block">Noch keine Notizen.</li>'}</ol>
+            ${notizenHtml(A.notizen)}
           </section>
         </div>
         <aside>
-          ${offeneWv.length ? `<section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Wiedervorlagen</h2></div>${offeneWv.map((n) => `<div class="rw-wv"><p><b>${esc(datum(n.wv))}</b> · ${esc(n.text)}</p>${A.darfPflegen ? `<button class="btn sm" type="button" data-wv-erledigt="${esc(n.id)}">Erledigt</button>` : ''}</div>`).join('')}</section>` : ''}
+          ${offeneWv.length ? `<section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Wiedervorlagen</h2></div>${offeneWv.map((n) => wvHtml(n, A.darfPflegen)).join('')}</section>` : ''}
           <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Zuständig und Lieferweg</h2></div>
             <dl class="rw-kv"><dt>Zuständig</dt><dd>${zuHist || '—'}</dd><dt>Lieferweg</dt><dd>${lwHist || '—'}</dd>
               <dt>Abfragetag</dt><dd>${esc(S.d.tage[m.abfragetag] || '—')}</dd>
               <dt>Dauerauftrag</dt><dd>${m.dauer.rhythmus ? esc(`${rhythmusText(m.dauer.rhythmus)}: ${mengenText(m.dauer.mengen)} ab ${kwText(m.dauer.ab)}${dauerZusatz(m.dauer)}${naechste}`) : 'keiner'}
                 ${A.darfPflegen ? `<button class="btn sm" type="button" id="rw-a-dauer">${m.dauer.rhythmus ? 'Dauerauftrag ändern' : 'Dauerauftrag anlegen'}</button>` : ''}</dd>
-              ${akteTel(m).length ? `<dt>Telefon</dt><dd>${akteTel(m).map((n) => `<a class="rw-link" href="tel:${esc(n.replace(/[^\d+]/g, ''))}">${esc(n)}</a>`).join('<br>')}</dd>` : ''}</dl></section>
+              ${akteTel(m).length ? `<dt>Telefon</dt><dd>${akteTel(m).map((n) => `<a class="rw-link" href="${telLink(n)}">${esc(n)}</a>`).join('<br>')}</dd>` : ''}</dl></section>
           ${m.hinweis ? `<section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Hinweis</h2></div><p class="rw-notiz" style="margin:0">${esc(m.hinweis)}</p></section>` : ''}
           <section class="rw-panel rw-glas"><div class="rw-panelkopf"><h2>Ansprechpartner</h2></div>
-            ${kontakte.map((k) => `<div class="rw-kontakt"><span class="rw-av" aria-hidden="true">${esc(initialen(k.name))}</span><div><b>${esc(k.name)}</b><span class="rw-sub">${esc([k.rolle, k.telefon, k.email].filter(Boolean).join(' · '))}</span></div></div>`).join('') || '<p class="rw-hilfe" style="margin:0">Noch keine Ansprechpartner.</p>'}
+            ${kontakteHtml(m) || '<p class="rw-hilfe" style="margin:0">Noch keine Ansprechpartner.</p>'}
             <p class="rw-hilfe" style="margin:8px 0 0">Nur im REWE-Modul sichtbar, nicht im CRM.</p></section>
         </aside>
       </div>`;
@@ -685,11 +687,8 @@
     else if (ev.target.closest('#rw-a-dauer')) oeffneDauer(S.akte.markt);
     else if (ev.target.closest('#rw-a-notiz')) oeffneNotiz(S.akte.markt.id);
     else {
-      const b = ev.target.closest('[data-wv-erledigt]'); if (!b) return;
-      b.disabled = true;
-      const r = await api('rewe_notiz_save', { id: b.dataset.wvErledigt, erledigt: true });
-      if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); b.disabled = false; return; }
-      toast('Wiedervorlage erledigt'); ladeAkte(S.akteId);
+      const b = ev.target.closest('[data-wv-erledigt]');
+      if (b && await wvErledigt(b)) ladeAkte(S.akteId);
     }
   });
 
@@ -725,7 +724,7 @@
   $('#mk-kontakte').addEventListener('click', (ev) => { const b = ev.target.closest('[data-k-weg]'); if (b) b.closest('.rw-kontaktzeile').remove(); });
   beimAbsenden('#mk-form', async () => {
     const m = S.edit;
-    const body = {   // ohne „dauer“: den Dauerauftrag ändert nur noch das Pop-up „Dauerauftrag“ (der Server lässt ihn dann unverändert)
+    const body = {   // ohne „dauer“ lässt der Server den Dauerauftrag unverändert
       kauf: $('#mk-kauf').value, abfragetag: $('#mk-tag').value, telefon: $('#mk-telefon').value.trim(), hinweis: $('#mk-hinweis').value,
       ansprechpartner: $$('.rw-kontaktzeile').map((z) => Object.fromEntries($$('[data-k]', z).map((i) => [i.dataset.k, i.value.trim()]))),
     };
@@ -783,15 +782,14 @@
     renderKarte(offen);
   }
   function renderKarte(hinweisText = null) {
-    const A = K.akte, m = A.markt, darfP = A.darfPflegen, id = esc(m.id), z = obj(A.zahlen), jahr = S.d.heute.slice(0, 4);
+    const A = K.akte, m = A.markt, darfP = A.darfPflegen, id = esc(m.id), d = m.dauer;
     $('#kt-titel').textContent = m.ort;
     $('#kt-adresse').innerHTML = [esc(adresse(m)), m.kdNr ? `<b>Kd. ${esc(m.kdNr)}</b>` : '', m.reweNr ? `REWE-Markt ${esc(m.reweNr)}` : ''].filter(Boolean).join(' · ');
     $('#kt-chips').innerHTML = kaufChip(m.kauf) + `<span class="rw-chip blau">${esc(m.lieferwegName || 'ohne Lieferweg')}</span>`
       + (m.abfragetag ? `<span class="rw-chip gelb">${esc(S.d.tage[m.abfragetag])} anrufen</span>` : '') + (m.zustaendigName ? `<span class="rw-chip">${esc(m.zustaendigName)}</span>` : '');
-    $('#kt-knoepfe').innerHTML = (m.telefon ? `<a class="btn sm" href="tel:${esc(m.telefon.replace(/[^\d+]/g, ''))}"><svg class="i" aria-hidden="true"><use href="#i-telefon"/></svg>${esc(m.telefon)}</a>` : '')
+    $('#kt-knoepfe').innerHTML = (m.telefon ? `<a class="btn sm" href="${telLink(m.telefon)}"><svg class="i" aria-hidden="true"><use href="#i-telefon"/></svg>${esc(m.telefon)}</a>` : '')
       + `<a class="btn sm" href="#markt/${id}" data-gehe="markt/${id}" data-karte-zu>Marktakte</a>`;
     const notizen = A.notizen.filter((n) => n.art !== 'system'), offeneWv = A.notizen.filter((n) => n.wv && !n.erledigt);
-    const kontakte = m.ansprechpartner || [], d = m.dauer;
     const arten = Object.entries(S.d.notizArten).filter(([k]) => k !== 'system');
     const reiter = [['notizen', `Notizen · ${notizen.length}`], ['verlauf', 'Verlauf der Wochen'], ['wv', `Wiedervorlagen · ${offeneWv.length}`]];
     zeichne($('#kt-inhalt'), `
@@ -803,8 +801,7 @@
           ${darfP ? '<p class="rw-hilfe">Speichert von selbst und steht in der Wochenliste unter der Adresse.</p>' : ''}
         </section>
         <section class="rw-ksektion"><h3>Ansprechpartner</h3>
-          ${kontakte.map((k) => `<div class="rw-kontakt"><span class="rw-av" aria-hidden="true">${esc(initialen(k.name))}</span><div><b>${esc(k.name)}</b><span class="rw-sub">${esc([k.rolle, k.telefon, k.email].filter(Boolean).join(' · '))}</span></div></div>`).join('')
-            || '<p class="rw-hilfe">Noch keine Ansprechpartner (Marktakte → Bearbeiten).</p>'}</section>
+          ${kontakteHtml(m) || '<p class="rw-hilfe">Noch keine Ansprechpartner (Marktakte → Bearbeiten).</p>'}</section>
         <section class="rw-ksektion"><h3>Dauerauftrag</h3>
           ${d.rhythmus ? `<dl class="rw-kv"><dt>Rhythmus</dt><dd>${esc(rhythmusText(d.rhythmus))}</dd><dt>Menge je Lieferung</dt><dd>${esc(mengenText(d.mengen))}</dd>
             <dt>Nächste Lieferung</dt><dd>${esc(A.naechsteDauer ? kwText(A.naechsteDauer) : '—')}</dd>${d.pauseBis ? `<dt>Pause</dt><dd>${esc(pauseText(d))}</dd>` : ''}${d.bis ? `<dt>Läuft bis</dt><dd>einschließlich ${esc(kwText(d.bis))}</dd>` : ''}</dl>` : '<p class="rw-hilfe">Kein Dauerauftrag.</p>'}
@@ -821,20 +818,13 @@
               <button class="btn primary" type="button" id="kt-nsave"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Hinzufügen</button>
             </div>
             <p class="rw-meldung" id="kt-nmeldung" role="alert"></p></div>` : ''}
-          <ol class="rw-verlaufsliste">${A.notizen.map(notizLi).join('') || '<li class="rw-leerzeile" style="display:block">Noch keine Notizen.</li>'}</ol>
+          ${notizenHtml(A.notizen)}
         </div>
         <div class="rw-kpanel" data-kpanel="verlauf" role="tabpanel"${K.reiter === 'verlauf' ? '' : ' hidden'}>
-          <div class="rw-zahlen">
-            <div><span>Bestellungen ${esc(jahr)}</span><b>${obj(z[jahr]).lieferungen || 0}</b></div>
-            <div><span>Bestellungen ${esc(String(+jahr - 1))}</span><b>${obj(z[String(+jahr - 1)]).lieferungen || 0}</b></div>
-            <div><span>Stück ${esc(jahr)}</span><b>${zahl(summe(obj(z[jahr]).mengen))}</b></div>
-            <div><span>Letzte Bestellung</span><b>${esc(z.letzte ? kwText(z.letzte) : '—')}</b></div>
-          </div>
-          <div class="rw-heat">${heatHtml(A)}</div>
-          <div class="rw-legende"><span><i class="rw-z b"></i>bestellt</span><span><i class="rw-z"></i>kein Bedarf</span><span><i class="rw-z n"></i>nicht erreicht</span><span><i class="rw-z p"></i>Pause</span><span><i class="rw-z o"></i>keine Angabe</span></div>
+          ${wochenverlaufHtml(A)}
         </div>
         <div class="rw-kpanel" data-kpanel="wv" role="tabpanel"${K.reiter === 'wv' ? '' : ' hidden'}>
-          ${offeneWv.map((n) => `<div class="rw-wv"><p><b>${esc(datum(n.wv))}</b> · ${esc(n.text)}</p>${darfP ? `<button class="btn sm" type="button" data-kwv="${esc(n.id)}">Erledigt</button>` : ''}</div>`).join('')
+          ${offeneWv.map((n) => wvHtml(n, darfP)).join('')
             || '<p class="rw-hilfe">Keine offenen Wiedervorlagen. Eine Wiedervorlage legen Sie mit einer Notiz an.</p>'}
         </div>
       </div>`);
@@ -868,7 +858,7 @@
   dk.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button, a'); if (!b || b.disabled) return;
     if (b.dataset.karteZu !== undefined) { dk.close(); return; }
-    if (b.dataset.kdauer !== undefined) { if (K.akte) oeffneDauer(K.akte.markt); return; }   // Pop-up über der Marktkarte
+    if (b.dataset.kdauer !== undefined) { if (K.akte) oeffneDauer(K.akte.markt); return; }
     if (b.dataset.kreiter) {
       K.reiter = b.dataset.kreiter;
       $$('[data-kreiter]', dk).forEach((x) => x.setAttribute('aria-selected', String(x === b)));
@@ -890,11 +880,8 @@
       if (S.tab === 'woche') ladeWoche(); else if (S.akteId) ladeAkte(S.akteId);
       return;
     }
-    if (b.dataset.kwv) {
-      b.disabled = true;
-      const r = await api('rewe_notiz_save', { id: b.dataset.kwv, erledigt: true });
-      if (r.status !== 200 || !r.data.ok) { toast(fehlerText(r, 'Speichern fehlgeschlagen'), true); b.disabled = false; return; }
-      toast('Wiedervorlage erledigt'); await ladeKarte();
+    if (b.dataset.wvErledigt && await wvErledigt(b)) {
+      await ladeKarte();
       if (S.tab === 'woche') ladeWoche();
     }
   });
@@ -925,7 +912,7 @@
   }
   function dauerChips(m) {
     const d = dauerVon(m.dauer), A = S.d.abfrage, c = [];
-    if (d.bis && d.bis < A) c.push(`<span class="rw-chip">beendet nach ${esc(kwKurz(d.bis))}</span>`);
+    if (dauerBeendet(m)) c.push(`<span class="rw-chip">beendet nach ${esc(kwKurz(d.bis))}</span>`);
     else {
       if (m.dauerNaechste === A) c.push(`<span class="rw-chip gelb">${esc(kwKurz(A))} fällig</span>`);
       if (inPause(d, A)) c.push(`<span class="rw-chip blau">Pause bis ${esc(kwKurz(d.pauseBis))}</span>`);
@@ -1044,8 +1031,7 @@
     const mengen = Object.fromEntries(Object.entries(e.mengen).filter(([, n]) => n > 0));
     if (!ende && !Object.keys(mengen).length) { meld('Bitte mindestens eine Menge angeben.'); return; }
     if (!ende && e.pauseAn && !e.pauseBis) { meld('Pause: bitte „bis einschließlich“ wählen.'); return; }
-    const d = ddE();
-    const dauer = ende ? { rhythmus: 0 } : { rhythmus: e.rhythmus, mengen, ab: e.ab, pauseBis: d.pauseBis, pauseVon: d.pauseVon, bis: d.bis };
+    const dauer = ende ? { rhythmus: 0 } : { ...ddE(), mengen };
     D.laeuft = true;
     const r = await api('rewe_markt_save', { id: m.id, rev: m.rev, dauer });
     D.laeuft = false;
@@ -1091,7 +1077,7 @@
      Karten je Mitarbeiter im Team (S.d.personen = rw_personen) mit „alle Listen“, „Wochenabschluss“ und „Entfernen“
      (zweiter Klick bestätigt; nur ohne Märkte ab der Abfragewoche – sonst Hinweis), dazu „Mitarbeiter hinzufügen“
      (S.d.kandidaten: aktive Mitarbeiter mit Modulzugang, die noch nicht im Team sind). Der Server prüft alles selbst. */
-  const maerkteText = (n) => `${n === 1 ? 'den Markt' : `die ${n} Märkte`}`;
+  const maerkteText = (n) => (n === 1 ? 'den Markt' : `die ${n} Märkte`);
   function personKarte(p, anzahl) {
     const frage = S.zEntfernen === p.id;
     const knopf = p.maerkte > 0
@@ -1140,7 +1126,7 @@
     const n = S.zAuswahl.size;
     $('#rw-z-bulk').hidden = !n;
     $('#rw-z-anzahl').textContent = `${n} ${n === 1 ? 'Markt' : 'Märkte'} ausgewählt`;
-    const nutzer = $('#rw-z-nutzer'), war = nutzer.options.length ? nutzer.value : '=';   // Team kann sich geändert haben
+    const nutzer = $('#rw-z-nutzer'), war = nutzer.options.length ? nutzer.value : '=';
     nutzer.innerHTML = personOptionen('<option value="=">unverändert</option><option value="">niemand</option>');
     nutzer.value = [...nutzer.options].some((o) => o.value === war) ? war : '=';
     if (!$('#rw-z-lw').options.length) {
@@ -1244,8 +1230,7 @@
     const stueck = a.zeilen.reduce((s, r) => s + r.menge, 0);
     const eb = $('#rw-a-erfasst');
     eb.hidden = !a.exportiert; eb.querySelector('span').textContent = a.erfasst ? 'In WinAB erfasst ✓' : 'Als in WinAB erfasst markieren';
-    eb.classList.toggle('primary', false);
-    $('#rw-a-export').disabled = !a.zeilen.length && !a.dauerOffen.some((m) => m.art === 'geplant');   // der Export bestellt geplante Daueraufträge selbst
+    $('#rw-a-export').disabled = !a.zeilen.length && !dGeplant.length;   // der Export bestellt geplante Daueraufträge selbst
     const schritte = [
       [offen ? 'warn' : 'ok', '1', 'Abfrage', offen ? `${offen} ohne Antwort` : 'alle beantwortet'],
       [hinweise ? 'warn' : 'ok', '2', 'Prüfen', hinweise ? `${hinweise} ${hinweise === 1 ? 'Hinweis' : 'Hinweise'}` : 'nichts offen'],
@@ -1339,7 +1324,7 @@
     const lw = zeilenWerte('#rw-e-lw tbody tr', 'data-lw').filter((x) => x.id || x.name);
     const art = zeilenWerte('#rw-e-art tbody tr', 'data-art').filter((x) => x.id || x.name);
     const r = await api('rewe_stamm_save', { rev: S.d.stammRev, lieferwege: lw, artikel: art });
-    if (r.status !== 200 || !r.data.ok) { $('#rw-e-meldung').className = 'rw-meldung'; $('#rw-e-meldung').textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
+    if (r.status !== 200 || !r.data.ok) { $('#rw-e-meldung').textContent = fehlerText(r, 'Speichern fehlgeschlagen'); return; }
     Object.assign(S.d, { stammRev: r.data.rev, lieferwege: r.data.lieferwege, artikel: r.data.artikel });
     renderEinstellungen(); toast('Lieferwege und Artikel gespeichert');
   });
@@ -1400,9 +1385,7 @@
   /* ---------- Start ---------- */
   function setzeStart(d) {
     S.d = d;
-    $('#rw-tabs [data-tab="zuweisung"]').hidden = !darf('verwalten');
-    $('#rw-tabs [data-tab="einstellungen"]').hidden = !darf('verwalten');
-    $('#rw-tabs [data-tab="abschluss"]').hidden = !darf('exportieren');
+    $$('#rw-tabs [data-tab]').forEach((b) => { b.hidden = !erlaubt(b.dataset.tab); });
     const wer = $('#rw-w-wer');
     wer.hidden = !darf('alle');
     if (darf('alle')) { wer.innerHTML = '<option value="">Meine Liste</option><option value="*">Alle Listen</option>' + S.d.personen.filter((p) => p.id !== S.d.ich).map((p) => `<option value="${esc(p.id)}">Liste von ${esc(p.name)}</option>`).join(''); wer.value = S.wer; }

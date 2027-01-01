@@ -540,7 +540,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | Datei | Modul | Inhalt |
 | --- | --- | --- |
 | `index.html` | rewe | Meine Woche |
-| `rewe.css` | rewe | STAFL-Plattform · REWE – Gestaltung „Liquid Glass“ wie Leergut, Dashboard, Controlling, HR, CRM und Marketing: warmer Grund mit drei weichen Farbflächen, Glasflächen, kein Rot im Hintergrund. |
+| `rewe.css` | rewe | STAFL-Plattform · REWE – Gestaltung des Moduls. |
 | `rewe.js` | rewe | STAFL-Plattform · REWE – Oberfläche der Vordisposition Dry Aged |
 
 ## `app/module/sicherheit/`
