@@ -3,7 +3,7 @@ Angebot wählen, Quelle Wochenablage/Veröffentlichung/Version/Preisverlauf, Rec
 damalige Angebotsdefinitionen, alte Versionen retten, nie auf der Kundenseite); Preise mit 4 Nachkommastellen auf Cent wie überall."""
 import sys
 from umgebung import BASE  # Testserver je Gruppe (parallel)
-import datetime, glob, json, os, re
+import datetime, glob, json, os, re, time
 from kunden_hilfe import Client
 from playwright.sync_api import sync_playwright
 from versand_hilfe import veroeffentlichen
@@ -386,6 +386,18 @@ with sync_playwright() as p:
     a.click('#view-hist [data-hrange="3M"]'); a.fill('#hist-q', ''); a.wait_for_timeout(250)
     a.select_option('#hist-sort', 'up'); a.wait_for_timeout(250)
     first = a.locator('.htab tbody tr').first.locator('.h-delta').inner_text(); check('sort by increase', first.startswith('+'), first)
+    a.evaluate("""() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'KW 30.txt'));
+      document.querySelector('#view-hist').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); }""")
+    a.wait_for_selector('#dlg-hist-import[open] .st-err')
+    check('Datei auf den Preisverlauf gezogen: Fenster „Alte Angebote hochladen“ mit dieser Datei',
+          a.locator('.hitab tbody tr').count() == 1 and 'keine .xlsx-Datei' in a.inner_text('.hitab'), a.inner_text('.hitab'))
+    a.click('#dlg-hist-import .dlg-foot [data-close]')
+    langsam = br.new_context(storage_state=a.context.storage_state()).new_page(); langsam.on('pageerror', lambda e: errs.append(str(e)))
+    langsam.route('**/preisverlauf.js*', lambda r: (time.sleep(1), r.continue_()))
+    langsam.goto(a.url.split('?')[0].split('#')[0] + '?ansicht=hist')
+    langsam.wait_for_selector('.htab tbody tr')
+    check('Skript des Preisverlaufs lädt langsam: der Editor wartet darauf, die Startansicht erscheint', langsam.is_visible('#view-hist'))
+    langsam.context.close()
     a.click('#hist-data'); a.wait_for_selector('#dlg-hist-data[open]')
     t = a.inner_text('#dlg-hist-data'); check('data dialog lists 8 weeks newest first', a.locator('.hdtab tbody tr').count() == 8 and t.index('KW 43/2026\t') < t.index('KW 36/2026\t') and 'Angebotsliste alt.xlsx' in t and '19.10.–25.10.' in t, t[:200])
     a.screenshot(path=SH + '/hist-data.png')
