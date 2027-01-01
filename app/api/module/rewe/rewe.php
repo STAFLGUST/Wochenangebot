@@ -57,7 +57,7 @@ const RW_MAX_MENGE = 999;
 const RW_MAX_KONTAKTE = 12;
 const RW_MAX_LIEFERWEGE = 40;
 const RW_MAX_ARTIKEL = 20;
-const RW_VERLAUF_WOCHEN = 8;          // Verlauf in der Wochenabfrage
+const RW_VERLAUF_WOCHEN = 8;
 const RW_VORSCHAU_WOCHEN = 3;         // Vorbestellungen der folgenden Wochen in der Wochenabfrage (03.11.2026)
 const RW_ERSTES_JAHR = 2019;          // ältester Verlauf aus den Excel-Listen (KW 51/2020)
 const RW_BESTELLSCHLUSS = 'Freitag früh der Vorwoche';   // Inhaber 30.10.2026: „eigentlich Freitag früh, manchmal variabel“
@@ -146,7 +146,6 @@ function rw_wochen_schreiben(int $jahr, array $doc): void
     $doc['updatedAt'] = now();
     store_write('rewe-wochen/' . $jahr, $doc);
 }
-/* Jahre mit Wochendaten (für die Akte und die Leerprüfung) */
 function rw_wochen_jahre(): array
 {
     $j = [];
@@ -285,7 +284,7 @@ function rw_lieferweg(array $stamm, string $id): ?array
 function rw_namen(): array
 {
     $n = [];
-    foreach (users_load() as $u) $n[(string)$u['id']] = (string)($u['name'] ?: $u['username']);
+    foreach (users_load() as $u) $n[(string)$u['id']] = rw_name($u);
     return $n;
 }
 /* Mitarbeiter, denen Märkte zugewiesen werden können (Team des Moduls, rw_im_team) – dieselbe Liste für die Karten der
@@ -298,7 +297,7 @@ function rw_personen(): array
     foreach (users_load() as $u) {
         if (!rw_im_team($u)) continue;
         $t = rw_team($u); $id = (string)$u['id'];
-        $out[] = ['id' => $id, 'name' => (string)($u['name'] ?: $u['username']), 'bearbeiten' => rw_bearbeiten($u),
+        $out[] = ['id' => $id, 'name' => rw_name($u), 'bearbeiten' => rw_bearbeiten($u),
                   'alle' => rw_alle($u), 'export' => rw_export($u), 'teamAlle' => $t['alle'], 'teamExport' => $t['export'],
                   'rechtAlle' => may($u, 'rewe.alle'), 'rechtExport' => may($u, 'rewe.exportieren'),
                   'rechtSehen' => may($u, 'rewe.sehen'), 'ergaenzt' => rw_ergaenzt($u), 'maerkte' => $zahlen[$id] ?? 0];
@@ -313,7 +312,7 @@ function rw_kandidaten(): array
     $out = [];
     foreach (users_load() as $u) {
         if (!rw_aufnehmbar($u) || rw_im_team($u)) continue;
-        $out[] = ['id' => (string)$u['id'], 'name' => (string)($u['name'] ?: $u['username']), 'rechtSehen' => may($u, 'rewe.sehen')];
+        $out[] = ['id' => (string)$u['id'], 'name' => rw_name($u), 'rechtSehen' => may($u, 'rewe.sehen')];
     }
     usort($out, function ($a, $b) { return strcasecmp($a['name'], $b['name']); });
     return $out;
@@ -323,10 +322,10 @@ function rw_aufnehmbar(array $u): bool
     return !empty($u['active']) && nutzer_hat_zugang($u) && modul_zugang_frei($u, 'rewe') && !rw_verboten($u, 'rewe.sehen');
 }
 /* Zuständige Märkte je Mitarbeiter in der Abfragewoche und danach (aktuelle und künftige Einträge der „ab KW“-Historie) */
-function rw_zustaendig_zahlen(?array $doc = null): array
+function rw_zustaendig_zahlen(): array
 {
     $kw = rw_kw_abfrage(); $n = [];
-    foreach (($doc ?? rw_maerkte_doc())['liste'] as $m) {
+    foreach (rw_maerkte_doc()['liste'] as $m) {
         $wer = [rw_zustaendig($m, $kw) => true];
         foreach ($m['zustaendig'] ?? [] as $h) if (($h['ab'] ?? '') > $kw) $wer[(string)($h['nutzer'] ?? '')] = true;
         foreach (array_keys($wer) as $id) if ((string)$id !== '') $n[(string)$id] = ($n[(string)$id] ?? 0) + 1;
@@ -355,7 +354,7 @@ function rw_mitglied_entfernen($nutzer): array
     $u = rw_nutzer($nutzer); $id = (string)$u['id'];
     if (!rw_im_team($u)) throw new InvalidArgumentException('Entfernen: ' . rw_name($u) . ' ist nicht im Team.');
     $n = rw_zustaendig_zahlen()[$id] ?? 0;
-    if ($n > 0) fail(rw_name($u) . ' ist noch für ' . ($n === 1 ? '1 Markt' : "$n Märkte") . ' zuständig (ab ' . rw_kw_text(rw_kw_abfrage())
+    if ($n > 0) fail(rw_name($u) . ' ist noch für ' . plural_de($n, 'Markt', 'Märkte') . ' zuständig (ab ' . rw_kw_text(rw_kw_abfrage())
         . ' oder später) – erst ' . ($n === 1 ? 'den Markt' : "die $n Märkte") . ' umverteilen.', 422);
     $s = rw_stamm();
     $s['mitglieder'] = array_values(array_diff($s['mitglieder'], [$id]));
@@ -372,7 +371,7 @@ function rw_nutzer($v): array
     throw new InvalidArgumentException('Unbekannter Mitarbeiter.');
 }
 function rw_name(array $u): string { return (string)(($u['name'] ?? '') ?: ($u['username'] ?? '')); }
-/* Team speichern: {Nutzer-ID: {alle, export}} – nur Mitarbeiter im Team (rw_personen) */
+/* Team prüfen: {Nutzer-ID: {alle, export}} – nur Mitarbeiter im Team (rw_personen) */
 function rw_team_pruefen($v): array
 {
     if (!is_array($v)) throw new InvalidArgumentException('Team: ungültige Angaben.');
@@ -395,7 +394,7 @@ function rw_kunden(): array
     $k = [];
     foreach (customers_load()['customers'] as $c) {
         $nr = trim((string)($c['nr'] ?? ''));
-        if ($nr === '' || !is_array($c)) continue;
+        if ($nr === '') continue;
         $k[code_key($nr)] = ['firma' => (string)($c['firma'] ?? ''), 'strasse' => (string)($c['strasse'] ?? ''), 'plz' => (string)($c['plz'] ?? ''),
                    'ort' => (string)($c['ort'] ?? ''), 'telefon' => (string)($c['telefon'] ?? ''), 'aktiv' => !array_key_exists('active', $c) || !empty($c['active'])];
     }
@@ -590,7 +589,7 @@ function rw_dauer_text(array $m, array $stamm): string
     if ($d['rhythmus'] < 1 || !$d['mengen']) return '';
     return 'Dauerauftrag ' . (RW_RHYTHMEN[$d['rhythmus']] ?? ('alle ' . $d['rhythmus'] . ' Wochen')) . ' · ' . rw_mengen_text($d['mengen'], $stamm);
 }
-/* Zusatz für Texte und Verlauf: „ · Pause KW 50–51“ bzw. „ · Pause bis einschließlich KW 48“, „ · läuft bis einschließlich KW 53“ */
+/* Zusatz für Texte und Verlauf: Pause und Ende des Dauerauftrags */
 function rw_dauer_zusatz(array $m): string
 {
     $d = rw_dauer($m); $t = '';
@@ -714,10 +713,10 @@ function rw_antwort_setzen(array $b, array $me, array $stamm, string $quelle = '
 }
 
 /* ---------- Verlauf (Notizen und Änderungen) ---------- */
-function rw_notiz_neu(array $doc, string $markt, string $art, string $text, array $me, string $wv = '', string $quelle = 'hand'): array
+function rw_notiz_neu(array $doc, string $markt, string $art, string $text, array $me, string $wv = ''): array
 {
     if (count($doc['liste']) >= RW_MAX_NOTIZEN) $doc['liste'] = array_slice($doc['liste'], -RW_MAX_NOTIZEN + 1);
-    $doc['liste'][] = ['id' => rw_id('n'), 'markt' => $markt, 'art' => $art, 'text' => $text, 'wv' => $wv, 'erledigt' => null, 'q' => $quelle] + rw_wer($me);
+    $doc['liste'][] = ['id' => rw_id('n'), 'markt' => $markt, 'art' => $art, 'text' => $text, 'wv' => $wv, 'erledigt' => null, 'q' => 'hand'] + rw_wer($me);
     return $doc;
 }
 function rw_system_notiz(string $markt, string $text, array $me): void
@@ -806,7 +805,6 @@ function rw_kdnr_frei(array $doc, string $kdNr, string $id): void
     foreach ($doc['liste'] as $m) if (($m['kdNr'] ?? '') !== '' && code_key($m['kdNr']) === code_key($kdNr) && $m['id'] !== $id)
         throw new InvalidArgumentException('Kd.-Nr. ' . $kdNr . ' gehört schon zu ' . $m['name'] . '.');
 }
-/* Markt für die Oberfläche */
 function rw_markt_aus(array $m, array $stamm, array $namen, string $kw): array
 {
     $lw = rw_lieferweg($stamm, rw_lw($m, $kw));
@@ -840,7 +838,7 @@ function rw_woche(string $kw, array $me, string $wer): array
     foreach (rw_maerkte_doc()['liste'] as $m) {
         if ($person !== '*' && rw_zustaendig($m, $kw) !== $person) continue;
         $antwort = rw_antwort_kw($cache, $m['id'], $kw);
-        $faellig = rw_dauer_faellig($m, $kw);
+        $naechste = rw_dauer_naechste($m, $kw); $faellig = $naechste === $kw;
         if (!$antwort && !$faellig && !in_array($m['kauf'] ?? 'regelmaessig', RW_KAUF_ABFRAGE, true)) {
             if (($m['kauf'] ?? '') === 'ruhend') $ruhend[] = $m;
             continue;
@@ -857,7 +855,6 @@ function rw_woche(string $kw, array $me, string $wer): array
             $vorschau[] = ['kw' => $k, 'status' => $e ? $e['s'] : '', 'menge' => $e && !empty($e['m']) ? array_sum($e['m']) : 0,
                            'dauer' => rw_dauer_faellig($m, $k) ? (int)array_sum(rw_dauer($m)['mengen']) : 0];   // geplante Lieferung nach Dauerauftrag (Stück)
         }
-        $naechste = rw_dauer_naechste($m, $kw);
         $eintrag = rw_markt_aus($m, $stamm, $namen, $kw) + ['antwort' => rw_antwort_aus($antwort), 'verlauf' => $verlauf, 'vorschau' => $vorschau, 'notizen' => $nz[$m['id']] ?? 0,
             'dauerFaellig' => $faellig, 'dauerAuto' => rw_dauer_auto($m, $kw) && empty($abschluss['exportiert']), 'dauerNaechste' => $naechste, 'dauerText' => rw_dauer_text($m, $stamm),
             'wiedervorlagen' => $wv[$m['id']] ?? [], 'darfAntworten' => $bearbeiten && ($alle || rw_eigen($m, $me, $kw))];
@@ -910,7 +907,7 @@ function rw_startseite(array $me): array
     }
     if (!$offen) return [];
     $schluss = rw_schlusstag($w['kw']); $feiertag = rw_schluss_feiertag($w['kw']);
-    return [['art' => startseite_tage($schluss) <= 1 ? 'heute' : 'demnaechst', 'titel' => $offen === 1 ? '1 Markt ohne Antwort' : "$offen Märkte ohne Antwort",
+    return [['art' => startseite_tage($schluss) <= 1 ? 'heute' : 'demnaechst', 'titel' => plural_de($offen, 'Markt', 'Märkte') . ' ohne Antwort',
              'detail' => 'Wochenabfrage ' . $w['kwText'] . ' · Bestellschluss ' . startseite_de($schluss) . ($feiertag !== '' ? ' wegen ' . $feiertag : ''), 'datum' => $schluss, 'ziel' => 'woche', 'anzahl' => $offen]];
 }
 
@@ -952,13 +949,12 @@ function rw_letzte_bestellungen(): array
 function rw_akte(array $m, array $me): array
 {
     $stamm = rw_stamm(); $namen = rw_namen(); $kw = rw_kw_abfrage();
-    $wochen = []; $jahre = [];
+    $wochen = [];
     foreach (rw_wochen_jahre() as $j) {
         $d = rw_wochen_doc($j);
         foreach ($d['maerkte'][$m['id']] ?? [] as $ww => $e) {
             $wochen[sprintf('%04d-%s', $j, $ww)] = ['status' => (string)($e['s'] ?? ''), 'mengen' => is_array($e['m'] ?? null) ? $e['m'] : [],
                 'notiz' => (string)($e['n'] ?? ''), 'ohneBerechnung' => !empty($e['ob']), 'von' => (string)($e['von'] ?? ''), 'quelle' => (string)($e['q'] ?? 'hand'), 'auto' => !empty($e['auto'])];
-            $jahre[$j] = true;
         }
     }
     ksort($wochen);
