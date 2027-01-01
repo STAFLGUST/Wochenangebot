@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-66 Dateien, 1048 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+66 Dateien, 1017 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -543,6 +543,7 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `api(action, opts)`
 - `bestaetigenPerFenster(adresse, erneut)`
 - `confirmAdminAction()`
+- `apiPdf(action, body)` – PDF vom Server holen: { name, blob }; null, wenn die Anmeldung abgelaufen ist (die Anmeldemaske erscheint)
 
 **Toast**
 
@@ -715,53 +716,12 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `navSichtbar(btn)` – Aktiven Eintrag in der Seitenleiste sichtbar halten: am Computer scrollt die Leiste senkrecht (mehr Einträge als Bildschirmhöhe), schmal ist sie eine …
 - `setView(v)`
 
-**Bestand (Mengen, MHD – nur im Eingabebereich)**
+**Bestand: Daten und Schreibweisen (Mengen, MHD – nur im Eingabebereich)**
 
 - `isoToday(plus)`
 - `mhdClass(iso)` – MHD-Kennzeichnung relativ zum heutigen Datum
 - `loadStock(force)`
-- `offerPriceMap()` – Verkaufspreise der Angebotswoche (aktueller Entwurf) je Artikelnummer
-- `stockItems()`
-- `stockZeile(a, idx, m)` – Eine Zeile der Bestandsliste (auch für die Artikelkarte im Angebot): Preise, Angebot, Zugänge, Summen
-- `naechsteEta(list)` – Nächste ETA der erfassten Zugänge: frühestes Ankunftsdatum ab heute; liegen alle in der Vergangenheit, das späteste (überfällig).
-- `colCompare(a, b)`
-- `stockResult(q)`
-
-**Spaltenfilter (Trichter an jeder Überschrift; am Handy über den Knopf „Filter“)**
-
-- `filterPasst(a)`
-- `filterText(k)` – Kurztext eines Filters (Leiste, Druck, PDF)
-- `filterLesen(k, host)` – Eingaben eines Filters → gespeicherter Filter (leer = kein Filter)
-- `filterFelder(k)` – Eingabefelder eines Filters (Fenster am Kopf und Filterdialog am Handy)
-- `stPopZeigen(k, btn)`
-- `stPopPlatz(btn)` – Lage am Trichter der Spalte; nach dem Neuzeichnen (kürzere Liste, Seite rollt nach) neu ausrichten statt schließen
-- `stPopZu(fokus)`
-- `sfArtikelListe()`
-- `openStockFilter()`
-
-**Fenster „VK-Gruppen“: aktuelle Auswahl (Suche und Filter) je VK-Gruppe der Artikelstammdaten**
-
-- `openStockVk()`
-- `stockTableHTML(res)`
-- `renderStockView()`
-- `renderStockList()`
-- `openStockIncoming(idx)`
-- `lotTableHTML(lots, zugang, marke)` – zugang = erwartete Zugänge (Status „erfasst“): dieselbe Tabelle, Datumsspalte „ETA“ (auch am Handy sichtbar), fehlendes MHD als „—“ (meist noch nicht …
-- `openStockItem(idx)`
-- `zeigeStockKarte(a)` – Artikelkarte des Bestands – aus der Bestandsliste und aus dem Angebot (openBestandKarte)
-- `bestandKarteMoeglich(it)` – Dieselbe Karte im Angebot (Wunsch Inhaber 06.11.2026): Klick auf den Bestand oder eine freie Fläche der Artikelzeile.
-- `openBestandKarte(it)`
-- `fillItemStock(it)` – Bestand im Artikel-Dialog des Angebots
-- `stockAusDatei(file)` – Bestandsliste lesen (Leser des Moduls Bestand: stock-core.js) – hier und in der Importzentrale
-- `stockImportFile(file)`
-- `stockCSV()` – CSV (aktuelle Auswahl)
-- `stockPDF(btn)` – PDF zum Weitergeben (Server, lib/bestand-pdf.php): nur Art.-Nr., Bezeichnung, eingelagerter Bestand, kürzestes MHD, Menge kürz.
-
-**MHD-Liste an den Verkauf (Server: stock_mhd_senden, lib/bestand-mhd.php)**
-
-- `mhdBild(list)` – Bild für die E-Mail: Schrift wie in der Anwendung (14 px), Spalten knapp, damit das Bild in der E-Mail in Originalgröße (Breite = Rückgabe „breite“, …
-- `mhdAnVerkauf(btn)`
-- `printStock()`
+- `bestandKarteMoeglich(it)` – Artikelkarte des Bestands nur mit „bestand.sehen“ (der Server prüft es beim Laden ebenso)
 
 **Angebot: Vorwoche, Bestand**
 

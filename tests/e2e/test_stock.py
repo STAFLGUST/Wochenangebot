@@ -302,6 +302,11 @@ with sync_playwright() as p:
     check('VK-Gruppen: nur die gefilterte Auswahl (ohne „Ohne VK-Gruppe“)', a.eval_on_selector_all('#dlg-stock-vk tbody[data-vk]', 'els => els.map((e) => e.dataset.vk)') == ['1100', '1200'])
     a.keyboard.press('Escape'); a.click('.st-fleiste [data-fweg="*"]')
     a.wait_for_function(f"document.querySelectorAll('.stab tr.srow').length === {gesamt}")
+    a.evaluate("""() => { const dt = new DataTransfer(); dt.items.add(new File(['kein Bestand'], 'Notiz.csv'));
+      document.querySelector('#view-stock').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); }""")
+    a.wait_for_selector('#dlg-stock-import[open] .err-box')
+    check('Datei auf die Bestandsliste gezogen: Fenster für den Bestandsimport mit dieser Datei', 'Notiz.csv' in a.inner_text('#stock-import-body'), a.inner_text('#stock-import-body'))
+    a.keyboard.press('Escape'); a.wait_for_function("!document.querySelector('#dlg-stock-import').open")
     # ---------- Druck: eigene Druckfassung (app/module/bestand/druck.js), abgeschottet von der Bildschirmliste (Inhaber 26.11.2026) ----------
     with ctx.expect_page() as pp: a.click('[data-st=print]')
     pr = pp.value; pr.wait_for_load_state(); pr.evaluate('document.fonts.ready')
