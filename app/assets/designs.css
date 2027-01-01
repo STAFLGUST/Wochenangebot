@@ -162,7 +162,7 @@
 :root[data-design]:not(#_) body {
   --crm-akzent: var(--d-akz-weiss); --hr-akzent: var(--d-akz-weiss); --mkt-akzent: var(--d-akz-weiss);
   --crm-akzent-ink: var(--r-akzent-text); --hr-akzent-ink: var(--r-akzent-text); --mkt-akzent-ink: var(--r-akzent-text);
-  --qm-accent: var(--r-akzent-text); --lg-accent: var(--r-akzent-text); --rw-accent: var(--r-akzent-text); --ctl-accent: var(--r-akzent-text);
+  --qm-accent: var(--r-akzent-text); --rw-accent: var(--r-akzent-text); --ctl-accent: var(--r-akzent-text);
   --crm-fokus: var(--r-fokus); --hr-fokus: var(--r-fokus); --mkt-fokus: var(--r-fokus); --sic-fokus: var(--r-fokus);
   --qm-focus: var(--r-fokus); --lg-focus: var(--r-fokus); --rw-focus: var(--r-fokus); --ctl-focus: var(--r-fokus);
   --crm-muted: var(--r-leise); --hr-muted: var(--r-leise); --mkt-muted: var(--r-leise); --sic-muted: var(--r-leise);

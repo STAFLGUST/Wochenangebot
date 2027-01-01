@@ -421,7 +421,6 @@ function ablage_upload_verwerfen(string $upload): void
 }
 
 /* ---------- Lesen, Ablegen, Kopieren, Entfernen, Ausliefern ---------- */
-function ablage_vorhanden(string $bereich, string $id): bool { return is_file(ablage_pfad($bereich, $id)); }
 /* Inhalt lesen (z. B. eine Vorlage zum Ausfüllen) oder null, wenn die Datei fehlt oder größer als ABLAGE_LESEN_MAX ist */
 function ablage_lesen(string $bereich, string $id): ?string
 {

@@ -104,24 +104,6 @@ function rw_abschluss_setzen(string $kw, string $feld, ?array $wert): array
 }
 
 /* ---------------- Excel ---------------- */
-function rw_zip(array $dateien): string
-{
-    $daten = ''; $verz = ''; $n = 0;
-    foreach ($dateien as $name => $inhalt) {
-        $crc = crc32($inhalt); $len = strlen($inhalt); $off = strlen($daten);
-        $kopf = pack('vvvvvVVVvv', 20, 0x0800, 0, 0, 0x21, $crc, $len, $len, strlen($name), 0);
-        $daten .= "PK\x03\x04" . $kopf . $name . $inhalt;
-        $verz .= "PK\x01\x02" . pack('vvvvvvVVVvvvvvVV', 20, 20, 0x0800, 0, 0, 0x21, $crc, $len, $len, strlen($name), 0, 0, 0, 0, 0, $off) . $name;
-        $n++;
-    }
-    return $daten . $verz . "PK\x05\x06" . pack('vvvvVVv', 0, 0, $n, $n, strlen($verz), strlen($daten), 0);
-}
-function rw_xl_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv($n - 1, 26)) $s = chr(65 + ($n - 1) % 26) . $s; return $s; }
-function rw_xl_text(string $t): string
-{
-    $t = preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '';
-    return htmlspecialchars($t, ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8');
-}
 /* Stile: 0 Standard, 1 Kopfzeile (fett, weiß auf Bordeaux), 2 Titel (fett, groß), 3 Hinweis (kursiv grau), 4 fett */
 function rw_xl_stile(): string
 {
@@ -152,17 +134,17 @@ function rw_xl_blatt(array $zeilen, array $breiten, int $kopf): string
         $xml .= '<row r="' . $r . '"' . ($r === $kopf ? ' ht="28" customHeight="1"' : '') . '>';
         foreach ($zeile as $si => $zelle) {
             [$wert, $stil] = is_array($zelle) ? $zelle : [$zelle, $r === $kopf ? 1 : 0];
-            $ref = rw_xl_spalte($si) . $r;
+            $ref = xl_spalte($si) . $r;
             if ($wert === null || $wert === '') $xml .= $stil ? '<c r="' . $ref . '" s="' . $stil . '"/>' : '';
             elseif (is_int($wert) || is_float($wert)) $xml .= '<c r="' . $ref . '" s="' . $stil . '"><v>' . $wert . '</v></c>';
-            else $xml .= '<c r="' . $ref . '" s="' . $stil . '" t="inlineStr"><is><t xml:space="preserve">' . rw_xl_text((string)$wert) . '</t></is></c>';
+            else $xml .= '<c r="' . $ref . '" s="' . $stil . '" t="inlineStr"><is><t xml:space="preserve">' . xl_text((string)$wert) . '</t></is></c>';
         }
         $xml .= '</row>';
     }
     $cols = '';
     foreach ($breiten as $i => $b) $cols .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $b . '" customWidth="1"/>';
     $letzte = max(1, count($zeilen));
-    $filter = $kopf > 0 && $letzte > $kopf ? '<autoFilter ref="A' . $kopf . ':' . rw_xl_spalte(count($breiten) - 1) . $letzte . '"/>' : '';
+    $filter = $kopf > 0 && $letzte > $kopf ? '<autoFilter ref="A' . $kopf . ':' . xl_spalte(count($breiten) - 1) . $letzte . '"/>' : '';
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
         . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         . '<sheetViews><sheetView workbookViewId="0">' . ($kopf > 0 ? '<pane ySplit="' . $kopf . '" topLeftCell="A' . ($kopf + 1) . '" activePane="bottomLeft" state="frozen"/>' : '') . '</sheetView></sheetViews>'
@@ -183,21 +165,21 @@ function rw_xlsx(array $blaetter, string $titel): string
         $n = $i + 1;
         $ct .= '<Override PartName="/xl/worksheets/sheet' . $n . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
         $rels .= '<Relationship Id="rId' . $n . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $n . '.xml"/>';
-        $sheets .= '<sheet name="' . rw_xl_text(mb_substr($name, 0, 31)) . '" sheetId="' . $n . '" r:id="rId' . $n . '"/>';
+        $sheets .= '<sheet name="' . xl_text(mb_substr($name, 0, 31)) . '" sheetId="' . $n . '" r:id="rId' . $n . '"/>';
         $dateien['xl/worksheets/sheet' . $n . '.xml'] = $xml;
     }
     $k = count($blaetter) + 1;
     $rels .= '<Relationship Id="rId' . $k . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
     $ct .= '</Types>';
     $jetzt = gmdate('Y-m-d\TH:i:s\Z');
-    return rw_zip([
+    return zip_unkomprimiert([
         '[Content_Types].xml' => $ct,
         '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
             . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
             . '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>',
         'docProps/core.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-            . '<dc:title>' . rw_xl_text($titel) . '</dc:title><dc:creator>STAFL-Plattform · REWE</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' . $jetzt . '</dcterms:created></cp:coreProperties>',
+            . '<dc:title>' . xl_text($titel) . '</dc:title><dc:creator>STAFL-Plattform · REWE</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' . $jetzt . '</dcterms:created></cp:coreProperties>',
         'docProps/app.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>STAFL-Plattform</Application></Properties>',
         'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . '<bookViews><workbookView/></bookViews><sheets>' . $sheets . '</sheets></workbook>',

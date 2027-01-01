@@ -9,7 +9,6 @@ body.mkt {
   --mkt-muted: #625c57;   /* etwas dunkler: Reiter und Hinweise ≥ 4,5:1 auch auf Glas */
   --mkt-glass: rgba(255, 255, 255, .58);
   --mkt-kopf-glas: rgba(255, 255, 255, .88);     /* angeheftete Kopfzeile: deckender, damit beim Scrollen nichts durchscheint */
-  --mkt-reiter-aktiv: var(--mkt-deckend);
   --mkt-deckend: #fbfaf8;
   --mkt-rand: rgba(255, 255, 255, .8);
   --mkt-linie: rgba(28, 26, 25, .1);
@@ -32,7 +31,7 @@ body.mkt {
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) body.mkt {
-    --mkt-bg: #121011; --mkt-text: #f5f1ee; --mkt-muted: #a59d97; --mkt-glass: rgba(40, 36, 36, .55); --mkt-kopf-glas: rgba(33, 29, 29, .95); --mkt-reiter-aktiv: rgba(255, 255, 255, .17); --mkt-deckend: #211d1d;
+    --mkt-bg: #121011; --mkt-text: #f5f1ee; --mkt-muted: #a59d97; --mkt-glass: rgba(40, 36, 36, .55); --mkt-kopf-glas: rgba(33, 29, 29, .95); --mkt-deckend: #211d1d;
     --mkt-rand: rgba(255, 255, 255, .14); --mkt-linie: rgba(255, 255, 255, .1); --mkt-glanz: rgba(255, 255, 255, .2); --mkt-schatten: 0 12px 44px rgba(0, 0, 0, .45);
     --mkt-blob-a: #6e2a44; --mkt-blob-b: #9a6a24; --mkt-blob-c: #4a3175;
     --mkt-aus: rgba(255, 255, 255, .08); --mkt-aus-hover: rgba(255, 255, 255, .14); --mkt-akzent-ink: #f0a3ae; --mkt-modul: #f08db0; --mkt-fokus: 0 0 0 3px rgba(224, 129, 144, .55);
@@ -42,7 +41,7 @@ body.mkt {
 }
 @media screen {
   :root[data-theme="dark"] body.mkt {
-    --mkt-bg: #121011; --mkt-text: #f5f1ee; --mkt-muted: #a59d97; --mkt-glass: rgba(40, 36, 36, .55); --mkt-kopf-glas: rgba(33, 29, 29, .95); --mkt-reiter-aktiv: rgba(255, 255, 255, .17); --mkt-deckend: #211d1d;
+    --mkt-bg: #121011; --mkt-text: #f5f1ee; --mkt-muted: #a59d97; --mkt-glass: rgba(40, 36, 36, .55); --mkt-kopf-glas: rgba(33, 29, 29, .95); --mkt-deckend: #211d1d;
     --mkt-rand: rgba(255, 255, 255, .14); --mkt-linie: rgba(255, 255, 255, .1); --mkt-glanz: rgba(255, 255, 255, .2); --mkt-schatten: 0 12px 44px rgba(0, 0, 0, .45);
     --mkt-blob-a: #6e2a44; --mkt-blob-b: #9a6a24; --mkt-blob-c: #4a3175;
     --mkt-aus: rgba(255, 255, 255, .08); --mkt-aus-hover: rgba(255, 255, 255, .14); --mkt-akzent-ink: #f0a3ae; --mkt-modul: #f08db0; --mkt-fokus: 0 0 0 3px rgba(224, 129, 144, .55);
@@ -115,12 +114,12 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 .mkt-karte { padding: 20px 22px; border-radius: 26px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .mkt-karte-kopf { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 2px; }
 .mkt-karte-kopf .btn { height: 30px; font-size: 13px; }
-@media (pointer: coarse) { .mkt-karte-kopf .btn, .mkt-mehrfach .optionen .btn { height: 36px; } }   /* Fingerbedienung: Tippflächen ≥ 36 px */
+@media (pointer: coarse) { .mkt-karte-kopf .btn { height: 36px; } }   /* Fingerbedienung: Tippflächen ≥ 36 px */
 .mkt-zeilen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .mkt-zeilen li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--mkt-linie); min-width: 0; }
 .mkt-zeilen li:first-child { border-top: 0; }
 .mkt-zeilen .was { flex: 1; min-width: 0; }
-.mkt-zeilen .was > b, .mkt-zeilen .was > .mkt-firma { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.mkt-zeilen .was > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .mkt-zeilen small { display: block; color: var(--mkt-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mkt-zeilen .wann { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mkt-zeilen .wann.ueber { color: var(--mkt-fehler); }
@@ -164,18 +163,6 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 .mkt-meldung.fehler { padding: 10px 14px; border-radius: 12px; background: var(--mkt-fehler-bg); color: var(--mkt-fehler); }
 .mkt-meldung.ok { padding: 10px 14px; border-radius: 12px; background: var(--mkt-ok-bg); color: var(--mkt-ok); }
 
-/* Mehrfachauswahl „Wann“ */
-.mkt-mehrfach { position: relative; }
-.mkt-mehrfach summary { list-style: none; height: 42px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--r-feld-rand);
-  background: var(--r-feld); cursor: pointer; font-size: 15px; white-space: nowrap; }
-.mkt-mehrfach summary::-webkit-details-marker { display: none; }
-.mkt-mehrfach[open] summary, .mkt-mehrfach summary:focus-visible { border-color: var(--r-feld-rand-aktiv); box-shadow: var(--r-feld-fokus); }
-.mkt-mehrfach .optionen { position: absolute; z-index: 20; top: 48px; left: 0; width: 300px; max-height: 360px; overflow: auto; padding: 8px; border-radius: 16px;
-  border: 1px solid var(--mkt-rand); background: var(--mkt-deckend); box-shadow: 0 20px 50px rgba(0, 0, 0, .18); }
-.mkt-mehrfach .optionen label { flex-direction: row; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; color: var(--mkt-text); font-weight: 500; font-size: 14px; cursor: pointer; }
-.mkt-mehrfach .optionen label:hover { background: var(--mkt-aus); }
-.mkt-mehrfach .optionen .btn { width: 100%; margin-bottom: 6px; height: 32px; font-size: 13px; }
-
 /* ── Tabellen ── */
 .mkt-tabelle-rahmen { border-radius: 22px; overflow: auto; max-width: 100%; max-height: calc(100dvh - 250px); }
 .mkt-tabelle { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -184,14 +171,12 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
 .mkt-tabelle tbody tr:hover td { background: var(--mkt-aus); }
 .mkt-tabelle tr.aus td { opacity: .58; }
 .mkt-tabelle td.nw { white-space: nowrap; }
-.mkt-tabelle .gedaempft, .mkt-gedaempft { color: var(--mkt-muted); font-size: 12.5px; }
+.mkt-tabelle .gedaempft { color: var(--mkt-muted); font-size: 12.5px; }
 .mkt-tabelle select { height: 32px; padding: 0 8px; border-radius: 9px; font-size: 13px; width: auto; min-width: 70px; max-width: 200px; }
 .mkt-tabelle .btn { height: 30px; font-size: 13px; }
 .mkt-tabelle .zeilen div { white-space: nowrap; }
 .mkt-tabelle a { color: inherit; text-decoration: none; white-space: nowrap; }
 .mkt-tabelle a:hover { text-decoration: underline; }
-.mkt-firma { border: 0; background: none; padding: 0; font: inherit; font-weight: 650; color: var(--mkt-text); text-align: left; cursor: pointer; max-width: 320px; }
-.mkt-firma:hover { color: var(--mkt-akzent-ink); text-decoration: underline; }
 .mkt-mehr { display: flex; justify-content: center; padding: 14px; }
 
 /* Status- und Kennzeichen-Pillen; farbige Auswahl in der Wiedervorlage */
@@ -274,8 +259,7 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
   .mkt-wert { padding: 12px 14px; }
   .mkt-wert b { font-size: 22px; }
   .mkt-karte { padding: 16px; border-radius: 22px; }
-  .mkt-leiste select, .mkt-mehrfach { flex: 1 1 140px; min-width: 0; max-width: none; }
-  .mkt-mehrfach summary { width: 100%; box-sizing: border-box; }
+  .mkt-leiste select { flex: 1 1 140px; min-width: 0; max-width: none; }
   .mkt-suche { flex-basis: 100%; max-width: none; }
   .mkt-titel .btn { margin-left: 0; }
   .mkt-felder.zwei, .mkt-felder.drei, .mkt-felder.vier { grid-template-columns: 1fr; }
@@ -535,7 +519,7 @@ body.mkt .mkt-kopf .brand-logo { height: 28px; width: auto; }
    die Werte auch die dunklen Angaben oben ersetzen. */
 :root body.mkt.r {
   --mkt-bg: var(--r-grund); --mkt-text: var(--r-text); --mkt-glass: var(--r-flaeche); --mkt-kopf-glas: var(--r-grund); --mkt-deckend: var(--r-flaeche);
-  --mkt-rand: var(--r-linie); --mkt-glanz: transparent; --mkt-schatten: var(--r-schatten); --mkt-linie: var(--r-linie); --mkt-reiter-aktiv: var(--r-flaeche);
+  --mkt-rand: var(--r-linie); --mkt-glanz: transparent; --mkt-schatten: var(--r-schatten); --mkt-linie: var(--r-linie);
 }
 :root body.mkt.r .mkt-bg { display: none; }
 body.mkt.r .mkt-glas { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--r-schatten); }

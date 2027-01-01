@@ -43,7 +43,6 @@ const LG_ARTEN = ['lieferant' => 'Lieferant', 'spedition' => 'Spedition', 'kuehl
 const LG_TYPEN = ['bewegung' => 'Lieferung / Tausch', 'abholung' => 'Abholung / Rückgabe', 'umbuchung' => 'Umbuchung', 'korrektur' => 'Korrektur', 'anfang' => 'Anfangsbestand'];
 const LG_ABST_STATUS = ['offen' => 'Offen', 'bestaetigt' => 'Bestätigt', 'widersprochen' => 'Widersprochen', 'info' => 'Zur Info'];
 const LG_ABSCHR_STATUS = ['offen' => 'Offen', 'widersprochen' => 'Widersprochen', 'berechnet' => 'Berechnet', 'ausgeglichen' => 'Ausgeglichen', 'ignoriert' => 'Nicht zu beachten'];
-const LG_DOKS = ['leergut-stamm', 'leergut-bewegungen', 'leergut-abstimmungen', 'leergut-abschreibungen', 'leergut-inventur'];
 const LG_MAX_PARTNER = 2000;      // Lieferanten, Speditionen und Kundenkonten aus WinAB
 const LG_MAX_LADEMITTEL = 30;
 const LG_MAX_BEWEGUNGEN = 200000;
@@ -1023,8 +1022,6 @@ function lg_lieferantenstamm(): array
     try { return [lieferanten_kurz(), versandarten_namen()]; } catch (Throwable $e) { return [[], []]; }
 }
 function lg_versand_text(string $nr, array $va): string { return $nr === '' ? '' : $nr . (($va[$nr] ?? '') !== '' ? ' · ' . $va[$nr] : ''); }
-/* Versandart je Partner (Anzeige): Lieferanten laut Lieferantenstamm (Hauptnummer), Kunden laut Kundenstamm */
-function lg_partner_versand(array $partner): array { return lg_partner_stamm($partner)[0]; }
 /* Lademittelbestand laut WinAB-Stammdaten als ganze Zahl; null = keiner (leer oder unlesbar) */
 function lg_winab_zahl($v): ?int
 {

@@ -555,7 +555,6 @@
       }
       if (saleSig(o.sale) !== saleSig(it.sale)) { res.saleChanged.push({ id: it.id, from: o.sale || null, to: it.sale || null }); res.before[it.id] = res.before[it.id] || o; }
     }
-    const newIds = new Set(newM.items.map((i) => i.id));
     const matched = new Set(Object.values(res.before).map((o) => o.id));
     for (const [k, it] of nm) { const o = om.get(k); if (o) matched.add(o.id); }
     for (const it of newM.items) if (oldById.has(it.id)) matched.add(it.id);

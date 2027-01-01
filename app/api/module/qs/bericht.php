@@ -18,10 +18,10 @@ declare(strict_types=1);
    qs_bericht_daten() rechnet nur mit übergebenen Daten (prüfbar ohne Speicher); qs_bericht_xlsx() schreibt die Arbeitsmappe
    (Office Open XML ohne PHP-Erweiterung „zip“, ZIP aus qs_zip_bauen in vorlagen.php; Texte als Text, nie als Formel). */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
+require_once __DIR__ . '/../../lib/xlsx.php';
 require_once __DIR__ . '/vorlagen.php';
 
 const QS_BERICHT_MAX_TAGE = 730;   // Bis − Von höchstens 730 Tage (zwei Jahre; tägliche Perioden bleiben unter der Grenze von qs_perioden)
-const QS_BERICHT_ART = ['tag' => 'Tag', 'woche' => 'Woche', 'monat' => 'Monat'];
 
 /* Zeitraum prüfen: [von, bis] */
 function qs_bericht_zeitraum($von, $bis, string $heute): array
@@ -231,8 +231,6 @@ function qs_bericht_periode(string $art, string $per): string
     return substr($per, 5, 2) . '/' . substr($per, 0, 4);
 }
 function qs_bericht_monat(string $m): string { return ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'][(int)substr($m, 5, 2) - 1] . ' ' . substr($m, 2, 2); }
-function qs_xl_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv($n - 1, 26)) $s = chr(65 + ($n - 1) % 26) . $s; return $s; }
-function qs_xl_text(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8'); }
 /* Stile: 0 Standard, 1 Kopfzeile, 2 Titel, 3 Hinweis, 4 fett, 5 Prozent, 6 Text mit Umbruch */
 function qs_xl_stile(): string
 {
@@ -265,17 +263,17 @@ function qs_xl_blatt(array $zeilen, array $breiten, int $kopf, array $umbruch = 
         $xml .= '<row r="' . $r . '"' . ($r === $kopf ? ' ht="30" customHeight="1"' : '') . '>';
         foreach ($zeile as $si => $zelle) {
             [$wert, $stil] = is_array($zelle) ? $zelle : [$zelle, $r === $kopf ? 1 : (in_array($si, $umbruch, true) ? 6 : 0)];
-            $ref = qs_xl_spalte($si) . $r;
+            $ref = xl_spalte($si) . $r;
             if ($wert === null || $wert === '') continue;
             if (is_int($wert) || is_float($wert)) $xml .= '<c r="' . $ref . '" s="' . $stil . '"><v>' . $wert . '</v></c>';
-            else $xml .= '<c r="' . $ref . '" s="' . $stil . '" t="inlineStr"><is><t xml:space="preserve">' . qs_xl_text((string)$wert) . '</t></is></c>';
+            else $xml .= '<c r="' . $ref . '" s="' . $stil . '" t="inlineStr"><is><t xml:space="preserve">' . xl_text((string)$wert) . '</t></is></c>';
         }
         $xml .= '</row>';
     }
     $cols = '';
     foreach ($breiten as $i => $b) $cols .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $b . '" customWidth="1"/>';
     $letzte = max(1, count($zeilen));
-    $filter = $kopf > 0 && $letzte > $kopf ? '<autoFilter ref="A' . $kopf . ':' . qs_xl_spalte(count($breiten) - 1) . $letzte . '"/>' : '';
+    $filter = $kopf > 0 && $letzte > $kopf ? '<autoFilter ref="A' . $kopf . ':' . xl_spalte(count($breiten) - 1) . $letzte . '"/>' : '';
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
         . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         . '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
@@ -297,7 +295,7 @@ function qs_xl_mappe(array $blaetter, string $titel): string
         $n = $i + 1;
         $ct .= '<Override PartName="/xl/worksheets/sheet' . $n . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
         $rels .= '<Relationship Id="rId' . $n . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $n . '.xml"/>';
-        $sheets .= '<sheet name="' . qs_xl_text(mb_substr($name, 0, 31)) . '" sheetId="' . $n . '" r:id="rId' . $n . '"/>';
+        $sheets .= '<sheet name="' . xl_text(mb_substr($name, 0, 31)) . '" sheetId="' . $n . '" r:id="rId' . $n . '"/>';
         $dateien['xl/worksheets/sheet' . $n . '.xml'] = ['neu' => $xml];
     }
     $k = count($blaetter) + 1;
@@ -311,7 +309,7 @@ function qs_xl_mappe(array $blaetter, string $titel): string
             . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
             . '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>',
         'docProps/core.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-            . '<dc:title>' . qs_xl_text($titel) . '</dc:title><dc:creator>STAFL-Plattform · QM-System</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' . $jetzt . '</dcterms:created></cp:coreProperties>',
+            . '<dc:title>' . xl_text($titel) . '</dc:title><dc:creator>STAFL-Plattform · QM-System</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' . $jetzt . '</dcterms:created></cp:coreProperties>',
         'docProps/app.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>STAFL-Plattform</Application></Properties>',
         'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . '<bookViews><workbookView/></bookViews><sheets>' . $sheets . '</sheets></workbook>',

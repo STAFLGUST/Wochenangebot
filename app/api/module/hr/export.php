@@ -4,24 +4,8 @@ declare(strict_types=1);
    Planungsdatei „Urlaub 2026“ (Legende, Monatstitel, Wochentage, Tageszahlen, Abteilungen senkrecht, Kürzel U/K/G,
    F für unentschuldigtes Fehlen und „x“ für freie Tage, Summen je Person und Monat mit Excel-Formeln).
    Nur genehmigte Einträge; beantragter Urlaub erscheint nicht. Erzeugt die .xlsx-Datei ohne PHP-Erweiterung „zip“
-   (das Produktions-Image hat sie nicht): Office-Open-XML-Teile werden unkomprimiert in ein ZIP-Archiv geschrieben. */
+   (das Produktions-Image hat sie nicht): Office-Open-XML-Teile werden unkomprimiert in ein ZIP-Archiv geschrieben (lib/xlsx.php). */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
-
-/* ---------------- ZIP (Methode „stored“) ---------------- */
-
-function hr_zip(array $dateien): string
-{
-    $daten = ''; $verz = ''; $n = 0;
-    foreach ($dateien as $name => $inhalt) {
-        $crc = crc32($inhalt); $len = strlen($inhalt); $off = strlen($daten);
-        // Version 2.0, Flag 0x0800 = Dateinamen in UTF-8, Methode 0, Zeit 00:00, Datum 01.01.1980
-        $kopf = pack('vvvvvVVVvv', 20, 0x0800, 0, 0, 0x21, $crc, $len, $len, strlen($name), 0);
-        $daten .= "PK\x03\x04" . $kopf . $name . $inhalt;
-        $verz .= "PK\x01\x02" . pack('vvvvvvVVVvvvvvVV', 20, 20, 0x0800, 0, 0, 0x21, $crc, $len, $len, strlen($name), 0, 0, 0, 0, 0, $off) . $name;
-        $n++;
-    }
-    return $daten . $verz . "PK\x05\x06" . pack('vvvvVVv', 0, 0, $n, $n, strlen($verz), strlen($daten), 0);
-}
 
 /* ---------------- Formate ---------------- */
 
@@ -84,19 +68,16 @@ const HR_XL_SUMME = 'EDEDED';
 const HR_XL_TITEL = 'F2F2F2';
 const HR_XL_ROT = 'FF0000';
 
-function hr_xl_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv($n - 1, 26)) $s = chr(65 + ($n - 1) % 26) . $s; return $s; }
-function hr_xl_text(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8'); }
-
 /* Ein Monatsblatt (sheet-XML) */
 function hr_xl_blatt(array $m, HrStile $st): string
 {
     $zellen = [];   // [zeile][spalte] = XML der Zelle
     $setz = function (int $z, int $sp, $wert, int $stil, ?string $formel = null) use (&$zellen) {
-        $r = hr_xl_spalte($sp) . $z;
-        if ($formel !== null) $x = '<c r="' . $r . '" s="' . $stil . '"><f>' . hr_xl_text($formel) . '</f><v>' . (is_float($wert) ? rtrim(rtrim(sprintf('%.1F', $wert), '0'), '.') : (int)$wert) . '</v></c>';
+        $r = xl_spalte($sp) . $z;
+        if ($formel !== null) $x = '<c r="' . $r . '" s="' . $stil . '"><f>' . xl_text($formel) . '</f><v>' . (is_float($wert) ? rtrim(rtrim(sprintf('%.1F', $wert), '0'), '.') : (int)$wert) . '</v></c>';
         elseif ($wert === null || $wert === '') $x = '<c r="' . $r . '" s="' . $stil . '"/>';
         elseif (is_int($wert) || is_float($wert)) $x = '<c r="' . $r . '" s="' . $stil . '"><v>' . $wert . '</v></c>';
-        else $x = '<c r="' . $r . '" s="' . $stil . '" t="inlineStr"><is><t xml:space="preserve">' . hr_xl_text((string)$wert) . '</t></is></c>';
+        else $x = '<c r="' . $r . '" s="' . $stil . '" t="inlineStr"><is><t xml:space="preserve">' . xl_text((string)$wert) . '</t></is></c>';
         $zellen[$z][$sp] = $x;
     };
     $merge = [];
@@ -151,7 +132,7 @@ function hr_xl_blatt(array $m, HrStile $st): string
     $abschluss = function (int $bis) use (&$abtStart, &$merge, $setz, $abtStil) {
         if ($bis > $abtStart) { $merge[] = 'B' . $abtStart . ':B' . $bis; for ($r = $abtStart + 1; $r <= $bis; $r++) $setz($r, 1, '', $abtStil); }
     };
-    $L = hr_xl_spalte($erste); $R = hr_xl_spalte($letzte);
+    $L = xl_spalte($erste); $R = xl_spalte($letzte);
     foreach ($m['personen'] as $p) {
         if ($p['abteilung'] !== $abt) {
             if ($abt !== null) $abschluss($z - 1);
@@ -169,7 +150,7 @@ function hr_xl_blatt(array $m, HrStile $st): string
             $setz($z, $erste + $i, $k, $st->id(['fett' => true, 'h' => 'center', 'v' => 'center', 'rand' => $D] + ($f ? ['fill' => $f] : [])));
         }
         foreach ([[$sU, 'U'], [$sK, 'K'], [$sG, 'G'], [$sF, 'F']] as [$sp, $k]) {
-            $abzug = $k === 'U' || $k === 'G' ? implode('', array_map(function ($i) use ($erste, $z, $k) { return '-0.5*COUNTIF(' . hr_xl_spalte($erste + $i) . $z . ',"' . $k . '")'; }, array_keys($halb))) : '';
+            $abzug = $k === 'U' || $k === 'G' ? implode('', array_map(function ($i) use ($erste, $z, $k) { return '-0.5*COUNTIF(' . xl_spalte($erste + $i) . $z . ',"' . $k . '")'; }, array_keys($halb))) : '';
             $setz($z, $sp, $anz[$k], $st->id($rot + ['rand' => ['thin', 'thin', '', 'thin']]), 'COUNTIF(' . $L . $z . ':' . $R . $z . ',"' . $k . '")' . $abzug);
         }
         $z++;
@@ -181,9 +162,9 @@ function hr_xl_blatt(array $m, HrStile $st): string
     $setz($sz, 2, 'Summe', $st->id($fett));
     $setz($sz, $letzte - 2, 'Summe', $st->id(['fett' => true, 'h' => 'center']));
     for ($sp = $letzte - 1; $sp <= $letzte; $sp++) $setz($sz, $sp, '', $st->id(['fett' => true, 'h' => 'center']));
-    $merge[] = hr_xl_spalte($letzte - 2) . $sz . ':' . hr_xl_spalte($letzte) . $sz;
+    $merge[] = xl_spalte($letzte - 2) . $sz . ':' . xl_spalte($letzte) . $sz;
     foreach ([$sU, $sK, $sG, $sF] as $j => $sp) {
-        $c = hr_xl_spalte($sp);
+        $c = xl_spalte($sp);
         $summe = 0; $art = ['U', 'K', 'G', 'F'][$j];
         foreach ($m['personen'] as $p) foreach ((array)$p['tage'] as $tag => $k) {
             if ($k !== $art) continue;
@@ -234,14 +215,14 @@ function hr_xlsx(array $monate): string
         $n = $i + 1;
         $ct .= '<Override PartName="/xl/worksheets/sheet' . $n . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
         $wbRels .= '<Relationship Id="rId' . $n . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $n . '.xml"/>';
-        $sheets .= '<sheet name="' . hr_xl_text(mb_substr($name, 0, 31)) . '" sheetId="' . $n . '" r:id="rId' . $n . '"/>';
+        $sheets .= '<sheet name="' . xl_text(mb_substr($name, 0, 31)) . '" sheetId="' . $n . '" r:id="rId' . $n . '"/>';
         $dateien['xl/worksheets/sheet' . $n . '.xml'] = $xml;
     }
     $k = count($blaetter) + 1;
     $wbRels .= '<Relationship Id="rId' . $k . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
     $ct .= '</Types>';
     $jetzt = gmdate('Y-m-d\TH:i:s\Z');
-    return hr_zip([
+    return zip_unkomprimiert([
         '[Content_Types].xml' => $ct,
         '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'

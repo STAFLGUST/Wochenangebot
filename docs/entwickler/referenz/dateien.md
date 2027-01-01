@@ -163,6 +163,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `sitzung.php` | plattform | Mitarbeiter-Sitzung, Rollen, Passwortbestätigung, CSRF |
 | `startseite.php` | plattform | Startseite des Dashboards (Gestaltung „C2“) |
 | `virenpruefung.php` | plattform | Virenprüfung (Plattformkern, GR-113): prüft jede hochgeladene Datei mit ClamAV, bevor die Dateiablage sie speichert (Aufruf: ablage_teil in lib/dateiablage.php – der einzige Weg, auf dem Dateien von Nutzern in die … |
+| `xlsx.php` | plattform | Excel-Dateien (Office Open XML) ohne PHP-Erweiterung „zip“ – das Produktions-Image hat sie nicht. |
 
 ## `app/api/module/angebot/`
 

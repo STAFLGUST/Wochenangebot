@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 246 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+22 Dateien, 245 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/auswertung.php`
 
@@ -47,7 +47,6 @@ _Kundenstammdaten und Kunden-Sitzung_
 - `gruppen_clean(liste, list, alt)` – $alt: gespeicherte Einträge nach Nummer – Felder, die ein Eintrag der Anfrage nicht enthält, und Felder, die dieser Stand nicht kennt (neuere Fassung), …
 - `abteilungen_pruefen(out, alt)` – Abteilungen: Bezeichnungen eindeutig (ohne Groß-/Kleinschreibung).
 - `kundengruppen_load()`
-- `kundengruppen_clean(list)`
 - `vertreter_load()`
 - `lieferanten_kurz()` – Schnittstelle der Verwaltung für andere Module (Leergut, regeln/datenverantwortung.toml): nur Nummer, Name, Kurzname und Versandart der Lieferanten bzw. …
 - `versandarten_namen()`

@@ -211,7 +211,6 @@ function az_jahr_lesen(string $jahr): array
 }
 function az_tag(string $d): string { return substr($d, 8, 2) . '.' . substr($d, 5, 2) . '.' . substr($d, 0, 4); }
 function az_anzahl(int $n): string { return number_format($n, 0, ',', '.'); }
-function az_stunden(int $min): string { return ($min < 0 ? '−' : '') . sprintf('%d:%02d', intdiv(abs($min), 60), abs($min) % 60) . ' Std.'; }
 
 /* Vergleich Datei ↔ gespeichert im Zeitraum der Datei: je Tag neu/geaendert/unveraendert, gespeicherte Tage ohne Gegenstück entfallen;
    steht der Tag in der Datei und ist nur nicht lesbar, bleibt der gespeicherte */

@@ -5,6 +5,7 @@ declare(strict_types=1);
    Mengen, MHD und Preise nimmt der Server aus dem gespeicherten Bestand und den Wochenpreisen – nie aus dem Browser.
    Versand über das Postfach für interne E-Mails an die Empfänger der Benachrichtigung „MHD-Liste an den Verkauf“. */
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
+require_once __DIR__ . '/xlsx.php';
 
 const MHD_TAGE = 14;
 
@@ -82,20 +83,6 @@ function mhd_liste_ohne_preise(?DateTimeImmutable $jetzt = null): array
 
 /* ---------------- Excel (Office Open XML, ein Blatt) ---------------- */
 
-function mhd_zip(array $dateien): string
-{
-    $daten = ''; $verz = ''; $n = 0;
-    foreach ($dateien as $name => $inhalt) {
-        $crc = crc32($inhalt); $len = strlen($inhalt); $off = strlen($daten);
-        $daten .= "PK\x03\x04" . pack('vvvvvVVVvv', 20, 0x0800, 0, 0, 0x21, $crc, $len, $len, strlen($name), 0) . $name . $inhalt;
-        $verz .= "PK\x01\x02" . pack('vvvvvvVVVvvvvvVV', 20, 20, 0x0800, 0, 0, 0x21, $crc, $len, $len, strlen($name), 0, 0, 0, 0, 0, $off) . $name;
-        $n++;
-    }
-    return $daten . $verz . "PK\x05\x06" . pack('vvvvVVv', 0, 0, $n, $n, strlen($verz), strlen($daten), 0);
-}
-function mhd_xml(string $t): string { return htmlspecialchars(preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', '', $t) ?? '', ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED, 'UTF-8'); }
-function mhd_spalte(int $n): string { $s = ''; for ($n++; $n > 0; $n = intdiv($n - 1, 26)) $s = chr(65 + ($n - 1) % 26) . $s; return $s; }
-
 function mhd_xlsx(array $l, string $titel): string
 {
     /* Formate (cellXfs): 0 Standard · 1 Kopf · 2 Titel · 3 kg · 4 Datum · 5–8 MHD-Stufen Datum · 9–12 MHD-Stufen kg · 13 Summe Text · 14 Summe kg · 15 Hinweis */
@@ -126,10 +113,10 @@ function mhd_xlsx(array $l, string $titel): string
     $breiten = [10, 42]; if ($l['preise']) array_push($breiten, 22, 22); array_push($breiten, 16, 12, 15, 15, 12, 16);
     $rows = [];
     $zelle = function (int $z, int $sp, $wert, int $s) {
-        $r = mhd_spalte($sp) . $z;
+        $r = xl_spalte($sp) . $z;
         if ($wert === null || $wert === '') return '<c r="' . $r . '" s="' . $s . '"/>';
         if (is_float($wert) || is_int($wert)) return '<c r="' . $r . '" s="' . $s . '"><v>' . $wert . '</v></c>';
-        return '<c r="' . $r . '" s="' . $s . '" t="inlineStr"><is><t xml:space="preserve">' . mhd_xml((string)$wert) . '</t></is></c>';
+        return '<c r="' . $r . '" s="' . $s . '" t="inlineStr"><is><t xml:space="preserve">' . xl_text((string)$wert) . '</t></is></c>';
     };
     $datum = function (?string $iso) { return $iso ? (float)(strtotime($iso . 'T00:00:00Z') / 86400 + 25569) : null; };
     $rows[] = '<row r="1" ht="22" customHeight="1">' . $zelle(1, 0, $titel, 2) . '</row>';
@@ -155,7 +142,7 @@ function mhd_xlsx(array $l, string $titel): string
     if ($l['preise']) $c .= $zelle($z, 2, '', 13) . $zelle($z, 3, '', 13);
     $erste = 5; $letzte = $z - 1;
     $f = function (int $sp) use ($z, $erste, $letzte) {
-        $sp0 = mhd_spalte($sp);
+        $sp0 = xl_spalte($sp);
         return '<c r="' . $sp0 . $z . '" s="14"><f>SUM(' . $sp0 . $erste . ':' . $sp0 . $letzte . ')</f></c>';
     };
     $c .= $f(2 + $off) . $zelle($z, 3 + $off, '', 13) . $f(4 + $off) . $f(5 + $off) . $zelle($z, 6 + $off, '', 13) . $f(7 + $off) . '</row>';
@@ -163,7 +150,7 @@ function mhd_xlsx(array $l, string $titel): string
     $cols = '<cols>';
     foreach ($breiten as $i => $b) $cols .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $b . '" customWidth="1"/>';
     $cols .= '</cols>';
-    $letzteSp = mhd_spalte(count($kopf) - 1);
+    $letzteSp = xl_spalte(count($kopf) - 1);
     $blatt = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
         . $cols . '<sheetData>' . implode('', $rows) . '</sheetData>'
@@ -173,7 +160,7 @@ function mhd_xlsx(array $l, string $titel): string
         . '<sheets><sheet name="MHD-Liste" sheetId="1" r:id="rId1"/></sheets>'
         . ($l['zeilen'] ? '<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\'MHD-Liste\'!$A$4:$' . $letzteSp . '$' . $letzte . '</definedName></definedNames>' : '')
         . '</workbook>';
-    return mhd_zip([
+    return zip_unkomprimiert([
         '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
             . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'

@@ -3679,7 +3679,6 @@
     return t ? { t, alt: false } : { t: etas[etas.length - 1], alt: true };
   }
   const etaHTML = (a) => (a.nextEta ? `<small class="s-eta${a.nextEta.alt ? ' alt' : ''}" title="${a.nextEta.alt ? 'ETA überschritten – noch nicht eingelagert' : 'nächste erwartete Ankunft'}">ETA ${esc(mhdShort(a.nextEta.t))}</small>` : '');
-  const vkText = (p) => (!p ? '—' : p.status === 'value' ? fmtNum.format(p.value) + ' €' : p.status === 'request' ? 'a. Anfr.' : '—');
   /* Summe in ganzen Gramm (exakt, unabhängig von der Reihenfolge) */
   const sum = (list, f) => list.reduce((t, a) => t + (Number.isFinite(a[f]) ? Math.round(a[f] * 1000) : 0), 0) / 1000;
   /* Normale Suche: Warengruppen, MHD-markierte zuerst (früheste oben), dann Artikelnummer; MHD-Abfrage: flach bis heute + 14 Tage */
@@ -5043,7 +5042,7 @@
   });
 
   /* ======================= Stammdaten (je Artikelnummer) ======================= */
-  let master = null, masterLoading = null, masterQ = '', masterTimer = null, masterSaving = false, masterQueued = false, masterErr = null;
+  let master = null, masterLoading = null, masterQ = '', masterSaving = false, masterQueued = false, masterErr = null;
   let vkg = [], vkgMap = new Map(), masterVk = '';   // VK-Gruppen (Stammdaten → VK-Gruppen), Filter in der Artikelliste
   async function loadVkGruppen() {
     try { vkg = (await api('vkgruppen')).groups || []; } catch { vkg = []; }
@@ -5134,10 +5133,8 @@
   /* Laufendes Speichern abwarten, bevor sich die Stammdaten ändern: scheitert es an einer fremden Änderung (409), wird der aktuelle
      Stand geladen – eine schon eingetragene Änderung stünde nur noch im alten und ginge still verloren */
   const masterRuhe = async () => { while (masterSaving) await new Promise((r) => setTimeout(r, 100)); };
-  function masterChanged() { clearTimeout(masterTimer); setMasterState('saving'); masterTimer = setTimeout(saveMaster, 700); }
   /* Rückgabe: true = gespeichert, false = Fehler (bei 409 ist danach der aktuelle Stand geladen), undefined = eingereiht */
   async function saveMaster() {
-    clearTimeout(masterTimer);
     if (roMaster || !master) return false;
     if (masterSaving) { masterQueued = true; return undefined; }
     masterSaving = true;
@@ -5496,7 +5493,6 @@
     dlgMI.showModal();
     $('#msi-ok').onclick = async () => {
       $('#msi-ok').disabled = true;
-      clearTimeout(masterTimer);
       await masterRuhe();
       const vorher = master.articles;
       master.articles = masterZusammenfuehren(res, master.articles).articles;   // auf den Stand beim Klick anwenden
