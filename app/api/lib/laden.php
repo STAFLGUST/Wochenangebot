@@ -42,6 +42,7 @@ require __DIR__ . '/diagnose.php';
 require __DIR__ . '/auswertung.php';
 require __DIR__ . '/preisverlauf.php';
 require __DIR__ . '/bestand.php';
+require __DIR__ . '/xlsx.php';              // gemeinsame Bausteine der Excel-Exporte (HR, REWE, MHD-Liste, Audit-Bericht)
 require __DIR__ . '/firewall.php';
 require __DIR__ . '/abwehr.php';           // Abwehrzentrale: Ereignisse sammeln, lernen, Abwehrstufe (Modul Sicherheit)
 require __DIR__ . '/abwehr-zentral.php';   // … Ereignisse der zentralen Anmeldung (Keycloak) abholen

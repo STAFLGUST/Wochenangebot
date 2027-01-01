@@ -52,14 +52,12 @@ body.adm .topbar .stafl-zurueck { margin-right: 4px; }
 .save-state .link-btn { font-size: 13px; }
 .zum-versand { white-space: nowrap; }   /* der Pfeil steht nie allein in der nächsten Zeile */
 .hint a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }   /* Verweise in Hinweisen wie alle Verweise (nicht Browser-Blau) */
-.btn .badge-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.22); font-size: 12px; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
 
 /* Seite */
 .adm-page { padding-top: 20px; }
 .meta-card { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 18px; box-shadow: var(--shadow); }
 .meta-info { flex: 1 1 220px; font-size: 13px; color: var(--text-2); padding-bottom: 9px; }
 .meta-info strong { color: var(--text); }
-
 
 .ed-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 18px 0 14px; position: sticky; top: var(--header-h); z-index: 6; background: var(--bg); padding: 8px 0; }
 .ed-toolbar .search { max-width: 420px; justify-self: auto; flex: 1 1 260px; }
@@ -166,7 +164,6 @@ body.bereich-verwaltung #menu-more [data-act="open-site"] { display: none !impor
 /* Einzelangebote: oben Drucken/E-Mail des geöffneten Einzelangebots statt Versand des Wochenangebots */
 #btn-ez-druck, #btn-ez-mail { display: none; }
 body.in-einzel.ez-editor #btn-ez-druck, body.in-einzel.ez-editor.ez-darf.ez-gespeichert #btn-ez-mail { display: inline-flex; }
-
 
 .htab td { padding: 8px 10px; }
 .htab th.num, .htab td.num { text-align: right; }
@@ -292,9 +289,6 @@ body.ro .meta-card input:disabled, body.ro #item-body input:disabled, body.ro #i
 .role-b.r-admin { color: var(--r-akzent-text, var(--accent)); background: var(--accent-soft); }
 .role-b.r-editor { color: var(--c-frozen); background: var(--c-frozen-bg); }
 .role-b.r-viewer { color: var(--c-unknown); background: var(--c-unknown-bg); }
-.role-legend { display: grid; gap: 6px; margin: 16px 2px 0; font-size: 13px; color: var(--text-2); }
-.role-legend div { display: flex; gap: 10px; align-items: baseline; }
-.role-legend dt { min-width: 110px; } .role-legend dd { margin: 0; }
 .role-pick { display: grid; gap: 6px; }
 .role-opt { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .role-opt:has(input:checked) { border-color: var(--eingabe-akzent); background: var(--eingabe); }   /* gewählte Auswahl in Feldfarbe */
@@ -653,7 +647,6 @@ dialog.modal.st-vk { width: min(1100px, calc(100vw - 32px)); }
 .mtab .m-cat { width: 118px; } .mtab .m-origin { width: 96px; } .mtab .m-cond { width: 108px; }
 .mtab .m-offer { width: 96px; text-align: center; white-space: nowrap; font-size: 12.5px; }
 .mtab .m-act { width: 44px; text-align: center; }
-.m-winab { font-size: 11.5px; color: var(--muted); padding: 0 9px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
 .m-ok { color: var(--c-fresh); }
 .m-diff { border: 0; background: var(--c-aged-bg); color: var(--c-aged); font-weight: 600; font-size: 12px; border-radius: 6px; padding: 2px 8px; }
 button.m-diff { cursor: pointer; } button.m-diff:hover { filter: brightness(.95); }
@@ -663,7 +656,6 @@ button.m-diff { cursor: pointer; } button.m-diff:hover { filter: brightness(.95)
   #view-master .mtab { table-layout: fixed; }
   .mtab .m-code { width: 62px; padding-left: 8px; } .mtab .m-cond { width: 96px; } .mtab .m-offer { width: 58px; } .mtab .m-act { width: 34px; }
   .mtab .in { min-width: 0; width: 100%; text-overflow: ellipsis; }
-  .m-winab { display: none; }
 }
 /* Artikelliste nur zum Ansehen, Klick öffnet das Pop-up (03.11.2026) */
 .mtab tr.m-row { cursor: pointer; }
@@ -745,58 +737,22 @@ a.btn#btn-site, .oh-act a.btn, a.btn#k-rund, a.btn#pv-versand { text-decoration:
 .sec-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; }
 .sec-card.ok .sec-dot { background: #2e9e5e; } .sec-card.warn .sec-dot { background: #e0901f; } .sec-card.bad .sec-dot { background: #dc2626; }
 .sec-card.bad { border-color: #f1b4b4; } .sec-card.warn { border-color: var(--line); }
-.sec-form, .sec-block { padding: 14px 16px; }
+.sec-form { padding: 14px 16px; }
 .sec-h { margin: 0 0 12px; font-size: 14.5px; }
 .sec-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
 .sec-rows .span2 { grid-column: 1 / -1; }
 .sec-rows small { color: var(--muted); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .sec-rows select, .sec-rows textarea { width: 100%; }
 .sec-rows textarea { font-family: var(--mono); font-size: 13px; border: 1px solid var(--eingabe-rand); border-radius: 9px; padding: 8px 10px; background: var(--eingabe); color: var(--text); resize: vertical; }
-.sec-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
-.sec-inline input[type="number"] { width: 64px; height: 32px; border: 1px solid var(--eingabe-rand); border-radius: 8px; padding: 0 6px; text-align: right; background: var(--eingabe); color: var(--text); }
 .sec-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }   /* umbrechen statt links aus dem Bild zu ragen (Handy) */
-.sectab td { padding: 7px 8px; font-size: 13px; vertical-align: middle; }
-.sectab .nm { font-weight: 600; }
-.sectab .act { text-align: right; white-space: nowrap; width: 1%; }
-.mono-s { font-family: var(--mono); font-size: 12.5px; }
 .num-s { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .sec-empty { margin: 0; color: var(--text-2); font-size: 13.5px; }
-.sec-list { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.sec-note { margin: 8px 2px 0; }
-@media (max-width: 860px) { .sec-rows { grid-template-columns: 1fr; } .sectab th:nth-child(3), .sectab td:nth-child(3) { display: none; } }
-@media (max-width: 560px) { .sectab th:nth-child(4), .sectab td:nth-child(4) { display: none; } .tf-codes { grid-template-columns: 1fr 1fr; } }
-.sec-block { overflow-x: auto; }
-@media (max-width: 560px) { .sectab th:nth-child(5), .sectab td:nth-child(5) { display: none; } .sectab td { padding: 6px 5px; } .sec-block { padding: 12px; } }
+@media (max-width: 860px) { .sec-rows { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .tf-codes { grid-template-columns: 1fr 1fr; } }
 .sec-rows .check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
 .sec-rows .check input[type="checkbox"] { -webkit-appearance: checkbox; appearance: auto; width: 16px; height: 16px; min-width: 16px; padding: 0; margin: 0; border: 0; box-shadow: none; background: none; accent-color: var(--eingabe-akzent); flex: none; }
 .sec-rows .fld > .check { margin-bottom: 6px; }
-/* Ländersperre */
-.geo-box { border-top: 1px solid var(--line); padding-top: 14px; }
-.sec-rows .check input[type="radio"], .geo-opt input[type="checkbox"] { -webkit-appearance: auto; appearance: auto; width: 16px; height: 16px; min-width: 16px; padding: 0; margin: 0; border: 0; box-shadow: none; background: none; accent-color: var(--eingabe-akzent); flex: none; }
-.geo-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-.geo-radio { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.geo-scope { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text); max-width: 100%; min-width: 0; white-space: nowrap; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.sec-rows .geo-scope select { width: auto; min-width: 0; flex: 1 1 auto; height: 34px; text-overflow: ellipsis; }
-.geo-me { font-size: 13px; color: var(--text-2); padding: 7px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.08)); }
-.geo-me.bad { color: #b91c1c; background: rgba(220,38,38,.09); font-weight: 600; }
-.geo-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.geo-selbox, .geo-search { border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-width: 0; background: var(--surface); }
-.geo-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; margin-bottom: 8px; }
-.geo-quick { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
-.geo-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 236px; overflow-y: auto; align-content: flex-start; }
-.geo-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; padding: 3px 4px 3px 9px; border-radius: 99px; border: 1px solid var(--accent-line, var(--line)); background: var(--accent-soft, rgba(127,127,127,.08)); color: var(--text); }
-.geo-chip .sub, .geo-opt .sub { font-family: var(--mono); font-size: 11px; color: var(--muted); }
-.geo-chip button { border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; padding: 0; }
-.geo-chip button:hover { background: rgba(127,127,127,.18); color: var(--text); }
-.sec-rows .geo-search input[type="search"] { width: 100%; height: 34px; border: 1px solid var(--eingabe-rand); border-radius: 8px; padding: 0 10px; background: var(--eingabe); color: var(--text); font-size: 13.5px; margin-bottom: 6px; }   /* Suchfeld: --eingabe ist hier hellgold */
-.geo-list { max-height: 210px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 10px; }
-.geo-opt { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; padding: 4px 2px; cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); min-width: 0; }
-.geo-opt > span:first-of-type { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }   /* lange Ländernamen umbrechen statt abschneiden */
-.geo-db { justify-content: space-between; }
-.sec-h-act { float: right; margin-top: -4px; }
-@media (max-width: 700px) { .geo-pick { grid-template-columns: 1fr; } .geo-quick { margin-left: 0; } .geo-scope { width: 100%; } }
-.geo-list .geo-iphit { grid-column: 1 / -1; }
-.geo-iphit .mono-s { font-size: 12.5px; }
+.sec-rows .check input[type="radio"] { -webkit-appearance: auto; appearance: auto; width: 16px; height: 16px; min-width: 16px; padding: 0; margin: 0; border: 0; box-shadow: none; background: none; accent-color: var(--eingabe-akzent); flex: none; }
 /* Einzelne Änderung zurücknehmen (Veröffentlichen-Dialog) */
 .plist li { align-items: center; }
 .plist li > span:first-child { flex: 1 1 auto; min-width: 0; }
@@ -1007,7 +963,6 @@ body.ro .vtog { display: none; }
 /* Unterangebot: Aufschlag unter der Wahl der Artikelliste (admin.js, Stammdaten → Angebote) */
 .oftab .of-auf { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .oftab .of-auf .in { width: 96px; flex: none; }
-#offers-body .dlg-body > .btn { margin-top: 10px; }
 @media (max-width: 700px) { .oftab th:nth-child(3), .oftab td:nth-child(3) { display: none; } }
 
 /* ---------- Kunden ---------- */
@@ -1031,17 +986,8 @@ body.ro .vtog { display: none; }
 .ktab .k-mail .i { width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px; }
 .k-pwmode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .k-mailact { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-.k-ok { margin: 0 0 14px; font-size: 13.5px; color: var(--text-2); }
-.k-ok .i { color: var(--c-ok, #2e7d4f); vertical-align: -2px; margin-right: 4px; }
-.k-setup { margin-bottom: 14px; }
-.k-setup p { margin: 0 0 8px; }
-.k-setup pre { margin: 0 0 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; overflow-x: auto; }
-.k-setup code { font-size: 12.5px; }
 .k-test { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0 4px; flex-wrap: wrap; }
 .k-test .fld { flex: 1 1 240px; }
-.k-log { margin-top: 14px; font-size: 13px; }
-.k-log summary { cursor: pointer; color: var(--text-2); }
-.k-log .ctab { margin-top: 8px; }
 .k-pend { margin-bottom: 12px; display: flex; gap: 8px; align-items: flex-start; }
 .spinner.sm { width: 14px; height: 14px; border-width: 2px; display: inline-block; vertical-align: -2px; }
 /* E-Mail-Einstellungen */
@@ -1192,40 +1138,6 @@ body.ro .sale-tag { cursor: default; }
   .ektab td[data-l]::before { content: attr(data-l) ' '; color: var(--muted); font-weight: 400; }
   .ektab .ek-st { order: 5; flex: 1 1 100%; }
 }
-
-/* Sicherheit: IT-Lagebild */
-.sec-nav { position: sticky; top: calc(var(--topbar-h, 60px) + 8px); z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 6px; background: var(--bg); }
-.sec-nav a { height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500; }
-.sec-nav a:hover { border-color: var(--line-strong); }
-.sec-sect { scroll-margin-top: calc(var(--topbar-h, 60px) + 60px); }
-.sec-score { display: flex; gap: 12px; align-items: center; padding: 14px 16px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
-.sec-score:empty { display: none; }
-.sec-score > div { display: grid; gap: 2px; }
-.sec-score strong { font-size: 15px; }
-.sec-score span:not(.lv) { font-size: 13px; color: var(--text-2); }
-.sec-score.bad { border-color: #f1b4b4; }
-.lv { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); vertical-align: middle; flex: none; }
-.lv-ok { background: #2e9e5e; } .lv-warn { background: #e0901f; } .lv-bad { background: #dc2626; } .lv-info { background: #8a8a85; }
-.sec-score .lv { width: 14px; height: 14px; }
-.sec-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 0 0 16px; }
-.sec-two .sec-block { margin: 0; }
-.tl-wrap { overflow-x: auto; }
-.tl { width: 100%; min-width: 360px; height: 120px; display: block; }
-.tl text { font-size: 9px; fill: var(--muted); font-family: var(--mono); }
-.tl .tl-hit { fill: transparent; }
-.tl g:hover .tl-hit { fill: var(--surface-3); }
-.tl-staff { fill: var(--accent); background: var(--accent); } .tl-kunde { fill: #e0901f; background: #e0901f; } .tl-reauth { fill: #6f6f6a; background: #6f6f6a; }
-.tl-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 12px; color: var(--text-2); }
-.tl-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.cftab td:first-child, .cftab .lv-h { width: 22px; }
-.cftab td { vertical-align: top; }
-.cftab td .lv { margin-top: 4px; }
-.cftab tr.cf-bad td { background: rgba(220, 38, 38, .05); }
-.dg-export { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-.dg-export .fld select { height: 38px; border: 1px solid var(--eingabe-rand); border-radius: 9px; padding: 0 10px; background: var(--eingabe); color: var(--text); }
-@media (max-width: 960px) { .sec-two { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 560px) { .cftab th:nth-child(4), .cftab td:nth-child(4) { display: none; } .sec-nav { position: static; } }
-@media (max-width: 860px) { .cftab th:nth-child(3), .cftab td:nth-child(3) { display: table-cell; } }
 
 /* Kopfzeile bei mittlerer Breite: Speicherstand in eigene Zeile, Beschriftungen der Nebenknöpfe nur für Screenreader –
    „Drucken“ behält seine Beschriftung (steht seit 13.11.2026 an der Stelle von „Veröffentlichen“, Entwurf des Inhabers) */
@@ -1529,9 +1441,6 @@ body.ro .sale-tag { cursor: default; }
   .rl-tb .rl-stand { flex: 1 1 100%; }
   .rl-tb .btn { flex: 1 1 auto; }
 }
-.rm-k { display: inline-block; min-width: 38px; margin-right: 8px; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 600; text-align: center; }
-.rm-sehen { background: var(--c-frozen-bg); color: var(--c-frozen); }
-.rm-machen { background: var(--accent-soft); color: var(--accent); }
 .rm-exc { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--c-aged-bg); color: var(--c-aged); font-size: 11.5px; font-weight: 600; }
 .ur-box { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; }
 .ur-box > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; padding: 4px 0; }
@@ -1867,16 +1776,6 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 .ofg-list .check { font-size: 13.5px; }
 @media (max-width: 560px) { .k-gfilter, .k-gfilter select { width: 100%; max-width: none; } }
 
-/* Sicherheit → Passwortbestätigung je Aktion */
-.bst-dauer { max-width: 220px; margin-bottom: 12px; }
-.bst-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 20px; }
-.bst-g { border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px 10px; margin: 0; min-width: 0; }
-.bst-g legend { padding: 0 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.bst-g.fest { background: var(--surface-2); }
-.bst-z { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; font-size: 13.5px; line-height: 1.35; }
-.bst-z input { margin-top: 2px; flex: none; }
-.bst-z.fest { color: var(--text-2); }
-.bst-z.fest .i { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--muted); }
 .of-auto { font-style: italic; }
 .ofg-list li.belegt { color: var(--muted); }
 .ofg-bei { color: var(--c-aged); }
@@ -1942,7 +1841,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   .adm .adm-page .btn, .adm .adm-page .ibtn, .adm .adm-page input[type="file"], .adm .adm-page input[type="search"], .adm .adm-page .search { display: none !important; }
   .adm .adm-page thead, .adm .adm-page th, .adm .adm-page .view-bar { position: static !important; }   /* klebende Köpfe */
   .adm .adm-page * { box-shadow: none !important; }
-  .adm .adm-page [style*="overflow"], .adm .adm-page .st-card, .adm .adm-page .lot-scroll, .adm .adm-page .sec-block, .adm .adm-page .ek-wrap, .adm .adm-page .tl-wrap, .adm .adm-page .aw-tw, .adm .adm-page .ez-pos, .adm .adm-page .ez-dtw, .adm .adm-page .of-card { overflow: visible !important; max-height: none !important; width: auto; max-width: none; }
+  .adm .adm-page [style*="overflow"], .adm .adm-page .st-card, .adm .adm-page .lot-scroll, .adm .adm-page .ek-wrap, .adm .adm-page .aw-tw, .adm .adm-page .ez-pos, .adm .adm-page .ez-dtw, .adm .adm-page .of-card { overflow: visible !important; max-height: none !important; width: auto; max-width: none; }
   .adm .adm-page table { min-width: 0 !important; width: 100% !important; }
   .adm .adm-page tr { break-inside: avoid; }
   .adm .adm-page .card, .adm .adm-page .panel { border-color: #bbb; }
@@ -1955,48 +1854,8 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   body.adm dialog[open] .dlg-foot, body.adm dialog[open] .dlg-head .btn, body.adm dialog[open] .ibtn { display: none !important; }
 }
 
-
-/* ---------- Schutz (Firewall, Sperrliste, Live-Verkehr) ---------- */
-#view-schutz > * + * { margin-top: 14px; }
-#view-schutz .sec-grid { margin-bottom: 0; }
-#fw-verkehr, #view-schutz .sec-block { overflow-x: auto; max-width: 100%; position: relative; }   /* relative: unsichtbare Beschriftungen bleiben im Scrollbereich */
-.fwtab { width: 100%; }
 .fw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
 .fw-head .sec-h { margin: 0; }
-.fw-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.fw-filter { display: flex; flex-wrap: wrap; gap: 4px; }
-.fw-filter .btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.fw-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
-.fwtab td { padding: 7px 8px; font-size: 13px; vertical-align: middle; }
-.fwtab .act { text-align: right; white-space: nowrap; width: 1%; }
-.fwtab tr.fw-row td:first-child { border-left: 3px solid transparent; }
-.fwtab tr.fw-row.bad td:first-child { border-left-color: #dc2626; }
-.fwtab tr.fw-row.warn td:first-child { border-left-color: #e0901f; }
-.fwtab tr.fw-row.ok td:first-child { border-left-color: #2e9e5e; }
-.fwtab .fw-st { display: inline-block; min-width: 30px; font-family: var(--mono); font-size: 12px; font-weight: 700; }
-.fwtab .fw-q { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fwtab .fw-ua { font-size: 12.5px; color: var(--text-2); }
-.fw-add { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(120px, .6fr) minmax(140px, 1fr) auto; gap: 10px; align-items: end; margin-top: 12px; }
-.fw-add input, .fw-add select { width: 100%; }
-.fw-vorlagen { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.fw-vorlage { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 6px; align-content: start; }
-.fw-vorlage p { margin: 0; font-size: 12.5px; color: var(--text-2); }
-.fw-vorlage .btn { justify-self: start; }
-.fw-io { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 700px) {
-  .fw-add { grid-template-columns: 1fr 1fr; }
-  .fw-add .fw-grund { grid-column: 1 / -1; }
-  .fw-verkehr th:nth-child(4), .fw-verkehr td:nth-child(4) { display: none; }
-  .fwtab .mono-s { overflow-wrap: anywhere; }
-  .fwtab td.mono-s { min-width: 108px; }
-  .fw-verkehr td:first-child .sub { display: none; }
-  .fwtab td.num-s { white-space: normal; }
-  .fwtab .act .btn { padding: 0 8px; font-size: 0; gap: 0; }   /* nur Symbol */
-  .fwtab .act .btn svg { margin: 0; }
-  .fwtab td { padding: 6px 5px; }
-  .fwtab .fw-q { max-width: 150px; }
-}
-@media (max-width: 560px) { .fw-add { grid-template-columns: 1fr; } }
 
 /* Verwaltung → Nutzer: Abschluss nach dem Anlegen mit Zugangsdaten und E-Mail */
 .us-uhint { margin: -6px 0 0; }
@@ -2096,7 +1955,6 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 :root[data-darstellung="einfach"] body.adm.adm.adm { --glas: var(--surface); --glas-kopf: var(--surface); --glas-karte: var(--surface); --glas-stark: var(--surface-3); --glas-fenster: var(--surface); --glas-filter: none; --feld: var(--surface); }
 :root[data-darstellung="einfach"] body.adm::before { display: none !important; }
 
-
 @media screen {
   /* Grund: drei sehr weiche Farbflächen, fest hinter dem Inhalt (kein Rot) */
   body.adm { background: var(--bg); color: var(--text); }
@@ -2115,8 +1973,8 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   }
 
   /* Glasflächen */
-  body.adm .topbar-inner::before, body.adm :is(.side-nav, .gcard, .meta-card, .offer-bar, .st-info, .np-card, .sec-card, .sec-score, .ed-toolbar,
-    .sec-nav, .auth-card, .menu, dialog.modal, .ed-empty, .adm-wartung) {
+  body.adm .topbar-inner::before, body.adm :is(.side-nav, .gcard, .meta-card, .offer-bar, .st-info, .np-card, .sec-card, .ed-toolbar,
+    .auth-card, .menu, dialog.modal, .ed-empty, .adm-wartung) {
     -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
   }
   body.adm .topbar-inner::before { background: var(--glas-kopf); border: 1px solid var(--glas-rand); box-shadow: inset 0 1px 0 var(--glas-glanz), var(--glas-schatten); }
@@ -2124,14 +1982,14 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
     background: var(--glas); border: 1px solid var(--glas-rand);
     box-shadow: inset 0 1px 0 var(--glas-glanz), var(--glas-schatten);
   }
-  body.adm :is(.gcard, .meta-card, .offer-bar, .st-info, .np-card, .sec-card, .sec-score, .ed-empty) {
+  body.adm :is(.gcard, .meta-card, .offer-bar, .st-info, .np-card, .sec-card, .ed-empty) {
     background: var(--glas-karte); border: 1px solid var(--glas-rand);
     box-shadow: inset 0 1px 0 var(--glas-glanz), var(--glas-schatten);
   }
   body.adm :is(.gcard, .np-card) { border-radius: var(--r-glas); }
-  body.adm :is(.meta-card, .offer-bar, .st-info, .sec-score, .ed-empty) { border-radius: var(--r-glas); }
+  body.adm :is(.meta-card, .offer-bar, .st-info, .ed-empty) { border-radius: var(--r-glas); }
   body.adm .sec-card { border-radius: 18px; }
-  body.adm .sec-card.bad, body.adm .sec-score.bad { border-color: #f1b4b4; }
+  body.adm .sec-card.bad { border-color: #f1b4b4; }
   body.adm .st-info.old { border-color: var(--c-aged); }
   body.adm .ed-empty { border-style: dashed; border-color: var(--line-strong); }
   body.adm .meta-card { padding: 18px 22px; }
@@ -2144,7 +2002,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   /* nur die unterste Zeile der Tabelle (letzter tbody bzw. tfoot) – nicht die Summenzeile jeder Warengruppe (ein tbody je Gruppe) */
   body.adm .gcard > table:last-child > :is(tbody, tfoot):last-child > tr:last-child > td:first-child { border-bottom-left-radius: var(--r-glas); }
   body.adm .gcard > table:last-child > :is(tbody, tfoot):last-child > tr:last-child > td:last-child { border-bottom-right-radius: var(--r-glas); }
-  body.adm .gcard.sec-form, body.adm .gcard.sec-block { padding: 18px 22px; }
+  body.adm .gcard.sec-form { padding: 18px 22px; }
   body.adm .sec-h { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
   /* Karte mit aufklappender Kundenliste liegt über den folgenden Karten (Glas bildet eigene Ebenen) */
   body.adm .ez-kopf { position: relative; z-index: 3; }
@@ -2163,9 +2021,6 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   }
   body.adm .topbar .btn:hover:not(:disabled) { background: rgba(28, 26, 25, .12); }
   body.adm .topbar .btn.icon { width: 40px; padding: 0; }
-  body.adm .topbar .dash-back { height: 40px; background: var(--aus); }
-  @media (max-width: 1600px) { body.adm .topbar .dash-back { width: 40px; } }
-  body.adm .topbar .dash-back:hover { background: rgba(28, 26, 25, .12); }
   body.adm .topbar .btn:disabled { opacity: .45; }
   body.adm .btn.primary, body.adm .topbar .btn.primary {
     background: var(--primaer); color: var(--primaer-text, #fff); border: 0; font-weight: 600; box-shadow: var(--primaer-schatten);
@@ -2238,13 +2093,12 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 
   /* Suchfelder (--eingabe ist dort hellgold), Eingaben (hellgrün); im Fokus bleibt die Feldfarbe, der Rand wird kräftiger */
   body.adm .search input { height: 42px; border-radius: 14px; border: 1px solid var(--eingabe-rand); background: var(--eingabe); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .04); }
-  body.adm .fld input, body.adm .fld select, body.adm .fld textarea, body.adm .sec-rows textarea, body.adm .ek-send textarea, body.adm .sec-inline input[type="number"],
-  body.adm .urtab select, body.adm .dg-export .fld select, body.adm .ord-filter select.in, body.adm .altrow input, body.adm .ezpos .ez-in-num,
+  body.adm .fld input, body.adm .fld select, body.adm .fld textarea, body.adm .sec-rows textarea, body.adm .ek-send textarea,
+  body.adm .urtab select, body.adm .ord-filter select.in, body.adm .altrow input, body.adm .ezpos .ez-in-num,
   body.adm .st-pop :is(input:not([type=checkbox]):not([type=radio]), select), body.adm .st-falle :is(input:not([type=checkbox]):not([type=radio]), select), body.adm #vk-sort {
     border-color: var(--eingabe-rand); background-color: var(--eingabe); border-radius: 12px;
   }
-  body.adm .search input:focus, body.adm .fld input:not([type=checkbox]):not([type=radio]):focus, body.adm .fld select:focus, body.adm .fld textarea:focus, body.adm .sec-rows textarea:focus, body.adm .ek-send textarea:focus,
-  body.adm .sec-inline input[type="number"]:focus, body.adm .urtab select:focus, body.adm .dg-export .fld select:focus, body.adm .ord-filter select.in:focus, body.adm .altrow input:focus,
+  body.adm .search input:focus, body.adm .fld input:not([type=checkbox]):not([type=radio]):focus, body.adm .fld select:focus, body.adm .fld textarea:focus, body.adm .sec-rows textarea:focus, body.adm .ek-send textarea:focus, body.adm .urtab select:focus, body.adm .ord-filter select.in:focus, body.adm .altrow input:focus,
   body.adm .ezpos .ez-in-num:focus, body.adm .st-pop :is(input:not([type=checkbox]):not([type=radio]), select):focus,
   body.adm .st-falle :is(input:not([type=checkbox]):not([type=radio]), select):focus, body.adm #vk-sort:focus {
     border-color: var(--eingabe-rand-aktiv); box-shadow: var(--eingabe-fokus);
@@ -2257,11 +2111,6 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
     box-shadow: inset 0 1px 0 var(--glas-glanz), var(--glas-schatten); padding: 8px 10px; margin: 18px 0 16px;
   }
   body.adm .ed-toolbar .search input { height: 40px; }
-  /* 22 px statt 999 px: einzeilig sieht die Leiste gleich aus, umbrochen (schmale Fenster) bleibt sie ein Rechteck mit
-     runden Ecken statt eines Ovals, aus dem die Pillen herausragen */
-  body.adm .sec-nav { top: calc(var(--topbar-h, 60px) + 8px); background: var(--glas-kopf); border: 1px solid var(--glas-rand); border-radius: var(--r-glas); box-shadow: inset 0 1px 0 var(--glas-glanz), var(--glas-schatten); }
-  body.adm .sec-nav a { border-radius: 999px; border: 0; background: var(--aus); }
-  body.adm .sec-nav a:hover { background: var(--glas-stark); }
 
   /* Angebotsliste links: Einträge wie die Seitenleiste (44 px), gewähltes Angebot als Glas mit Akzent */
   body.adm .offer-bar { padding: 14px 10px; border-radius: var(--r-glas); }
@@ -2343,12 +2192,12 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
   body.adm .dlg-foot { padding: 12px 18px 18px; }
   body.adm .ed-toolbar { border-radius: var(--r-glas); }
   body.adm .meta-card { padding: 16px; }
-  body.adm .gcard.sec-form, body.adm .gcard.sec-block { padding: 14px 16px; }
+  body.adm .gcard.sec-form { padding: 14px 16px; }
   body.adm .ez-top h2 { font-size: 24px; }
 }
 /* Handy/Tablet mit Fingerbedienung: Bedienelemente mindestens 36 px (kleine Pillen, Segmente, Tabellenfelder) */
 @media screen and (max-width: 900px) and (pointer: coarse) {
-  body.adm :is(.adm-page, dialog) :is(.btn.sm, .seg button, .gfoot .btn), body.adm .sec-nav a, body.adm .side-tabs button { height: 36px; }
+  body.adm :is(.adm-page, dialog) :is(.btn.sm, .seg button, .gfoot .btn), body.adm .side-tabs button { height: 36px; }
   body.adm :is(.adm-page, dialog) .ibtn { width: 36px; height: 36px; }
   body.adm .ezpos tbody td.ez-code { min-height: 30px; }   /* Einzelangebot als Karte: Bezeichnung beginnt unter dem Entfernen-Knopf */
   body.adm :is(.adm-page, dialog) :is(.in, select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"])) { min-height: 36px; }
@@ -2505,7 +2354,7 @@ dialog.modal.pv { width: min(1480px, calc(100vw - 32px)); height: calc(100dvh - 
   body.adm.r .topbar-inner::before { border-radius: 0; border: 0; border-bottom: 1px solid var(--r-linie); box-shadow: none; }
   body.adm.r .topbar .brand-logo { display: none; }
   /* Ohne Glas fehlt der Bezugsrahmen, den backdrop-filter bisher bildete: Bereiche mit eigenem Scrollen halten unsichtbare
-     Beschriftungen (.sr-only, absolut) bei sich – sonst ragten sie über den Bildschirmrand (wie schon bei #view-schutz) */
+     Beschriftungen (.sr-only, absolut) bei sich – sonst ragten sie über den Bildschirmrand */
   body.adm.r :is(.gcard:not(.ak-frei), .st-card, .lot-scroll, .vk-scroll) { position: relative; }
   /* Handy: die Kopfzeile des Rahmens (Menü, Logo) läuft mit; angeheftet bleibt die Leiste des Eingabebereichs */
   body.adm.r .r-mobilkopf { position: static; }

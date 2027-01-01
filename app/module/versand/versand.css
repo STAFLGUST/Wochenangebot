@@ -113,9 +113,6 @@ body.vs .dlg-foot { border-top: 1px solid var(--r-linie); align-items: center; }
 .vs-mail { margin-top: 16px; border: 1px solid var(--r-linie); border-radius: 12px; overflow: hidden; font-size: 13.5px; }
 .vs-mail dl { margin: 0; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; background: var(--r-flaeche-2); border-bottom: 1px solid var(--r-linie); }
 .vs-mail dt { color: var(--r-leise); } .vs-mail dd { margin: 0; overflow-wrap: anywhere; }
-.vs-mail-text { padding: 14px 16px; }
-.vs-mail-text p { margin: 0 0 10px; }
-.vs-mail-knopf { display: inline-block; margin: 0 6px 6px 0; padding: 7px 14px; border-radius: 8px; background: var(--r-akzent); color: var(--r-akzent-ink); font-weight: 600; font-size: 13px; }
 details.vs-aus { margin-top: 10px; font-size: 13.5px; }
 details.vs-aus summary { cursor: pointer; color: var(--r-text-2); font-weight: 500; }
 details.vs-aus ul { margin: 6px 0 0; padding-left: 18px; color: var(--r-text-2); }

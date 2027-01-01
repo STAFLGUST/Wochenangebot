@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-17 Dateien, 265 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+17 Dateien, 264 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/module/controlling/arbeitszeit.php`
 
@@ -28,7 +28,6 @@ _Controlling · Bereich Arbeitszeit (Auftrag des Inhabers 02.11.2026)_
 - `az_jahr_lesen(jahr)`
 - `az_tag(d)`
 - `az_anzahl(n)`
-- `az_stunden(min)`
 - `az_vergleich(in)` – Vergleich Datei ↔ gespeichert im Zeitraum der Datei: je Tag neu/geaendert/unveraendert, gespeicherte Tage ohne Gegenstück entfallen; steht der Tag in der …
 
 **Importzentrale**

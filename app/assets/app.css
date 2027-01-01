@@ -162,7 +162,6 @@ mark:where(:not(#print-root, #print-root *)) { background: var(--mark); color: i
 }
 .topbar-inner { max-width: 1440px; margin: 0 auto; padding: 14px 24px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px; align-items: center; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand-mark { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 13px; letter-spacing: -.01em; flex: none; }
 .brand > div:not(.brand-mark) { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .brand-company { font-size: 15px; font-weight: 600; color: var(--text); line-height: 1.25; white-space: nowrap; }
 .brand-company::after { content: "/"; margin-left: 10px; color: var(--line-strong); font-weight: 400; }
@@ -570,13 +569,6 @@ html { accent-color: var(--r-feld-akzent, var(--accent)); }   /* Häkchen, Auswa
   .opt { min-height: 36px; }
 }
 
-.drop {
-  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 34px 20px; border: 1.5px dashed var(--line-strong); border-radius: 14px; background: var(--surface-2); cursor: pointer; transition: border-color .15s, background .15s;
-}
-.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
-.drop .ico { width: 44px; height: 44px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; color: var(--accent); }
-.drop strong { font-size: 14.5px; }
-.drop span { font-size: 12.5px; color: var(--muted); }
 .imp-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 14px; }
 .imp-sum div { padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
 .imp-sum span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
@@ -730,7 +722,6 @@ html { accent-color: var(--r-feld-akzent, var(--accent)); }   /* Häkchen, Auswa
 .p-table .r:where(:not(#print-root, #print-root *)) { text-align: right; white-space: nowrap; }
 .p-table .gr td:where(:not(#print-root, #print-root *)) { background: #f3efed; font-weight: 700; padding-top: 1.4mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .p-table .sr td:where(:not(#print-root, #print-root *)) { font-weight: 700; color: #7b1e2b; text-transform: uppercase; letter-spacing: .08em; font-size: 7.6pt; padding-top: 3mm; border-bottom: .8pt solid #7b1e2b; }
-.p-foot { margin-top: 4mm; break-before: avoid; padding-top: 2.5mm; border-top: .6pt solid #bbb; font-size: 7.6pt; color: #555; display: flex; justify-content: space-between; gap: 8mm; break-inside: avoid; }
 
 /* ---------- Kunden-Login ---------- */
 .kunde-slot { display: contents; }
@@ -1331,8 +1322,8 @@ body:not(.adm):not(.db) .ibtn:hover { background: var(--accent-soft); color: var
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   animation: none !important; transition: none !important; scroll-behavior: auto !important;
 }
-/* Hintergrund-Farbflächen der Seiten (Dashboard und Module) und der Grund der Angebotsseite */
-:root[data-darstellung="einfach"] :is(.db-bg, .ctl-bg, .crm-bg, .hr-bg, .lg-bg, .mkt-bg, .qm-bg, .rw-bg, .sic-bg) { display: none !important; }
+/* Hintergrund-Farbflächen der Modulseiten und der Grund der Angebotsseite */
+:root[data-darstellung="einfach"] :is(.ctl-bg, .crm-bg, .hr-bg, .lg-bg, .mkt-bg, .qm-bg, .rw-bg, .sic-bg) { display: none !important; }
 :root[data-darstellung="einfach"] body.kseite::before { display: none !important; }
 /* Angebotsseite: Glas deckend wie bei „Transparenz reduzieren“ */
 :root[data-darstellung="einfach"] body.kseite.kseite.kseite { --glas-kopf: var(--surface); --glas: var(--surface); --glas-leicht: var(--surface-3); --glas-karte: var(--surface); --glas-fenster: var(--surface); --glas-filter: none; --feld: var(--surface); }

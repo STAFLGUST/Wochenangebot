@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-65 Dateien, 1049 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+65 Dateien, 1047 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/angebote.php`
 
@@ -28,7 +28,6 @@ _Angebote, Kundenpreise, Sonderpreise, Datenmodell, gemeinsames Bearbeiten_
 - `clean_money(x, what)` – Empfehlung (bis 11/2026 „Sonderpreis“) je Artikel und Angebot: $item['sale'] = {value: Empfehlungspreis für alle Angebote \| mark: true (ohne Preisänderung), …
 - `clean_sale(v, where, known)`
 - `empfehlung_fuer(it, oid)` – Empfehlung eines Artikels in einem Angebot: null = keine, sonst ['preis' => Empfehlungspreis \| null (nur hervorheben)]
-- `sale_for(it, oid)` – Empfehlungspreis (Sonderposten „solange der Vorrat reicht“) eines Artikels in einem Angebot, sonst null
 - `stock_codes()` – Artikelnummern mit eingelagertem Bestand (null = keine Bestandsliste vorhanden)
 - `sold_out(it)`
 - `offer_resolve(m, def, ausverkauftAusblenden)` – Angebot für die Auslieferung: nur Preise dieses Angebots, keine Kundenpreise anderer Angebote, keine ausgeblendeten Artikel, Sonderpreise aufgelöst (ohne …
@@ -839,7 +838,6 @@ _Wochenangebot – Eingabebereich Bearbeitet einen Entwurf auf dem Server (autom
 - `migrateMaster()` – Stammdaten an die Regeln anpassen (einmalig je Änderung der Regeln, danach ohne Wirkung)
 - `addFromDraft()`
 - `setMasterState(st, msg)`
-- `masterChanged()`
 - `saveMaster()` – Rückgabe: true = gespeichert, false = Fehler (bei 409 ist danach der aktuelle Stand geladen), undefined = eingereiht
 - `offerStatus(e, by)`
 - `renderMasterView()`

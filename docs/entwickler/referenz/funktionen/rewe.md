@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-7 Dateien, 208 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+7 Dateien, 205 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/rewe.php`
 
@@ -25,9 +25,6 @@ _REWE · Wochenabschluss und Excel für die Warenwirtschaft (Aktionen rewe_absch
 
 **Excel**
 
-- `rw_zip(dateien)`
-- `rw_xl_spalte(n)`
-- `rw_xl_text(t)`
 - `rw_xl_stile()` – Stile: 0 Standard, 1 Kopfzeile (fett, weiß auf Bordeaux), 2 Titel (fett, groß), 3 Hinweis (kursiv grau), 4 fett
 - `rw_xl_blatt(zeilen, breiten, kopf)` – Ein Blatt: $zeilen = Liste von Zeilen, Zelle = Wert oder [Wert, Stil]; $kopf = Zeilennummer (1-basiert) der Kopfzeile
 - `rw_xlsx(blaetter, titel)`

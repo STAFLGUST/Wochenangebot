@@ -19,7 +19,6 @@ declare(strict_types=1);
 if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/index.php nutzbar
 
 const KUNDENBILD_TAGE = 730;               // gelesener Zeitraum: zwei Jahre bis zum Stand (12 Monate mit Vorjahr)
-const KUNDENBILD_FENSTER = 91;             // „letzte 3 Monate“
 const KUNDENBILD_WENIGER = 0.2;            // kauft weniger: mindestens 20 % weniger Menge
 const KUNDENBILD_VERGLEICH_KAUFTAGE = 3;   // Vergleichszeitraum mit mindestens so vielen Kauftagen
 const KUNDENBILD_ARTIKEL_KAUFTAGE = 3;     // Artikel weg: vorher an mindestens 3 Tagen gekauft …

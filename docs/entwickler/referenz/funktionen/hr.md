@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 339 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 336 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/hr.php`
 
@@ -16,18 +16,12 @@ _Aktionen: HR · Urlaubsverwaltung (Oberfläche hr.intern, Logik in app/api/modu
 
 _Modul HR · Excel-Export für den Steuerberater: ein Blatt je Monat in Aufbau und Gestaltung der bisherigen Planungsdatei „Urlaub 2026“ (Legende, Monatstitel, Wochentage, Tageszahlen, Abteilungen senkrecht, Kürzel …_
 
-**ZIP (Methode „stored“)**
-
-- `hr_zip(dateien)`
-
 **Formate**
 
 - `__construct()`
 - `liste(l, xml)`
 - `id(s)` – $s: fett, gr (Schriftgröße), farbe (RGB der Schrift), fill (RGB), rand [links, rechts, oben, unten] (thin\|medium\|''), h (left\|center), v (center), dreh (Grad)
 - `xml()`
-- `hr_xl_spalte(n)`
-- `hr_xl_text(t)`
 - `hr_xl_blatt(m, st)` – Ein Monatsblatt (sheet-XML)
 - `hr_xlsx(monate)` – Arbeitsmappe aus Monatsplänen (hr_monat mit voller Sicht, aber nur genehmigte Einträge)
 - `hr_export_monat(jahr, monat)` – Monatsplan für den Export: alle aktiven Mitarbeiter, nur genehmigte Einträge, Kürzel U/K/G/x.

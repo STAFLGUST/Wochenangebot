@@ -26,7 +26,6 @@ body.sic {
   --sic-info: #1f5f9a; --sic-info-bg: rgba(47, 111, 176, .12); --sic-info-hell: #4f8fd0;
   --sic-rot: #c41e34; --sic-rot-dunkel: #8c1424;
   --sic-tl-a: #b3253a; --sic-tl-b: #4f8fd0; --sic-tl-c: #c27a1a;
-  --sic-aktiv-tab: #fff; --sic-aktiv-tab-text: #1b1a19;
   margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--sic-text); font-family: var(--font);
   background: radial-gradient(1200px 700px at 12% -10%, var(--sic-glow-a), transparent 60%), radial-gradient(900px 600px at 100% 10%, var(--sic-glow-b), transparent 60%) fixed, var(--sic-bg);
 }
@@ -39,7 +38,6 @@ body.sic {
     --sic-ok: #3dd68c; --sic-ok-bg: rgba(61, 214, 140, .12); --sic-ok-hell: #3dd68c; --sic-warn: #f2b544; --sic-warn-bg: rgba(242, 181, 68, .14); --sic-warn-hell: #f2b544;
     --sic-bad: #ff8a9a; --sic-bad-bg: rgba(255, 92, 114, .12); --sic-bad-hell: #ff5c72; --sic-info: #7fb2f0; --sic-info-bg: rgba(127, 178, 240, .12); --sic-info-hell: #7fb2f0;
     --sic-rot: #de2b46; --sic-rot-dunkel: #a3192d; --sic-tl-a: #e2475d; --sic-tl-b: #7fb2f0; --sic-tl-c: #f2b544;
-    --sic-aktiv-tab: #f4f1ee; --sic-aktiv-tab-text: #141217;
   }
 }
 @media screen {
@@ -51,7 +49,6 @@ body.sic {
     --sic-ok: #3dd68c; --sic-ok-bg: rgba(61, 214, 140, .12); --sic-ok-hell: #3dd68c; --sic-warn: #f2b544; --sic-warn-bg: rgba(242, 181, 68, .14); --sic-warn-hell: #f2b544;
     --sic-bad: #ff8a9a; --sic-bad-bg: rgba(255, 92, 114, .12); --sic-bad-hell: #ff5c72; --sic-info: #7fb2f0; --sic-info-bg: rgba(127, 178, 240, .12); --sic-info-hell: #7fb2f0;
     --sic-rot: #de2b46; --sic-rot-dunkel: #a3192d; --sic-tl-a: #e2475d; --sic-tl-b: #7fb2f0; --sic-tl-c: #f2b544;
-    --sic-aktiv-tab: #f4f1ee; --sic-aktiv-tab-text: #141217;
   }
 }
 
@@ -188,12 +185,6 @@ button.sic-karte:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 
 .sic-ring span { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--sic-deckend); font-weight: 700; font-size: 19px; }
 .sic-ring small { font-size: 11px; font-weight: 600; }
 .sic-gesamt.warn .sic-ring { --farbe: #e09b2d; } .sic-gesamt.bad .sic-ring { --farbe: var(--sic-rot); }
-.sic-notfallkarte { display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-radius: 24px; }
-.sic-notfallkarte > div { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13.5px; }
-.sic-notfallkarte strong { font-size: 16px; }
-.sic-notfallkarte .i { color: var(--sic-ok); }
-.sic-notfallkarte.aktiv { background: linear-gradient(120deg, var(--sic-rot), var(--sic-rot-dunkel)); color: #fff; border-color: transparent; }
-.sic-notfallkarte.aktiv .i { color: #fff; }
 
 /* ── Verlauf (SVG) ── */
 .sic-tl svg { width: 100%; height: auto; max-height: 180px; display: block; }
@@ -664,7 +655,7 @@ button.lf-marke:hover { background: var(--sic-bad-bg); }
 :root body.sic.r {
   --sic-glow-a: transparent; --sic-glow-b: transparent;   /* Leitstand ohne farbigen Schein im Rahmen */
   --sic-bg: var(--r-grund); --sic-text: var(--r-text); --sic-glass: var(--r-flaeche); --sic-kopf-glas: var(--r-grund); --sic-deckend: var(--r-flaeche);
-  --sic-rand: var(--r-linie); --sic-glanz: transparent; --sic-schatten: var(--r-schatten); --sic-linie: var(--r-linie); --sic-reiter-aktiv: var(--r-flaeche);
+  --sic-rand: var(--r-linie); --sic-glanz: transparent; --sic-schatten: var(--r-schatten); --sic-linie: var(--r-linie);
 }
 :root body.sic.r .sic-bg { display: none; }
 body.sic.r .sic-glas { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--r-schatten); }

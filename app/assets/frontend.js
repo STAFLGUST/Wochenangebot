@@ -620,7 +620,6 @@ function plGleichTeilen(u, k) {
   const einzeln = u.items.map((i) => ({ head: 0, items: [i], weight: u.weight }));
   return plOhneTeilen(einzeln, k).cols.map((col, x) => [{ u, items: col.map((b) => b.items[0]), cont: x > 0 }]);
 }
-const plVerteilen = (units, k) => (units.length === 1 && units[0].key === 'all' ? plGleichTeilen(units[0], k) : plOhneTeilen(units, k).cols);
 /* Bildschirm: Abschnitte zu Zeilen („Bändern“) zusammenstellen. Jeder Abschnitt bekommt 1…k Spalten; nebeneinander passen
    Abschnitte, solange die Spalten zusammen höchstens k sind. Gewählt wird die Aufteilung mit der kleinsten Gesamthöhe
    (Reihenfolge bleibt: Abschnitte von links nach rechts, Zeilen von oben nach unten). Nebeneinander nur, wenn es

@@ -30,7 +30,6 @@ const SONDER_ART = 'sonder';
 const SONDER_PRAEFIX = 'sonder-';   // IDs neuer Sonderangebote; neue Kundenangebote dürfen so nicht beginnen (offers_save)
 const SONDER_MAX = 500;             // Sonderangebote insgesamt (abgelaufene bleiben gespeichert)
 const SONDER_TAGE_MAX = 366;        // längster Zeitraum
-const SONDER_STATUS = ['laeuft' => 'läuft', 'geplant' => 'geplant', 'beendet' => 'beendet', 'abgelaufen' => 'abgelaufen'];
 
 function sonder_ist($def): bool { return is_array($def) && ($def['art'] ?? '') === SONDER_ART; }
 /* Kundenangebote ohne Sonderangebote (Obergrenze OFFER_MAX, Preisimport) */

@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-146 Dateien, 1493 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+147 Dateien, 1492 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -274,9 +274,6 @@ _Modul Bestand · MHD-Liste an den Verkauf: dieselbe Liste wie die Suche „MHD�
 
 **Excel (Office Open XML, ein Blatt)**
 
-- `mhd_zip(dateien)`
-- `mhd_xml(t)`
-- `mhd_spalte(n)`
 - `mhd_xlsx(l, titel)`
 - `mhd_png_vollstaendig(png)` – Vollständigkeit eines PNG: Der Puffer besteht ausschließlich aus gültigen Blöcken (Länge, Typ aus vier Buchstaben, CRC), beginnt mit IHDR, endet mit IEND und …
 - `mhd_bild_pruefen(b64)` – Bild der Liste aus dem Browser prüfen (nur PNG; der Browser zeichnet in drei- oder zweifacher Auflösung).
@@ -311,7 +308,6 @@ _Dateiablage der Plattform (neben der Speicherschicht): hochgeladene Dateien ein
 
 **Lesen, Ablegen, Kopieren, Entfernen, Ausliefern**
 
-- `ablage_vorhanden(bereich, id)`
 - `ablage_lesen(bereich, id)` – Inhalt lesen (z. B. eine Vorlage zum Ausfüllen) oder null, wenn die Datei fehlt oder größer als ABLAGE_LESEN_MAX ist
 - `ablage_ablegen(bereich, inhalt)` – Vom Server erzeugten Inhalt (z. B. eine ausgefüllte Vorlage) als neue Datei ablegen: ['id', 'groesse', 'sha256']
 - `ablage_kopieren(bereich, id, sha256)` – Datei unter neuer Kennung ablegen (z. B. in eine neue Version): ['id', 'groesse', 'sha256'] oder null, wenn sie fehlt.
@@ -857,6 +853,14 @@ _Virenprüfung (Plattformkern, GR-113): prüft jede hochgeladene Datei mit ClamA
 - `viren_stand_abfragen()`
 - `viren_ueberwachen()` – Störung melden, bevor sie jemandem beim Hochladen auffällt – veraltete Signaturen fielen sonst nie auf.
 - `viren_testen(testvirus)` – Selbsttest für Sicherheit → System: findet der Scanner die harmlose Testdatei EICAR, und lässt er eine gewöhnliche durch?
+
+## `app/api/lib/xlsx.php`
+
+_Excel-Dateien (Office Open XML) ohne PHP-Erweiterung „zip“ – das Produktions-Image hat sie nicht._
+
+- `zip_unkomprimiert(dateien)` – ZIP-Archiv aus [Name => Inhalt], unkomprimiert (Methode „stored“) und ohne Zeitstempel: gleiche Inhalte ergeben dieselbe Datei
+- `xl_spalte(n)` – Spaltenbuchstaben zur Spalte ab 0: 0 → A, 25 → Z, 26 → AA
+- `xl_text(t)` – Text für eine Zelle: maskiert, Steuerzeichen entfernt (in XML nicht erlaubt)
 
 ## `app/api/mail.php`
 

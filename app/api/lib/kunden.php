@@ -327,7 +327,6 @@ function abteilungen_pruefen(array $out, array $alt): array
     return $out;
 }
 function kundengruppen_load(): array { return gruppen_load('kundengruppen'); }
-function kundengruppen_clean($list): array { return gruppen_clean('kundengruppen', $list); }
 function vertreter_load(): array { return gruppen_load('vertreter'); }
 /* Schnittstelle der Verwaltung für andere Module (Leergut, regeln/datenverantwortung.toml): nur Nummer, Name, Kurzname und
    Versandart der Lieferanten bzw. Nummer und Text der Versandarten – keine Umsätze, Konten oder Konditionen. */

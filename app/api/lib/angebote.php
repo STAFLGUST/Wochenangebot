@@ -269,12 +269,6 @@ function empfehlung_fuer(array $it, string $oid): ?array
     }
     return ['preis' => isset($s['value']) ? (float)$s['value'] : null];
 }
-/* Empfehlungspreis (Sonderposten „solange der Vorrat reicht“) eines Artikels in einem Angebot, sonst null */
-function sale_for(array $it, string $oid): ?float
-{
-    $e = empfehlung_fuer($it, $oid);
-    return $e ? $e['preis'] : null;
-}
 /* Artikelnummern mit eingelagertem Bestand (null = keine Bestandsliste vorhanden) */
 function stock_codes(): ?array
 {

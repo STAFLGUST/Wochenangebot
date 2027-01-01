@@ -1003,7 +1003,7 @@ Glas; Modulfarben nur an den Symbolen.
 Bis 06.11.2026 nutzten die Mitarbeiterseiten (Eingabebereich, HR, CRM und die übrigen Modulseiten) dieses Muster; im Rahmen „C2“
 überschreibt der Abschnitt am Ende jedes Stylesheets die Glas-Werte (siehe oben). Die Regeln bleiben für Seiten ohne Rahmen
 (Kundenseite, Anmeldemaske) und als Rückfall erhalten: ruhiger warmer Grund, drei weiche
-Farbflächen fest dahinter (`body.adm::before` bzw. `.db-bg`/`.hr-bg`/`.crm-bg`), Glasflächen mit
+Farbflächen fest dahinter (`body.adm::before` bzw. `.hr-bg`/`.crm-bg`), Glasflächen mit
 `backdrop-filter: blur(…) saturate(…)` und einem deckenden Ersatzwert:
 
 ```css
