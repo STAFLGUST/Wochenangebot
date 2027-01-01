@@ -175,6 +175,9 @@ with sync_playwright() as p:
     check('PDF der MHD-Auswahl: Reihenfolge wie angezeigt (früheste zuerst), ohne Gruppen', codes == ['10002', '10913', '10601', '10007'] and 'Rindfleisch, frisch' not in t3
           and any('MHD bis' in t for t in t3), (codes, [t for t in t3 if 'MHD' in t]))
     a.fill('#st-q', '')
+    ctx.clear_cookies(); a.evaluate("document.querySelector('[data-st=pdf]').click()")   # nicht a.click: der Hintergrundabgleich kann die Anmeldung schon zeigen
+    a.wait_for_selector('#screen-auth:not([hidden])')
+    check('PDF mit abgelaufener Sitzung: Anmeldung erscheint, Liste bleibt stehen', 'Sitzung ist abgelaufen' in a.inner_text('#screen-auth') and a.locator('.stab tr.srow').count() > 1, a.inner_text('#screen-auth')[:200])
     ctx.close()
     br.close()
 

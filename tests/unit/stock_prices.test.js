@@ -16,7 +16,7 @@ ok(() => assert.equal(S.priceComparison(value(10,'Stück'),value(10)).text,'abwe
 ok(() => assert.equal(S.weekPriceMap({items:[{code:'001',price:value(10)},{code:'1',price:value(12)}]}).get('1').status,'ambiguous'));
 ok(() => assert.equal(S.weekPriceMap({items:[{code:'001',price:value(10)},{code:'1',price:value(10)}]}).get('1').value,10));
 
-/* ---------- Summenzeile: Zeilen wie admin.js stockZeile (kg, mhd, mhdKg, cls, lots, incoming) ---------- */
+/* ---------- Summenzeile: Zeilen wie module/bestand/bestandsliste.js stockZeile (kg, mhd, mhdKg, cls, lots, incoming) ---------- */
 const zeilen = [
   { kg: 100, mhd: '2026-10-22', mhdKg: 40, cls: 'mhd-past', lots: [{ kg: 40, mhd: '2026-10-22', ek: 10 }, { kg: 60, mhd: '2026-11-20', ek: 12 }],
     incoming: [{ kg: 30, ek: 11 }] },

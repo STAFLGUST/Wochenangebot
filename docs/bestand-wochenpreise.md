@@ -134,7 +134,7 @@ untereinander):
 - **Gerundet** auf ganze kg und € (die Tabelle zeigt weiter zwei Nachkommastellen); Mengen werden in ganzen Gramm summiert
   wie die Summen der Tabelle.
 - **Code:** Berechnung und Markup an einer Stelle in `app/assets/stock-core.js` (`StockCore.bestandSummen`,
-  `StockCore.summenZeileHTML`), Stile in `app/module/bestand/bestandsliste.css`; `admin.js` ruft beides nur in
+  `StockCore.summenZeileHTML`), Stile in `app/module/bestand/bestandsliste.css`; `bestandsliste.js` ruft beides nur in
   `renderStockList` auf. Drucken, PDF und CSV bleiben unverändert (sie haben eigene Gesamtsummen; PDF und CSV enthalten
   bewusst keine Einkaufswerte).
 - **Rückfall:** reine Anzeige, keine Daten- oder Schnittstellenänderung – die Vorversion einspielen genügt.

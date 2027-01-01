@@ -457,7 +457,7 @@
   const gramm = (v) => (Number.isFinite(v) ? Math.round(v * 1000) : 0);
   const mitEkPreis = (l) => Number.isFinite(l.ek) && l.ek > 0 && Number.isFinite(l.kg) && l.kg > 0;   // 0 = kein Preis hinterlegt
   /* Summen der gerade angezeigten Zeilen (Suche und Filter; Variante B, Wunsch Inhaber 11.11.2026). Erwartet die
-     Artikelzeilen der Liste (admin.js stockZeile: kg, mhd, mhdKg, cls, lots, incoming) – nie Warengruppen-Köpfe oder
+     Artikelzeilen der Liste (module/bestand/bestandsliste.js stockZeile: kg, mhd, mhdKg, cls, lots, incoming) – nie Warengruppen-Köpfe oder
      Summenzeilen, so zählt nichts doppelt. Mengen exakt in ganzen Gramm wie die Summen der Tabelle.
      eingelagert = Spalte „Eingelagerter Bestand“, erfasst = „Erfasster Bestand“ (Status „erfasst“, noch nicht eingetroffen),
      gesamt = „Gesamt verfügbar“ (beides), mhd = „Menge kürz. MHD“ der Zeilen mit den Farbstufen „abgelaufen“ und
