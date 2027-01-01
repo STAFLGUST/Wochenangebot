@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-22 Dateien, 245 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+23 Dateien, 269 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/lib/auswertung.php`
 
@@ -92,7 +92,7 @@ _Importvertrag der Verwaltung – Schnittstelle zur Importzentrale (docs/plattfo
 **Artikelstammdaten**
 
 - `stammdaten_speichern(articles, rev, me)` – Ganze Stammdatenliste speichern (Revision) – Aktion master_save und Importzentrale.
-- `stammdaten_import_vorschau(e, me)` – Der Leser (admin.js) liefert die vollständige neue Liste: bestehende Artikel mit ergänzter VK-Gruppe/GTIN plus neue Artikel mit vorgeschlagenen Merkmalen – …
+- `stammdaten_import_vorschau(e, me)` – Der Leser (artikelstammdaten.js) liefert die vollständige neue Liste: bestehende Artikel mit ergänzter VK-Gruppe/GTIN plus neue Artikel mit vorgeschlagenen …
 - `stammdaten_import_uebernehmen(e, me)`
 
 ## `app/api/module/verwaltung/importzentrale.php`
@@ -276,6 +276,38 @@ _Verwaltung → Angebotskategorien (Stammdaten, Inhaber 05.11.2026) Angebotskate
 - `freiHTML(f, edit)`
 - `neuerName()`
 - `speichern()`
+
+## `app/module/verwaltung/artikelstammdaten.js`
+
+_STAFL-Plattform · Verwaltung · Ansicht „Artikelstammdaten“ im Eingabebereich Stammdaten je Artikelnummer_
+
+- `loadVkGruppen()`
+- `loadMaster(force)`
+- `masterOf(code)`
+- `draftByCode(m)`
+- `namenNachStamm(it, e, name, ausdruecklich)` – Bezeichnungen je Angebot, die ein Artikel nach dem Übernehmen eines Stammsatzes e hat (reine Funktion; name = sein Basiswert danach).
+- `applyMasterTo(m, onlyCode)` – Stammdaten auf Artikel anwenden (nur eindeutige Artikelnummern)
+- `migrateMaster()` – Stammdaten an die Regeln anpassen (einmalig je Änderung der Regeln, danach ohne Wirkung)
+- `addFromDraft()`
+- `setMasterState(st, msg)`
+- `saveMaster()` – Rückgabe: true = gespeichert, false = Fehler (bei 409 ist danach der aktuelle Stand geladen), undefined = eingereiht
+- `offerStatus(e, by)`
+- `renderMasterView()`
+- `vkFilterOpts()`
+- `masterOrig(e)` – Originalbezeichnung eines Stammsatzes: Bezeichnung1 aus dem Artikelstammdaten-Import, sonst der Name der Bestandsliste (WinAB).
+- `renderMasterList()` – Liste nur zum Ansehen (Vorgabe des Inhabers 03.11.2026): Klick auf einen Artikel öffnet das Pop-up zum Ändern
+
+**Pop-up „Artikel“ der Artikelstammdaten (Auftrag des Inhabers 03.11.2026)**
+
+- `maDraftItem(code)`
+- `openMasterArt(code)`
+- `masterAusCsv(buf)`
+- `masterNeuAus(r)`
+- `masterZusammenfuehren(res, basis)` – Gelesene Zeilen mit den Stammdaten zusammenführen: neue Artikel mit vorgeschlagenen Merkmalen, bestehende nur um Originalbezeichnung (Bezeichnung1), …
+- `masterImportDatei(file)`
+- `openMasterNew(code)`
+- `stammsatzAnlegen(f, err)`
+- `saveItemToMaster(it)` – Artikel-Dialog: aktuellen Artikel als Stammdaten speichern
 
 ## `tests/e2e/test_abteilungen.py`
 

@@ -142,6 +142,13 @@ with sync_playwright() as p:
     check('apply single → ✓ (Stammdaten gelten wieder für den Basiswert), eigene Bezeichnung in Bela bleibt', st_ == ['Roastbeef Färse Fleischmeister']
           and bl == ['Roastbeef Bela'] and ed == ['Roastbeef Edeka-Spezial'], (st_, bl, ed))
     a.click('#vt-edit'); wait_saved(a)
+    a.click('#btn-undo')
+    check('Übernahme aus den Stammdaten: „Rückgängig“ stellt den Entwurf wieder her', until_names(a, 'std', '10601', ['Roastbeef Basis geändert']) == ['Roastbeef Basis geändert'])
+    wait_saved(a); a.click('#vt-master'); a.wait_for_selector('[data-ma=apply-all]:not([disabled])')
+    a.click('[data-ma=apply-all]'); a.click('#dlg-confirm [data-v="1"]'); a.wait_for_selector('[data-ma=apply-all][disabled]')
+    check('„Auf Angebot anwenden“ gleicht alle abweichenden Artikel an', until_names(a, 'std', '10601', ['Roastbeef Färse Fleischmeister']) == ['Roastbeef Färse Fleischmeister']
+          and a.locator('.mtab .m-diff').count() == 0)
+    a.click('#vt-edit'); wait_saved(a)
     # Neuer Stammsatz mit Vorschlag aus Bestand (Bestand importieren)
     master = json.load(open(FIX + '/bestand/master_stock.json'))
     arts = [{'code': x[0].lstrip('0') or '0', 'name': x[1], 'kg': x[2], 'mhd': x[3], 'mhdKg': x[4], 'lots': []} for x in master if x[2] and x[2] > 0]
