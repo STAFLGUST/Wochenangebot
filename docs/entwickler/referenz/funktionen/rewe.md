@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-7 Dateien, 205 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+7 Dateien, 207 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/rewe.php`
 
@@ -52,7 +52,7 @@ _REWE · Vordisposition Dry Aged_
 - `rw_verlauf_doc()`
 - `rw_wochen_doc(jahr)` – Wochen eines ISO-Jahres: maerkte[<Markt-ID>][<WW>] = Antwort, abschluss[<WW>] = Wochenabschluss
 - `rw_wochen_schreiben(jahr, doc)`
-- `rw_wochen_jahre()` – Jahre mit Wochendaten (für die Akte und die Leerprüfung)
+- `rw_wochen_jahre()`
 - `rw_schreiben(name, doc)`
 - `rw_id(praefix)`
 - `rw_wer(me)`
@@ -89,12 +89,12 @@ _REWE · Vordisposition Dry Aged_
 - `rw_personen()` – Mitarbeiter, denen Märkte zugewiesen werden können (Team des Moduls, rw_im_team) – dieselbe Liste für die Karten der Zuweisung, die Personenauswahl, die …
 - `rw_kandidaten()` – Mitarbeiter, die sich ins Team aufnehmen lassen: aktiv, mit Zugang und Modulzugang „rewe.zugang“, noch nicht im Team (auch ausgeblendete Rollen-Inhaber), …
 - `rw_aufnehmbar(u)`
-- `rw_zustaendig_zahlen(doc)` – Zuständige Märkte je Mitarbeiter in der Abfragewoche und danach (aktuelle und künftige Einträge der „ab KW“-Historie)
+- `rw_zustaendig_zahlen()` – Zuständige Märkte je Mitarbeiter in der Abfragewoche und danach (aktuelle und künftige Einträge der „ab KW“-Historie)
 - `rw_mitglied_ergaenzen(nutzer)` – Mitarbeiter ins Team aufnehmen (Aufruf unter der Sperre): hebt ein Ausblenden auf; ohne „REWE ansehen“ aus den Rollen wird er ausdrücklich ergänzt (mitglieder).
 - `rw_mitglied_entfernen(nutzer)` – Mitarbeiter aus dem Team entfernen (Aufruf unter der Sperre): nur ohne Märkte ab der Abfragewoche (sonst 422).
 - `rw_nutzer(v)`
 - `rw_name(u)`
-- `rw_team_pruefen(v)` – Team speichern: {Nutzer-ID: {alle, export}} – nur Mitarbeiter im Team (rw_personen)
+- `rw_team_pruefen(v)` – Team prüfen: {Nutzer-ID: {alle, export}} – nur Mitarbeiter im Team (rw_personen)
 
 **Kundenstamm der Verwaltung (nur lesend, customers_load): WinAB-Kd.-Nr. (code_key, ohne führende Nullen wie CRM und Controlling) → Kunde**
 
@@ -139,7 +139,7 @@ _REWE · Vordisposition Dry Aged_
 - `rw_dauer_faellig(m, kw)`
 - `rw_dauer_auto(m, kw)` – Liefert der fällige Auftrag automatisch (Abfrage-Märkte; ruhende, ausgelistete und ohne Interesse nie automatisch)
 - `rw_dauer_text(m, stamm)`
-- `rw_dauer_zusatz(m)` – Zusatz für Texte und Verlauf: „ · Pause KW 50–51“ bzw. „ · Pause bis einschließlich KW 48“, „ · läuft bis einschließlich KW 53“
+- `rw_dauer_zusatz(m)` – Zusatz für Texte und Verlauf: Pause und Ende des Dauerauftrags
 - `rw_dauer_automatisch(kw, sofort)` – Automatisch bestellen (Inhaber 12.11.2026): Zum Bestellschluss gilt ein fälliger Dauerauftrag ohne Antwort als bestellt – Antwort „bestellt“ mit Herkunft …
 - `rw_mengen_text(mengen, stamm)`
 
@@ -153,7 +153,7 @@ _REWE · Vordisposition Dry Aged_
 
 **Verlauf (Notizen und Änderungen)**
 
-- `rw_notiz_neu(doc, markt, art, text, me, wv, quelle)`
+- `rw_notiz_neu(doc, markt, art, text, me, wv)`
 - `rw_system_notiz(markt, text, me)`
 - `rw_wiedervorlagen(verlauf, heute)` – Offene Wiedervorlagen je Markt (fällig bis heute)
 
@@ -163,7 +163,7 @@ _REWE · Vordisposition Dry Aged_
 - `rw_dauer_pruefen(v, stamm)`
 - `rw_markt_felder(b, stamm, alt)`
 - `rw_kdnr_frei(doc, kdNr, id)`
-- `rw_markt_aus(m, stamm, namen, kw)` – Markt für die Oberfläche
+- `rw_markt_aus(m, stamm, namen, kw)`
 
 **Wochenabfrage**
 
@@ -232,18 +232,20 @@ _STAFL-Plattform · REWE – Oberfläche der Vordisposition Dry Aged_
 - `zelleHtml(v, art, m)` – Verlauf (kompakt seit 12.11.2026): die letzten drei Wochen, diese Woche (Rahmen) und drei Wochen danach (Vorbestellungen), die KW darunter; der Text darunter …
 - `verlaufText(m)`
 - `zeileHtml(m)`
-- `ruhendHtml(liste, q, suche)`
+- `ruhendHtml(liste, suche)`
 - `sende(id, teil, mitRueck)` – Antwort senden; bei Erfolg Zeile aktualisieren, bei Konflikt neu laden.
 - `senden(m, kw, aenderung, mitRueck)`
-- `sendeMenge(id, artikelId, menge)` – neue Menge eines Artikels: menge(bisher) → neu
-- `frageWeg()` – Rückfrage „Wirklich zurücksetzen?“ beenden
+- `sendeMenge(id, artikelId, menge)`
+- `frageWeg()`
 
 **Märkte und Marktakte**
 
 - `ladeMaerkte()`
 - `renderMaerkte()`
 - `ladeAkte(id)`
-- `heatHtml(A)` – Wochenraster je Jahr (Marktakte und Marktkarte): eine Zelle je KW, Farbe nach Antwort
+- `wvErledigt(b)`
+- `heatHtml(A)` – Wochenraster je Jahr: eine Zelle je KW, Farbe nach Antwort
+- `wochenverlaufHtml(A)` – Kennzahlen, Wochenraster und Legende (Marktakte und Marktkarte)
 - `renderAkte()`
 
 **Eingabemaske Markt**

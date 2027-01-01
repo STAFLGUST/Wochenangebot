@@ -1,7 +1,6 @@
-/* STAFL-Plattform · REWE – Gestaltung „Liquid Glass“ wie Leergut, Dashboard, Controlling, HR, CRM und Marketing: warmer Grund
-   mit drei weichen Farbflächen, Glasflächen, kein Rot im Hintergrund. Alle Farben als --rw-*, dunkel doppelt definiert (Gerät
-   und Wahl am Konto). Grundgerüst aus dem Leergut-Modul übernommen; REWE-eigene Teile (Wochenabfrage mit Antwortknöpfen,
-   Wochenzellen mit Vorbestellungen, Marktkarte, Daueraufträge, Marktakte, Zuweisung, Wochenabschluss) am Ende. Tabellen werden unter 760 px zu Karten (data-label). */
+/* STAFL-Plattform · REWE – Gestaltung des Moduls. Alle Farben als --rw-*, dunkel doppelt definiert (Gerät und Wahl am Konto);
+   der Rahmen „C2“ weiter unten ersetzt sie durch die Farben der gemeinsamen Seitenleiste (--r-*). Tabellen werden unter 760 px
+   zu Karten (data-label). */
 body.rw {
   --rw-bg:#f4f1ee; --rw-text:#1c1a19; --rw-muted:#625c58; --rw-glass:rgba(255,255,255,.62); --rw-kopf:rgba(255,255,255,.9);
   --rw-card:#fff; --rw-border:rgba(45,38,35,.14); --rw-line:rgba(45,38,35,.11); --rw-gloss:rgba(255,255,255,.9);
@@ -42,13 +41,11 @@ body.rw :focus-visible{outline:none;box-shadow:var(--rw-focus)}
 .rw-initialen{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#8c1d2c;color:#fff;font-weight:700}
 .rw-user-name{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Leiste mit Reitern und Schnellaktionen */
+/* Leiste mit Reitern */
 .rw-leiste{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
 .rw-tabs{display:flex;gap:4px;width:max-content;max-width:100%;overflow:auto;padding:4px;border-radius:999px;background:var(--r-neutral-bg);scrollbar-width:none}
 .rw-tabs button{height:36px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--r-text-2);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 .rw-tabs button[aria-selected="true"]{background:var(--r-flaeche);color:var(--r-text);box-shadow:var(--r-schatten-aktiv)}
-.rw-schnell{display:flex;gap:8px;flex-wrap:wrap}
-.rw-schnell .btn{display:inline-flex;align-items:center;gap:7px}
 .rw .btn .i{width:16px;height:16px}
 .rw .btn.sm{display:inline-flex;align-items:center;gap:6px}
 
@@ -73,7 +70,6 @@ body.rw :focus-visible{outline:none;box-shadow:var(--rw-focus)}
 .rw-fussnote{margin:9px 0 0;color:var(--rw-muted);font-size:11px}
 .rw-leer{max-width:640px;margin:10px auto 16px;padding:24px;border-radius:22px;text-align:center}
 .rw-leer h2{margin:0 0 8px;font-size:19px}.rw-leer p{margin:0;color:var(--rw-muted)}
-.rw-leer-text{margin:0;padding:22px;border-radius:20px;color:var(--rw-muted);text-align:center}
 .rw-leerzeile{padding:14px 6px;color:var(--rw-muted);font-size:13px;text-align:center}
 
 /* Eingaben */
@@ -88,20 +84,15 @@ body.rw :is(.rw-eingabe,.rw-mzahl):not([aria-invalid="true"],[readonly]):focus-v
 body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-visible{border-color:var(--r-suche-rand-aktiv);box-shadow:var(--r-suche-fokus)}
 .rw-filterzeile{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rw-filterzeile select.rw-eingabe{min-width:150px}
-.rw-feld-inline{color:var(--rw-muted);font-size:12px;font-weight:650}
 .rw-check{display:inline-flex;align-items:center;gap:8px;color:var(--rw-muted);font-size:13px;cursor:pointer}
 
 /* Tabellen */
 .rw-tabelle-wrap{width:100%;overflow-x:auto}
 .rw-tabelle{width:100%;border-collapse:collapse}
 .rw-tabelle th{padding:9px 8px;background:var(--rw-head-bg);color:var(--rw-head-text);text-align:left;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--rw-border);white-space:nowrap;vertical-align:bottom}
-.rw-tabelle th small{display:block;font-size:10.5px;font-weight:600;letter-spacing:0;text-transform:none}
 .rw-tabelle td{padding:9px 8px;border-bottom:1px solid var(--rw-line);font-size:12.5px;vertical-align:middle}
 .rw-tabelle tbody tr.rw-klick{cursor:pointer}
 .rw-tabelle tbody tr.rw-klick:hover{background:var(--rw-total-bg)}
-.rw-tabelle tfoot td,.rw-tabelle tr.rw-summe td{background:var(--rw-total-bg);font-weight:750}
-.rw-tabelle tr.rw-storniert td{color:var(--rw-muted);text-decoration:line-through;text-decoration-color:var(--rw-muted)}
-.rw-tabelle tr.rw-storniert td.rw-ohne-strich{text-decoration:none}
 /* Zellen bleiben Tabellenzellen: Klassen mit display:block (z. B. .rw-sub) nur an Elementen in der Zelle, nie an <td> –
    sonst bricht die Zelle aus der Zeile und zeichnet ihre Trennlinie versetzt (Märkte-Tabelle, behoben 12.11.2026).
    Leere Zellen zeigen „—“ wie die übrigen Spalten. */
@@ -109,78 +100,24 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .rw-zahl{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rw-name{font-weight:700}
 .rw-sub{display:block;margin-top:2px;color:var(--rw-muted);font-size:11px;font-weight:500}
-.rw-plus{color:var(--rw-green);font-weight:700}
-.rw-minus{color:var(--rw-minus);font-weight:700}
-.rw-null{color:var(--rw-muted)}
-.rw-mengen{display:flex;gap:4px 10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
-.rw-mengen span{white-space:nowrap}
-.rw-mengen small{color:var(--rw-muted);font-size:10.5px;font-weight:650;margin-right:3px}
 
 /* Kennzeichen */
 .rw-chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;background:var(--rw-chip);color:var(--rw-muted);font-size:11px;font-weight:700;white-space:nowrap}
-.rw-chip.gruen,.rw-chip.s-bestaetigt,.rw-chip.s-ausgeglichen{background:var(--rw-green-soft);color:var(--rw-green)}
-.rw-chip.gelb,.rw-chip.s-offen{background:var(--rw-gelb-soft);color:var(--rw-gelb)}
-.rw-chip.rot,.rw-chip.s-widersprochen{background:var(--rw-rot-soft);color:var(--rw-rot)}
-.rw-chip.s-berechnet{background:var(--rw-minus-soft);color:var(--rw-minus)}
-.rw-chip.s-info,.rw-chip.s-ignoriert{background:var(--rw-chip);color:var(--rw-muted)}
-.rw-chip.firma{background:transparent;border:1px solid var(--rw-border)}
+.rw-chip.gruen{background:var(--rw-green-soft);color:var(--rw-green)}
+.rw-chip.gelb{background:var(--rw-gelb-soft);color:var(--rw-gelb)}
 
-/* Fristenliste */
-.rw-fristen{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.rw-frist{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:var(--rw-card);border:1px solid var(--rw-line);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
-.rw-frist:hover{border-color:var(--rw-border)}
-.rw-frist .rw-tage{min-width:62px;text-align:center}
-.rw-frist b{display:block;font-size:13px}
-.rw-frist .rw-sub{margin:0}
-
-/* Konten: Liste links, Konto rechts */
-.rw-konten{display:grid;grid-template-columns:320px minmax(0,1fr);gap:12px;align-items:start}
-.rw-kontoliste{position:sticky;top:84px;padding:12px;border-radius:20px;display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 110px)}
-.rw-kontoliste .rw-filterzeile{display:grid;grid-template-columns:1fr 1fr}
-.rw-kontoliste .rw-filterzeile select.rw-eingabe{min-width:0;width:100%}
-.rw-liste{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:3px;align-content:start}
-.rw-liste button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 10px;border:0;border-radius:11px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.rw-liste button:hover{background:var(--rw-total-bg)}
-.rw-liste button[aria-current="true"]{background:var(--rw-card);box-shadow:0 1px 4px rgba(0,0,0,.1)}
-.rw-liste .rw-name{font-size:13px;overflow-wrap:anywhere}
-.rw-liste .rw-mengen{grid-column:1/-1;font-size:11.5px}
-.rw-liste .rw-punkt{width:9px;height:9px;border-radius:50%;align-self:center;background:transparent}
-.rw-liste .rw-punkt.rot{background:var(--rw-rot)}.rw-liste .rw-punkt.gelb{background:var(--rw-gelb)}
-.rw-liste li.rw-inaktiv .rw-name{color:var(--rw-muted);font-weight:600}
-.rw-konto{min-width:0;display:flex;flex-direction:column;gap:12px}
-.rw-kontokopf{padding:16px;border-radius:20px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-.rw-kontokopf h2{margin:0 0 4px;font-size:21px;letter-spacing:-.02em}
-.rw-kontokopf .rw-meta{display:flex;gap:6px 12px;flex-wrap:wrap;color:var(--rw-muted);font-size:12px}
-.rw-kontokopf .rw-knopfreihe{margin:0}
 .rw-notiz{margin:8px 0 0;max-width:720px;color:var(--rw-muted);font-size:12.5px;white-space:pre-line}
 
-/* Saldo-Karten wie im Palettenkonto der Spedition: Gesamt · davon bestätigt · davon offen */
-.rw-salden{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
-.rw-saldo{padding:14px 16px;border-radius:18px}
-.rw-saldo h3{margin:0 0 8px;font-size:12px;color:var(--rw-muted);font-weight:750;letter-spacing:.05em;text-transform:uppercase}
-.rw-saldo .rw-gross{display:block;font-size:30px;line-height:1.05;font-weight:780;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.rw-saldo dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:10px 0 0;font-size:12px}
-.rw-saldo dt{color:var(--rw-muted)}.rw-saldo dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
-.rw-saldo .rw-wert{display:block;margin-top:4px;color:var(--rw-muted);font-size:11.5px}
-
-/* Mengeneingabe in Dialogen */
-.rw-mengentabelle td{padding:6px 8px}
-.rw-mengentabelle input.rw-eingabe{width:100%;max-width:130px;text-align:right;font-variant-numeric:tabular-nums}
-.rw-mengentabelle td.rw-zahl input.rw-eingabe{margin-left:auto;display:block}
-.rw-mengenreihe{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.rw-mengenreihe label,.rw-formraster label,.rw-dialog form>label,.rw-schmal{display:flex;flex-direction:column;gap:5px;color:var(--rw-muted);font-size:12px;font-weight:650}
-.rw-mengenreihe input{text-align:right}
+/* Felder in Dialogen */
+.rw-formraster label,.rw-dialog form>label,.rw-schmal{display:flex;flex-direction:column;gap:5px;color:var(--rw-muted);font-size:12px;font-weight:650}
 .rw-formraster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .rw-formraster .rw-breit{grid-column:1/-1}
 .rw-schmal{max-width:220px}
 .rw-lmwahl{margin:0;padding:10px 12px;border:1px solid var(--rw-border);border-radius:12px}
 .rw-lmwahl legend{padding:0 5px;color:var(--rw-muted);font-size:12px;font-weight:650}
 .rw-lmwahl>div{display:flex;flex-wrap:wrap;gap:8px 16px}
-.rw-lmwahl>.rw-formraster,.rw-lmwahl>.rw-mengenreihe{display:grid}   /* Raster statt Fließreihe: Felder gleich breit (Marktfenster) */
+.rw-lmwahl>.rw-formraster{display:grid}   /* Raster statt Fließreihe: Felder gleich breit (Marktfenster) */
 .rw-lmwahl>div+div{margin-top:10px}
-.rw-lmwahl .rw-check{color:var(--rw-text)}
-.rw-lm-tabelle input.rw-eingabe{width:100%}
-.rw-lm-tabelle td.rw-zahl input.rw-eingabe{max-width:140px;margin-left:auto;display:block;text-align:right}
 
 /* Dialoge */
 .rw-dialog{width:min(860px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--r-linie-2);border-radius:16px;background:var(--rw-card);color:var(--rw-text);box-shadow:var(--r-schatten-menue)}
@@ -190,11 +127,8 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .rw-dialogkopf h2{margin:0;font-size:20px}
 .rw-dialog-schliessen{width:38px;height:38px;flex:none;border:0;border-radius:50%;background:var(--rw-chip);color:var(--rw-text);font-size:24px;line-height:1;cursor:pointer}
 .rw-dialog p{margin:0}
-.rw-verlauf{list-style:none;margin:0;padding:0;display:grid;gap:3px;color:var(--rw-muted);font-size:11.5px}
-.rw-verlauf:empty{display:none}
 .rw-meldung{margin:0;color:var(--rw-rot);font-size:13px;font-weight:600}
 .rw-meldung:empty{display:none}
-.rw-meldung.ok{color:var(--rw-green)}
 .rw-knopfreihe{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 /* Knopfreihe am Fensterende bleibt beim Scrollen langer Fenster sichtbar (wie in Sicherheit) */
 .rw-dialog form>.rw-knopfreihe:last-child{position:sticky;bottom:0;z-index:2;margin:0 -18px -18px;padding:8px 18px 18px;background:var(--rw-card)}
@@ -209,17 +143,11 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .rw-vorschau span{color:var(--rw-muted);font-size:11px}
 .rw-fehlerliste{margin:0 0 10px;padding-left:18px;color:var(--rw-rot);font-size:12px;max-height:220px;overflow:auto}
 
-/* Abschreibungen je Kunde */
-.rw-kunden{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.rw-kunden button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border:1px solid var(--rw-border);border-radius:999px;background:var(--rw-card);color:var(--rw-text);font:inherit;font-size:12px;font-weight:650;cursor:pointer}
-.rw-kunden button[aria-pressed="true"]{background:var(--rw-text);color:var(--rw-bg)}
-.rw-kunden b{font-variant-numeric:tabular-nums}
-
 /* Meldungen */
 .rw-toast{position:fixed;left:50%;bottom:20px;z-index:50;transform:translate(-50%,18px);opacity:0;pointer-events:none;max-width:calc(100vw - 24px);padding:11px 16px;border-radius:999px;background:var(--rw-text);color:var(--rw-bg);font-size:13px;font-weight:600;transition:opacity .2s,transform .2s}
 .rw-toast.zeigen{opacity:1;transform:translate(-50%,0)}
 .rw-toast.fehler{background:#8c1d2c;color:#fff}
-.rw-toast.mit-aktion{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:7px 7px 7px 16px}   /* mit „Rückgängig“ */
+.rw-toast.mit-aktion{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:7px 7px 7px 16px}
 .rw-toast-knopf{flex:none;height:32px;padding:0 14px;border:0;border-radius:999px;background:var(--rw-bg);color:var(--rw-text);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .rw-hinweisbox{max-width:520px;margin:45px auto;padding:30px;border-radius:24px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 .rw-hinweisbox h1{margin:0;font-size:24px}.rw-hinweisbox p{margin:0;color:var(--rw-muted)}
@@ -227,27 +155,22 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 .rw-fehler{padding:12px 15px;border-radius:14px;background:var(--rw-rot-soft);color:var(--rw-rot);font-weight:600}
 .rw-fuss{margin-top:10px;padding:0 8px;color:var(--rw-muted);font-size:12px}
 
-@media(max-width:1100px){.rw-raster{grid-template-columns:1fr}.rw-konten{grid-template-columns:270px minmax(0,1fr)}}
+@media(max-width:1100px){.rw-raster{grid-template-columns:1fr}}
 @media(max-width:860px){
   .rw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .rw-konten{grid-template-columns:1fr}
-  .rw-kontoliste{position:static;max-height:none}
-  .rw-liste{max-height:300px}
 }
 /* Tabellen als Karten */
 @media(max-width:760px){
   .rw-tabelle-wrap{overflow:visible}
   .rw-karten thead{display:none}
-  .rw-karten,.rw-karten tbody,.rw-karten tfoot{display:block}
+  .rw-karten,.rw-karten tbody{display:block}
   .rw-karten tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px;padding:9px 6px;border-bottom:1px solid var(--rw-line)}
-  .rw-karten td{display:block;padding:3px 0;border:0;min-width:0;text-align:left!important;white-space:normal}
+  .rw-karten td{display:block;padding:3px 0;border:0;min-width:0;text-align:left!important;white-space:normal;overflow-wrap:anywhere}
   .rw-karten td[data-label]::before{content:attr(data-label);display:block;color:var(--r-leise);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
   .rw-karten td.rw-voll,.rw-karten td.rw-ehinweis{grid-column:1/-1}
   .rw-karten td.rw-voll::before{display:none}
   .rw-karten td[colspan]{grid-column:1/-1}   /* Hinweiszeilen („Keine Märkte …“) über die ganze Karte */
   .rw-karten td:empty{display:none}
-  .rw-karten tfoot tr,.rw-karten tr.rw-summe{background:var(--rw-total-bg);border-radius:10px}
-  .rw-mengentabelle td.rw-zahl input.rw-eingabe{margin-left:0;max-width:none}
   .rw-karten td>.rw-eingabe{width:100%}   /* Eingaben in Karten (Einstellungen) nie breiter als ihre Spalte */
 }
 @media(max-width:560px){
@@ -260,8 +183,6 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .rw-initialen,.rw-rund{width:38px;height:38px}
   .rw-leiste{margin:0 0 10px}
   .rw-tabs button{padding:0 12px}
-  .rw-schnell{width:100%;display:grid;grid-template-columns:1fr 1fr}
-  .rw-schnell .btn{justify-content:center}
   .rw-kpis{gap:7px}.rw-kpi{padding:10px}.rw-kpi b{font-size:19px}
   .rw-panel{padding:11px;border-radius:16px}
   .rw-panelkopf h2{font-size:15px}
@@ -269,11 +190,8 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
   .rw-filterzeile select.rw-eingabe,.rw-filterzeile input.rw-eingabe{min-width:0;width:100%}
   .rw-filterzeile .btn{width:100%;justify-content:center}
   .rw-filterzeile>*{min-width:0}
-  .rw-panelkopf-filter .rw-filterzeile .btn{grid-column:1/-1}   /* lange Knopftexte (Dachser-Liste, Abschreibung) über die ganze Breite */
+  .rw-panelkopf-filter .rw-filterzeile .btn{grid-column:1/-1}
   .rw-formraster{grid-template-columns:minmax(0,1fr)}
-  .rw-saldo .rw-gross{font-size:26px}
-  .rw-frist{grid-template-columns:auto minmax(0,1fr)}
-  .rw-frist .rw-mengen{grid-column:1/-1}
   .rw-dialog,.rw-dialog.rw-karte{width:100vw;max-width:100vw;max-height:94dvh;margin:auto 0 0;border-radius:20px 20px 0 0}
   .rw-dialog form{padding:15px}
   .rw-dialog form>.rw-knopfreihe:last-child{margin:0 -15px -15px;padding:8px 15px calc(15px + env(safe-area-inset-bottom))}
@@ -281,34 +199,7 @@ body.rw .rw-eingabe[type="search"]:not([aria-invalid="true"],[readonly]):focus-v
 }
 @media(max-width:480px){body.rw .rw-kopf .brand-logo{width:30px;height:28px;object-fit:cover;object-position:left center}.rw-modul .i{display:none}}
 @media(prefers-reduced-motion:reduce){.rw-toast{transition:none}}
-.rw-tabelle tr.rw-gruppe td{padding-top:14px;background:transparent;font-size:12px;color:var(--rw-muted)}
-/* Handy: Mengen je Konto als eine Zeile statt einer Karte je Lademittel */
-.rw-nur-mobil{display:none}
-@media(max-width:760px){
-  .rw-karten td{overflow-wrap:anywhere}
-  .rw-karten td.rw-nur-mobil{display:block;grid-column:1/-1}
-  .rw-karten td.rw-mobil-weg{display:none}
-}
-@media(max-width:560px){
-  .rw-frist{grid-template-columns:minmax(0,1fr);gap:5px}
-  .rw-frist .rw-tage{min-width:0;text-align:left}
-}
-.rw-dialog form>label.rw-check{flex-direction:row;align-items:center;font-size:13px;font-weight:500}
-@media(max-width:760px){
-  .rw-mengentabelle.rw-karten tr{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
-  .rw-mengentabelle.rw-karten td.rw-zahl{text-align:right!important}
-  .rw-mengentabelle.rw-karten td[data-label]::before{text-align:left}
-}
 .rw a.btn{text-decoration:none}
-/* WinAB-Import: Vorschau */
-#rw-w-vorschau p{margin:0 0 8px}
-.rw-wsumme{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 8px;font-size:13px}
-/* Leergut bei Kunden; Kontoliste nach Wert */
-.rw-liste .rw-listwert{grid-column:1/-1;font-size:11.5px;color:var(--rw-muted);font-variant-numeric:tabular-nums}
-#rw-u-kunden td .rw-chip{margin-left:4px}
-.rw-kontoliste .rw-filterzeile .rw-check{min-width:0}
-/* Dachser-Liste: Text der Mail in fester Breite */
-textarea.rw-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
 
 /* ───────── REWE ───────── */
 body.rw{--rw-blau:#3a5280;--rw-blau-soft:rgba(115,132,167,.2)}
@@ -341,13 +232,12 @@ body.rw{--rw-blau:#3a5280;--rw-blau-soft:rgba(115,132,167,.2)}
 .rw-gkopf .rw-sub{margin:0}
 .rw-gsymbol{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--rw-blau-soft);color:var(--rw-blau);flex:none}
 .rw-gsymbol.direkt{background:var(--rw-minus-soft);color:var(--rw-minus)}
-.rw-gkopf .rw-rechts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 /* Marktzeile kompakt (Inhaber 12.11.2026): weniger Innenabstand, Verlauf nur drei Wochen zurück – dafür größere Kästchen */
 .rw-zkopf,.rw-zeile{display:grid;grid-template-columns:minmax(250px,1.15fr) 318px minmax(340px,1.2fr) 38px;gap:16px;align-items:start;padding:10px 16px}
 .rw-zkopf{align-items:center;padding:8px 16px}
 .rw-zeile+.rw-zeile{border-top:1px solid var(--rw-line)}
 .rw-zkopf{background:var(--rw-head-bg);color:var(--rw-head-text);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-.rw-zeile{;background:var(--rw-card)}
+.rw-zeile{background:var(--rw-card)}
 .rw-zeile.erledigt{background:transparent}
 .rw-zeile.gerade{box-shadow:inset 3px 0 0 var(--rw-green);background:var(--rw-card)}   /* gerade beantwortet, bleibt im Filter „Offen“ stehen */
 .rw-zeile.blink{animation:rw-blink 1.6s ease-out}
@@ -521,8 +411,8 @@ button.rw-zw:hover .rw-z.frei,button.rw-zw:focus-visible .rw-z{border-color:var(
 }
 @media(max-width:560px){
   .rw-kwnav h1{font-size:21px;max-width:calc(100% - 100px)}   /* Pfeile bleiben neben dem Titel (Prüfung 10.11.2026) */
-  .rw-seg.antwort{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;padding:3px}   /* kompakt: vier Knöpfe in einer Reihe, je mind. 40 px hoch */
-  .rw-seg.antwort button{height:40px;padding:0 3px;font-size:12.5px}
+  .rw-seg.antwort{padding:3px}
+  .rw-seg.antwort button{padding:0 3px;font-size:12.5px}
   .rw-dauerbox>span{font-size:12.5px}
   /* Chips und Hinweis am Handy in einer wischbaren Zeile, der Hinweis vorn (einzeilig mit „…“) */
   .rw-c-markt .rw-hinweise{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
@@ -541,8 +431,6 @@ button.rw-zw:hover .rw-z.frei,button.rw-zw:focus-visible .rw-z{border-color:var(
   .rw-verlaufsliste time{grid-column:2;padding:0}
   .rw-verlaufsliste li .rw-av{grid-row:1/span 2}
   .rw-kv{grid-template-columns:100px minmax(0,1fr)}
-  .rw-gkopf .rw-rechts{margin-left:0;width:100%}
-  .rw-gkopf .rw-rechts .btn{width:100%;justify-content:center}
 }
 
 /* Marktkarte (Fenster, 03.11.2026): Kopf mit Adresse; links Hinweis, Ansprechpartner, Dauerauftrag; rechts Reiter */
@@ -583,10 +471,8 @@ textarea.rw-khinweis{min-height:180px;background:var(--rw-gelb-soft);border-colo
   .rw-kreiter{grid-template-columns:1fr}
 }
 
-/* Reiter Daueraufträge: Liste, rechts das Bearbeitungsfeld */
 .rw-dkopf{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
 .rw-dvorschau{margin:0;padding:10px 12px;border-radius:12px;background:var(--rw-green-soft);color:var(--rw-green);font-size:13px;font-weight:600}
-.rw-tabelle tbody tr.rw-gewaehlt td{background:var(--rw-total-bg)}
 
 /* ── Rahmen „C2“ (gemeinsame Seitenleiste ../../assets/rahmen.css und rahmen.js, Entwurf freigegeben 06.11.2026) ──
    Aufbau, Reiter und Abläufe der Seite bleiben unverändert. Neu: ruhige deckende Flächen mit feinen Linien statt Glas,
@@ -596,7 +482,7 @@ textarea.rw-khinweis{min-height:180px;background:var(--rw-gelb-soft);border-colo
 :root body.rw.r {
   --rw-bg: var(--r-grund); --rw-text: var(--r-text); --rw-glass: var(--r-flaeche); --rw-kopf: var(--r-grund); --rw-card: var(--r-flaeche);
   --rw-border: var(--r-linie-2); --rw-line: var(--r-linie); --rw-gloss: transparent; --rw-shadow: var(--r-schatten);
-  --rw-head-bg: var(--r-flaeche-2); --rw-head-text: var(--r-leise); --rw-total-bg: var(--r-hover);   /* Tabellenköpfe wie im Rahmen; Hover-, Summen- und Zebraflächen sichtbar abgesetzt */
+  --rw-head-bg: var(--r-flaeche-2); --rw-head-text: var(--r-leise); --rw-total-bg: var(--r-hover);   /* Tabellenköpfe wie im Rahmen; Hoverflächen sichtbar abgesetzt */
 }
 :root body.rw.r .rw-bg { display: none; }
 body.rw.r .rw-glas { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--r-schatten); }
@@ -638,7 +524,7 @@ body.rw.r .rw-rund:hover { background: var(--r-flaeche-2); }
 .rw-suche-leeren{position:absolute;right:5px;width:32px;height:32px;border:0;border-radius:50%;background:var(--rw-chip);color:var(--rw-text);font:inherit;font-size:20px;line-height:1;cursor:pointer}
 .rw-suche-leeren:hover{color:var(--rw-accent)}
 .rw-seg.ruht{opacity:.5}
-.rw-kw{white-space:nowrap}   /* „KW“ und Nummer bleiben zusammen */
+.rw-kw{white-space:nowrap}
 .rw-suchinfo{flex:1 1 100%;margin:-6px 0 0;color:var(--rw-muted);font-size:12.5px;font-weight:600}
 @media(max-width:560px){
   .rw-wfilter{flex-wrap:wrap}
@@ -699,7 +585,6 @@ body.rw.r .rw-rund:hover { background: var(--r-flaeche-2); }
 .rw-ddfeld .rw-hilfe{font-weight:500}
 .rw-ddsuche{margin-top:6px;width:100%}
 .rw-ddsuche .rw-eingabe{width:100%;height:42px;padding:0 12px 0 40px;font-size:15px;border-radius:12px}
-.rw-ddsuche input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .rw-dkopf>.rw-ddmaerkte{width:100%}
 .rw-ddmaerkte{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:4px}
 .rw-ddmaerkte button{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 10px;border:1px solid var(--rw-border);border-radius:10px;background:var(--rw-card);color:var(--rw-text);font:inherit;text-align:left;cursor:pointer}

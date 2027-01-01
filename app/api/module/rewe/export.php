@@ -24,14 +24,13 @@ function rw_abschluss(string $kw): array
     $lwName = function ($id) use ($stamm) { $l = rw_lieferweg($stamm, $id); return $l ? $l['name'] : 'Ohne Lieferweg'; };
     $weg = rw_abgesagt($w, $ww); $abgesagt = [];
     foreach (rw_maerkte_doc()['liste'] as $m) {
+        $an = rw_anzeige($m);
         if (isset($weg[$m['id']])) {
-            $an = rw_anzeige($m);
             $abgesagt[] = ['id' => $m['id'], 'name' => $an['name'], 'ort' => $an['ort'], 'kdNr' => (string)($m['kdNr'] ?? ''), 'mengen' => $weg[$m['id']]];
         }
         $e = rw_antwort($w, $m['id'], $kw);
         if (!$e) {
             $faellig = rw_dauer_faellig($m, $kw);
-            $an = rw_anzeige($m);
             // art: geplant = wird zum Bestellschluss automatisch bestellt; ohne = nicht automatisch (ruhend/ausgelistet, Woche vor der
             // Umstellung 12.11.2026 oder schon exportiert) – steht nicht im Export
             if ($faellig) $dauerOffen[] = ['id' => $m['id'], 'name' => $an['name'], 'ort' => $an['ort'], 'zustaendig' => $namen[rw_zustaendig($m, $kw)] ?? '',
@@ -44,7 +43,6 @@ function rw_abschluss(string $kw): array
         if (($e['s'] ?? '') !== 'bestellt') continue;
         $lw = (string)($e['lw'] ?? rw_lw($m, $kw)); $person = (string)($e['zuName'] ?? '') ?: '(niemand)';
         if (!empty($e['nachtrag'])) $nachtraege++;
-        $an = rw_anzeige($m);
         $jeLw[$lw]['maerkte'] = ($jeLw[$lw]['maerkte'] ?? 0) + 1;
         $jePerson[$person]['maerkte'] = ($jePerson[$person]['maerkte'] ?? 0) + 1;
         foreach ($stamm['artikel'] as $a) {
@@ -195,7 +193,7 @@ function rw_export_xlsx(array $a, array $stamm, string $wer): string
     $zeitraum = date('d.m.Y', strtotime($a['zeitraum']['von'])) . '–' . date('d.m.Y', strtotime($a['zeitraum']['bis']));
     $titel = 'REWE Dry Aged – Erfassung in WinAB · ' . $a['kwText'];
     $kopf = ['Auftrag', 'Lieferweg', 'Liefer-KW', 'Kd.-Nr. (WinAB)', 'REWE-Markt-Nr.', 'Markt', 'PLZ', 'Ort', 'Straße', 'WinAB-Art.-Nr.', 'Artikel', 'Menge', 'Einheit',
-             'Ohne Berechnung', 'Erfasst von', 'Notiz', 'Nachtrag', 'Dauerauftrag'];   // Spalte „Dauerauftrag“ seit 12.11.2026 (am Ende, ältere Spalten unverändert)
+             'Ohne Berechnung', 'Erfasst von', 'Notiz', 'Nachtrag', 'Dauerauftrag'];
     $z = [[[$titel, 2]], [['Lieferwoche ' . $zeitraum . ' · erstellt ' . date('d.m.Y H:i') . ' von ' . $wer . ' · ' . $a['maerkte'] . ' Einzelaufträge (je Markt einer), ' . count($a['zeilen']) . ' Positionen', 3]], [], $kopf];
     foreach ($a['zeilen'] as $r) {
         // Nummern als Zahl nur ohne führende Null – sonst Text, damit „0012345“ in WinAB nicht zu 12345 wird
