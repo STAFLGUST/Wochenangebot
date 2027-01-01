@@ -2,6 +2,7 @@
 # Release-Modus: spielt nur einen von Hand freigegebenen Commit ein (GitHub-Workflow „Release“),
 # prüft danach die Erreichbarkeit wie ein Besucher und kehrt bei Fehlern automatisch zur Vorversion zurück – auch wenn schon das
 # Einspielen scheitert (z. B. docker compose up). Den Stand für den Notfall-Rückfall (.release-vorher) schreibt nur ein erfolgreicher Lauf.
+# Die Freigabe fragt der Server selbst bei GitHub ab (Umgebung „produktion“, freigegeben vom Konto FREIGABE_KONTO).
 # Maßgeblich ist der neueste erfolgreiche Release-Lauf (nach Startzeit); ein Stand, der älter ist als der aktive, wird nie
 # automatisch eingespielt (zurück nur von Hand mit deploy/release-zurueck.sh).
 # Bricht ein Lauf mitten im Wechsel ab (Neustart, Stromausfall), holt der nächste Einspielen und Prüfung bzw. den Rückfall nach
@@ -17,6 +18,8 @@
 #   GITHUB_REPO=STAFLGUST/Wochenangebot
 #   GITHUB_TOKEN_LESEN=…   fein granularer Token: nur dieses Repository, nur Lesen (Contents, Actions, Metadata)
 # Optional:
+#   FREIGABE_KONTO=…         GitHub-Konto, dessen Freigabe zählt; ohne Angabe der Besitzer aus GITHUB_REPO. Pflicht, sobald das
+#                            Repository einer Organisation gehört (sie kann nicht freigeben)
 #   HC_DEPLOY_URL=https://…  Totmannschalter/Benachrichtigung (bei Fehler wird „/fail“ angehängt)
 #
 # Sicherung vor dem Einspielen mit dem Sicherungsskript des NEUEN Commits (ein Fehler im alten Skript blockiert sonst
@@ -48,6 +51,7 @@ cd "$BASIS"
 sperren -n || { echo "Ein anderer Lauf wechselt gerade den Stand – nächster Versuch beim nächsten Lauf"; exit 0; }
 REPO=${WA_REPO:-$(envwert GITHUB_REPO)}
 TOKEN=$(envwert GITHUB_TOKEN_LESEN)
+FREIGEBER=$(envwert FREIGABE_KONTO); FREIGEBER=${FREIGEBER:-${REPO%%/*}}; export FREIGEBER
 API=${WA_API:-https://api.github.com}
 DOMAIN=$(envwert DOMAIN)
 HEALTH_URL=${WA_HEALTH_URL:-https://$DOMAIN}
@@ -236,6 +240,12 @@ ziel_freigabe() {
     [ "$VERSUCH" -lt 3 ] || nicht_jetzt "Release $SHA ohne erfolgreiche CI – nicht eingespielt (nächster Versuch beim nächsten Lauf)"
     VERSUCH=$((VERSUCH + 1)); pause 5
   done
+
+  # 2a. Hat der Inhaber genau diesen Lauf freigegeben? Ohne Freigabe wird nichts eingespielt, auch nicht bei grüner CI. Nicht dauerhaft
+  #     sperren: Fehlte nur die Antwort von GitHub, gelingt es beim nächsten Lauf
+  FREIGABEN=$(api "actions/runs/$LAUF_ID/approvals") || { echo "GitHub-API nicht erreichbar"; exit 1; }
+  printf '%s' "$FREIGABEN" | json "import os; sys.exit(not any(f.get('state')=='approved' and str((f.get('user') or {}).get('login') or '').lower()==os.environ['FREIGEBER'].lower() and any(u.get('name')=='produktion' for u in f.get('environments') or []) for f in d))" \
+    || nicht_jetzt "Release $SHA ohne Freigabe von $FREIGEBER in der Umgebung produktion – nicht eingespielt"
 }
 
 # 1a. Ziel der Automatik: der neueste Stand von main, aber nur bei reinem Digest-Wechsel und mit vollständiger CI. Was nicht passt,

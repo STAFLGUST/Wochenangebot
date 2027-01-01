@@ -241,6 +241,9 @@ st, r2, pl2 = plan(Q, ['_Firma/HACCP/1.4 QS/1.4-F01.xlsx', '_Firma/x.pdf'])
 check('gewählter „_“-Ordner bleibt oberster Ordner (nie per Nummer, keine Frage)', not r2['wurzel']['weg'] and not r2['wurzel']['frage'] and pl2['_Firma/HACCP/1.4 QS/1.4-F01.xlsx']['status'] == 'eingang')
 st, r2, _ = plan(Q, ['1.4 Qualitätssicherung/a.pdf', '1.4 Qualitätssicherung/b.pdf'])
 check('Kapitelordner selbst gewählt: bleibt erhalten, keine Frage', not r2['wurzel']['weg'] and not r2['wurzel']['frage'] and r2['oberste'][0]['art'] == 'genau')
+for w_ in ('1.5_Mitarbeiter', '1.5. Mitarbeiter', 'Kopie von 1.5 Mitarbeiter'):   # geschütztes Kapitel: der Schutz hängt am Ordnernamen
+    st, r2, pl2 = plan(Q, [f'{w_}/Akten/a.pdf', f'{w_}/b.pdf'], {'wurzel': {'name': w_, 'art': 'sf'}})
+    check(f'geschützter Ordner „{w_}“ gewählt: bleibt im Pfad, auch mit der Antwort „weglassen“', st == 200 and not r2['wurzel']['weg'] and r2['oberste'][0]['name'] == w_, (r2.get('wurzel'), r2.get('oberste')))
 
 # ── Freigaben je oberstem Ordner, einzelne Dateien, eigener Export (Review 2, HOCH 2) ──
 F1 = [G + '/1.4-F01.pdf', G + '/1.4-F01.doc', G + '/1.4-F02 Probenahme.pdf', 'QM-System/1.4/1.4-F01.docx']

@@ -260,6 +260,21 @@ function konten_passwort(array $u, string $passwort, bool $temporaer): void
     if ($st !== 204 && $st !== 200) throw new KontenFehler('Das Passwort konnte nicht gesetzt werden (' . $st . ').', 502);
 }
 
+/* Alle Sitzungen des Mitarbeiters beenden (SR-106: nach neuem Passwort oder entferntem Einmalcode). Der Vermerk in der Anwendung gilt auch,
+   wenn Keycloak nicht antwortet: Sie verlangt dann eine neue Anmeldung. Rückgabe: hat auch Keycloak abgemeldet? */
+function konten_abmelden(array $u): bool
+{
+    $uid = (string)$u['id'];
+    oidc_abmeldung_merken([], [$uid]);
+    sess_remove(function ($k, $v) use ($uid) { return (string)($v['uid'] ?? '') === $uid; });
+    try {
+        [$k] = konten_finden($u);
+        if (!$k) return false;
+        [$st] = konten_api('POST', 'users/' . rawurlencode((string)$k['id']) . '/logout');
+        return $st >= 200 && $st < 300;
+    } catch (KontenFehler $e) { return false; }
+}
+
 /* Sperre nach Fehlversuchen aufheben (und ein in Keycloak gesperrtes Konto wieder aktivieren, wie konten.sh entsperren) */
 function konten_entsperren(array $u): void
 {

@@ -80,7 +80,10 @@ Zwischenspeicher werden nur mit passender Prüfsumme aus der signierten Ubuntu-P
 
 ## Was der Server beim Einspielen macht (`deploy/freigabe-einspielen.sh`)
 
-1. Prüft Release-Lauf, CI und dass der Commit auf `main` liegt. Findet die Suche keinen erfolgreichen CI-Lauf, fragt der
+1. Prüft Release-Lauf, CI, die Freigabe und dass der Commit auf `main` liegt. Die **Freigabe** fragt der Server selbst bei GitHub ab:
+   Umgebung `produktion`, freigegeben vom Besitzer des Repositorys aus `GITHUB_REPO`. Gilt ein anderes Konto, steht es als
+   `FREIGABE_KONTO=<name>` in `.env`. Das ist Pflicht, sobald das Repository einer Organisation gehört. Ohne diese Freigabe wird nichts
+   eingespielt; der Status nennt den Grund, und der nächste Lauf prüft erneut. Findet die Suche keinen erfolgreichen CI-Lauf, fragt der
    Server zweimal nach (GitHub antwortet gelegentlich leer); bleibt es dabei, wird das Release gemeldet und beim nächsten Lauf
    erneut versucht, nicht gesperrt. Ist SQLite aktiv und kennt der Release nur Dateien (keine
    Speicherschicht), wird er hier abgelehnt – vor Image-Bau, Sicherung und Codewechsel.
@@ -199,8 +202,8 @@ automatischem Rückfall wie immer.
 Es wartet immer nur der neueste Lauf: Ein neuer Merge beendet einen älteren, noch nicht freigegebenen Lauf
 (Status „abgebrochen“). Das Protokoll (Tag-Beschreibung) nennt, wer freigegeben hat.
 
-Der Server bleibt unverändert: Er übernimmt nur den neuesten erfolgreichen Release-Lauf auf `main` (nach Startzeit) und
-prüft die CI selbst noch einmal. Einen Stand, der älter ist als der aktive, spielt er nie von selbst ein – zurück geht es
+Der Server übernimmt nur den neuesten erfolgreichen Release-Lauf auf `main` (nach Startzeit) und prüft CI und Freigabe
+selbst noch einmal. Einen Stand, der älter ist als der aktive, spielt er nie von selbst ein – zurück geht es
 nur über den Notfall-Rückfall (`deploy/release-zurueck.sh`).
 
 ## Einmalige Einrichtung in GitHub (nur Inhaber)

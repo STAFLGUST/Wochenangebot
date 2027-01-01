@@ -51,6 +51,7 @@ switch ($action) {
             if (!nutzer_hat_zugang($u)) fail('Dieser Mitarbeiter hat keine Anmeldung („ohne Anmeldung“).', 422);
             if (empty($u['active']) && $was !== 'entsperren') fail('Der Zugang ist deaktiviert – bitte zuerst aktivieren.', 422);
             $antwort = ['ok' => true];
+            $abmelden = fn(): string => konten_abmelden($u) ? ', überall abgemeldet' : ', in der Anwendung abgemeldet (die zentrale Anmeldung hat die Abmeldung nicht bestätigt)';
             try {
                 if ($was === 'passwort') {
                     $erzeugt = !empty($b['erzeugen']);
@@ -58,7 +59,8 @@ switch ($action) {
                     if (!is_string($pw) || mb_strlen($pw) < konten_min_laenge() || mb_strlen($pw) > 200) fail('Das Passwort muss mindestens ' . konten_min_laenge() . ' Zeichen lang sein.', 422);
                     $temporaer = !array_key_exists('aendern', $b) || !empty($b['aendern']) || anmeldekonto_nur_temporaer($u);
                     konten_passwort($u, $pw, $temporaer);
-                    audit('security', 'Passwort für „' . $u['username'] . '“ in der zentralen Anmeldung gesetzt' . ($temporaer ? ' (muss bei der nächsten Anmeldung geändert werden)' : ' (dauerhaft)'));
+                    $sitzungen = $abmelden();
+                    audit('security', 'Passwort für „' . $u['username'] . '“ in der zentralen Anmeldung gesetzt' . ($temporaer ? ' (muss bei der nächsten Anmeldung geändert werden)' : ' (dauerhaft)') . $sitzungen);
                     if ($erzeugt) $antwort['passwort'] = $pw;   // nur dieses eine Mal, nie gespeichert
                     $antwort['temporaer'] = $temporaer;
                 } elseif ($was === 'entsperren') {
@@ -66,8 +68,9 @@ switch ($action) {
                     audit('security', 'Konto „' . $u['username'] . '“ in der zentralen Anmeldung entsperrt');
                 } elseif ($was === 'einmalcode') {
                     $n = konten_einmalcode_entfernen($u);
+                    $sitzungen = $abmelden();
                     audit('security', 'Einmalcode von „' . $u['username'] . '“ in der zentralen Anmeldung entfernt' . ($n > 1 ? ' (' . $n . ' Geräte)' : '')
-                        . (twofa_required($u) ? ' – zweiter Faktor ist Pflicht, wird bei der nächsten Anmeldung neu eingerichtet' : ''));
+                        . (twofa_required($u) ? ' – zweiter Faktor ist Pflicht, wird bei der nächsten Anmeldung neu eingerichtet' : '') . $sitzungen);
                     $antwort['entfernt'] = $n;
                 } elseif ($was === 'link') {
                     $an = konten_link($u);

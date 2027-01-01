@@ -290,6 +290,8 @@ schreibt `uid` bzw. `kid` in die Sitzung und behält sie. Geprüft in `tests/e2e
 Daraus folgt:
 
 - Passwortwechsel, Zurücksetzen des zweiten Faktors oder Sperren erhöhen `sv` → alle anderen Sitzungen enden.
+- Zentrale Anmeldung: Setzt die Verwaltung ein Passwort oder entfernt sie den Einmalcode, enden alle Sitzungen der Person in der Anwendung
+  und in Keycloak (`konten_abmelden`). Antwortet Keycloak nicht, verlangt die Anwendung trotzdem eine neue Anmeldung.
 - Administratoren beenden Sitzungen über `session_end` (Registereintrag weg).
 - Leerlauf: `idleMinutes` (Standard 480) in `start_session()` und `sess_prune()`. Hintergrundabfragen
   (`bg_request()`: `draft_ping`, `draft&bg=1`) zählen nicht als Aktivität. `start_session()` setzt

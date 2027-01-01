@@ -21,6 +21,7 @@ class H(BaseHTTPRequestHandler):
             # „laeufe“: mehrere Läufe in genau dieser Reihenfolge (wie eine falsch sortierte Antwort von GitHub),
             # je {"sha": …, "t": Startzeit}; sonst ein Lauf für „release“
             laeufe = st.get('laeufe') or ([{'sha': st['release'], 't': '2026-01-01T00:00:00Z'}] if st.get('release') else [])
+            # Lauf-Kennungen ab 10
             runs = [{'id': 10 + i, 'head_sha': l['sha'], 'head_branch': st.get('release_branch', 'main'), 'path': '.github/workflows/release.yml',
                      'event': 'workflow_dispatch', 'conclusion': 'success', 'created_at': l['t']} for i, l in enumerate(laeufe)]
         elif u.path.endswith('/actions/workflows/ci.yml/runs'):
@@ -28,6 +29,10 @@ class H(BaseHTTPRequestHandler):
             H.ci_abfragen = H.ci_abfragen + 1 if st.get('ci_leer') else 0
             da = sha in st.get('ci_ok', []) and (not st.get('ci_leer') or H.ci_abfragen > st['ci_leer'])
             runs = [{'id': 2, 'head_sha': sha, 'head_branch': 'main', 'event': 'push', 'conclusion': 'success'}] if da else []
+        elif u.path.endswith('/approvals'):
+            # Freigaben eines Release-Laufs: „freigaben“ als Liste [Konto, Zustand, Umgebung]; ohne Angabe vom Inhaber „x“ freigegeben
+            body = json.dumps([{'state': z, 'user': {'login': k}, 'environments': [{'name': n}]} for k, z, n in st.get('freigaben', [['X', 'approved', 'produktion']])]).encode()
+            self.send_response(st.get('freigaben_status', 200)); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(body); return
         elif u.path.endswith('/actions/runs/2/jobs'):
             # Aufträge des CI-Laufs: „auftraege“ (nur für die Automatik von Bedeutung)
             jobs = [{'name': n, 'conclusion': c} for n, c in st.get('auftraege', [])]

@@ -860,8 +860,9 @@ switch ($action) {
             require_once __DIR__ . '/../module/qs/verfahren.php';
             [$d, $was] = with_lock('qs-dokumente', function () use ($b, $me) {
                 [$doc, $i, $d] = qs_vf_laden($b['doku'] ?? '');
-                qs_rev_pruefen($b, $d, 'Die Verfahrensdokumentation');
                 $heute = qs_heute(); $stamm = qs_stamm(); $dokumente = qs_doc('qs-dokumente')['liste'];
+                // Der Konflikt schickt den Eintrag mit: nur, was $me beim Lesen auch sieht (Kapitel 1.5)
+                qs_rev_pruefen($b, qs_vf_aus($d, qs_sichtbar($me, 'dokumente')['dokumente'], $stamm, $heute, $me), 'Die Verfahrensdokumentation');
                 if (!empty($b['ohneAenderung'])) {
                     $letzte = $d['fassungen'] ? $d['fassungen'][count($d['fassungen']) - 1] : null;
                     if ($letzte === null) throw new InvalidArgumentException('Es gibt noch keine freigegebene Fassung.');

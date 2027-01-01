@@ -27,10 +27,11 @@ from qs_hilfe import PW, check, ende, pdf, hochladen, roh, nutzer, anmelden, tex
 NUTZER = (('lisa', 'Lisa Lesen', 'viewer', 'Leserin-Konto-12', {'grant': ['qs.sehen']}),
           ('nina', 'Nina Nachweis', 'viewer', 'Nachweis-Konto-23', {'grant': ['qs.nachweis']}),
           ('vf', 'Vera Verfahren', 'viewer', 'Verfahr-Konto-77', {'grant': ['qs.verfahren_bearbeiten']}),
+          ('vfrei', 'Frida Freigabe', 'viewer', 'Fassung-Konto-88', {'grant': ['qs.verfahren_freigeben']}),
           ('bernd', 'Bernd Bearbeiter', 'editor', 'Bearbeit-Konto-34', {'grant': ['qs.bearbeiten']}),
           ('quinn', 'Quinn QMB', 'editor', 'Freigabe-Konto-56', {'grant': ['qs.freigeben']}))
 A, K, ids = nutzer(NUTZER)
-L, N, VF, Be, Q = K['lisa'], K['nina'], K['vf'], K['bernd'], K['quinn']
+L, N, VF, VFr, Be, Q = K['lisa'], K['nina'], K['vf'], K['vfrei'], K['bernd'], K['quinn']
 V = Client('198.51.100.20'); V.call('login', {'username': 'admin', 'password': PW})
 KAP = [{'id': '1.4', 'titel': 'Qualitätssicherung'}, {'id': '1.5', 'titel': 'Mitarbeiter'}, {'id': '1.5.1', 'titel': 'Gesundheitszeugnisse'},
        {'id': '1.50', 'titel': 'Sonstiges'}]
@@ -142,6 +143,9 @@ check('qs_verfahren ohne „bearbeiten“: Abweichung ohne Kennung und Titel des
 check('… mit „bearbeiten“ (Gegenprobe) genannt', 'Personalakte Beispiel' in V.call('qs_verfahren', raw=True)[2])
 st, r, raw = VF.call('qs_verfahren_abschnitt_save', {'doku': VD, 'teil': 'anwender', 'titel': 'Reisekosten', 'text': 'x', 'fertig': True}, raw=True)
 check('Antwort nach dem Speichern (verfahren_bearbeiten ohne „bearbeiten“): ebenso ohne', st == 200 and 'Personalakte Beispiel' not in raw and A15 not in raw)
+st, r_, raw = VFr.call('qs_verfahren_freigeben', {'doku': VD, 'rev': 1, 'grund': 'x'}, raw=True)
+check('Freigabe mit veraltetem Stand (409): mitgeschickter Eintrag ohne das 1.5-Dokument, für „bearbeiten“ mit', st == 409 and r_.get('eintrag') and 'Personalakte Beispiel' not in raw
+      and A15 not in raw and 'Personalakte Beispiel' in V.call('qs_verfahren_freigeben', {'doku': VD, 'rev': 1, 'grund': 'x'}, raw=True)[2], raw[:300])
 von_bis = f'&von={heute[:8]}01&bis={heute}&dokumente=1'
 zip_ = {n: zipfile.ZipFile(io.BytesIO(roh(c, f'qs_verfahren_export&doku={VD}{von_bis}')[1])).namelist() for n, c in (('vf', VF), ('admin', V))}
 check('ZIP für Prüfungen: ohne Dateien aus 1.5 für „verfahren_sehen“, mit für „bearbeiten“', not any('Akte-Beispiel' in x for x in zip_['vf'])
@@ -200,14 +204,16 @@ for abfrage in ('qs_ablage_export&alle=1', 'qs_ablage_export&kapitel=90&alle=1')
 H151, h151 = ordner('1.4', '1.5.1 Zeugnisse', 'Hand-Zeugnis.pdf')
 H14, h14 = ordner('1.4', 'Ablage Personal', 'Hand-Liste.pdf')
 hp = {n: hochladen(Be, H14, '', n, pdf(n), {'pfad': p})[1]['datei'] for n, p in (('Hand-Akte.pdf', 'Akten/1.5 Mitarbeiter'), ('Hand-150.pdf', 'Akten/1.50 Sonstiges'),
-                                                                                 ('Hand-Alt.pdf', 'Akten/alt_1.5 Mitarbeiter'), ('Hand-Kopie.pdf', 'Kopie von 1.5.1 Zeugnisse'))}
+                                                                                 ('Hand-Alt.pdf', 'Akten/alt_1.5 Mitarbeiter'), ('Hand-Kopie.pdf', 'Kopie von 1.5.1 Zeugnisse'),
+                                                                                 ('Hand-Punkt.pdf', 'Akten/1.5. Mitarbeiter'), ('Hand-Eng.pdf', '1.5.1.Zeugnisse'))}
 st, r = L.call('qs_start')
 check('Kapitel 1.4: Ordner „1.5.1 Zeugnisse“ fehlt für „ansehen“, „Ablage Personal“ bleibt', H151 not in [d['id'] for d in r['dokumente']]
       and H14 in [d['id'] for d in r['dokumente']])
 check('… Ordnerbaum „Ablage Personal“: „ansehen“ ohne „Akten/1.5 Mitarbeiter“, mit „Akten/1.50 Sonstiges“',
-      baum(L, H14) == ['Hand-150.pdf@Akten/1.50 Sonstiges', 'Hand-Liste.pdf@'] and len(baum(Be, H14)) == 5, (baum(L, H14), baum(Be, H14)))
+      baum(L, H14) == ['Hand-150.pdf@Akten/1.50 Sonstiges', 'Hand-Liste.pdf@'] and len(baum(Be, H14)) == 7, (baum(L, H14), baum(Be, H14)))
 for was, abruf in (('Datei im Ordner 1.5.1', 'qs_datei&id=' + h151), ('Datei im Unterordner 1.5', 'qs_datei&id=' + hp['Hand-Akte.pdf']),
-                   ('Datei im Unterordner „alt_1.5 …“', 'qs_datei&id=' + hp['Hand-Alt.pdf']), ('Datei im Unterordner „Kopie von 1.5.1 …“', 'qs_datei&id=' + hp['Hand-Kopie.pdf'])):
+                   ('Datei im Unterordner „alt_1.5 …“', 'qs_datei&id=' + hp['Hand-Alt.pdf']), ('Datei im Unterordner „Kopie von 1.5.1 …“', 'qs_datei&id=' + hp['Hand-Kopie.pdf']),
+                   ('Datei im Unterordner „1.5. …“', 'qs_datei&id=' + hp['Hand-Punkt.pdf']), ('Datei im Unterordner „1.5.1.Zeugnisse“', 'qs_datei&id=' + hp['Hand-Eng.pdf'])):
     check(f'Kapitel 1.4, {was}: „ansehen“ 403, „bearbeiten“ 200', roh(L, abruf)[0] == 403 and roh(Be, abruf)[0] == 200)
 namen = zipn(L, 'qs_ablage_export&kapitel=1.4&alle=1') + zipn(L, f'qs_archiv_zip&dok={H14}')
 check('… Ablage-Export und Ordner-ZIP für „ansehen“ ohne beide, mit „Hand-150“', 'Hand-Zeugnis' not in namen and 'Hand-Akte' not in namen and 'Hand-150' in namen, namen)

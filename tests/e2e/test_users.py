@@ -417,6 +417,8 @@ with sync_playwright() as p:
           and offen_[0].request.post_data_json.get('id') == cid, offen_ and offen_[0].request.post_data)
     offen_[0].fulfill(json={'ok': True, 'entfernt': 1, 'konto': {**konto_, 'einmalcode': 0, 'einmalcodeSeit': None}})
     z.wait_for_selector('#ka-meldung.st-ok')
+    for b_, h_ in ((1440, 900), (390, 844)):
+        z.set_viewport_size({'width': b_, 'height': h_}); z.locator('#ka-meldung').scroll_into_view_if_needed(); z.screenshot(path=os.path.join(SH, f'users_einmalcode_entfernt_{b_}.png'))
     check('… danach: Meldung „Einmalcode entfernt“, kein Einmalcode und kein Knopf mehr', 'Einmalcode entfernt' in z.inner_text('#ka-meldung')
           and 'Einmalcode' not in z.inner_text('#ka-status') and z.locator('[data-ka="einmalcode"]').count() == 0, z.inner_text('#ka'))
     konto_.update({'einmalcode': 1, 'zweiFaktorPflicht': True})
