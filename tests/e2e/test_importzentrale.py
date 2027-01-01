@@ -431,7 +431,7 @@ with sync_playwright() as p:
     a.click('#imp-ok'); a.wait_for_selector('#imp-ergebnis')
     check('VK-Gruppen übernommen (Windows-1252, Anführungszeichen)', next(x for x in doc('vkgruppen')['groups'] if x['nr'] == '1050')['name'] == 'Färse, HV, 4xD, Marke: "Testmarke"')
 
-    # Artikelstammdaten (Leser in admin.js, Stammdaten der Verwaltung)
+    # Artikelstammdaten (Leser in module/verwaltung/artikelstammdaten.js)
     a.click('[data-imp="liste"]'); datei('stammdaten', ARTIKEL_CSV); a.wait_for_selector('#imp-neu')
     t = a.inner_text('#view-importe')
     check('Artikel-Vorschau: 8 neu, 4 fehlerhafte Zeilen mit Nummer', a.inner_text('#imp-neu') == '8' and a.inner_text('#imp-fehler') == '4' and 'wek 19%' in t and 'Bezeichnung fehlt' in t, t[:600])

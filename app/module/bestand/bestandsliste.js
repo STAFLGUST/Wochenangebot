@@ -573,7 +573,7 @@
     if (!B.stand) { toast('Es ist noch kein Bestand übernommen.'); return; }
     const key = S.normCode(it.code);
     const a = stockItems().find((x) => S.normCode(x.code) === key)
-      || stockZeile({ code: it.code, name: (B.stammsatz(it.code) || {}).name || it.name, merkmale: '', kg: null, mhd: null, mhdKg: null, lots: [], incoming: [] }, -1, stockMaps());
+      || stockZeile({ code: it.code, name: (W.stammdaten.artikel(it.code) || {}).name || it.name, merkmale: '', kg: null, mhd: null, mhdKg: null, lots: [], incoming: [] }, -1, stockMaps());
     zeigeStockKarte(a);
   }
 

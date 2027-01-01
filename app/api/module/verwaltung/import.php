@@ -3,8 +3,8 @@ declare(strict_types=1);
 /* Importvertrag der Verwaltung – Schnittstelle zur Importzentrale (docs/plattform/schnittstellen/import.md).
    Daten der Verwaltung: Kunden, Kundengruppen, VK-Gruppen, Vertreter, Versandarten, Lieferanten und Artikelstammdaten.
 
-   Die Datei liest der Leser des Eigentümers im Browser (CSV: admin-verwaltung.js, Artikelstammdaten: admin.js) und
-   schickt die gelesenen Zeilen. Hier prüft der Server sie, vergleicht sie mit dem gespeicherten Stand (Vorschau) und
+   Die Datei liest der Leser des Eigentümers im Browser (CSV: admin-verwaltung.js, Artikelstammdaten:
+   module/verwaltung/artikelstammdaten.js) und schickt die gelesenen Zeilen. Hier prüft der Server sie, vergleicht sie mit dem gespeicherten Stand (Vorschau) und
    übernimmt sie (Übernahme, mit Protokoll). Die bisherigen Aktionen kunden_import, kundengruppen_save/vkgruppen_save/
    vertreter_save und master_save nutzen dieselben Funktionen – es gibt je Importart genau eine Prüf- und Speicherlogik.
    Wird von api/index.php geladen; Speicherzugriffe nur auf Dokumente der Verwaltung (regeln/datenverantwortung.toml). */
@@ -439,7 +439,7 @@ function stammdaten_speichern($articles, int $rev, array $me): array
     });
 }
 
-/* Der Leser (admin.js) liefert die vollständige neue Liste: bestehende Artikel mit ergänzter VK-Gruppe/GTIN plus neue
+/* Der Leser (artikelstammdaten.js) liefert die vollständige neue Liste: bestehende Artikel mit ergänzter VK-Gruppe/GTIN plus neue
    Artikel mit vorgeschlagenen Merkmalen – dieselbe Regel wie der Import unter Stammdaten → Artikelstammdaten. Hier: Prüfung
    (clean_master), Vergleich mit dem gespeicherten Stand und Revision (Grundlage des Lesers = gespeicherter Stand). */
 function stammdaten_import_vorschau(array $e, array $me): array

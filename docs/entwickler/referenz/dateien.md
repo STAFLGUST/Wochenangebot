@@ -569,6 +569,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | --- | --- | --- |
 | `angebotskategorien.css` | verwaltung | Verwaltung → Angebotskategorien (app/module/verwaltung/angebotskategorien.js) und Hinweise im Angebotseditor (Gruppen ohne Angebotskategorie, admin.js renderGroups). |
 | `angebotskategorien.js` | verwaltung | Verwaltung → Angebotskategorien (Stammdaten, Inhaber 05.11.2026) Angebotskategorien sind die Abschnitte des Angebots (z. |
+| `artikelstammdaten.js` | verwaltung | STAFL-Plattform · Verwaltung · Ansicht „Artikelstammdaten“ im Eingabebereich Stammdaten je Artikelnummer |
 
 ## `dashboard/`
 
