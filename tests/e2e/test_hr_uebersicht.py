@@ -346,7 +346,7 @@ check('weiterer Gleittag: 409 (Rest schon beantragt)', L.call('hr_antrag', {'art
 offen = [a for a in P.call('hr_verwaltung&jahr=' + str(Y))[1]['offen'] if a['id'] == GA]
 check('Personalstelle/Genehmiger sehen den Gleittage-Rest am Antrag', offen and offen[0]['art'] == 'G' and offen[0]['gleitKonto']['rest'] == 1, offen)
 check('Gleittag-Antrag zurückziehen', L.call('hr_antrag_zurueckziehen', {'id': GA})[0] == 200 and L.call('hr_start&jahr=' + str(Y))[1]['gleitKonto']['verfuegbar'] == 1)
-OKT = montag(Y, 10)
+OKT = montag(Y, 10, 2)   # zweite Woche: der 03.10. ist Feiertag und zählt nicht als Gleittag
 st, r = P.call('hr_eintrag_save', {'person': PL, 'art': 'G', 'von': iso(OKT), 'bis': iso(OKT + dt.timedelta(days=1))})
 check('Personalstelle trägt auch über das Konto hinaus ein – mit Hinweis', st == 200 and 'steht damit bei -1 Tagen' in (r.get('hinweis') or ''), r)
 P.call('hr_eintrag_save', {'id': r['eintrag']['id'], 'stornieren': True})
