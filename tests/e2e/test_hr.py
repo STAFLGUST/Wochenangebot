@@ -1578,7 +1578,8 @@ UE_AUTO[0] = False
 falsch_ = [P.call('hr_einstellungen_save', {**EINST_, 'ueberziehenMax': w_})[0] for w_ in (-1, 31, 1.25, '4', None)]
 check('Überziehen einstellen: 422 bei -1, 31, 1,25, Text, leer', falsch_ == [422] * 5, falsch_)
 check('… ohne Personalrecht 403', L.call('hr_einstellungen_save', {**EINST_, 'ueberziehenMax': 5})[0] == 403)
-st, r = P.call('hr_einstellungen_save', {**EINST_, 'ueberziehenMax': 2})
+# Planungsjahr = Y an jedem Tag (Standard 01.10.–31.01.: vor dem 01.10. wird das laufende Jahr geplant)
+st, r = P.call('hr_einstellungen_save', {**EINST_, 'ueberziehenMax': 2, 'planung': {**PLAN_T, 'vertretungPflicht': False}})
 check('… höchstens 2 Tage gespeichert, Protokoll', st == 200 and r['ueberziehenMax'] == 2
       and 'Resturlaub überziehen höchstens 2 Tage' in json.dumps(A.call('log')[1], ensure_ascii=False), r.get('ueberziehenMax'))
 kf_ = F.call(f'hr_start&jahr={Y}')[1]['konto']
@@ -1623,7 +1624,7 @@ for id_ in neue_offen(VOR_UE):
     P.call('hr_eintrag_save', {'id': id_, 'stornieren': True})
 rev = P.call('mitarbeiter_hr')[1]['rev']
 hr(ids['fritz'], jahr=Y, anspruch=kf_['anspruch'], uebertrag=kf_['uebertrag'])
-assert P.call('hr_einstellungen_save', {**EINST_, 'ueberziehenMax': 4})[0] == 200
+assert P.call('hr_einstellungen_save', {**EINST_, 'ueberziehenMax': 4, 'planung': {**PLAN_STD, 'vertretungPflicht': False}})[0] == 200
 UE_AUTO[0] = True
 
 # ── Feste Vertretung aus den Stammdaten (nicht änderbar, muss da sein) und optionale zusätzliche Vertretung;
@@ -1726,7 +1727,7 @@ check('Urlaub am Stück: Standard höchstens 15 Arbeitstage', v_am.get('amStueck
 falsch_ = [P.call('hr_einstellungen_save', {**EINST_AM, 'amStueckMax': w_})[0] for w_ in (-1, 61, 2.5, '15', None)]
 check('… einstellen: 422 bei -1, 61, 2,5, Text, leer; ohne Personalrecht 403', falsch_ == [422] * 5
       and L.call('hr_einstellungen_save', {**EINST_AM, 'amStueckMax': 10})[0] == 403, falsch_)
-assert P.call('hr_einstellungen_save', {**EINST_AM, 'planung': {**PLAN_AM, 'vertretungPflicht': False}})[0] == 200
+assert P.call('hr_einstellungen_save', {**EINST_AM, 'planung': {**PLAN_AM, 'start': PLAN_T['start'], 'stichtag': PLAN_T['stichtag'], 'vertretungPflicht': False}})[0] == 200   # Planungsjahr = Y an jedem Tag
 AM1 = montag(Y + 1, 9, 1); AM_FR = AM1 - dt.timedelta(days=3); AM3 = AM1 + dt.timedelta(days=18)   # Mo Woche 1 bis Fr Woche 3 = 15 Arbeitstage
 st, r = P.call('hr_eintrag_save', {'person': PE, 'art': 'U', 'von': iso(AM1), 'bis': iso(AM3)})
 AM_BLOCK = r['eintrag']['id'] if st == 200 else None

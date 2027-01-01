@@ -309,7 +309,8 @@ for name, b in (('in der Zukunft', {'datum': tag(1)}), ('ohne Datum', {'datum': 
 check('Nachweis: unbekannte Prüfung 404', Be.call('qs_nachweis_save', {**NW, 'pruefung': 'pnix'})[0] == 404)
 st, r = Be.call('qs_nachweis_save', NW)
 n1 = r.get('nachweis', {})
-naechstes = (HEUTE - datetime.timedelta(days=1)).replace(year=HEUTE.year + 1) if not (HEUTE - datetime.timedelta(days=1)).strftime('%m-%d') == '02-29' else None
+GESTERN = HEUTE - datetime.timedelta(days=1)   # am 01.01. im Vorjahr
+naechstes = GESTERN.replace(year=GESTERN.year + 1) if GESTERN.strftime('%m-%d') != '02-29' else None
 check('Nachweis erfasst: durchgeführt von = Name, nächste Fälligkeit in einem Jahr (grün)', st == 200 and n1['durch'] == 'Bernd Bearbeiter' and r['pruefung']['faellig']['letzter'] == tag(-1)
       and (naechstes is None or r['pruefung']['faellig']['naechste'] == naechstes.isoformat()) and r['pruefung']['faellig']['ampel'] == 'gruen' and r['pruefung']['faellig']['offen'] is False, r)
 st, r = Be.call('qs_nachweis_save', {'pruefung': p2['id'], 'datum': '2024-11-30', 'ergebnis': 'io'})
