@@ -71,7 +71,7 @@ Mitarbeiteranmeldung dort abschalten (Roadmap 8); HSTS der Kundendomain auf ein 
   Konten von Administratoren nur in der Konsole, nach Beförderungen `konten.sh gruppe-abgleichen <name>`. **Entscheidung:** Unter der zentralen Anmeldung bietet die Verwaltung kein Passwort der
   Anwendung mehr an (der Server lehnt es dort ab) – es gibt nur noch das Passwort von Keycloak. Die gespeicherten Passwörter
   der Anwendung bleiben unverändert für den Notzugang (`deploy/notzugang.sh`, Notfall-Administrator:
-  `deploy/passwort-zuruecksetzen.sh`). Zweiter Faktor und Passkeys bleiben beim Setzen erhalten; zurücksetzen nur in der
+  `deploy/passwort-zuruecksetzen.sh`). Zweiter Faktor und Passkeys bleiben beim Setzen erhalten, laufende Sitzungen enden; zurücksetzen nur in der
   Konsole (`konten.sh zuruecksetzen`, nach persönlicher Prüfung).
 - **Neue Mitarbeiter:** Mitarbeiterkonto im Eingabebereich anlegen, dann `konten.sh einladen <name> <e-mail> <vorname>
   <nachname>` – Mail mit Link (72 Std.), das Passwort legt der Mitarbeiter selbst fest. Einmalig vorher
@@ -98,8 +98,8 @@ Mitarbeiteranmeldung dort abschalten (Roadmap 8); HSTS der Kundendomain auf ein 
   bekommen Ablauf und Einstellung über `realm-mitarbeiter.json`. Ohne E-Mail-Adresse oder bei ausgeschalteter Funktion wie
   bisher: `konten.sh startpasswort <name>` (wer einen zweiten Faktor hat, braucht ihn weiter, danach eigenes Passwort) oder
   Verwaltung → Mitarbeiter → „Zentrale Anmeldung“.
-  Handy oder Passkey verloren: nach persönlicher Prüfung `konten.sh zuruecksetzen <name>` (löscht Einmalcode und
-  Passkeys, meldet überall ab, neues Startpasswort). Konten nie löschen und neu anlegen – die Verknüpfung mit dem
+  Handy oder Passkey verloren: nach persönlicher Prüfung `konten.sh zuruecksetzen <name>` (neues Startpasswort,
+  löscht Einmalcode und Passkeys, meldet überall ab). Konten nie löschen und neu anlegen – die Verknüpfung mit dem
   Mitarbeiterkonto hängt an der Keycloak-Kennung.
 - **Design der Anmeldeseite** (seit 22.10.2026): Theme `stafl` in `deploy/anmeldung/theme/` (Plattform-Design „C2“ seit
   10.11.2026 – vorher „Liquid Glass“ –, STAFL-Logo, Schrift Geist, deutsche Texte), per Volume in Keycloak. Aktiv mit `sh deploy/anmeldung/konten.sh design-setzen`

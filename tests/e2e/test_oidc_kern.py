@@ -141,6 +141,15 @@ check('Inaktivität: erneute Anmeldung verlangt', k['st'] == 403 and k['code'] =
 time.sleep(1.1)
 m = anfrage(ck, 'sub-erika', 'kc3', tok, vor=0)
 check('… nach erneuter Anmeldung: neues Token, das alte 403', neues_token(m, tok), m)
+# Neues Passwort bzw. Einmalcode entfernt (konten_abmelden): auch ohne Antwort von Keycloak gelten die Sitzungen der Person nicht weiter, andere schon
+n1 = anfrage(ck, 'sub-erika', 'kc3', m['csrf'], vor=0)
+v1 = anfrage('', 'sub-vera', 'kc-vera', '')
+erg = php("echo json_encode([konten_abmelden(users_load()[0]), array_values(array_unique(array_column(store_read('sitzungen'), 'uid')))]);")
+check('Abmelden nach neuem Passwort: Keycloak nicht erreichbar gemeldet, Sitzungen der Person aus dem Register, fremde bleiben', erg == '[false,["u2"]]', erg)
+n2 = anfrage(n1['cookie'], 'sub-erika', 'kc3', n1['csrf'], vor=5)
+check('… laufende Sitzung verlangt eine neue Anmeldung', n2['st'] == 403 and n2['code'] == 'reauth_required', (n1, n2))
+v2 = anfrage(v1['cookie'], 'sub-vera', 'kc-vera', v1['csrf'])
+check('… andere Person arbeitet weiter', v2['st'] == 200, (v1, v2))
 shutil.rmtree(DATEN, ignore_errors=True)
 
 ok = sum(res)

@@ -166,6 +166,9 @@ print(max(16, -(-int(m.group(1)) // 4) * 4) if m else 16)' 2>/dev/null) || min=1
   # kc läuft rechts der Pipe in einer Unterschale, sein Abbruch beendet nur diese – sonst stünde unten ein nie gesetztes Passwort
   passwort_json "$sp" true | kc update "users/$spid/reset-password" -r "$REALM" -n -f - >/dev/null || exit 1
   echo "Konto '$1' – Startpasswort (nur jetzt sichtbar, persönlich weitergeben): $sp"
+  # Keycloak beendet laufende Sitzungen bei einem neuen Passwort nicht selbst
+  kc create "users/$spid/logout" -r "$REALM" >/dev/null
+  echo "Laufende Sitzungen beendet, überall abgemeldet."
   echo "Bei der ersten Anmeldung: eigenes Passwort festlegen (Einmalcode nur bei Pflicht-Konten)."
 }
 
@@ -178,14 +181,15 @@ startpasswort_neu() {
 zuruecksetzen() { # nur nach persönlicher Prüfung der Person: Einmalcode und Passkeys löschen, neues Startpasswort
   [ $# -eq 1 ] || abbruch "Aufruf: konten.sh zuruecksetzen <benutzername>"
   name_pruefen "$1"; id=$(nutzer_id_pflicht "$1")
-  kc create "users/$id/logout" -r "$REALM" >/dev/null
+  # Reihenfolge: erst das neue Passwort, dann die Faktoren löschen, zuletzt noch einmal überall abmelden
+  neues_startpasswort "$1"
   liste_cred=$(kc get "users/$id/credentials" -r "$REALM" --fields id,type --format csv --noquotes)
   for z in $liste_cred; do
     case "${z#*,}" in otp|webauthn|webauthn-passwordless) kc delete "users/$id/credentials/${z%%,*}" -r "$REALM" >/dev/null ;; esac
   done
   kc update "users/$id" -r "$REALM" -s 'requiredActions=["UPDATE_PASSWORD"]' >/dev/null
+  kc create "users/$id/logout" -r "$REALM" >/dev/null
   echo "Konto '$1': Einmalcode und Passkeys gelöscht, überall abgemeldet."
-  neues_startpasswort "$1"
 }
 
 passkey() {

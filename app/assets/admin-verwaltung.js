@@ -218,14 +218,14 @@
       body.aendern = $('#user-body [name="ka_aendern"]').checked;
       if (body.passwort.length < 12) { m.textContent = 'Das Passwort muss mindestens 12 Zeichen lang sein.'; m.classList.add('form-err'); return; }
     }
-    if (was === 'einmalcode' && !(await confirmBox('Einmalcode entfernen?', `Der Einmalcode von „${esc(wer)}“ wird in der zentralen Anmeldung gelöscht; Passwort und Passkeys bleiben. ${kaKonto && kaKonto.zweiFaktorPflicht
+    if (was === 'einmalcode' && !(await confirmBox('Einmalcode entfernen?', `Der Einmalcode von „${esc(wer)}“ wird in der zentralen Anmeldung gelöscht; Passwort und Passkeys bleiben. Laufende Sitzungen enden. ${kaKonto && kaKonto.zweiFaktorPflicht
       ? 'Der zweite Faktor ist für dieses Konto Pflicht: Bei der nächsten Anmeldung wird ein neuer Einmalcode oder Passkey eingerichtet.'
       : 'Danach meldet sich der Mitarbeiter nur mit dem Passwort an, bis er wieder einen zweiten Faktor einrichtet.'}`, 'Entfernen', true))) return;
     if (knopf) knopf.disabled = true;
     try {
       const r = await api('anmeldekonto_aendern', { body });
-      const text = was === 'passwort' ? ((r.temporaer ?? body.aendern) ? 'Passwort gesetzt – bitte persönlich weitergeben; bei der ersten Anmeldung legt der Mitarbeiter ein eigenes fest.' : 'Passwort gesetzt.')
-        : was === 'link' ? `Mail mit Link an ${r.an} geschickt (${72} Stunden gültig).` : was === 'entsperren' ? 'Konto entsperrt.' : was === 'einmalcode' ? 'Einmalcode entfernt.' : kaAngelegtText(r);
+      const text = was === 'passwort' ? ((r.temporaer ?? body.aendern) ? 'Passwort gesetzt – bitte persönlich weitergeben; bei der ersten Anmeldung legt der Mitarbeiter ein eigenes fest. Laufende Sitzungen sind beendet.' : 'Passwort gesetzt, laufende Sitzungen sind beendet.')
+        : was === 'link' ? `Mail mit Link an ${r.an} geschickt (${72} Stunden gültig).` : was === 'entsperren' ? 'Konto entsperrt.' : was === 'einmalcode' ? 'Einmalcode entfernt, laufende Sitzungen sind beendet.' : kaAngelegtText(r);
       if (editUid !== body.id) { toast(`${wer}: ${text}`, 7000); return; }   // inzwischen einen anderen Mitarbeiter geöffnet: sein Fenster bleibt, wie es ist
       kaZeigen(r.konto);
       m.classList.add(r.einladungFehler ? 'st-warn' : 'st-ok');

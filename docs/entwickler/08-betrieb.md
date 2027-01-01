@@ -116,7 +116,8 @@ Schritte im Einzelnen:
    `deploy/release-modus-einrichten.sh`) `deploy/freigabe-einspielen.sh` auf.
 5. **`freigabe-einspielen.sh`** fragt die GitHub-API mit einem nur lesenden Token (`GITHUB_TOKEN_LESEN` in `.env`) nach
    dem neuesten erfolgreichen Release-Lauf auf `main` (selbst nach Startzeit ausgewählt, nicht der erste Eintrag der
-   Antwort), prüft erneut die CI (bei leerer Antwort bis zu dreimal, dann nächster Versuch beim nächsten Lauf) und dass der
+   Antwort), prüft erneut die CI (bei leerer Antwort bis zu dreimal, dann nächster Versuch beim nächsten Lauf), die Freigabe
+   dieses Laufs in der Umgebung `produktion` (Konto `FREIGABE_KONTO` in `.env`, sonst der Besitzer aus `GITHUB_REPO`) und dass der
    Commit auf `main` liegt. Ein abgelehnter oder zurückgenommener Commit steht in
    `.release-abgelehnt` und wird nicht erneut versucht (erneut versuchen und Verhalten beim Notfall-Rückfall:
    [`docs/release-freigabe.md`](../release-freigabe.md#notfall-rückfall-von-hand-deployrelease-zuruecksh)).
@@ -284,8 +285,8 @@ ohne SSH-Tunnel. Benutzernamen wie im Eingabebereich.
 | `verwaltung` | einmalig: dauerhaftes Verwaltungskonto statt Start-Konto |
 | `anlegen <name> <e-mail> <vorname> <nachname>` | Konto mit Startpasswort (einmal angezeigt) |
 | `einladen <name> <e-mail> <vorname> <nachname>` / `einladen <name>` | Konto anlegen und Einladungsmail (Link 72 Std.) / erneut senden |
-| `startpasswort <name>` | neues Startpasswort |
-| `zuruecksetzen <name>` | zweiten Faktor (Einmalcode, Passkeys) löschen, überall abmelden, neues Startpasswort |
+| `startpasswort <name>` | neues Startpasswort, überall abmelden |
+| `zuruecksetzen <name>` | neues Startpasswort, dann zweiten Faktor (Einmalcode, Passkeys) löschen und überall abmelden |
 | `passkey <name>` | bei der nächsten Anmeldung Passkey einrichten |
 | `sperren <name>` / `entsperren <name>` | deaktivieren und überall abmelden / Sperre (auch nach Fehlversuchen) aufheben |
 | `pruefen <name>` | nur lesend: Ursachen von Anmeldeproblemen |

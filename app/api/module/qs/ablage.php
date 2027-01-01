@@ -526,10 +526,11 @@ function qs_import_bereich_name(string $name, array $kap): ?string
     foreach ($kap as $id => $k) if (!empty($k['bereich']) && qs_import_exakt($name, $k)) return (string)$id;
     return null;
 }
-/* Darf der gemeinsame erste Ordner wegfallen? Nicht mit Kapitelnummer, „_“/„alt“ vorn oder dem Namen eines Bereichs (der gilt dann) */
+/* Darf der gemeinsame erste Ordner wegfallen? Nicht mit Kapitelnummer, „_“/„alt“ vorn oder dem Namen eines Bereichs (der gilt dann).
+   Auch nicht mit geschützter Nummer („1.5_Mitarbeiter“): Der Schutz hängt am Ordnernamen im pfad der Dateien */
 function qs_import_weglassbar(string $name, array $kap): bool
 {
-    return $name !== '' && !preg_match(QS_KAPITEL_RE, $name) && !preg_match(QS_FREMD_RE, $name) && qs_import_bereich_name($name, $kap) === null;
+    return $name !== '' && !qs_name_geschuetzt($name) && !preg_match(QS_KAPITEL_RE, $name) && !preg_match(QS_FREMD_RE, $name) && qs_import_bereich_name($name, $kap) === null;
 }
 /* Ordnernamen ab dem obersten Ordner. Die Wurzel ($A['wurzel']) fällt weg, außer sie gehört laut Antwort in einen Bereich (art kapitel/neu:
    dann ist sie selbst der oberste Ordner mit dieser Zuordnung). Ohne Antwort fällt sie weg, Kapitelordner darin bleiben aber offen.

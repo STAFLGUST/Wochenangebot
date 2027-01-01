@@ -29,6 +29,8 @@ case "$1 $2" in
   "get clients/id-"*)
     c=${2#clients/id-}; c=${c%%/*}
     case "$2" in */protocol-mappers/models) cat "$KC_DIR/mapper-$c" ;; *) cat "$KC_DIR/client-$c" ;; esac ;;
+  "update users/abc-123/reset-password") cat > "$KC_DIR/passwort" ;;
+  "update users/abc-123"|"create users/abc-123/logout"|"delete users/abc-123/credentials/"*) ;;
   *) echo "unerwartet: $*" >&2; exit 1 ;;
 esac
 SH
@@ -114,6 +116,16 @@ AUS=$(sh "$REPO/deploy/anmeldung/konten.sh" pruefen 2>&1) && CODE=0 || CODE=$?
 ok "ohne Namen: Aufrufhinweis" '[ $CODE = 1 ] && echo "$AUS" | grep -q "Aufruf: konten.sh pruefen <benutzername>"'
 AUS=$(sh "$REPO/deploy/anmeldung/konten.sh" pruefen 'x; rm -rf /' 2>&1) && CODE=0 || CODE=$?
 ok "ungültiger Name abgelehnt, bevor Keycloak gefragt wird" '[ $CODE = 1 ] && echo "$AUS" | grep -q "Benutzername:"'
+
+# Neues Startpasswort und Zurücksetzen: Sitzungen enden; das neue Passwort steht vor dem Löschen des zweiten Faktors
+aendernd() { grep -E "^(update|create|delete) " "$T/kc/aufrufe" | sed "s/ -[a-z] .*//" | tr '\n' '|'; }
+printf 'o-1,otp\np-1,password\nw-1,webauthn\n' > "$T/kc/faktoren"
+: > "$T/kc/aufrufe"
+AUS=$(sh "$REPO/deploy/anmeldung/konten.sh" startpasswort admin 2>&1) && CODE=0 || CODE=$?
+ok "startpasswort: Passwort gesetzt, danach überall abgemeldet" '[ $CODE = 0 ] && echo "$AUS" | grep -q "weitergeben): " && [ "$(aendernd)" = "update users/abc-123/reset-password|create users/abc-123/logout|" ]'
+: > "$T/kc/aufrufe"
+AUS=$(sh "$REPO/deploy/anmeldung/konten.sh" zuruecksetzen admin 2>&1) && CODE=0 || CODE=$?
+ok "zuruecksetzen: erst das Passwort, dann die Faktoren, zuletzt abmelden" '[ $CODE = 0 ] && [ "$(aendernd)" = "update users/abc-123/reset-password|create users/abc-123/logout|delete users/abc-123/credentials/o-1|delete users/abc-123/credentials/w-1|update users/abc-123|create users/abc-123/logout|" ]'
 
 AUS=$(cat "$T/kc/aufrufe")
 ok "Verwaltungspasswort nur über die Umgebung (KC_CLI_PASSWORD), nie als Argument in der Prozessliste" '[ -n "$AUS" ] && ! grep -q -e test-nur-lokal -e --password -e "ohne KC_CLI_PASSWORD" "$T/kc/aufrufe"'

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Integrationstest des Release-Modus (deploy/freigabe-einspielen.sh) – komplett lokal:
 # eigenes Git-„origin“, GitHub-API-Ersatz, PHP-Testserver als Live-Seite, echte Datensicherung.
-# Prüft: kein Release → nichts passiert; freigegebener Commit geht live; defekter Release wird erkannt und
+# Prüft: kein Release → nichts passiert; Release-Lauf ohne Freigabe des Inhabers → nichts eingespielt; freigegebener Commit geht live; defekter Release wird erkannt und
 # automatisch zurückgesetzt (und nicht erneut versucht); Release ohne CI und Commit außerhalb von main werden nicht eingespielt;
 # neuester Release-Lauf nach Startzeit (auch bei unsortierter Antwort), nie automatisch auf einen älteren Stand;
 # Sicherung mit dem Skript und dem Werkzeug der Dateiablage des neuen Commits; Anwendungs-Image wird nur bei Änderungen unter deploy/image/ (und aktiver
@@ -94,6 +94,22 @@ kopf() { git -C "$B" rev-parse HEAD; }
 st() { python3 -c "import json,sys; t=open('$B/daten/deployment.php').read(); print(json.loads(t[t.index(chr(10))+1:]).get('$1'))"; }
 
 lauf; ok "kein Release: nichts passiert" '[ "$(kopf)" = "$A_SHA" ]'
+
+# Erfolgreicher Release-Lauf und grüne CI, aber keine gültige Freigabe: nichts einspielen, nicht dauerhaft sperren
+ohne_freigabe() { # Beschreibung, freigaben
+  printf '{"release":"%s","ci_ok":["%s"],"freigaben":%s}' "$G_SHA" "$G_SHA" "$2" > "$T/state.json"
+  lauf || true
+  ok "$1: nicht eingespielt" '[ "$(kopf)" = "$A_SHA" ] && [ "$(st ok)" = False ] && grep -q "ohne Freigabe von" "$T/out.txt" && [ ! -e "$B/.release-abgelehnt" ]'
+}
+ohne_freigabe "Release-Lauf ohne Freigabe" '[]'
+ohne_freigabe "Freigabe durch ein anderes Konto" '[["fremd","approved","produktion"]]'
+ohne_freigabe "abgelehnt statt freigegeben" '[["x","rejected","produktion"]]'
+ohne_freigabe "Freigabe einer anderen Umgebung" '[["x","approved","updates"]]'
+echo 'FREIGABE_KONTO=chef' >> "$B/.env"
+ohne_freigabe "FREIGABE_KONTO gesetzt: Freigabe des Repository-Besitzers zählt nicht mehr" '[["x","approved","produktion"]]'
+sed -i '/^FREIGABE_KONTO=/d' "$B/.env"
+printf '{"release":"%s","ci_ok":["%s"],"freigaben_status":403}' "$G_SHA" "$G_SHA" > "$T/state.json"
+lauf || true; ok "Freigaben nicht abrufbar: nicht eingespielt" '[ "$(kopf)" = "$A_SHA" ] && grep -q "GitHub-API nicht erreichbar" "$T/out.txt"'
 
 printf '{"release":"%s","ci_ok":["%s"]}' "$G_SHA" "$G_SHA" > "$T/state.json"
 lauf; ok "freigegebener Commit geht live" '[ "$(kopf)" = "$G_SHA" ] && [ "$(st ok)" = True ]'
