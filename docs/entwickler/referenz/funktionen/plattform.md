@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-147 Dateien, 1498 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+149 Dateien, 1520 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -2341,6 +2341,18 @@ _Aufteilung der E2E-Testgruppen auf CI-Aufträge (tests/run_e2e.py_
 
 - `ok(name, cond, info)`
 
+## `tests/unit/test_struktur.py`
+
+_Tests für werkzeuge/struktur.py (GR-114)._
+
+- `setUp()`
+- `git(*args)`
+- `sichern(text)`
+- `schreiben(name, text)`
+- `lauf(*args, ziel)`
+- `treffer(name, text, *args)`
+- `register(text)`
+
 ## `werkzeuge/asset_versionen.py`
 
 _Einbindungen der Skripte und Stylesheets in den HTML-Seiten unter app/ und dashboard/ prüfen._
@@ -2558,6 +2570,26 @@ _Regelwerk der STAFL-Plattform prüfen und Änderungsfolgen ermitteln (nur Pytho
 **Aufruf**
 
 - `main(argv)`
+
+## `werkzeuge/struktur.py`
+
+_Findet Werte im Code, die in Stammdaten oder zentrale Einstellungen gehören könnten. struktur.py suchen --ziel ._
+
+- `gewicht()`
+- `git(ziel, *args)`
+- `dateien(ziel)`
+- `neue_zeilen(ziel, basis)` – Liefert je Datei die Zeilennummern, die gegenüber dem gemeinsamen Stand mit basis neu sind.
+- `worte(name)`
+- `wert_lesen(text, start)` – Liest ab start bis zur schließenden Klammer, höchstens 4000 Zeichen.
+- `literale(wert)`
+- `kurz(text, laenge)`
+- `konstante_einordnen(name, wert)` – Liefert (Art, Hinweis) oder (None, Grund der Auslassung).
+- `datei_pruefen(name, text, listen, ausgelassen)`
+- `doppelte(listen)` – Meldet Listen, die in verschiedenen Dateien zu mindestens 80 % gleich sind.
+- `register_lesen(ziel, pfade)`
+- `suchen(a)`
+- `register(a)`
+- `main()`
 
 ## `werkzeuge/testdaten_erzeugen.py`
 

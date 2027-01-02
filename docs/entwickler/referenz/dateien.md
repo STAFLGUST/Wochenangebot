@@ -825,6 +825,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `datenverantwortung.toml` | plattform | Datenverantwortung: welchem Modul gehört welches Speicher-Dokument (app/api/storage.php)? Regel GR-101 |
 | `katalog.toml` | plattform | Katalog der verbindlichen Geschäfts- und Architekturregeln. |
 | `module.toml` | plattform | Modulregister der STAFL-Plattform – einzige Quelle für Module, Oberflächen, Zuständigkeiten und Code-Pfade. |
+| `stammdaten.toml` | plattform | Ausnahmen zu GR-114: Werte, die bewusst im Code bleiben. |
 | `wartung.toml` | plattform | Zustandsmodell je Oberfläche |
 
 ## `regeln/aktionen/`
@@ -1129,6 +1130,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_landmark.py` | plattform | LandMark-Abgleich im Container-Import |
 | `test_run_e2e_teile.py` | plattform | Aufteilung der E2E-Testgruppen auf CI-Aufträge (tests/run_e2e.py |
 | `test_speicher_gemerkt.py` | plattform | Gemerktes Lesen der Speicherschicht in beiden Speicherarten: tests/unit/speicher_gemerkt.php einmal mit Dateien und einmal mit SQLite (leerer Datenordner, mit deploy/datenbank.py migrate --offline umgestellt). |
+| `test_struktur.py` | plattform | Tests für werkzeuge/struktur.py (GR-114). |
 
 ## `werkzeuge/`
 
@@ -1149,4 +1151,5 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `qs_ablage_leser.py` | plattform | QM-System: „dateien“ an Ordnern und externen Dokumenten nur in den vier Lesern von app/api/module/qs/ablage.php lesen. |
 | `realm_produktion.py` | plattform | Realm „mitarbeiter“ für den Betrieb aus dem geprüften Test-Realm erzeugen (eine Quelle, kein Auseinanderlaufen). python3 werkzeuge/realm_produktion.py # schreibt deploy/anmeldung/realm-mitarbeiter.json python3 … |
 | `regeln.py` | plattform | Regelwerk der STAFL-Plattform prüfen und Änderungsfolgen ermitteln (nur Python-Standardbibliothek). python3 werkzeuge/regeln.py pruefen Alle Prüfungen (CI); Ausgang 1 bei Fehlern python3 werkzeuge/regeln.py betroffen … |
+| `struktur.py` | plattform | Findet Werte im Code, die in Stammdaten oder zentrale Einstellungen gehören könnten. struktur.py suchen --ziel . |
 | `testdaten_erzeugen.py` | plattform | Erzeugt Preise, Mengen und Termine der Testdaten unter tests/fixtures frei erfunden – ohne jeden Bezug zu echten Werten (GR-007). python3 werkzeuge/testdaten_erzeugen.py [--ordner tests/fixtures] Das Skript liest von … |

@@ -1360,6 +1360,7 @@ beschreibung = "Artikelstammdaten (Bezeichnung, Fleischart, Herkunft, Zustand, V
 | `schreiber` | Module, die es zusätzlich schreiben dürfen – nur über Funktionen des Eigentümers; Vermerk „Altbestand“ = heutige Querzugriffe, die beim Umzug in Module ersetzt werden |
 | `schutz` | `oeffentlich` (gefiltert an Besucher), `intern` (Mitarbeiter), `vertraulich` (Preise, Kontaktdaten; nur mit Recht), `geheim` (Hashes, Schlüssel, Sitzungen; nie in Antworten oder Protokollen) |
 | `historie` | wie frühere Stände gegen spätere Stammdatenänderungen geschützt sind (GR-106) |
+| `art`, `pflege` | nur bei Stammdaten und Einstellungen: Art und der eine Weg im Menü, auf dem der Betrieb die Angabe ändert (GR-114, geprüft von `werkzeuge/struktur.py register`) |
 | `dynamisch` | Name wird im Code berechnet und ist für die automatische Prüfung unsichtbar |
 
 `werkzeuge/regeln.py` prüft in der CI die Aufrufe `store_read`/`store_write`/`store_delete`/`with_lock` im Code gegen

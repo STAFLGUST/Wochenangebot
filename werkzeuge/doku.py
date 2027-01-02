@@ -266,7 +266,8 @@ def daten_md(rw) -> str:
         name = d["name"] + ("*" if d.get("dynamisch") else "")
         z.append(f"| `{md(name)}` | {md(module.get(d.get('eigentuemer'), {}).get('name', d.get('eigentuemer', '')))} | {d.get('schutz', '')} | "
                  f"{md(', '.join(d.get('leser', [])) or '–')} | {md(', '.join(d.get('schreiber', [])) or '–')} | "
-                 f"{md(d.get('beschreibung', ''))}" + (f" – Historie: {md(d['historie'])}" if d.get("historie") else "") + " |")
+                 f"{md(d.get('beschreibung', ''))}" + (f" – Pflege: {md(d['pflege'])}" if d.get("pflege") else "")
+                 + (f" – Historie: {md(d['historie'])}" if d.get("historie") else "") + " |")
     z += ["", "`*` Name wird im Code berechnet (z. B. je Monat oder je Angebot)."]
     return "\n".join(z).rstrip() + "\n"
 

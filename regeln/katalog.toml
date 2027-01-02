@@ -321,3 +321,16 @@ quelle = "Auftrag des Inhabers 30.12.2026"
 status = "verbindlich"
 version = 1
 seit = "2026-12-30"
+
+[[regel]]
+id = "GR-114"
+titel = "Stammdaten und Einstellungen: ein Pflegeort"
+beschreibung = "Jede Angabe, die der Betrieb ändern will, hat einen Eigentümer, einen Speicherort und einen Pflegeort. Listen, Fristen, Sätze, Schwellen, Texte, Empfänger und Firmenangaben stehen nicht fest im Code und nicht doppelt; Auswahllisten und Bezeichnungen liefert der Server. Keine Kunden-, Gruppen- oder Artikelnummer in einer Bedingung: der Datensatz bekommt ein Merkmal. Pflegeort und Art stehen am Dokument in regeln/datenverantwortung.toml (art, pflege), bewusste Ausnahmen mit Grund in regeln/stammdaten.toml. Die CI prüft nur neue und geänderte Zeilen (werkzeuge/struktur.py); der Altbestand wird Thema für Thema umgebaut."
+verantwortlich = "plattform"
+module = ["plattform", "verwaltung"]
+daten = ["stammdaten", "kundengruppen", "vkgruppen", "vertreter"]
+tests = ["datei:tests/unit/test_struktur.py"]
+quelle = "Auftrag des Inhabers 02.01.2027"
+status = "verbindlich"
+version = 1
+seit = "2027-01-02"

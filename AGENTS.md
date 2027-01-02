@@ -9,7 +9,8 @@ CI (`.github/workflows/ci.yml`), Branchschutz und den Release-Prozess (`.github/
 2. `regeln/` – maschinenlesbar, von der CI geprüft (`python3 werkzeuge/regeln.py pruefen`):
    `katalog.toml` (Geschäfts- und Architekturregeln GR-xxx mit Tests), `module.toml` (Modulregister, Oberflächen,
    Code-Pfade, Agenten, koordinationspflichtige Bereiche), `datenverantwortung.toml` (Eigentümer jedes
-   Speicher-Dokuments), `berechtigungen.toml` (Recht → Modul), `wartung.toml` (Entwicklung/Freigabe/Wartung).
+   Speicher-Dokuments), `berechtigungen.toml` (Recht → Modul), `wartung.toml` (Entwicklung/Freigabe/Wartung),
+   `stammdaten.toml` (Werte, die bewusst im Code bleiben).
 3. `docs/plattform/` – Zielarchitektur und Entscheidungen; `docs/architektur.md` – was heute wo liegt.
 
 ## Sicherheitsgrenzen und Grundregeln
@@ -77,6 +78,30 @@ Einstieg für neue Entwickler und Agenten: `docs/entwickler/README.md` (Schnells
   Bedarf neu auf: `python3 werkzeuge/lernen.py aufzeichnen`. Anleitung: `tests/lernen/LIESMICH.md`.
 - **GR-113 Virenprüfung:** Hochgeladene Dateien speichert ein Modul nur über `ablage_teil()` – dort prüft ClamAV jede Datei vorher.
   Kein zweiter Weg, keine Ausnahme je Modul. Einzelheiten: `docs/plattform/modul-sicherheit.md`, Abschnitt 13.
+- **GR-114 Ein Pflegeort:** siehe nächster Abschnitt.
+
+<!-- programmstruktur:anfang -->
+## Stammdaten und Einstellungen (GR-114)
+
+Was der Betrieb ändern will, ändert er selbst, an einer Stelle, und es wirkt überall. Ausführlich: Skill `programmstruktur`.
+
+Vor dem ersten Code einer neuen Funktion beantworten: **Wo wird diese Angabe gepflegt?**
+
+- Listen, Fristen, Sätze, Schwellen, Texte, Empfänger und Firmenangaben stehen in Stammdaten oder Einstellungen, nicht im Code.
+- Erst prüfen, ob es den Stammsatz schon gibt. Ein Feld mehr ist besser als eine neue Liste.
+- Neue Angaben, die mehrere Module brauchen, werden unter „Verwaltung“ gepflegt. Fachseiten zeigen den Wert und verlinken dorthin.
+- Der Server liefert Auswahllisten und Bezeichnungen. Oberfläche, Export, Druck und Mail halten keine Kopie.
+- Keine Kunden-, Gruppen- oder Artikelnummer und kein Name in einer Bedingung. Dafür bekommt der Datensatz ein Merkmal.
+- Bestätigte Vorgänge behalten ihre Werte (GR-106). Werte mit Stichtag haben „gültig ab“.
+- Benutzte Einträge werden abgeschaltet, nicht gelöscht.
+- Jede Änderung braucht ein Recht (GR-103) und steht mit altem und neuem Wert im Protokoll.
+- Technische Grenzen, Mindestschutz und Programmzustände bleiben im Code.
+- Stammdaten und Einstellungen bekommen im selben PR `art`, `pflege` und `historie` in `regeln/datenverantwortung.toml`.
+  Bewusste Ausnahmen kommen mit Grund in `regeln/stammdaten.toml`.
+
+Prüfen: `python3 werkzeuge/struktur.py register` und `python3 werkzeuge/struktur.py suchen --basis origin/main --streng`.
+Die zweite Prüfung meldet nur neue und geänderte Zeilen.
+<!-- programmstruktur:ende -->
 
 ## Arbeiten mit mehreren Agenten
 
