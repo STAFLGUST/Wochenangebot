@@ -481,6 +481,9 @@ angemeldete Kunden mit Freischaltung bzw. Mitarbeiter mit `angebot.zugang`, die 
 Die Übersicht der Änderungen nennt Kundenpreise: in der Vorschau (`versand_vorschau`) erscheint sie nur mit
 `modul_zugang_frei($me, 'angebot')`, sonst kommt die Vorschau ohne Übersicht mit `hinweis` (die E-Mail an den Kunden enthält
 sie trotzdem – er sieht nur sein eigenes Angebot).
+**Angebot als PDF im CRM (Entscheidung des Inhabers 02.01.2027):** Das Wochen- oder Kundenangebot eines Kunden als PDF ansehen und senden
+verlangt zusätzlich `angebot.zugang` (`crm_angebot_pdf_recht`). Ohne diesen Zugang bleibt der Link. Interessenten bekommen das öffentliche
+Wochenangebot, dafür ist der Zugang nicht nötig.
 
 **Abgeleitete Angaben hängen am selben Recht wie die Angabe selbst.** Unterdrückt eine Antwort eine Zahl, weil das Recht
 fehlt, darf sie auch nicht als Summe, Zähler, Warnhinweis, Sortierung oder Fehlertext wieder auftauchen – wer die Anfrage
