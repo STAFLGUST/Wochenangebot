@@ -122,6 +122,7 @@ auswendig kennen, aber pflegen:
 | `regeln/module.toml` | Module, Oberflächen, Pfade, Agenten, Testgruppen, koordinationspflichtige Bereiche | `werkzeuge/regeln.py` |
 | `regeln/aktionen/*.toml` | jede API-Aktion | `werkzeuge/regeln.py erzeugen` → `lib/aktionen-liste.php` |
 | `regeln/datenverantwortung.toml` | Eigentümer und Querzugriffe je Dokument | `werkzeuge/regeln.py` (liest `store_*`-Aufrufe im Code) |
+| `regeln/stammdaten.toml` | Werte, die bewusst im Code bleiben (GR-114) | `werkzeuge/struktur.py` |
 | `regeln/berechtigungen.toml` | Recht → Modul | `werkzeuge/regeln.py` |
 | `regeln/wartung.toml` | Entwicklung/Freigabe/Wartung → Zugang | `werkzeuge/regeln.py`, Vertragstests |
 | `regeln/katalog.toml` | Geschäfts- und Architekturregeln GR-xxx mit zugehörigen Tests | `werkzeuge/regeln.py` |

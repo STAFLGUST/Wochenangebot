@@ -1,0 +1,43 @@
+# Ausnahmen zu GR-114: Werte, die bewusst im Code bleiben.
+# Geprüft von: python3 werkzeuge/struktur.py register
+#
+# Was der Betrieb selbst pflegt und wo, steht am Dokument in regeln/datenverantwortung.toml (Felder art, pflege, historie).
+#
+# stelle: Datei · name: Name der Konstante, „*“ gilt für die ganze Datei · grund: ein Satz · entschieden: Datum, wer
+# Keine echten Geschäftsdaten in dieser Datei.
+
+[[ausnahme]]
+stelle = "app/api/lib/dateiablage.php"
+name = "ABLAGE_ZIP_SAETZE"
+grund = "Aufbau des ZIP-Formats, kein Wert des Betriebs."
+entschieden = "2027-01-02, Bestandsaufnahme Programmstruktur"
+
+[[ausnahme]]
+stelle = "app/api/lib/firewall.php"
+name = "Angriffswerkzeug"
+grund = "Name einer Regelgruppe der Firewall, kein Kunde und keine Kundengruppe."
+entschieden = "2027-01-02, Bestandsaufnahme Programmstruktur"
+
+[[ausnahme]]
+stelle = "app/api/module/angebot/import.php"
+name = "ANGEBOT_PREISE_DETAILS"
+grund = "Technische Grenze für die Zeilen in der Vorschau."
+entschieden = "2027-01-02, Bestandsaufnahme Programmstruktur"
+
+[[ausnahme]]
+stelle = "app/api/module/containerimport/eudr.php"
+name = "EUDR_LAENDER"
+grund = "Risikoklassen der Länder nach der EU-Entwaldungsverordnung, kein Wert des Betriebs."
+entschieden = "2027-01-02, Bestandsaufnahme Programmstruktur"
+
+[[ausnahme]]
+stelle = "app/api/orders.php"
+name = "ORDER_ARCHIV_JAHRE"
+grund = "Aufbewahrungsfrist der Bestellwünsche, Entscheidung des Inhabers vom 07.12.2026."
+entschieden = "2027-01-02, Bestandsaufnahme Programmstruktur"
+
+[[ausnahme]]
+stelle = "deploy/cdn_netzsperre.py"
+name = "HALTETAGE"
+grund = "Schutzwert der Netzsperre auf dem Server."
+entschieden = "2027-01-02, Bestandsaufnahme Programmstruktur"
