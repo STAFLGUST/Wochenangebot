@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-14 Dateien, 346 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+14 Dateien, 347 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `app/api/aktionen/crm.php`
 
@@ -163,6 +163,7 @@ _CRM · Einzelangebot beim Kunden (Auftrag des Inhabers 01.11.2026): im Kunden-P
 
 - `crm_einzel_recht(art, write)` – Recht prüfen: einzelangebote.<sehen\|bearbeiten> und CRM ansehen
 - `crm_angebot_fuer(key, schreibt)` – Empfänger eines Angebots zum Schlüssel (Einzelangebot und Angebotslink): der Kunde der Verwaltung – oder, ohne Kundenzugang (ohneZugang), ein Interessent …
+- `crm_angebot_pdf_recht(me, c)` – Wochen- bzw. Kundenangebot als PDF (ansehen und senden): Es nennt die Preise des Kunden, darum nur mit Zugang zum Angebot (Inhaber 02.01.2027, GR-002).
 - `crm_einzel_von(c, id)` – Einzelangebot dieses Kunden (sonst 404 – auch wenn es einem anderen Kunden gehört)
 - `crm_einzel_artikel(me)` – Artikel für die Suche: Nummer, Name, Fleischart, Wochenpreis, im Angebot, Bestand (nur mit bestand.sehen) – ohne Partien und EK
 

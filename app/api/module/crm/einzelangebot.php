@@ -35,6 +35,12 @@ function crm_angebot_fuer($key, ?array $schreibt = null): array
     // dazu seine Adresse für crm_empfaenger – im Schnappschuss des Angebots steht sie nicht
     return ['id' => $k, 'ohneZugang' => true, 'abgelegt' => $abgelegt] + array_intersect_key($l ?? crm_interessent($k) ?? [], EINZEL_EMPFAENGER + ['email' => 0]);   // crm_key_param: es gibt ihn
 }
+/* Wochen- bzw. Kundenangebot als PDF (ansehen und senden): Es nennt die Preise des Kunden, darum nur mit Zugang zum Angebot (Inhaber
+   02.01.2027, GR-002). Empfänger ohne Kundenzugang bekommen das öffentliche Wochenangebot, das darf jeder senden */
+function crm_angebot_pdf_recht(array $me, array $c): void
+{
+    if (empty($c['ohneZugang']) && !modul_zugang_frei($me, 'angebot')) fail('Das PDF nennt Kundenpreise – dafür fehlt Ihnen der Zugang zum Bereich „Angebot“.', 403);
+}
 /* Einzelangebot dieses Kunden (sonst 404 – auch wenn es einem anderen Kunden gehört) */
 function crm_einzel_von(array $c, $id): array
 {

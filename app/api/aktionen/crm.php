@@ -70,7 +70,8 @@ switch ($action) {
             respond(['ok' => true, 'heute' => date('Y-m-d'), 'name' => $me['name'], 'ich' => (string)($me['vertreter'] ?? ''),
                      'rechte' => ['bearbeiten' => may($me, 'crm.bearbeiten'), 'exportieren' => may($me, 'crm.exportieren'), 'stammdaten' => may($me, 'kunden.bearbeiten')]
                                  + crm_zahlrechte($me) + ['einzel' => may($me, 'einzelangebote.sehen'), 'einzelBearbeiten' => may($me, 'einzelangebote.bearbeiten'),
-                                    'angebotSenden' => may($me, 'wochenangebot.senden') && modul_zugang_frei($me, 'versand')],   // Angebotslink wie im Versand
+                                    'angebotSenden' => may($me, 'wochenangebot.senden') && modul_zugang_frei($me, 'versand'),   // Angebotslink wie im Versand
+                                    'angebotPdf' => modul_zugang_frei($me, 'angebot')],   // Angebot eines Kunden als PDF (crm_angebot_pdf_recht)
                      'wochenangebotOeffentlich' => std_public(),   // nur dann lässt sich sein Link ohne Kundenzugang öffnen (Interessent, Akquise)
                      'kunden' => $kunden, 'vertreter' => crm_vertreter(), 'segmente' => CRM_SEGMENTE, 'status' => CRM_STATUS, 'anruf' => CRM_ANRUF,
                      'arten' => CRM_ARTEN, 'rhythmen' => crm_rhythmen(), 'bausteine' => crm_bausteine(), 'letzte' => array_map('crm_aktivitaet_aus', array_slice($akt, 0, 30)),
@@ -169,7 +170,7 @@ switch ($action) {
            Bestätigung mit dem Schlüssel kunde_mail, dazu CRM ansehen. Bauen und senden: angebotslink_senden des Angebots.
            Interessenten und Kontakte der Akquise (Inhaber 03.12.2026) bekommen den Link zum öffentlichen Wochenangebot.
            format „pdf“ (Inhaber 04.12.2026, im Fenster vorgewählt): die Angebote des Kunden als PDF im Anhang statt des Links
-           (angebot_pdf_mail des Angebots); ohne Angabe der Link wie bisher (ältere Fenster) */
+           (angebot_pdf_mail des Angebots), für Kunden nur mit Zugang „Angebot“; ohne Angabe der Link wie bisher (ältere Fenster) */
         case 'crm_angebot_senden': {
             $me = require_perm_confirmed('wochenangebot.senden', 'kunde_mail');
             require_modulzugang('versand', true);
@@ -178,6 +179,7 @@ switch ($action) {
             $format = $b['format'] ?? 'link';
             if (!in_array($format, ['link', 'pdf'], true)) fail('Unbekanntes Format.', 422);
             $c = crm_angebot_fuer($b['key'] ?? '', $me);
+            if ($format === 'pdf') crm_angebot_pdf_recht($me, $c);
             $an = crm_empfaenger($c, $b['an'] ?? null);
             $cfg = require_mail();
             $note = mb_substr((string)($b['note'] ?? ''), 0, 1000);
@@ -193,8 +195,7 @@ switch ($action) {
             if (!may($me, 'crm.sehen')) fail('Dafür fehlt Ihnen die Berechtigung „CRM ansehen“.', 403);
             require_once dirname(__DIR__) . '/module/angebot/pdf.php';
             $c = crm_angebot_fuer($_GET['key'] ?? '');
-            // anders als die Mail sieht die Vorschau der Mitarbeiter selbst – Kundenpreise nur mit Zugang zum Angebot (wie versand_vorschau, GR-002/GR-103)
-            if (empty($c['ohneZugang']) && !modul_zugang_frei($me, 'angebot')) fail('Die Vorschau nennt Kundenpreise – dafür fehlt Ihnen der Zugang zum Bereich „Angebot“.', 403);
+            crm_angebot_pdf_recht($me, $c);
             $l = angebot_pdf_kunde($c);
             $x = $l[max(0, (int)($_GET['nr'] ?? 0))] ?? $l[0];
             header('Content-Type: application/pdf');

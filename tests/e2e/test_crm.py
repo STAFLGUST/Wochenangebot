@@ -136,7 +136,7 @@ check('Tester ohne CRM-Recht: 403', O.call('crm_start')[0] == 403 and O.call('cr
 st, d = V.call('crm_start')
 check('crm.sehen: Start ok, ohne Bearbeiten/Export; Umsätze in € und Mengen in kg Standard an, kein Master-Cockpit', st == 200
       and d['rechte'] == {'bearbeiten': False, 'exportieren': False, 'stammdaten': False, 'euro': True, 'kg': True, 'master': False, 'einzel': False, 'einzelBearbeiten': False,
-                         'angebotSenden': False}
+                         'angebotSenden': False, 'angebotPdf': True}
       and d['ich'] == '', d.get('rechte'))
 check('Heute schon Kontakt: ohne Aktivitäten ein leeres Objekt (kein Array)', d.get('heuteKontakt') == {}, d.get('heuteKontakt'))
 for a, b in (('crm_kunde_save', {'key': 'kaaa111111111', 'felder': {'segment': 'Catering'}}), ('crm_aktivitaet', {'key': 'kaaa111111111', 'art': 'Telefonat', 'notiz': 'x'}),
@@ -162,7 +162,7 @@ Bb.csrf = csrf
 st, d = A.call('crm_start')
 check('Administrator: alle Rechte inkl. Stammdaten-Verweis und Master-Cockpit', st == 200
       and d['rechte'] == {'bearbeiten': True, 'exportieren': True, 'stammdaten': True, 'euro': True, 'kg': True, 'master': True, 'einzel': True, 'einzelBearbeiten': True,
-                         'angebotSenden': True}, d.get('rechte'))
+                         'angebotSenden': True, 'angebotPdf': True}, d.get('rechte'))
 
 # ── Kunden aus den Stammdaten (nur lesend) ──
 st, d = Bb.call('crm_start')
@@ -1914,9 +1914,11 @@ with sync_playwright() as p:
 
 # ── „Angebot senden“ in der Übersicht (Inhaber 02.12.2026): Karte „Angebote“, Fenster mit Angebot, Form und gewählten Adressen.
 #    Diese Gruppe hat kein Postfach: der Versand endet mit der Meldung des Servers (erfolgreicher Versand: test_einzelangebote.py) ──
+AS_RECHTE = ['crm.sehen', 'crm.bearbeiten', 'einzelangebote.bearbeiten', 'kunden.sehen', 'wochenangebot.senden', 'versand.zugang']
 st, r = A.call('user_save', {'id': '', 'name': 'Anton Senden', 'username': 'as', 'role': 'viewer', 'active': True, 'password': 'Senden-Zugang-88', 'mustChange': False,
-                             'grant': ['crm.sehen', 'crm.bearbeiten', 'einzelangebote.bearbeiten', 'kunden.sehen', 'wochenangebot.senden', 'versand.zugang']})
+                             'grant': AS_RECHTE})
 assert st == 200, r
+as_id = r['user']['id']
 with sync_playwright() as p:
     br = p.chromium.launch()
     for breite in (1280, 390):
@@ -1961,6 +1963,18 @@ with sync_playwright() as p:
             pg.click('#dlg-senden button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
             check('390 px: Abbrechen schließt nur das Fenster', pg.evaluate("document.querySelector('#dlg-kunde').open"))
             pg.locator('#ku-angebote').scroll_into_view_if_needed(); pg.screenshot(path=os.path.join(SH, 'crm_angebote_karte_390.png'))
+            # Ohne Zugang „Angebot“ (Inhaber 02.01.2027): kein PDF mit Kundenpreisen, der Link bleibt
+            st, r = A.call('user_save', {'id': as_id, 'name': 'Anton Senden', 'username': 'as', 'role': 'viewer', 'active': True, 'grant': AS_RECHTE, 'deny': ['angebot.zugang']})
+            assert st == 200, r
+            pg.goto(B + '/admin/'); pg.goto(B + '/module/crm/#kunden'); pg.wait_for_selector('#k-tabelle')
+            pg.click('#k-tabelle button[data-oeffnen="kaaa111111111"]'); pg.wait_for_selector('#ku-angebote [data-senden="link"]')
+            check('ohne Zugang „Angebot“: Karte nennt nur den Link', 'PDF im Anhang' not in pg.inner_text('#ku-angebote') and 'Angebotslink ins Kundenportal' in pg.inner_text('#ku-angebote'), pg.inner_text('#ku-angebote'))
+            for b_, h_ in ((1280, 900), (390, 844)):
+                pg.set_viewport_size({'width': b_, 'height': h_})
+                pg.click('#ku-angebote [data-senden="link"]'); pg.wait_for_selector('#dlg-senden[open]')
+                check(f'… Fenster bei {b_} px: keine Wahl der Form, „PDF ansehen“ fehlt, Link gewählt', pg.is_hidden('#senden-format-w') and pg.is_hidden('#senden-pdf') and pg.is_checked('[name="senden-format-w"][value="link"]'))
+                pg.screenshot(path=os.path.join(SH, f'crm_angebot_senden_link_{b_}.png'))
+                pg.click('#dlg-senden button.btn[data-schliessen]'); pg.wait_for_function("!document.querySelector('#dlg-senden').open")
         ctx.close()
     br.close()
 
