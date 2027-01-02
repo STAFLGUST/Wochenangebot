@@ -13,6 +13,8 @@
 #          vertraulich – Kunden-/Geschäftsdaten (Preise, Einkaufspreise, Kontaktdaten); nur mit passendem Recht
 #          geheim      – Passwort-Hashes, Schlüssel, Sitzungen; nie in Antworten oder Protokollen
 # historie: wie frühere Stände gegen spätere Stammdatenänderungen geschützt sind (Master-Auftrag Abschnitt 10)
+# art, pflege: nur bei Stammdaten und Einstellungen (GR-114) – art: stammdaten | auswahlliste | einstellung | fachregel,
+#          pflege: der eine Weg im Menü, auf dem der Betrieb die Angabe ändert. Geprüft von werkzeuge/struktur.py register.
 # dynamisch = true: Name wird im Code berechnet (Konstante/Variable) und ist für die Prüfung nicht sichtbar.
 # bereich: wo das Dokument liegt, sobald die Daten getrennt sind (ADR-007 Stufe 2, deploy/daten-trennen.sh):
 #          kundenseite – braucht die Kundenseite (angebot-stafl.de): bleibt im gemeinsamen Ordner daten/
@@ -161,6 +163,9 @@ trennstufe = 3   # Mitarbeiterseite liest innen, Kundenseite nur die Kopie (ADR-
 schreiber = ["plattform"]   # Altbestand: E-Mail-Einstellungen (aktionen/mail.php)
 schutz = "intern"
 beschreibung = "Einstellungen der Bestellfunktion (an/aus, Kopie an den Kunden); ab Trennstufe 2 nur die Anzahl der Empfänger – die Adressen stehen in bestellung-empfaenger"
+art = "einstellung"
+pflege = "Verwaltung → E-Mail → Bestellwünsche"
+historie = "keine – gilt ab dem Speichern"
 
 [[dokument]]
 name = "bestellung-empfaenger"
@@ -178,6 +183,9 @@ bereich = "veroeffentlicht"
 trennstufe = 3   # Mitarbeiterseite liest innen, Kundenseite nur die Kopie (ADR-007 Stufe 2c)
 schutz = "intern"
 beschreibung = "Frachtregel (Staffeln, Hinweis unter dem Angebot)"
+art = "einstellung"
+pflege = "Verwaltung → E-Mail → Fracht und Hinweis"
+historie = "Bestellwünsche halten die Fracht als Schnappschuss (bestellungen)"
 
 [[dokument]]
 name = "merklisten"
@@ -202,6 +210,9 @@ trennstufe = 2   # Kundenseite rendert keine E-Mails mehr (Postausgang, ADR-007 
 schreiber = ["plattform"]   # Altbestand: Signatur wird in den E-Mail-Einstellungen gepflegt (aktionen/mail.php)
 schutz = "intern"
 beschreibung = "Signatur der Kunden-E-Mails"
+art = "einstellung"
+pflege = "Verwaltung → E-Mail → Signatur"
+historie = "keine – gilt ab dem Speichern"
 
 # ───────────── Bestand und Einkauf ─────────────
 
@@ -274,6 +285,9 @@ eigentuemer = "hr"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "Urlaubssperren, Ferienzeiträume, Verfallstag des Resturlaubs (uebertragBis, MM-TT; fehlt: 31.03.) und Schalter „Urlaubsanträge über die Plattform“ (antraege; fehlt: an) der Urlaubsverwaltung"
+art = "einstellung"
+pflege = "Verwaltung → Urlaub"
+historie = "keine – gilt ab dem Speichern"
 
 [[dokument]]
 name = "hr-korrekturen"
@@ -339,6 +353,9 @@ eigentuemer = "marketing"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "Marken, Kanäle (mit Zeichengrenze und Hashtag-Empfehlung), Formate und Content-Säulen des Redaktionsplans"
+art = "auswahlliste"
+pflege = "Marketing → Einstellungen"
+historie = "Einträge lassen sich abschalten; bestehende Beiträge behalten sie"
 
 [[dokument]]
 name = "controlling-umsatzdaten"
@@ -390,6 +407,9 @@ eigentuemer = "leergut"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "Leergut: Lademittel mit Wert je Stück und Partner (Art, Firma, Konto-Nr. beim Partner, Frist, E-Mail für die Abstimmung, Lieferanten hinter einem Sammelkonto, genutzte Lademittel, aktiv)"
+art = "stammdaten"
+pflege = "Leergut → Einstellungen"
+historie = "Lademittel werden deaktiviert, nicht gelöscht"
 
 [[dokument]]
 name = "leergut-bewegungen"
@@ -430,6 +450,9 @@ eigentuemer = "rewe"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "REWE: Lieferwege (Zentrallager oder Direktbelieferung, Bestellschluss) und Artikel (Name, Einheit, WinAB-Artikelnummer)"
+art = "stammdaten"
+pflege = "REWE → Einstellungen"
+historie = "Nichts wird entfernt, nur deaktiviert"
 
 [[dokument]]
 name = "rewe-maerkte"
@@ -437,6 +460,8 @@ eigentuemer = "rewe"
 bereich = "intern"
 schutz = "vertraulich"
 beschreibung = "REWE-Märkte: Kd.-Nr. (WinAB), REWE-Marktnummer, Anschrift, Telefon, Ansprechpartner, Kaufbereitschaft, Dauerauftrag, Abfragetag, Hinweis; Zuständigkeit und Lieferweg mit „ab KW“-Historie"
+art = "stammdaten"
+pflege = "REWE → Märkte"
 historie = "Zuständigkeit und Lieferweg werden nie überschrieben, sondern ab einer KW fortgeschrieben; Änderungen stehen mit Namen in rewe-verlauf"
 
 [[dokument]]
@@ -463,6 +488,9 @@ eigentuemer = "qs"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "QM-System: Kapitel (Nummer, Titel, Zuständig, Vertreter, aktiv), Personen mit Kürzel, Name, Funktion, verknüpftem Mitarbeiter (Kennung) und aktiv, Einstellungen (Überprüfung der Dokumente nach Monaten)"
+art = "stammdaten"
+pflege = "Qualitätssicherung → Einstellungen"
+historie = "Verwendete Kapitel werden deaktiviert; Dokumente und Nachweise halten Namen und Kürzel als Schnappschuss (GR-106)"
 
 [[dokument]]
 name = "qs-dokumente"
@@ -545,6 +573,9 @@ trennstufe = 2   # Kundenseite liest nur noch den artikelauszug (ADR-007 Stufe 2
 leser = ["angebot", "bestand", "controlling"]   # master_save (aktionen/bestand.php) speichert über stammdaten_speichern() der Verwaltung; Controlling: Artikelname, VK-Gruppe, Fleischart der Umsatzauswertung
 schutz = "intern"
 beschreibung = "Artikelstammdaten (Bezeichnung, Fleischart, Herkunft, Zustand, VK-Gruppe, GTIN)"
+art = "stammdaten"
+pflege = "Verwaltung → Artikelstammdaten"
+historie = "Veröffentlichte Angebote und der Bestandsverlauf halten die Bezeichnung als Schnappschuss (versionen/*, bestand-verlauf/*); Auswertungen rechnen mit den heutigen Stammdaten"
 
 [[dokument]]
 name = "kunden"
@@ -554,6 +585,9 @@ leser = ["angebot", "crm", "rewe", "controlling", "leergut"]   # CRM, REWE, Cont
 schreiber = ["angebot", "plattform", "crm", "rewe"]   # Altbestand: Kundenportal (Passwort, Abmelden), Kunden-E-Mails; REWE: Vertreter der Märkte über kunden_vertreter_rewe_abgleichen der Verwaltung (folgt der Zuordnung, Inhaber 02.12.2026); CRM: Vertreter 2 über kunde_vertreter2_setzen der Verwaltung (Inhaber 01.12.2026) und „letzte E-Mail“ (mailLast) nur über die Versandfunktionen des Angebots (einzel_mail, angebotslink_senden – „Angebot senden“, 02.12.2026)
 schutz = "vertraulich"
 beschreibung = "Kundenzugänge des Portals (Passwort nur als Hash, GR-003); bis Trennstufe 2 auch alle Stammdaten, danach nur die Felder unter felder_kundenseite"
+art = "stammdaten"
+pflege = "Verwaltung → Kunden"
+historie = "Bestellwünsche und CRM-Aktivitäten halten die Firma als Schnappschuss (GR-106)"
 # Ab Trennstufe 2 im gemeinsamen Ordner nur diese Felder (lib/kunden.php kunden_teilen); emailMaske: gekürzte Adresse für die Abmeldeseite
 felder_kundenseite = ["id", "nr", "firma", "ansprechpartner", "gruppe", "angebote", "active", "login", "mailAngebot", "abgemeldet", "emailMaske"]
 
@@ -565,6 +599,9 @@ leser = ["angebot", "crm", "rewe", "controlling", "plattform", "leergut"]   # nu
 schreiber = ["crm", "rewe"]   # CRM: nur Vertreter 2 über kunde_vertreter2_setzen der Verwaltung (Inhaber 01.12.2026); REWE: nur Vertreter (+ vertreterRewe) der Kunden der REWE-Gruppen über kunden_vertreter_rewe_abgleichen (Inhaber 02.12.2026)
 schutz = "vertraulich"
 beschreibung = "Ab Trennstufe 2 (ADR-007 Stufe 2b): alle Kundenfelder außer den Portalfeldern – Anschrift, E-Mail, Telefon, Notiz, Vertreter, Daten der Warenwirtschaft"
+art = "stammdaten"
+pflege = "Verwaltung → Kunden"
+historie = "wie kunden"
 
 [[dokument]]
 name = "kundensitzungen"
@@ -582,6 +619,9 @@ leser = ["angebot", "crm", "controlling"]   # Controlling: Nummer und Name über
 schutz = "intern"
 dynamisch = true
 beschreibung = "Kundengruppen (GRUPPEN_LISTEN in lib/kunden.php)"
+art = "auswahlliste"
+pflege = "Verwaltung → Kundengruppen"
+historie = "keine – Name und Angaben kommen immer aus den heutigen Stammdaten"
 
 [[dokument]]
 name = "angebotskategorien"
@@ -591,6 +631,9 @@ leser = ["angebot"]   # Editor ordnet das Angebot danach (Aktion angebotskategor
 schutz = "intern"
 dynamisch = true
 beschreibung = "Angebotskategorien: Abschnitte des Angebots mit zugeordneten VK-Gruppen in fester Reihenfolge"
+art = "auswahlliste"
+pflege = "Verwaltung → Angebotskategorien"
+historie = "Veröffentlichte Angebote halten ihre Gliederung als Schnappschuss (versionen/*)"
 
 [[dokument]]
 name = "vkgruppen"
@@ -600,6 +643,9 @@ leser = ["angebot", "bestand", "controlling"]   # Controlling: Nummer und Name �
 schutz = "intern"
 dynamisch = true
 beschreibung = "VK-Gruppen der Artikel"
+art = "auswahlliste"
+pflege = "Verwaltung → VK-Gruppen"
+historie = "keine – Name und Angaben kommen immer aus den heutigen Stammdaten"
 
 [[dokument]]
 name = "vertreter"
@@ -609,6 +655,9 @@ leser = ["crm", "controlling"]   # nur Nummer und Name (Controlling: auch Kürze
 schutz = "vertraulich"
 dynamisch = true
 beschreibung = "Vertreter mit Kontaktdaten"
+art = "stammdaten"
+pflege = "Verwaltung → Vertreter"
+historie = "keine – Name und Angaben kommen immer aus den heutigen Stammdaten"
 
 [[dokument]]
 name = "versandarten"
@@ -618,6 +667,9 @@ leser = ["leergut"]   # Nummer und Text über versandarten_namen (Versandart an 
 schutz = "intern"
 dynamisch = true
 beschreibung = "Versandarten der Warenwirtschaft (Kunden und Lieferanten verweisen darauf)"
+art = "auswahlliste"
+pflege = "Verwaltung → Versandarten"
+historie = "keine – Name und Angaben kommen immer aus den heutigen Stammdaten"
 
 [[dokument]]
 name = "abteilungen"
@@ -627,6 +679,9 @@ leser = ["hr"]   # Nummer, Bezeichnung und frühere Bezeichnungen über abteilun
 schutz = "intern"
 dynamisch = true
 beschreibung = "Abteilungen des Betriebs (Nummer, Bezeichnung); die HR-Angaben der Mitarbeiter verweisen über abteilungNr darauf"
+art = "auswahlliste"
+pflege = "Verwaltung → Abteilungen"
+historie = "Frühere Bezeichnungen bleiben am Eintrag (Feld frueher)"
 
 [[dokument]]
 name = "lieferanten"
@@ -636,6 +691,9 @@ leser = ["leergut", "containerimport"]   # nur Nummer, Name, Kurzname und Versan
 schutz = "vertraulich"
 dynamisch = true
 beschreibung = "Lieferanten aus dem Lieferanten-Export der Warenwirtschaft (Adresse, Konto, Kondition, Umsätze, Versandart, GLN)"
+art = "stammdaten"
+pflege = "Verwaltung → Lieferanten"
+historie = "Container halten Nummer und Name als Schnappschuss (containerimport-eudr-sendungen)"
 
 [[dokument]]
 name = "anmeldeorte"
@@ -726,6 +784,9 @@ eigentuemer = "plattform"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "Eigene Rollen (Name, Beschreibung, Rechte) und Namen der Standardrollen (lib/rechte.php)"
+art = "einstellung"
+pflege = "Verwaltung → Rollen und Rechte"
+historie = "keine – gilt ab dem Speichern"
 
 [[dokument]]
 name = "sicherheit"
@@ -734,6 +795,9 @@ bereich = "veroeffentlicht"
 trennstufe = 3   # Mitarbeiterseite liest innen, Kundenseite nur die Kopie (ADR-007 Stufe 2c)
 schutz = "intern"
 beschreibung = "Sicherheitseinstellungen (Zwei-Faktor-Pflicht, IP-/Ländersperre, Passwortbestätigungen)"
+art = "einstellung"
+pflege = "Sicherheit → Einstellungen & Vorlagen"
+historie = "keine – gilt ab dem Speichern"
 
 [[dokument]]
 name = "laendersperre"
@@ -922,6 +986,9 @@ bereich = "intern"
 trennstufe = 2   # Empfänger bestimmt nur noch der Postausgang (ADR-007 Stufe 2b)
 schutz = "intern"
 beschreibung = "Einstellungen der Benachrichtigungen an Mitarbeiter"
+art = "einstellung"
+pflege = "Verwaltung → E-Mail → Benachrichtigungen"
+historie = "keine – gilt ab dem Speichern"
 
 [[dokument]]
 name = "benachrichtigung-stand"
@@ -1034,6 +1101,9 @@ eigentuemer = "containerimport"
 bereich = "intern"
 schutz = "vertraulich"
 beschreibung = "Container-Import: Schlachthöfe als Stammdaten unter dem Lieferanten (Name, Lieferant mit Nummer der Stammdaten und Name, Land, Ort, Zulassungsnummer, Notiz); Container verweisen darauf. Nichts wird gelöscht (archivieren)."
+art = "stammdaten"
+pflege = "Container-Import → Schlachthöfe"
+historie = "Nichts wird gelöscht, nur archiviert"
 [[dokument]]
 name = "containerimport-dokumente"
 eigentuemer = "containerimport"
@@ -1089,6 +1159,9 @@ eigentuemer = "hausmeister"
 bereich = "intern"
 schutz = "intern"
 beschreibung = "Hausmeister: Liste der Orte zur Auswahl beim Einstellen"
+art = "auswahlliste"
+pflege = "Hausmeister → Orte"
+historie = "Aufgaben halten den Ort als Schnappschuss (hausmeister-aufgaben)"
 
 [[dokument]]
 name = "lernen-stand"

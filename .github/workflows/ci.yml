@@ -71,6 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0   # werkzeuge/struktur.py vergleicht mit origin/main
           persist-credentials: false
       - name: PHP-Syntax
         run: |
@@ -115,6 +116,11 @@ jobs:
         run: |
           python3 werkzeuge/regeln.py pruefen
           python3 tests/regeln/test_regeln.py
+      - name: Stammdaten und Einstellungen (GR-114, nur neue und geänderte Zeilen)
+        run: |
+          python3 tests/unit/test_struktur.py
+          python3 werkzeuge/struktur.py register
+          python3 werkzeuge/struktur.py suchen --basis origin/main --streng
       - name: Entwickler-Dokumentation passt zum Code (werkzeuge/doku.py)
         # Referenz docs/entwickler/referenz/ aus Code und regeln/ erzeugt; jede Code-Datei mit beschreibendem Kopfkommentar
         run: python3 werkzeuge/doku.py pruefen

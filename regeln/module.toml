@@ -733,7 +733,8 @@ pfade = ["app/api/index.php", "app/api/config.php", "app/api/lib/kern.php", "app
 
 [[koordination]]
 bereich = "Geschäftsregeln, Modulregister und Wartung"
-pfade = ["regeln/katalog.toml", "regeln/module.toml", "regeln/wartung.toml", "AGENTS.md", "werkzeuge/regeln.py"]
+pfade = ["regeln/katalog.toml", "regeln/module.toml", "regeln/wartung.toml", "AGENTS.md", "werkzeuge/regeln.py",
+  "regeln/stammdaten.toml", "werkzeuge/struktur.py"]
 
 [[koordination]]
 bereich = "Betrieb: Docker, Caddy, Release und Sicherung"
