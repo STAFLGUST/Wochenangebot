@@ -1,6 +1,6 @@
 # Automatische Tests
 
-Alle Tests laufen gegen **Testkopien mit anonymisierten Testdaten** – nie gegen die Produktivseite oder echte Daten. Testskripte und Browser laufen in deutscher Zeit (`TZ=Europe/Berlin`, setzt `run_e2e.py`) – wie der Server.
+Alle Tests laufen gegen **Testkopien mit erfundenen Testdaten** – nie gegen die Produktivseite oder echte Daten. Testskripte und Browser laufen in deutscher Zeit (`TZ=Europe/Berlin`, setzt `run_e2e.py`) – wie der Server.
 
 | Ebene | Aufruf | Inhalt |
 | --- | --- | --- |
@@ -72,9 +72,9 @@ direkt mit dem vorhandenen Schema. Dies prüft **nicht** die Linux-Produktionsmi
 unverändert in Linux/CI). Einige ältere Gruppen benötigen `fcntl`, Unix-Prozessbefehle oder
 Linux-Dateirechte; deshalb ist die vollständige CI unter Linux weiterhin erforderlich.
 
-`tests/fixtures/` enthält nur anonymisierte Daten (Erzeugung: `werkzeuge/testdaten_erzeugen.py`):
-Verkaufspreise je Artikel mit festem Faktor verändert, Bestandsmengen und Einkaufspreise erfunden, Partie- und
-Gruppennummern ersetzt. Erwartungswerte in den Tests werden aus diesen Daten berechnet (`tests/e2e/testdaten.py`),
+`tests/fixtures/` enthält nur erfundene Werte (Erzeugung: `werkzeuge/testdaten_erzeugen.py`):
+Verkaufspreise, Bestandsmengen, Termine, Einkaufspreise, Partie- und Gruppennummern entstehen aus Artikelnummer und
+Woche, nie aus echten Werten. `tests/regeln/test_regeln.py` prüft, dass die Preise aus dem Skript stammen. Erwartungswerte in den Tests werden aus diesen Daten berechnet (`tests/e2e/testdaten.py`),
 nicht fest eingetragen. **Echte Angebots-, Bestands- oder Nutzerdaten gehören nie ins Repository.**
 
 ## Gruppen und Aussagekraft (Stand 23.10.2026)

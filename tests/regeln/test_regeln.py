@@ -17,6 +17,7 @@ WURZEL = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(WURZEL / "werkzeuge"))
 import lernen  # noqa: E402
 import regeln  # noqa: E402
+import testdaten_erzeugen  # noqa: E402
 
 WARTUNG = (WURZEL / "regeln/wartung.toml").read_text(encoding="utf-8")
 
@@ -957,6 +958,14 @@ class Muster(unittest.TestCase):
     def test_genauigkeit(self):
         self.assertGreater(regeln.genauigkeit("app/api/lib/bestand.php"), regeln.genauigkeit("app/api/lib/**"))
         self.assertGreater(regeln.genauigkeit("tests/e2e/test_order_*.py"), regeln.genauigkeit("tests/**"))
+
+
+class Testdaten(unittest.TestCase):
+    def test_preise_sind_erfunden(self):   # GR-007: Preise stammen aus dem Skript, nicht aus einer echten Liste
+        for ordner in ("data-seed", "data-seed-clean"):
+            datei = WURZEL / "tests/fixtures" / ordner / "angebot.php"
+            self.assertGreater(len(testdaten_erzeugen.preisfelder(datei)[1]), 200)
+            self.assertEqual(testdaten_erzeugen.abweichungen(datei), 0, f"{ordner}: python3 werkzeuge/testdaten_erzeugen.py ausführen")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ Nr. · Bezeichnung · € / Kg. Tabelle und Karten bleiben über die Auswahl err
 import re as _re
 import sys
 from playwright.sync_api import sync_playwright
+from testdaten import de, preis
 from umgebung import BASE as B, SH, storage_raw, storage_write
 
 res = []
@@ -38,7 +39,7 @@ with sync_playwright() as pw:
           and pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.al-h th')).borderBottomWidth)") >= 1)
     check('brand in quotes highlighted', pg.locator('.al-h .al-brand').first.inner_text() == '„Fleischmeister“')
     row = pg.locator('.al tr.row').first
-    check('row: number, name, price without unit', row.locator('.c-code').inner_text() == '10601' and 'Roastbeef' in row.locator('.c-name').inner_text() and row.locator('.c-price').inner_text() == '25,54',
+    check('row: number, name, price without unit', row.locator('.c-code').inner_text() == '10601' and 'Roastbeef' in row.locator('.c-name').inner_text() and row.locator('.c-price').inner_text() == de(preis('10601')),
           row.inner_text())
     check('price on request shown as a. Anfr.', pg.locator('.al .c-price', has_text='a. Anfr.').count() >= 4)
     krone = pg.locator('.al tr.row', has_text='30090')
