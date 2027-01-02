@@ -19,11 +19,13 @@
      sonst das Wochenangebot – solange es öffentlich ist, lässt es sich ohne Kundenzugang öffnen */
   /* Kein Interesse heißt kein Angebot (Inhaber 03.12.2026): ein abgelegter Kontakt der Akquise wird erst wieder aufgenommen */
   const abgelegt = (k) => k.art === 'akquise' && k.akquise.stand === 'kein';
+  /* Das PDF eines Kunden nennt seine Preise: nur mit Zugang zum Angebot, sonst bleibt der Link (der Server prüft es) */
+  const mitPdf = (k) => k.art !== 'kunde' || C.daten().rechte.angebotPdf !== false;
   function linkZeile(k) {
     const d = C.daten(), kunde = k.art === 'kunde';
     if (abgelegt(k) || !d.rechte.angebotSenden || !(kunde ? k.angebote.length : d.wochenangebotOeffentlich)) return [];
     return [{ wahl: 'link', nr: '', zuletzt: '', senden: true, titel: kunde ? k.angebote.join(', ') : 'Wochenangebot',
-      sub: kunde ? 'PDF im Anhang oder Angebotslink ins Kundenportal' : 'PDF oder Link zur öffentlichen Angebotsseite – ohne Anmeldung' }];
+      sub: kunde ? (mitPdf(k) ? 'PDF im Anhang oder Angebotslink ins Kundenportal' : 'Angebotslink ins Kundenportal') : 'PDF oder Link zur öffentlichen Angebotsseite – ohne Anmeldung' }];
   }
   /* Was sich senden lässt – Karte und Fenster zeigen dieselbe Liste: der Angebotslink zuoberst und die gültigen Einzelangebote
      (senden mit „Einzelangebote bearbeiten“) */
@@ -82,7 +84,8 @@
       || '<p class="crm-leer">Für diesen Kunden ist keine E-Mail-Adresse hinterlegt – bitte im Kundenblatt beim Ansprechpartner ergänzen.</p>';
     const fmt = vorher && typeof vorher.format === 'string' ? vorher.format : '';   // Form beim Zurückkommen von der Bestätigung
     for (const x of $$('[name="senden-format"]')) x.checked = x.value === (['liste', 'pdf'].includes(fmt) && w.startsWith('e:') ? fmt : 'liste');
-    for (const x of $$('[name="senden-format-w"]')) x.checked = x.value === (fmt === 'link' && w === 'link' ? 'link' : 'pdf');   // Wochenangebot: PDF vorgewählt
+    for (const x of $$('[name="senden-format-w"]')) x.checked = x.value === (!mitPdf(k) || (fmt === 'link' && w === 'link') ? 'link' : 'pdf');   // Wochenangebot: PDF vorgewählt
+    $('#senden-format-w').hidden = !mitPdf(k);
     $('#senden-pdf').href = '../../api/?action=crm_angebot_pdf&key=' + encodeURIComponent(k.key);
     $('#senden-note').value = vorher ? String(vorher.note || '') : '';
     $('#senden-verlauf-zeile').hidden = !C.darf(); $('#senden-verlauf').checked = vorher ? !!vorher.verlauf : true;

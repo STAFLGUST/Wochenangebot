@@ -429,6 +429,13 @@ A.call('user_save', {'username': 'vona', 'name': 'Vona Ohne Angebot', 'role': 'v
 VA = Client('198.51.100.7'); assert VA.call('login', {'username': 'vona', 'password': 'Leser-Zugang-56'})[0] == 200
 check('„PDF ansehen“ ohne Zugang „Angebot“: Kundenpreise 403 (wie die Vorschau im Versand, GR-002)', VA.call('offer&angebot=edeka')[0] == 403
       and hole(VA, 'crm_angebot_pdf&key=' + kid4)[0] == 403 and hole(VA, 'crm_angebot_pdf&key=' + kid)[0] == 403)
+n0 = len(smtp.messages)
+st, r = VA.call('crm_angebot_senden', {'key': kid, 'an': ['fritz@example.org'], 'format': 'pdf'})
+check('Senden als PDF ohne Zugang „Angebot“: 403 mit Grund, keine E-Mail', st == 403 and 'Zugang zum Bereich „Angebot“' in r.get('error', '') and r.get('code') != 'confirmation_required'
+      and len(smtp.messages) == n0, (st, r))
+st, r = VA.call('crm_angebot_senden', {'key': kid, 'an': ['fritz@example.org']})
+until(lambda: len(smtp.messages) > n0)
+check('… der Link geht weiter, ohne Preise und ohne Anhang', st == 200 and len(smtp.messages) == n0 + 1 and not pdf_anhang(smtp.messages[-1])[0] and de(W10601) not in smtp.messages[-1]['text'], (st, r))
 code, typ, data = hole(A, 'crm_angebot_pdf&key=' + kid4)
 inh4_ = pdf_inhalt(data)
 check('Kundenangebot „Edeka“: eigener Kundenpreis statt Wochenpreis, keine Preise anderer Angebote', code == 200 and 'Wochenangebot Edeka' in inh4_ and '19,99' in inh4_
@@ -449,6 +456,7 @@ st, d = A.call('crm_interessent_save', {'firma': 'Imbiss <Probe>', 'ansprechpart
 assert st == 200, d
 IMB = d['kunde']['key']
 n0 = len(smtp.messages)
+check('Interessent: öffentliches Wochenangebot als PDF auch ohne Zugang „Angebot“ (keine Kundenpreise)', hole(VA, 'crm_angebot_pdf&key=' + IMB)[0] == 200)
 st, r = A.call('crm_angebot_senden', {'key': IMB, 'an': ['imbiss@probe.example'], 'format': 'pdf', 'verlauf': True})
 until(lambda: len(smtp.messages) > n0)
 mi_ = smtp.messages[-1] if len(smtp.messages) > n0 else {}

@@ -628,6 +628,7 @@ body.crm { --crm-mhd-vorbei-bg: #d9d6d2; --crm-mhd-vorbei-fg: #1f1d1a; --crm-mhd
 #senden-angebote:not(:has(input[value^="e:"]:checked)) + .crm-senden-format { display: none; }   /* Form nur beim Einzelangebot */
 #senden-angebote:not(:has(input[value="link"]:checked)) ~ .crm-senden-format-w { display: none; }   /* PDF oder Link nur beim Wochenangebot */
 .crm-senden-format-w { align-items: center; flex-wrap: wrap; }
+.crm-senden-format-w[hidden] { display: none; }   /* ohne Zugang „Angebot“ nur der Link */
 .crm-senden-format-w #senden-pdf { margin-left: 6px; padding: 6px 4px; }
 .crm-senden-format-w:not(:has(input[value="pdf"]:checked)) #senden-pdf { display: none; }
 .crm-senden-format label { flex-direction: row; align-items: center; gap: 6px; padding: 6px 10px; color: var(--crm-text); font-weight: 500; }
