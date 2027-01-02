@@ -319,6 +319,10 @@ with sync_playwright() as p:
           pr.locator('tr.z').count() == gesamt and pr.locator('tr.gesamt').count() == 1 and pr.locator('tfoot').count() == 0
           and pr.evaluate("document.querySelector('table > tbody:last-child tr.gesamt') !== null"))
     ueber = pr.evaluate("""[...document.querySelectorAll('td, th')].filter((c) => c.scrollWidth > c.clientWidth + 1 && !c.closest('td.zu')).map((c) => c.textContent.trim()).slice(0, 5)""")
+    namen = [s['name'] for s in a.evaluate("fetch('../api/index.php?action=stock').then((r) => r.json())")['mhdStufen']]
+    texte = lambda seite, wo: seite.eval_on_selector_all(wo, 'els => els.map((e) => e.textContent.replace(/^\\W*(MHD )?/, ""))')
+    check('MHD-Stufen: Legende am Bildschirm und im Druck mit den Namen vom Server (GR-114)',
+          namen == ['abgelaufen', 'heute – 4 Tage', '5 – 7 Tage', '8 – 14 Tage'] == texte(a, '.mhd-legend > span') == texte(pr, '.legende > span'), (namen, texte(a, '.mhd-legend > span'), texte(pr, '.legende > span')))
     check('Druck: keine Zahl ragt in die Nachbarspalte, Tabelle passt auf A4 quer', not ueber and pr.evaluate("document.querySelector('table').scrollWidth <= document.body.clientWidth + 1"), ueber)
     hoch = pr.evaluate("""Math.max(0, ...[...document.querySelectorAll('tr.z')].filter((r) => !r.querySelector('td.zu span:nth-child(2)')).map((r) => r.getBoundingClientRect().height))""")
     check('Druck: Zeilen ohne mehrere Zugänge höchstens zwei Textzeilen hoch', 0 < hoch <= 36, hoch)

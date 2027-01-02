@@ -3163,6 +3163,8 @@
   const S = window.StockCore;
   let stockPrices = null;
   let stock = null, stockLoaded = false, stockLoading = null;
+  let mhdStufen = [];   // vom Server (MHD_STUFEN in lib/bestand-mhd.php), cls = Klasse in admin.css
+  const mhdTage = () => Math.max(0, ...mhdStufen.map((s) => s.bis));
   const fmtKg = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   /* kaufmännisch auf 0,01 kg runden – über ganze Gramm, damit ,xx5 nicht durch Gleitkomma-Reste nach unten kippt */
   const kg2 = (v) => { const g = Math.round(v * 1000); return (g < 0 ? -Math.round(-g / 10) : Math.round(g / 10)) / 100; };
@@ -3178,16 +3180,12 @@
   function mhdClass(iso) {
     if (!iso) return '';
     const days = Math.round((Date.parse(iso + 'T12:00:00Z') - Date.parse(isoToday() + 'T12:00:00Z')) / 864e5);
-    if (days < 0) return 'mhd-past';
-    if (days <= 4) return 'mhd-0-4';
-    if (days <= 7) return 'mhd-5-7';
-    if (days <= 14) return 'mhd-8-14';
-    return '';
+    return mhdStufen.find((s) => days <= s.bis)?.cls || '';
   }
 
   async function loadStock(force) {
     if (stockLoaded && !force) return stock;
-    if (!stockLoading) stockLoading = api('stock').then((r) => { stock = r.stock || null; stockPrices = r.prices || null; stockLoaded = true; return stock; }).finally(() => { stockLoading = null; });
+    if (!stockLoading) stockLoading = api('stock').then((r) => { stock = r.stock || null; stockPrices = r.prices || null; mhdStufen = r.mhdStufen.map((s) => ({ ...s, cls: s.id === 'abgelaufen' ? 'mhd-past' : 'mhd-' + s.id })); stockLoaded = true; return stock; }).finally(() => { stockLoading = null; });
     return stockLoading;
   }
   /* Artikelkarte des Bestands nur mit „bestand.sehen“ (der Server prüft es beim Laden ebenso) */
@@ -3787,7 +3785,7 @@
       <button type="button" class="np-head" data-mp="toggle" aria-expanded="${mhdOpen}">
         <span class="np-badge">${fmtInt.format(all.length)}</span>
         <span class="np-tt"><span class="np-title">Kurzes MHD – Sonderposten</span>
-        <span class="np-sub">MHD überschritten oder in höchstens 14 Tagen · ${plural(withSale, 'Artikel', 'Artikel')} mit Empfehlung in „${esc(offerShort(curOffer))}“ · mit Preis ohne Bestand automatisch ausgeblendet</span></span>
+        <span class="np-sub">MHD überschritten oder in höchstens ${mhdTage()} Tagen · ${plural(withSale, 'Artikel', 'Artikel')} mit Empfehlung in „${esc(offerShort(curOffer))}“ · mit Preis ohne Bestand automatisch ausgeblendet</span></span>
         ${icon('chev', 'np-chev')}
       </button>
       ${mhdOpen ? (list.length ? `<div class="np-body"><table class="etab nptab"><thead><tr><th class="np-code">Art.-Nr.</th><th class="np-name">Bezeichnung</th><th class="np-kg">Verfügbar</th><th class="np-mhd">Kürz. MHD</th><th class="np-prev">Preis</th><th class="np-prev">Empfehlung</th><th class="np-act"><span class="sr-only">Aktion</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -3833,7 +3831,7 @@
     get ansicht() { return currentView; },
     views: {},
     // Bestandsdaten und ihre Schreibweisen für die Bestandsliste (app/module/bestand/bestandsliste.js)
-    lager: { fmtKg, kg2, kgText, mhdShort, isoToday, mhdClass, laden: loadStock, karteMoeglich: bestandKarteMoeglich,
+    lager: { fmtKg, kg2, kgText, mhdShort, isoToday, mhdClass, mhdTage, get mhdStufen() { return mhdStufen; }, laden: loadStock, karteMoeglich: bestandKarteMoeglich,
       get stand() { return stock; }, get preise() { return stockPrices; }, get geladen() { return stockLoaded; },
       get entwurf() { return model; }, get firma() { return company; },
       uebernehmen(neu) { stock = neu; stockLoaded = true; stockIdxFor = null; refreshAux(); },

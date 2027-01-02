@@ -8,8 +8,9 @@ switch ($action) {
         case 'stock': {
             $me = require_perm('bestand.sehen');
             header('Cache-Control: no-store');
+            require_once __DIR__ . '/../lib/bestand-mhd.php';
             $st = bestand_mit_stammdaten(store_read('bestand'));   // Bezeichnung und VK-Gruppe aus den Stammdaten
-            respond(['ok' => true, 'stock' => may($me, 'bestand.einkaufspreise') ? $st : stock_ohne_ek($st),
+            respond(['ok' => true, 'mhdStufen' => MHD_STUFEN, 'stock' => may($me, 'bestand.einkaufspreise') ? $st : stock_ohne_ek($st),
                      'prices' => may($me, 'preisverlauf.sehen') ? stock_week_prices() : ['allowed' => false]]);
         }
 
@@ -51,7 +52,7 @@ switch ($action) {
             if (!$st) fail('Es ist noch kein Bestand übernommen.', 404);
             require_once __DIR__ . '/../lib/bestand-mhd.php';
             $l = mhd_liste(bestand_mit_stammdaten($st), may($me, 'preisverlauf.sehen'));
-            if (!$l['zeilen']) fail('Kein Artikel mit MHD in den nächsten 14 Tagen oder bereits abgelaufen – es gibt nichts zu senden.', 422);
+            if (!$l['zeilen']) fail('Kein Artikel mit MHD in den nächsten ' . MHD_TAGE . ' Tagen oder bereits abgelaufen – es gibt nichts zu senden.', 422);
             // Das Bild zeigt genau diese Liste: Abgleich mit den Artikelnummern aus dem Browser (sonst neu laden)
             $codes = $b['codes'] ?? null;
             $soll = array_column($l['zeilen'], 'code'); sort($soll, SORT_STRING);

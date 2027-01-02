@@ -3,7 +3,7 @@
    Stylesheet selbst – sie nutzt weder Markup noch CSS der Bestandsliste. Änderungen an Liste, Filtern oder admin.css
    ändern den Druck deshalb nicht; geändert wird er nur hier (Prüfung: tests/e2e/test_stock.py, Abschnitt „Druck“).
    Für andere Module: WA.bestand.druck.drucken(daten) öffnet das Druckfenster, WA.bestand.druck.html(daten) liefert das Dokument.
-   daten = { titel, preise (false = ohne Preisspalten), kw: { aktuell, vorwoche }, flach, gruppen: [{ titel, zeilen: [Zeile], summe }], gesamt }
+   daten = { titel, stufen: [[stufe, Name], …] für die Legende, preise (false = ohne Preisspalten), kw: { aktuell, vorwoche }, flach, gruppen: [{ titel, zeilen: [Zeile], summe }], gesamt }
      Zeile = { nr, name, merkmale, preis, vorwoche, kg, mhd, stufe ('past'|'0-4'|'5-7'|'8-14'|''), mhdKg, erfasst, eta,
                etaAlt, gesamt, zugaenge: [{ kg, eta, info }] } – alle Werte schon als Text (kg, €, Datum)
      Summe = { titel, kg, mhdKg, erfasst, gesamt }
@@ -64,7 +64,7 @@
     return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${esc(d.titel)}</title><style>
       @font-face { font-family: "Geist"; font-weight: 100 900; src: url("${esc(schrift)}") format("woff2"); }${CSS}</style></head>
       <body class="bestand-druck"><h1>${esc(d.titel)}</h1>
-      <div class="legende"><span class="past">† MHD abgelaufen</span><span class="s0-4">heute – 4 Tage</span><span class="s5-7">5 – 7 Tage</span><span class="s8-14">8 – 14 Tage</span></div>
+      <div class="legende">${(d.stufen || []).map(([s, name]) => `<span class="${stufe(s)}">${s === 'past' ? '† MHD ' : ''}${esc(name)}</span>`).join('')}</div>
       <table${preise ? '' : ' class="ohne-preise"'}><colgroup><col class="nr"><col class="name">${preise ? '<col class="preis"><col class="preis">' : ''}<col class="kg"><col class="mhd"><col class="kg"><col class="kg"><col class="kg"><col class="zu"></colgroup>
       <thead>${kopf}</thead>${body}<tbody>${summe(d.gesamt, 'gesamt', preise)}</tbody></table></body></html>`;
   }

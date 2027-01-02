@@ -8,13 +8,22 @@ if (!defined('WA_API')) { http_response_code(404); exit; }   // nur über api/in
 require_once __DIR__ . '/xlsx.php';
 
 const MHD_TAGE = 14;
+/* Die Stufen der MHD-Liste, dringendste zuerst – einzige Quelle für Bestandsliste, Editor, Druck, PDF, Excel und E-Mail (GR-114).
+   bis: höchstens so viele Tage ab heute · farbe: [Grund, Schrift] auf weißem Papier; am Bildschirm gelten die Töne aus admin.css */
+const MHD_STUFEN = [
+    ['id' => 'abgelaufen', 'bis' => -1, 'name' => 'abgelaufen', 'farbe' => ['#d9d6d2', '#1f1d1a']],
+    ['id' => '0-4', 'bis' => 4, 'name' => 'heute – 4 Tage', 'farbe' => ['#fbe0dd', '#8f1d14']],
+    ['id' => '5-7', 'bis' => 7, 'name' => '5 – 7 Tage', 'farbe' => ['#fde7d3', '#7a3209']],
+    ['id' => '8-14', 'bis' => MHD_TAGE, 'name' => '8 – 14 Tage', 'farbe' => ['#fbf0c9', '#6b4a05']],
+];
 
-/* MHD-Stufe wie in der Oberfläche (mhdClass in admin.js) */
+/* Kennung der MHD-Stufe, leer ohne MHD oder später als MHD_TAGE */
 function mhd_stufe(?string $mhd, string $heute): string
 {
     if (!$mhd) return '';
     $tage = (int)round((strtotime($mhd . 'T12:00:00Z') - strtotime($heute . 'T12:00:00Z')) / 86400);
-    return $tage < 0 ? 'abgelaufen' : ($tage <= 4 ? '0-4' : ($tage <= 7 ? '5-7' : ($tage <= MHD_TAGE ? '8-14' : '')));
+    foreach (MHD_STUFEN as $s) if ($tage <= $s['bis']) return $s['id'];
+    return '';
 }
 /* Wochenpreis je Artikelnummer wie S.weekPriceMap: bei widersprüchlichen Angaben „mehrere Preisangaben“ */
 function mhd_preise(array $woche): array
@@ -86,27 +95,26 @@ function mhd_liste_ohne_preise(?DateTimeImmutable $jetzt = null): array
 function mhd_xlsx(array $l, string $titel): string
 {
     /* Formate (cellXfs): 0 Standard · 1 Kopf · 2 Titel · 3 kg · 4 Datum · 5–8 MHD-Stufen Datum · 9–12 MHD-Stufen kg · 13 Summe Text · 14 Summe kg · 15 Hinweis */
-    $stufen = ['abgelaufen' => 'D9D6D2', '0-4' => 'FBE0DD', '5-7' => 'FDE7D3', '8-14' => 'FBF0C9'];
     $fills = '<fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F1EE"/><bgColor indexed="64"/></patternFill></fill>';
-    foreach ($stufen as $rgb) $fills .= '<fill><patternFill patternType="solid"><fgColor rgb="FF' . $rgb . '"/><bgColor indexed="64"/></patternFill></fill>';
+    foreach (MHD_STUFEN as $s) $fills .= '<fill><patternFill patternType="solid"><fgColor rgb="FF' . strtoupper(substr($s['farbe'][0], 1)) . '"/><bgColor indexed="64"/></patternFill></fill>';
     $xf = function (int $num, int $font, int $fill, int $border, string $al = '') {
         return '<xf numFmtId="' . $num . '" fontId="' . $font . '" fillId="' . $fill . '" borderId="' . $border . '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"'
             . ($al ? ' applyAlignment="1"><alignment ' . $al . '/></xf>' : '/>');
     };
     $xfs = [$xf(0, 0, 0, 0), $xf(0, 1, 2, 1, 'vertical="center" wrapText="1"'), $xf(0, 2, 0, 0), $xf(164, 0, 0, 0), $xf(165, 0, 0, 0, 'horizontal="center"')];
-    $i = 3; foreach ($stufen as $_) $xfs[] = $xf(165, 1, $i++, 0, 'horizontal="center"');
-    $i = 3; foreach ($stufen as $_) $xfs[] = $xf(164, 1, $i++, 0);
+    $i = 3; foreach (MHD_STUFEN as $_) $xfs[] = $xf(165, 1, $i++, 0, 'horizontal="center"');
+    $i = 3; foreach (MHD_STUFEN as $_) $xfs[] = $xf(164, 1, $i++, 0);
     $xfs[] = $xf(0, 1, 2, 3); $xfs[] = $xf(164, 1, 2, 3); $xfs[] = $xf(0, 3, 0, 0);
     $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         . '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00&quot; kg&quot;"/><numFmt numFmtId="165" formatCode="dd.mm.yyyy"/></numFmts>'
         . '<fonts count="4"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>'
         . '<font><b/><sz val="14"/><name val="Calibri"/><family val="2"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/><family val="2"/></font></fonts>'
-        . '<fills count="' . (3 + count($stufen)) . '">' . $fills . '</fills>'
+        . '<fills count="' . (3 + count(MHD_STUFEN)) . '">' . $fills . '</fills>'
         . '<borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color indexed="64"/></bottom><diagonal/></border>'
         . '<border><left/><right/><top/><bottom style="thin"><color rgb="FFDDDDDD"/></bottom><diagonal/></border><border><left/><right/><top style="medium"><color indexed="64"/></top><bottom/><diagonal/></border></borders>'
         . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
         . '<cellXfs count="' . count($xfs) . '">' . implode('', $xfs) . '</cellXfs><cellStyles count="1"><cellStyle name="Standard" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-    $stufeIdx = array_flip(array_keys($stufen));
+    $stufeIdx = array_flip(array_column(MHD_STUFEN, 'id'));
     $kopf = ['Art.-Nr.', 'Bezeichnung'];
     if ($l['preise']) { $kopf[] = 'Aktueller Preis ' . $l['wochen'][0]; $kopf[] = 'Preis Vorwoche ' . $l['wochen'][1]; }
     array_push($kopf, 'Eingelagerter Bestand', 'Kürz. MHD', 'Kg kürz. MHD', 'Erfasster Bestand', 'Nächste ETA', 'Gesamt verfügbar');
