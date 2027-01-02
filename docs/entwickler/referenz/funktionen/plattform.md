@@ -2,7 +2,7 @@
 
 <!-- ERZEUGT von `python3 werkzeuge/doku.py erzeugen` – nicht von Hand ändern. Quelle: Funktionen und Kommentare im Code. Die CI prüft, dass diese Datei zum Code passt. -->
 
-147 Dateien, 1493 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
+147 Dateien, 1498 Funktionen – in der Reihenfolge der Datei, **fett** die Abschnitte. Text = erste Aussage des Kommentars direkt über der Funktion (Python: Docstring). Übersicht aller Module: [README.md](README.md).
 
 ## `.github/scripts/apt_vorrat.py`
 
@@ -2096,7 +2096,7 @@ _Testgruppe users: Mitarbeiterzugänge – Rollen, serverseitige Rechte, Protoko
 
 ## `tests/e2e/testdaten.py`
 
-_Erwartungswerte aus den anonymisierten Testdaten (tests/fixtures) – statt fest eingetragener Zahlen._
+_Erwartungswerte aus den erfundenen Testdaten (tests/fixtures) – statt fest eingetragener Zahlen._
 
 - `de(v)` – 23.3 → '23,30' (deutsches Zahlenformat wie in der Oberfläche).
 - `angebot(seed)`
@@ -2561,14 +2561,19 @@ _Regelwerk der STAFL-Plattform prüfen und Änderungsfolgen ermitteln (nur Pytho
 
 ## `werkzeuge/testdaten_erzeugen.py`
 
-_Erzeugt die anonymisierten Testdaten unter tests/fixtures aus echten Originaldateien._
+_Erzeugt Preise, Mengen und Termine der Testdaten unter tests/fixtures frei erfunden – ohne jeden Bezug zu echten Werten (GR-007). python3 werkzeuge/testdaten_erzeugen.py [--ordner tests/fixtures] Das Skript liest von …_
 
-- `h(*parts)`
-- `factor(code, lo, hi)`
-- `price(v, code)`
-- `anon_offer_xlsx(src, dst)`
-- `anon_store(src, dst)`
+- `h(*teile)`
+- `preis(artikel, woche)` – Erfundener Verkaufspreis in €/kg, auf 5 Cent: Grundpreis 4 bis 36 €, ab der ältesten Woche einzelne Änderungen.
+- `flugpreis(artikel, woche)`
+- `schluessel(code, name)`
+- `angebot_xlsx(pfad)`
+- `preisfelder(pfad)` – Liest einen Datenstand: (Dokument, [(Preisfeld, erfundener Wert)]).
+- `abweichungen(pfad)` – Anzahl der Preise eines Datenstands, die nicht aus diesem Skript stammen (0 = alles erfunden).
+- `datenstand(pfad)`
+- `tag(d)`
+- `partie(code, name, n)` – Eine erfundene Partie: {Spalte: Wert} (Aufbau der Bestandsliste siehe bestand_xls).
+- `bestand_xls(pfad)` – WinAB-Partieliste: Spalten 1 Art.-Nr., 4 Bezeichnung, 6 EK-Gruppe, 8 VK-Gruppe, 9 Status, 12 Ankunft, 14 Partie, 16 MHD, 18 Kolli, 21 netto kg, 22 EK-Preis.
 - `ddmmyyyy(v)`
-- `anon_stock(src, dst_xls)` – WinAB-Partieliste: Spalten 1 Art.-Nr., 4 Bezeichnung, 6 EK-Gruppe, 8 VK-Gruppe, 9 Status, 12 Ankunft, 14 Partie, 16 MHD, 18 Kolli, 21 netto kg, 22 EK-Preis.
-- `aggregate_stock(path)` – Referenzauswertung (unabhängig von der App): je Artikel Summe kg der eingelagerten Zeilen, frühestes MHD und kg am frühesten MHD.
+- `referenz(pfad)` – Referenzauswertung (unabhängig von der App): je Artikel Summe kg der eingelagerten Zeilen, frühestes MHD und kg am frühesten MHD.
 - `main()`

@@ -17,7 +17,11 @@ from angebot_hilfe import halten, klick_auf
 from auth_helpers import expire_session
 from kunden_hilfe import Client
 from smtp_test import TestSmtp
+from testdaten import de, preis
 from umgebung import BASE, SH, SMTP_PORT, storage_raw, storage_write, until
+
+W10601 = preis('10601')   # Wochenpreis in den Testdaten
+HOCH = round(W10601 * 1.077, 2)   # eigener Preis über dem Wochenpreis
 
 PW = 'Sicheres-Passwort-1'
 KPW = 'Kantine-Kennwort-5'
@@ -103,11 +107,11 @@ st, r = A.call('einzel_artikel')
 art = {a['code']: a for a in r.get('articles', [])}
 check('Artikelsuche: Bestand und Wochenangebot geladen', st == 200 and r['bestand']['date'] == '2026-10-19' and r['angebot']['week'] == 43, {k: r.get(k) for k in ('bestand', 'angebot')})
 a = art.get('10601', {})
-check('eingelagert, erfasst, gesamt verfügbar und Wochenpreis', a.get('kg') == 40 and a.get('incomingKg') == 10 and a.get('totalKg') == 50 and a.get('stdPrice', {}).get('value') == 25.54 and a.get('inOffer'), a)
+check('eingelagert, erfasst, gesamt verfügbar und Wochenpreis', a.get('kg') == 40 and a.get('incomingKg') == 10 and a.get('totalKg') == 50 and a.get('stdPrice', {}).get('value') == W10601 and a.get('inOffer'), a)
 a = art.get('10823', {})
 check('nur erfasster Bestand zählt zu gesamt verfügbar', a.get('kg') == 0 and a.get('incomingKg') == 12 and a.get('totalKg') == 12, a)
 a = art.get('10701', {})
-check('Artikel ohne Bestand: gesamt 0', a.get('totalKg') == 0 and a.get('stdPrice', {}).get('value') == 27.21, a)
+check('Artikel ohne Bestand: gesamt 0', a.get('totalKg') == 0 and a.get('stdPrice', {}).get('value') == preis('10701'), a)
 a = art.get('900001', {})
 check('Artikel nur im Bestand (nicht im Wochenangebot)', a.get('totalKg') == 5.5 and not a.get('inOffer') and a.get('stdPrice') is None, a)
 check('VK-Gruppe und Merkmale je Artikel aus den Stammdaten', all(art[c].get('vk') == v for c, v in VK.items()) and art['10823'].get('origin') == 'UY' and art['10701'].get('condition') == 'frisch',
@@ -132,7 +136,7 @@ st, r = A.call('user_save', {'id': uid['eddi'], 'name': 'Eddi Editor', 'role': '
 check('Bearbeiter bekommt Einzelangebote, aber keinen Bestand', st == 200, r)
 st, r = E.call('einzel_artikel')
 e10601 = next((x for x in r.get('articles', []) if x['code'] == '10601'), {})
-check('ohne Bestandsrecht: Artikelsuche ohne Mengen', st == 200 and r['bestand'] is None and 'kg' not in e10601 and 'totalKg' not in e10601 and e10601.get('stdPrice', {}).get('value') == 25.54, e10601)
+check('ohne Bestandsrecht: Artikelsuche ohne Mengen', st == 200 and r['bestand'] is None and 'kg' not in e10601 and 'totalKg' not in e10601 and e10601.get('stdPrice', {}).get('value') == W10601, e10601)
 check('ohne Bestandsrecht: keine Partien, Ankünfte oder EK', 'lots' not in e10601 and 'incoming' not in e10601 and not r['ek'] and 'P-0001' not in json.dumps(r) and 'TEST-A' not in json.dumps(r)
       and e10601.get('vk') == '1600', e10601)
 
@@ -176,7 +180,7 @@ check('Angebot im Portal: Positionen mit Preis, Notiz am Namen', st == 200 and [
       and off['items'][0]['name'] == 'Roastbeef, frisch – gereift' and off['meta']['einzel'] and off['publishedAt'] == e1['freigegebenAt'], off.get('items'))
 txt = json.dumps(off, ensure_ascii=False)
 check('Merkmale (Fleischart, Zustand) aus dem Wochenangebot ergänzt', off['items'][0]['category'] not in ('', 'Sonstiges') and off['items'][0]['condition'] != 'unbekannt', off['items'][0])
-check('Regel 7: keine Mengen, kein Bestand, kein Wochenpreis im Kundenmodell', '"qty"' not in txt and 'kg' not in off['items'][0] and 'stdPrice' not in txt and '25.54' not in txt)
+check('Regel 7: keine Mengen, kein Bestand, kein Wochenpreis im Kundenmodell', '"qty"' not in txt and 'kg' not in off['items'][0] and 'stdPrice' not in txt and str(W10601) not in txt)
 check('anderer Kunde: gesperrt', K2.call('offer&angebot=' + EID)[0] == 403 and EID not in json.dumps(K2.call('kunde_status')[1]))
 check('ohne Anmeldung: Anmeldung nötig', Client().call('offer&angebot=' + EID)[0] == 401)
 check('unbekannte Kennung: gesperrt', K.call('offer&angebot=e-0000000000')[0] == 403)
@@ -222,7 +226,7 @@ m = smtp.messages[-1] if len(smtp.messages) > n0 else {}
 body = (m.get('text') or '') + (m.get('html') or '')
 check('E-Mail an den Kunden mit Positionen, Preis, Nachricht und Portal-Link', m and 'kantine.einzel@example.org' in m.get('to', []) and e1['nr'] in m.get('subject', '')
       and '24,50 €/kg' in body and 'Preis auf Anfrage' in body and 'Wie besprochen.' in body and '/?angebot=' + EID in body, {k: m.get(k) for k in ('to', 'subject')})
-check('E-Mail enthält keinen Bestand und keinen Wochenpreis', '25,54' not in body and '50 kg' not in body)
+check('E-Mail enthält keinen Bestand und keinen Wochenpreis', de(W10601) not in body and '50 kg' not in body)
 log = doc('mailversand') or []
 check('E-Mail im Versandprotokoll (Typ Einzelangebot)', 'einzelangebot' in json.dumps(log), str(log)[:200])
 check('ohne Wahl: Format „Liste“ vermerkt, kein Anhang', r['angebot']['gesendet'][-1].get('format') == 'liste' and not list(m['msg'].iter_attachments()))
@@ -346,7 +350,7 @@ inhalt = pdf_inhalt(pdf)
 check('PDF im Design der Angebotsansicht: A4 quer, Logo, Titel, Kunde, Positionen, Preise, Seitenzahl', b'/MediaBox [0 0 841.89 595.28]' in pdf and b'/DCTDecode' in pdf
       and 'Grillsaison <Spezial>' in inhalt and 'Kantine <Einzel>' in inhalt and 'Roastbeef, frisch' in inhalt and '24,50' in inhalt and 'auf Anfrage' in inhalt
       and 'Seite 1 von 1' in inhalt and '€/kg' in inhalt, inhalt[:300])
-check('PDF ohne Bestand, Partien und Wochenpreis', '25,54' not in inhalt and 'P-0001' not in inhalt and 'TEST-A' not in inhalt and 'Eingelagert' not in inhalt)
+check('PDF ohne Bestand, Partien und Wochenpreis', de(W10601) not in inhalt and 'P-0001' not in inhalt and 'TEST-A' not in inhalt and 'Eingelagert' not in inhalt)
 body = (m.get('text') or '') + (m.get('html') or '')
 check('E-Mail-Text bei PDF: Hinweis auf den Anhang, keine Positionsliste, Nachricht', f'Angebot_{e1["nr"]}.pdf' in body and '24,50 €/kg' not in body and 'Als PDF, wie gewünscht.' in body, (m.get('text') or '')[:300])
 check('Protokoll: „als PDF versendet“', 'als PDF versendet' in json.dumps(A.call('log')[1], ensure_ascii=False))
@@ -402,9 +406,9 @@ check('Wochenangebot als PDF an zwei Adressen: je eine E-Mail mit Anrede, Nachri
       and re.fullmatch(r'Wochenangebot(_KW\d+_\d{4})?\.pdf', att_[0].get_filename() or '') and pdf_.startswith(b'%PDF-1.4') and pdf_.rstrip().endswith(b'%%EOF'),
       (st, r.get('ergebnisse'), [a.get_filename() for a in att_]))
 check('… E-Mail kurz: Hinweis auf den Anhang, kein Link, keine Preise im Text', bool(att_) and 'Anhang: ' + att_[0].get_filename() in mf_['text'] and '/?angebot=' not in mf_['text']
-      and 'Benutzerkennung' not in mf_['text'] and '25,54' not in mf_['text'] + mf_.get('html', ''), mf_.get('text', '')[:400])
+      and 'Benutzerkennung' not in mf_['text'] and de(W10601) not in mf_['text'] + mf_.get('html', ''), mf_.get('text', '')[:400])
 check('PDF wie das Angebot im Portal: A4 quer, Logo, Titel, Kunde, Gruppen mit „€/kg“, Artikel, Preise, Seitenzahl', b'/MediaBox [0 0 841.89 595.28]' in pdf_ and b'/DCTDecode' in pdf_
-      and 'Wochenangebot' in inh_ and 'Kantine <Einzel>' in inh_ and 'Roastbeef, frisch' in inh_ and '25,54' in inh_ and '€/kg' in inh_ and 'Seite 1 von' in inh_, inh_[:300])
+      and 'Wochenangebot' in inh_ and 'Kantine <Einzel>' in inh_ and 'Roastbeef, frisch' in inh_ and de(W10601) in inh_ and '€/kg' in inh_ and 'Seite 1 von' in inh_, inh_[:300])
 check('PDF ohne Mengen, Partien, MHD und Einkaufspreise (GR-001, GR-008)', not any(w in inh_ for w in ('P-0001', 'P-0002', 'TEST-A', 'TEST-B', '18,50', '19,25', 'MHD', 'Charge', 'Eingelagert', '40,00 kg')))
 check('PDF ohne Preise anderer Angebote (GR-002, GR-005)', '19,99' not in inh_ and '11,11' not in inh_)
 mk_ = mp_.get('kantine.einzel@example.org') or {}
@@ -428,7 +432,7 @@ check('„PDF ansehen“ ohne Zugang „Angebot“: Kundenpreise 403 (wie die Vo
 code, typ, data = hole(A, 'crm_angebot_pdf&key=' + kid4)
 inh4_ = pdf_inhalt(data)
 check('Kundenangebot „Edeka“: eigener Kundenpreis statt Wochenpreis, keine Preise anderer Angebote', code == 200 and 'Wochenangebot Edeka' in inh4_ and '19,99' in inh4_
-      and '25,54' not in inh4_ and '11,11' not in inh4_, inh4_[:200])
+      and de(W10601) not in inh4_ and '11,11' not in inh4_, inh4_[:200])
 check('Alle Adressen abgewiesen → 502', A.call('crm_angebot_senden', {'key': kid, 'an': ['abgelehnt@example.org'], 'format': 'pdf'})[0] == 502)
 n0 = len(smtp.messages)
 st, r = A.call('crm_angebot_senden', {'key': kid3, 'an': ['olga@example.org'], 'format': 'pdf'})
@@ -450,7 +454,7 @@ until(lambda: len(smtp.messages) > n0)
 mi_ = smtp.messages[-1] if len(smtp.messages) > n0 else {}
 inhi_ = pdf_inhalt(pdf_anhang(mi_)[1])
 check('Interessent: PDF des öffentlichen Wochenangebots ohne Kundenpreise, Fußzeile der persönlichen E-Mail, ohne Abmeldelink, im Verlauf vermerkt', st == 200
-      and mi_ and mi_.get('to') == ['imbiss@probe.example'] and '25,54' in inhi_ and '19,99' not in inhi_ and '11,11' not in inhi_ and 'Imbiss <Probe>' in inhi_
+      and mi_ and mi_.get('to') == ['imbiss@probe.example'] and de(W10601) in inhi_ and '19,99' not in inhi_ and '11,11' not in inhi_ and 'Imbiss <Probe>' in inhi_
       and 'persönlich gesendet' in mi_.get('text', '') and mi_['msg']['List-Unsubscribe'] is None
       and (r.get('aktivitaet') or {}).get('notiz') == 'Wochenangebot als PDF gesendet an Herr Imbiss (imbiss@probe.example)', (st, r, mi_.get('text', '')[:300]))
 offs_ = A.call('offers')[1]
@@ -681,7 +685,7 @@ with sync_playwright() as p:
     codes = a.eval_on_selector_all('#ezp-list tr[data-code]', 'e => e.map(x => x.dataset.code)')
     check('Gruppe gewählt: nur deren Artikel, Gruppe markiert', codes == ['10601', '10701'] and grp()['1600']['on'] == 'true' and 'Rindfleisch, Argentinien, frisch' in a.inner_text('.ezp-lkopf'), codes)
     t = a.inner_text('#ezp-list tr[data-code="10601"]')
-    check('Zeile: eingelagert, erwartet, kürzestes MHD, Wochenpreis, Herkunft', '40,00 kg' in t and '10,00 kg' in t and '20.11.2026' in t and '25,54 €' in t and 'AR' in t, t)
+    check('Zeile: eingelagert, erwartet, kürzestes MHD, Wochenpreis, Herkunft', '40,00 kg' in t and '10,00 kg' in t and '20.11.2026' in t and de(W10601) + ' €' in t and 'AR' in t, t)
     check('ohne Bestand: „kein Bestand“', 'kein Bestand' in a.inner_text('#ezp-list tr[data-code="10701"]'))
     a.click('#ezp-list [data-info="10601"]'); a.wait_for_selector('#ezp-list tr[data-det="10601"]')
     d = a.inner_text('#ezp-list tr[data-det="10601"]')
@@ -723,21 +727,21 @@ with sync_playwright() as p:
     check('Auswahl bleibt beim Gruppenwechsel erhalten', a.is_checked('#ezp-list [data-sel="10601"]'))
     a.click('#ezp-ok'); a.wait_for_selector('#dlg-ez-pick', state='hidden'); a.wait_for_selector('#ez-pos tr[data-i="0"]')
     row = '#ez-pos tr[data-i="0"]'
-    check('Position übernommen: Wochenpreis vorbelegt, Abweichung ±0,0 %', a.input_value(row + ' [data-f="price"]') == '25,54' and '±0,0 %' in a.inner_text(row + ' .ez-a')
+    check('Position übernommen: Wochenpreis vorbelegt, Abweichung ±0,0 %', a.input_value(row + ' [data-f="price"]') == de(W10601) and '±0,0 %' in a.inner_text(row + ' .ez-a')
           and '50,00 kg' in a.inner_text(row + ' .ez-b') and ed_count(a) == 1, a.inner_text(row))
     a.click('#ez-add'); a.wait_for_selector('#dlg-ez-pick[open]'); a.click('#ezp-grp [data-grp="1600"]'); a.wait_for_selector('#ezp-list tr[data-code="10601"]')
     check('bereits übernommener Artikel nicht doppelt wählbar („im Angebot“)', a.is_disabled('#ezp-list [data-sel="10601"]') and 'im Angebot' in a.inner_text('#ezp-list tr[data-code="10601"]'))
     a.keyboard.press('Escape'); a.wait_for_selector('#dlg-ez-pick', state='hidden')
     check('Escape schließt das Fenster ohne Änderung', ed_count(a) == 1)
-    a.fill(row + ' [data-f="price"]', '23,50')
+    a.fill(row + ' [data-f="price"]', de(round(W10601 * .92, 2)))
     check('Abweichung unter Wochenpreis: Punkt und −8,0 % (eine Nachkommastelle wie alle Prozente)', a.get_attribute(row + ' .ez-abw', 'class').endswith('ab-unter') and '−8,0 %' in a.inner_text(row + ' .ez-a'), a.inner_text(row + ' .ez-a'))
-    a.fill(row + ' [data-f="price"]', '20')
+    a.fill(row + ' [data-f="price"]', de(round(W10601 * .783, 2)))
     check('starke Abweichung (> 10 %) hervorgehoben', 'ab-stark' in a.get_attribute(row + ' .ez-abw', 'class') and '−21,7 %' in a.inner_text(row + ' .ez-a'))
-    a.fill(row + ' [data-f="price"]', '27,50')
+    a.fill(row + ' [data-f="price"]', de(HOCH))
     check('über Wochenpreis: +7,7 %', 'ab-ueber' in a.get_attribute(row + ' .ez-abw', 'class') and '+7,7 %' in a.inner_text(row + ' .ez-a'))
     a.fill(row + ' [data-f="qty"]', '12'); a.press(row + ' [data-f="qty"]', 'Tab')
-    a.wait_for_function("document.querySelector('#ez-summe') && document.querySelector('#ez-summe').textContent.includes('330,00')")
-    check('Summe: 12,00 kg · 330,00 € (Menge mit 2 Stellen)', '12,00 kg' in a.inner_text('#ez-summe'), a.inner_text('#ez-summe'))
+    a.wait_for_function("(s) => document.querySelector('#ez-summe') && document.querySelector('#ez-summe').textContent.includes(s)", arg=de(12 * HOCH))
+    check('Summe: 12,00 kg × eigener Preis (Menge mit 2 Stellen)', '12,00 kg' in a.inner_text('#ez-summe'), a.inner_text('#ez-summe'))
     a.fill(row + ' [data-f="qty"]', 'abc')
     check('ungültige Menge markiert', 'invalid' in a.get_attribute(row + ' [data-f="qty"]', 'class'))
     a.fill(row + ' [data-f="qty"]', '12'); a.press(row + ' [data-f="qty"]', 'Tab')
@@ -750,7 +754,7 @@ with sync_playwright() as p:
     nr2 = a.inner_text('.ez-top h2')
     check('gespeichert: Nummer vergeben, Freigabe möglich', f'E-{date.today().year}-000' in nr2 and not a.locator('#ez-dirty').is_visible(), nr2)
     saved = [x for x in doc('einzelangebote')['list'] if x['kid'] == kid2 and len(x['positions']) == 2]
-    check('gespeichert wie eingegeben', saved and saved[0]['positions'][0] == {'code': '10601', 'name': 'Roastbeef, frisch', 'qty': 12.0, 'price': 27.5, 'notiz': ''}
+    check('gespeichert wie eingegeben', saved and saved[0]['positions'][0] == {'code': '10601', 'name': 'Roastbeef, frisch', 'qty': 12.0, 'price': HOCH, 'notiz': ''}
           and saved[0]['positions'][1] == {'code': '', 'name': 'Sonderschnitt', 'qty': None, 'price': None, 'notiz': ''}, saved[0]['positions'] if saved else None)
     check('nach dem Speichern oben auch „Per E-Mail senden“', a.locator('#btn-ez-mail').is_visible() and a.locator('#btn-ez-druck').is_visible())
     a.fill('#ez-hinweis', 'Lieferung ab Montag')
@@ -773,8 +777,8 @@ with sync_playwright() as p:
     w.click('#print-go'); w.wait_for_function('window.__gedruckt === true')
     w.wait_for_function("(() => { const i = document.querySelector('#print-root .pl-ph img'); return i && i.complete && i.naturalWidth > 0; })()")
     wt = w.inner_text('#print-root')
-    check('Ausdruck „Angebotsliste“: Logo, Kunde, Positionen, eigene Preise', 'für Andere Kantine' in wt and 'Roastbeef' in wt and '27,50' in wt and 'Sonderschnitt' in wt, wt[:300])
-    check('Ausdruck ohne Bestand, Partien und Wochenpreis', '25,54' not in wt and 'P-0001' not in wt and 'TEST-A' not in wt and 'Eingelagert' not in wt)
+    check('Ausdruck „Angebotsliste“: Logo, Kunde, Positionen, eigene Preise', 'für Andere Kantine' in wt and 'Roastbeef' in wt and de(HOCH) in wt and 'Sonderschnitt' in wt, wt[:300])
+    check('Ausdruck ohne Bestand, Partien und Wochenpreis', de(W10601) not in wt and 'P-0001' not in wt and 'TEST-A' not in wt and 'Eingelagert' not in wt)
     w.close()
     with ctx.expect_page() as pi:
         a.click('#ez-druck')
@@ -818,7 +822,7 @@ with sync_playwright() as p:
     a.click('#ezp-alle'); a.click('#ezp-grp [data-grp="1610"]'); a.wait_for_selector('#ezp-list tr[data-code="10823"]'); a.check('#ezp-list [data-sel="10823"]')
     a.click('#ezp-ok'); a.wait_for_selector('#ez-pos tr[data-i="2"]')
     codes = a.eval_on_selector_all('#ez-pos tr[data-i] .ez-code', 'e => e.map(x => x.textContent)')
-    check('drei Artikel aus zwei Gruppen übernommen (nach Gruppe sortiert), Wochenpreise vorbelegt', codes == ['10601', '10701', '10823'] and a.input_value('#ez-pos tr[data-i="1"] [data-f="price"]') == '27,21', codes)
+    check('drei Artikel aus zwei Gruppen übernommen (nach Gruppe sortiert), Wochenpreise vorbelegt', codes == ['10601', '10701', '10823'] and a.input_value('#ez-pos tr[data-i="1"] [data-f="price"]') == de(preis('10701')), codes)
     a.click('#ez-zurueck'); a.click('#dlg-confirm .btn.primary'); a.wait_for_selector('#view-einzel tr[data-ez]')
 
     # Partien (Inhaber 13.11.2026): je Position eine Partie wählen, weitere Partie als eigene Position, Menge ≤ Partie
@@ -955,8 +959,8 @@ with sync_playwright() as p:
     c.wait_for_function("location.search.includes('angebot=e-') && document.body.classList.contains('can-order') && document.querySelector('#kw-pill').textContent.includes('gültig bis')")
     c.click('#modebar [data-mode=liste]'); c.wait_for_selector('tr.row .qty')
     lt = c.inner_text('#list')
-    check('Portal: Einzelangebot mit eigenen Preisen', 'Roastbeef' in lt and '27,50' in lt and 'Sonderschnitt' in lt, lt[:300])
-    check('Portal: kein Bestand/Wochenpreis sichtbar', '25,54' not in c.inner_text('body') and 'Eingelagert' not in c.inner_text('body'))
+    check('Portal: Einzelangebot mit eigenen Preisen', 'Roastbeef' in lt and de(HOCH) in lt and 'Sonderschnitt' in lt, lt[:300])
+    check('Portal: kein Bestand/Wochenpreis sichtbar', de(W10601) not in c.inner_text('body') and 'Eingelagert' not in c.inner_text('body'))
     check('Portal: Gültigkeit statt Kalenderwoche', 'gültig bis' in c.inner_text('#kw-pill') and 'KW ?' not in c.inner_text('#topbar'), c.inner_text('#kw-pill'))
     c.screenshot(path=SH + '/einzelangebot-portal.png')
     m = kctx.new_page(); m.set_viewport_size({'width': 390, 'height': 820})

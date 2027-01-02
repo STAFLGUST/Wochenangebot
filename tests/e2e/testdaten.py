@@ -1,4 +1,4 @@
-"""Erwartungswerte aus den anonymisierten Testdaten (tests/fixtures) – statt fest eingetragener Zahlen."""
+"""Erwartungswerte aus den erfundenen Testdaten (tests/fixtures) – statt fest eingetragener Zahlen."""
 import json
 from umgebung import FIX
 

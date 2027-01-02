@@ -263,7 +263,7 @@ Wochenablage nach der Datentrennung nicht lesen. Zwei optionale Felder (ältere 
 verlässt `offer_resolve` wegen der Positivliste `ARTIKEL_FELDER_AUSGELIEFERT` auch dort nie; `clean_model` verwirft beide, sie
 wandern also nicht in den Entwurf): `meta.vorwoche = {"kw": 43, "jahr": 2026, "angebote": ["edeka", …]}` (fehlt ohne
 Vorwoche; `angebote` = die beim Stempeln aufgelösten Kundenangebote – ein später angelegtes hat keinen Vergleich, statt auf die
-Preise des Wochenangebots zurückzufallen) und je Artikel `"vorwoche": {"std": 25.54 | null, "<Angebot>": 20.0 | null | false}` –
+Preise des Wochenangebots zurückzufallen) und je Artikel `"vorwoche": {"std": 17.95 | null, "<Angebot>": 20.0 | null | false}` –
 `std` gilt für jedes Angebot ohne eigenen Eintrag, ein Kundenangebot steht nur da, wo es abweicht; `null` = damals ohne Preis,
 `false` bzw. fehlender Eintrag = damals nicht im Angebot (neu). Zuordnung zur Vorwoche über Art.-Nr., Bezeichnung und Gruppe
 (Artikel-IDs aus dem Excel-Import sind Zellpositionen), vom genauesten zum gröbsten Schlüssel; ein Schlüssel zählt nur, wenn er

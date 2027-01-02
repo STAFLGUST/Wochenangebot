@@ -9,6 +9,7 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 from smtp_test import TestSmtp
+from testdaten import de, preis
 from umgebung import SH, shot
 from kunden_hilfe import Client, B
 
@@ -90,7 +91,7 @@ m = inner[0]
 check('order mail: subject with number + customer', NR in m['subject'] and 'Kantine Süd' in m['subject'] and 'KW 43' in m['subject'], m['subject'])
 check('order mail: reply goes to customer', str(m['msg']['reply-to']) == 'kantine@example.org')
 check('order mail: customer data', all(x in m['text'] for x in ['K-77', 'Frau Koch', 'Hafenweg 3', '040 123', 'kantine.sued', 'PO-4711']))
-check('order mail: customer prices + quantities', '12,50 kg × 19,99 €/kg = 249,88 €' in m['text'] and 'auf Anfrage' in m['text'] and '25,54' not in m['text'], m['text'][:600])
+check('order mail: customer prices + quantities', '12,50 kg × 19,99 €/kg = 249,88 €' in m['text'] and 'auf Anfrage' in m['text'] and de(preis('10601')) not in m['text'], m['text'][:600])
 check('order mail: freight line and grand total', 'Frachtanteil (unter 200 kg): 35,00 €' in m['text'] and 'Gesamt (ca.): 284,88 €' in m['text'] and 'Frachtanteil' in m['html'], m['text'][-500:])
 check('order mail: HTML escaped', '<b>vakuumiert</b>' not in m['html'] and '&lt;b&gt;vakuumiert' in m['html'] and 'Kantine Süd &lt;GmbH&gt;' in m['html'])
 check('confirmation copy to customer', len(copy) == 1 and 'Ihr Bestellwunsch' in copy[0]['subject'] and NR in copy[0]['text'] and 'verbindlich' in copy[0]['text'] and 'Benutzerkennung' not in copy[0]['text'])

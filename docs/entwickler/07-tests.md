@@ -4,7 +4,7 @@ Wie man in diesem Repository testet und neue Tests schreibt. Die Liste aller Tes
 [`tests/README.md`](../../tests/README.md) und wird hier nicht wiederholt. Verbindlich sind die Regeln in
 [`AGENTS.md`](../../AGENTS.md) (Tests, Definition of Done, „Schnell arbeiten, ohne Qualität zu verlieren“).
 
-Grundsatz: Alle Tests laufen gegen **Testkopien mit anonymisierten Testdaten** aus `tests/fixtures/` – nie gegen den
+Grundsatz: Alle Tests laufen gegen **Testkopien mit erfundenen Testdaten** aus `tests/fixtures/` – nie gegen den
 Server, nie mit echten Daten (GR-007). Keine Erfolgsmeldung ohne tatsächlich ausgeführte Tests.
 
 ## 7.1 Testarten und Orte
@@ -256,7 +256,8 @@ with sync_playwright() as pw:
 - **Hintergrundabgleich:** Der Eingabebereich zeigt bei beendeter Sitzung jederzeit die Anmeldemaske. Nach Abmelden,
   Sitzungsablauf oder Sperre darf ein Test nicht annehmen, dass die Seite bedienbar bleibt – neu laden bzw. neu anmelden.
 - **Keine fest eingetragenen Geschäftswerte:** Preise, Mengen und Summen aus `testdaten.py` berechnen.
-- **Nur Testdaten:** neue Fixtures nur anonymisiert unter `tests/fixtures/` (Erzeugung: `werkzeuge/testdaten_erzeugen.py`),
+- **Nur Testdaten:** neue Fixtures unter `tests/fixtures/` nur mit erfundenen Werten (Erzeugung: `werkzeuge/testdaten_erzeugen.py`),
+  echte Werte auch nicht verändert übernehmen,
   Test-E-Mail-Adressen unter `example.org`. Testwerte, die wie Geheimnisse aussehen, meldet gitleaks.
 - **Unabhängigkeit:** eine Gruppe darf sich nur auf ihren eigenen frischen Server verlassen, nicht auf andere Gruppen
   oder eine Reihenfolge.

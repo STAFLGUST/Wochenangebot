@@ -2218,7 +2218,7 @@ dialog.modal.ez-pick { width: min(1280px, calc(100vw - 32px)); height: min(860px
 @media screen and (max-width: 560px) {
   body.adm .etab th { font-size: 13.5px; letter-spacing: .02em; }
   body.adm .etab th:first-child, body.adm .etab td:first-child { padding-left: 8px; }
-  body.adm #groups .etab .e-price { width: 96px; }   /* Preisfeld mit Rahmen: Platz für „25,54“ */
+  body.adm #groups .etab .e-price { width: 96px; }   /* Preisfeld mit Rahmen: Platz für „17,95“ */
   body.adm .etab .e-price .in.num { padding: 0 6px; }
 }
 @media screen and (max-width: 480px) {
