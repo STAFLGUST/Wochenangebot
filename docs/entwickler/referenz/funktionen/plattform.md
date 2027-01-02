@@ -267,7 +267,7 @@ _Bereitschaft für den Ernstfall (Oberfläche_
 
 _Modul Bestand · MHD-Liste an den Verkauf: dieselbe Liste wie die Suche „MHD“ im Bestand (kürzestes MHD bis heute + 14 Tage, früheste zuerst), als Excel-Datei (ohne PHP-Erweiterung „zip“, unkomprimiertes ZIP) und …_
 
-- `mhd_stufe(mhd, heute)` – MHD-Stufe wie in der Oberfläche (mhdClass in admin.js)
+- `mhd_stufe(mhd, heute)` – Kennung der MHD-Stufe, leer ohne MHD oder später als MHD_TAGE
 - `mhd_preise(woche)` – Wochenpreis je Artikelnummer wie S.weekPriceMap: bei widersprüchlichen Angaben „mehrere Preisangaben“
 - `mhd_preis_text(p)`
 - `mhd_liste(st, mitPreisen, jetzt)` – Die MHD-Liste: [heute, bis, zeilen[{code, name, kg, mhd, mhdKg, stufe, erfasst, gesamt, eta, preis, vorwoche}], preise(bool), wochen] „name“ ist die …

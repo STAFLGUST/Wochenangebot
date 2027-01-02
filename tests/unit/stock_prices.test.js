@@ -37,22 +37,23 @@ ok(() => assert.equal(S.bestandSummen([{ kg: 0.1, lots: [], incoming: [] }, { kg
 ok(() => { const z = S.bestandSummen([]); assert.deepEqual([z.gesamt.kg, z.gesamt.ek, z.gesamt.anteil], [0, 0, null]); });
 
 // Ohne EK-Recht: nur kg, weder € noch „EK“ noch „Einkauf“
-const ohne = S.summenZeileHTML(s, false);
+const stufe = { bis: 4, name: 'heute – 4 Tage' };
+const ohne = S.summenZeileHTML(s, false, stufe);
 ok(() => assert.ok(!/€|EK|Einkauf/.test(ohne), ohne));
 ok(() => assert.match(ohne, /Gesamt verfügbar <b class="st-s-kg">230 kg<\/b><\/span>/));
 ok(() => assert.match(ohne, /eingelagert <span class="st-s-kg">185 kg<\/span><\/span>/));
 ok(() => assert.match(ohne, /data-summe="erfasst" title="Ware unterwegs \(in WinAB erfasst, noch nicht eingetroffen\)[^"]*">unterwegs <span class="st-s-kg">45 kg<\/span><\/span>/));   // Beschriftung „unterwegs“ (Inhaber 11.11.2026)
-ok(() => assert.ok(!/>erfasst </.test(ohne) && !/>erfasst </.test(S.summenZeileHTML(s, true))));
+ok(() => assert.ok(!/>erfasst </.test(ohne) && !/>erfasst </.test(S.summenZeileHTML(s, true, stufe))));
 ok(() => assert.match(ohne, /MHD bis 4 Tage <span class="st-s-kg">60 kg<\/span><\/span>/));
 // Mit EK-Recht: €-Werte, „€ EK“ vorn fett, Anteil im Hinweis, wenn nicht die ganze Menge einen EK-Preis hat
-const mit = S.summenZeileHTML(s, true);
+const mit = S.summenZeileHTML(s, true, stufe);
 ok(() => assert.match(mit, /<b class="st-s-eur teil" title="Einkaufswert der Partien mit EK-Preis \(76 % der Menge\)">1\.722 € EK<\/b>/));
 ok(() => assert.match(mit, /eingelagert <span class="st-s-kg">185 kg<\/span> · <span class="st-s-eur teil" title="[^"]*\(78 % der Menge\)">1\.392 €<\/span>/));
 ok(() => assert.match(mit, /MHD bis 4 Tage <span class="st-s-kg">60 kg<\/span> · <span class="st-s-eur" title="Einkaufswert der Partien \(EK-Preis × Menge\)">570 €<\/span>/));
 // ganz ohne EK-Preis: „– €“ statt 0 €; ohne Menge: 0 € ohne Hinweis auf einen Anteil
-const leer = S.summenZeileHTML(S.bestandSummen([{ kg: 5, lots: [{ kg: 5 }], incoming: [] }]), true);
+const leer = S.summenZeileHTML(S.bestandSummen([{ kg: 5, lots: [{ kg: 5 }], incoming: [] }]), true, stufe);
 ok(() => assert.match(leer, /eingelagert <span class="st-s-kg">5 kg<\/span> · <span class="st-s-eur st-s-ohne"[^>]*>– €<\/span>/));
 ok(() => assert.match(leer, /unterwegs <span class="st-s-kg">0 kg<\/span> · <span class="st-s-eur" title="Einkaufswert der Partien \(EK-Preis × Menge\)">0 €<\/span>/));
 // sehr kleiner Anteil: „unter 1 %“ statt „0 %“
-ok(() => assert.match(S.summenZeileHTML(S.bestandSummen([{ kg: 1000, lots: [{ kg: 1, ek: 5 }, { kg: 999 }], incoming: [] }]), true), /unter 1 % der Menge/));
+ok(() => assert.match(S.summenZeileHTML(S.bestandSummen([{ kg: 1000, lots: [{ kg: 1, ek: 5 }, { kg: 999 }], incoming: [] }]), true, stufe), /unter 1 % der Menge/));
 console.log(`${n}/${n} passed`);

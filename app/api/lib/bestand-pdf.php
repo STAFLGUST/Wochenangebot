@@ -7,23 +7,15 @@ declare(strict_types=1);
    gespeicherten Bestand. Nur bei Bedarf geladen (require_once aus aktionen/bestand.php). */
 if (!defined('WA_API')) { http_response_code(404); exit; }
 require_once __DIR__ . '/pdf.php';
-
-/* MHD-Stufe relativ zu heute (deutsche Zeit) – wie mhdClass() im Eingabebereich */
-function stock_pdf_stufe(?string $mhd): string
-{
-    if (!$mhd) return '';
-    $tage = (int)round((strtotime($mhd . ' 12:00:00') - strtotime(date('Y-m-d') . ' 12:00:00')) / 86400);
-    return $tage < 0 ? 'past' : ($tage <= 4 ? '0-4' : ($tage <= 7 ? '5-7' : ($tage <= 14 ? '8-14' : '')));
-}
-/* Farben wie in der Ansicht (helle Töne): [Hintergrund, Schrift] */
-const STOCK_PDF_FARBEN = ['past' => ['#d9d6d2', '#1f1d1a'], '0-4' => ['#fbe0dd', '#8f1d14'], '5-7' => ['#fde7d3', '#7a3209'], '8-14' => ['#fbf0c9', '#6b4a05']];
-const STOCK_PDF_STUFEN = ['past' => 'abgelaufen', '0-4' => 'heute – 4 Tage', '5-7' => '5 – 7 Tage', '8-14' => '8 – 14 Tage'];
+require_once __DIR__ . '/bestand-mhd.php';
 
 /* $zeilen: [['g' => Warengruppe] | ['c' => Artikelnummer], …] in der Reihenfolge der Ansicht; $zusatz: Suche/MHD-Auswahl für den Titel;
    $mhdListe: Suche „MHD“ – volle Bezeichnung der Warenwirtschaft ohne Merkmale (wie in der Ansicht und der MHD-Mail) */
 function stock_pdf(array $st, array $zeilen, string $zusatz = '', bool $mhdListe = false): string
 {
     global $CFG;
+    $heute = date('Y-m-d');
+    $farben = array_column(MHD_STUFEN, 'farbe', 'id');
     $norm = fn(string $c) => ctype_digit($c) ? (ltrim($c, '0') === '' ? '0' : ltrim($c, '0')) : strtoupper($c);
     $art = [];
     foreach ($st['articles'] ?? [] as $a) $art[$norm((string)$a['code'])] = $a;
@@ -41,7 +33,7 @@ function stock_pdf(array $st, array $zeilen, string $zusatz = '', bool $mhdListe
         if (!$a || !((float)($a['kg'] ?? 0) > 0)) continue;   // nur eingelagerter Bestand
         $kg = (int)round((float)$a['kg'] * 1000); $mkg = $a['mhdKg'] !== null ? (int)round((float)$a['mhdKg'] * 1000) : 0;
         $gKg += $kg; $gMkg += $mkg; $gesKg += $kg; $gesMkg += $mkg; $anzahl++; $inGruppe++;
-        $teile[] = ['t' => 'a', 'a' => $a, 'stufe' => stock_pdf_stufe($a['mhd'] ?? null)];
+        $teile[] = ['t' => 'a', 'a' => $a, 'stufe' => mhd_stufe($a['mhd'] ?? null, $heute)];
     }
     $schliessen();
     if ($anzahl) $teile[] = ['t' => 'total', 'label' => 'Gesamtsumme', 'kg' => $gesKg / 1000, 'mkg' => $gesMkg / 1000];
@@ -86,10 +78,10 @@ function stock_pdf(array $st, array $zeilen, string $zusatz = '', bool $mhdListe
             // Legende
             $ly = $y + max($lh, 40) + 12; $lx = $x0;
             $pdf->text($lx, $ly + 8, 'MHD:', 8, true, '#1b1a18'); $lx += 26;
-            foreach (STOCK_PDF_STUFEN as $k => $l) {
-                $w = Pdf::width($l, 7.8, true) + 12;
-                $pdf->rect($lx, $ly, $w, 11, STOCK_PDF_FARBEN[$k][0]);
-                $pdf->text($lx + 6, $ly + 8, $l, 7.8, true, STOCK_PDF_FARBEN[$k][1]);
+            foreach (MHD_STUFEN as $s) {
+                $w = Pdf::width($s['name'], 7.8, true) + 12;
+                $pdf->rect($lx, $ly, $w, 11, $s['farbe'][0]);
+                $pdf->text($lx + 6, $ly + 8, $s['name'], 7.8, true, $s['farbe'][1]);
                 $lx += $w + 6;
             }
             $y += $kopf1;
@@ -121,7 +113,7 @@ function stock_pdf(array $st, array $zeilen, string $zusatz = '', bool $mhdListe
                 $pdf->text($cMkg, $y + 10.6, $kg($t['mkg']), $FS, true, '#1b1a18', 'r');
                 $y += $hoehe($t); continue;
             }
-            $a = $t['a']; $f = STOCK_PDF_FARBEN[$t['stufe']] ?? null;
+            $a = $t['a']; $f = $farben[$t['stufe']] ?? null;
             if ($f) $pdf->rect($cMhd, $y + .6, $x1 - $cMhd, $RH - 1.2, $f[0]);
             $pdf->text($cCode, $y + 10.6, $fit((string)$a['code'], $FS, 44), $FS, false, '#3d3a36');
             $name = $fit($mhdListe ? bestand_originalname($a) : (string)$a['name'], $FS, $wName);

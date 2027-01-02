@@ -13,7 +13,7 @@
   const F = window.STAFL_FORMAT;
   const { $, api, apiPdf, esc, icon, toast, confirmBox, dateTime, plural, fold, SU, fmtNum, fmtInt, csvCell, store, priceShort, dmy, setView, may } = W;
   const B = W.lager;
-  const { fmtKg, kg2, kgText, mhdShort, isoToday, mhdClass } = B;
+  const { fmtKg, kg2, kgText, mhdShort, isoToday, mhdClass, mhdTage } = B;
   const nurAnsicht = () => !may('bestand.importieren');
   let stockQ = '', qTimer = null;
 
@@ -70,7 +70,7 @@
   const etaHTML = (a) => (a.nextEta ? `<small class="s-eta${a.nextEta.alt ? ' alt' : ''}" title="${a.nextEta.alt ? 'ETA überschritten – noch nicht eingelagert' : 'nächste erwartete Ankunft'}">ETA ${esc(mhdShort(a.nextEta.t))}</small>` : '');
   /* Summe in ganzen Gramm (exakt, unabhängig von der Reihenfolge) */
   const sum = (list, f) => list.reduce((t, a) => t + (Number.isFinite(a[f]) ? Math.round(a[f] * 1000) : 0), 0) / 1000;
-  /* Normale Suche: Warengruppen, MHD-markierte zuerst (früheste oben), dann Artikelnummer; MHD-Abfrage: flach bis heute + 14 Tage */
+  /* Normale Suche: Warengruppen, MHD-markierte zuerst (früheste oben), dann Artikelnummer; MHD-Abfrage: flach bis heute + mhdTage() */
   /* Sortierung per Klick auf die Spaltenüberschrift (leere Werte immer unten) */
   let stockSort = store.get('stockSort', null);   // { key, dir } oder null = Standard
   const byCode = (a, b) => a.code.localeCompare(b.code, 'de', { numeric: true });
@@ -88,7 +88,7 @@
   function stockResult(q) {
     const all = stockItems().filter(filterPasst);
     if (isMhdQuery(q)) {
-      const lim = isoToday(14);
+      const lim = isoToday(mhdTage());
       // immer nach kürzestem MHD (Inhaber, 03.11.2026) – eine gemerkte Spaltensortierung gilt hier nicht
       const list = all.filter((a) => a.mhd && a.mhd <= lim).sort((a, b) => a.mhd.localeCompare(b.mhd) || byCode(a, b));
       return { flat: true, list, groups: null };
@@ -124,7 +124,7 @@
     { key: 'zugaenge', titel: 'Erwartete Zugänge', typ: 'zugang' },
   ];
   const ST_SPK = Object.fromEntries(ST_SP.map((s) => [s.key, s]));
-  const MHD_STUFEN = [['mhd-past', 'abgelaufen'], ['mhd-0-4', 'heute – 4 Tage'], ['mhd-5-7', '5 – 7 Tage'], ['mhd-8-14', '8 – 14 Tage'], ['spaeter', 'später'], ['ohne', 'ohne MHD']];
+  const mhdFilter = () => [...B.mhdStufen.map((s) => [s.cls, s.name]), ['spaeter', 'später'], ['ohne', 'ohne MHD']];
   /* „Rindfleisch, frisch“ → ['Rindfleisch', 'frisch']; Warengruppen ohne Zustand (Wurstwaren, Weitere Artikel) → [Name, ''] */
   const wgTeile = (label) => { const m = /^(.*), (frisch|gefroren)$/.exec(label); return m ? [m[1], m[2]] : [label, '']; };
   const sfVkName = (k) => (k ? `${k} · ${(B.stand.vkgruppen || {})[k] || 'VK-Gruppe ' + k}` : 'ohne Gruppe');
@@ -160,7 +160,7 @@
     if (s.typ === 'artikel') return `Artikel: ${liste(f.codes)}`;
     if (s.typ === 'gruppe') return `Gruppen: ${liste(f.gruppen.map(sfVkName))}`;
     if (s.typ === 'warengruppe') return `${s.titel}: ${[f.zustand ? 'nur ' + f.zustand : '', liste(f.arten)].filter(Boolean).join(', ')}`;
-    if (s.typ === 'mhd') return `${s.titel}: ${[(f.stufen || []).map((x) => MHD_STUFEN.find((m) => m[0] === x)[1]).join(', '), f.von || f.bis ? `${f.von ? 'ab ' + mhdShort(f.von) : ''}${f.von && f.bis ? ' ' : ''}${f.bis ? 'bis ' + mhdShort(f.bis) : ''}` : ''].filter(Boolean).join('; ')}`;
+    if (s.typ === 'mhd') return `${s.titel}: ${[(f.stufen || []).map((x) => mhdFilter().find((m) => m[0] === x)[1]).join(', '), f.von || f.bis ? `${f.von ? 'ab ' + mhdShort(f.von) : ''}${f.von && f.bis ? ' ' : ''}${f.bis ? 'bis ' + mhdShort(f.bis) : ''}` : ''].filter(Boolean).join('; ')}`;
     return `${s.titel}: ${f.art === 'mit' ? 'mit Zugängen' : 'ohne Zugänge'}`;
   }
   const filterAlle = () => Object.keys(stockFilter).map(filterText).join(' · ');
@@ -216,7 +216,7 @@
     if (s.typ === 'text') return `<input type="search" ${a('q')} value="${esc(f.q || '')}" placeholder="enthält … (${esc(s.ph)})" aria-label="${esc(s.titel)} enthält" autocomplete="off">`;
     if (s.typ === 'zahl') return `<div class="st-fzeile">${num('min', 'von', 'kg')}${num('max', 'bis', 'kg')}</div>`;
     if (s.typ === 'preis') return `${art([['', 'alle Artikel'], ['mit', 'nur mit Preis'], ['ohne', 'nur ohne Preis']])}<div class="st-fzeile">${num('min', 'von', '€/kg')}${num('max', 'bis', '€/kg')}</div>`;
-    if (s.typ === 'mhd') return `<div class="st-fstufen">${MHD_STUFEN.map(([v, t]) => `<label class="${v.startsWith('mhd-') ? v : ''}"><input type="checkbox" ${a('stufe')} value="${v}"${(f.stufen || []).includes(v) ? ' checked' : ''}>${v === 'mhd-past' ? SKULL : ''}${t}</label>`).join('')}</div>
+    if (s.typ === 'mhd') return `<div class="st-fstufen">${mhdFilter().map(([v, t]) => `<label class="${v.startsWith('mhd-') ? v : ''}"><input type="checkbox" ${a('stufe')} value="${v}"${(f.stufen || []).includes(v) ? ' checked' : ''}>${v === 'mhd-past' ? SKULL : ''}${t}</label>`).join('')}</div>
       <div class="st-fzeile"><label class="st-fz"><span>ab</span><input type="date" ${a('von')} value="${f.von || ''}" aria-label="MHD ab"></label><label class="st-fz"><span>bis</span><input type="date" ${a('bis')} value="${f.bis || ''}" aria-label="MHD bis"></label></div>`;
     return art([['', 'alle Artikel'], ['mit', 'nur mit erwarteten Zugängen'], ['ohne', 'nur ohne erwartete Zugänge']]);
   }
@@ -414,7 +414,7 @@
     else body = res.groups.map((g, i) => `<tbody class="wg">${i ? '<tr class="wg-gap" aria-hidden="true"><td colspan="10"></td></tr>' : ''}<tr class="wg-h"><td colspan="10">${esc(g.label)}</td></tr>${rows(g.items)}${totalRow('Summe ' + g.label, g.items, 'wg-sum')}</tbody>`).join('');
     return `<table class="stab${res.flat ? ' flat' : ''}"><thead>${stockHead(mhd)}</thead>${body}<tfoot>${totalRow('Gesamtsumme', res.list, 'st-total')}</tfoot></table>`;
   }
-  const legendHTML = () => `<div class="mhd-legend" aria-label="MHD-Kennzeichnung"><span class="mhd-past">${SKULL} abgelaufen</span><span class="mhd-0-4">heute – 4 Tage</span><span class="mhd-5-7">5 – 7 Tage</span><span class="mhd-8-14">8 – 14 Tage</span></div>`;
+  const legendHTML = () => `<div class="mhd-legend" aria-label="MHD-Kennzeichnung">${B.mhdStufen.map((s) => `<span class="${s.cls}">${s.cls === 'mhd-past' ? SKULL + ' ' : ''}${s.name}</span>`).join('')}</div>`;
 
   async function renderStockView() {
     const host = $('#view-stock');
@@ -437,7 +437,7 @@
         <span class="st-actions">
           <button type="button" class="btn" data-st="vk" title="Aktuelle Auswahl je VK-Gruppe der Artikelstammdaten (mit Summen)" aria-haspopup="dialog">${icon('list')}VK-Gruppen</button>
           <button type="button" class="btn st-filterknopf" data-st="filter" aria-haspopup="dialog">${icon('filter')}Filter<span class="st-fzahl" id="st-fzahl"></span></button>
-          ${may('bestand.mhd_senden') ? `<button type="button" class="btn primary" data-st="mhdmail" title="MHD-Liste (Artikel mit MHD bis ${esc(dmy(isoToday(14)))}) per E-Mail an den Verkauf – als Bild und Excel-Datei">${icon('mail')}MHD an Verkauf</button>` : ''}
+          ${may('bestand.mhd_senden') ? `<button type="button" class="btn primary" data-st="mhdmail" title="MHD-Liste (Artikel mit MHD bis ${esc(dmy(isoToday(mhdTage())))}) per E-Mail an den Verkauf – als Bild und Excel-Datei">${icon('mail')}MHD an Verkauf</button>` : ''}
           <button type="button" class="btn" data-st="print">${icon('print')}Drucken</button>
           <button type="button" class="btn" data-st="pdf" title="PDF ohne Preise, erfassten Bestand, Gesamt verfügbar und erwartete Zugänge">${icon('file')}PDF</button>
           <button type="button" class="btn" data-st="csv">${icon('download')}CSV</button>
@@ -453,13 +453,13 @@
     const res = stockResult(stockQ);
     const mq = isMhdQuery(stockQ), nf = Object.keys(stockFilter).length;
     $('#st-count').innerHTML = mq
-      ? `<strong>${fmtInt.format(res.list.length)}</strong> Artikel mit MHD bis ${esc(dmy(isoToday(14)))} (früheste zuerst)${nf ? ' · gefiltert' : ''}`
+      ? `<strong>${fmtInt.format(res.list.length)}</strong> Artikel mit MHD bis ${esc(dmy(isoToday(mhdTage())))} (früheste zuerst)${nf ? ' · gefiltert' : ''}`
       : `<strong>${fmtInt.format(res.list.length)}</strong> von ${fmtInt.format(stockItems().length)} Artikeln${nf ? ' · gefiltert' : stockQ ? '' : ' · Tipp: „MHD“ eingeben'}`;
     const fz = $('#st-fzahl'); if (fz) fz.textContent = nf ? String(nf) : '';
     // Summenzeile der angezeigten Artikel (Modul Bestand: StockCore.bestandSummen; € nur mit EK-Recht, der Server liefert sonst keinen EK)
-    const summe = res.list.length ? S.summenZeileHTML(S.bestandSummen(res.list), may('bestand.einkaufspreise')) : '';
+    const summe = res.list.length ? S.summenZeileHTML(S.bestandSummen(res.list), may('bestand.einkaufspreise'), B.mhdStufen.find((s) => s.cls === 'mhd-0-4')) : '';
     host.innerHTML = summe + filterLeiste() + (res.list.length ? `<div class="gcard st-card">${stockTableHTML(res)}</div>`
-      : `<div class="ed-empty"><h3>Keine Treffer</h3><p>${nf ? 'Kein Artikel passt zu Suche und Filtern.' : mq ? 'Kein Artikel mit MHD in den nächsten 14 Tagen oder bereits abgelaufen.' : 'Kein Artikel, dessen Nummer oder Bezeichnung zum Suchbegriff passt.'}</p></div>`);
+      : `<div class="ed-empty"><h3>Keine Treffer</h3><p>${nf ? 'Kein Artikel passt zu Suche und Filtern.' : mq ? `Kein Artikel mit MHD in den nächsten ${mhdTage()} Tagen oder bereits abgelaufen.` : 'Kein Artikel, dessen Nummer oder Bezeichnung zum Suchbegriff passt.'}</p></div>`);
   }
   $('#view-stock').addEventListener('input', (e) => {
     if (e.target.id === 'st-q') { clearTimeout(qTimer); qTimer = setTimeout(() => { stockQ = e.target.value.trim(); renderStockList(); }, 120); }
@@ -614,13 +614,13 @@
       try { await B.laden(); } catch { /* ignore */ }
       const total = sum(r.articles, 'kg');
       const other = Object.entries(r.stats.other).map(([k, v]) => `${fmtInt.format(v)} × „${esc(k)}“`).join(', ');
-      const soon = r.articles.filter((a) => a.mhd && a.mhd <= isoToday(14)).length;
+      const soon = r.articles.filter((a) => a.mhd && a.mhd <= isoToday(mhdTage())).length;
       $('#stock-import-body').innerHTML = `${head('Bestandsliste prüfen', esc(file.name))}
         <div class="dlg-body">
           <div class="imp-sum">
             <div><span>Artikel mit Bestand</span><strong>${fmtInt.format(r.articles.length)}</strong></div>
             <div><span>Eingelagert</span><strong>${esc(kgText(total))}</strong></div>
-            <div><span>MHD ≤ 14 Tage</span><strong>${fmtInt.format(soon)}</strong></div>
+            <div><span>MHD ≤ ${mhdTage()} Tage</span><strong>${fmtInt.format(soon)}</strong></div>
           </div>
           <label class="fld" style="max-width:220px"><span>Bestandsdatum</span><input type="date" id="si-date" value="${esc(r.date || isoToday())}" required></label>
           <ul class="issues">
@@ -699,10 +699,9 @@
   }
 
   /* ---------- MHD-Liste an den Verkauf (Server: stock_mhd_senden, lib/bestand-mhd.php) ----------
-     Immer die Liste der Suche „MHD“ (kürzestes MHD bis heute + 14 Tage, früheste zuerst), unabhängig von der aktuellen Suche.
+     Immer die Liste der Suche „MHD“ (kürzestes MHD bis heute + mhdTage(), früheste zuerst), unabhängig von der aktuellen Suche.
      Der Browser zeichnet das Bild für die E-Mail; Excel, Zahlen und Empfänger kommen vom Server. */
-  const mhdListe = () => { const lim = isoToday(14); return stockItems().filter((a) => a.mhd && a.mhd <= lim).sort((a, b) => a.mhd.localeCompare(b.mhd) || byCode(a, b)); };
-  const MHD_FARBE = { 'mhd-past': ['#d9d6d2', '#1f1d1a'], 'mhd-0-4': ['#fbe0dd', '#8f1d14'], 'mhd-5-7': ['#fde7d3', '#7a3209'], 'mhd-8-14': ['#fbf0c9', '#6b4a05'] };
+  const mhdListe = () => { const lim = isoToday(mhdTage()); return stockItems().filter((a) => a.mhd && a.mhd <= lim).sort((a, b) => a.mhd.localeCompare(b.mhd) || byCode(a, b)); };
   /* Bild für die E-Mail: Schrift wie in der Anwendung (14 px), Spalten knapp, damit das Bild in der E-Mail in Originalgröße
      (Breite = Rückgabe „breite“, CSS-Pixel) gut lesbar ist; gezeichnet in dreifacher Auflösung (scharf beim Vergrößern),
      bei sehr langen Listen in doppelter (Größengrenzen des Servers: lib/bestand-mhd.php). Rückgabe { bild, breite }. */
@@ -721,7 +720,7 @@
     g.fillStyle = '#1b1a18'; g.font = `700 19px ${FONT}`; g.textBaseline = 'middle';
     g.fillText(`${B.firma ? B.firma + ' · ' : ''}MHD-Liste vom ${dmy(isoToday())}`, RAND, 26);
     g.fillStyle = '#666'; g.font = `13.5px ${FONT}`;
-    g.fillText(`${list.length} Artikel mit MHD bis ${dmy(isoToday(14))} (früheste zuerst) · Bestand vom ${B.stand.date ? dmy(B.stand.date) : '?'} · intern – nicht zur Weitergabe`, RAND, 52);
+    g.fillText(`${list.length} Artikel mit MHD bis ${dmy(isoToday(mhdTage()))} (früheste zuerst) · Bestand vom ${B.stand.date ? dmy(B.stand.date) : '?'} · intern – nicht zur Weitergabe`, RAND, 52);
     const text = (s, x, w, y, ausr) => {
       let t = String(s ?? '');
       if (g.measureText(t).width > w - 12) { while (t.length > 1 && g.measureText(t + '…').width > w - 12) t = t.slice(0, -1); t += '…'; }
@@ -743,7 +742,7 @@
     list.forEach((a, i) => {
       x = RAND;
       for (const [, w, ausr, wert, mhd, merk] of sp) {
-        const f = mhd && MHD_FARBE[a.cls];
+        const f = mhd && B.mhdStufen.find((s) => s.cls === a.cls)?.farbe;
         if (f) { g.fillStyle = f[0]; g.fillRect(x, y, w, ZH); }
         g.fillStyle = f ? f[1] : '#1b1a18'; g.font = `${f ? 700 : 400} 14px ${FONT}`;
         text(wert(a), x, w, y + ZH / 2, ausr);
@@ -771,8 +770,8 @@
   }
   async function mhdAnVerkauf(btn) {
     const list = mhdListe();
-    if (!list.length) { toast('Kein Artikel mit MHD in den nächsten 14 Tagen oder bereits abgelaufen – es gibt nichts zu senden.', 5000); return; }
-    if (!(await confirmBox('MHD-Liste an den Verkauf senden?', `${esc(fmtInt.format(list.length))} Artikel mit MHD bis ${esc(dmy(isoToday(14)))} gehen als Bild in der E-Mail und als Excel-Datei im Anhang an die Empfänger, die unter Verwaltung → E-Mail → Benachrichtigungen („MHD-Liste an den Verkauf“) eingetragen sind.`, 'Senden'))) return;
+    if (!list.length) { toast(`Kein Artikel mit MHD in den nächsten ${mhdTage()} Tagen oder bereits abgelaufen – es gibt nichts zu senden.`, 5000); return; }
+    if (!(await confirmBox('MHD-Liste an den Verkauf senden?', `${esc(fmtInt.format(list.length))} Artikel mit MHD bis ${esc(dmy(isoToday(mhdTage())))} gehen als Bild in der E-Mail und als Excel-Datei im Anhang an die Empfänger, die unter Verwaltung → E-Mail → Benachrichtigungen („MHD-Liste an den Verkauf“) eingetragen sind.`, 'Senden'))) return;
     if (btn) btn.disabled = true;
     try {
       const r = await api('stock_mhd_senden', { body: { codes: list.map((a) => a.code), ...mhdBild(list) } });
@@ -790,19 +789,20 @@
      damit Änderungen an der Liste den Druck nicht verschieben (Inhaber 26.11.2026) */
   const druckSumme = (titel, list) => ({ titel, kg: kgText(sum(list, 'kg')), mhdKg: kgText(sum(list, 'mhdKg')), erfasst: kgText(sum(list, 'incomingKg')), gesamt: kgText(sum(list, 'totalKg')) });
   const druckPreis = (p) => (p?.status === 'ambiguous' ? 'mehrere' : stockPriceText(p));
+  const druckStufe = (cls) => (cls || '').replace(/^mhd-/, '');
   const druckZeile = (a, flach) => ({
     nr: a.code, name: flach ? stockOrigName(a) : a.name, merkmale: a.merkmale || '',
     preis: druckPreis(a.price), vorwoche: druckPreis(a.prevPrice),
-    kg: a.kg == null ? '—' : kgText(a.kg), mhd: mhdShort(a.mhd), stufe: (a.cls || '').replace(/^mhd-/, ''), mhdKg: kgText(a.mhdKg),
+    kg: a.kg == null ? '—' : kgText(a.kg), mhd: mhdShort(a.mhd), stufe: druckStufe(a.cls), mhdKg: kgText(a.mhdKg),
     erfasst: kgText(a.incomingKg), eta: a.nextEta ? mhdShort(a.nextEta.t) : '', etaAlt: !!a.nextEta?.alt, gesamt: kgText(a.totalKg),
     zugaenge: a.incoming.map((d) => ({ kg: kgText(d.kg), eta: d.arrival ? dmy(d.arrival).replace(/\.(\d\d)(\d\d)$/, '.$2') : 'ETA unbekannt', info: [d.marke, d.lot ? 'Partie ' + d.lot : ''].filter(Boolean).join(' · ') })),
   });
   function printStock() {
     if (!W.bestand.druck) { toast('Die Druckfassung ist noch nicht geladen – bitte die Seite neu laden.'); return; }
     const res = stockResult(stockQ);
-    const titel = `${B.firma ? B.firma + ' · ' : ''}Bestand vom ${B.stand.date ? dmy(B.stand.date) : '?'}${isMhdQuery(stockQ) ? ` – MHD bis ${dmy(isoToday(14))}` : stockQ ? ` – Suche „${stockQ}“` : ''}${Object.keys(stockFilter).length ? ` – Filter: ${filterAlle()}` : ''}`;
+    const titel = `${B.firma ? B.firma + ' · ' : ''}Bestand vom ${B.stand.date ? dmy(B.stand.date) : '?'}${isMhdQuery(stockQ) ? ` – MHD bis ${dmy(isoToday(mhdTage()))}` : stockQ ? ` – Suche „${stockQ}“` : ''}${Object.keys(stockFilter).length ? ` – Filter: ${filterAlle()}` : ''}`;
     W.bestand.druck.drucken({
-      titel, flach: !!res.flat, preise: !!B.preise?.allowed,
+      titel, stufen: B.mhdStufen.map((s) => [druckStufe(s.cls), s.name]), flach: !!res.flat, preise: !!B.preise?.allowed,
       kw: { aktuell: stockWeekLabel('current'), vorwoche: stockWeekLabel('previous') },
       gruppen: res.flat ? [{ titel: '', zeilen: res.list.map((a) => druckZeile(a, true)), summe: null }]
         : res.groups.map((g) => ({ titel: g.label, zeilen: g.items.map((a) => druckZeile(a, false)), summe: druckSumme('Summe ' + g.label, g.items) })),
