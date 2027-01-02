@@ -22,6 +22,7 @@ exp_mhd = [a for a in master if a[3] and a[3] <= lim]
 # Summen exakt (Dezimal) und kaufmännisch gerundet wie die Anzeige – Gleitkomma-Summen kippen sonst bei ,xx5 je nach Datum
 dsum = lambda xs: sum((Decimal(str(x)) for x in xs), Decimal(0))
 exp_total = dsum(a[2] for a in master)
+N_ART = len(master)
 fmt = lambda v: f'{Decimal(str(v)).quantize(Decimal("0.01"), ROUND_HALF_UP):,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
 past = [a for a in master if a[3] and a[3] < today.isoformat()]
 
@@ -41,11 +42,11 @@ with sync_playwright() as p:
     fc.value.set_files(XLS)
     a.wait_for_selector('#dlg-stock-import [data-si=apply]', timeout=20000)
     t = a.inner_text('#dlg-stock-import')
-    check('import preview: 283 articles, date', '283' in t and a.input_value('#si-date') == '2026-10-16', re.sub(r'\s+', ' ', t)[:300])
+    check('import preview: all articles, date', f'ARTIKEL MIT BESTAND {N_ART} ' in re.sub(r'\s+', ' ', t).upper() and a.input_value('#si-date') == '2026-10-16', re.sub(r'\s+', ' ', t)[:300])
     check('preview mentions erfasst not counted', 'erfasst' in t and 'Etiketten' in t)
     a.screenshot(path=SH + '/stock-import.png')
     a.click('#dlg-stock-import [data-si=apply]'); a.wait_for_selector('.stab', timeout=10000)
-    rows = a.locator('.stab tr.srow').count(); check('283 rows', rows >= 283, rows)
+    rows = a.locator('.stab tr.srow').count(); check('all rows', rows >= N_ART, rows)
     heads = a.locator('.stab tr.wg-h').all_inner_texts()
     check('groups in range order, first Rind frisch, last Weitere', heads[0] == 'Rindfleisch, frisch' and 'Weitere Artikel' in heads and 'Rindfleisch, gefroren' in heads, heads)
     check('subtotal per group + gaps', a.locator('.stab tr.wg-sum').count() == len(heads) and a.locator('.stab tr.wg-gap').count() == len(heads) - 1)
@@ -55,7 +56,7 @@ with sync_playwright() as p:
     alle_lots = [p for x in a.evaluate("fetch('../api/?action=stock').then(r => r.json()).then(j => j.stock.articles)") for p in x['lots']]
     ek_wert = sum((Decimal(str(p['ek'])) * Decimal(str(p['kg'])) for p in alle_lots if (p.get('ek') or 0) > 0 and p['kg'] > 0), Decimal(0))
     ein = a.eval_on_selector('#st-summe [data-summe=eingelagert]', "e => [e.querySelector('.st-s-kg').textContent, e.querySelector('.st-s-eur').textContent]")
-    check('Summenzeile (283 Artikel): eingelagert kg und Einkaufswert der Partien', ein == [ganz(exp_total) + ' kg', ganz(ek_wert) + ' €'] and ek_wert > 0, (ein, ganz(exp_total), ganz(ek_wert)))
+    check('Summenzeile (alle Artikel): eingelagert kg und Einkaufswert der Partien', ein == [ganz(exp_total) + ' kg', ganz(ek_wert) + ' €'] and ek_wert > 0, (ein, ganz(exp_total), ganz(ek_wert)))
     check('headers', 'Eingelagerter' in a.locator('.stab thead').inner_text() and 'Erwartete Zugänge' in ' '.join(a.locator('.stab thead').inner_text().split()))
     # Sortierung im ersten Block: markierte zuerst, früheste oben
     first = a.locator('.stab tbody.wg').first
@@ -120,10 +121,10 @@ with sync_playwright() as p:
     a.fill('#st-q', ''); a.wait_for_timeout(200)
     # Detail
     a.locator('.stab tr.srow:has(td.s-code:text-is("10022"))').click(); a.wait_for_selector('#dlg-stock-item[open]')
-    check('detail: 7 lots for 10022', a.locator('#dlg-stock-item .lottab tbody tr').count() == 7, a.locator('#dlg-stock-item .lottab tbody tr').count())
+    check('detail: 3 lots for 10022', a.locator('#dlg-stock-item .lottab tbody tr').count() == 3, a.locator('#dlg-stock-item .lottab tbody tr').count())
     # Summe der Partien und EK-Preis (Administrator hat das Recht „bestand.einkaufspreise“)
     lots = a.evaluate("fetch('../api/?action=stock').then(r => r.json()).then(j => j.stock.articles.find(x => x.code === '10022').lots)")
-    check('EK-Preis je Partie aus der Bestandsliste übernommen', len(lots) == 7 and all(isinstance(l.get('ek'), (int, float)) and l['ek'] > 0 for l in lots), lots[:2])
+    check('EK-Preis je Partie aus der Bestandsliste übernommen', len(lots) == 3 and all(isinstance(l.get('ek'), (int, float)) and l['ek'] > 0 for l in lots), lots[:2])
     foot = a.locator('#dlg-stock-item .lottab tfoot td').all_inner_texts()
     kg_sum = fmt(dsum(l['kg'] for l in lots)) + ' kg'
     gew = sum(Decimal(str(l['ek'])) * Decimal(str(l['kg'])) for l in lots) / dsum(l['kg'] for l in lots)
@@ -135,10 +136,10 @@ with sync_playwright() as p:
     kz = a.locator('#dlg-stock-item .zutab thead th').all_inner_texts(); kp = a.locator('#dlg-stock-item .lottab thead th').all_inner_texts()
     zz = a.locator('#dlg-stock-item .zutab tbody tr').first.locator('td').all_inner_texts()
     check('Zugänge: gleiche Spalten wie die Partien, ETA statt Ankunft', [x.upper() for x in kz] == [('ETA' if x.upper() == 'ANKUNFT' else x.upper()) for x in kp], (kz, kp))
-    check('Zugang 10022: Partie, ETA, MHD „—“, Kolli 8, 186,12 kg, EK 24,48 €/kg', a.locator('#dlg-stock-item .zutab tbody tr').count() == 1
-          and zz[-5:] == ['15.10.2026', '—', '8', '186,12 kg', '24,48 €/kg'], zz)
+    check('Zugang 10022: Partie, ETA, MHD „—“, Kolli 8, 150,00 kg, EK 12,50 €/kg', a.locator('#dlg-stock-item .zutab tbody tr').count() == 1
+          and zz[-5:] == ['20.10.2026', '—', '8', '150,00 kg', '12,50 €/kg'], zz)
     zf = a.locator('#dlg-stock-item .zutab tfoot td').all_inner_texts()
-    check('Zugänge: Summenzeile wie bei den Partien', len(zf) == len(kz) and 'Summe' in zf and '186,12 kg' in zf and 'Ø 24,48 €/kg' in zf, zf)
+    check('Zugänge: Summenzeile wie bei den Partien', len(zf) == len(kz) and 'Summe' in zf and '150,00 kg' in zf and 'Ø 12,50 €/kg' in zf, zf)
     titel = a.locator('#dlg-stock-item h3.d-h > span:first-child')
     check('Abschnittstitel deutlich: fett, Textfarbe, ≥ 13 px', titel.count() == 3 and titel.evaluate_all(
           "els => els.every(e => +getComputedStyle(e).fontWeight >= 700 && parseFloat(getComputedStyle(e).fontSize) >= 13 && getComputedStyle(e).color === getComputedStyle(document.body).color)"),
@@ -169,7 +170,7 @@ with sync_playwright() as p:
     other.close()
     # Protokoll
     a.click('#vt-log'); a.wait_for_selector('.ltab')
-    check('log: stock import', 'Bestand übernommen' in a.inner_text('#log-list') and '283 Artikel' in a.inner_text('#log-list'))
+    check('log: stock import', 'Bestand übernommen' in a.inner_text('#log-list') and f'{N_ART} Artikel' in a.inner_text('#log-list'))
     # Nur ansehen
     a.click('#vt-users'); a.wait_for_selector('.utab'); a.click('#user-add'); a.wait_for_selector('#dlg-user[open]')
     a.fill('#user-body [name=vorname]', 'Lea'); a.fill('#user-body [name=nachname]', 'Leser'); a.fill('#user-body [name=username]', 'lea'); a.locator('#user-body [name=rollen]').evaluate_all("(els, v) => els.forEach((e) => { if (e.checked !== (e.value === v)) e.click(); })", 'viewer')
@@ -177,7 +178,7 @@ with sync_playwright() as p:
     a.wait_for_selector('#user-body .us-fertig'); a.click('#user-body .dlg-foot [data-close]'); a.wait_for_function("!document.querySelector('#dlg-user').open")
     v = br.new_context(viewport={'width': 1440, 'height': 950}).new_page(); v.on('pageerror', lambda e: errs.append('v: ' + str(e)))
     login(v, 'lea', 'Leserin-Zugang-2'); v.click('#vt-stock'); v.wait_for_selector('.stab')
-    check('viewer sees stock, no import', v.locator('.stab tr.srow').count() >= 283 and v.locator('[data-st=import]').count() == 0)
+    check('viewer sees stock, no import', v.locator('.stab tr.srow').count() >= N_ART and v.locator('[data-st=import]').count() == 0)
     vst = v.evaluate("fetch('../api/?action=stock').then(r => r.text())")
     check('Leser: keine Einkaufspreise in der Antwort', '"ek"' not in vst and '"lots"' in vst)
     v.locator('.stab tr.srow:has(td.s-code:text-is("10022"))').click(); v.wait_for_selector('#dlg-stock-item[open]')
@@ -238,7 +239,7 @@ with sync_playwright() as p:
     a.emulate_media(color_scheme='dark'); a.screenshot(path=SH + '/stock-merkmale-dunkel.png'); a.emulate_media(color_scheme='light')
     a.fill('#st-q', roh['10002'][1]); a.wait_for_function("[...document.querySelectorAll('.stab tr.srow td.s-code')].some((t) => t.textContent === '10002')")
     check('Suche findet auch den Namen der Bestandsliste', name_txt('10002') == 'Oberschale Färse aus Stammdaten')
-    a.fill('#st-q', ''); a.wait_for_function("document.querySelectorAll('.stab tr.srow').length >= 283")
+    a.fill('#st-q', ''); a.wait_for_function("document.querySelectorAll('.stab tr.srow').length >= %d" % N_ART)
     gesamt = a.locator('.stab tr.srow').count()
     check('jede Überschrift mit Trichter (10 Spalten)', a.locator('.stab thead [data-sfilter]').count() == 10)
     # Text: Bezeichnung enthält
@@ -439,7 +440,7 @@ with sync_playwright() as p:
           and ar.get('10601') == [1782.5, 0, 19246.4, 1782.5, 2] and ar.get('10823') == [41.6, 120, 482.56, 41.6, 1] and ar.get('60100', [0, 0])[1] == 500
           and ar.get('00001', [None])[0] == 27.95 and tag.get('namen', {}).get('10601') == 'Testhüfte "Premium", frisch', ar)
     xls_tag = doc_('bestand-verlauf/2026-10-16') or {}
-    check('Verlauf: früherer Tag bleibt erhalten (Excel-Liste vom 16.10.)', len(xls_tag.get('artikel', {})) >= 283 and xls_tag.get('quelle') == 'bestand.xls', (len(xls_tag.get('artikel', {})), xls_tag.get('quelle')))
+    check('Verlauf: früherer Tag bleibt erhalten (Excel-Liste vom 16.10.)', len(xls_tag.get('artikel', {})) >= N_ART and xls_tag.get('quelle') == 'bestand.xls', (len(xls_tag.get('artikel', {})), xls_tag.get('quelle')))
     VA = Client('198.51.100.77'); VA.call('login', {'username': 'admin', 'password': 'Sicheres-Passwort-1'})
     st_, _ = VA.call('stock_import', {'date': '2026-11-02', 'source': 'nochmal.csv', 'articles': [{'code': '10601', 'name': 'Testhüfte', 'kg': 10, 'mhd': None, 'mhdKg': None,
                      'lots': [{'lot': 'P1', 'kg': 10, 'ek': 9.5, 'mhd': None, 'arrival': None, 'kolli': 1, 'marke': ''}]}], 'incoming': []})

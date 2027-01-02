@@ -1051,7 +1051,7 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `test_vkgruppen.py` | verwaltung | Stammdaten → VK-Gruppen und Import der Artikelstammdaten (CSV-Export der Warenwirtschaft) |
 | `test_wartung.py` | angebot | Wartungsmodus und erweiterte Übersicht im Eingabebereich. |
 | `test_web_app.py` | angebot | Web-App (zum Home-Bildschirm) |
-| `testdaten.py` | plattform | Erwartungswerte aus den anonymisierten Testdaten (tests/fixtures) – statt fest eingetragener Zahlen. |
+| `testdaten.py` | plattform | Erwartungswerte aus den erfundenen Testdaten (tests/fixtures) – statt fest eingetragener Zahlen. |
 | `umgebung.py` | plattform | Gemeinsame Pfade für die Ende-zu-Ende-Tests (gesetzt vom Testlauf tests/run_e2e.py). |
 | `versand_hilfe.py` | plattform | Hilfe für Tests des Eingabebereichs: veröffentlichen, seit das Veröffentlichen im Modul Versand liegt (13.11.2026). |
 
@@ -1152,4 +1152,4 @@ Jede Code-Datei beginnt mit einem Kopfkommentar; dessen erste Aussage steht hier
 | `realm_produktion.py` | plattform | Realm „mitarbeiter“ für den Betrieb aus dem geprüften Test-Realm erzeugen (eine Quelle, kein Auseinanderlaufen). python3 werkzeuge/realm_produktion.py # schreibt deploy/anmeldung/realm-mitarbeiter.json python3 … |
 | `regeln.py` | plattform | Regelwerk der STAFL-Plattform prüfen und Änderungsfolgen ermitteln (nur Python-Standardbibliothek). python3 werkzeuge/regeln.py pruefen Alle Prüfungen (CI); Ausgang 1 bei Fehlern python3 werkzeuge/regeln.py betroffen … |
 | `struktur.py` | plattform | Findet Werte im Code, die in Stammdaten oder zentrale Einstellungen gehören könnten. struktur.py suchen --ziel . |
-| `testdaten_erzeugen.py` | plattform | Erzeugt die anonymisierten Testdaten unter tests/fixtures aus echten Originaldateien. |
+| `testdaten_erzeugen.py` | plattform | Erzeugt Preise, Mengen und Termine der Testdaten unter tests/fixtures frei erfunden – ohne jeden Bezug zu echten Werten (GR-007). python3 werkzeuge/testdaten_erzeugen.py [--ordner tests/fixtures] Das Skript liest von … |

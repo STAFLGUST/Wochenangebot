@@ -20,6 +20,7 @@ from playwright.sync_api import sync_playwright
 from auth_helpers import expire_session
 from kunden_hilfe import Client
 from smtp_test import TestSmtp
+from testdaten import de, preis
 from umgebung import BASE, FIX, REPO, SH, SMTP_PORT, WORK, storage_raw
 
 PW = 'Sicheres-Passwort-1'
@@ -373,8 +374,8 @@ with sync_playwright() as p:
     check('Kacheln: 1 erhöht, 0 gesenkt, 2 neue Preise (Edeka, Bela), 0 „Bitte prüfen“, 1 unverändert', [a.inner_text('#pi-' + k) for k in ('hoch', 'runter', 'neu', 'pruefen')] == ['1', '0', '2', '0']
           and a.inner_text('#pi-gleich').startswith('1 ·'), [a.inner_text('#pi-' + k) for k in ('hoch', 'runter', 'neu', 'pruefen', 'gleich')])
     z = '#pi-liste tbody[data-pi-ang="std"] tr.pi-z'
-    check('Preisänderung je Angebot: bisher durchgestrichen → neu, Änderung in € und %', a.inner_text(z + ' .pi-alt s') == '25,54' and a.inner_text(z + ' .pi-neu') == '26,10'
-          and a.inner_text(z + ' .pi-pill.hoch') == '+0,56 € · +2,2 %' and 'Wochenangebot Edeka' in liste() and 'Wochenangebot Bela' in liste()
+    check('Preisänderung je Angebot: bisher durchgestrichen → neu, Änderung in € und %', a.inner_text(z + ' .pi-alt s') == de(preis('10601')) and a.inner_text(z + ' .pi-neu') == '18,50'
+          and a.inner_text(z + ' .pi-pill.hoch') == '+0,55 € · +3,1 %' and 'Wochenangebot Edeka' in liste() and 'Wochenangebot Bela' in liste()
           and a.locator('#pi-liste tr.pi-z.neu .pi-pill:has-text("bisher ohne Preis")').count() == 2, liste()[:600])
     w = a.inner_text('#pi-woche')
     check('Angebotswoche bisher → neu genannt, Entwurf statt Veröffentlichung', f'KW {jetzt[1]}/{jetzt[0]}' in w and 'Veröffentlichen' in w and (('bisher' in w) == kw_neu), w)
@@ -419,7 +420,7 @@ with sync_playwright() as p:
     # Schnittstelle (vor der Übernahme): „Bitte prüfen“ ab 10 % und Details je Zeile
     st, r = A.call('import_pruefen', {'art': 'angebot_preise', 'daten': {'preise': [{'zeile': 2, 'code': '10601', 'gruppe': '', 'preis': 30.0}]}, 'optionen': {'gruppen': []}})
     dz = (r.get('details') or {}).get('angebote', [{}])[0].get('zeilen', [[]])[0]
-    check('Schnittstelle: Änderung ≥ 10 % als „Bitte prüfen“, Zeile mit bisher/neu', st == 200 and r['details']['kpi']['pruefen'] == 1 and dz[:4] == ['10601', dz[1], 25.54, 30] and dz[5] == 1, (r.get('details'), dz))
+    check('Schnittstelle: Änderung ≥ 10 % als „Bitte prüfen“, Zeile mit bisher/neu', st == 200 and r['details']['kpi']['pruefen'] == 1 and dz[:4] == ['10601', dz[1], preis('10601'), 30] and dz[5] == 1, (r.get('details'), dz))
     st, r = A.call('import_pruefen', {'art': 'angebot_preise', 'daten': {'preise': [{'zeile': 2, 'code': '10601', 'gruppe': '1', 'preis': 23.0}]}, 'optionen': {'gruppen': ['1', '999']}})
     check('Schnittstelle: nur Gruppen ohne Angebot werden angelegt (unbekannte Auswahl ignoriert)', st == 200 and [g['nr'] for g in r['details']['ohne'] if g['an']] == ['1'] and r['zahlen']['neu'] == 2, r.get('details', {}).get('ohne'))
     a.click('#imp-ok'); a.wait_for_selector('#imp-ergebnis', timeout=15000)
@@ -429,10 +430,10 @@ with sync_playwright() as p:
     d = A.call('draft')[1]
     it = next((i for i in (d.get('draft') or {}).get('items', []) if i.get('code') == '10601'), {})
     v = it.get('variants', {})
-    check('Entwurf: Wochenpreis und Gruppenpreise eingetragen', it.get('price', {}).get('value') == 26.1 and v.get('edeka', {}).get('value') == 22.0
+    check('Entwurf: Wochenpreis und Gruppenpreise eingetragen', it.get('price', {}).get('value') == 18.5 and v.get('edeka', {}).get('value') == 22.0
           and v.get('bela', {}).get('value') == 24.0 and v.get(neu.get('id'), {}).get('value') == 23.0, it)
     check('Entwurf: Angebotswoche wie gewählt', (d['draft']['meta']['week'], d['draft']['meta']['year']) == (nw, ny), d['draft']['meta'])
-    check('veröffentlichtes Angebot noch unverändert', next(i for i in d['published']['items'] if i.get('code') == '10601')['price']['value'] == 25.54)
+    check('veröffentlichtes Angebot noch unverändert', next(i for i in d['published']['items'] if i.get('code') == '10601')['price']['value'] == preis('10601'))
     lg = json.dumps(A.call('log')[1], ensure_ascii=False)
     check('Protokoll: Preise importiert mit Datei und KW, neues Angebot', f'Preise importiert: artikelpreise.csv – KW {nw}/{ny}' in lg and 'Angebote für Kundengruppen angelegt' in lg, lg[:300])
     a.click('#vt-edit'); a.wait_for_selector('#view-edit:not([hidden])')
@@ -446,7 +447,7 @@ with sync_playwright() as p:
     check('Schnittstelle: ungültige Zeilen als Fehler, unbekannte Woche → aktuelle KW', st == 200 and r['zahlen']['fehler'] == 3 and r['zahlen']['geaendert'] >= 1
           and f'KW {jetzt[1]}/{jetzt[0]}' in json.dumps(r, ensure_ascii=False), r.get('zahlen'))
     check('Schnittstelle: veralteter Stand → 409, nichts geschrieben', A.call('import_uebernehmen', {'art': 'angebot_preise', 'daten': {'preise': zeilen}, 'stand': '0.0'})[0] == 409
-          and next(i for i in A.call('draft')[1]['draft']['items'] if i.get('code') == '10601')['price']['value'] == 26.1)
+          and next(i for i in A.call('draft')[1]['draft']['items'] if i.get('code') == '10601')['price']['value'] == 18.5)
     check('Schnittstelle: leere Preisliste 422', A.call('import_pruefen', {'art': 'angebot_preise', 'daten': {'preise': []}})[0] == 422)
     check('Schnittstelle: frühere Importart „Wochenangebot (Excel)“ gibt es nicht mehr (404)', A.call('import_pruefen', {'art': 'angebot_excel'})[0] == 404)
     # Kunde der Gruppe 1: Gruppenpreis aus der Datei ohne Sonderposten des Wochenangebots, Bestellwunsch rechnet damit (GR-004)

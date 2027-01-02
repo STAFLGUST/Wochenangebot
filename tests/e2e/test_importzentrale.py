@@ -21,6 +21,8 @@ from auth_helpers import expire_session
 from kunden_hilfe import Client
 from umgebung import BASE, FIX, REPO, SH, WORK, storage_raw
 
+N_ART = len(json.load(open(FIX + '/bestand/master_stock.json')))   # Artikel mit Bestand
+
 PW = 'Sicheres-Passwort-1'
 ZUGANG = {'eddi': 'Editor-Zugang-77', 'lea': 'Leserin-Zugang-1', 'kai': 'Kunden-Zugang-42'}   # nur Testzugänge
 KUNDEN_CSV = FIX + '/kunden/kundendaten.csv'
@@ -453,10 +455,10 @@ with sync_playwright() as p:
     a.wait_for_selector('#imp-ok:not([disabled])')
     a.click('#imp-ok'); a.wait_for_selector('#imp-ergebnis')
     b = doc('bestand')
-    check('Bestand übernommen (Quelle, gewähltes Datum, 283 Artikel)', b['source'] == 'bestand.xls' and b['date'] == '2026-10-15' and len(b['articles']) == 283, (b['source'], b['date'], len(b['articles'])))
+    check('Bestand übernommen (Quelle, gewähltes Datum, alle Artikel)', b['source'] == 'bestand.xls' and b['date'] == '2026-10-15' and len(b['articles']) == N_ART, (b['source'], b['date'], len(b['articles'])))
     vz = (doc('bestand-verlauf') or {}).get('tage', {})
     check('Bestand über die Importzentrale: Tagesstand im Bestandsverlauf (gewähltes Datum)', vz.get('2026-10-15', {}).get('quelle') == 'bestand.xls'
-          and vz['2026-10-15']['artikel'] == 283 and len((doc('bestand-verlauf/2026-10-15') or {}).get('artikel', {})) >= 283, vz.get('2026-10-15'))
+          and vz['2026-10-15']['artikel'] == N_ART and len((doc('bestand-verlauf/2026-10-15') or {}).get('artikel', {})) >= N_ART, vz.get('2026-10-15'))
     a.click('[data-imp="ansicht"]'); a.wait_for_selector('.stab', timeout=10000)
     check('Ergebnis führt zum Bestand (neu geladen)', '15.10.2026' in a.inner_text('#view-stock'))
 
